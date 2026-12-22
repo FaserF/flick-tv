@@ -1,6 +1,9 @@
 package app.flick.tv.home
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -101,8 +104,10 @@ fun GoogleTvTopTabs(
     onOpenAiAssistant: () -> Unit = {},
     activeProfile: Profile? = null,
     onOpenProfiles: () -> Unit = {},
+    isIdle: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
+    val barAlpha by animateFloatAsState(if (isIdle) 0.38f else 1f, tween(if (isIdle) 420 else 120), label = "topBarAlpha")
     var timeText by remember { mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -116,6 +121,8 @@ fun GoogleTvTopTabs(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer { alpha = barAlpha }
+            .background(Brush.verticalGradient(listOf(Color(0x99020617), Color(0x44020617), Color.Transparent)))
             .padding(horizontal = 44.dp, vertical = 18.dp)
             .focusRestorer { activeRequester },
         horizontalArrangement = Arrangement.spacedBy(8.dp),

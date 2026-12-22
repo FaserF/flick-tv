@@ -29,6 +29,9 @@ data class FaserfRuntimeConfig(
     val mediaHubToken: String = "",
     val hermesUrl: String = "",
     val hermesToken: String = "",
+    val hermesHubUrl: String = "",
+    val hermesHubEnabled: Boolean = false,
+    val idleFadeSeconds: Int = 12,
     val jellyfinUrl: String = "",
     val jellyfinApiKey: String = "",
     val seerrUrl: String = "",
@@ -122,6 +125,9 @@ class EcosystemConfigStore(context: Context) {
         mediaHubToken = prefs.getString("media_hub_token", "") ?: "",
         hermesUrl = prefs.getString("hermes_url", "") ?: "",
         hermesToken = prefs.getString("hermes_token", "") ?: "",
+        hermesHubUrl = prefs.getString("hermes_hub_url", "") ?: "",
+        hermesHubEnabled = prefs.getBoolean("hermes_hub_enabled", false),
+        idleFadeSeconds = prefs.getInt("idle_fade_seconds", 12).coerceIn(0, 120),
         jellyfinUrl = prefs.getString("jellyfin_url", "") ?: "",
         jellyfinApiKey = prefs.getString("jellyfin_api_key", "") ?: "",
         seerrUrl = prefs.getString("seerr_url", "") ?: "",
@@ -180,6 +186,9 @@ class EcosystemConfigStore(context: Context) {
             .putString("media_hub_token", next.mediaHubToken)
             .putString("hermes_url", next.hermesUrl.trimEnd('/'))
             .putString("hermes_token", next.hermesToken)
+            .putString("hermes_hub_url", next.hermesHubUrl.trimEnd('/'))
+            .putBoolean("hermes_hub_enabled", next.hermesHubEnabled)
+            .putInt("idle_fade_seconds", next.idleFadeSeconds.coerceIn(0, 120))
             .putString("jellyfin_url", next.jellyfinUrl.trimEnd('/'))
             .putString("jellyfin_api_key", next.jellyfinApiKey)
             .putString("seerr_url", next.seerrUrl.trimEnd('/'))
@@ -239,6 +248,9 @@ class EcosystemConfigStore(context: Context) {
             mediaHubToken = obj.optString("media_hub_token", cur.mediaHubToken),
             hermesUrl = obj.optString("hermes_url", cur.hermesUrl),
             hermesToken = obj.optString("hermes_token", cur.hermesToken),
+            hermesHubUrl = obj.optString("hermes_hub_url", cur.hermesHubUrl),
+            hermesHubEnabled = obj.optBoolean("hermes_hub_enabled", cur.hermesHubEnabled),
+            idleFadeSeconds = obj.optInt("idle_fade_seconds", cur.idleFadeSeconds).coerceIn(0, 120),
             jellyfinUrl = obj.optString("jellyfin_url", cur.jellyfinUrl),
             jellyfinApiKey = obj.optString("jellyfin_api_key", cur.jellyfinApiKey),
             seerrUrl = obj.optString("seerr_url", cur.seerrUrl),

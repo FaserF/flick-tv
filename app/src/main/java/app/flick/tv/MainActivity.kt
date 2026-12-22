@@ -295,23 +295,42 @@ class MainActivity : ComponentActivity() {
                                     )
                                 } else {
                                     val pkgSet = remember(state.apps) { state.apps.map { it.packageName }.toSet() }
+                                    var haCards by remember { mutableStateOf<List<de.faserf.common.SmartFeedCard>>(emptyList()) }
+                                    var hermesHubCard by remember { mutableStateOf<de.faserf.common.SmartFeedCard?>(null) }
                                     var omniTip by remember { mutableStateOf<String?>(null) }
-                                    val smartFeed = remember(ecoCfg, isPhoneMode, pkgSet, omniTip) {
-                                        val base = de.faserf.common.SmartFeedEngine.buildLocalFeed(ecoCfg, isPhoneMode, pkgSet)
-                                        if (!omniTip.isNullOrBlank()) {
-                                            listOf(
-                                                de.faserf.common.SmartFeedCard(
-                                                    id = "omni_tip",
-                                                    badge = "OMNIROUTE AI",
-                                                    title = omniTip!!,
-                                                    subtitle = "Dynamic suggestion for right now",
-                                                    actionType = "tab_hermes",
-                                                    accentHex = "#A78BFA",
-                                                ),
-                                            ) + base
-                                        } else base
+                                    var qrCard by remember { mutableStateOf<de.faserf.common.SmartFeedCard?>(null) }
+                                    var lastActivityMs by remember { mutableStateOf(System.currentTimeMillis()) }
+                                    var isIdle by remember { mutableStateOf(false) }
+                                    LaunchedEffect(ecoCfg.idleFadeSeconds, lastActivityMs) {
+                                        isIdle = false
+                                        if (ecoCfg.idleFadeSeconds > 0) {
+                                            kotlinx.coroutines.delay(ecoCfg.idleFadeSeconds * 1000L)
+                                            isIdle = true
+                                        }
                                     }
-                                    LaunchedEffect(ecoCfg.omniRouteUrl, isPhoneMode) {
+                                    val smartFeed = remember(ecoCfg, isPhoneMode, pkgSet, haCards, hermesHubCard, omniTip) {
+                                        val base = de.faserf.common.SmartFeedEngine.buildLocalFeed(ecoCfg, isPhoneMode, pkgSet)
+                                        val extras = buildList {
+                                            addAll(haCards)
+                                            hermesHubCard?.let(::add)
+                                            if (!omniTip.isNullOrBlank()) {
+                                                add(
+                                                    de.faserf.common.SmartFeedCard(
+                                                        id = "omni_tip",
+                                                        badge = "OMNIROUTE AI",
+                                                        title = omniTip!!,
+                                                        subtitle = "Dynamic suggestion for right now",
+                                                        actionType = "tab_hermes",
+                                                        accentHex = "#A78BFA",
+                                                    ),
+                                                )
+                                            }
+                                        }
+                                        extras + base
+                                    }
+                                    LaunchedEffect(ecoCfg.haUrl, ecoCfg.haToken, ecoCfg.hermesHubEnabled, ecoCfg.hermesHubUrl, ecoCfg.omniRouteUrl, isPhoneMode) {
+                                        haCards = de.faserf.common.SmartFeedEngine.fetchHaBriefingCards(ecoCfg)
+                                        hermesHubCard = de.faserf.common.SmartFeedEngine.fetchHermesHubTip(ecoCfg, isPhoneMode)
                                         omniTip = de.faserf.common.SmartFeedEngine.fetchOmniRouteTip(ecoCfg, isPhoneMode)
                                     }
                                     LaunchedEffect(smartFeed.size) {
@@ -332,14 +351,21 @@ class MainActivity : ComponentActivity() {
                                                 rowOrder = if (ecoCfg.appsOnlyMode) listOf("your_apps") else rowOrder,
                                                 hiddenRows = hiddenRows,
                                                 topSpacerDp = ecoCfg.homeTopSpacerDp,
+                                                isIdle = isIdle,
+                                                onUserActivity = { lastActivityMs = System.currentTimeMillis() },
                                                 onSmartFeedClick = { card ->
-                                                    when (card.actionType) {
-                                                        "tab_ha" -> selectedTab = app.flick.tv.home.LauncherTab.HomeAssistant
-                                                        "tab_media" -> selectedTab = app.flick.tv.home.LauncherTab.MoviesTv
-                                                        "tab_hermes" -> selectedTab = app.flick.tv.home.LauncherTab.Hermes
-                                                        "qr_login" -> ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin)
-                                                        "settings" -> ecosystem.openOverlay(EcosystemOverlay.LauncherSettings)
-                                                        "app" -> state.apps.firstOrNull { it.packageName == card.target }?.let(actions.launchApp)
+                                                    lastActivityMs = System.currentTimeMillis()
+                                                    if (card.actionType == "qr_card" && card.qrUrl.isNotBlank()) {
+                                                        qrCard = card
+                                                    } else {
+                                                        when (card.actionType) {
+                                                            "tab_ha" -> selectedTab = app.flick.tv.home.LauncherTab.HomeAssistant
+                                                            "tab_media" -> selectedTab = app.flick.tv.home.LauncherTab.MoviesTv
+                                                            "tab_hermes" -> selectedTab = app.flick.tv.home.LauncherTab.Hermes
+                                                            "qr_login" -> ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin)
+                                                            "settings" -> ecosystem.openOverlay(EcosystemOverlay.LauncherSettings)
+                                                            "app" -> state.apps.firstOrNull { it.packageName == card.target }?.let(actions.launchApp)
+                                                        }
                                                     }
                                                 },
                                             )
@@ -393,8 +419,23 @@ class MainActivity : ComponentActivity() {
                                         },
                                         activeProfile = activeProf,
                                         onOpenProfiles = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
+                                        isIdle = isIdle,
                                         modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopCenter),
                                     )
+                                    qrCard?.let { activeCard ->
+                                        app.flick.tv.home.SmartFeedQrDialog(
+                                            card = activeCard,
+                                            onOpenPrimary = {
+                                                qrCard = null
+                                                when {
+                                                    activeCard.id.startsWith("ha_") -> selectedTab = app.flick.tv.home.LauncherTab.HomeAssistant
+                                                    activeCard.id == "seerr_pick" || activeCard.id == "media_hub_smart" -> selectedTab = app.flick.tv.home.LauncherTab.MoviesTv
+                                                    else -> selectedTab = app.flick.tv.home.LauncherTab.Hermes
+                                                }
+                                            },
+                                            onDismiss = { qrCard = null },
+                                        )
+                                    }
                                 }
                             }
                         }

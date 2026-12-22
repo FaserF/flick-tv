@@ -104,7 +104,8 @@ fun PixelPhoneShell(
         val chunked = homeApps.chunked(16)
         if (chunked.isEmpty()) listOf(emptyList()) else chunked
     }
-    val pagerState = rememberPagerState(pageCount = { pages.size })
+    // Page 0 = Native AppWidgets page (swipe left from Home Page 1), Page 1+ = Home app grid.
+    val pagerState = rememberPagerState(initialPage = 1, pageCount = { pages.size + 1 })
     val aiLabel = if (cfg.aiAssistantProvider == DeviceModeHelper.AI_GEMINI) "Gemini" else "Hermes"
     var dragAccum by remember { mutableFloatStateOf(0f) }
 
@@ -173,46 +174,48 @@ fun PixelPhoneShell(
                     state = pagerState,
                     modifier = Modifier.fillMaxWidth().weight(1f),
                 ) { pageIdx ->
-                    val pageItems = pages[pageIdx]
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.Bottom),
-                    ) {
-                        pageItems.chunked(4).forEach { row ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
-                            ) {
-                                row.forEach { entry ->
-                                    PixelAdaptiveIcon(
-                                        entry = entry,
-                                        showLabel = true,
-                                        onClick = { onLaunchApp(entry) },
-                                        onLongClick = { actionTarget = entry },
-                                    )
+                    if (pageIdx == 0) {
+                        PixelPhoneWidgetsPage()
+                    } else {
+                        val pageItems = pages[pageIdx - 1]
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.Bottom),
+                        ) {
+                            pageItems.chunked(4).forEach { row ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                ) {
+                                    row.forEach { entry ->
+                                        PixelAdaptiveIcon(
+                                            entry = entry,
+                                            showLabel = true,
+                                            onClick = { onLaunchApp(entry) },
+                                            onLongClick = { actionTarget = entry },
+                                        )
+                                    }
+                                    repeat(4 - row.size) { Spacer(Modifier.size(74.dp)) }
                                 }
-                                repeat(4 - row.size) { Spacer(Modifier.size(74.dp)) }
                             }
                         }
                     }
                 }
-                // Page indicator dots
-                if (pages.size > 1) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        repeat(pages.size) { idx ->
-                            val active = pagerState.currentPage == idx
-                            Box(
-                                Modifier
-                                    .padding(horizontal = 4.dp)
-                                    .size(if (active) 7.dp else 5.dp)
-                                    .clip(CircleShape)
-                                    .background(if (active) Color.White else Color(0x66FFFFFF)),
-                            )
-                        }
+                // Page indicator dots (first dot = Widgets page)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    repeat(pages.size + 1) { idx ->
+                        val active = pagerState.currentPage == idx
+                        Box(
+                            Modifier
+                                .padding(horizontal = 4.dp)
+                                .size(if (active) 7.dp else 5.dp)
+                                .clip(CircleShape)
+                                .background(if (active) Color.White else Color(0x66FFFFFF)),
+                        )
                     }
                 }
             }

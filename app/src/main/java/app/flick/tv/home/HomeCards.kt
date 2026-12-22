@@ -144,13 +144,27 @@ internal fun ContinueCard(
                 }
             }
         }
+        val sourceLabel = remember(item.packageName) {
+            app.flick.tv.apps.AndroidCatalogue.humanizePackageLabel(item.packageName)
+        }
         Box(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.58f).background(
-                Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6020617))),
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.64f).background(
+                Brush.verticalGradient(listOf(Color.Transparent, Color(0xEC020617))),
             ),
         )
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(7.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color(0xA6020617))
+                .border(0.5.dp, Color(0x40FFFFFF), RoundedCornerShape(999.dp))
+                .padding(horizontal = 7.dp, vertical = 2.dp),
+        ) {
+            Text(sourceLabel, color = Color(0xFFF1F5F9), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
         Column(
-            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
+            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
@@ -158,18 +172,24 @@ internal fun ContinueCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = Color.White,
-                fontSize = 13.sp,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Medium,
             )
+            val hasProgress = item.progress.isFinite() && item.progress > 0.01f && item.progress < 1f
+            val pct = if (hasProgress) (item.progress * 100f).toInt().coerceIn(1, 99) else 0
             val meta = buildString {
-                if (item.remainingMinutes > 0) append("${item.remainingMinutes} min left")
-                else if (item.subtitle.isNotBlank()) append(item.subtitle)
+                if (hasProgress) append("$pct%")
+                if (item.remainingMinutes > 0) {
+                    if (isNotEmpty()) append(" · ")
+                    append("${item.remainingMinutes} min left")
+                }
+                if (isEmpty() && item.subtitle.isNotBlank()) append(item.subtitle)
+                if (isEmpty()) append("Up next")
             }
-            if (meta.isNotBlank()) {
-                Text(meta, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color(0xFFCBD5E1), fontSize = 11.sp)
-            }
-            if (item.progress.isFinite() && item.progress > 0f && item.progress < 1f) {
+            Text(meta, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (hasProgress) Color(0xFF7DD3FC) else Color(0xFFCBD5E1), fontSize = 10.sp)
+            if (hasProgress) {
                 Box(
-                    Modifier.padding(top = 4.dp).fillMaxWidth().height(3.dp)
+                    Modifier.padding(top = 3.dp).fillMaxWidth().height(3.dp)
                         .background(Color.White.copy(alpha = 0.24f), CircleShape),
                 ) {
                     Box(
@@ -211,13 +231,27 @@ internal fun SmartFeedCardTile(
             modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                card.badge,
-                color = accent,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    card.badge,
+                    color = accent,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+                if (card.qrUrl.isNotBlank()) {
+                    Text(
+                        "QR",
+                        color = accent,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(accent.copy(alpha = 0.16f))
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                    )
+                }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(card.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(card.subtitle, color = Color(0xFFCBD5E1), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

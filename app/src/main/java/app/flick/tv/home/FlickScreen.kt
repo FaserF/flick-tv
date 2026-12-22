@@ -2,10 +2,16 @@ package app.flick.tv.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
@@ -96,6 +102,8 @@ fun FlickScreen(
     rowOrder: List<String> = listOf("smart_feed", "your_apps", "continue_watching", "channels"),
     hiddenRows: Set<String> = emptySet(),
     topSpacerDp: Int = 76,
+    isIdle: Boolean = false,
+    onUserActivity: () -> Unit = {},
     onSmartFeedClick: (de.faserf.common.SmartFeedCard) -> Unit = {},
 ) {
     if (state.recoveryRequired) {
@@ -131,6 +139,27 @@ fun FlickScreen(
     var hadPanel by remember { mutableStateOf(false) }
     var initialHomeFocusPending by remember { mutableStateOf(true) }
     var homePlaced by remember { mutableStateOf(false) }
+    var activeRowKey by remember { mutableStateOf("smart_feed") }
+    var resumeToken by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                resumeToken++
+                onUserActivity()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    var prevWindowFocused by remember { mutableStateOf(windowFocused) }
+    LaunchedEffect(windowFocused) {
+        if (windowFocused && !prevWindowFocused) {
+            resumeToken++
+            onUserActivity()
+        }
+        prevWindowFocused = windowFocused
+    }
     // Home receives focus only after its panels and overlays have closed.
     val backgroundEnabled = panel == null && !panelVisibility.currentState && !panelVisibility.targetState
     val homeSemantics = if (backgroundEnabled) Modifier else Modifier.clearAndSetSemantics {}
@@ -187,6 +216,17 @@ fun FlickScreen(
     fun closePanel() {
         panelVisibility.targetState = false
         panel = null
+    }
+    LaunchedEffect(resumeToken, state.homeRequestVersion) {
+        if ((resumeToken > 0 || state.homeRequestVersion > 0) && homePlaced && windowFocused && panel == null && backgroundEnabled && !hadPanel) {
+            withFrameNanos { }
+            val preferred = returnFocus.takeIf { it.isNotBlank() && it in requesters }
+            val fallback = displayedApps.firstOrNull()?.let { "app:" + it.packageName }
+                ?: smartFeed.firstOrNull()?.let { "feed:" + it.id }
+                ?: state.continueItems.firstOrNull()?.let { "show:" + it.id }
+                ?: "all-apps"
+            runCatching { requesters[preferred ?: fallback]?.requestFocus() }
+        }
     }
     LaunchedEffect(initialHomeFocusPending, homePlaced, windowFocused, panel, backgroundEnabled, hadPanel, displayedApps.size, smartFeed.size) {
         if (initialHomeFocusPending && homePlaced && windowFocused && panel == null && backgroundEnabled && !hadPanel) {
@@ -264,6 +304,7 @@ fun FlickScreen(
 
     Box(Modifier.fillMaxSize().navigationFeedback()
         .onPreviewKeyEvent { event ->
+            if (event.type == KeyEventType.KeyDown) onUserActivity()
             if (event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_SETTINGS) {
                 if (panel?.isOverlay() == true) return@onPreviewKeyEvent true
                 if (event.type == KeyEventType.KeyDown && !child) openSettings()
@@ -325,10 +366,32 @@ fun FlickScreen(
                 }
             }
             orderedRows.forEach { rowKey ->
+                val isRowActive = activeRowKey == rowKey
+                val rowScaleTarget = when {
+                    isIdle && !isRowActive -> 0.92f
+                    isRowActive -> 1.04f
+                    else -> 0.95f
+                }
+                val rowAlphaTarget = when {
+                    isIdle && !isRowActive -> 0.42f
+                    isIdle && isRowActive -> 0.85f
+                    isRowActive -> 1f
+                    else -> 0.72f
+                }
                 when (rowKey) {
                     "smart_feed" -> if (!child && smartFeed.isNotEmpty()) {
                         item(key = "smart-feed") {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            val sc by animateFloatAsState(rowScaleTarget, tween(140), label = "feedScale")
+                            val al by animateFloatAsState(rowAlphaTarget, tween(180), label = "feedAlpha")
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier
+                                    .graphicsLayer {
+                                        scaleX = sc; scaleY = sc; alpha = al
+                                        transformOrigin = TransformOrigin(0f, 0.5f)
+                                    }
+                                    .onFocusChanged { if (it.hasFocus) activeRowKey = "smart_feed" },
+                            ) {
                                 Text(
                                     "Smart feed",
                                     fontSize = (14 * fontScale).sp,
@@ -356,7 +419,17 @@ fun FlickScreen(
                         }
                     }
                     "your_apps" -> item(key = "apps-dock") {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val sc by animateFloatAsState(rowScaleTarget, tween(140), label = "appsScale")
+                        val al by animateFloatAsState(rowAlphaTarget, tween(180), label = "appsAlpha")
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier
+                                .graphicsLayer {
+                                    scaleX = sc; scaleY = sc; alpha = al
+                                    transformOrigin = TransformOrigin(0f, 0.5f)
+                                }
+                                .onFocusChanged { if (it.hasFocus) activeRowKey = "your_apps" },
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = TvLayout.HomeRowPadding),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -369,11 +442,6 @@ fun FlickScreen(
                                         enabled = backgroundEnabled,
                                         modifier = homeFocus("home-assistant", endBoundary = lastTopAction == "home-assistant"),
                                         onClick = { openPanel(HomePanel.HomeAssistantControls) },
-                                    )
-                                    if (showNextWallpaper) TvAction(
-                                        label = "Next wallpaper", icon = Icons.Default.PhotoLibrary,
-                                        enabled = backgroundEnabled,
-                                        modifier = homeFocus("wallpaper", endBoundary = true), onClick = actions.rotateWallpaper,
                                     )
                                 }
                             }
@@ -426,7 +494,17 @@ fun FlickScreen(
                     }
                     "continue_watching" -> if (!child && state.settings.showContinue && state.continueItems.isNotEmpty()) {
                         item(key = "continue-watching") {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            val sc by animateFloatAsState(rowScaleTarget, tween(140), label = "cwScale")
+                            val al by animateFloatAsState(rowAlphaTarget, tween(180), label = "cwAlpha")
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier
+                                    .graphicsLayer {
+                                        scaleX = sc; scaleY = sc; alpha = al
+                                        transformOrigin = TransformOrigin(0f, 0.5f)
+                                    }
+                                    .onFocusChanged { if (it.hasFocus) activeRowKey = "continue_watching" },
+                            ) {
                                 Text(
                                     "Continue watching",
                                     fontSize = (14 * fontScale).sp,
@@ -458,7 +536,17 @@ fun FlickScreen(
                     "channels" -> if (!child && state.settings.showContinue && state.previewChannels.isNotEmpty()) {
                         item(key = "primary-channel") {
                             val channel = state.previewChannels.first()
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val sc by animateFloatAsState(rowScaleTarget, tween(140), label = "chScale")
+                            val al by animateFloatAsState(rowAlphaTarget, tween(180), label = "chAlpha")
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier
+                                    .graphicsLayer {
+                                        scaleX = sc; scaleY = sc; alpha = al
+                                        transformOrigin = TransformOrigin(0f, 0.5f)
+                                    }
+                                    .onFocusChanged { if (it.hasFocus) activeRowKey = "channels" },
+                            ) {
                                 Text(
                                     channel.displayName,
                                     fontSize = (14 * fontScale).sp,
