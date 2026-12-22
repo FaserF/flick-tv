@@ -28,6 +28,7 @@ import androidx.compose.foundation.background
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import de.faserf.common.UnifiedWallpaperStore
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -301,6 +302,7 @@ class MainActivity : ComponentActivity() {
                                     var qrCard by remember { mutableStateOf<de.faserf.common.SmartFeedCard?>(null) }
                                     var lastActivityMs by remember { mutableStateOf(System.currentTimeMillis()) }
                                     var isIdle by remember { mutableStateOf(false) }
+                                    var focusForYouAction by remember { mutableStateOf<(() -> Unit)?>(null) }
                                     LaunchedEffect(ecoCfg.idleFadeSeconds, lastActivityMs) {
                                         isIdle = false
                                         if (ecoCfg.idleFadeSeconds > 0) {
@@ -342,7 +344,14 @@ class MainActivity : ComponentActivity() {
                                     val hiddenRows = remember(ecoCfg.hiddenHomeRows) {
                                         ecoCfg.hiddenHomeRows.split(',').map { it.trim() }.filter { it.isNotBlank() }.toSet()
                                     }
-                                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                                    androidx.compose.foundation.layout.Box(
+                                        androidx.compose.ui.Modifier.fillMaxSize().onPreviewKeyEvent { ev ->
+                                            if (ev.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
+                                                lastActivityMs = System.currentTimeMillis()
+                                            }
+                                            false
+                                        },
+                                    ) {
                                         when (selectedTab) {
                                             app.flick.tv.home.LauncherTab.ForYou -> FlickScreen(
                                                 state = if (ecoCfg.appsOnlyMode) state.copy(continueItems = emptyList(), previewChannels = emptyList()) else state,
@@ -353,6 +362,7 @@ class MainActivity : ComponentActivity() {
                                                 topSpacerDp = ecoCfg.homeTopSpacerDp,
                                                 isIdle = isIdle,
                                                 onUserActivity = { lastActivityMs = System.currentTimeMillis() },
+                                                onBindFocusAction = { fn -> focusForYouAction = fn },
                                                 onSmartFeedClick = { card ->
                                                     lastActivityMs = System.currentTimeMillis()
                                                     if (card.actionType == "qr_card" && card.qrUrl.isNotBlank()) {
@@ -420,6 +430,9 @@ class MainActivity : ComponentActivity() {
                                         activeProfile = activeProf,
                                         onOpenProfiles = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
                                         isIdle = isIdle,
+                                        onMoveDown = if (selectedTab == app.flick.tv.home.LauncherTab.ForYou) {
+                                            { lastActivityMs = System.currentTimeMillis(); focusForYouAction?.invoke() }
+                                        } else null,
                                         modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopCenter),
                                     )
                                     qrCard?.let { activeCard ->

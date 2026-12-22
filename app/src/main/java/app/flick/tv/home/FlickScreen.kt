@@ -104,6 +104,7 @@ fun FlickScreen(
     topSpacerDp: Int = 76,
     isIdle: Boolean = false,
     onUserActivity: () -> Unit = {},
+    onBindFocusAction: ((() -> Unit) -> Unit)? = null,
     onSmartFeedClick: (de.faserf.common.SmartFeedCard) -> Unit = {},
 ) {
     if (state.recoveryRequired) {
@@ -217,16 +218,26 @@ fun FlickScreen(
         panelVisibility.targetState = false
         panel = null
     }
+    fun focusEntry(): Boolean {
+        val preferred = returnFocus.takeIf { it.isNotBlank() && it in requesters }
+        val fallback = smartFeed.firstOrNull()?.let { "feed:" + it.id }
+            ?: displayedApps.firstOrNull()?.let { "app:" + it.packageName }
+            ?: state.continueItems.firstOrNull()?.let { "show:" + it.id }
+            ?: "all-apps"
+        return runCatching {
+            val req = requesters[preferred ?: fallback] ?: return false
+            req.requestFocus()
+            true
+        }.getOrDefault(false)
+    }
+    LaunchedEffect(onBindFocusAction, displayedApps.size, smartFeed.size, state.continueItems.size) {
+        onBindFocusAction?.invoke { focusEntry() }
+    }
     LaunchedEffect(resumeToken, state.homeRequestVersion) {
         if ((resumeToken > 0 || state.homeRequestVersion > 0) && homePlaced && windowFocused && panel == null && backgroundEnabled && !hadPanel) {
             kotlinx.coroutines.delay(180L)
             withFrameNanos { }
-            val preferred = returnFocus.takeIf { it.isNotBlank() && it in requesters }
-            val fallback = displayedApps.firstOrNull()?.let { "app:" + it.packageName }
-                ?: smartFeed.firstOrNull()?.let { "feed:" + it.id }
-                ?: state.continueItems.firstOrNull()?.let { "show:" + it.id }
-                ?: "all-apps"
-            runCatching { requesters[preferred ?: fallback]?.requestFocus() }
+            focusEntry()
         }
     }
     LaunchedEffect(initialHomeFocusPending, homePlaced, windowFocused, panel, backgroundEnabled, hadPanel, displayedApps.size, smartFeed.size) {

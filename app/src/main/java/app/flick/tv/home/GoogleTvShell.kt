@@ -49,7 +49,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import kotlinx.coroutines.delay
@@ -105,6 +111,7 @@ fun GoogleTvTopTabs(
     activeProfile: Profile? = null,
     onOpenProfiles: () -> Unit = {},
     isIdle: Boolean = false,
+    onMoveDown: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val barAlpha by animateFloatAsState(if (isIdle) 0.38f else 1f, tween(if (isIdle) 420 else 120), label = "topBarAlpha")
@@ -124,6 +131,12 @@ fun GoogleTvTopTabs(
             .graphicsLayer { alpha = barAlpha }
             .background(Brush.verticalGradient(listOf(Color(0x99020617), Color(0x44020617), Color.Transparent)))
             .padding(horizontal = 44.dp, vertical = 18.dp)
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown && onMoveDown != null) {
+                    onMoveDown()
+                    true
+                } else false
+            }
             .focusRestorer { activeRequester },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
