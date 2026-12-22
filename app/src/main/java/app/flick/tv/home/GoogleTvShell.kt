@@ -90,6 +90,7 @@ fun GoogleTvTopTabs(
     onOpenSettings: () -> Unit,
     onOpenMediaHub: () -> Unit,
     onOpenQrLogin: () -> Unit = {},
+    onOpenAiAssistant: () -> Unit = {},
     activeProfile: Profile? = null,
     onOpenProfiles: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -143,6 +144,7 @@ fun GoogleTvTopTabs(
         }
         Spacer(Modifier.weight(1f))
         NowPlayingPill(onOpenMediaHub = onOpenMediaHub)
+        GlassCircleButton(icon = Icons.Default.AutoAwesome, desc = "AI Assistant (Hermes / Gemini)", onClick = onOpenAiAssistant)
         GlassCircleButton(icon = Icons.Default.QrCode2, desc = "Sign in with QR / HA SSO", onClick = onOpenQrLogin)
         if (activeProfile != null) {
             Surface(

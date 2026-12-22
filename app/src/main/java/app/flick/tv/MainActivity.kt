@@ -166,12 +166,20 @@ class MainActivity : ComponentActivity() {
                                 app.flick.tv.home.HomePolicy.homeAppPackages(state.settings, state.apps).toSet()
                             }
                             val context = androidx.compose.ui.platform.LocalContext.current
+                            val ecoCfg by ecosystem.configStore.state.collectAsStateWithLifecycle()
+                            val isPhoneMode = remember(ecoCfg.formFactorOverride) {
+                                de.faserf.common.DeviceModeHelper.isPhoneMode(context, ecoCfg.formFactorOverride)
+                            }
                             val unifiedWall by de.faserf.common.UnifiedWallpaperStore.state.collectAsStateWithLifecycle()
                             LaunchedEffect(unifiedWall.intervalSeconds, unifiedWall.sourceMode) {
                                 while (true) {
                                     kotlinx.coroutines.delay(unifiedWall.intervalSeconds.coerceIn(15, 900) * 1000L)
                                     de.faserf.common.UnifiedWallpaperStore.advanceFallback(context)
                                 }
+                            }
+                            LaunchedEffect(isPhoneMode) {
+                                requestedOrientation = if (isPhoneMode) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                                    else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                             }
                             androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
                                 // Hardware-accelerated 720p cached rotating 4K wallpaper backdrop (fast on 2GB RAM TVs)
@@ -203,61 +211,81 @@ class MainActivity : ComponentActivity() {
                                         ),
                                     ),
                                 )
-                                AnimatedContent(
-                                    targetState = selectedTab,
-                                    transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(90)) },
-                                    modifier = androidx.compose.ui.Modifier.fillMaxSize(),
-                                    label = "MainTabs",
-                                ) { tab ->
-                                    when (tab) {
-                                        app.flick.tv.home.LauncherTab.ForYou -> FlickScreen(state, actions)
-                                        app.flick.tv.home.LauncherTab.MoviesTv -> de.faserf.mediahub.MediaHubEcosystemScreen(
-                                            configStore = ecosystem.configStore,
-                                            onPlayStream = { _, streamUrl ->
-                                                if (streamUrl.isNotBlank()) openAndroid(Intent(Intent.ACTION_VIEW, Uri.parse(streamUrl)).setType("video/*"))
-                                            },
-                                            onBack = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
-                                        )
-                                        app.flick.tv.home.LauncherTab.HomeAssistant -> app.flick.tv.home.HomeAssistantTabScreen(
-                                            configStore = ecosystem.configStore,
-                                            controls = state.homeControls,
-                                            onToggleControl = { ctrl -> model.setHomePower(ctrl, ctrl.state != "on") },
-                                            onOpenDashboard = {
-                                                val haUrl = ecosystem.configStore.current.haUrl.trimEnd('/')
-                                                if (haUrl.isNotBlank()) openAndroid(Intent(Intent.ACTION_VIEW, Uri.parse("$haUrl${ecosystem.configStore.current.haDashboardPath}")))
-                                                else model.message("Configure Home Assistant URL in Settings first")
-                                            },
-                                            onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
-                                            onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
-                                            onBackHome = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
-                                        )
-                                        app.flick.tv.home.LauncherTab.Hermes -> de.faserf.hermesjarvis.HermesAgentScreen(
-                                            configStore = ecosystem.configStore,
-                                            onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
-                                            onBack = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
-                                        )
-                                        app.flick.tv.home.LauncherTab.Apps -> app.flick.tv.home.AppsTabScreen(
-                                            apps = state.apps,
-                                            pinnedPackages = pinnedSet,
-                                            onLaunch = actions.launchApp,
-                                            onTogglePin = { entry, isPinned ->
-                                                val cur = state.settings.favorites ?: pinnedSet.toList()
-                                                val next = if (isPinned) cur - entry.packageName else (app.flick.tv.home.HomePolicy.addFavorite(cur, entry.packageName) ?: cur)
-                                                model.updateSettings(state.settings, state.settings.copy(favorites = next))
-                                            },
-                                        )
+                                if (isPhoneMode) {
+                                    app.flick.tv.home.PixelPhoneShell(
+                                        apps = state.apps,
+                                        configStore = ecosystem.configStore,
+                                        onLaunchApp = actions.launchApp,
+                                        onOpenHermes = { ecosystem.openOverlay(EcosystemOverlay.HermesAgent) },
+                                        onOpenMediaHub = { ecosystem.openOverlay(EcosystemOverlay.MediaHub) },
+                                        onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
+                                        onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                                    )
+                                } else {
+                                    AnimatedContent(
+                                        targetState = selectedTab,
+                                        transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(90)) },
+                                        modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                                        label = "MainTabs",
+                                    ) { tab ->
+                                        when (tab) {
+                                            app.flick.tv.home.LauncherTab.ForYou -> FlickScreen(
+                                                if (ecoCfg.appsOnlyMode) state.copy(continueItems = emptyList(), previewChannels = emptyList()) else state,
+                                                actions,
+                                            )
+                                            app.flick.tv.home.LauncherTab.MoviesTv -> de.faserf.mediahub.MediaHubEcosystemScreen(
+                                                configStore = ecosystem.configStore,
+                                                onPlayStream = { _, streamUrl ->
+                                                    if (streamUrl.isNotBlank()) openAndroid(Intent(Intent.ACTION_VIEW, Uri.parse(streamUrl)).setType("video/*"))
+                                                },
+                                                onBack = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
+                                            )
+                                            app.flick.tv.home.LauncherTab.HomeAssistant -> app.flick.tv.home.HomeAssistantTabScreen(
+                                                configStore = ecosystem.configStore,
+                                                controls = state.homeControls,
+                                                onToggleControl = { ctrl -> model.setHomePower(ctrl, ctrl.state != "on") },
+                                                onOpenDashboard = {
+                                                    val haUrl = ecosystem.configStore.current.haUrl.trimEnd('/')
+                                                    if (haUrl.isNotBlank()) openAndroid(Intent(Intent.ACTION_VIEW, Uri.parse("$haUrl${ecosystem.configStore.current.haDashboardPath}")))
+                                                    else model.message("Configure Home Assistant URL in Settings first")
+                                                },
+                                                onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                                                onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
+                                                onBackHome = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
+                                            )
+                                            app.flick.tv.home.LauncherTab.Hermes -> de.faserf.hermesjarvis.HermesAgentScreen(
+                                                configStore = ecosystem.configStore,
+                                                onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                                                onBack = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
+                                            )
+                                            app.flick.tv.home.LauncherTab.Apps -> app.flick.tv.home.AppsTabScreen(
+                                                apps = state.apps,
+                                                pinnedPackages = pinnedSet,
+                                                onLaunch = actions.launchApp,
+                                                onTogglePin = { entry, isPinned ->
+                                                    val cur = state.settings.favorites ?: pinnedSet.toList()
+                                                    val next = if (isPinned) cur - entry.packageName else (app.flick.tv.home.HomePolicy.addFavorite(cur, entry.packageName) ?: cur)
+                                                    model.updateSettings(state.settings, state.settings.copy(favorites = next))
+                                                },
+                                            )
+                                        }
                                     }
+                                    app.flick.tv.home.GoogleTvTopTabs(
+                                        selected = selectedTab,
+                                        onSelect = { selectedTab = it },
+                                        onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                                        onOpenMediaHub = { selectedTab = app.flick.tv.home.LauncherTab.MoviesTv },
+                                        onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
+                                        onOpenAiAssistant = {
+                                            de.faserf.common.DeviceModeHelper.launchAiAssistant(context, ecoCfg) {
+                                                selectedTab = app.flick.tv.home.LauncherTab.Hermes
+                                            }
+                                        },
+                                        activeProfile = activeProf,
+                                        onOpenProfiles = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
+                                        modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopCenter),
+                                    )
                                 }
-                                app.flick.tv.home.GoogleTvTopTabs(
-                                    selected = selectedTab,
-                                    onSelect = { selectedTab = it },
-                                    onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
-                                    onOpenMediaHub = { selectedTab = app.flick.tv.home.LauncherTab.MoviesTv },
-                                    onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
-                                    activeProfile = activeProf,
-                                    onOpenProfiles = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
-                                    modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopCenter),
-                                )
                             }
                         }
                     }

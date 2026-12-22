@@ -54,7 +54,10 @@ class AndroidCatalogue(context: Context) {
     private suspend fun readApps(): List<AppEntry> = withContext(Dispatchers.IO) {
         val manager = context.packageManager
         val homes = homePackages()
-        manager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0)
+        val tvItems = manager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0)
+        val phoneItems = manager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+        val combined = if (tvItems.isNotEmpty() && de.faserf.common.DeviceModeHelper.isTvHardware(context)) tvItems else (tvItems + phoneItems)
+        combined
             .distinctBy { it.activityInfo.packageName }.filter { it.activityInfo.packageName != context.packageName }
             .map { item ->
                 currentCoroutineContext().ensureActive()

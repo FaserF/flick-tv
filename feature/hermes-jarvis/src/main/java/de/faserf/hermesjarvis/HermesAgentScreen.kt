@@ -140,6 +140,7 @@ fun HermesAgentScreen(
         }
 
         // 4 KPI Gauge Cards
+        HermesChatAndFleetStrip(configStore = configStore)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(14.dp),

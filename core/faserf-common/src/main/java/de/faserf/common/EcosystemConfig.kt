@@ -46,6 +46,9 @@ data class FaserfRuntimeConfig(
     val autoBackupEnabled: Boolean = true,
     val launcherTileHidden: Boolean = false,
     val setupCompleted: Boolean = false,
+    val formFactorOverride: String = "auto",
+    val aiAssistantProvider: String = "hermes",
+    val appsOnlyMode: Boolean = false,
     val wolMac: String = "",
 ) {
     val mqttConfigured: Boolean get() = mqttHost.isNotBlank()
@@ -121,6 +124,9 @@ class EcosystemConfigStore(context: Context) {
         autoBackupEnabled = prefs.getBoolean("auto_backup_enabled", true),
         launcherTileHidden = prefs.getBoolean("launcher_tile_hidden", false),
         setupCompleted = prefs.getBoolean("setup_completed", false),
+        formFactorOverride = prefs.getString("form_factor_override", "auto").orEmpty().ifBlank { "auto" },
+        aiAssistantProvider = prefs.getString("ai_assistant_provider", "hermes").orEmpty().ifBlank { "hermes" },
+        appsOnlyMode = prefs.getBoolean("apps_only_mode", false),
         wolMac = prefs.getString("wol_mac", "") ?: "",
     )
 
@@ -162,6 +168,9 @@ class EcosystemConfigStore(context: Context) {
             .putBoolean("auto_backup_enabled", next.autoBackupEnabled)
             .putBoolean("launcher_tile_hidden", next.launcherTileHidden)
             .putBoolean("setup_completed", next.setupCompleted)
+            .putString("form_factor_override", next.formFactorOverride)
+            .putString("ai_assistant_provider", next.aiAssistantProvider)
+            .putBoolean("apps_only_mode", next.appsOnlyMode)
             .putString("wol_mac", next.wolMac)
             .apply()
         _state.value = next
@@ -200,6 +209,9 @@ class EcosystemConfigStore(context: Context) {
             localAdbEnabled = obj.optBoolean("local_adb_enabled", cur.localAdbEnabled),
             autoBackupEnabled = obj.optBoolean("auto_backup_enabled", cur.autoBackupEnabled),
             setupCompleted = obj.optBoolean("setup_completed", cur.setupCompleted),
+            formFactorOverride = obj.optString("form_factor_override", cur.formFactorOverride).ifBlank { cur.formFactorOverride },
+            aiAssistantProvider = obj.optString("ai_assistant_provider", cur.aiAssistantProvider).ifBlank { cur.aiAssistantProvider },
+            appsOnlyMode = obj.optBoolean("apps_only_mode", cur.appsOnlyMode),
             wolMac = obj.optString("wol_mac", cur.wolMac),
         )
     }
@@ -222,6 +234,9 @@ class EcosystemConfigStore(context: Context) {
         put("local_adb_enabled", c.localAdbEnabled)
         put("use_ha_webview_dream", c.useHaWebViewDream)
         put("launcher_tile_hidden", c.launcherTileHidden)
+        put("form_factor_override", c.formFactorOverride)
+        put("ai_assistant_provider", c.aiAssistantProvider)
+        put("apps_only_mode", c.appsOnlyMode)
         put("wol_mac", c.wolMac)
     }
 }

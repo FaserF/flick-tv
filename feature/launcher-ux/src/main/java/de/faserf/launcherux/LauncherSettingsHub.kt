@@ -299,6 +299,29 @@ fun LauncherSettingsHub(
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
                     when (cat) {
                         SettingsCategory.System -> {
+                            item {
+                                OsSettingRow(
+                                    "Device Form Factor",
+                                    "Current: ${cfg.formFactorOverride.uppercase()}  •  click to cycle Auto / TV / Phone",
+                                    Icons.Default.Tv,
+                                ) {
+                                    val modes = listOf("auto", "tv", "phone")
+                                    val next = modes[(modes.indexOf(cfg.formFactorOverride) + 1) % modes.size]
+                                    configStore.update { it.copy(formFactorOverride = next) }
+                                    notice = "Form factor: ${next.uppercase()}"
+                                }
+                            }
+                            item {
+                                OsSettingRow(
+                                    "AI Assistant Button",
+                                    "Current: ${if (cfg.aiAssistantProvider == "gemini") "Google Gemini" else "Hermes Agent"}  •  click to toggle",
+                                    Icons.Default.SmartToy,
+                                ) {
+                                    val next = if (cfg.aiAssistantProvider == "gemini") "hermes" else "gemini"
+                                    configStore.update { it.copy(aiAssistantProvider = next) }
+                                    notice = "AI Assistant: ${if (next == "gemini") "Google Gemini" else "Hermes Agent"}"
+                                }
+                            }
                             item { OsSettingRow("Android TV OS Settings", "Open full system settings", Icons.Default.Tv, onClick = onOpenAndroidSettings) }
                             item { OsSettingRow("Display & Sound", "HDMI, resolution, audio output", Icons.Default.GraphicEq) { launchSystem(context, Settings.ACTION_DISPLAY_SETTINGS) } }
                             item { OsSettingRow("Network & Wi-Fi", "Connections & IP status", Icons.Default.Hub) { launchSystem(context, Settings.ACTION_WIFI_SETTINGS) } }
@@ -307,6 +330,16 @@ fun LauncherSettingsHub(
                             item { OsSettingRow("Accessibility Service", "Enable remote key & automation bridge", Icons.Default.Settings) { launchSystem(context, Settings.ACTION_ACCESSIBILITY_SETTINGS) } }
                         }
                         SettingsCategory.HomeLayout -> {
+                            item {
+                                OsSettingRow(
+                                    "Apps-Only Mode",
+                                    if (cfg.appsOnlyMode) "ON — Clean apps dock only (hides Watch Next & channels)" else "OFF — Full Google TV recommendations",
+                                    Icons.Default.Apps,
+                                ) {
+                                    configStore.update { it.copy(appsOnlyMode = !it.appsOnlyMode) }
+                                    notice = "Apps-Only Mode: ${if (!cfg.appsOnlyMode) "ON" else "OFF"}"
+                                }
+                            }
                             item { OsSettingRow("Reset Home Layout to Default (13 Apps)", "Restores the 12 core slots + Media Hub before All Apps", Icons.Default.Home) { onResetDefaultLayout(); notice = "Default layout restored" } }
                             item { OsSettingRow("Core Themes, Clock & Controls", "Open classic launcher drawer options", Icons.Default.Palette, onClick = onOpenCoreSettings) }
                         }
