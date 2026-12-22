@@ -180,11 +180,18 @@ class AndroidCatalogue(context: Context) {
                 while (cursor.moveToNext() && channels.size < 20) {
                     val id = cursor.getLong(0)
                     val pkg = cursor.getString(1).orEmpty()
+                    if (pkg == context.packageName) continue
                     val appLabel = runCatching {
                         val ai = context.packageManager.getApplicationInfo(pkg, 0)
                         context.packageManager.getApplicationLabel(ai).toString()
                     }.getOrDefault("")
-                    val name = cursor.getString(2).orEmpty().ifBlank { appLabel.ifBlank { pkg.substringAfterLast('.') } }
+                    val cleanFallback = humanizePackageLabel(pkg)
+                    val rawName = cursor.getString(2).orEmpty().trim()
+                    val name = when {
+                        rawName.isNotBlank() && !rawName.equals(pkg.substringAfterLast('.'), ignoreCase = true) && !rawName.endsWith("atv", ignoreCase = true) -> rawName
+                        appLabel.isNotBlank() -> appLabel
+                        else -> cleanFallback
+                    }
                     if (pkg.isNotBlank()) channels[id] = pkg to name
                 }
             }
@@ -240,9 +247,33 @@ class AndroidCatalogue(context: Context) {
             if (items.isEmpty()) return@mapNotNull null
             val meta = channels[chId]
             val pkg = meta?.first ?: items.first().packageName
-            val name = meta?.second ?: pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() }
+            if (pkg == context.packageName) return@mapNotNull null
+            val name = meta?.second ?: humanizePackageLabel(pkg)
             PreviewChannel(chId, pkg, name, items)
         }.take(8)
+    }
+
+    private fun humanizePackageLabel(pkg: String): String = when (pkg.lowercase()) {
+        "tv.emby.embyatv" -> "Emby"
+        "org.jellyfin.androidtv" -> "Jellyfin"
+        "com.edde746.plezy" -> "Plezy"
+        "org.smarttube.stable", "com.teamsmarttube.videomanager.tv" -> "SmartTube"
+        "com.netflix.ninja", "com.netflix.ninja.clone" -> "Netflix"
+        "com.disney.disneyplus" -> "Disney+"
+        "com.amazon.amazonvideo.livingroom", "com.amazon.amazonvideo.livingroom.mod" -> "Prime Video"
+        "com.spotify.tv.android" -> "Spotify"
+        "com.zdf.android.mediathek" -> "ZDF"
+        "de.swr.avp.ard.tv" -> "ARD"
+        "tv.twitch.android.app" -> "Twitch"
+        "com.soundcloud.android" -> "SoundCloud"
+        "com.google.android.youtube.tv" -> "YouTube"
+        "com.google.android.youtube.tvmusic" -> "YouTube Music"
+        else -> pkg.substringAfterLast('.')
+            .replace(Regex("(?i)(androidtv|atv|livingroom|tv)$"), "")
+            .replace('_', ' ')
+            .trim()
+            .replaceFirstChar { it.uppercase() }
+            .ifBlank { pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() } }
     }
 
     fun launch(packageName: String, tvOnly: Boolean = false) {

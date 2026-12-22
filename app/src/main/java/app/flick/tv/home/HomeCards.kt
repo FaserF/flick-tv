@@ -1,16 +1,21 @@
 package app.flick.tv.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -21,6 +26,7 @@ import app.flick.tv.ui.components.TvFocusSurface
 import app.flick.tv.ui.theme.TvLayout
 import coil.compose.AsyncImage
 import de.faserf.common.FaserfLogger
+import de.faserf.common.SmartFeedCard
 
 @Composable
 internal fun AppCard(
@@ -137,6 +143,48 @@ internal fun ContinueCard(
                             .background(Color(0xFF38BDF8), CircleShape),
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SmartFeedCardTile(
+    card: SmartFeedCard,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accent = remember(card.accentHex) {
+        runCatching { Color(android.graphics.Color.parseColor(card.accentHex)) }.getOrDefault(Color(0xFF38BDF8))
+    }
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(18.dp)),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color(0x520F172A),
+            focusedContainerColor = Color(0x881E293B),
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, accent.copy(alpha = 0.30f)), shape = RoundedCornerShape(18.dp)),
+            focusedBorder = Border(BorderStroke(2.dp, accent), shape = RoundedCornerShape(18.dp)),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        modifier = modifier.size(258.dp, 108.dp),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(14.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                card.badge,
+                color = accent,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(card.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(card.subtitle, color = Color(0xFFCBD5E1), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

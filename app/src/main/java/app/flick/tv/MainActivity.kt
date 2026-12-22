@@ -222,6 +222,35 @@ class MainActivity : ComponentActivity() {
                                         onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
                                     )
                                 } else {
+                                    val pkgSet = remember(state.apps) { state.apps.map { it.packageName }.toSet() }
+                                    var omniTip by remember { mutableStateOf<String?>(null) }
+                                    val smartFeed = remember(ecoCfg, isPhoneMode, pkgSet, omniTip) {
+                                        val base = de.faserf.common.SmartFeedEngine.buildLocalFeed(ecoCfg, isPhoneMode, pkgSet)
+                                        if (!omniTip.isNullOrBlank()) {
+                                            listOf(
+                                                de.faserf.common.SmartFeedCard(
+                                                    id = "omni_tip",
+                                                    badge = "OMNIROUTE AI",
+                                                    title = omniTip!!,
+                                                    subtitle = "Dynamic suggestion for right now",
+                                                    actionType = "tab_hermes",
+                                                    accentHex = "#A78BFA",
+                                                ),
+                                            ) + base
+                                        } else base
+                                    }
+                                    LaunchedEffect(ecoCfg.omniRouteUrl, isPhoneMode) {
+                                        omniTip = de.faserf.common.SmartFeedEngine.fetchOmniRouteTip(ecoCfg, isPhoneMode)
+                                    }
+                                    LaunchedEffect(smartFeed.size) {
+                                        if (!isPhoneMode) app.flick.tv.apps.LauncherChannelPublisher.sync(context, smartFeed)
+                                    }
+                                    val rowOrder = remember(ecoCfg.homeRowOrder) {
+                                        ecoCfg.homeRowOrder.split(',').map { it.trim() }.filter { it.isNotBlank() }
+                                    }
+                                    val hiddenRows = remember(ecoCfg.hiddenHomeRows) {
+                                        ecoCfg.hiddenHomeRows.split(',').map { it.trim() }.filter { it.isNotBlank() }.toSet()
+                                    }
                                     AnimatedContent(
                                         targetState = selectedTab,
                                         transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(90)) },
@@ -230,8 +259,22 @@ class MainActivity : ComponentActivity() {
                                     ) { tab ->
                                         when (tab) {
                                             app.flick.tv.home.LauncherTab.ForYou -> FlickScreen(
-                                                if (ecoCfg.appsOnlyMode) state.copy(continueItems = emptyList(), previewChannels = emptyList()) else state,
-                                                actions,
+                                                state = if (ecoCfg.appsOnlyMode) state.copy(continueItems = emptyList(), previewChannels = emptyList()) else state,
+                                                actions = actions,
+                                                smartFeed = if (ecoCfg.appsOnlyMode) emptyList() else smartFeed,
+                                                rowOrder = if (ecoCfg.appsOnlyMode) listOf("your_apps") else rowOrder,
+                                                hiddenRows = hiddenRows,
+                                                topSpacerDp = ecoCfg.homeTopSpacerDp,
+                                                onSmartFeedClick = { card ->
+                                                    when (card.actionType) {
+                                                        "tab_ha" -> selectedTab = app.flick.tv.home.LauncherTab.HomeAssistant
+                                                        "tab_media" -> selectedTab = app.flick.tv.home.LauncherTab.MoviesTv
+                                                        "tab_hermes" -> selectedTab = app.flick.tv.home.LauncherTab.Hermes
+                                                        "qr_login" -> ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin)
+                                                        "settings" -> ecosystem.openOverlay(EcosystemOverlay.LauncherSettings)
+                                                        "app" -> state.apps.firstOrNull { it.packageName == card.target }?.let(actions.launchApp)
+                                                    }
+                                                },
                                             )
                                             app.flick.tv.home.LauncherTab.MoviesTv -> de.faserf.mediahub.MediaHubEcosystemScreen(
                                                 configStore = ecosystem.configStore,

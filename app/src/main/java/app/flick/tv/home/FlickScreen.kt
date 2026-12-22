@@ -89,7 +89,15 @@ internal sealed interface HomePanel {
 }
 
 @Composable
-fun FlickScreen(state: HomeState, actions: HomeActions) {
+fun FlickScreen(
+    state: HomeState,
+    actions: HomeActions,
+    smartFeed: List<de.faserf.common.SmartFeedCard> = emptyList(),
+    rowOrder: List<String> = listOf("smart_feed", "continue_watching", "your_apps", "channels"),
+    hiddenRows: Set<String> = emptySet(),
+    topSpacerDp: Int = 180,
+    onSmartFeedClick: (de.faserf.common.SmartFeedCard) -> Unit = {},
+) {
     if (state.recoveryRequired) {
         RecoveryScreen(actions.openRecoverySettings)
         return
@@ -279,12 +287,15 @@ fun FlickScreen(state: HomeState, actions: HomeActions) {
             // Live rotating 4K wallpaper is rendered edge-to-edge behind all tabs in MainActivity.
         }
         val homeListState = rememberLazyListState()
+        val orderedRows = remember(rowOrder, hiddenRows) {
+            rowOrder.filter { it !in hiddenRows }.distinct().ifEmpty { listOf("your_apps") }
+        }
         LazyColumn(
             state = homeListState,
             modifier = Modifier.fillMaxSize().padding(horizontal = TvLayout.SafeHorizontal)
                 .then(homeSemantics),
-            contentPadding = PaddingValues(top = 112.dp, bottom = 44.dp),
-            verticalArrangement = Arrangement.spacedBy(26.dp),
+            contentPadding = PaddingValues(top = topSpacerDp.coerceIn(60, 340).dp, bottom = 48.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             if (!homeText.isNullOrBlank()) {
                 item(key = "home-banner-text") {
@@ -301,132 +312,152 @@ fun FlickScreen(state: HomeState, actions: HomeActions) {
                     Text("Use Left or Right to move. OK saves. Back cancels.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF38BDF8))
                 }
             }
-            // 1. APPS DOCK FIRST (12 core slots + Media Hub slot 13 + All Apps)
-            item(key = "apps-dock") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = TvLayout.HomeRowPadding),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Your apps", fontSize = (15 * fontScale).sp, color = Color.White.copy(alpha = .90f))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (!child && state.settings.showHomeAssistant && state.haConfiguration.configured) TvAction(
-                                label = "Home Assistant", icon = FlickIcons.HomeAssistant,
-                                enabled = backgroundEnabled,
-                                modifier = homeFocus("home-assistant", endBoundary = lastTopAction == "home-assistant"),
-                                onClick = { openPanel(HomePanel.HomeAssistantControls) },
-                            )
-                            if (showNextWallpaper) TvAction(
-                                label = "Next wallpaper", icon = Icons.Default.PhotoLibrary,
-                                enabled = backgroundEnabled,
-                                modifier = homeFocus("wallpaper", endBoundary = true), onClick = actions.rotateWallpaper,
-                            )
-                            Box(Modifier.onPlaced { profilePlaced = true }.size(1.dp).then(homeFocus("profile", startBoundary = true, endBoundary = lastTopAction == "profile")))
-                        }
-                    }
-                    LazyRow(
-                        state = appsScroll,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        contentPadding = PaddingValues(TvLayout.HomeRowPadding),
-                    ) {
-                        itemsIndexed(displayedApps, key = { _, app -> app.packageName }) { index, app ->
-                            AppCard(
-                                app,
-                                enabled = backgroundEnabled,
-                                modifier = homeFocus(
-                                    "app:" + app.packageName,
-                                    startBoundary = index == 0,
-                                    endBoundary = child && index == displayedApps.lastIndex,
-                                ),
-                                compact = state.settings.compactTiles,
-                                moving = moving == app.packageName,
-                                onClick = {
-                                    if (moving != null) {
-                                        actions.reorderApps(profile.id, moveOrder)
-                                        moving = null
-                                    } else actions.launchApp(app)
-                                },
-                                onLongClick = { openPanel(HomePanel.AppOptions(app)) },
-                            )
-                        }
-                        if (!child) item(key = "all-apps") {
-                            TvFocusSurface(
-                                onClick = { openPanel(HomePanel.AllApps) },
-                                enabled = backgroundEnabled,
-                                modifier = homeFocus("all-apps", startBoundary = displayedApps.isEmpty(), endBoundary = true)
-                                    .width(TvLayout.appTileWidth(state.settings.compactTiles)).aspectRatio(16f / 9f),
-                            ) {
-                                Column(
-                                    Modifier.align(Alignment.Center),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+            orderedRows.forEach { rowKey ->
+                when (rowKey) {
+                    "smart_feed" -> if (!child && smartFeed.isNotEmpty()) {
+                        item(key = "smart-feed") {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    "Smart feed",
+                                    fontSize = (14 * fontScale).sp,
+                                    color = Color.White.copy(alpha = .88f),
+                                    modifier = Modifier.padding(horizontal = TvLayout.HomeRowPadding),
+                                )
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                    contentPadding = PaddingValues(TvLayout.HomeRowPadding),
                                 ) {
-                                    Icon(Icons.Default.Apps, "All apps", Modifier.size(30.dp))
-                                    Text("All apps", fontSize = 11.sp, color = Color(0xFFCBD5E1))
+                                    items(smartFeed, key = { it.id }) { card ->
+                                        SmartFeedCardTile(card = card, onClick = { onSmartFeedClick(card) })
+                                    }
                                 }
                             }
                         }
                     }
-                    if (state.loading && apps.isEmpty()) Text("Loading apps…", style = MaterialTheme.typography.bodyMedium)
-                    if (!state.loading && child && displayedApps.isEmpty()) Text("No allowed apps are installed.", style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-
-            // 2. CONTINUE WATCHING ROW
-            if (!child && state.settings.showContinue && state.continueItems.isNotEmpty()) {
-                item(key = "continue-watching") {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            "Continue watching",
-                            fontSize = (15 * fontScale).sp,
-                            color = Color.White.copy(alpha = .90f),
-                            modifier = Modifier.padding(horizontal = TvLayout.HomeRowPadding),
-                        )
-                        LazyRow(
-                            state = continueScroll,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            contentPadding = PaddingValues(TvLayout.HomeRowPadding),
-                        ) {
-                            itemsIndexed(state.continueItems, key = { _, item -> item.id }) { index, item ->
-                                ContinueCard(
-                                    item,
-                                    enabled = backgroundEnabled,
-                                    modifier = homeFocus(
-                                        "show:" + item.id,
-                                        startBoundary = index == 0,
-                                        endBoundary = index == state.continueItems.lastIndex,
-                                    ),
-                                    onClick = { actions.openContinue(item) },
-                                    onLongClick = { openPanel(HomePanel.ContinueOptions(item)) },
+                    "your_apps" -> item(key = "apps-dock") {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = TvLayout.HomeRowPadding),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("Your apps", fontSize = (14 * fontScale).sp, color = Color.White.copy(alpha = .88f))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    if (!child && state.settings.showHomeAssistant && state.haConfiguration.configured) TvAction(
+                                        label = "Home Assistant", icon = FlickIcons.HomeAssistant,
+                                        enabled = backgroundEnabled,
+                                        modifier = homeFocus("home-assistant", endBoundary = lastTopAction == "home-assistant"),
+                                        onClick = { openPanel(HomePanel.HomeAssistantControls) },
+                                    )
+                                    if (showNextWallpaper) TvAction(
+                                        label = "Next wallpaper", icon = Icons.Default.PhotoLibrary,
+                                        enabled = backgroundEnabled,
+                                        modifier = homeFocus("wallpaper", endBoundary = true), onClick = actions.rotateWallpaper,
+                                    )
+                                    Box(Modifier.onPlaced { profilePlaced = true }.size(1.dp).then(homeFocus("profile", startBoundary = true, endBoundary = lastTopAction == "profile")))
+                                }
+                            }
+                            LazyRow(
+                                state = appsScroll,
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                contentPadding = PaddingValues(TvLayout.HomeRowPadding),
+                            ) {
+                                itemsIndexed(displayedApps, key = { _, app -> app.packageName }) { index, app ->
+                                    AppCard(
+                                        app,
+                                        enabled = backgroundEnabled,
+                                        modifier = homeFocus(
+                                            "app:" + app.packageName,
+                                            startBoundary = index == 0,
+                                            endBoundary = child && index == displayedApps.lastIndex,
+                                        ),
+                                        compact = state.settings.compactTiles,
+                                        moving = moving == app.packageName,
+                                        onClick = {
+                                            if (moving != null) {
+                                                actions.reorderApps(profile.id, moveOrder)
+                                                moving = null
+                                            } else actions.launchApp(app)
+                                        },
+                                        onLongClick = { openPanel(HomePanel.AppOptions(app)) },
+                                    )
+                                }
+                                if (!child) item(key = "all-apps") {
+                                    TvFocusSurface(
+                                        onClick = { openPanel(HomePanel.AllApps) },
+                                        enabled = backgroundEnabled,
+                                        modifier = homeFocus("all-apps", startBoundary = displayedApps.isEmpty(), endBoundary = true)
+                                            .width(TvLayout.appTileWidth(state.settings.compactTiles)).aspectRatio(16f / 9f),
+                                    ) {
+                                        Column(
+                                            Modifier.align(Alignment.Center),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            Icon(Icons.Default.Apps, "All apps", Modifier.size(30.dp))
+                                            Text("All apps", fontSize = 11.sp, color = Color(0xFFCBD5E1))
+                                        }
+                                    }
+                                }
+                            }
+                            if (state.loading && apps.isEmpty()) Text("Loading apps…", style = MaterialTheme.typography.bodyMedium)
+                            if (!state.loading && child && displayedApps.isEmpty()) Text("No allowed apps are installed.", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    "continue_watching" -> if (!child && state.settings.showContinue && state.continueItems.isNotEmpty()) {
+                        item(key = "continue-watching") {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    "Continue watching",
+                                    fontSize = (14 * fontScale).sp,
+                                    color = Color.White.copy(alpha = .88f),
+                                    modifier = Modifier.padding(horizontal = TvLayout.HomeRowPadding),
                                 )
+                                LazyRow(
+                                    state = continueScroll,
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    contentPadding = PaddingValues(TvLayout.HomeRowPadding),
+                                ) {
+                                    itemsIndexed(state.continueItems, key = { _, item -> item.id }) { index, item ->
+                                        ContinueCard(
+                                            item,
+                                            enabled = backgroundEnabled,
+                                            modifier = homeFocus(
+                                                "show:" + item.id,
+                                                startBoundary = index == 0,
+                                                endBoundary = index == state.continueItems.lastIndex,
+                                            ),
+                                            onClick = { actions.openContinue(item) },
+                                            onLongClick = { openPanel(HomePanel.ContinueOptions(item)) },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
-                }
-            }
-
-            // 3. GOOGLE TV / ANDROID TV PREVIEW CHANNELS
-            if (!child && state.settings.showContinue && state.previewChannels.isNotEmpty()) {
-                items(state.previewChannels, key = { "channel_${it.id}" }) { channel ->
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            channel.displayName,
-                            fontSize = (14 * fontScale).sp,
-                            color = Color.White.copy(alpha = .85f),
-                            modifier = Modifier.padding(horizontal = TvLayout.HomeRowPadding),
-                        )
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            contentPadding = PaddingValues(TvLayout.HomeRowPadding),
-                        ) {
-                            itemsIndexed(channel.items, key = { _, item -> "${channel.id}_${item.id}" }) { _, item ->
-                                ContinueCard(
-                                    item,
-                                    enabled = backgroundEnabled,
-                                    onClick = { actions.openContinue(item) },
-                                    onLongClick = { openPanel(HomePanel.ContinueOptions(item)) },
+                    "channels" -> if (!child && state.settings.showContinue && state.previewChannels.isNotEmpty()) {
+                        item(key = "primary-channel") {
+                            val channel = state.previewChannels.first()
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    channel.displayName,
+                                    fontSize = (14 * fontScale).sp,
+                                    color = Color.White.copy(alpha = .85f),
+                                    modifier = Modifier.padding(horizontal = TvLayout.HomeRowPadding),
                                 )
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    contentPadding = PaddingValues(TvLayout.HomeRowPadding),
+                                ) {
+                                    itemsIndexed(channel.items, key = { _, item -> "${channel.id}_${item.id}" }) { _, item ->
+                                        ContinueCard(
+                                            item,
+                                            enabled = backgroundEnabled,
+                                            onClick = { actions.openContinue(item) },
+                                            onLongClick = { openPanel(HomePanel.ContinueOptions(item)) },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

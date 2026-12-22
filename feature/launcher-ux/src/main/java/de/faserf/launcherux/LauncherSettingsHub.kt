@@ -332,6 +332,34 @@ fun LauncherSettingsHub(
                         SettingsCategory.HomeLayout -> {
                             item {
                                 OsSettingRow(
+                                    "Open Wallpaper Space",
+                                    "${cfg.homeTopSpacerDp}dp top space  •  click to cycle 100 / 160 / 220 / 280dp",
+                                    Icons.Default.Wallpaper,
+                                ) {
+                                    val steps = listOf(100, 160, 220, 280)
+                                    val next = steps[(steps.indexOf(cfg.homeTopSpacerDp) + 1) % steps.size]
+                                    configStore.update { it.copy(homeTopSpacerDp = next) }
+                                    notice = "Wallpaper space: ${next}dp"
+                                }
+                            }
+                            item {
+                                OsSettingRow(
+                                    "Home Row Order",
+                                    "Current: ${cfg.homeRowOrder.replace(",", " → ")}  •  click to cycle presets",
+                                    Icons.Default.Home,
+                                ) {
+                                    val presets = listOf(
+                                        "smart_feed,continue_watching,your_apps,channels",
+                                        "your_apps,continue_watching,smart_feed,channels",
+                                        "continue_watching,your_apps,smart_feed,channels",
+                                    )
+                                    val next = presets[(presets.indexOf(cfg.homeRowOrder) + 1) % presets.size]
+                                    configStore.update { it.copy(homeRowOrder = next) }
+                                    notice = "Row order updated"
+                                }
+                            }
+                            item {
+                                OsSettingRow(
                                     "Apps-Only Mode",
                                     if (cfg.appsOnlyMode) "ON — Clean apps dock only (hides Watch Next & channels)" else "OFF — Full Google TV recommendations",
                                     Icons.Default.Apps,

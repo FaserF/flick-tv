@@ -49,6 +49,11 @@ data class FaserfRuntimeConfig(
     val formFactorOverride: String = "auto",
     val aiAssistantProvider: String = "hermes",
     val appsOnlyMode: Boolean = false,
+    val omniRouteUrl: String = "",
+    val omniRouteApiKey: String = "",
+    val homeRowOrder: String = "smart_feed,continue_watching,your_apps,channels",
+    val hiddenHomeRows: String = "",
+    val homeTopSpacerDp: Int = 180,
     val wolMac: String = "",
 ) {
     val mqttConfigured: Boolean get() = mqttHost.isNotBlank()
@@ -127,6 +132,11 @@ class EcosystemConfigStore(context: Context) {
         formFactorOverride = prefs.getString("form_factor_override", "auto").orEmpty().ifBlank { "auto" },
         aiAssistantProvider = prefs.getString("ai_assistant_provider", "hermes").orEmpty().ifBlank { "hermes" },
         appsOnlyMode = prefs.getBoolean("apps_only_mode", false),
+        omniRouteUrl = prefs.getString("omniroute_url", "").orEmpty(),
+        omniRouteApiKey = prefs.getString("omniroute_api_key", "").orEmpty(),
+        homeRowOrder = prefs.getString("home_row_order", "smart_feed,continue_watching,your_apps,channels").orEmpty().ifBlank { "smart_feed,continue_watching,your_apps,channels" },
+        hiddenHomeRows = prefs.getString("hidden_home_rows", "").orEmpty(),
+        homeTopSpacerDp = prefs.getInt("home_top_spacer_dp", 180).coerceIn(60, 340),
         wolMac = prefs.getString("wol_mac", "") ?: "",
     )
 
@@ -171,6 +181,11 @@ class EcosystemConfigStore(context: Context) {
             .putString("form_factor_override", next.formFactorOverride)
             .putString("ai_assistant_provider", next.aiAssistantProvider)
             .putBoolean("apps_only_mode", next.appsOnlyMode)
+            .putString("omniroute_url", next.omniRouteUrl.trimEnd('/'))
+            .putString("omniroute_api_key", next.omniRouteApiKey)
+            .putString("home_row_order", next.homeRowOrder)
+            .putString("hidden_home_rows", next.hiddenHomeRows)
+            .putInt("home_top_spacer_dp", next.homeTopSpacerDp.coerceIn(60, 340))
             .putString("wol_mac", next.wolMac)
             .apply()
         _state.value = next
@@ -212,6 +227,11 @@ class EcosystemConfigStore(context: Context) {
             formFactorOverride = obj.optString("form_factor_override", cur.formFactorOverride).ifBlank { cur.formFactorOverride },
             aiAssistantProvider = obj.optString("ai_assistant_provider", cur.aiAssistantProvider).ifBlank { cur.aiAssistantProvider },
             appsOnlyMode = obj.optBoolean("apps_only_mode", cur.appsOnlyMode),
+            omniRouteUrl = obj.optString("omniroute_url", cur.omniRouteUrl),
+            omniRouteApiKey = obj.optString("omniroute_api_key", cur.omniRouteApiKey),
+            homeRowOrder = obj.optString("home_row_order", cur.homeRowOrder).ifBlank { cur.homeRowOrder },
+            hiddenHomeRows = obj.optString("hidden_home_rows", cur.hiddenHomeRows),
+            homeTopSpacerDp = obj.optInt("home_top_spacer_dp", cur.homeTopSpacerDp).coerceIn(60, 340),
             wolMac = obj.optString("wol_mac", cur.wolMac),
         )
     }
@@ -237,6 +257,9 @@ class EcosystemConfigStore(context: Context) {
         put("form_factor_override", c.formFactorOverride)
         put("ai_assistant_provider", c.aiAssistantProvider)
         put("apps_only_mode", c.appsOnlyMode)
+        put("omniroute_configured", c.omniRouteUrl.isNotBlank())
+        put("home_row_order", c.homeRowOrder)
+        put("home_top_spacer_dp", c.homeTopSpacerDp)
         put("wol_mac", c.wolMac)
     }
 }
