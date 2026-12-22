@@ -41,32 +41,6 @@ class LauncherNotificationListenerService : NotificationListenerService() {
         refreshMediaSession(this)
     }
 
-    private fun maybeForwardToTv(sbn: android.service.notification.StatusBarNotification) {
-        val cfg = de.faserf.common.EcosystemConfigStore(this).current
-        if (!cfg.forwardPhoneNotificationsToTv || cfg.pairedTvDeviceId.isBlank()) return
-        if (!de.faserf.common.DeviceModeHelper.isPhoneMode(this, cfg.formFactorOverride)) return
-        val pkg = sbn.packageName ?: return
-        if (pkg == packageName || pkg == "android" || pkg == "com.android.systemui") return
-        val notif = sbn.notification ?: return
-        if ((notif.flags and android.app.Notification.FLAG_ONGOING_EVENT) != 0) return
-        val allow = cfg.forwardedAppAllowlist.split(',').map { it.trim() }.filter { it.isNotBlank() }.toSet()
-        if (allow.isNotEmpty() && pkg !in allow) return
-        val extras = notif.extras ?: return
-        val title = extras.getCharSequence("android.title")?.toString().orEmpty().trim()
-        val text = extras.getCharSequence("android.text")?.toString().orEmpty().trim()
-        if (title.isBlank() && text.isBlank()) return
-        val appLabel = runCatching {
-            packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
-        }.getOrDefault(pkg.substringAfterLast('.'))
-        val body = org.json.JSONObject()
-            .put("title", "$appLabel: $title".take(100))
-            .put("message", text.take(240))
-            .put("source", "phone_mirror")
-            .put("duration", 7)
-            .toString()
-        HaMqttBridgeService.publishToPairedTv("notify/command", body)
-    }
-
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val pkg = sbn?.packageName ?: return
         if (pkg == "com.android.vending") {
