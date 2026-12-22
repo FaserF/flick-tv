@@ -1,0 +1,113 @@
+package de.faserf.hamqtt
+
+import android.content.ComponentName
+import android.content.Context
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+data class ActiveMediaSnapshot(
+    val state: String = "idle",
+    val title: String = "",
+    val artist: String = "",
+    val packageName: String = "",
+    val durationMs: Long = 0L,
+    val positionMs: Long = 0L,
+)
+
+/**
+ * Tracks active MediaSession playback state & Play Store update notifications.
+ */
+class LauncherNotificationListenerService : NotificationListenerService() {
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        instance = this
+        refreshMediaSession(this)
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        val pkg = sbn?.packageName ?: return
+        if (pkg == "com.android.vending") {
+            val extras = sbn.notification?.extras
+            val title = extras?.getCharSequence("android.title")?.toString().orEmpty()
+            val text = extras?.getCharSequence("android.text")?.toString().orEmpty()
+            if (title.contains("update", ignoreCase = true) || text.contains("update", ignoreCase = true) ||
+                title.contains("Aktualisier", ignoreCase = true) || text.contains("Aktualisier", ignoreCase = true)
+            ) {
+                lastPlayStoreUpdateNotice = "$title $text".trim()
+            }
+        }
+        refreshMediaSession(this)
+    }
+
+    override fun onDestroy() {
+        if (instance === this) instance = null
+        super.onDestroy()
+    }
+
+    companion object {
+        @Volatile
+        var instance: LauncherNotificationListenerService? = null
+            private set
+
+        @Volatile
+        var lastPlayStoreUpdateNotice: String = ""
+
+        private val _media = MutableStateFlow(ActiveMediaSnapshot())
+        val media: StateFlow<ActiveMediaSnapshot> = _media.asStateFlow()
+
+        fun refreshMediaSession(context: Context): MediaController? {
+            val msm = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager ?: return null
+            val cn = ComponentName(context, LauncherNotificationListenerService::class.java)
+            val controllers = runCatching { msm.getActiveSessions(cn) }.getOrDefault(emptyList())
+            val active = controllers.firstOrNull {
+                it.playbackState?.state == PlaybackState.STATE_PLAYING
+            } ?: controllers.firstOrNull()
+            if (active == null) {
+                _media.value = ActiveMediaSnapshot(state = "idle")
+                return null
+            }
+            val pb = active.playbackState
+            val md = active.metadata
+            val mappedState = when (pb?.state) {
+                PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING -> "playing"
+                PlaybackState.STATE_PAUSED -> "paused"
+                PlaybackState.STATE_STOPPED -> "idle"
+                else -> "idle"
+            }
+            _media.value = ActiveMediaSnapshot(
+                state = mappedState,
+                title = md?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty(),
+                artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty(),
+                packageName = active.packageName.orEmpty(),
+                durationMs = md?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L,
+                positionMs = pb?.position ?: 0L,
+            )
+            return active
+        }
+
+        fun sendTransportCommand(context: Context, command: String, seekMs: Long = 0L): Boolean {
+            val ctrl = refreshMediaSession(context) ?: return false
+            val tc = ctrl.transportControls
+            return when (command.lowercase()) {
+                "play" -> { tc.play(); true }
+                "pause" -> { tc.pause(); true }
+                "stop" -> { tc.stop(); true }
+                "next" -> { tc.skipToNext(); true }
+                "previous", "prev" -> { tc.skipToPrevious(); true }
+                "play_pause" -> {
+                    if (ctrl.playbackState?.state == PlaybackState.STATE_PLAYING) tc.pause() else tc.play()
+                    true
+                }
+                "seek" -> { tc.seekTo(seekMs); true }
+                else -> false
+            }
+        }
+    }
+}

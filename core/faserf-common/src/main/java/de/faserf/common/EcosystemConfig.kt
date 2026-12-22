@@ -1,0 +1,207 @@
+package de.faserf.common
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.provider.Settings
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONObject
+
+data class FaserfRuntimeConfig(
+    val deviceId: String = "",
+    val deviceName: String = "Android TV",
+    val topicPrefix: String = "faserf",
+    val discoveryPrefix: String = "homeassistant",
+    val mqttHost: String = "",
+    val mqttPort: Int = 1883,
+    val mqttUsername: String = "",
+    val mqttPassword: String = "",
+    val mqttTls: Boolean = false,
+    val haUrl: String = "",
+    val haToken: String = "",
+    val haDashboardPath: String = "",
+    val haScreensaverPath: String = "",
+    val useHaWebViewDream: Boolean = true,
+    val mediaHubUrl: String = "",
+    val mediaHubToken: String = "",
+    val hermesUrl: String = "",
+    val hermesToken: String = "",
+    val jellyfinUrl: String = "",
+    val jellyfinApiKey: String = "",
+    val seerrUrl: String = "",
+    val seerrApiKey: String = "",
+    val smartTubePackage: String = "com.teamsmarttube.videomanager.tv",
+    val plezyPackage: String = "com.edde746.plezy",
+    val launcherRepo: String = "FaserF/flick-tv",
+    val localAdbHost: String = "127.0.0.1",
+    val localAdbPort: Int = 5555,
+    val localAdbEnabled: Boolean = true,
+    val autoBackupEnabled: Boolean = true,
+    val launcherTileHidden: Boolean = false,
+    val wolMac: String = "",
+) {
+    val mqttConfigured: Boolean get() = mqttHost.isNotBlank()
+    val haConfigured: Boolean get() = haUrl.isNotBlank()
+    val mediaHubConfigured: Boolean get() = mediaHubUrl.isNotBlank()
+    val hermesConfigured: Boolean get() = hermesUrl.isNotBlank()
+}
+
+class EcosystemConfigStore(context: Context) {
+    private val appContext = context.applicationContext
+    private val prefs: SharedPreferences = createEncryptedPrefs(appContext)
+    private val _state = MutableStateFlow(load())
+    val state: StateFlow<FaserfRuntimeConfig> = _state.asStateFlow()
+
+    val current: FaserfRuntimeConfig get() = _state.value
+
+    private fun createEncryptedPrefs(ctx: Context): SharedPreferences = runCatching {
+        val masterKey = MasterKey.Builder(ctx)
+            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+            .build()
+        EncryptedSharedPreferences.create(
+            ctx,
+            "faserf_ecosystem_secure",
+            masterKey,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+        )
+    }.getOrElse {
+        ctx.getSharedPreferences("faserf_ecosystem_fallback", Context.MODE_PRIVATE)
+    }
+
+    private fun defaultDeviceId(): String {
+        val raw = runCatching {
+            Settings.Secure.getString(appContext.contentResolver, Settings.Secure.ANDROID_ID)
+        }.getOrNull().orEmpty()
+        val safe = raw.replace(Regex("[^a-zA-Z0-9_-]"), "").take(16)
+        return if (safe.isNotBlank()) "tv_$safe" else "tv_launcher"
+    }
+
+    private fun load(): FaserfRuntimeConfig = FaserfRuntimeConfig(
+        deviceId = prefs.getString("device_id", null)?.takeIf { it.isNotBlank() } ?: defaultDeviceId(),
+        deviceName = prefs.getString("device_name", "Android TV") ?: "Android TV",
+        topicPrefix = prefs.getString("topic_prefix", "faserf") ?: "faserf",
+        discoveryPrefix = prefs.getString("discovery_prefix", "homeassistant") ?: "homeassistant",
+        mqttHost = prefs.getString("mqtt_host", "") ?: "",
+        mqttPort = prefs.getInt("mqtt_port", 1883),
+        mqttUsername = prefs.getString("mqtt_username", "") ?: "",
+        mqttPassword = prefs.getString("mqtt_password", "") ?: "",
+        mqttTls = prefs.getBoolean("mqtt_tls", false),
+        haUrl = prefs.getString("ha_url", "") ?: "",
+        haToken = prefs.getString("ha_token", "") ?: "",
+        haDashboardPath = prefs.getString("ha_dashboard_path", "") ?: "",
+        haScreensaverPath = prefs.getString("ha_screensaver_path", "") ?: "",
+        useHaWebViewDream = prefs.getBoolean("use_ha_webview_dream", true),
+        mediaHubUrl = prefs.getString("media_hub_url", "") ?: "",
+        mediaHubToken = prefs.getString("media_hub_token", "") ?: "",
+        hermesUrl = prefs.getString("hermes_url", "") ?: "",
+        hermesToken = prefs.getString("hermes_token", "") ?: "",
+        jellyfinUrl = prefs.getString("jellyfin_url", "") ?: "",
+        jellyfinApiKey = prefs.getString("jellyfin_api_key", "") ?: "",
+        seerrUrl = prefs.getString("seerr_url", "") ?: "",
+        seerrApiKey = prefs.getString("seerr_api_key", "") ?: "",
+        smartTubePackage = prefs.getString("smarttube_pkg", "com.teamsmarttube.videomanager.tv") ?: "com.teamsmarttube.videomanager.tv",
+        plezyPackage = prefs.getString("plezy_pkg", "com.edde746.plezy") ?: "com.edde746.plezy",
+        launcherRepo = prefs.getString("launcher_repo", "FaserF/flick-tv") ?: "FaserF/flick-tv",
+        localAdbHost = prefs.getString("local_adb_host", "127.0.0.1") ?: "127.0.0.1",
+        localAdbPort = prefs.getInt("local_adb_port", 5555),
+        localAdbEnabled = prefs.getBoolean("local_adb_enabled", true),
+        autoBackupEnabled = prefs.getBoolean("auto_backup_enabled", true),
+        launcherTileHidden = prefs.getBoolean("launcher_tile_hidden", false),
+        wolMac = prefs.getString("wol_mac", "") ?: "",
+    )
+
+    fun update(transform: (FaserfRuntimeConfig) -> FaserfRuntimeConfig) {
+        val next = transform(_state.value)
+        prefs.edit()
+            .putString("device_id", next.deviceId)
+            .putString("device_name", next.deviceName)
+            .putString("topic_prefix", next.topicPrefix)
+            .putString("discovery_prefix", next.discoveryPrefix)
+            .putString("mqtt_host", next.mqttHost)
+            .putInt("mqtt_port", next.mqttPort)
+            .putString("mqtt_username", next.mqttUsername)
+            .putString("mqtt_password", next.mqttPassword)
+            .putBoolean("mqtt_tls", next.mqttTls)
+            .putString("ha_url", next.haUrl.trimEnd('/'))
+            .putString("ha_token", next.haToken)
+            .putString("ha_dashboard_path", next.haDashboardPath)
+            .putString("ha_screensaver_path", next.haScreensaverPath)
+            .putBoolean("use_ha_webview_dream", next.useHaWebViewDream)
+            .putString("media_hub_url", next.mediaHubUrl.trimEnd('/'))
+            .putString("media_hub_token", next.mediaHubToken)
+            .putString("hermes_url", next.hermesUrl.trimEnd('/'))
+            .putString("hermes_token", next.hermesToken)
+            .putString("jellyfin_url", next.jellyfinUrl.trimEnd('/'))
+            .putString("jellyfin_api_key", next.jellyfinApiKey)
+            .putString("seerr_url", next.seerrUrl.trimEnd('/'))
+            .putString("seerr_api_key", next.seerrApiKey)
+            .putString("smarttube_pkg", next.smartTubePackage)
+            .putString("plezy_pkg", next.plezyPackage)
+            .putString("launcher_repo", next.launcherRepo)
+            .putString("local_adb_host", next.localAdbHost)
+            .putInt("local_adb_port", next.localAdbPort)
+            .putBoolean("local_adb_enabled", next.localAdbEnabled)
+            .putBoolean("auto_backup_enabled", next.autoBackupEnabled)
+            .putBoolean("launcher_tile_hidden", next.launcherTileHidden)
+            .putString("wol_mac", next.wolMac)
+            .apply()
+        _state.value = next
+    }
+
+    fun applyJsonPatch(obj: JSONObject) = update { cur ->
+        cur.copy(
+            deviceId = obj.optString("device_id", cur.deviceId).ifBlank { cur.deviceId },
+            deviceName = obj.optString("device_name", cur.deviceName).ifBlank { cur.deviceName },
+            topicPrefix = obj.optString("topic_prefix", cur.topicPrefix).ifBlank { cur.topicPrefix },
+            discoveryPrefix = obj.optString("discovery_prefix", cur.discoveryPrefix).ifBlank { cur.discoveryPrefix },
+            mqttHost = obj.optString("mqtt_host", cur.mqttHost),
+            mqttPort = obj.optInt("mqtt_port", cur.mqttPort),
+            mqttUsername = obj.optString("mqtt_username", cur.mqttUsername),
+            mqttPassword = obj.optString("mqtt_password", cur.mqttPassword),
+            mqttTls = obj.optBoolean("mqtt_tls", cur.mqttTls),
+            haUrl = obj.optString("ha_url", cur.haUrl),
+            haToken = obj.optString("ha_token", cur.haToken),
+            haDashboardPath = obj.optString("ha_dashboard_path", cur.haDashboardPath),
+            haScreensaverPath = obj.optString("ha_screensaver_path", cur.haScreensaverPath),
+            useHaWebViewDream = obj.optBoolean("use_ha_webview_dream", cur.useHaWebViewDream),
+            mediaHubUrl = obj.optString("media_hub_url", cur.mediaHubUrl),
+            mediaHubToken = obj.optString("media_hub_token", cur.mediaHubToken),
+            hermesUrl = obj.optString("hermes_url", cur.hermesUrl),
+            hermesToken = obj.optString("hermes_token", cur.hermesToken),
+            jellyfinUrl = obj.optString("jellyfin_url", cur.jellyfinUrl),
+            jellyfinApiKey = obj.optString("jellyfin_api_key", cur.jellyfinApiKey),
+            seerrUrl = obj.optString("seerr_url", cur.seerrUrl),
+            seerrApiKey = obj.optString("seerr_api_key", cur.seerrApiKey),
+            localAdbHost = obj.optString("local_adb_host", cur.localAdbHost),
+            localAdbPort = obj.optInt("local_adb_port", cur.localAdbPort),
+            localAdbEnabled = obj.optBoolean("local_adb_enabled", cur.localAdbEnabled),
+            autoBackupEnabled = obj.optBoolean("auto_backup_enabled", cur.autoBackupEnabled),
+            wolMac = obj.optString("wol_mac", cur.wolMac),
+        )
+    }
+
+    /** Redacted diagnostics snapshot (never exposes secrets). */
+    fun redactedSummaryJson(): JSONObject = JSONObject().apply {
+        val c = current
+        put("device_id", c.deviceId)
+        put("device_name", c.deviceName)
+        put("mqtt_configured", c.mqttConfigured)
+        put("mqtt_host", c.mqttHost)
+        put("mqtt_port", c.mqttPort)
+        put("ha_configured", c.haConfigured)
+        put("ha_url", c.haUrl)
+        put("media_hub_configured", c.mediaHubConfigured)
+        put("media_hub_url", c.mediaHubUrl)
+        put("hermes_configured", c.hermesConfigured)
+        put("jellyfin_configured", c.jellyfinUrl.isNotBlank())
+        put("seerr_configured", c.seerrUrl.isNotBlank())
+        put("local_adb_enabled", c.localAdbEnabled)
+        put("use_ha_webview_dream", c.useHaWebViewDream)
+        put("launcher_tile_hidden", c.launcherTileHidden)
+        put("wol_mac", c.wolMac)
+    }
+}

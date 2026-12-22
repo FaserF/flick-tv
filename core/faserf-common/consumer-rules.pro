@@ -1,0 +1,2 @@
+-keep class de.faserf.** { *; }
+-keep class org.eclipse.paho.** { *; }

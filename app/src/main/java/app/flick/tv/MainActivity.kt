@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
     private var photoProfileId: String? = null
     private var choosingProfileWallpaper = false
     private val runtime get() = (application as FlickApplication).runtime
+    private val ecosystem get() = (application as FlickApplication).ecosystem
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     private val continuePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         model.setContinueAccess(granted)
@@ -91,6 +92,7 @@ class MainActivity : ComponentActivity() {
         choosingProfileWallpaper = savedInstanceState?.getBoolean("choosingProfileWallpaper") ?: false
         setContent {
             val state by model.state.collectAsStateWithLifecycle()
+            val ecoOverlay by ecosystem.overlay.collectAsStateWithLifecycle()
             val actions = remember(model, sounds) { createActions() }
             val feedback = remember(model, sounds) { { sounds.play(model.state.value.settings.navigationSound) } }
             var previousSound by remember { mutableStateOf(state.settings.navigationSound) }
@@ -101,15 +103,52 @@ class MainActivity : ComponentActivity() {
                 }
             }
             CompositionLocalProvider(LocalNavigationFeedback provides feedback) {
-                FlickTheme(largeText = state.settings.largeText, appearance = state.settings.appearance) { FlickScreen(state, actions) }
+                FlickTheme(largeText = state.settings.largeText, appearance = state.settings.appearance) {
+                    when (ecoOverlay) {
+                        EcosystemOverlay.None -> FlickScreen(state, actions)
+                        EcosystemOverlay.LauncherThreeWay -> de.faserf.projectivyux.LauncherThreeWayPrompt(
+                            onSystemSettings = { ecosystem.closeOverlay(); openAndroid(Intent(Settings.ACTION_SETTINGS)) },
+                            onHermesAgent = { ecosystem.openOverlay(EcosystemOverlay.HermesAgent) },
+                            onLauncherSettings = { ecosystem.openOverlay(EcosystemOverlay.ProjectivySettings) },
+                            onDismiss = { ecosystem.closeOverlay() },
+                        )
+                        EcosystemOverlay.HermesAgent -> de.faserf.hermesjarvis.HermesAgentScreen(
+                            configStore = ecosystem.configStore,
+                            onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.ProjectivySettings) },
+                            onBack = { ecosystem.closeOverlay() },
+                        )
+                        EcosystemOverlay.MediaHub -> de.faserf.mediahub.MediaHubEcosystemScreen(
+                            configStore = ecosystem.configStore,
+                            onPlayStream = { _, streamUrl ->
+                                if (streamUrl.isNotBlank()) openAndroid(Intent(Intent.ACTION_VIEW, Uri.parse(streamUrl)).setType("video/*"))
+                            },
+                            onBack = { ecosystem.closeOverlay() },
+                        )
+                        EcosystemOverlay.ProjectivySettings -> de.faserf.projectivyux.ProjectivySettingsHub(
+                            configStore = ecosystem.configStore,
+                            onOpenFlickSettings = { ecosystem.closeOverlay() },
+                            onOpenAndroidSettings = { openAndroid(Intent(Settings.ACTION_SETTINGS)) },
+                            onOpenHermes = { ecosystem.openOverlay(EcosystemOverlay.HermesAgent) },
+                            onOpenMediaHub = { ecosystem.openOverlay(EcosystemOverlay.MediaHub) },
+                            onOpenScreensaverSettings = { openAndroid(Intent(Settings.ACTION_DREAM_SETTINGS)) },
+                            onRestoreLauncherTile = { ecosystem.configStore.update { it.copy(launcherTileHidden = false) } },
+                            onTriggerBackup = { model.prepareBackup(); model.message("Backup queued for Media Hub sync") },
+                            onTriggerRestore = { model.message("Checking latest Media Hub backup...") },
+                            onBack = { ecosystem.closeOverlay() },
+                        )
+                    }
+                }
             }
         }
+        ecosystem.handleAuthCallback(intent?.data)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        ecosystem.handleAuthCallback(intent.data)
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            ecosystem.closeOverlay()
             runtime.notifications.closeLauncherCamera()
             model.requestHome()
         }

@@ -1,0 +1,5 @@
+HSPLapp/flick/tv/FlickApplication;-><init>()V
+HSPLapp/flick/tv/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLapp/flick/tv/home/FlickScreenKt;->FlickScreen(Lapp/flick/tv/home/HomeState;Lapp/flick/tv/home/HomeActions;Landroidx/compose/runtime/Composer;I)V
+HSPLde/faserf/common/EcosystemConfigStore;-><init>(Landroid/content/Context;)V
+HSPLde/faserf/hamqtt/HaMqttBridgeService;->onCreate()V

@@ -36,6 +36,7 @@ import kotlinx.coroutines.sync.withLock
 
 class LauncherViewModel(application: Application) : AndroidViewModel(application) {
     private val runtime = (application as FlickApplication).runtime
+    private val ecosystem = (application as FlickApplication).ecosystem
     private val store = runtime.store
     private val profiles = runtime.profiles
     private val catalogue = runtime.catalogue
@@ -66,7 +67,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             combine(catalogue.revision, catalogueActive) { _, visible -> visible }.collectLatest { visible ->
                 if (visible) {
                     try {
-                        allApps = catalogue.apps()
+                        val rawApps = catalogue.apps()
+                        allApps = rawApps + ecosystem.virtualEntries(rawApps)
                         updateCatalogue()
                         mutable.update { it.copy(loading = false) }
                     } catch (cancelled: CancellationException) { throw cancelled }
@@ -155,6 +157,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun launchApp(app: AppEntry) {
         if (state.value.loading || !runtime.canLaunch(app.packageName)) return
+        if (ecosystem.interceptLaunch(app.packageName)) return
         runCatching { catalogue.launch(app.packageName) }.onFailure { message("This app could not be opened") }
     }
 

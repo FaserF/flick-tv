@@ -1,0 +1,129 @@
+package de.faserf.hamqtt
+
+import android.util.Log
+import dadb.AdbKeyPair
+import dadb.Dadb
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * On-device local ADB loopback client (`dev.mobile:dadb` connecting to 127.0.0.1:5555).
+ * Eliminates external Home Assistant ADB server connections for keys, text input,
+ * shell/deep-links, `pm install -r`, and Play Store / OS update orchestration.
+ */
+class LoopbackAdbClient(
+    private val keyDir: File,
+) {
+    private val mutex = Mutex()
+    private var dadb: Dadb? = null
+    @Volatile
+    var connected: Boolean = false
+        private set
+    @Volatile
+    var lastError: String = ""
+        private set
+
+    private fun ensureKeyPair(): AdbKeyPair {
+        val priv = File(keyDir, "adbkey")
+        val pub = File(keyDir, "adbkey.pub")
+        if (!priv.exists() || !pub.exists()) {
+            keyDir.mkdirs()
+            AdbKeyPair.generate(priv, pub)
+        }
+        return AdbKeyPair.read(priv, pub)
+    }
+
+    suspend fun ensureConnected(host: String = "127.0.0.1", port: Int = 5555): Boolean =
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                if (dadb != null && connected) return@withLock true
+                runCatching {
+                    val keys = ensureKeyPair()
+                    val conn = Dadb.create(host, port, keys)
+                    val probe = conn.shell("echo ok")
+                    if (!probe.allOutput.contains("ok")) error("ADB probe failed")
+                    dadb = conn
+                    connected = true
+                    lastError = ""
+                    Log.i(TAG, "Loopback ADB connected to $host:$port")
+                    true
+                }.getOrElse { err ->
+                    connected = false
+                    lastError = err.message ?: "ADB connect failed"
+                    dadb = null
+                    Log.w(TAG, "Loopback ADB connect failed ($host:$port): $lastError")
+                    false
+                }
+            }
+        }
+
+    suspend fun shell(command: String, host: String = "127.0.0.1", port: Int = 5555): Result<String> =
+        withContext(Dispatchers.IO) {
+            if (!ensureConnected(host, port)) {
+                return@withContext Result.failure(IllegalStateException("Local ADB unavailable: $lastError"))
+            }
+            runCatching {
+                val res = dadb?.shell(command) ?: error("No ADB session")
+                if (res.exitCode != 0 && res.allOutput.isBlank()) {
+                    error("exit=${res.exitCode}")
+                }
+                res.allOutput
+            }.onFailure {
+                connected = false
+                dadb = null
+                lastError = it.message ?: "shell error"
+            }
+        }
+
+    suspend fun installApk(apkFile: File, replace: Boolean = true, host: String = "127.0.0.1", port: Int = 5555): Result<String> =
+        withContext(Dispatchers.IO) {
+            if (!apkFile.exists()) return@withContext Result.failure(IllegalArgumentException("APK missing"))
+            val remoteTmp = "/data/local/tmp/faserf_update_${System.currentTimeMillis()}.apk"
+            if (!ensureConnected(host, port)) {
+                return@withContext Result.failure(IllegalStateException("Local ADB unavailable: $lastError"))
+            }
+            runCatching {
+                val conn = dadb ?: error("No ADB session")
+                conn.push(apkFile, remoteTmp)
+                val flags = if (replace) "-r -d" else ""
+                val out = conn.shell("pm install $flags \"$remoteTmp\"; rc=$?; rm -f \"$remoteTmp\"; exit \$rc")
+                if (!out.allOutput.contains("Success", ignoreCase = true)) {
+                    error("pm install failed: ${out.allOutput.take(200)}")
+                }
+                out.allOutput
+            }.onFailure {
+                connected = false
+                dadb = null
+                lastError = it.message ?: "install error"
+            }
+        }
+
+    suspend fun sendKeyEvent(keyCode: Int, host: String = "127.0.0.1", port: Int = 5555): Result<String> =
+        shell("input keyevent $keyCode", host, port)
+
+    suspend fun inputText(text: String, host: String = "127.0.0.1", port: Int = 5555): Result<String> {
+        val safe = text.replace("'", "'\"'\"'").replace(" ", "%s")
+        return shell("input text '$safe'", host, port)
+    }
+
+    suspend fun discoverMacAddress(host: String = "127.0.0.1", port: Int = 5555): String =
+        shell("cat /sys/class/net/eth0/address 2>/dev/null || cat /sys/class/net/wlan0/address 2>/dev/null", host, port)
+            .getOrNull()
+            ?.lineSequence()
+            ?.map { it.trim().lowercase() }
+            ?.firstOrNull { it.matches(Regex("^([0-9a-f]{2}:){5}[0-9a-f]{2}$")) }
+            .orEmpty()
+
+    fun disconnect() {
+        runCatching { dadb?.close() }
+        dadb = null
+        connected = false
+    }
+
+    companion object {
+        private const val TAG = "LoopbackAdbClient"
+    }
+}

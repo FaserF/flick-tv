@@ -6,4 +6,11 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "Flick TV"
-include(":app")
+include(
+    ":app",
+    ":core:faserf-common",
+    ":feature:ha-mqtt-bridge",
+    ":feature:hermes-jarvis",
+    ":feature:media-hub-ecosystem",
+    ":feature:projectivy-ux",
+)

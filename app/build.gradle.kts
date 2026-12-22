@@ -4,13 +4,15 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-fun signingValue(property: String, environment: String): String? =
-    providers.gradleProperty(property).orElse(providers.environmentVariable(environment)).orNull
+fun signingValue(property: String, vararg environments: String): String? =
+    environments.firstNotNullOfOrNull { env ->
+        providers.gradleProperty(property).orElse(providers.environmentVariable(env)).orNull?.takeIf { it.isNotBlank() }
+    }
 
-val releaseStore = signingValue("flick.signing.storeFile", "FLICK_KEYSTORE_FILE")
-val releaseStorePassword = signingValue("flick.signing.storePassword", "FLICK_KEYSTORE_PASSWORD")
-val releaseAlias = signingValue("flick.signing.keyAlias", "FLICK_KEY_ALIAS")
-val releaseKeyPassword = signingValue("flick.signing.keyPassword", "FLICK_KEY_PASSWORD")
+val releaseStore = signingValue("flick.signing.storeFile", "FLICK_KEYSTORE_FILE", "KEYSTORE_FILE")
+val releaseStorePassword = signingValue("flick.signing.storePassword", "FLICK_KEYSTORE_PASSWORD", "KEYSTORE_PASSWORD", "ANDROID_KEYSTORE_PASSWORD")
+val releaseAlias = signingValue("flick.signing.keyAlias", "FLICK_KEY_ALIAS", "KEY_ALIAS", "ANDROID_KEY_ALIAS")
+val releaseKeyPassword = signingValue("flick.signing.keyPassword", "FLICK_KEY_PASSWORD", "KEY_PASSWORD", "ANDROID_KEY_PASSWORD")
 val releaseSigning = listOf(releaseStore, releaseStorePassword, releaseAlias, releaseKeyPassword)
 val signingConfigured = releaseSigning.any { it != null }
 require(!signingConfigured || releaseSigning.all { !it.isNullOrBlank() }) {
@@ -21,11 +23,14 @@ android {
     namespace = "app.flick.tv"
     compileSdk = 35
     defaultConfig {
-        applicationId = "app.flick.tv"
+        applicationId = "de.fabiseitz.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 239
-        versionName = "0.2.39"
+        versionCode = 240
+        versionName = "0.2.40"
+    }
+    packaging {
+        jniLibs { useLegacyPackaging = false }
     }
     buildFeatures { compose = true; buildConfig = true }
     signingConfigs {
@@ -52,6 +57,12 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:faserf-common"))
+    implementation(project(":feature:ha-mqtt-bridge"))
+    implementation(project(":feature:hermes-jarvis"))
+    implementation(project(":feature:media-hub-ecosystem"))
+    implementation(project(":feature:projectivy-ux"))
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.compose.foundation:foundation")

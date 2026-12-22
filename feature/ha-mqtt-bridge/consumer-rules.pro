@@ -1,0 +1,2 @@
+-keep class de.faserf.hamqtt.** { *; }
+-keep class dadb.** { *; }

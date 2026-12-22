@@ -4,3 +4,7 @@
 -keepclasseswithmembers class org.jni_zero.** {
     @org.jni_zero.CalledByNative <methods>;
 }
+-keep class de.faserf.** { *; }
+-keep class dadb.** { *; }
+-keep class org.eclipse.paho.** { *; }
+-dontwarn org.eclipse.paho.**
