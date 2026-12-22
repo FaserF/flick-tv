@@ -1,158 +1,312 @@
 package de.faserf.hermesjarvis
 
-import android.annotation.SuppressLint
+import android.animation.AnimatorSet
+import android.animation.ObjectAnimator
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
 import android.service.dreams.DreamService
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
-import android.webkit.WebSettings
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.animation.LinearInterpolator
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import de.faserf.common.EcosystemConfigStore
-import de.faserf.common.HaAuthManager
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
 
 /**
- * Hermes Agent Android TV DreamService:
- * - Defaults to Home Assistant WebView kiosk mode (URL + auth token injected dynamically, zero hardcoding).
- * - Automatically falls back after 30s timeout or error to Native ambient clock/status cards
- *   with OLED pixel-shift burn-in protection.
+ * Full-parity Android TV Screensaver ported from Jarvis `HermesTvDreamService.kt`:
+ * - HA WebView Kiosk Dashboard mode by default (LLAT `hassTokens` injection + fallback URL + 30s watchdog + 60s retry).
+ * - Full 4K cross-fading Ambient Dashboard fallback with Ken Burns, progressive OLED dimming, pixel-shift,
+ *   Weather + hourly forecast chips + warnings, Commute, Active Media card, 30s rotating Insight Cards, and 12s KPI strip.
  */
 class HermesTvDreamService : DreamService() {
     private val handler = Handler(Looper.getMainLooper())
+    private val refreshPool = Executors.newSingleThreadExecutor()
+    private val wallpaperPool = Executors.newSingleThreadExecutor()
     private val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+    private val secFmt = SimpleDateFormat(":ss", Locale.getDefault())
     private val dateFmt = SimpleDateFormat("EEEE, d. MMMM yyyy", Locale.getDefault())
 
-    private var webView: WebView? = null
-    private var nativeFallback: LinearLayout? = null
-    private var clockTv: TextView? = null
-    private var dateTv: TextView? = null
-    private var statusTv: TextView? = null
-    private var webLoaded = false
-    private var tickCount = 0
+    private var settings = TvDreamSettings()
+    private var intelligence = TvDreamIntelligence(wallpapers = HermesTvDreamConfig.FALLBACK_WALLPAPERS)
+    private var sessionStartMs = 0L
 
-    private val watchdog = Runnable {
-        if (!webLoaded) showNativeFallback("HA dashboard timeout — ambient fallback active")
+    private lateinit var bgImageA: ImageView
+    private lateinit var bgImageB: ImageView
+    private var showingA = true
+    private var kenBurnsAnim: AnimatorSet? = null
+    private lateinit var vignetteView: View
+    private lateinit var powerSaveView: View
+    private lateinit var contentColumn: LinearLayout
+    private var haWebView: WebView? = null
+    private var webViewModeActive = false
+    private var webViewLoaded = false
+    private var webViewFallbackTried = false
+    private var webViewAuthInjected = false
+
+    private val kioskCssJs = "(function(){var s=document.getElementById('faserf-tv-kiosk-css');if(!s){s=document.createElement('style');s.id='faserf-tv-kiosk-css';s.textContent='app-header,ha-top-app-bar-fixed,.header{display:none!important;height:0!important;}body,home-assistant{background:#020617!important;}';document.head&&document.head.appendChild(s);}})();"
+    private val webWatchdog = Runnable { if (webViewModeActive && !webViewLoaded) switchToNativeFallback() }
+    private val webRetryTick = Runnable {
+        if (!webViewModeActive && settings.useHaWebViewDream && settings.haUrl.isNotBlank()) {
+            haWebView?.let { wv ->
+                webViewFallbackTried = false; webViewAuthInjected = false; webViewLoaded = false; webViewModeActive = true
+                wv.visibility = View.VISIBLE
+                val path = settings.tvScreensaverPath.let { if (it.startsWith("/")) it else "/$it" }
+                wv.loadUrl("${settings.haUrl.trimEnd('/')}$path")
+                handler.postDelayed(webWatchdog, 30_000L)
+            }
+        }
     }
+
+    private lateinit var weatherSection: LinearLayout
+    private lateinit var weatherMainTv: TextView
+    private lateinit var weatherLocTv: TextView
+    private lateinit var weatherSubTv: TextView
+    private lateinit var hourlyRow: LinearLayout
+    private lateinit var warningTv: TextView
+    private lateinit var commuteTv: TextView
+    private lateinit var mediaCard: LinearLayout
+    private lateinit var mediaBodyTv: TextView
+    private lateinit var clockTv: TextView
+    private lateinit var secTv: TextView
+    private lateinit var dateTv: TextView
+    private lateinit var insightsRow: LinearLayout
+    private lateinit var kpiStripRow: LinearLayout
+    private lateinit var wallpaperCreditTv: TextView
+
+    private var wallpaperIdx = 0
+    private var deckIdx = 0
+    private var kpiPage = 0
+    private var clockTickCount = 0
 
     private val clockTick = object : Runnable {
         override fun run() {
             val now = Date()
-            clockTv?.text = timeFmt.format(now)
-            dateTv?.text = dateFmt.format(now)
-            tickCount++
-            // Subtle OLED burn-in pixel shift every minute
-            val dx = ((tickCount % 5) - 2) * 6f
-            val dy = (((tickCount / 5) % 3) - 1) * 5f
-            nativeFallback?.translationX = dx
-            nativeFallback?.translationY = dy
-            handler.postDelayed(this, 15_000L)
-        }
-    }
-
-    @SuppressLint("SetJavaScriptEnabled")
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        isInteractive = false
-        isFullscreen = true
-        isScreenBright = false
-
-        val configStore = EcosystemConfigStore(this)
-        val cfg = configStore.current
-        val auth = HaAuthManager(configStore)
-
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#020617")) }
-        val fallback = buildNativeAmbientView()
-        nativeFallback = fallback
-        root.addView(fallback, FrameLayout.LayoutParams(-1, -1))
-
-        val targetPath = cfg.haScreensaverPath.ifBlank { "/lovelace/0?kiosk" }
-        val fullUrl = if (cfg.haUrl.isNotBlank()) "${cfg.haUrl.trimEnd('/')}${if (targetPath.startsWith("/")) targetPath else "/$targetPath"}" else ""
-
-        if (cfg.useHaWebViewDream && fullUrl.isNotBlank()) {
-            fallback.visibility = View.GONE
-            val wv = WebView(this).apply {
-                setBackgroundColor(Color.parseColor("#020617"))
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.mediaPlaybackRequiresUserGesture = false
-                settings.cacheMode = WebSettings.LOAD_DEFAULT
-                webViewClient = object : WebViewClient() {
-                    private var injected = false
-                    override fun onPageFinished(view: WebView, url: String) {
-                        if (!injected && cfg.haToken.isNotBlank() && url.contains("/auth/authorize")) {
-                            injected = true
-                            val js = auth.buildHassTokensScript(cfg.haUrl, cfg.haToken)
-                            if (js.isNotBlank()) {
-                                view.evaluateJavascript(js) { view.loadUrl(fullUrl) }
-                                return
-                            }
-                        }
-                        webLoaded = true
-                        handler.removeCallbacks(watchdog)
-                    }
-
-                    override fun onReceivedError(view: WebView, request: android.webkit.WebResourceRequest, error: android.webkit.WebResourceError) {
-                        if (request.isForMainFrame) showNativeFallback("HA unreachable — ambient fallback active")
-                    }
+            clockTv.text = timeFmt.format(now)
+            secTv.visibility = if (settings.showSeconds) View.VISIBLE else View.GONE
+            if (settings.showSeconds) secTv.text = secFmt.format(now)
+            dateTv.text = dateFmt.format(now)
+            if (clockTickCount % 10 == 0) {
+                settings = HermesTvDreamConfig.getSettings(this@HermesTvDreamService)
+                if (settings.oledShiftEnabled) {
+                    val dx = dreamDp((-6..6).random())
+                    val dy = dreamDp((-4..4).random())
+                    contentColumn.setPadding(dreamDp(48) + dx, dreamDp(36) + dy, dreamDp(48) - dx, dreamDp(36) - dy)
                 }
             }
-            webView = wv
-            root.addView(wv, FrameLayout.LayoutParams(-1, -1))
-            wv.loadUrl(fullUrl)
-            handler.postDelayed(watchdog, 30_000L)
-        } else {
-            showNativeFallback("Ambient Mode")
+            clockTickCount++
+            val stepMs = if (settings.showSeconds) 1000L else (60_000L - (System.currentTimeMillis() % 60_000L)).coerceAtLeast(1000L)
+            handler.postDelayed(this, stepMs)
         }
-
-        setContentView(root)
-        handler.post(clockTick)
     }
 
-    private fun buildNativeAmbientView(): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER
-        setBackgroundColor(Color.parseColor("#020617"))
-        setPadding(96, 64, 96, 64)
-        clockTv = TextView(context).apply {
-            textSize = 92f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
+    private val dimmingTick = object : Runnable {
+        override fun run() {
+            val elapsedMin = (System.currentTimeMillis() - sessionStartMs) / 60_000f
+            val factor = when {
+                elapsedMin < 10f -> 1.0f
+                elapsedMin < 30f -> 1.0f - (0.5f * ((elapsedMin - 10f) / 20f))
+                else -> 0.30f
+            }
+            powerSaveView.alpha = ((1.0f - factor) * 0.70f).coerceIn(0f, 0.70f)
+            contentColumn.alpha = 0.45f + 0.55f * factor
+            window?.let { w -> w.attributes = w.attributes.apply { screenBrightness = (0.95f * factor).coerceIn(0.05f, 1.0f) } }
+            handler.postDelayed(this, 5_000L)
         }
-        dateTv = TextView(context).apply {
-            textSize = 24f
-            setTextColor(Color.parseColor("#94A3B8"))
-            gravity = Gravity.CENTER
-            setPadding(0, 10, 0, 24)
-        }
-        statusTv = TextView(context).apply {
-            textSize = 18f
-            setTextColor(Color.parseColor("#38BDF8"))
-            gravity = Gravity.CENTER
-        }
-        addView(clockTv)
-        addView(dateTv)
-        addView(statusTv)
     }
 
-    private fun showNativeFallback(label: String) {
-        handler.removeCallbacks(watchdog)
-        webView?.visibility = View.GONE
-        statusTv?.text = label
-        nativeFallback?.visibility = View.VISIBLE
+    private val refreshTick = object : Runnable {
+        override fun run() {
+            refreshPool.execute {
+                val fresh = HermesTvDreamConfig.fetchLiveDreamState(this@HermesTvDreamService)
+                handler.post {
+                    val hasLive = !intelligence.isFallback && (intelligence.weatherFormatted.isNotBlank() || intelligence.insights.size > 1)
+                    if (!fresh.isFallback || !hasLive) { intelligence = fresh; renderIntelligence() }
+                    if (bgImageA.drawable == null && bgImageB.drawable == null) loadAndSwapWallpaper(0)
+                }
+            }
+            handler.postDelayed(this, 60_000L)
+        }
     }
 
-    override fun onDetachedFromWindow() {
-        handler.removeCallbacksAndMessages(null)
-        webView?.destroy()
-        webView = null
-        super.onDetachedFromWindow()
+    private val wallpaperTick = object : Runnable {
+        override fun run() {
+            val pool = intelligence.wallpapers.ifEmpty { HermesTvDreamConfig.FALLBACK_WALLPAPERS }
+            loadAndSwapWallpaper((wallpaperIdx + 1) % pool.size.coerceAtLeast(1))
+            handler.postDelayed(this, settings.intervalSeconds.coerceIn(15, 900) * 1000L)
+        }
+    }
+
+    private val cardTick = object : Runnable {
+        override fun run() {
+            val count = intelligence.insights.size
+            if (count > 2) deckIdx = (deckIdx + 2) % count else if (count == 2) deckIdx = (deckIdx + 1) % count
+            renderDreamInsights(insightsRow, intelligence.insights, deckIdx)
+            handler.postDelayed(this, 30_000L)
+        }
+    }
+
+    private val kpiTick = object : Runnable {
+        override fun run() {
+            val pages = ((intelligence.kpis.size + 4) / 5).coerceAtLeast(1)
+            if (pages > 1) kpiPage = (kpiPage + 1) % pages
+            renderDreamKpis(kpiStripRow, intelligence.kpis, kpiPage)
+            handler.postDelayed(this, 12_000L)
+        }
+    }
+
+    private fun loadAndSwapWallpaper(startIdx: Int) {
+        val pool = intelligence.wallpapers.ifEmpty { HermesTvDreamConfig.FALLBACK_WALLPAPERS }
+        wallpaperPool.execute {
+            for (offset in 0 until minOf(3, pool.size)) {
+                val idx = (startIdx + offset) % pool.size
+                val meta = pool[idx]
+                val bmp = HermesTvDreamConfig.loadBitmapCached(this@HermesTvDreamService, meta.url)
+                if (bmp != null) {
+                    handler.post { wallpaperIdx = idx; swapWallpaper(bmp, meta) }
+                    val preloadIdx = (idx + 1) % pool.size
+                    if (preloadIdx != idx) HermesTvDreamConfig.loadBitmapCached(this@HermesTvDreamService, pool[preloadIdx].url)
+                    return@execute
+                }
+            }
+        }
+    }
+
+    private fun swapWallpaper(bmp: Bitmap, meta: TvDreamWallpaper? = null) {
+        if (bmp.isRecycled) return
+        val incoming = if (showingA) bgImageB else bgImageA
+        val outgoing = if (showingA) bgImageA else bgImageB
+        incoming.setImageBitmap(bmp); incoming.alpha = 0f
+        incoming.animate().alpha(1f).setDuration(1600L).start()
+        outgoing.animate().alpha(0f).setDuration(1600L).start()
+        showingA = !showingA
+        if (meta != null) {
+            val credit = listOf(meta.title, meta.source).filter { it.isNotBlank() }.joinToString(" • ")
+            wallpaperCreditTv.text = credit
+            wallpaperCreditTv.visibility = if (credit.isNotBlank()) View.VISIBLE else View.GONE
+        }
+        kenBurnsAnim?.cancel()
+        if (!settings.energySaver && settings.kenBurnsEnabled) {
+            incoming.scaleX = 1.0f; incoming.scaleY = 1.0f
+            kenBurnsAnim = AnimatorSet().apply {
+                val sx = ObjectAnimator.ofFloat(incoming, View.SCALE_X, 1f, 1.07f).apply { duration = 32_000L; repeatCount = ObjectAnimator.INFINITE; repeatMode = ObjectAnimator.REVERSE; interpolator = LinearInterpolator() }
+                val sy = ObjectAnimator.ofFloat(incoming, View.SCALE_Y, 1f, 1.07f).apply { duration = 32_000L; repeatCount = ObjectAnimator.INFINITE; repeatMode = ObjectAnimator.REVERSE; interpolator = LinearInterpolator() }
+                playTogether(sx, sy); start()
+            }
+        }
+    }
+
+    private fun renderIntelligence() {
+        weatherSection.visibility = if (settings.showWeather && intelligence.weatherFormatted.isNotBlank()) View.VISIBLE else View.GONE
+        weatherMainTv.text = intelligence.weatherFormatted
+        weatherLocTv.text = if (intelligence.location.isNotBlank()) "  •  ${intelligence.location}" else ""
+        weatherSubTv.text = intelligence.weatherSubtitle
+        weatherSubTv.visibility = if (intelligence.weatherSubtitle.isNotBlank()) View.VISIBLE else View.GONE
+        hourlyRow.removeAllViews()
+        intelligence.hourlyForecast.take(4).forEach { slot ->
+            val chip = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                background = dreamRoundedBg(Color.argb(102, 30, 41, 59), 8)
+                setPadding(dreamDp(7), dreamDp(3), dreamDp(7), dreamDp(3))
+            }
+            chip.addView(TextView(this).apply { text = "${slot.time} ${slot.icon} "; textSize = 10f; setTextColor(Color.parseColor("#CBD5E1")) })
+            chip.addView(TextView(this).apply { text = slot.temp; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE) })
+            hourlyRow.addView(chip, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dreamDp(8) })
+        }
+        hourlyRow.visibility = if (hourlyRow.childCount > 0) View.VISIBLE else View.GONE
+        warningTv.text = intelligence.warning
+        warningTv.visibility = if (intelligence.warning.isNotBlank()) View.VISIBLE else View.GONE
+        commuteTv.text = intelligence.commuteStatus
+        commuteTv.visibility = if (intelligence.commuteStatus.isNotBlank()) View.VISIBLE else View.GONE
+        mediaCard.visibility = if (settings.showMedia && intelligence.mediaPlaying.isNotEmpty()) View.VISIBLE else View.GONE
+        mediaBodyTv.text = intelligence.mediaPlaying.firstOrNull().orEmpty()
+        renderDreamInsights(insightsRow, intelligence.insights, deckIdx)
+        renderDreamKpis(kpiStripRow, intelligence.kpis, kpiPage)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        settings = HermesTvDreamConfig.getSettings(this)
+        sessionStartMs = System.currentTimeMillis()
+        isInteractive = false; isFullscreen = true; isScreenBright = !settings.energySaver
+        val ui = buildTvDreamViews(settings)
+        bgImageA = ui.bgImageA; bgImageB = ui.bgImageB; vignetteView = ui.vignetteView; powerSaveView = ui.powerSaveView; contentColumn = ui.contentColumn
+        weatherSection = ui.weatherSection; weatherMainTv = ui.weatherMainTv; weatherLocTv = ui.weatherLocTv; weatherSubTv = ui.weatherSubTv; hourlyRow = ui.hourlyRow
+        warningTv = ui.warningTv; commuteTv = ui.commuteTv; mediaCard = ui.mediaCard; mediaBodyTv = ui.mediaBodyTv
+        clockTv = ui.clockTv; secTv = ui.secTv; dateTv = ui.dateTv; insightsRow = ui.insightsRow; kpiStripRow = ui.kpiStripRow; wallpaperCreditTv = ui.wallpaperCreditTv
+        if (settings.useHaWebViewDream && settings.haUrl.isNotBlank()) attachHaWebView(ui.root)
+        setContentView(ui.root)
+    }
+
+    private fun attachHaWebView(root: FrameLayout) {
+        val base0 = settings.haUrl.trimEnd('/')
+        val path = settings.tvScreensaverPath.let { if (it.startsWith("/")) it else "/$it" }
+        val wv = createConfiguredHaWebView(
+            context = this, settings = settings, base0 = base0, path = path, kioskCssJs = kioskCssJs,
+            isFallbackTried = { webViewFallbackTried }, markFallbackTried = { webViewFallbackTried = true },
+            isAuthInjected = { webViewAuthInjected }, markAuthInjected = { webViewAuthInjected = it },
+            onLoaded = {
+                webViewLoaded = true
+                bgImageA.visibility = View.GONE; bgImageB.visibility = View.GONE; vignetteView.visibility = View.GONE; contentColumn.visibility = View.GONE
+                handler.removeCallbacks(webWatchdog); handler.removeCallbacks(webRetryTick)
+            },
+            onNativeFallback = { switchToNativeFallback() },
+        )
+        haWebView = wv; webViewModeActive = true
+        bgImageA.visibility = View.GONE; bgImageB.visibility = View.GONE; vignetteView.visibility = View.GONE; contentColumn.visibility = View.GONE
+        root.addView(wv, root.indexOfChild(powerSaveView).coerceAtLeast(0), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        wv.loadUrl("$base0$path")
+    }
+
+    private fun startNativeDreamLoops() {
+        HermesTvDreamConfig.loadCachedDreamState(this)?.let { intelligence = it }
+        renderIntelligence()
+        wallpaperPool.execute {
+            HermesTvDreamConfig.getAnyCachedWallpaperBitmap(this@HermesTvDreamService)?.let { bmp ->
+                handler.post { if (bgImageA.drawable == null && bgImageB.drawable == null) swapWallpaper(bmp, intelligence.wallpapers.firstOrNull()) }
+            }
+        }
+        handler.post(clockTick); handler.post(refreshTick)
+        handler.postDelayed(wallpaperTick, settings.intervalSeconds.coerceIn(15, 900) * 1000L)
+        handler.postDelayed(cardTick, 30_000L); handler.postDelayed(kpiTick, 12_000L)
+    }
+
+    private fun switchToNativeFallback() {
+        webViewModeActive = false; haWebView?.visibility = View.GONE
+        bgImageA.visibility = View.VISIBLE; bgImageB.visibility = View.VISIBLE; vignetteView.visibility = View.VISIBLE; contentColumn.visibility = View.VISIBLE
+        startNativeDreamLoops()
+        handler.postDelayed(webRetryTick, 60_000L)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) { finish(); return true }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun onDreamingStarted() {
+        super.onDreamingStarted()
+        handler.post(dimmingTick)
+        if (webViewModeActive) { handler.postDelayed(webWatchdog, 30_000L); return }
+        startNativeDreamLoops()
+    }
+
+    override fun onDreamingStopped() {
+        kenBurnsAnim?.cancel(); handler.removeCallbacksAndMessages(null); super.onDreamingStopped()
+    }
+
+    override fun onDestroy() {
+        runCatching { haWebView?.destroy() }; haWebView = null
+        refreshPool.shutdownNow(); wallpaperPool.shutdownNow(); super.onDestroy()
     }
 }
