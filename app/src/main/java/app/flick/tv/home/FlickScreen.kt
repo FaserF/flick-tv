@@ -219,6 +219,7 @@ fun FlickScreen(
     }
     LaunchedEffect(resumeToken, state.homeRequestVersion) {
         if ((resumeToken > 0 || state.homeRequestVersion > 0) && homePlaced && windowFocused && panel == null && backgroundEnabled && !hadPanel) {
+            kotlinx.coroutines.delay(180L)
             withFrameNanos { }
             val preferred = returnFocus.takeIf { it.isNotBlank() && it in requesters }
             val fallback = displayedApps.firstOrNull()?.let { "app:" + it.packageName }
