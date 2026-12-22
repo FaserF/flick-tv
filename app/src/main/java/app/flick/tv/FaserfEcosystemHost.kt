@@ -88,7 +88,8 @@ class FaserfEcosystemHost(private val context: Context) {
     }
 
     fun handleAuthCallback(uri: Uri?) {
-        val token = uri?.getQueryParameter("token") ?: uri?.getQueryParameter("code") ?: return
+        if (uri == null) return
+        val token = uri.getQueryParameter("token") ?: uri.getQueryParameter("code") ?: return
         val scheme = uri.scheme.orEmpty()
         if (scheme == "revera") {
             configStore.update { it.copy(mediaHubToken = token) }
