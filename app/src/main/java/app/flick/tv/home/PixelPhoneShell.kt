@@ -62,6 +62,10 @@ import app.flick.tv.apps.AppEntry
 import coil.compose.AsyncImage
 import de.faserf.common.DeviceModeHelper
 import de.faserf.common.EcosystemConfigStore
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.common.SmartFeedEngine
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items as lazyRowItems
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -100,6 +104,9 @@ fun PixelPhoneShell(
     }
     val gridApps = remember(apps) { apps.take(16) }
     val hotseatApps = remember(apps) { apps.take(5) }
+    val predictedApps = remember(apps) { apps.take(4) }
+    val installedPkgs = remember(apps) { apps.map { it.packageName }.toSet() }
+    val smartCards = remember(cfg, installedPkgs) { SmartFeedEngine.buildLocalFeed(cfg, isPhone = true, installedPackages = installedPkgs) }
     val filteredDrawerApps = remember(apps, searchQuery) {
         val q = searchQuery.trim()
         if (q.isBlank()) apps else apps.filter { it.name.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true) }
@@ -134,6 +141,32 @@ fun PixelPhoneShell(
                     }
                 }
                 NowPlayingPill(onOpenMediaHub = onOpenMediaHub)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    lazyRowItems(smartCards, key = { it.id }) { card ->
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(M3ExpressiveTokens.RadiusPill))
+                                .background(M3ExpressiveTokens.GlassFill)
+                                .border(1.dp, M3ExpressiveTokens.GlassHairline, RoundedCornerShape(M3ExpressiveTokens.RadiusPill))
+                                .clickable {
+                                    when (card.actionType) {
+                                        "tab_media" -> onOpenMediaHub()
+                                        "tab_hermes" -> onOpenHermes()
+                                        "qr_login" -> onOpenQrLogin()
+                                        "settings" -> onOpenSettings()
+                                        "app" -> apps.firstOrNull { it.packageName == card.target }?.let(onLaunchApp)
+                                        else -> onOpenHermes()
+                                    }
+                                }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(card.badge, color = M3ExpressiveTokens.AccentPrimary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text(card.title, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
             }
 
             // 2. 4-Column Home Grid
@@ -267,6 +300,26 @@ fun PixelPhoneShell(
                     }
                     if (searchQuery.isNotEmpty()) {
                         Icon(Icons.Default.Close, "Clear", tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp).clickable { searchQuery = "" })
+                    }
+                }
+                if (searchQuery.isBlank() && predictedApps.isNotEmpty()) {
+                    Text("Suggested", color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(M3ExpressiveTokens.RadiusLg))
+                            .background(M3ExpressiveTokens.GlassFillSubtle)
+                            .border(1.dp, M3ExpressiveTokens.GlassHairline, RoundedCornerShape(M3ExpressiveTokens.RadiusLg))
+                            .padding(vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        predictedApps.forEach { entry ->
+                            PhoneAppIcon(entry) {
+                                searchQuery = ""
+                                drawerOpen = false
+                                onLaunchApp(entry)
+                            }
+                        }
                     }
                 }
                 LazyVerticalGrid(

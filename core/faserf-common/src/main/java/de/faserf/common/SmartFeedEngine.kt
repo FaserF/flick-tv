@@ -85,6 +85,21 @@ object SmartFeedEngine {
             ),
         )
 
+        val recommendedSeerr = SeerrWallpaperEngine.peekCached().firstOrNull()
+        if (recommendedSeerr != null) {
+            val ratingTag = if (recommendedSeerr.rating.isNotBlank()) "★ ${recommendedSeerr.rating}" else recommendedSeerr.year
+            list.add(
+                SmartFeedCard(
+                    id = "seerr_pick",
+                    badge = "PICK FOR ${recommendedSeerr.recommendedFor.uppercase()}",
+                    title = recommendedSeerr.title,
+                    subtitle = listOf(ratingTag, recommendedSeerr.genres.joinToString(" · ")).filter { it.isNotBlank() }.joinToString("  •  ").ifBlank { "Recommended via Seerr" },
+                    actionType = "tab_media",
+                    accentHex = "#FBBF24",
+                ),
+            )
+        }
+
         val recommendedPkg = when {
             period == "EVENING" && "com.edde746.plezy" in installedPackages -> "com.edde746.plezy" to "Plezy"
             period == "EVENING" && "org.jellyfin.androidtv" in installedPackages -> "org.jellyfin.androidtv" to "Jellyfin"
