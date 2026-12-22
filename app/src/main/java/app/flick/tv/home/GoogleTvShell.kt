@@ -1,5 +1,10 @@
 package app.flick.tv.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -23,12 +28,17 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Slideshow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,17 +71,17 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class LauncherTab(val label: String) {
-    ForYou("For you"),
-    MoviesTv("Movies & TV"),
-    HomeAssistant("Home Assistant"),
-    Hermes("Hermes"),
-    Apps("Apps"),
+enum class LauncherTab(val label: String, val icon: ImageVector) {
+    ForYou("For you", Icons.Default.Home),
+    MoviesTv("Movies & TV", Icons.Default.Movie),
+    HomeAssistant("Home Assistant", Icons.Default.Hub),
+    Hermes("Hermes", Icons.Default.AutoAwesome),
+    Apps("Apps", Icons.Default.Apps),
 }
 
 /**
- * Single unified Google TV top chrome bar (ZERO overlap with Home content):
- * Left: emblem + tabs | Center-right: NowPlayingPill | Right: Profile avatar, Clock, Settings icon.
+ * Seamless floating Google TV top bar over edge-to-edge rotating wallpaper:
+ * Icon-only for inactive tabs; smoothly expands to Icon + Label ONLY for the active tab.
  */
 @Composable
 fun GoogleTvTopTabs(
@@ -78,6 +89,7 @@ fun GoogleTvTopTabs(
     onSelect: (LauncherTab) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenMediaHub: () -> Unit,
+    onOpenQrLogin: () -> Unit = {},
     activeProfile: Profile? = null,
     onOpenProfiles: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -86,8 +98,7 @@ fun GoogleTvTopTabs(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color(0xDD020617), Color(0x00020617))))
-            .padding(horizontal = 40.dp, vertical = 14.dp),
+            .padding(horizontal = 44.dp, vertical = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -96,62 +107,87 @@ fun GoogleTvTopTabs(
             contentDescription = "Smart Home Launcher",
             modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)),
         )
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(6.dp))
         LauncherTab.entries.forEach { tab ->
             val isActive = tab == selected
             Surface(
                 onClick = { onSelect(tab) },
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                 colors = ClickableSurfaceDefaults.colors(
-                    containerColor = if (isActive) Color(0xFF38BDF8) else Color.Transparent,
-                    contentColor = if (isActive) Color(0xFF020617) else Color(0xFFCBD5E1),
-                    focusedContainerColor = if (isActive) Color.White else Color(0x551E293B),
-                    focusedContentColor = if (isActive) Color(0xFF020617) else Color.White,
+                    containerColor = if (isActive) Color(0xCCFFFFFF) else Color(0x380F172A),
+                    contentColor = if (isActive) Color(0xFF020617) else Color(0xFFE2E8F0),
+                    focusedContainerColor = Color.White,
+                    focusedContentColor = Color(0xFF020617),
                 ),
-                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+                border = ClickableSurfaceDefaults.border(
+                    border = Border(BorderStroke(1.dp, if (isActive) Color.Transparent else Color(0x28FFFFFF)), shape = RoundedCornerShape(999.dp)),
+                    focusedBorder = Border(BorderStroke(1.5.dp, Color(0xFF38BDF8)), shape = RoundedCornerShape(999.dp)),
+                ),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
             ) {
-                Text(
-                    tab.label,
-                    fontSize = 13.sp,
-                    fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = if (isActive) 14.dp else 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    Icon(tab.icon, contentDescription = tab.label, modifier = Modifier.size(18.dp))
+                    AnimatedVisibility(
+                        visible = isActive,
+                        enter = fadeIn() + expandHorizontally(),
+                        exit = fadeOut() + shrinkHorizontally(),
+                    ) {
+                        Text(tab.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                }
             }
         }
         Spacer(Modifier.weight(1f))
         NowPlayingPill(onOpenMediaHub = onOpenMediaHub)
+        GlassCircleButton(icon = Icons.Default.QrCode2, desc = "Sign in with QR / HA SSO", onClick = onOpenQrLogin)
         if (activeProfile != null) {
             Surface(
                 onClick = onOpenProfiles,
                 shape = ClickableSurfaceDefaults.shape(CircleShape),
-                colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent),
-                border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color(0xFF38BDF8)), shape = CircleShape)),
+                colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x440F172A)),
+                border = ClickableSurfaceDefaults.border(
+                    border = Border(BorderStroke(1.dp, Color(0x33FFFFFF)), shape = CircleShape),
+                    focusedBorder = Border(BorderStroke(2.dp, Color(0xFF38BDF8)), shape = CircleShape),
+                ),
                 modifier = Modifier.size(34.dp),
             ) {
                 ProfileAvatar(activeProfile, 34.dp)
             }
         }
         Text(timeText, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 4.dp))
-        Surface(
-            onClick = onOpenSettings,
-            shape = ClickableSurfaceDefaults.shape(CircleShape),
-            colors = ClickableSurfaceDefaults.colors(
-                containerColor = Color(0x551E293B),
-                contentColor = Color.White,
-                focusedContainerColor = Color(0xFF38BDF8),
-                focusedContentColor = Color(0xFF020617),
-            ),
-            modifier = Modifier.size(34.dp),
-        ) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Settings, "Settings", modifier = Modifier.size(18.dp))
-            }
+        GlassCircleButton(icon = Icons.Default.Settings, desc = "Settings", onClick = onOpenSettings)
+    }
+}
+
+@Composable
+private fun GlassCircleButton(icon: ImageVector, desc: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(CircleShape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color(0x380F172A),
+            contentColor = Color.White,
+            focusedContainerColor = Color(0xFF38BDF8),
+            focusedContentColor = Color(0xFF020617),
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, Color(0x28FFFFFF)), shape = CircleShape),
+            focusedBorder = Border(BorderStroke(1.5.dp, Color.White), shape = CircleShape),
+        ),
+        modifier = Modifier.size(34.dp),
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(icon, desc, modifier = Modifier.size(18.dp))
         }
     }
 }
 
 /**
- * Native Home Assistant control tile grid + quick-launch button for fullscreen kiosk dashboard.
+ * Glassmorphic Home Assistant control grid with clear Title + 1-line explanation + QR/SSO button.
  */
 @Composable
 fun HomeAssistantTabScreen(
@@ -160,56 +196,74 @@ fun HomeAssistantTabScreen(
     onToggleControl: (HaControl) -> Unit,
     onOpenDashboard: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenQrLogin: () -> Unit = {},
     onBackHome: () -> Unit,
 ) {
     val cfg = configStore.current
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF07111F), Color(0xFF030712), Color(0xFF020617))))
-            .padding(horizontal = 40.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(start = 44.dp, end = 44.dp, top = 84.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Home Assistant", style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text("Control your rooms, live telemetry & kiosk dashboard from one glass view.", color = Color(0xCCCBD5E1), fontSize = 13.sp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(
+                    onClick = onOpenQrLogin,
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                    colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x440F172A), contentColor = Color.White, focusedContainerColor = Color(0xFF38BDF8), focusedContentColor = Color(0xFF020617)),
+                    border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(1.dp, Color(0x33FFFFFF)), shape = RoundedCornerShape(999.dp))),
+                ) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Default.QrCode2, null, modifier = Modifier.size(16.dp))
+                        Text("QR Sign-In", fontSize = 13.sp)
+                    }
+                }
+                Surface(
+                    onClick = onOpenDashboard,
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                    colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xDD38BDF8), contentColor = Color(0xFF020617), focusedContainerColor = Color.White),
+                ) {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Default.Dashboard, null, modifier = Modifier.size(16.dp))
+                        Text("Kiosk Dashboard", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xAA0F172A))
-                .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(16.dp))
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .background(Color(0x520F172A))
+                .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(16.dp))
+                .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             HaBadgeDot("MQTT", if (cfg.mqttConfigured) "${cfg.mqttHost}:${cfg.mqttPort}" else "Pending", cfg.mqttConfigured)
             HaBadgeDot("Local ADB", if (cfg.localAdbEnabled) "${cfg.localAdbHost}:${cfg.localAdbPort}" else "Off", cfg.localAdbEnabled)
             HaBadgeDot("Media Hub", if (cfg.mediaHubConfigured) "Linked" else "Auto", cfg.mediaHubConfigured)
             Spacer(Modifier.weight(1f))
-            Surface(
-                onClick = onOpenDashboard,
-                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF38BDF8), contentColor = Color(0xFF020617), focusedContainerColor = Color.White),
-            ) {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Default.Dashboard, null, modifier = Modifier.size(16.dp))
-                    Text("Open Kiosk Dashboard", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-            Surface(
-                onClick = onOpenSettings,
-                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x551E293B), contentColor = Color.White, focusedContainerColor = Color(0xFF38BDF8), focusedContentColor = Color(0xFF020617)),
-            ) {
-                Text("Configure", fontSize = 13.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
-            }
+            Text("HA: ${if (cfg.haConfigured) cfg.haUrl else "Not paired"}", color = Color(0xFF94A3B8), fontSize = 12.sp)
         }
 
         if (controls.isEmpty()) {
             Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x880F172A)).border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(16.dp)).padding(28.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0x520F172A)).border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(18.dp)).padding(28.dp),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("No pinned Home Assistant controls yet", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                    Text("Open Settings → Home Assistant & MQTT to pair your server or launch the full Kiosk Dashboard above.", color = Color(0xFF94A3B8), fontSize = 13.sp)
+                    Text("Use QR Sign-In above or Settings → HA & MQTT to link your server and pin lights, switches or scenes.", color = Color(0xFFCBD5E1), fontSize = 13.sp)
                 }
             }
         } else {
@@ -223,32 +277,22 @@ fun HomeAssistantTabScreen(
                     val isOn = ctrl.state == "on"
                     Surface(
                         onClick = { onToggleControl(ctrl) },
-                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
+                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(18.dp)),
                         colors = ClickableSurfaceDefaults.colors(
-                            containerColor = if (isOn) Color(0x3338BDF8) else Color(0xAA0F172A),
-                            focusedContainerColor = if (isOn) Color(0x5538BDF8) else Color(0xFF1E293B),
+                            containerColor = if (isOn) Color(0x4438BDF8) else Color(0x520F172A),
+                            focusedContainerColor = if (isOn) Color(0x6638BDF8) else Color(0x881E293B),
                         ),
                         border = ClickableSurfaceDefaults.border(
-                            border = Border(BorderStroke(1.dp, if (isOn) Color(0x6638BDF8) else Color(0x22FFFFFF)), shape = RoundedCornerShape(16.dp)),
-                            focusedBorder = Border(BorderStroke(2.dp, Color(0xFF38BDF8)), shape = RoundedCornerShape(16.dp)),
+                            border = Border(BorderStroke(1.dp, if (isOn) Color(0x8838BDF8) else Color(0x28FFFFFF)), shape = RoundedCornerShape(18.dp)),
+                            focusedBorder = Border(BorderStroke(2.dp, Color(0xFF38BDF8)), shape = RoundedCornerShape(18.dp)),
                         ),
                         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
                         modifier = Modifier.height(104.dp),
                     ) {
                         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    if (ctrl.kind == "light") Icons.Default.Lightbulb else Icons.Default.PowerSettingsNew,
-                                    null,
-                                    tint = if (isOn) Color(0xFF38BDF8) else Color(0xFF64748B),
-                                    modifier = Modifier.size(22.dp),
-                                )
-                                Text(
-                                    (ctrl.state ?: "unknown").uppercase(),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isOn) Color(0xFF38BDF8) else Color(0xFF94A3B8),
-                                )
+                                Icon(if (ctrl.kind == "light") Icons.Default.Lightbulb else Icons.Default.PowerSettingsNew, null, tint = if (isOn) Color(0xFF38BDF8) else Color(0xFF94A3B8), modifier = Modifier.size(22.dp))
+                                Text((ctrl.state ?: "unknown").uppercase(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (isOn) Color(0xFF7DD3FC) else Color(0xFF94A3B8))
                             }
                             Text(ctrl.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -276,7 +320,7 @@ private enum class AppFilter(val label: String) {
 }
 
 /**
- * Dedicated categorized Apps tab with filter chips & Pin/Unpin badges.
+ * Glassmorphic Apps tab with descriptive header, filter chips & Pin badges.
  */
 @Composable
 fun AppsTabScreen(
@@ -298,10 +342,16 @@ fun AppsTabScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF07111F), Color(0xFF020617))))
-            .padding(horizontal = 40.dp, vertical = 18.dp),
+            .padding(start = 44.dp, end = 44.dp, top = 84.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Apps", style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text("All installed & virtual TV apps. Long-press OK on any tile to pin or move to All Apps.", color = Color(0xCCCBD5E1), fontSize = 13.sp)
+            }
+            Text("${filtered.size} shown", color = Color(0xFF7DD3FC), fontSize = 12.sp)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             AppFilter.entries.forEach { f ->
                 val active = f == filter
@@ -309,17 +359,16 @@ fun AppsTabScreen(
                     onClick = { filter = f },
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                     colors = ClickableSurfaceDefaults.colors(
-                        containerColor = if (active) Color(0xFF38BDF8) else Color(0x551E293B),
+                        containerColor = if (active) Color(0xCC38BDF8) else Color(0x440F172A),
                         contentColor = if (active) Color(0xFF020617) else Color(0xFFE2E8F0),
                         focusedContainerColor = Color.White,
                         focusedContentColor = Color(0xFF020617),
                     ),
+                    border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(1.dp, Color(0x28FFFFFF)), shape = RoundedCornerShape(999.dp))),
                 ) {
                     Text(f.label, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
                 }
             }
-            Spacer(Modifier.weight(1f))
-            Text("${filtered.size} apps · Long-press OK to Pin/Unpin", color = Color(0xFF94A3B8), fontSize = 12.sp)
         }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(168.dp),
@@ -332,18 +381,9 @@ fun AppsTabScreen(
                 val isPinned = app.packageName in pinnedPackages
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box {
-                        AppCard(
-                            app = app,
-                            compact = false,
-                            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-                            onClick = { onLaunch(app) },
-                            onLongClick = { onTogglePin(app, isPinned) },
-                        )
+                        AppCard(app = app, compact = false, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f), onClick = { onLaunch(app) }, onLongClick = { onTogglePin(app, isPinned) })
                         if (isPinned) {
-                            Box(
-                                Modifier.align(Alignment.TopEnd).padding(6.dp).size(20.dp).background(Color(0xDD38BDF8), CircleShape),
-                                contentAlignment = Alignment.Center,
-                            ) {
+                            Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(20.dp).background(Color(0xDD38BDF8), CircleShape), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Default.PushPin, "Pinned", tint = Color(0xFF020617), modifier = Modifier.size(12.dp))
                             }
                         }

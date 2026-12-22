@@ -276,26 +276,15 @@ fun FlickScreen(state: HomeState, actions: HomeActions) {
             } else false
         }) {
         key(profile.id) {
-            val unifiedWall by UnifiedWallpaperStore.state.collectAsState()
-            val fallbackUri = state.displayedWallpaperUri ?: unifiedWall.currentUrl.takeIf { it.isNotBlank() }
-            WallpaperBackground(
-                photo = fallbackUri?.let { WallpaperPhoto(it) },
-                dimAmount = state.wallpaperSettings.dimAmount,
-                modifier = Modifier.fillMaxSize(),
-            )
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(listOf(Color(0x55020617), Color(0x88020617), Color(0xEE020617))),
-                ),
-            )
+            // Live rotating 4K wallpaper is rendered edge-to-edge behind all tabs in MainActivity.
         }
         val homeListState = rememberLazyListState()
         LazyColumn(
             state = homeListState,
             modifier = Modifier.fillMaxSize().padding(horizontal = TvLayout.SafeHorizontal)
                 .then(homeSemantics),
-            contentPadding = PaddingValues(top = 18.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            contentPadding = PaddingValues(top = 112.dp, bottom = 44.dp),
+            verticalArrangement = Arrangement.spacedBy(26.dp),
         ) {
             if (!homeText.isNullOrBlank()) {
                 item(key = "home-banner-text") {

@@ -19,6 +19,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import de.faserf.common.UnifiedWallpaperStore
@@ -141,31 +142,54 @@ class MainActivity : ComponentActivity() {
                             onOpenScreensaverSettings = { openAndroid(Intent(Settings.ACTION_DREAM_SETTINGS)) },
                             onResetDefaultLayout = {
                                 model.updateSettings(state.settings, state.settings.copy(favorites = null))
-                                model.message("Home layout reset to default 12 apps")
+                                model.message("Home layout reset to default 13 apps")
                             },
                             onRestoreLauncherTile = { ecosystem.configStore.update { it.copy(launcherTileHidden = false) } },
                             onTriggerBackup = { model.prepareBackup(); model.message("Backup queued for Media Hub sync") },
                             onTriggerRestore = { model.message("Checking latest Media Hub backup...") },
                             onBack = { ecosystem.closeOverlay() },
                         )
+                        EcosystemOverlay.QrSsoLogin -> app.flick.tv.home.QrSsoLoginDialog(
+                            configStore = ecosystem.configStore,
+                            onAuthenticated = { user -> model.message("Signed in as $user") },
+                            onDismiss = { ecosystem.closeOverlay() },
+                        )
                         EcosystemOverlay.None -> {
                             val activeProf = app.flick.tv.home.HomePolicy.profile(state.settings)
                             val pinnedSet = remember(state.settings, state.apps) {
                                 app.flick.tv.home.HomePolicy.homeAppPackages(state.settings, state.apps).toSet()
                             }
-                            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
-                                app.flick.tv.home.GoogleTvTopTabs(
-                                    selected = selectedTab,
-                                    onSelect = { selectedTab = it },
-                                    onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
-                                    onOpenMediaHub = { selectedTab = app.flick.tv.home.LauncherTab.MoviesTv },
-                                    activeProfile = activeProf,
-                                    onOpenProfiles = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
+                            val context = androidx.compose.ui.platform.LocalContext.current
+                            val unifiedWall by de.faserf.common.UnifiedWallpaperStore.state.collectAsStateWithLifecycle()
+                            LaunchedEffect(unifiedWall.intervalSeconds, unifiedWall.sourceMode) {
+                                while (true) {
+                                    kotlinx.coroutines.delay(unifiedWall.intervalSeconds.coerceIn(15, 900) * 1000L)
+                                    de.faserf.common.UnifiedWallpaperStore.advanceFallback(context)
+                                }
+                            }
+                            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                                // Shared live rotating 4K wallpaper backdrop edge-to-edge behind ALL tabs & top bar
+                                coil.compose.AsyncImage(
+                                    model = state.displayedWallpaperUri ?: unifiedWall.currentUrl,
+                                    contentDescription = null,
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                    modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                                )
+                                androidx.compose.foundation.layout.Box(
+                                    androidx.compose.ui.Modifier.fillMaxSize().background(
+                                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                                            listOf(
+                                                androidx.compose.ui.graphics.Color(0x52020617),
+                                                androidx.compose.ui.graphics.Color(0x66020617),
+                                                androidx.compose.ui.graphics.Color(0xBB020617),
+                                            ),
+                                        ),
+                                    ),
                                 )
                                 AnimatedContent(
                                     targetState = selectedTab,
-                                    transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(180)) },
-                                    modifier = androidx.compose.ui.Modifier.weight(1f),
+                                    transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(180)) },
+                                    modifier = androidx.compose.ui.Modifier.fillMaxSize(),
                                     label = "MainTabs",
                                 ) { tab ->
                                     when (tab) {
@@ -187,6 +211,7 @@ class MainActivity : ComponentActivity() {
                                                 else model.message("Configure Home Assistant URL in Settings first")
                                             },
                                             onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                                            onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
                                             onBackHome = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
                                         )
                                         app.flick.tv.home.LauncherTab.Hermes -> de.faserf.hermesjarvis.HermesAgentScreen(
@@ -206,6 +231,16 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
                                 }
+                                app.flick.tv.home.GoogleTvTopTabs(
+                                    selected = selectedTab,
+                                    onSelect = { selectedTab = it },
+                                    onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                                    onOpenMediaHub = { selectedTab = app.flick.tv.home.LauncherTab.MoviesTv },
+                                    onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
+                                    activeProfile = activeProf,
+                                    onOpenProfiles = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
+                                    modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopCenter),
+                                )
                             }
                         }
                     }

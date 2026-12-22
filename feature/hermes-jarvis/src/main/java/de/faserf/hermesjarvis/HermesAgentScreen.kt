@@ -88,12 +88,7 @@ fun HermesAgentScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF06111F), Color(0xFF030712), Color(0xFF020617)),
-                ),
-            )
-            .padding(horizontal = 40.dp, vertical = 18.dp),
+            .padding(start = 44.dp, end = 44.dp, top = 84.dp, bottom = 22.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         // Hero Header
@@ -101,8 +96,8 @@ fun HermesAgentScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xAA0F172A))
-                .border(1.dp, Color(0x3338BDF8), RoundedCornerShape(18.dp))
+                .background(Color(0x550F172A))
+                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(18.dp))
                 .padding(horizontal = 22.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -258,8 +253,8 @@ private fun KpiGaugeCard(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xAA0F172A))
-            .border(1.dp, accent.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
+            .background(Color(0x520F172A))
+            .border(1.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -285,8 +280,8 @@ private fun GlassPanelCard(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xAA0F172A))
-            .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(18.dp))
+            .background(Color(0x520F172A))
+            .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(18.dp))
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

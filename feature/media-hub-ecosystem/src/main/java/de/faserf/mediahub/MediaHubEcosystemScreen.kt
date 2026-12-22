@@ -124,10 +124,13 @@ fun MediaHubEcosystemScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF07111F), Color(0xFF030712), Color(0xFF020617))))
-            .padding(horizontal = 40.dp, vertical = 16.dp),
+            .padding(start = 44.dp, end = 44.dp, top = 84.dp, bottom = 22.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Movies & TV", style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text("Jellyfin, Live TV / IPTV, Seerr requests & Revera Audio Engine (Crossfade & DJ AutoMix).", color = Color(0xCCCBD5E1), fontSize = 13.sp)
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -342,8 +345,8 @@ private fun SectionHeader(title: String, count: String) {
 @Composable
 private fun EmptyStateCard(text: String) {
     Box(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x770F172A)).border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(14.dp)).padding(20.dp),
-    ) { Text(text, color = Color(0xFF94A3B8), fontSize = 13.sp) }
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x520F172A)).border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(16.dp)).padding(20.dp),
+    ) { Text(text, color = Color(0xFFCBD5E1), fontSize = 13.sp) }
 }
 
 @Composable

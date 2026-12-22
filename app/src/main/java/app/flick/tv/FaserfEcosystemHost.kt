@@ -22,6 +22,7 @@ sealed interface EcosystemOverlay {
     data object HermesAgent : EcosystemOverlay
     data object MediaHub : EcosystemOverlay
     data object LauncherSettings : EcosystemOverlay
+    data object QrSsoLogin : EcosystemOverlay
 }
 
 /**
@@ -128,6 +129,7 @@ class FaserfConfigReceiver : BroadcastReceiver() {
                     "hermes" -> host.openOverlay(EcosystemOverlay.HermesAgent)
                     "media_hub" -> host.openOverlay(EcosystemOverlay.MediaHub)
                     "settings" -> host.openOverlay(EcosystemOverlay.LauncherSettings)
+                    "qr_login" -> host.openOverlay(EcosystemOverlay.QrSsoLogin)
                     else -> host.closeOverlay()
                 }
             }
