@@ -14,7 +14,7 @@ object VirtualApps {
     fun buildVisibleSpecs(
         launcherTileHidden: Boolean,
         installedPackages: Set<String>,
-        alwaysShowPlayStore: Boolean = true,
+        alwaysShowPlayStore: Boolean = false,
     ): List<Spec> = buildList {
         if (!launcherTileHidden) {
             add(Spec(LAUNCHER_PKG, "Launcher", deletable = true))

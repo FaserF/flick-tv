@@ -198,9 +198,9 @@ class MainActivity : ComponentActivity() {
                                             apps = state.apps,
                                             pinnedPackages = pinnedSet,
                                             onLaunch = actions.launchApp,
-                                            onTogglePin = { app, isPinned ->
+                                            onTogglePin = { entry, isPinned ->
                                                 val cur = state.settings.favorites ?: pinnedSet.toList()
-                                                val next = if (isPinned) cur - app.packageName else (app.flick.tv.home.HomePolicy.addFavorite(cur, app.packageName) ?: cur)
+                                                val next = if (isPinned) cur - entry.packageName else (app.flick.tv.home.HomePolicy.addFavorite(cur, entry.packageName) ?: cur)
                                                 model.updateSettings(state.settings, state.settings.copy(favorites = next))
                                             },
                                         )
