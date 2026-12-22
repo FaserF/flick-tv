@@ -45,6 +45,7 @@ data class FaserfRuntimeConfig(
     val localAdbEnabled: Boolean = true,
     val autoBackupEnabled: Boolean = true,
     val launcherTileHidden: Boolean = false,
+    val setupCompleted: Boolean = false,
     val wolMac: String = "",
 ) {
     val mqttConfigured: Boolean get() = mqttHost.isNotBlank()
@@ -119,6 +120,7 @@ class EcosystemConfigStore(context: Context) {
         localAdbEnabled = prefs.getBoolean("local_adb_enabled", true),
         autoBackupEnabled = prefs.getBoolean("auto_backup_enabled", true),
         launcherTileHidden = prefs.getBoolean("launcher_tile_hidden", false),
+        setupCompleted = prefs.getBoolean("setup_completed", false),
         wolMac = prefs.getString("wol_mac", "") ?: "",
     )
 
@@ -159,6 +161,7 @@ class EcosystemConfigStore(context: Context) {
             .putBoolean("local_adb_enabled", next.localAdbEnabled)
             .putBoolean("auto_backup_enabled", next.autoBackupEnabled)
             .putBoolean("launcher_tile_hidden", next.launcherTileHidden)
+            .putBoolean("setup_completed", next.setupCompleted)
             .putString("wol_mac", next.wolMac)
             .apply()
         _state.value = next
@@ -196,6 +199,7 @@ class EcosystemConfigStore(context: Context) {
             localAdbPort = obj.optInt("local_adb_port", cur.localAdbPort),
             localAdbEnabled = obj.optBoolean("local_adb_enabled", cur.localAdbEnabled),
             autoBackupEnabled = obj.optBoolean("auto_backup_enabled", cur.autoBackupEnabled),
+            setupCompleted = obj.optBoolean("setup_completed", cur.setupCompleted),
             wolMac = obj.optString("wol_mac", cur.wolMac),
         )
     }

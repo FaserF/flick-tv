@@ -154,6 +154,12 @@ class MainActivity : ComponentActivity() {
                             onAuthenticated = { user -> model.message("Signed in as $user") },
                             onDismiss = { ecosystem.closeOverlay() },
                         )
+                        EcosystemOverlay.SetupWizard -> app.flick.tv.home.SetupWizardDialog(
+                            configStore = ecosystem.configStore,
+                            onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
+                            onRestoreBackup = { model.message("Checking latest Media Hub backup...") },
+                            onFinish = { ecosystem.closeOverlay() },
+                        )
                         EcosystemOverlay.None -> {
                             val activeProf = app.flick.tv.home.HomePolicy.profile(state.settings)
                             val pinnedSet = remember(state.settings, state.apps) {

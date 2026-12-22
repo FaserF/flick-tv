@@ -57,7 +57,7 @@ class SettingsCodecTest {
 
     @Test fun explicitPresentationClearsWinWhileUntouchedConcurrentValuesSurvive() {
         val before = LauncherSettings(weatherLocation = WeatherLocation(51.5, -.1, "London"),
-            favorites = listOf("org.example.video"))
+            favorites = listOf("org.example.video"), navigationSound = NavigationSound.Soft)
         val current = before.copy(clock24 = false, navigationSound = NavigationSound.System,
             removedContinue = setOf("org.example.video:finished"), favorites = listOf("org.example.game"))
         val requested = before.copy(weatherLocation = null, favorites = null, navigationSound = NavigationSound.Off)
