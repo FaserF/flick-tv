@@ -143,17 +143,19 @@ fun NativeSettingsPanel(
                         modifier = Modifier.size(48.dp).clip(RoundedCornerShape(TvLayout.RowRadius)),
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Flick TV", style = MaterialTheme.typography.titleLarge)
+                        Text("Smart Home Launcher", style = MaterialTheme.typography.titleLarge)
                         Text("Version ${BuildConfig.VERSION_NAME}",
                             style = MaterialTheme.typography.bodySmall, color = FlickColors.Secondary)
                     }
                 }
                 TvSettingRow("Updates", icon = Icons.Default.SystemUpdate, onClick = onUpdates)
-                TvSettingRow("Developed by", detail = "@alphasixtyfive", icon = Icons.Default.Person,
+                TvSettingRow("Developed by", detail = "@FaserF", icon = Icons.Default.Person,
                     onClick = { actions.openProjectLink(ProjectLinks.DEVELOPER) })
-                TvSettingRow("Source code", detail = "GitHub", icon = Icons.Default.Code,
+                TvSettingRow("Source code", detail = "FaserF/smarthome-launcher", icon = Icons.Default.Code,
                     onClick = { actions.openProjectLink(ProjectLinks.SOURCE) })
-                TvSettingRow("Third-party licences", icon = Icons.Default.Description,
+                TvSettingRow("Documentation", detail = "GitHub Pages", icon = Icons.Default.MenuBook,
+                    onClick = { actions.openProjectLink(ProjectLinks.DOCS) })
+                TvSettingRow("Credits & licences", detail = "MIT · Flick TV upstream", icon = Icons.Default.Description,
                     onClick = { actions.openProjectLink(ProjectLinks.LICENCES) })
             }
 

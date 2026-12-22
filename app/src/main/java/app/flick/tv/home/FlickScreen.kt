@@ -322,12 +322,16 @@ fun FlickScreen(state: HomeState, actions: HomeActions) {
             if (!child && state.settings.showContinue && state.continueItems.isNotEmpty()) Column(
                 verticalArrangement = Arrangement.spacedBy(TvLayout.Gap),
             ) {
+                var heroItem by remember(state.continueItems) { mutableStateOf(state.continueItems.firstOrNull()) }
+                LiveHeroBanner(item = heroItem, onResume = actions.openContinue)
                 Text("Continue watching", fontSize = (16 * fontScale).sp, color = Color.White.copy(alpha = .84f),
                     modifier = Modifier.padding(horizontal = TvLayout.HomeRowPadding))
                 LazyRow(state = continueScroll, horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(TvLayout.HomeRowPadding)) {
                     itemsIndexed(state.continueItems, key = { _, item -> item.id }) { index, item ->
                         ContinueCard(item, enabled = backgroundEnabled, modifier = homeFocus("show:" + item.id,
-                            startBoundary = index == 0, endBoundary = index == state.continueItems.lastIndex), onClick = { actions.openContinue(item) },
+                            startBoundary = index == 0, endBoundary = index == state.continueItems.lastIndex)
+                            .onFocusChanged { if (it.isFocused) heroItem = item },
+                            onClick = { actions.openContinue(item) },
                             onLongClick = { openPanel(HomePanel.ContinueOptions(item)) })
                     }
                 }

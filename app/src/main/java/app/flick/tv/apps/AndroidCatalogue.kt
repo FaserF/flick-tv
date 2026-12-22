@@ -72,28 +72,82 @@ class AndroidCatalogue(context: Context) {
     suspend fun continueItems(): List<ContinueItem> = withContext(Dispatchers.IO) {
         val readContext = currentCoroutineContext()
         readContext.ensureActive()
-        val columns = arrayOf("_id", "package_name", "title", "poster_art_uri", "thumbnail_uri", "intent_uri",
-            "last_playback_position_millis", "duration_millis")
+        val results = mutableListOf<ContinueItem>()
+        val watchCols = arrayOf("_id", "package_name", "title", "poster_art_uri", "thumbnail_uri", "intent_uri",
+            "last_playback_position_millis", "duration_millis", "short_description")
         try {
-            context.contentResolver.query(Uri.parse("content://android.media.tv/watch_next_program"), columns, null, null,
+            context.contentResolver.query(Uri.parse("content://android.media.tv/watch_next_program"), watchCols, null, null,
                 "last_engagement_time_utc_millis DESC")?.use { cursor ->
-                buildList {
+                var inspected = 0
+                while (results.size < 25 && inspected < 250) {
+                    readContext.ensureActive()
+                    if (!cursor.moveToNext()) break
+                    inspected++
+                    val pos = cursor.getLong(6)
+                    val duration = cursor.getLong(7)
+                    val artwork = cursor.getString(4)?.takeIf(String::isNotBlank) ?: cursor.getString(3)
+                    val uri = cursor.getString(5) ?: continue
+                    val pkg = cursor.getString(1) ?: continue
+                    val remain = if (duration > pos && duration > 0L) ((duration - pos) / 60_000L).toInt().coerceAtLeast(1) else 0
+                    val prog = if (duration > 0L) (pos.toDouble() / duration).toFloat().coerceIn(0f, 1f) else 0f
+                    results.add(
+                        ContinueItem(
+                            id = cursor.getLong(0),
+                            packageName = pkg,
+                            title = cursor.getString(2).orEmpty(),
+                            artwork = artwork,
+                            intentUri = uri,
+                            progress = prog,
+                            subtitle = cursor.getString(8).orEmpty().take(80),
+                            remainingMinutes = remain,
+                        ),
+                    )
+                }
+            }
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { }
+
+        // Fallback/enrich from TV Preview Channels (used by Jellyfin, SmartTube, streaming apps)
+        if (results.size < 16) {
+            val prevCols = arrayOf("_id", "package_name", "title", "poster_art_uri", "thumbnail_uri", "intent_uri",
+                "last_playback_position_millis", "duration_millis", "short_description")
+            try {
+                context.contentResolver.query(Uri.parse("content://android.media.tv/preview_program"), prevCols, null, null, null)?.use { cursor ->
                     var inspected = 0
-                    while (size < 30 && inspected < 300) {
+                    val seen = results.mapTo(mutableSetOf()) { "${it.packageName}:${it.title}" }
+                    while (results.size < 25 && inspected < 200) {
                         readContext.ensureActive()
                         if (!cursor.moveToNext()) break
                         inspected++
+                        val title = cursor.getString(2).orEmpty()
+                        val pkg = cursor.getString(1) ?: continue
+                        val key = "$pkg:$title"
+                        if (title.isBlank() || key in seen) continue
+                        val uri = cursor.getString(5) ?: continue
+                        val pos = cursor.getLong(6)
                         val duration = cursor.getLong(7)
                         val artwork = cursor.getString(4)?.takeIf(String::isNotBlank) ?: cursor.getString(3)
-                        val uri = cursor.getString(5) ?: continue
-                        val pkg = cursor.getString(1) ?: continue
-                        add(ContinueItem(cursor.getLong(0), pkg, cursor.getString(2).orEmpty(), artwork, uri,
-                            if (duration > 0) (cursor.getLong(6).toDouble() / duration).toFloat().coerceIn(0f, 1f) else 0f))
+                        val remain = if (duration > pos && duration > 0L) ((duration - pos) / 60_000L).toInt().coerceAtLeast(1) else 0
+                        val prog = if (duration > 0L) (pos.toDouble() / duration).toFloat().coerceIn(0f, 1f) else 0f
+                        seen.add(key)
+                        results.add(
+                            ContinueItem(
+                                id = 1_000_000L + cursor.getLong(0),
+                                packageName = pkg,
+                                title = title,
+                                artwork = artwork,
+                                intentUri = uri,
+                                progress = prog,
+                                subtitle = cursor.getString(8).orEmpty().take(80),
+                                remainingMinutes = remain,
+                            ),
+                        )
                     }
                 }
-            } ?: emptyList()
-        } catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { emptyList() }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { }
+        }
+        results
     }
 
     fun launch(packageName: String, tvOnly: Boolean = false) {

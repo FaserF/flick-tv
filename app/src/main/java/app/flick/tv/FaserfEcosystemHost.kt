@@ -4,13 +4,13 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.util.Log
 import androidx.core.content.ContextCompat
 import app.flick.tv.apps.AppEntry
 import de.faserf.common.EcosystemConfigStore
+import de.faserf.common.FaserfLogger
 import de.faserf.hamqtt.HaMqttBridgeService
-import de.faserf.projectivyux.RemoteBackupSyncClient
-import de.faserf.projectivyux.VirtualApps
+import de.faserf.launcherux.RemoteBackupSyncClient
+import de.faserf.launcherux.VirtualApps
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,11 +21,11 @@ sealed interface EcosystemOverlay {
     data object LauncherThreeWay : EcosystemOverlay
     data object HermesAgent : EcosystemOverlay
     data object MediaHub : EcosystemOverlay
-    data object ProjectivySettings : EcosystemOverlay
+    data object LauncherSettings : EcosystemOverlay
 }
 
 /**
- * Thin glue host isolating all FaserF multi-module extensions from upstream `:app` code.
+ * Thin glue host isolating all Smart Home Launcher multi-module extensions from upstream `:app`.
  */
 class FaserfEcosystemHost(private val context: Context) {
     val configStore = EcosystemConfigStore(context)
@@ -35,7 +35,9 @@ class FaserfEcosystemHost(private val context: Context) {
     val overlay: StateFlow<EcosystemOverlay> = _overlay.asStateFlow()
 
     fun startBridge() {
+        FaserfLogger.i("EcosystemHost", "Starting HA MQTT bridge service")
         runCatching { HaMqttBridgeService.start(context) }
+            .onFailure { FaserfLogger.w("EcosystemHost", "Bridge start skipped: ${it.message}", it) }
     }
 
     fun openOverlay(target: EcosystemOverlay) {
@@ -96,12 +98,12 @@ class FaserfEcosystemHost(private val context: Context) {
         } else {
             configStore.update { it.copy(haToken = token) }
         }
+        FaserfLogger.i("AuthCallback", "Stored auth token for scheme=$scheme")
     }
 }
 
 /**
- * Runtime ADB configuration receiver for zero-hardcoding provisioning.
- * Usage: `adb shell am broadcast -a de.fabiseitz.launcher.CONFIG_CMD --es cmd apply_json --es json '{...}'`
+ * Runtime ADB configuration receiver for zero-hardcoding provisioning & redacted log dumps.
  */
 class FaserfConfigReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -113,27 +115,27 @@ class FaserfConfigReceiver : BroadcastReceiver() {
                 runCatching {
                     host.configStore.applyJsonPatch(JSONObject(raw))
                     HaMqttBridgeService.start(context, raw)
-                    Log.i(TAG, "CONFIG_APPLIED=${host.configStore.redactedSummaryJson()}")
+                    FaserfLogger.i("ConfigReceiver", "CONFIG_APPLIED=${host.configStore.redactedSummaryJson()}")
                 }.onFailure { err ->
-                    Log.w(TAG, "CONFIG_ERROR=${err.message}")
+                    FaserfLogger.w("ConfigReceiver", "CONFIG_ERROR=${err.message}", err)
                 }
             }
-            "dump_config" -> Log.i(TAG, "CONFIG_STATE=${host.configStore.redactedSummaryJson()}")
+            "dump_config" -> FaserfLogger.i("ConfigReceiver", "CONFIG_STATE=${host.configStore.redactedSummaryJson()}")
+            "dump_logs" -> FaserfLogger.i("ConfigReceiver", "LOGS_JSON=${FaserfLogger.snapshotJson(40)}")
             "open_overlay" -> {
                 when (intent.getStringExtra("target")) {
                     "launcher" -> host.openOverlay(EcosystemOverlay.LauncherThreeWay)
                     "hermes" -> host.openOverlay(EcosystemOverlay.HermesAgent)
                     "media_hub" -> host.openOverlay(EcosystemOverlay.MediaHub)
-                    "settings" -> host.openOverlay(EcosystemOverlay.ProjectivySettings)
+                    "settings" -> host.openOverlay(EcosystemOverlay.LauncherSettings)
                     else -> host.closeOverlay()
                 }
             }
-            else -> Log.w(TAG, "UNKNOWN_CONFIG_CMD=$cmd")
+            else -> FaserfLogger.w("ConfigReceiver", "UNKNOWN_CONFIG_CMD=$cmd")
         }
     }
 
     companion object {
         const val ACTION_CONFIG_CMD = "de.fabiseitz.launcher.CONFIG_CMD"
-        private const val TAG = "FaserfConfig"
     }
 }

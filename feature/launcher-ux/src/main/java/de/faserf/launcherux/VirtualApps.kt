@@ -1,10 +1,7 @@
-package de.faserf.projectivyux
+package de.faserf.launcherux
 
 /**
- * Three Virtual App experiences injected into Flick TV's home grid without modifying upstream app logic:
- * 1) `virtual.faserf.launcher` — deletable tile opening 3-way prompt (Android System Settings DEFAULT focus, Hermes Agent, Launcher Settings)
- * 2) `virtual.faserf.mediahub` — auto-discovered hybrid Revera / Media Hub virtual app
- * 3) `virtual.faserf.playstore` — auto-shown if `com.android.vending` is not already a visible standard tile
+ * Virtual app tiles surfaced directly in the Smart Home Launcher dock & All Apps.
  */
 object VirtualApps {
     const val LAUNCHER_PKG = "virtual.faserf.launcher"

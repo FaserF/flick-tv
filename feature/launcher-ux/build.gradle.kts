@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "de.faserf.projectivyux"
+    namespace = "de.faserf.launcherux"
     compileSdk = 35
     defaultConfig { minSdk = 26 }
     buildFeatures { compose = true }

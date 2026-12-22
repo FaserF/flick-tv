@@ -42,7 +42,7 @@ internal fun HomeOverlays(panel: HomePanel, state: HomeState, actions: HomeActio
             if (pinned) TvSettingRow(if (panel.fromAllApps) "Move on Home" else "Move", icon = Icons.Default.SwapHoriz,
                 onClick = { runAppOptionsAction(isCurrent) { onMove(panel.app) } })
             if (!child) {
-                TvSettingRow(if (pinned) "Remove from Home" else "Add to Home", icon = if (pinned) Icons.Default.Remove else Icons.Default.Add,
+                TvSettingRow(if (pinned) "Move to All apps" else "Pin to Home", icon = if (pinned) Icons.Default.VisibilityOff else Icons.Default.PushPin,
                     onClick = {
                         runAppOptionsAction(isCurrent) {
                             val updated = if (pinned) favorites - panel.app.packageName else HomePolicy.addFavorite(favorites, panel.app.packageName)

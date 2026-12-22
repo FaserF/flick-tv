@@ -61,7 +61,7 @@ dependencies {
     implementation(project(":feature:ha-mqtt-bridge"))
     implementation(project(":feature:hermes-jarvis"))
     implementation(project(":feature:media-hub-ecosystem"))
-    implementation(project(":feature:projectivy-ux"))
+    implementation(project(":feature:launcher-ux"))
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.activity:activity-compose:1.9.3")

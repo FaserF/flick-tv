@@ -93,6 +93,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val state by model.state.collectAsStateWithLifecycle()
             val ecoOverlay by ecosystem.overlay.collectAsStateWithLifecycle()
+            var selectedTab by remember { mutableStateOf(app.flick.tv.home.LauncherTab.ForYou) }
             val actions = remember(model, sounds) { createActions() }
             val feedback = remember(model, sounds) { { sounds.play(model.state.value.settings.navigationSound) } }
             var previousSound by remember { mutableStateOf(state.settings.navigationSound) }
@@ -105,16 +106,15 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalNavigationFeedback provides feedback) {
                 FlickTheme(largeText = state.settings.largeText, appearance = state.settings.appearance) {
                     when (ecoOverlay) {
-                        EcosystemOverlay.None -> FlickScreen(state, actions)
-                        EcosystemOverlay.LauncherThreeWay -> de.faserf.projectivyux.LauncherThreeWayPrompt(
+                        EcosystemOverlay.LauncherThreeWay -> de.faserf.launcherux.LauncherThreeWayPrompt(
                             onSystemSettings = { ecosystem.closeOverlay(); openAndroid(Intent(Settings.ACTION_SETTINGS)) },
-                            onHermesAgent = { ecosystem.openOverlay(EcosystemOverlay.HermesAgent) },
-                            onLauncherSettings = { ecosystem.openOverlay(EcosystemOverlay.ProjectivySettings) },
+                            onHermesAgent = { ecosystem.closeOverlay(); selectedTab = app.flick.tv.home.LauncherTab.Hermes },
+                            onLauncherSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
                             onDismiss = { ecosystem.closeOverlay() },
                         )
                         EcosystemOverlay.HermesAgent -> de.faserf.hermesjarvis.HermesAgentScreen(
                             configStore = ecosystem.configStore,
-                            onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.ProjectivySettings) },
+                            onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
                             onBack = { ecosystem.closeOverlay() },
                         )
                         EcosystemOverlay.MediaHub -> de.faserf.mediahub.MediaHubEcosystemScreen(
@@ -124,18 +124,61 @@ class MainActivity : ComponentActivity() {
                             },
                             onBack = { ecosystem.closeOverlay() },
                         )
-                        EcosystemOverlay.ProjectivySettings -> de.faserf.projectivyux.ProjectivySettingsHub(
+                        EcosystemOverlay.LauncherSettings -> de.faserf.launcherux.LauncherSettingsHub(
                             configStore = ecosystem.configStore,
-                            onOpenFlickSettings = { ecosystem.closeOverlay() },
+                            onOpenCoreSettings = { ecosystem.closeOverlay(); selectedTab = app.flick.tv.home.LauncherTab.ForYou },
                             onOpenAndroidSettings = { openAndroid(Intent(Settings.ACTION_SETTINGS)) },
-                            onOpenHermes = { ecosystem.openOverlay(EcosystemOverlay.HermesAgent) },
-                            onOpenMediaHub = { ecosystem.openOverlay(EcosystemOverlay.MediaHub) },
+                            onOpenHermes = { ecosystem.closeOverlay(); selectedTab = app.flick.tv.home.LauncherTab.Hermes },
+                            onOpenMediaHub = { ecosystem.closeOverlay(); selectedTab = app.flick.tv.home.LauncherTab.MoviesTv },
                             onOpenScreensaverSettings = { openAndroid(Intent(Settings.ACTION_DREAM_SETTINGS)) },
+                            onResetDefaultLayout = {
+                                model.updateSettings(state.settings, state.settings.copy(favorites = null))
+                                model.message("Home layout reset to default 12 apps")
+                            },
                             onRestoreLauncherTile = { ecosystem.configStore.update { it.copy(launcherTileHidden = false) } },
                             onTriggerBackup = { model.prepareBackup(); model.message("Backup queued for Media Hub sync") },
                             onTriggerRestore = { model.message("Checking latest Media Hub backup...") },
                             onBack = { ecosystem.closeOverlay() },
                         )
+                        EcosystemOverlay.None -> {
+                            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
+                                app.flick.tv.home.GoogleTvTopTabs(
+                                    selected = selectedTab,
+                                    onSelect = { selectedTab = it },
+                                    onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                                )
+                                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
+                                    when (selectedTab) {
+                                        app.flick.tv.home.LauncherTab.ForYou -> FlickScreen(state, actions)
+                                        app.flick.tv.home.LauncherTab.MoviesTv -> de.faserf.mediahub.MediaHubEcosystemScreen(
+                                            configStore = ecosystem.configStore,
+                                            onPlayStream = { _, streamUrl ->
+                                                if (streamUrl.isNotBlank()) openAndroid(Intent(Intent.ACTION_VIEW, Uri.parse(streamUrl)).setType("video/*"))
+                                            },
+                                            onBack = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
+                                        )
+                                        app.flick.tv.home.LauncherTab.HomeAssistant -> app.flick.tv.home.HomeAssistantTabScreen(
+                                            configStore = ecosystem.configStore,
+                                            controls = state.homeControls,
+                                            onToggleControl = { ctrl -> model.setHomePower(ctrl, ctrl.state != "on") },
+                                            onOpenDashboard = {
+                                                val haUrl = ecosystem.configStore.current.haUrl.trimEnd('/')
+                                                if (haUrl.isNotBlank()) openAndroid(Intent(Intent.ACTION_VIEW, Uri.parse("$haUrl${ecosystem.configStore.current.haDashboardPath}")))
+                                                else model.message("Configure Home Assistant URL in Settings first")
+                                            },
+                                            onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                                            onBackHome = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
+                                        )
+                                        app.flick.tv.home.LauncherTab.Hermes -> de.faserf.hermesjarvis.HermesAgentScreen(
+                                            configStore = ecosystem.configStore,
+                                            onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                                            onBack = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
+                                        )
+                                        app.flick.tv.home.LauncherTab.Apps -> FlickScreen(state, actions)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

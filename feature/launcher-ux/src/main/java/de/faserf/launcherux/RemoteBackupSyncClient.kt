@@ -1,4 +1,4 @@
-package de.faserf.projectivyux
+package de.faserf.launcherux
 
 import de.faserf.common.EcosystemConfigStore
 import kotlinx.coroutines.Dispatchers

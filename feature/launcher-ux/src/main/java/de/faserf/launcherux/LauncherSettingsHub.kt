@@ -1,4 +1,4 @@
-package de.faserf.projectivyux
+package de.faserf.launcherux
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +23,7 @@ import de.faserf.common.EcosystemConfigStore
 
 /**
  * 3-Way Launcher Virtual App prompt:
- *  - Android System Settings (DEFAULT focus!)
+ *  - Android System Settings (DEFAULT focus)
  *  - Hermes Agent
  *  - Launcher Settings
  */
@@ -44,7 +44,7 @@ fun LauncherThreeWayPrompt(
             .padding(64.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Launcher", style = MaterialTheme.typography.headlineLarge, color = Color.White)
+        Text("Smart Home Launcher", style = MaterialTheme.typography.headlineLarge, color = Color.White)
         Button(onClick = onSystemSettings, modifier = Modifier.fillMaxWidth().focusRequester(defaultFocus)) {
             Text("Android System Settings")
         }
@@ -61,16 +61,17 @@ fun LauncherThreeWayPrompt(
 }
 
 /**
- * Projectivy-modeled grouped Settings hub with smart jump-offs and ecosystem status.
+ * Grouped Smart Home Launcher settings hub with smart jump-offs and ecosystem status.
  */
 @Composable
-fun ProjectivySettingsHub(
+fun LauncherSettingsHub(
     configStore: EcosystemConfigStore,
-    onOpenFlickSettings: () -> Unit,
+    onOpenCoreSettings: () -> Unit,
     onOpenAndroidSettings: () -> Unit,
     onOpenHermes: () -> Unit,
     onOpenMediaHub: () -> Unit,
     onOpenScreensaverSettings: () -> Unit,
+    onResetDefaultLayout: () -> Unit,
     onRestoreLauncherTile: () -> Unit,
     onTriggerBackup: () -> Unit,
     onTriggerRestore: () -> Unit,
@@ -85,11 +86,12 @@ fun ProjectivySettingsHub(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text("Settings (Projectivy-Style)", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+            Text("Smart Home Launcher Settings", style = MaterialTheme.typography.headlineMedium, color = Color.White)
         }
         item {
-            SectionCard("General & Appearance") {
-                Button(onClick = onOpenFlickSettings, modifier = Modifier.fillMaxWidth()) { Text("Themes, Wallpapers, Profiles & Layout") }
+            SectionCard("Home Layout & Appearance") {
+                Button(onClick = onOpenCoreSettings, modifier = Modifier.fillMaxWidth()) { Text("Themes, Wallpapers, Profiles & Controls") }
+                Button(onClick = onResetDefaultLayout, modifier = Modifier.fillMaxWidth()) { Text("Reset Home Layout to Default (12 Apps)") }
                 if (cfg.launcherTileHidden) {
                     Button(onClick = onRestoreLauncherTile, modifier = Modifier.fillMaxWidth()) { Text("Restore Launcher Virtual App Tile") }
                 }

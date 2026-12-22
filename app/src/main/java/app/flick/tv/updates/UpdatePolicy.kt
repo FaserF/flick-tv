@@ -42,12 +42,13 @@ internal object UpdatePolicy {
         val tag = json.getString("tag_name")
         require(versionParts(tag) != null)
         val version = tag.removePrefix("v")
-        val expectedName = "Flick-TV-$version.apk"
+        val acceptedNames = setOf("Smart-Home-Launcher-$version.apk", "smarthome-launcher-release.apk", "Flick-TV-$version.apk")
         val assets = json.getJSONArray("assets")
         val matches = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }
-            .filter { it.optString("name") == expectedName }
+            .filter { it.optString("name") in acceptedNames }
         require(matches.size == 1)
         val asset = matches.single()
+        val expectedName = asset.getString("name")
         require(asset.optString("state") == "uploaded")
         val rawSize = asset.opt("size")
         require(rawSize is Number && rawSize.toDouble() == rawSize.toLong().toDouble())

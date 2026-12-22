@@ -28,4 +28,13 @@ class EcosystemUnitTest {
         assertEquals("faserf/device/tv1/availability", HaMqttDiscovery.availabilityTopic("faserf", "tv1"))
         assertEquals("homeassistant/update/tv1_launcher/config", HaMqttDiscovery.configTopic("update", "tv1_launcher"))
     }
+
+    @Test
+    fun loggerRedactsTokensAndPasswords() {
+        val redacted = FaserfLogger.redact("connect mqtt password=supersecret api_key=abc123 Bearer eyJhbGciOiJIUzI1NiJ9")
+        assertFalse(redacted.contains("supersecret"))
+        assertFalse(redacted.contains("abc123"))
+        assertFalse(redacted.contains("eyJhbGciOiJIUzI1NiJ9"))
+        assertTrue(redacted.contains("[REDACTED]"))
+    }
 }

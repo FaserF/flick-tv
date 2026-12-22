@@ -29,7 +29,7 @@ object HomePolicy {
     fun homeAppPackages(settings: LauncherSettings, apps: List<AppEntry>): List<String> {
         val current = profile(settings)
         val visible = visibleApps(settings, apps).map { it.packageName }
-        val base = if (current.child) visible else (settings.favorites ?: visible.take(5)).filter { it in visible }
+        val base = if (current.child) visible else (settings.favorites ?: de.faserf.launcherux.DefaultAppLayoutPolicy.resolve(visible)).filter { it in visible }
         return (current.appOrder.filter { it in base } + base).distinct()
     }
 
