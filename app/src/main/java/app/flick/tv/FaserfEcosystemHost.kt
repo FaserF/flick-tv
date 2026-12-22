@@ -124,6 +124,8 @@ class FaserfConfigReceiver : BroadcastReceiver() {
             }
             "dump_config" -> FaserfLogger.i("ConfigReceiver", "CONFIG_STATE=${host.configStore.redactedSummaryJson()}")
             "dump_logs" -> FaserfLogger.i("ConfigReceiver", "LOGS_JSON=${FaserfLogger.snapshotJson(40)}")
+            "dump_log_counts" -> FaserfLogger.i("ConfigReceiver", "LOG_COUNTS=${FaserfLogger.countsJson()}")
+            "dump_errors" -> FaserfLogger.i("ConfigReceiver", "ERRORS_JSON=${FaserfLogger.snapshotJson(40, FaserfLogger.Level.WARNING)}")
             "open_overlay" -> {
                 when (intent.getStringExtra("target")) {
                     "launcher" -> host.openOverlay(EcosystemOverlay.LauncherThreeWay)

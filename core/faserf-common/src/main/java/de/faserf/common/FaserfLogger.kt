@@ -76,11 +76,35 @@ object FaserfLogger {
     fun w(source: String, message: String, error: Throwable? = null) = log(Level.WARNING, source, message, error)
     fun e(source: String, message: String, error: Throwable? = null) = log(Level.ERROR, source, message, error)
 
-    fun snapshotJson(limit: Int = 50): String {
+    fun snapshotJson(limit: Int = 50, minLevelFilter: Level? = null): String {
         val arr = JSONArray()
         synchronized(ring) {
-            ring.toList().takeLast(limit.coerceIn(1, MAX_RING_ENTRIES)).forEach { arr.put(it) }
+            ring.toList()
+                .filter { minLevelFilter == null || levelRank(it.optString("level")) >= minLevelFilter.rank }
+                .takeLast(limit.coerceIn(1, MAX_RING_ENTRIES))
+                .forEach { arr.put(it) }
         }
         return arr.toString()
     }
+
+    fun countsJson(): JSONObject {
+        val counts = linkedMapOf("debug" to 0, "info" to 0, "warning" to 0, "error" to 0, "critical" to 0)
+        synchronized(ring) {
+            ring.forEach { rec ->
+                val lvl = rec.optString("level", "info")
+                counts[lvl] = (counts[lvl] ?: 0) + 1
+            }
+        }
+        return JSONObject().apply {
+            counts.forEach { (k, v) -> put(k, v) }
+            put("total", counts.values.sum())
+        }
+    }
+
+    fun clear() {
+        synchronized(ring) { ring.clear() }
+    }
+
+    private fun levelRank(label: String): Int =
+        Level.entries.firstOrNull { it.label.equals(label, ignoreCase = true) }?.rank ?: Level.INFO.rank
 }

@@ -16,9 +16,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -34,6 +39,7 @@ import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,13 +88,25 @@ fun PixelPhoneShell(
     val context = LocalContext.current
     val cfg = configStore.current
     var drawerOpen by remember { mutableStateOf(false) }
-    val dateLabel = remember { SimpleDateFormat("EEEE, d MMM", Locale.getDefault()).format(Date()) }
-    val timeLabel = remember { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()) }
+    var searchQuery by remember { mutableStateOf("") }
+    var dateLabel by remember { mutableStateOf(SimpleDateFormat("EEEE, d MMM", Locale.getDefault()).format(Date())) }
+    var timeLabel by remember { mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            dateLabel = SimpleDateFormat("EEEE, d MMM", Locale.getDefault()).format(Date())
+            timeLabel = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+            delay(15_000L)
+        }
+    }
     val gridApps = remember(apps) { apps.take(16) }
     val hotseatApps = remember(apps) { apps.take(5) }
+    val filteredDrawerApps = remember(apps, searchQuery) {
+        val q = searchQuery.trim()
+        if (q.isBlank()) apps else apps.filter { it.name.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true) }
+    }
     val aiLabel = if (cfg.aiAssistantProvider == DeviceModeHelper.AI_GEMINI) "Gemini" else "Hermes"
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -203,7 +221,7 @@ fun PixelPhoneShell(
             }
         }
 
-        // 4. Slide-up All Apps Drawer
+        // 4. Slide-up All Apps Drawer with real-time search & predicted top row
         AnimatedVisibility(
             visible = drawerOpen,
             enter = slideInVertically { it },
@@ -213,16 +231,43 @@ fun PixelPhoneShell(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Brush.verticalGradient(listOf(Color(0xF00B1220), Color(0xFA020617))))
-                    .padding(horizontal = 20.dp, vertical = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("All Apps (${apps.size})", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                    PhoneGlassCircle(Icons.Default.Close, "Close") { drawerOpen = false }
+                    Text("All Apps (${filteredDrawerApps.size})", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    PhoneGlassCircle(Icons.Default.Close, "Close") { searchQuery = ""; drawerOpen = false }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color(0x661E293B))
+                        .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(Icons.Default.Search, null, tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp))
+                    Box(Modifier.weight(1f)) {
+                        if (searchQuery.isEmpty()) Text("Filter installed apps…", color = Color(0xFF94A3B8), fontSize = 14.sp)
+                        BasicTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            singleLine = true,
+                            cursorBrush = SolidColor(Color(0xFF38BDF8)),
+                            textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (searchQuery.isNotEmpty()) {
+                        Icon(Icons.Default.Close, "Clear", tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp).clickable { searchQuery = "" })
+                    }
                 }
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(4),
@@ -231,8 +276,9 @@ fun PixelPhoneShell(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.weight(1f),
                 ) {
-                    items(apps, key = { "drawer_${it.packageName}" }) { entry ->
+                    items(filteredDrawerApps, key = { "drawer_${it.packageName}" }) { entry ->
                         PhoneAppIcon(entry) {
+                            searchQuery = ""
                             drawerOpen = false
                             onLaunchApp(entry)
                         }

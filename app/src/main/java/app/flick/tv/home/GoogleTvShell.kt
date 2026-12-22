@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -39,18 +38,24 @@ import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,7 +66,6 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
-import app.flick.tv.R
 import app.flick.tv.apps.AppEntry
 import app.flick.tv.homeassistant.HaControl
 import app.flick.tv.profiles.Profile
@@ -75,14 +79,18 @@ enum class LauncherTab(val label: String, val icon: ImageVector) {
     ForYou("For you", Icons.Default.Home),
     MoviesTv("Movies & TV", Icons.Default.Movie),
     HomeAssistant("Home Assistant", Icons.Default.Hub),
-    Hermes("Hermes", Icons.Default.AutoAwesome),
+    Hermes("Hermes", Icons.Default.SmartToy),
     Apps("Apps", Icons.Default.Apps),
 }
 
 /**
- * Seamless floating Google TV top bar over edge-to-edge rotating wallpaper:
- * Icon-only for inactive tabs; smoothly expands to Icon + Label ONLY for the active tab.
+ * Seamless floating Google TV top bar (no redundant top-left logo, distinct icons):
+ * - Icon-only for inactive tabs; smoothly expands to Icon + Label ONLY for the active tab.
+ * - Distinct Hermes (`SmartToy`) vs AI Assistant (`AutoAwesome`) icons.
+ * - `focusRestorer` targets the active tab whenever pressing D-Pad UP from content.
+ * - Live updating clock (ticks every 15s).
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun GoogleTvTopTabs(
     selected: LauncherTab,
@@ -95,24 +103,29 @@ fun GoogleTvTopTabs(
     onOpenProfiles: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val timeText = remember { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()) }
+    var timeText by remember { mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            timeText = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+            delay(15_000L)
+        }
+    }
+    val tabRequesters = remember { LauncherTab.entries.associateWith { FocusRequester() } }
+    val activeRequester = tabRequesters[selected] ?: FocusRequester.Default
+
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 44.dp, vertical = 18.dp),
+            .padding(horizontal = 44.dp, vertical = 18.dp)
+            .focusRestorer { activeRequester },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(
-            painter = painterResource(R.drawable.flick_icon),
-            contentDescription = "Smart Home Launcher",
-            modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)),
-        )
-        Spacer(Modifier.width(6.dp))
         LauncherTab.entries.forEach { tab ->
             val isActive = tab == selected
             Surface(
                 onClick = { onSelect(tab) },
+                modifier = Modifier.focusRequester(tabRequesters.getValue(tab)),
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                 colors = ClickableSurfaceDefaults.colors(
                     containerColor = if (isActive) Color(0xCCFFFFFF) else Color(0x380F172A),
