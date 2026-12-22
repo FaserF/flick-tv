@@ -34,10 +34,14 @@ import androidx.compose.material.icons.filled.Slideshow
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,10 +76,22 @@ fun HermesAgentScreen(
     val context = LocalContext.current
     val cfg = configStore.current
     var refreshKey by remember { mutableIntStateOf(0) }
-    val vitals = remember(refreshKey) { HermesSystemInspector.getVitals(context) }
-    val downloads = remember(refreshKey) { HermesSystemInspector.listDownloads() }
-    val peripherals = remember(refreshKey) { vitals.optJSONArray("peripherals") ?: JSONArray() }
-    val apps = remember(refreshKey) { HermesSystemInspector.listInstalledApps(context) }
+    var vitals by remember { mutableStateOf(JSONObject()) }
+    var downloads by remember { mutableStateOf(JSONArray()) }
+    var peripherals by remember { mutableStateOf(JSONArray()) }
+    var apps by remember { mutableStateOf(JSONArray()) }
+    LaunchedEffect(refreshKey) {
+        val loaded = withContext(Dispatchers.IO) {
+            val v = HermesSystemInspector.getVitals(context)
+            val d = HermesSystemInspector.listDownloads()
+            val a = HermesSystemInspector.listInstalledApps(context)
+            Triple(v, d, a)
+        }
+        vitals = loaded.first
+        downloads = loaded.second
+        peripherals = loaded.first.optJSONArray("peripherals") ?: JSONArray()
+        apps = loaded.third
+    }
 
     val cpuPct = vitals.optInt("cpu_percent", 0).coerceIn(0, 100)
     val ramPct = vitals.optInt("ram_used_pct", 0).coerceIn(0, 100)

@@ -145,11 +145,7 @@ fun GoogleTvTopTabs(
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     Icon(tab.icon, contentDescription = tab.label, modifier = Modifier.size(18.dp))
-                    AnimatedVisibility(
-                        visible = isActive,
-                        enter = fadeIn() + expandHorizontally(),
-                        exit = fadeOut() + shrinkHorizontally(),
-                    ) {
+                    if (isActive) {
                         Text(tab.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                 }

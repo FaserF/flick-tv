@@ -45,8 +45,18 @@ internal fun AppCard(
         modifier = modifier.width(TvLayout.appTileWidth(compact)).aspectRatio(16f / 9f),
     ) {
         if (app.artwork != null) {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val iconReq = remember(app.packageName, app.artwork, app.artworkIsBanner, ctx) {
+                coil.request.ImageRequest.Builder(ctx)
+                    .data(app.artwork)
+                    .size(if (app.artworkIsBanner) 288 else 96, if (app.artworkIsBanner) 162 else 96)
+                    .crossfade(false)
+                    .allowHardware(true)
+                    .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
+                    .build()
+            }
             AsyncImage(
-                model = app.artwork,
+                model = iconReq,
                 contentDescription = app.name,
                 contentScale = if (app.artworkIsBanner) ContentScale.Crop else ContentScale.Fit,
                 modifier = if (app.artworkIsBanner) Modifier.fillMaxSize() else Modifier.size(44.dp).align(Alignment.Center),

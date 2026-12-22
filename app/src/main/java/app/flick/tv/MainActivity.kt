@@ -188,8 +188,9 @@ class MainActivity : ComponentActivity() {
                                     coil.request.ImageRequest.Builder(context)
                                         .data(bgUrl)
                                         .size(1280, 720)
-                                        .crossfade(350)
+                                        .crossfade(false)
                                         .allowHardware(true)
+                                        .allowRgb565(true)
                                         .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
                                         .diskCachePolicy(coil.request.CachePolicy.ENABLED)
                                         .build()
@@ -251,13 +252,8 @@ class MainActivity : ComponentActivity() {
                                     val hiddenRows = remember(ecoCfg.hiddenHomeRows) {
                                         ecoCfg.hiddenHomeRows.split(',').map { it.trim() }.filter { it.isNotBlank() }.toSet()
                                     }
-                                    AnimatedContent(
-                                        targetState = selectedTab,
-                                        transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(90)) },
-                                        modifier = androidx.compose.ui.Modifier.fillMaxSize(),
-                                        label = "MainTabs",
-                                    ) { tab ->
-                                        when (tab) {
+                                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                                        when (selectedTab) {
                                             app.flick.tv.home.LauncherTab.ForYou -> FlickScreen(
                                                 state = if (ecoCfg.appsOnlyMode) state.copy(continueItems = emptyList(), previewChannels = emptyList()) else state,
                                                 actions = actions,
