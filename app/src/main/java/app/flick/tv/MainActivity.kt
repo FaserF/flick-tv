@@ -7,8 +7,13 @@ import android.os.Bundle
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -93,7 +98,12 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         UnifiedWallpaperStore.init(this)
         model = ViewModelProvider(this)[LauncherViewModel::class.java]
         exportingTheme = savedInstanceState?.getString("exportingTheme")?.let { runCatching { ThemeCodec.read(it) }.getOrNull() }
@@ -113,7 +123,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
             CompositionLocalProvider(LocalNavigationFeedback provides feedback) {
-                FlickTheme(largeText = state.settings.largeText, appearance = state.settings.appearance) {
+                FlickTheme(
+                    largeText = state.settings.largeText,
+                    appearance = state.settings.appearance,
+                    useDynamicColor = ecosystem.configStore.current.dynamicColorEnabled,
+                ) {
                     when (ecoOverlay) {
                         EcosystemOverlay.LauncherThreeWay -> de.faserf.launcherux.LauncherThreeWayPrompt(
                             onSystemSettings = { ecosystem.closeOverlay(); openAndroid(Intent(Settings.ACTION_SETTINGS)) },
@@ -197,6 +211,15 @@ class MainActivity : ComponentActivity() {
                             LaunchedEffect(isPhoneMode) {
                                 requestedOrientation = if (isPhoneMode) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                                     else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                                controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                                if (isPhoneMode) {
+                                    controller.show(WindowInsetsCompat.Type.systemBars())
+                                    controller.isAppearanceLightStatusBars = false
+                                    controller.isAppearanceLightNavigationBars = false
+                                } else {
+                                    controller.hide(WindowInsetsCompat.Type.systemBars())
+                                }
                                 // Enable 120+ Hz high refresh rate on phones; keep TV at stable 60 Hz.
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                                     runCatching {

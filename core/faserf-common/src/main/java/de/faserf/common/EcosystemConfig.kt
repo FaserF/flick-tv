@@ -35,6 +35,9 @@ data class FaserfRuntimeConfig(
     val seerrApiKey: String = "",
     val seerrUserOverride: String = "",
     val dynamicColorEnabled: Boolean = true,
+    val phoneHotseatPackages: String = "",
+    val phoneHomePackages: String = "",
+    val phoneThemedIcons: Boolean = false,
     val pairedTvDeviceId: String = "",
     val forwardPhoneNotificationsToTv: Boolean = false,
     val forwardedAppAllowlist: String = "",
@@ -57,9 +60,9 @@ data class FaserfRuntimeConfig(
     val appsOnlyMode: Boolean = false,
     val omniRouteUrl: String = "",
     val omniRouteApiKey: String = "",
-    val homeRowOrder: String = "smart_feed,continue_watching,your_apps,channels",
+    val homeRowOrder: String = "smart_feed,your_apps,continue_watching,channels",
     val hiddenHomeRows: String = "",
-    val homeTopSpacerDp: Int = 180,
+    val homeTopSpacerDp: Int = 76,
     val wolMac: String = "",
 ) {
     val mqttConfigured: Boolean get() = mqttHost.isNotBlank()
@@ -125,6 +128,9 @@ class EcosystemConfigStore(context: Context) {
         seerrApiKey = prefs.getString("seerr_api_key", "") ?: "",
         seerrUserOverride = prefs.getString("seerr_user_override", "") ?: "",
         dynamicColorEnabled = prefs.getBoolean("dynamic_color_enabled", true),
+        phoneHotseatPackages = prefs.getString("phone_hotseat_packages", "").orEmpty(),
+        phoneHomePackages = prefs.getString("phone_home_packages", "").orEmpty(),
+        phoneThemedIcons = prefs.getBoolean("phone_themed_icons", false),
         pairedTvDeviceId = prefs.getString("paired_tv_device_id", "") ?: "",
         forwardPhoneNotificationsToTv = prefs.getBoolean("forward_phone_notifications", false),
         forwardedAppAllowlist = prefs.getString("forwarded_app_allowlist", "") ?: "",
@@ -147,9 +153,9 @@ class EcosystemConfigStore(context: Context) {
         appsOnlyMode = prefs.getBoolean("apps_only_mode", false),
         omniRouteUrl = prefs.getString("omniroute_url", "").orEmpty(),
         omniRouteApiKey = prefs.getString("omniroute_api_key", "").orEmpty(),
-        homeRowOrder = prefs.getString("home_row_order", "smart_feed,continue_watching,your_apps,channels").orEmpty().ifBlank { "smart_feed,continue_watching,your_apps,channels" },
+        homeRowOrder = prefs.getString("home_row_order", "smart_feed,your_apps,continue_watching,channels").orEmpty().ifBlank { "smart_feed,your_apps,continue_watching,channels" },
         hiddenHomeRows = prefs.getString("hidden_home_rows", "").orEmpty(),
-        homeTopSpacerDp = prefs.getInt("home_top_spacer_dp", 180).coerceIn(60, 340),
+        homeTopSpacerDp = prefs.getInt("home_top_spacer_dp", 76).coerceIn(48, 340),
         wolMac = prefs.getString("wol_mac", "") ?: "",
     )
 
@@ -180,6 +186,9 @@ class EcosystemConfigStore(context: Context) {
             .putString("seerr_api_key", next.seerrApiKey)
             .putString("seerr_user_override", next.seerrUserOverride)
             .putBoolean("dynamic_color_enabled", next.dynamicColorEnabled)
+            .putString("phone_hotseat_packages", next.phoneHotseatPackages)
+            .putString("phone_home_packages", next.phoneHomePackages)
+            .putBoolean("phone_themed_icons", next.phoneThemedIcons)
             .putString("paired_tv_device_id", next.pairedTvDeviceId)
             .putBoolean("forward_phone_notifications", next.forwardPhoneNotificationsToTv)
             .putString("forwarded_app_allowlist", next.forwardedAppAllowlist)
@@ -204,7 +213,7 @@ class EcosystemConfigStore(context: Context) {
             .putString("omniroute_api_key", next.omniRouteApiKey)
             .putString("home_row_order", next.homeRowOrder)
             .putString("hidden_home_rows", next.hiddenHomeRows)
-            .putInt("home_top_spacer_dp", next.homeTopSpacerDp.coerceIn(60, 340))
+            .putInt("home_top_spacer_dp", next.homeTopSpacerDp.coerceIn(48, 340))
             .putString("wol_mac", next.wolMac)
             .apply()
         _state.value = next
@@ -236,6 +245,9 @@ class EcosystemConfigStore(context: Context) {
             seerrApiKey = obj.optString("seerr_api_key", cur.seerrApiKey),
             seerrUserOverride = obj.optString("seerr_user_override", cur.seerrUserOverride),
             dynamicColorEnabled = obj.optBoolean("dynamic_color_enabled", cur.dynamicColorEnabled),
+            phoneHotseatPackages = obj.optString("phone_hotseat_packages", cur.phoneHotseatPackages),
+            phoneHomePackages = obj.optString("phone_home_packages", cur.phoneHomePackages),
+            phoneThemedIcons = obj.optBoolean("phone_themed_icons", cur.phoneThemedIcons),
             pairedTvDeviceId = obj.optString("paired_tv_device_id", cur.pairedTvDeviceId),
             forwardPhoneNotificationsToTv = obj.optBoolean("forward_phone_notifications", cur.forwardPhoneNotificationsToTv),
             forwardedAppAllowlist = obj.optString("forwarded_app_allowlist", cur.forwardedAppAllowlist),
@@ -256,7 +268,7 @@ class EcosystemConfigStore(context: Context) {
             omniRouteApiKey = obj.optString("omniroute_api_key", cur.omniRouteApiKey),
             homeRowOrder = obj.optString("home_row_order", cur.homeRowOrder).ifBlank { cur.homeRowOrder },
             hiddenHomeRows = obj.optString("hidden_home_rows", cur.hiddenHomeRows),
-            homeTopSpacerDp = obj.optInt("home_top_spacer_dp", cur.homeTopSpacerDp).coerceIn(60, 340),
+            homeTopSpacerDp = obj.optInt("home_top_spacer_dp", cur.homeTopSpacerDp).coerceIn(48, 340),
             wolMac = obj.optString("wol_mac", cur.wolMac),
         )
     }

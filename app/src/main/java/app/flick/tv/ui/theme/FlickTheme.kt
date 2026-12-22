@@ -1,10 +1,12 @@
 package app.flick.tv.ui.theme
 
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -92,9 +94,37 @@ internal fun homeMetadataStyle(scale: Float): TextStyle = MaterialTheme.typograp
     fontSize = 14.sp * scale, lineHeight = 20.sp * scale,
 )
 
+private fun dynamicMonetColorScheme(context: android.content.Context) = darkColorScheme(
+    primary = Color(context.getColor(android.R.color.system_accent1_200)),
+    onPrimary = Color(context.getColor(android.R.color.system_accent1_800)),
+    secondary = Color(context.getColor(android.R.color.system_accent2_200)),
+    onSecondary = Color(context.getColor(android.R.color.system_accent2_800)),
+    background = Color(context.getColor(android.R.color.system_neutral1_900)),
+    onBackground = Color(context.getColor(android.R.color.system_neutral1_50)),
+    surface = Color(context.getColor(android.R.color.system_neutral1_800)),
+    onSurface = Color(context.getColor(android.R.color.system_neutral1_50)),
+    surfaceVariant = Color(context.getColor(android.R.color.system_neutral2_800)),
+    onSurfaceVariant = Color(context.getColor(android.R.color.system_neutral2_200)),
+    inverseSurface = Color(context.getColor(android.R.color.system_accent1_100)),
+    inverseOnSurface = Color(context.getColor(android.R.color.system_accent1_900)),
+    surfaceTint = Color.Transparent,
+)
+
 @Composable
-fun FlickTheme(largeText: Boolean = false, appearance: AppearanceSettings = AppearanceSettings(), content: @Composable () -> Unit) {
-    val colors = remember(appearance) { ThemeCatalog.resolve(appearance).colors.colorScheme() }
+fun FlickTheme(
+    largeText: Boolean = false,
+    appearance: AppearanceSettings = AppearanceSettings(),
+    useDynamicColor: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    val colors = remember(appearance, useDynamicColor) {
+        if (useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { dynamicMonetColorScheme(context) }.getOrElse { ThemeCatalog.resolve(appearance).colors.colorScheme() }
+        } else {
+            ThemeCatalog.resolve(appearance).colors.colorScheme()
+        }
+    }
     val typography = remember(largeText) {
         if (!largeText) Type else Type.copy(
             titleLarge = Type.titleLarge.larger(), titleMedium = Type.titleMedium.larger(), titleSmall = Type.titleSmall.larger(),

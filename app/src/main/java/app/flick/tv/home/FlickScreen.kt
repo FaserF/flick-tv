@@ -93,9 +93,9 @@ fun FlickScreen(
     state: HomeState,
     actions: HomeActions,
     smartFeed: List<de.faserf.common.SmartFeedCard> = emptyList(),
-    rowOrder: List<String> = listOf("smart_feed", "continue_watching", "your_apps", "channels"),
+    rowOrder: List<String> = listOf("smart_feed", "your_apps", "continue_watching", "channels"),
     hiddenRows: Set<String> = emptySet(),
-    topSpacerDp: Int = 180,
+    topSpacerDp: Int = 76,
     onSmartFeedClick: (de.faserf.common.SmartFeedCard) -> Unit = {},
 ) {
     if (state.recoveryRequired) {
@@ -127,10 +127,10 @@ fun FlickScreen(
     val appsScroll = rememberLazyListState()
     val continueScroll = rememberLazyListState()
     val requesters = remember { mutableMapOf<String, FocusRequester>() }
-    var returnFocus by remember { mutableStateOf("profile") }
+    var returnFocus by remember { mutableStateOf("") }
     var hadPanel by remember { mutableStateOf(false) }
     var initialHomeFocusPending by remember { mutableStateOf(true) }
-    var profilePlaced by remember { mutableStateOf(false) }
+    var homePlaced by remember { mutableStateOf(false) }
     // Home receives focus only after its panels and overlays have closed.
     val backgroundEnabled = panel == null && !panelVisibility.currentState && !panelVisibility.targetState
     val homeSemantics = if (backgroundEnabled) Modifier else Modifier.clearAndSetSemantics {}
@@ -166,7 +166,10 @@ fun FlickScreen(
     DisposableEffect(movePress) { onDispose { movePress.cancel() } }
     SideEffect {
         val valid = displayedApps.map { "app:" + it.packageName }.toSet() +
-            state.continueItems.map { "show:" + it.id } + setOf("profile", "home-assistant", "settings", "wallpaper", "all-apps")
+            state.continueItems.map { "show:" + it.id } +
+            smartFeed.map { "feed:" + it.id } +
+            state.previewChannels.flatMap { ch -> ch.items.map { "channel:${ch.id}:${it.id}" } } +
+            setOf("home-assistant", "settings", "wallpaper", "all-apps")
         requesters.keys.retainAll(valid)
     }
     fun openPanel(destination: HomePanel) {
@@ -185,9 +188,12 @@ fun FlickScreen(
         panelVisibility.targetState = false
         panel = null
     }
-    LaunchedEffect(initialHomeFocusPending, profilePlaced, windowFocused, panel, backgroundEnabled, hadPanel, displayedApps.size) {
-        if (initialHomeFocusPending && profilePlaced && windowFocused && panel == null && backgroundEnabled && !hadPanel) {
-            val target = displayedApps.firstOrNull()?.let { "app:" + it.packageName } ?: "profile"
+    LaunchedEffect(initialHomeFocusPending, homePlaced, windowFocused, panel, backgroundEnabled, hadPanel, displayedApps.size, smartFeed.size) {
+        if (initialHomeFocusPending && homePlaced && windowFocused && panel == null && backgroundEnabled && !hadPanel) {
+            val target = displayedApps.firstOrNull()?.let { "app:" + it.packageName }
+                ?: smartFeed.firstOrNull()?.let { "feed:" + it.id }
+                ?: state.continueItems.firstOrNull()?.let { "show:" + it.id }
+                ?: "all-apps"
             runCatching { requesters[target]?.requestFocus() }
         }
     }
@@ -217,7 +223,12 @@ fun FlickScreen(
                 requester.requestFocus()
                 true
             }.getOrDefault(false)
-            if (!restored) runCatching { requesters["profile"]?.requestFocus() }
+            if (!restored) {
+                val fallback = displayedApps.firstOrNull()?.let { "app:" + it.packageName }
+                    ?: smartFeed.firstOrNull()?.let { "feed:" + it.id }
+                    ?: "all-apps"
+                runCatching { requesters[fallback]?.requestFocus() }
+            }
             hadPanel = false
             retainedPanel = null
         }
@@ -293,9 +304,10 @@ fun FlickScreen(
         LazyColumn(
             state = homeListState,
             modifier = Modifier.fillMaxSize().padding(horizontal = TvLayout.SafeHorizontal)
+                .onPlaced { homePlaced = true }
                 .then(homeSemantics),
-            contentPadding = PaddingValues(top = topSpacerDp.coerceIn(60, 340).dp, bottom = 48.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+            contentPadding = PaddingValues(top = topSpacerDp.coerceIn(48, 340).dp, bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (!homeText.isNullOrBlank()) {
                 item(key = "home-banner-text") {
@@ -324,11 +336,20 @@ fun FlickScreen(
                                     modifier = Modifier.padding(horizontal = TvLayout.HomeRowPadding),
                                 )
                                 LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                    contentPadding = PaddingValues(TvLayout.HomeRowPadding),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    contentPadding = PaddingValues(horizontal = TvLayout.HomeRowPadding, vertical = 2.dp),
                                 ) {
-                                    items(smartFeed, key = { it.id }) { card ->
-                                        SmartFeedCardTile(card = card, onClick = { onSmartFeedClick(card) })
+                                    itemsIndexed(smartFeed, key = { _, card -> card.id }) { index, card ->
+                                        SmartFeedCardTile(
+                                            card = card,
+                                            enabled = backgroundEnabled,
+                                            modifier = homeFocus(
+                                                "feed:" + card.id,
+                                                startBoundary = index == 0,
+                                                endBoundary = index == smartFeed.lastIndex,
+                                            ),
+                                            onClick = { onSmartFeedClick(card) },
+                                        )
                                     }
                                 }
                             }
@@ -354,7 +375,6 @@ fun FlickScreen(
                                         enabled = backgroundEnabled,
                                         modifier = homeFocus("wallpaper", endBoundary = true), onClick = actions.rotateWallpaper,
                                     )
-                                    Box(Modifier.onPlaced { profilePlaced = true }.size(1.dp).then(homeFocus("profile", startBoundary = true, endBoundary = lastTopAction == "profile")))
                                 }
                             }
                             LazyRow(
@@ -449,10 +469,15 @@ fun FlickScreen(
                                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                                     contentPadding = PaddingValues(TvLayout.HomeRowPadding),
                                 ) {
-                                    itemsIndexed(channel.items, key = { _, item -> "${channel.id}_${item.id}" }) { _, item ->
+                                    itemsIndexed(channel.items, key = { _, item -> "${channel.id}_${item.id}" }) { index, item ->
                                         ContinueCard(
                                             item,
                                             enabled = backgroundEnabled,
+                                            modifier = homeFocus(
+                                                "channel:${channel.id}:${item.id}",
+                                                startBoundary = index == 0,
+                                                endBoundary = index == channel.items.lastIndex,
+                                            ),
                                             onClick = { actions.openContinue(item) },
                                             onLongClick = { openPanel(HomePanel.ContinueOptions(item)) },
                                         )

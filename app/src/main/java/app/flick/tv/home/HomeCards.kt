@@ -80,11 +80,12 @@ internal fun ContinueCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     TvFocusSurface(
         onClick = onClick,
         onLongClick = onLongClick,
         enabled = enabled,
-        modifier = modifier.size(216.dp, 122.dp),
+        modifier = modifier.size(196.dp, 110.dp),
     ) {
         val candidates = listOfNotNull(
             item.artwork?.takeIf { it.isNotBlank() },
@@ -92,13 +93,18 @@ internal fun ContinueCard(
         )
         var attempt by remember(item.id, candidates) { mutableIntStateOf(0) }
         val activeUrl = candidates.getOrNull(attempt)
+        val appFallbackDrawable = remember(item.packageName, context) {
+            runCatching {
+                val pm = context.packageManager
+                pm.getApplicationBanner(item.packageName) ?: pm.getApplicationIcon(item.packageName)
+            }.getOrNull()
+        }
         if (activeUrl != null) {
-            val context = androidx.compose.ui.platform.LocalContext.current
             val cardReq = remember(activeUrl, context) {
                 coil.request.ImageRequest.Builder(context)
                     .data(activeUrl)
-                    .size(432, 244)
-                    .allowHardware(true)
+                    .size(392, 220)
+                    .allowHardware(false)
                     .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
                     .diskCachePolicy(coil.request.CachePolicy.ENABLED)
                     .build()
@@ -107,18 +113,36 @@ internal fun ContinueCard(
                 model = cardReq,
                 contentDescription = item.title,
                 onError = { err ->
-                    FaserfLogger.d("ContinueCard", "Artwork failed title='${item.title}' uri='$activeUrl': ${err.result.throwable.message}")
+                    FaserfLogger.w("ContinueCard", "Artwork failed title='${item.title}' uri='$activeUrl': ${err.result.throwable.message}")
                     attempt++
                 },
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
+            val hashColor = remember(item.packageName, item.title) {
+                val h = (item.packageName.hashCode() and 0x7FFFFFFF) % 4
+                when (h) {
+                    0 -> listOf(Color(0xFF0F2942), Color(0xFF1E3A5F))
+                    1 -> listOf(Color(0xFF1F1D3A), Color(0xFF312E81))
+                    2 -> listOf(Color(0xFF0F2F2F), Color(0xFF134E4A))
+                    else -> listOf(Color(0xFF2B1B2E), Color(0xFF4C1D4B))
+                }
+            }
             Box(
-                Modifier.fillMaxSize().background(
-                    Brush.linearGradient(listOf(Color(0xFF0F172A), Color(0xFF1E293B))),
-                ),
-            )
+                Modifier.fillMaxSize().background(Brush.linearGradient(hashColor)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (appFallbackDrawable != null) {
+                    AsyncImage(
+                        model = appFallbackDrawable,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        alpha = 0.28f,
+                        modifier = Modifier.size(56.dp).align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp),
+                    )
+                }
+            }
         }
         Box(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.58f).background(
@@ -163,38 +187,40 @@ internal fun SmartFeedCardTile(
     card: SmartFeedCard,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val accent = remember(card.accentHex) {
         runCatching { Color(android.graphics.Color.parseColor(card.accentHex)) }.getOrDefault(Color(0xFF38BDF8))
     }
     Surface(
         onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(18.dp)),
+        enabled = enabled,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color(0x520F172A),
             focusedContainerColor = Color(0x881E293B),
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, accent.copy(alpha = 0.30f)), shape = RoundedCornerShape(18.dp)),
-            focusedBorder = Border(BorderStroke(2.dp, accent), shape = RoundedCornerShape(18.dp)),
+            border = Border(BorderStroke(1.dp, accent.copy(alpha = 0.30f)), shape = RoundedCornerShape(16.dp)),
+            focusedBorder = Border(BorderStroke(2.dp, accent), shape = RoundedCornerShape(16.dp)),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
-        modifier = modifier.size(258.dp, 108.dp),
+        modifier = modifier.size(236.dp, 82.dp),
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(14.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
                 card.badge,
                 color = accent,
-                fontSize = 10.sp,
+                fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
             )
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(card.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(card.subtitle, color = Color(0xFFCBD5E1), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(card.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(card.subtitle, color = Color(0xFFCBD5E1), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
