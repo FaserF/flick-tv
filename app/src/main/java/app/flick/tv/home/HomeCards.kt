@@ -77,8 +77,18 @@ internal fun ContinueCard(
         var attempt by remember(item.id, candidates) { mutableIntStateOf(0) }
         val activeUrl = candidates.getOrNull(attempt)
         if (activeUrl != null) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val cardReq = remember(activeUrl, context) {
+                coil.request.ImageRequest.Builder(context)
+                    .data(activeUrl)
+                    .size(432, 244)
+                    .allowHardware(true)
+                    .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
+                    .diskCachePolicy(coil.request.CachePolicy.ENABLED)
+                    .build()
+            }
             AsyncImage(
-                model = activeUrl,
+                model = cardReq,
                 contentDescription = item.title,
                 onError = { err ->
                     FaserfLogger.d("ContinueCard", "Artwork failed title='${item.title}' uri='$activeUrl': ${err.result.throwable.message}")

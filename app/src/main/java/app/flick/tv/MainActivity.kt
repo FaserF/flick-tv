@@ -168,9 +168,20 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
-                                // Shared live rotating 4K wallpaper backdrop edge-to-edge behind ALL tabs & top bar
+                                // Hardware-accelerated 720p cached rotating 4K wallpaper backdrop (fast on 2GB RAM TVs)
+                                val bgUrl = state.displayedWallpaperUri ?: unifiedWall.currentUrl
+                                val bgReq = remember(bgUrl, context) {
+                                    coil.request.ImageRequest.Builder(context)
+                                        .data(bgUrl)
+                                        .size(1280, 720)
+                                        .crossfade(350)
+                                        .allowHardware(true)
+                                        .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
+                                        .diskCachePolicy(coil.request.CachePolicy.ENABLED)
+                                        .build()
+                                }
                                 coil.compose.AsyncImage(
-                                    model = state.displayedWallpaperUri ?: unifiedWall.currentUrl,
+                                    model = bgReq,
                                     contentDescription = null,
                                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                                     modifier = androidx.compose.ui.Modifier.fillMaxSize(),
@@ -188,7 +199,7 @@ class MainActivity : ComponentActivity() {
                                 )
                                 AnimatedContent(
                                     targetState = selectedTab,
-                                    transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(180)) },
+                                    transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(90)) },
                                     modifier = androidx.compose.ui.Modifier.fillMaxSize(),
                                     label = "MainTabs",
                                 ) { tab ->
