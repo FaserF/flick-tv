@@ -91,10 +91,12 @@ class MqttClientManager(
                 }
                 setWill(availTopic, "offline".toByteArray(Charsets.UTF_8), 1, true)
             }
+            FaserfLogger.i("Mqtt", "Connecting to $uri (auth=${cfg.mqttUsername.isNotBlank()}, device=${cfg.deviceId})")
             c.setCallback(object : MqttCallbackExtended {
                 override fun connectComplete(reconnect: Boolean, serverURI: String?) {
                     _state.value = MqttLinkState.Connected
                     _lastError.value = ""
+                    FaserfLogger.i("Mqtt", "Connected to $serverURI (reconnect=$reconnect, handlers=${handlers.size})")
                     handlers.keys.forEach { filter -> runCatching { c.subscribe(filter, 1) } }
                     publish(availTopic, "online", qos = 1, retained = true)
                     scope.launch(Dispatchers.IO) { onConnected() }
@@ -102,7 +104,9 @@ class MqttClientManager(
 
                 override fun connectionLost(cause: Throwable?) {
                     _state.value = MqttLinkState.Error
-                    _lastError.value = cause?.message ?: "Connection lost"
+                    val msg = cause?.message ?: "Connection lost"
+                    _lastError.value = msg
+                    FaserfLogger.w("Mqtt", "Connection lost: $msg", cause)
                 }
 
                 override fun messageArrived(topic: String, message: MqttMessage) {
@@ -119,7 +123,9 @@ class MqttClientManager(
             true
         }.getOrElse { err ->
             _state.value = MqttLinkState.Error
-            _lastError.value = err.message ?: "MQTT connect error"
+            val msg = err.message ?: "MQTT connect error"
+            _lastError.value = msg
+            FaserfLogger.w("Mqtt", "Connect failed for $uri: $msg", err)
             false
         }
     }

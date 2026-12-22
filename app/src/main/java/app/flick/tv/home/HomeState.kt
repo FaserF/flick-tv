@@ -2,6 +2,7 @@ package app.flick.tv.home
 
 import app.flick.tv.apps.AppEntry
 import app.flick.tv.apps.ContinueItem
+import app.flick.tv.apps.PreviewChannel
 import app.flick.tv.homeassistant.HaConfiguration
 import app.flick.tv.homeassistant.HaControl
 import app.flick.tv.homeassistant.HaConnectionState
@@ -27,6 +28,7 @@ data class HomeState(
     val profileSession: ProfileSessionState = ProfileSessionState(),
     val apps: List<AppEntry> = emptyList(),
     val continueItems: List<ContinueItem> = emptyList(),
+    val previewChannels: List<PreviewChannel> = emptyList(),
     val weather: WeatherReading? = null,
     val places: List<PlaceResult> = emptyList(),
     val searchingPlaces: Boolean = false,

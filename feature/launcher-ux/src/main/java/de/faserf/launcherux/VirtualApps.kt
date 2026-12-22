@@ -14,13 +14,14 @@ object VirtualApps {
     fun buildVisibleSpecs(
         launcherTileHidden: Boolean,
         installedPackages: Set<String>,
+        alwaysShowPlayStore: Boolean = true,
     ): List<Spec> = buildList {
         if (!launcherTileHidden) {
             add(Spec(LAUNCHER_PKG, "Launcher", deletable = true))
         }
         add(Spec(MEDIA_HUB_PKG, "Media Hub"))
-        if (REAL_PLAY_STORE_PKG !in installedPackages) {
-            add(Spec(PLAY_STORE_PKG, "Google Play Store"))
+        if (alwaysShowPlayStore || REAL_PLAY_STORE_PKG !in installedPackages) {
+            add(Spec(PLAY_STORE_PKG, "Play Store"))
         }
     }
 }

@@ -20,6 +20,7 @@ import app.flick.tv.apps.ContinueItem
 import app.flick.tv.ui.components.TvFocusSurface
 import app.flick.tv.ui.theme.TvLayout
 import coil.compose.AsyncImage
+import de.faserf.common.FaserfLogger
 
 @Composable
 internal fun AppCard(
@@ -69,12 +70,20 @@ internal fun ContinueCard(
         enabled = enabled,
         modifier = modifier.size(216.dp, 122.dp),
     ) {
-        var failed by remember(item.artwork) { mutableStateOf(item.artwork.isNullOrBlank()) }
-        if (!failed) {
+        val candidates = listOfNotNull(
+            item.artwork?.takeIf { it.isNotBlank() },
+            item.fallbackArtwork?.takeIf { it.isNotBlank() && it != item.artwork },
+        )
+        var attempt by remember(item.id, candidates) { mutableIntStateOf(0) }
+        val activeUrl = candidates.getOrNull(attempt)
+        if (activeUrl != null) {
             AsyncImage(
-                model = item.artwork,
+                model = activeUrl,
                 contentDescription = item.title,
-                onError = { failed = true },
+                onError = { err ->
+                    FaserfLogger.d("ContinueCard", "Artwork failed title='${item.title}' uri='$activeUrl': ${err.result.throwable.message}")
+                    attempt++
+                },
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )

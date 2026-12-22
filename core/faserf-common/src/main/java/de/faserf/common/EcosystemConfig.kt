@@ -36,6 +36,10 @@ data class FaserfRuntimeConfig(
     val smartTubePackage: String = "com.teamsmarttube.videomanager.tv",
     val plezyPackage: String = "com.edde746.plezy",
     val launcherRepo: String = "FaserF/smarthome-launcher",
+    val crossfadeSeconds: Int = 4,
+    val djMixEnabled: Boolean = false,
+    val gaplessPreload: Boolean = true,
+    val normalizeVolume: Boolean = true,
     val localAdbHost: String = "127.0.0.1",
     val localAdbPort: Int = 5555,
     val localAdbEnabled: Boolean = true,
@@ -106,6 +110,10 @@ class EcosystemConfigStore(context: Context) {
         smartTubePackage = prefs.getString("smarttube_pkg", "com.teamsmarttube.videomanager.tv") ?: "com.teamsmarttube.videomanager.tv",
         plezyPackage = prefs.getString("plezy_pkg", "com.edde746.plezy") ?: "com.edde746.plezy",
         launcherRepo = prefs.getString("launcher_repo", "FaserF/smarthome-launcher") ?: "FaserF/smarthome-launcher",
+        crossfadeSeconds = prefs.getInt("crossfade_s", 4).coerceIn(0, 12),
+        djMixEnabled = prefs.getBoolean("dj_mix_enabled", false),
+        gaplessPreload = prefs.getBoolean("gapless_preload", true),
+        normalizeVolume = prefs.getBoolean("normalize_volume", true),
         localAdbHost = prefs.getString("local_adb_host", "127.0.0.1") ?: "127.0.0.1",
         localAdbPort = prefs.getInt("local_adb_port", 5555),
         localAdbEnabled = prefs.getBoolean("local_adb_enabled", true),
@@ -142,6 +150,10 @@ class EcosystemConfigStore(context: Context) {
             .putString("smarttube_pkg", next.smartTubePackage)
             .putString("plezy_pkg", next.plezyPackage)
             .putString("launcher_repo", next.launcherRepo)
+            .putInt("crossfade_s", next.crossfadeSeconds.coerceIn(0, 12))
+            .putBoolean("dj_mix_enabled", next.djMixEnabled)
+            .putBoolean("gapless_preload", next.gaplessPreload)
+            .putBoolean("normalize_volume", next.normalizeVolume)
             .putString("local_adb_host", next.localAdbHost)
             .putInt("local_adb_port", next.localAdbPort)
             .putBoolean("local_adb_enabled", next.localAdbEnabled)
@@ -176,6 +188,10 @@ class EcosystemConfigStore(context: Context) {
             jellyfinApiKey = obj.optString("jellyfin_api_key", cur.jellyfinApiKey),
             seerrUrl = obj.optString("seerr_url", cur.seerrUrl),
             seerrApiKey = obj.optString("seerr_api_key", cur.seerrApiKey),
+            crossfadeSeconds = obj.optInt("crossfade_s", cur.crossfadeSeconds).coerceIn(0, 12),
+            djMixEnabled = obj.optBoolean("dj_mix_enabled", cur.djMixEnabled),
+            gaplessPreload = obj.optBoolean("gapless_preload", cur.gaplessPreload),
+            normalizeVolume = obj.optBoolean("normalize_volume", cur.normalizeVolume),
             localAdbHost = obj.optString("local_adb_host", cur.localAdbHost),
             localAdbPort = obj.optInt("local_adb_port", cur.localAdbPort),
             localAdbEnabled = obj.optBoolean("local_adb_enabled", cur.localAdbEnabled),

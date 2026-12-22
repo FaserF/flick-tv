@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.util.LruCache
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
+import de.faserf.common.UnifiedWallpaperStore
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -87,13 +88,14 @@ object HermesTvDreamConfig {
 
     fun getSettings(context: Context): TvDreamSettings {
         val eco = EcosystemConfigStore(context).current
+        val wall = UnifiedWallpaperStore.get(context)
         val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return TvDreamSettings(
-            intervalSeconds = sp.getInt("screensaver_interval_sec", 60).coerceIn(15, 900),
-            wallpaperSource = sp.getString("screensaver_wallpaper_source", "all").orEmpty().ifBlank { "all" },
+            intervalSeconds = wall.intervalSeconds,
+            wallpaperSource = wall.sourceMode.id,
             subreddits = sp.getString("screensaver_reddit_subs", "EarthPorn+SpacePorn+CityPorn+MinimalWallpaper").orEmpty(),
-            customUrl = sp.getString("screensaver_custom_url", "").orEmpty(),
-            dimPercent = sp.getInt("screensaver_dim_percent", 35).coerceIn(10, 85),
+            customUrl = wall.customUrl,
+            dimPercent = wall.dimPercent,
             kenBurnsEnabled = sp.getBoolean("screensaver_ken_burns", true),
             oledShiftEnabled = sp.getBoolean("screensaver_oled_shift", true),
             showWeather = sp.getBoolean("screensaver_show_weather", true),

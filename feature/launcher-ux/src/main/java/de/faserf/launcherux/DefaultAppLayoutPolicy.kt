@@ -19,6 +19,7 @@ object DefaultAppLayoutPolicy {
         listOf("tv.twitch.android.app"),
         listOf("com.soundcloud.android"),
         listOf("com.google.android.youtube.tvmusic"),
+        listOf(VirtualApps.MEDIA_HUB_PKG),
     )
 
     fun resolve(availablePackages: Collection<String>): List<String> {

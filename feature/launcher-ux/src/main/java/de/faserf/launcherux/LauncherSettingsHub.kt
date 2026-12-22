@@ -1,28 +1,77 @@
 package de.faserf.launcherux
 
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Slideshow
+import androidx.compose.material.icons.filled.SmartToy
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Button
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import de.faserf.common.EcosystemConfigStore
+import de.faserf.common.UnifiedWallpaperStore
+import de.faserf.common.WallpaperSourceMode
 
 /**
- * 3-Way Launcher Virtual App prompt:
+ * Centered glassmorphic 3-way Launcher Virtual App modal:
  *  - Android System Settings (DEFAULT focus)
  *  - Hermes Agent
  *  - Launcher Settings
@@ -37,31 +86,122 @@ fun LauncherThreeWayPrompt(
     val defaultFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { defaultFocus.requestFocus() } }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xD9020617))
-            .padding(64.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .background(Color(0xDD020617)),
+        contentAlignment = Alignment.Center,
     ) {
-        Text("Smart Home Launcher", style = MaterialTheme.typography.headlineLarge, color = Color.White)
-        Button(onClick = onSystemSettings, modifier = Modifier.fillMaxWidth().focusRequester(defaultFocus)) {
-            Text("Android System Settings")
-        }
-        Button(onClick = onHermesAgent, modifier = Modifier.fillMaxWidth()) {
-            Text("Hermes Agent")
-        }
-        Button(onClick = onLauncherSettings, modifier = Modifier.fillMaxWidth()) {
-            Text("Launcher Settings")
-        }
-        Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-            Text("Back")
+        Column(
+            modifier = Modifier
+                .width(760.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0xEE0F172A))
+                .border(1.dp, Color(0x3338BDF8), RoundedCornerShape(24.dp))
+                .padding(32.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Smart Home Launcher", style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text("Choose where you want to go", color = Color(0xFF94A3B8), fontSize = 14.sp)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                ThreeWayTileCard(
+                    icon = Icons.Default.Tv,
+                    title = "Android Settings",
+                    subtitle = "TV system, display & network",
+                    accent = Color(0xFF38BDF8),
+                    modifier = Modifier.weight(1f).focusRequester(defaultFocus),
+                    onClick = onSystemSettings,
+                )
+                ThreeWayTileCard(
+                    icon = Icons.Default.SmartToy,
+                    title = "Hermes Agent",
+                    subtitle = "Inspector, vitals & screensaver",
+                    accent = Color(0xFF2DD4BF),
+                    modifier = Modifier.weight(1f),
+                    onClick = onHermesAgent,
+                )
+                ThreeWayTileCard(
+                    icon = Icons.Default.Settings,
+                    title = "Launcher Settings",
+                    subtitle = "Layout, MQTT, updates & backups",
+                    accent = Color(0xFF818CF8),
+                    modifier = Modifier.weight(1f),
+                    onClick = onLauncherSettings,
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Surface(
+                    onClick = onDismiss,
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                    colors = ClickableSurfaceDefaults.colors(
+                        containerColor = Color(0x441E293B),
+                        contentColor = Color(0xFFE2E8F0),
+                        focusedContainerColor = Color.White,
+                        focusedContentColor = Color(0xFF020617),
+                    ),
+                ) {
+                    Text("Close", fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+                }
+            }
         }
     }
 }
 
+@Composable
+private fun ThreeWayTileCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.height(148.dp),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(18.dp)),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color(0xAA1E293B),
+            focusedContainerColor = accent.copy(alpha = 0.2f),
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, Color(0x22FFFFFF)), shape = RoundedCornerShape(18.dp)),
+            focusedBorder = Border(BorderStroke(2.5.dp, accent), shape = RoundedCornerShape(18.dp)),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(18.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Box(Modifier.size(44.dp).background(accent.copy(alpha = 0.2f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = accent, modifier = Modifier.size(24.dp))
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 2)
+            }
+        }
+    }
+}
+
+private enum class SettingsCategory(val label: String, val icon: ImageVector) {
+    System("System & OS", Icons.Default.Tv),
+    HomeLayout("Home & Layout", Icons.Default.Home),
+    VirtualApps("Virtual Apps", Icons.Default.Apps),
+    HomeAssistant("HA & MQTT", Icons.Default.Hub),
+    MediaHub("Media Hub & Backups", Icons.Default.Backup),
+    Hermes("Hermes & Wallpaper", Icons.Default.Slideshow),
+    Updates("Updates (4 Managed)", Icons.Default.SystemUpdate),
+    Appearance("Appearance & Profiles", Icons.Default.Palette),
+    About("About", Icons.Default.Info),
+}
+
 /**
- * Grouped Smart Home Launcher settings hub with smart jump-offs and ecosystem status.
+ * Full-screen two-pane Google TV OS-style Settings UI:
+ * Left category rail + right detail pane with smooth crossfade transitions.
  */
 @Composable
 fun LauncherSettingsHub(
@@ -77,61 +217,236 @@ fun LauncherSettingsHub(
     onTriggerRestore: () -> Unit,
     onBack: () -> Unit,
 ) {
+    val context = LocalContext.current
     val cfg = configStore.current
-    LazyColumn(
+    var wallState by remember { mutableStateOf(UnifiedWallpaperStore.get(context)) }
+    var selected by remember { mutableStateOf(SettingsCategory.System) }
+    var notice by remember { mutableStateOf("") }
+
+    Row(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF020617))
-            .padding(36.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .background(Brush.horizontalGradient(listOf(Color(0xFF040914), Color(0xFF07111F), Color(0xFF020617))))
+            .padding(horizontal = 36.dp, vertical = 22.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        item {
-            Text("Smart Home Launcher Settings", style = MaterialTheme.typography.headlineMedium, color = Color.White)
-        }
-        item {
-            SectionCard("Home Layout & Appearance") {
-                Button(onClick = onOpenCoreSettings, modifier = Modifier.fillMaxWidth()) { Text("Themes, Wallpapers, Profiles & Controls") }
-                Button(onClick = onResetDefaultLayout, modifier = Modifier.fillMaxWidth()) { Text("Reset Home Layout to Default (12 Apps)") }
-                if (cfg.launcherTileHidden) {
-                    Button(onClick = onRestoreLauncherTile, modifier = Modifier.fillMaxWidth()) { Text("Restore Launcher Virtual App Tile") }
+        // Left Rail
+        Column(
+            modifier = Modifier.width(260.dp).fillMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text("Settings", style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp, bottom = 10.dp))
+            SettingsCategory.entries.forEach { cat ->
+                val active = cat == selected
+                Surface(
+                    onClick = { selected = cat },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+                    colors = ClickableSurfaceDefaults.colors(
+                        containerColor = if (active) Color(0x3338BDF8) else Color.Transparent,
+                        contentColor = if (active) Color(0xFF38BDF8) else Color(0xFFCBD5E1),
+                        focusedContainerColor = Color(0xFF38BDF8),
+                        focusedContentColor = Color(0xFF020617),
+                    ),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(cat.icon, null, modifier = Modifier.size(18.dp))
+                        Text(cat.label, fontSize = 14.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
-        }
-        item {
-            SectionCard("Ecosystem & Auto-Discovery") {
-                Text("MQTT: ${if (cfg.mqttConfigured) "${cfg.mqttHost}:${cfg.mqttPort}" else "Not configured"}", color = Color(0xFF94A3B8))
-                Text("Media Hub: ${if (cfg.mediaHubConfigured) cfg.mediaHubUrl else "Discovering via MQTT/mDNS..."}", color = Color(0xFF94A3B8))
-                Text("Local ADB Loopback: ${if (cfg.localAdbEnabled) "${cfg.localAdbHost}:${cfg.localAdbPort}" else "Disabled"}", color = Color(0xFF94A3B8))
-                Button(onClick = onOpenMediaHub, modifier = Modifier.fillMaxWidth()) { Text("Open Media Hub (Jellyfin / IPTV / Seerr)") }
-                Button(onClick = onOpenHermes, modifier = Modifier.fillMaxWidth()) { Text("Open Hermes Agent & TV Inspector") }
+            Spacer(Modifier.weight(1f))
+            Surface(
+                onClick = onBack,
+                modifier = Modifier.fillMaxWidth(),
+                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+                colors = ClickableSurfaceDefaults.colors(
+                    containerColor = Color(0x441E293B),
+                    contentColor = Color(0xFFE2E8F0),
+                    focusedContainerColor = Color.White,
+                    focusedContentColor = Color(0xFF020617),
+                ),
+            ) {
+                Text("Back to Launcher", fontSize = 13.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
             }
         }
-        item {
-            SectionCard("Backups & Screensaver") {
-                Button(onClick = onTriggerBackup, modifier = Modifier.fillMaxWidth()) { Text("Backup Config to Media Hub Now") }
-                Button(onClick = onTriggerRestore, modifier = Modifier.fillMaxWidth()) { Text("Restore Latest Backup from Media Hub") }
-                Button(onClick = onOpenScreensaverSettings, modifier = Modifier.fillMaxWidth()) { Text("Screensaver (DreamService) Settings") }
+
+        // Right Detail Pane
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color(0x880F172A))
+                .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(20.dp))
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(selected.label, style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.SemiBold)
+                if (notice.isNotBlank()) Text(notice, color = Color(0xFF38BDF8), fontSize = 12.sp)
             }
-        }
-        item {
-            SectionCard("System Jump-Offs") {
-                Button(onClick = onOpenAndroidSettings, modifier = Modifier.fillMaxWidth()) { Text("Android System Settings") }
-                Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to Home") }
+            AnimatedContent(
+                targetState = selected,
+                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                modifier = Modifier.weight(1f),
+                label = "SettingsPane",
+            ) { cat ->
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+                    when (cat) {
+                        SettingsCategory.System -> {
+                            item { OsSettingRow("Android TV OS Settings", "Open full system settings", Icons.Default.Tv, onClick = onOpenAndroidSettings) }
+                            item { OsSettingRow("Display & Sound", "HDMI, resolution, audio output", Icons.Default.GraphicEq) { launchSystem(context, Settings.ACTION_DISPLAY_SETTINGS) } }
+                            item { OsSettingRow("Network & Wi-Fi", "Connections & IP status", Icons.Default.Hub) { launchSystem(context, Settings.ACTION_WIFI_SETTINGS) } }
+                            item { OsSettingRow("Apps & Permissions", "Manage installed TV apps", Icons.Default.Apps) { launchSystem(context, Settings.ACTION_APPLICATION_SETTINGS) } }
+                            item { OsSettingRow("Screensaver (DreamService)", "Select active OS screensaver", Icons.Default.Slideshow, onClick = onOpenScreensaverSettings) }
+                            item { OsSettingRow("Accessibility Service", "Enable remote key & automation bridge", Icons.Default.Settings) { launchSystem(context, Settings.ACTION_ACCESSIBILITY_SETTINGS) } }
+                        }
+                        SettingsCategory.HomeLayout -> {
+                            item { OsSettingRow("Reset Home Layout to Default (13 Apps)", "Restores the 12 core slots + Media Hub before All Apps", Icons.Default.Home) { onResetDefaultLayout(); notice = "Default layout restored" } }
+                            item { OsSettingRow("Core Themes, Clock & Controls", "Open classic launcher drawer options", Icons.Default.Palette, onClick = onOpenCoreSettings) }
+                        }
+                        SettingsCategory.VirtualApps -> {
+                            item { OsSettingRow("Launcher Virtual App Tile", if (cfg.launcherTileHidden) "Hidden — click to restore to dock" else "Visible in dock (deletable)", Icons.Default.Apps) { onRestoreLauncherTile(); notice = "Launcher tile visible" } }
+                            item { OsSettingRow("Media Hub Virtual App", "Pinned at slot 13 before All Apps", Icons.Default.GraphicEq, onClick = onOpenMediaHub) }
+                            item { OsSettingRow("Google Play Store Virtual App", "Auto-managed fallback tile for Play Store", Icons.Default.Apps) { launchSystem(context, Settings.ACTION_APPLICATION_SETTINGS) } }
+                        }
+                        SettingsCategory.HomeAssistant -> {
+                            item { OsStatusPill("MQTT Broker", if (cfg.mqttConfigured) "${cfg.mqttHost}:${cfg.mqttPort}" else "Not configured", cfg.mqttConfigured) }
+                            item { OsStatusPill("Home Assistant URL", if (cfg.haConfigured) cfg.haUrl else "Pending pairing", cfg.haConfigured) }
+                            item { OsStatusPill("Local ADB Loopback", if (cfg.localAdbEnabled) "${cfg.localAdbHost}:${cfg.localAdbPort}" else "Disabled", cfg.localAdbEnabled) }
+                            item { OsSettingRow("Configure HA & Themes", "Open Home Assistant setup drawer", Icons.Default.Hub, onClick = onOpenCoreSettings) }
+                        }
+                        SettingsCategory.MediaHub -> {
+                            item { OsStatusPill("Media Hub Broker", if (cfg.mediaHubConfigured) cfg.mediaHubUrl else "Auto-discovering via MQTT/mDNS", cfg.mediaHubConfigured) }
+                            item { OsSettingRow("Open Media Hub", "Jellyfin, IPTV Live TV, Seerr & DJ Mix", Icons.Default.GraphicEq, onClick = onOpenMediaHub) }
+                            item { OsSettingRow("Backup Config to Media Hub Now", "Uploads profile, layout & wallpaper ZIP", Icons.Default.Backup) { onTriggerBackup(); notice = "Backup queued" } }
+                            item { OsSettingRow("Restore Latest Backup", "Checks Media Hub for newest backup archive", Icons.Default.Backup) { onTriggerRestore(); notice = "Checking Media Hub…" } }
+                        }
+                        SettingsCategory.Hermes -> {
+                            item {
+                                OsSettingRow(
+                                    "Dream Mode",
+                                    if (cfg.useHaWebViewDream) "HA WebView Kiosk (30s 4K ambient fallback)" else "4K Ambient Dashboard",
+                                    Icons.Default.Slideshow,
+                                ) {
+                                    configStore.update { it.copy(useHaWebViewDream = !it.useHaWebViewDream) }
+                                    notice = "Updated Dream mode"
+                                }
+                            }
+                            item {
+                                OsSettingRow(
+                                    "Unified Wallpaper Source",
+                                    "${wallState.sourceMode.label}  •  click to cycle",
+                                    Icons.Default.Wallpaper,
+                                ) {
+                                    val modes = WallpaperSourceMode.entries
+                                    val next = modes[(modes.indexOf(wallState.sourceMode) + 1) % modes.size]
+                                    UnifiedWallpaperStore.updateSettings(context, sourceMode = next)
+                                    wallState = UnifiedWallpaperStore.get(context)
+                                    notice = "Source: ${next.label}"
+                                }
+                            }
+                            item {
+                                OsSettingRow(
+                                    "Wallpaper Refresh Interval",
+                                    "${wallState.intervalSeconds}s  •  synced across Launcher & Dream fallback",
+                                    Icons.Default.Wallpaper,
+                                ) {
+                                    val steps = listOf(30, 60, 120, 300, 600)
+                                    val next = steps[(steps.indexOf(wallState.intervalSeconds) + 1) % steps.size]
+                                    UnifiedWallpaperStore.updateSettings(context, intervalSeconds = next)
+                                    wallState = UnifiedWallpaperStore.get(context)
+                                    notice = "Interval: ${next}s"
+                                }
+                            }
+                            item { OsSettingRow("Open Hermes Agent & Inspector", "CPU, RAM, Storage, Network & APKs", Icons.Default.SmartToy, onClick = onOpenHermes) }
+                            item {
+                                OsSettingRow("Preview Screensaver Now", "Launch HermesTvDreamService immediately", Icons.Default.Slideshow) {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_MAIN)
+                                                .setClassName("com.android.systemui", "com.android.systemui.Somnambulator")
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        SettingsCategory.Updates -> {
+                            item { OsStatusPill("Android TV OS", "Managed via MQTT update entity", true) }
+                            item { OsStatusPill("Smart Home Launcher", "GitHub Releases (${cfg.launcherRepo})", true) }
+                            item { OsStatusPill("SmartTube", cfg.smartTubePackage, true) }
+                            item { OsStatusPill("Google Play Store (Aggregated)", "Batch Play updates via MQTT", true) }
+                            item { OsSettingRow("Open Core Update Panel", "Check & download signed APK update", Icons.Default.SystemUpdate, onClick = onOpenCoreSettings) }
+                        }
+                        SettingsCategory.Appearance -> {
+                            item { OsSettingRow("Wallpapers, Themes & Profiles", "Open visual customization drawer", Icons.Default.Palette, onClick = onOpenCoreSettings) }
+                        }
+                        SettingsCategory.About -> {
+                            item { OsStatusPill("App", "Smart Home Launcher", true) }
+                            item { OsStatusPill("Maintainer", "@FaserF", true) }
+                            item { OsStatusPill("Repository", "github.com/FaserF/smarthome-launcher", true) }
+                            item { OsStatusPill("Documentation", "faserf.github.io/smarthome-launcher", true) }
+                            item { OsStatusPill("Credits", "MIT · Upstream Flick TV foundation", true) }
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun SectionCard(title: String, content: @Composable () -> Unit) {
-    Column(
+private fun OsSettingRow(title: String, detail: String, icon: ImageVector, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color(0x441E293B),
+            contentColor = Color.White,
+            focusedContainerColor = Color(0xFF38BDF8),
+            focusedContentColor = Color(0xFF020617),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.015f),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Icon(icon, null, modifier = Modifier.size(20.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(detail, fontSize = 12.sp, color = Color(0x99FFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Icon(Icons.Default.ChevronRight, null, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun OsStatusPill(label: String, value: String, ok: Boolean) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF0F172A), RoundedCornerShape(16.dp))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0x331E293B))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = Color(0xFF38BDF8))
-        content()
+        Box(Modifier.size(9.dp).background(if (ok) Color(0xFF22C55E) else Color(0xFFF59E0B), CircleShape))
+        Text(label, color = Color(0xFF94A3B8), fontSize = 13.sp, modifier = Modifier.width(190.dp))
+        Text(value, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
     }
+}
+
+private fun launchSystem(context: android.content.Context, action: String) {
+    runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }

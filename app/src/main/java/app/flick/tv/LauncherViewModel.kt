@@ -54,6 +54,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         set(value) { runtime.switchingProfile = value }
     private var allApps = emptyList<AppEntry>()
     private var allContinue = emptyList<ContinueItem>()
+    private var allChannels = emptyList<app.flick.tv.apps.PreviewChannel>()
     private var placeSearch: Job? = null
     private var placeSearchGeneration = 0L
     private var weatherLoop: Job? = null
@@ -139,8 +140,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val profileId = settings.activeProfileId
         continueRead = task {
             val items = catalogue.continueItems()
+            val channels = catalogue.previewChannels()
             if (store.state.value.activeProfileId == profileId && adult()) {
                 allContinue = items
+                allChannels = channels
                 updateCatalogue()
             }
         }
@@ -152,6 +155,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             apps = if (runtime.profileSession.profile(settings) == null) emptyList() else HomePolicy.visibleApps(settings, allApps),
             continueItems = if (!adult() || !settings.showContinue) emptyList() else
                 allContinue.filter { row -> HomePolicy.continueKey(row) !in settings.removedContinue },
+            previewChannels = if (!adult() || !settings.showContinue) emptyList() else allChannels,
         ) }
     }
 

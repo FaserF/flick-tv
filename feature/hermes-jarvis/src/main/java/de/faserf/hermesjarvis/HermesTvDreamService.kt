@@ -13,7 +13,9 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
+import de.faserf.common.UnifiedWallpaperStore
 import android.webkit.WebView
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -195,6 +197,7 @@ class HermesTvDreamService : DreamService() {
             val credit = listOf(meta.title, meta.source).filter { it.isNotBlank() }.joinToString(" • ")
             wallpaperCreditTv.text = credit
             wallpaperCreditTv.visibility = if (credit.isNotBlank()) View.VISIBLE else View.GONE
+            UnifiedWallpaperStore.setCurrent(this, meta.url, meta.title, meta.source)
         }
         kenBurnsAnim?.cancel()
         if (!settings.energySaver && settings.kenBurnsEnabled) {
@@ -246,6 +249,7 @@ class HermesTvDreamService : DreamService() {
         warningTv = ui.warningTv; commuteTv = ui.commuteTv; mediaCard = ui.mediaCard; mediaBodyTv = ui.mediaBodyTv
         clockTv = ui.clockTv; secTv = ui.secTv; dateTv = ui.dateTv; insightsRow = ui.insightsRow; kpiStripRow = ui.kpiStripRow; wallpaperCreditTv = ui.wallpaperCreditTv
         if (settings.useHaWebViewDream && settings.haUrl.isNotBlank()) attachHaWebView(ui.root)
+        ui.root.alpha = 0f
         setContentView(ui.root)
     }
 
@@ -296,13 +300,21 @@ class HermesTvDreamService : DreamService() {
 
     override fun onDreamingStarted() {
         super.onDreamingStarted()
+        window?.decorView?.animate()?.cancel()
+        window?.decorView?.let { v ->
+            v.alpha = 0f
+            v.animate().alpha(1f).setDuration(420L).setInterpolator(DecelerateInterpolator()).start()
+        }
         handler.post(dimmingTick)
         if (webViewModeActive) { handler.postDelayed(webWatchdog, 30_000L); return }
         startNativeDreamLoops()
     }
 
     override fun onDreamingStopped() {
-        kenBurnsAnim?.cancel(); handler.removeCallbacksAndMessages(null); super.onDreamingStopped()
+        kenBurnsAnim?.cancel()
+        window?.decorView?.animate()?.alpha(0f)?.setDuration(220L)?.start()
+        handler.removeCallbacksAndMessages(null)
+        super.onDreamingStopped()
     }
 
     override fun onDestroy() {

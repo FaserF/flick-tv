@@ -70,7 +70,10 @@ class HaMqttBridgeService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         intent?.getStringExtra("config_patch_json")?.let { raw ->
-            runCatching { configStore.applyJsonPatch(JSONObject(raw)) }
+            runCatching {
+                configStore.applyJsonPatch(JSONObject(raw))
+                registerMqttHandlers()
+            }
         }
         return START_STICKY
     }
@@ -105,6 +108,7 @@ class HaMqttBridgeService : Service() {
     }
 
     private suspend fun onMqttConnected() {
+        registerMqttHandlers()
         val cfg = configStore.current
         if (cfg.wolMac.isBlank() && cfg.localAdbEnabled) {
             val mac = adb.discoverMacAddress(cfg.localAdbHost, cfg.localAdbPort)

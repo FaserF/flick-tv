@@ -20,4 +20,12 @@ data class ContinueItem(
     val progress: Float = 0f,
     val subtitle: String = "",
     val remainingMinutes: Int = 0,
+    val fallbackArtwork: String? = null,
+)
+
+data class PreviewChannel(
+    val id: Long,
+    val packageName: String,
+    val displayName: String,
+    val items: List<ContinueItem>,
 )

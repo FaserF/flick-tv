@@ -39,9 +39,17 @@ data class SeerrDiscoverItem(
     val status: Int,
 )
 
+data class MediaHubAudioPrefs(
+    val crossfadeSeconds: Int = 4,
+    val djMixEnabled: Boolean = false,
+    val gaplessPreload: Boolean = true,
+    val normalizeVolume: Boolean = true,
+)
+
 /**
  * Hybrid ecosystem client talking to the extended `media-hub` add-on for discovery,
- * Jellyfin Continue Watching, Jellyfin IPTV channels/EPG, and Seerr discovery/requests.
+ * Jellyfin Continue Watching, Jellyfin IPTV channels/EPG, Seerr discovery/requests,
+ * and native Audio Engine prefs (crossfade, DJ mix, gapless preload, normalize).
  * Video playback streams directly to ExoPlayer/Media3 (zero double-transcoding). Zero Plex.
  */
 class MediaHubEcosystemClient(
@@ -149,6 +157,47 @@ class MediaHubEcosystemClient(
             .toRequestBody("application/json".toMediaType())
         runCatching {
             http.newCall(authReq("$base/api/v1/ecosystem/seerr/request").post(body).build()).execute().use { it.isSuccessful }
+        }.getOrDefault(false)
+    }
+
+    suspend fun fetchAudioPrefs(): MediaHubAudioPrefs? = withContext(Dispatchers.IO) {
+        val base = configStore.current.mediaHubUrl.trimEnd('/')
+        if (base.isBlank()) return@withContext null
+        runCatching {
+            http.newCall(authReq("$base/api/settings").build()).execute().use { resp ->
+                if (!resp.isSuccessful) return@use null
+                val o = JSONObject(resp.body?.string().orEmpty())
+                val s = o.optJSONObject("settings") ?: o
+                MediaHubAudioPrefs(
+                    crossfadeSeconds = s.optInt("crossfade_s", configStore.current.crossfadeSeconds).coerceIn(0, 12),
+                    djMixEnabled = s.optBoolean("dj_mix_enabled", configStore.current.djMixEnabled),
+                    gaplessPreload = s.optBoolean("gapless_preload", configStore.current.gaplessPreload),
+                    normalizeVolume = s.optBoolean("normalize_volume", configStore.current.normalizeVolume),
+                )
+            }
+        }.getOrNull()
+    }
+
+    suspend fun pushAudioPrefs(prefs: MediaHubAudioPrefs): Boolean = withContext(Dispatchers.IO) {
+        configStore.update {
+            it.copy(
+                crossfadeSeconds = prefs.crossfadeSeconds.coerceIn(0, 12),
+                djMixEnabled = prefs.djMixEnabled,
+                gaplessPreload = prefs.gaplessPreload,
+                normalizeVolume = prefs.normalizeVolume,
+            )
+        }
+        val base = configStore.current.mediaHubUrl.trimEnd('/')
+        if (base.isBlank()) return@withContext false
+        val body = JSONObject()
+            .put("crossfade_s", prefs.crossfadeSeconds.coerceIn(0, 12))
+            .put("dj_mix_enabled", prefs.djMixEnabled)
+            .put("gapless_preload", prefs.gaplessPreload)
+            .put("normalize_volume", prefs.normalizeVolume)
+            .toString()
+            .toRequestBody("application/json".toMediaType())
+        runCatching {
+            http.newCall(authReq("$base/api/settings").put(body).build()).execute().use { it.isSuccessful }
         }.getOrDefault(false)
     }
 }

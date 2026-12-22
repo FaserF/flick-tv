@@ -56,15 +56,15 @@ class FaserfEcosystemHost(private val context: Context) {
         ).map { spec ->
             val iconRes = when (spec.packageName) {
                 VirtualApps.LAUNCHER_PKG -> R.drawable.flick_banner
-                VirtualApps.MEDIA_HUB_PKG -> android.R.drawable.ic_media_play
-                else -> android.R.drawable.sym_def_app_icon
+                VirtualApps.MEDIA_HUB_PKG -> R.drawable.banner_media_hub
+                else -> R.drawable.banner_play_store
             }
             AppEntry(
                 packageName = spec.packageName,
                 name = spec.label,
                 artwork = ContextCompat.getDrawable(context, iconRes),
                 system = false,
-                artworkIsBanner = spec.packageName == VirtualApps.LAUNCHER_PKG,
+                artworkIsBanner = true,
                 canUninstall = false,
             )
         }

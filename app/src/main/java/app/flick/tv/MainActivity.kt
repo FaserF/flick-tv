@@ -14,8 +14,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import de.faserf.common.UnifiedWallpaperStore
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -87,6 +93,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        UnifiedWallpaperStore.init(this)
         model = ViewModelProvider(this)[LauncherViewModel::class.java]
         exportingTheme = savedInstanceState?.getString("exportingTheme")?.let { runCatching { ThemeCodec.read(it) }.getOrNull() }
         photoProfileId = savedInstanceState?.getString("photoProfileId")
@@ -142,14 +149,26 @@ class MainActivity : ComponentActivity() {
                             onBack = { ecosystem.closeOverlay() },
                         )
                         EcosystemOverlay.None -> {
+                            val activeProf = app.flick.tv.home.HomePolicy.profile(state.settings)
+                            val pinnedSet = remember(state.settings, state.apps) {
+                                app.flick.tv.home.HomePolicy.homeAppPackages(state.settings, state.apps).toSet()
+                            }
                             androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
                                 app.flick.tv.home.GoogleTvTopTabs(
                                     selected = selectedTab,
                                     onSelect = { selectedTab = it },
                                     onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                                    onOpenMediaHub = { selectedTab = app.flick.tv.home.LauncherTab.MoviesTv },
+                                    activeProfile = activeProf,
+                                    onOpenProfiles = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
                                 )
-                                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
-                                    when (selectedTab) {
+                                AnimatedContent(
+                                    targetState = selectedTab,
+                                    transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(180)) },
+                                    modifier = androidx.compose.ui.Modifier.weight(1f),
+                                    label = "MainTabs",
+                                ) { tab ->
+                                    when (tab) {
                                         app.flick.tv.home.LauncherTab.ForYou -> FlickScreen(state, actions)
                                         app.flick.tv.home.LauncherTab.MoviesTv -> de.faserf.mediahub.MediaHubEcosystemScreen(
                                             configStore = ecosystem.configStore,
@@ -175,7 +194,16 @@ class MainActivity : ComponentActivity() {
                                             onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
                                             onBack = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
                                         )
-                                        app.flick.tv.home.LauncherTab.Apps -> FlickScreen(state, actions)
+                                        app.flick.tv.home.LauncherTab.Apps -> app.flick.tv.home.AppsTabScreen(
+                                            apps = state.apps,
+                                            pinnedPackages = pinnedSet,
+                                            onLaunch = actions.launchApp,
+                                            onTogglePin = { app, isPinned ->
+                                                val cur = state.settings.favorites ?: pinnedSet.toList()
+                                                val next = if (isPinned) cur - app.packageName else (app.flick.tv.home.HomePolicy.addFavorite(cur, app.packageName) ?: cur)
+                                                model.updateSettings(state.settings, state.settings.copy(favorites = next))
+                                            },
+                                        )
                                     }
                                 }
                             }
