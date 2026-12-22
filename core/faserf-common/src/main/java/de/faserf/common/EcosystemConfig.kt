@@ -35,6 +35,10 @@ data class FaserfRuntimeConfig(
     val seerrApiKey: String = "",
     val seerrUserOverride: String = "",
     val dynamicColorEnabled: Boolean = true,
+    val pairedTvDeviceId: String = "",
+    val forwardPhoneNotificationsToTv: Boolean = false,
+    val forwardedAppAllowlist: String = "",
+    val phoneRemoteHaptics: Boolean = true,
     val smartTubePackage: String = "com.teamsmarttube.videomanager.tv",
     val plezyPackage: String = "com.edde746.plezy",
     val launcherRepo: String = "FaserF/smarthome-launcher",
@@ -121,6 +125,10 @@ class EcosystemConfigStore(context: Context) {
         seerrApiKey = prefs.getString("seerr_api_key", "") ?: "",
         seerrUserOverride = prefs.getString("seerr_user_override", "") ?: "",
         dynamicColorEnabled = prefs.getBoolean("dynamic_color_enabled", true),
+        pairedTvDeviceId = prefs.getString("paired_tv_device_id", "") ?: "",
+        forwardPhoneNotificationsToTv = prefs.getBoolean("forward_phone_notifications", false),
+        forwardedAppAllowlist = prefs.getString("forwarded_app_allowlist", "") ?: "",
+        phoneRemoteHaptics = prefs.getBoolean("phone_remote_haptics", true),
         smartTubePackage = prefs.getString("smarttube_pkg", "com.teamsmarttube.videomanager.tv") ?: "com.teamsmarttube.videomanager.tv",
         plezyPackage = prefs.getString("plezy_pkg", "com.edde746.plezy") ?: "com.edde746.plezy",
         launcherRepo = prefs.getString("launcher_repo", "FaserF/smarthome-launcher") ?: "FaserF/smarthome-launcher",
@@ -172,6 +180,10 @@ class EcosystemConfigStore(context: Context) {
             .putString("seerr_api_key", next.seerrApiKey)
             .putString("seerr_user_override", next.seerrUserOverride)
             .putBoolean("dynamic_color_enabled", next.dynamicColorEnabled)
+            .putString("paired_tv_device_id", next.pairedTvDeviceId)
+            .putBoolean("forward_phone_notifications", next.forwardPhoneNotificationsToTv)
+            .putString("forwarded_app_allowlist", next.forwardedAppAllowlist)
+            .putBoolean("phone_remote_haptics", next.phoneRemoteHaptics)
             .putString("smarttube_pkg", next.smartTubePackage)
             .putString("plezy_pkg", next.plezyPackage)
             .putString("launcher_repo", next.launcherRepo)
@@ -224,6 +236,10 @@ class EcosystemConfigStore(context: Context) {
             seerrApiKey = obj.optString("seerr_api_key", cur.seerrApiKey),
             seerrUserOverride = obj.optString("seerr_user_override", cur.seerrUserOverride),
             dynamicColorEnabled = obj.optBoolean("dynamic_color_enabled", cur.dynamicColorEnabled),
+            pairedTvDeviceId = obj.optString("paired_tv_device_id", cur.pairedTvDeviceId),
+            forwardPhoneNotificationsToTv = obj.optBoolean("forward_phone_notifications", cur.forwardPhoneNotificationsToTv),
+            forwardedAppAllowlist = obj.optString("forwarded_app_allowlist", cur.forwardedAppAllowlist),
+            phoneRemoteHaptics = obj.optBoolean("phone_remote_haptics", cur.phoneRemoteHaptics),
             crossfadeSeconds = obj.optInt("crossfade_s", cur.crossfadeSeconds).coerceIn(0, 12),
             djMixEnabled = obj.optBoolean("dj_mix_enabled", cur.djMixEnabled),
             gaplessPreload = obj.optBoolean("gapless_preload", cur.gaplessPreload),
@@ -262,6 +278,8 @@ class EcosystemConfigStore(context: Context) {
         put("seerr_configured", c.seerrConnected)
         put("seerr_user_override", c.seerrUserOverride)
         put("dynamic_color_enabled", c.dynamicColorEnabled)
+        put("paired_tv_device_id", c.pairedTvDeviceId)
+        put("forward_phone_notifications", c.forwardPhoneNotificationsToTv)
         put("local_adb_enabled", c.localAdbEnabled)
         put("use_ha_webview_dream", c.useHaWebViewDream)
         put("launcher_tile_hidden", c.launcherTileHidden)

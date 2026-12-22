@@ -45,6 +45,7 @@ class HaMqttBridgeService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         promoteForeground()
         configStore = EcosystemConfigStore(this)
         audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -81,6 +82,7 @@ class HaMqttBridgeService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        if (instance === this) instance = null
         dualNotify.dismissOverlay()
         discovery.stop()
         mqtt.stop()
@@ -247,6 +249,11 @@ class HaMqttBridgeService : Service() {
                 if (LauncherAccessibilityService.instance?.injectText(txt) != true) adb.inputText(txt, cfg.localAdbHost, cfg.localAdbPort)
             }
             "LAUNCH_APP" -> launchPackage(obj.optString("package"))
+            "OPEN_URL" -> obj.optString("url").takeIf { it.startsWith("http") || it.startsWith("market://") }?.let { u ->
+                runCatching {
+                    startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
             "SHELL" -> obj.optString("cmd").takeIf { it.isNotBlank() }?.let { adb.shell(it, cfg.localAdbHost, cfg.localAdbPort) }
             "KEYCODE" -> obj.optInt("keycode", -1).takeIf { it > 0 }?.let { adb.sendKeyEvent(it, cfg.localAdbHost, cfg.localAdbPort) }
         }
@@ -322,6 +329,18 @@ class HaMqttBridgeService : Service() {
     }
 
     companion object {
+        @Volatile
+        private var instance: HaMqttBridgeService? = null
+
+        fun publishToPairedTv(subTopic: String, payload: String): Boolean {
+            val svc = instance ?: return false
+            val cfg = svc.configStore.current
+            val targetId = cfg.pairedTvDeviceId.trim()
+            if (targetId.isBlank()) return false
+            val base = HaMqttDiscovery.baseTopic(cfg.topicPrefix, targetId)
+            return svc.mqtt.publish("$base/$subTopic", payload, qos = 1, retained = false)
+        }
+
         private const val CH_BRIDGE = "faserf_mqtt_bridge"
         private const val NOTIF_ID = 4201
         const val ACTION_SET_BANNER = "de.faserf.launcher.SET_BANNER"

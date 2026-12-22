@@ -7,6 +7,7 @@ object VirtualApps {
     const val LAUNCHER_PKG = "virtual.faserf.launcher"
     const val MEDIA_HUB_PKG = "virtual.faserf.mediahub"
     const val PLAY_STORE_PKG = "virtual.faserf.playstore"
+    const val TV_REMOTE_PKG = "virtual.faserf.tvremote"
     const val REAL_PLAY_STORE_PKG = "com.android.vending"
 
     data class Spec(val packageName: String, val label: String, val deletable: Boolean = false)
@@ -15,11 +16,15 @@ object VirtualApps {
         launcherTileHidden: Boolean,
         installedPackages: Set<String>,
         alwaysShowPlayStore: Boolean = false,
+        includeTvRemote: Boolean = false,
     ): List<Spec> = buildList {
         if (!launcherTileHidden) {
             add(Spec(LAUNCHER_PKG, "Launcher", deletable = true))
         }
         add(Spec(MEDIA_HUB_PKG, "Media Hub"))
+        if (includeTvRemote) {
+            add(Spec(TV_REMOTE_PKG, "TV Remote"))
+        }
         if (alwaysShowPlayStore || REAL_PLAY_STORE_PKG !in installedPackages) {
             add(Spec(PLAY_STORE_PKG, "Play Store"))
         }

@@ -24,6 +24,7 @@ sealed interface EcosystemOverlay {
     data object LauncherSettings : EcosystemOverlay
     data object QrSsoLogin : EcosystemOverlay
     data object SetupWizard : EcosystemOverlay
+    data object TvRemote : EcosystemOverlay
 }
 
 /**
@@ -55,10 +56,12 @@ class FaserfEcosystemHost(private val context: Context) {
         return VirtualApps.buildVisibleSpecs(
             launcherTileHidden = configStore.current.launcherTileHidden,
             installedPackages = pkgSet,
+            includeTvRemote = de.faserf.common.DeviceModeHelper.isPhoneMode(context, configStore.current.formFactorOverride),
         ).map { spec ->
             val iconRes = when (spec.packageName) {
                 VirtualApps.LAUNCHER_PKG -> R.drawable.flick_banner
                 VirtualApps.MEDIA_HUB_PKG -> R.drawable.banner_media_hub
+                VirtualApps.TV_REMOTE_PKG -> android.R.drawable.ic_menu_compass
                 else -> R.drawable.banner_play_store
             }
             AppEntry(
@@ -79,6 +82,10 @@ class FaserfEcosystemHost(private val context: Context) {
         }
         VirtualApps.MEDIA_HUB_PKG -> {
             _overlay.value = EcosystemOverlay.MediaHub
+            true
+        }
+        VirtualApps.TV_REMOTE_PKG -> {
+            _overlay.value = EcosystemOverlay.TvRemote
             true
         }
         VirtualApps.PLAY_STORE_PKG -> {
@@ -134,6 +141,7 @@ class FaserfConfigReceiver : BroadcastReceiver() {
                     "settings" -> host.openOverlay(EcosystemOverlay.LauncherSettings)
                     "qr_login" -> host.openOverlay(EcosystemOverlay.QrSsoLogin)
                     "wizard" -> host.openOverlay(EcosystemOverlay.SetupWizard)
+                    "tv_remote" -> host.openOverlay(EcosystemOverlay.TvRemote)
                     else -> host.closeOverlay()
                 }
             }

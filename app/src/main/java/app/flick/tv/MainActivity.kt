@@ -160,6 +160,12 @@ class MainActivity : ComponentActivity() {
                             onRestoreBackup = { model.message("Checking latest Media Hub backup...") },
                             onFinish = { ecosystem.closeOverlay() },
                         )
+                        EcosystemOverlay.TvRemote -> de.faserf.launcherux.TvRemoteScreen(
+                            configStore = ecosystem.configStore,
+                            onSendRemote = { payload -> de.faserf.hamqtt.HaMqttBridgeService.publishToPairedTv("remote/command", payload.toString()) },
+                            onSendMedia = { payload -> de.faserf.hamqtt.HaMqttBridgeService.publishToPairedTv("media_player/command", payload.toString()) },
+                            onBack = { ecosystem.closeOverlay() },
+                        )
                         EcosystemOverlay.None -> {
                             val activeProf = app.flick.tv.home.HomePolicy.profile(state.settings)
                             val pinnedSet = remember(state.settings, state.apps) {

@@ -380,6 +380,16 @@ fun LauncherSettingsHub(
                             item { OsStatusPill("MQTT Broker", if (cfg.mqttConfigured) "${cfg.mqttHost}:${cfg.mqttPort}" else "Not configured", cfg.mqttConfigured) }
                             item { OsStatusPill("Home Assistant URL", if (cfg.haConfigured) cfg.haUrl else "Pending pairing", cfg.haConfigured) }
                             item { OsStatusPill("Local ADB Loopback", if (cfg.localAdbEnabled) "${cfg.localAdbHost}:${cfg.localAdbPort}" else "Disabled", cfg.localAdbEnabled) }
+                            item {
+                                OsSettingRow(
+                                    "Mirror Phone Notifications to TV",
+                                    if (cfg.forwardPhoneNotificationsToTv) "ON — Forwarding to ${cfg.pairedTvDeviceId.ifBlank { "unpaired TV" }}" else "OFF — Opt-in privacy protection",
+                                    Icons.Default.Hub,
+                                ) {
+                                    configStore.update { it.copy(forwardPhoneNotificationsToTv = !it.forwardPhoneNotificationsToTv) }
+                                    notice = "Phone mirroring: ${if (!cfg.forwardPhoneNotificationsToTv) "ON" else "OFF"}"
+                                }
+                            }
                             item { OsSettingRow("Configure HA & Themes", "Open Home Assistant setup drawer", Icons.Default.Hub, onClick = onOpenCoreSettings) }
                         }
                         SettingsCategory.MediaHub -> {
