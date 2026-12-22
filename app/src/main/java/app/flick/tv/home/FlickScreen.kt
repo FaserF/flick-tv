@@ -318,12 +318,12 @@ fun FlickScreen(state: HomeState, actions: HomeActions) {
 
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = TvLayout.SafeHorizontal, end = TvLayout.SafeHorizontal, bottom = TvLayout.AppDockBottom)
             .then(homeSemantics),
-            verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (!child && state.settings.showContinue && state.continueItems.isNotEmpty()) Column(
-                verticalArrangement = Arrangement.spacedBy(TvLayout.Gap),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 var heroItem by remember(state.continueItems) { mutableStateOf(state.continueItems.firstOrNull()) }
-                LiveHeroBanner(item = heroItem, onResume = actions.openContinue)
+                LiveHeroBanner(item = heroItem, onResume = actions.openContinue, modifier = Modifier.padding(horizontal = TvLayout.HomeRowPadding))
                 Text("Continue watching", fontSize = (16 * fontScale).sp, color = Color.White.copy(alpha = .84f),
                     modifier = Modifier.padding(horizontal = TvLayout.HomeRowPadding))
                 LazyRow(state = continueScroll, horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(TvLayout.HomeRowPadding)) {

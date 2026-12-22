@@ -135,26 +135,28 @@ fun LiveHeroBanner(
     modifier: Modifier = Modifier,
 ) {
     if (item == null) return
-    Column(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 40.dp, vertical = 12.dp)
             .background(
-                Brush.horizontalGradient(listOf(Color(0xD9020617), Color(0x33020617))),
-                RoundedCornerShape(16.dp),
+                Brush.horizontalGradient(listOf(Color(0xCC020617), Color(0x330F172A))),
+                RoundedCornerShape(14.dp),
             )
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(item.title, style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 1)
-        val info = buildString {
-            if (item.subtitle.isNotBlank()) append(item.subtitle)
-            if (item.remainingMinutes > 0) {
-                if (isNotEmpty()) append(" · ")
-                append("${item.remainingMinutes} min remaining")
+        Column(modifier = Modifier.weight(1f).padding(end = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(item.title, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1)
+            val info = buildString {
+                if (item.subtitle.isNotBlank()) append(item.subtitle)
+                if (item.remainingMinutes > 0) {
+                    if (isNotEmpty()) append(" · ")
+                    append("${item.remainingMinutes} min remaining")
+                }
             }
+            if (info.isNotBlank()) Text(info, color = Color(0xFFCBD5E1), fontSize = 12.sp, maxLines = 1)
         }
-        if (info.isNotBlank()) Text(info, color = Color(0xFFCBD5E1), fontSize = 14.sp, maxLines = 1)
         Button(onClick = { onResume(item) }) { Text("Resume") }
     }
 }
