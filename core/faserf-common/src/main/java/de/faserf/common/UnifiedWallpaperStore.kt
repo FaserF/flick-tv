@@ -7,17 +7,32 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
 
+/**
+ * Unified wallpaper source providers shared across Launcher & Screensaver:
+ * - All HA screensaver providers (All, Bing, Unsplash/Picsum, Wikimedia, NASA, Pexels, Reddit)
+ * - Local Built-in (1 single image)
+ * - Custom URL
+ * - Seerr Recommendations (dynamic IMDb/TMDB-style overlay — shown ONLY when Seerr is connected)
+ */
 enum class WallpaperSourceMode(val id: String, val label: String) {
-    All("all", "All (Bing 4K + Unsplash)"),
+    All("all", "All HA Providers"),
     Bing("bing", "Bing Daily 4K"),
-    Unsplash("unsplash", "Unsplash 4K"),
-    Hermes("hermes", "Hermes / Custom URL"),
-    Local("local", "Launcher Local Photos"),
+    Unsplash("unsplash", "Picsum / Unsplash 4K"),
+    Wikimedia("wikimedia", "Wikimedia Featured"),
+    Nasa("nasa", "NASA Space & Earth"),
+    Pexels("pexels", "Pexels Curated"),
+    Reddit("reddit", "Reddit Subreddits"),
+    Local("local", "Local Built-in (1)"),
+    Url("url", "Custom URL"),
+    Seerr("seerr", "Seerr Recommendations"),
     ;
 
     companion object {
         fun fromId(id: String?): WallpaperSourceMode =
             entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: All
+
+        fun availableModes(seerrConnected: Boolean): List<WallpaperSourceMode> =
+            if (seerrConnected) entries else entries.filter { it != Seerr }
     }
 }
 
@@ -143,8 +158,11 @@ object UnifiedWallpaperStore {
 
     fun advanceFallback(context: Context): UnifiedWallpaperState {
         val cur = get(context)
-        if (cur.sourceMode == WallpaperSourceMode.Hermes && cur.customUrl.isNotBlank()) {
-            setCurrent(context, cur.customUrl, "Custom Wallpaper", "Hermes / Custom")
+        if (cur.sourceMode == WallpaperSourceMode.Url && cur.customUrl.isNotBlank()) {
+            setCurrent(context, cur.customUrl, "Custom Wallpaper", "Custom URL")
+            return _state.value
+        }
+        if (cur.sourceMode == WallpaperSourceMode.Local) {
             return _state.value
         }
         val idx = FALLBACK_POOL.indexOfFirst { it.first == cur.currentUrl }

@@ -33,6 +33,8 @@ data class FaserfRuntimeConfig(
     val jellyfinApiKey: String = "",
     val seerrUrl: String = "",
     val seerrApiKey: String = "",
+    val seerrUserOverride: String = "",
+    val dynamicColorEnabled: Boolean = true,
     val smartTubePackage: String = "com.teamsmarttube.videomanager.tv",
     val plezyPackage: String = "com.edde746.plezy",
     val launcherRepo: String = "FaserF/smarthome-launcher",
@@ -60,6 +62,7 @@ data class FaserfRuntimeConfig(
     val haConfigured: Boolean get() = haUrl.isNotBlank()
     val mediaHubConfigured: Boolean get() = mediaHubUrl.isNotBlank()
     val hermesConfigured: Boolean get() = hermesUrl.isNotBlank()
+    val seerrConnected: Boolean get() = seerrUrl.isNotBlank() || mediaHubUrl.isNotBlank()
 }
 
 class EcosystemConfigStore(context: Context) {
@@ -116,6 +119,8 @@ class EcosystemConfigStore(context: Context) {
         jellyfinApiKey = prefs.getString("jellyfin_api_key", "") ?: "",
         seerrUrl = prefs.getString("seerr_url", "") ?: "",
         seerrApiKey = prefs.getString("seerr_api_key", "") ?: "",
+        seerrUserOverride = prefs.getString("seerr_user_override", "") ?: "",
+        dynamicColorEnabled = prefs.getBoolean("dynamic_color_enabled", true),
         smartTubePackage = prefs.getString("smarttube_pkg", "com.teamsmarttube.videomanager.tv") ?: "com.teamsmarttube.videomanager.tv",
         plezyPackage = prefs.getString("plezy_pkg", "com.edde746.plezy") ?: "com.edde746.plezy",
         launcherRepo = prefs.getString("launcher_repo", "FaserF/smarthome-launcher") ?: "FaserF/smarthome-launcher",
@@ -165,6 +170,8 @@ class EcosystemConfigStore(context: Context) {
             .putString("jellyfin_api_key", next.jellyfinApiKey)
             .putString("seerr_url", next.seerrUrl.trimEnd('/'))
             .putString("seerr_api_key", next.seerrApiKey)
+            .putString("seerr_user_override", next.seerrUserOverride)
+            .putBoolean("dynamic_color_enabled", next.dynamicColorEnabled)
             .putString("smarttube_pkg", next.smartTubePackage)
             .putString("plezy_pkg", next.plezyPackage)
             .putString("launcher_repo", next.launcherRepo)
@@ -215,6 +222,8 @@ class EcosystemConfigStore(context: Context) {
             jellyfinApiKey = obj.optString("jellyfin_api_key", cur.jellyfinApiKey),
             seerrUrl = obj.optString("seerr_url", cur.seerrUrl),
             seerrApiKey = obj.optString("seerr_api_key", cur.seerrApiKey),
+            seerrUserOverride = obj.optString("seerr_user_override", cur.seerrUserOverride),
+            dynamicColorEnabled = obj.optBoolean("dynamic_color_enabled", cur.dynamicColorEnabled),
             crossfadeSeconds = obj.optInt("crossfade_s", cur.crossfadeSeconds).coerceIn(0, 12),
             djMixEnabled = obj.optBoolean("dj_mix_enabled", cur.djMixEnabled),
             gaplessPreload = obj.optBoolean("gapless_preload", cur.gaplessPreload),
@@ -250,7 +259,9 @@ class EcosystemConfigStore(context: Context) {
         put("media_hub_url", c.mediaHubUrl)
         put("hermes_configured", c.hermesConfigured)
         put("jellyfin_configured", c.jellyfinUrl.isNotBlank())
-        put("seerr_configured", c.seerrUrl.isNotBlank())
+        put("seerr_configured", c.seerrConnected)
+        put("seerr_user_override", c.seerrUserOverride)
+        put("dynamic_color_enabled", c.dynamicColorEnabled)
         put("local_adb_enabled", c.localAdbEnabled)
         put("use_ha_webview_dream", c.useHaWebViewDream)
         put("launcher_tile_hidden", c.launcherTileHidden)

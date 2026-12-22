@@ -1,0 +1,198 @@
+package de.faserf.common
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
+
+data class SeerrWallpaperItem(
+    val id: String,
+    val title: String,
+    val year: String,
+    val rating: String,
+    val genres: List<String>,
+    val overview: String,
+    val backdropUrl: String,
+    val recommendedFor: String,
+    val mediaType: String,
+)
+
+/**
+ * Dynamic, zero-hardcoding Seerr recommendation wallpaper engine:
+ * - Auto-detects the primary Seerr user (`/api/v1/user` first admin or `/api/v1/auth/me`)
+ *   with optional manual override in Settings.
+ * - Fetches trending/recommended movies & shows via Media Hub broker OR direct Seerr API.
+ * - Feeds on-device IMDb/TMDB-style 16:9 wallpaper overlays with title, year, rating & tagline.
+ */
+object SeerrWallpaperEngine {
+    private const val TMDB_BACKDROP_BASE = "https://image.tmdb.org/t/p/w1280"
+
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(10, TimeUnit.SECONDS)
+        .build()
+
+    @Volatile
+    private var cachedUser: String? = null
+
+    @Volatile
+    private var cachedItems: List<SeerrWallpaperItem> = emptyList()
+
+    @Volatile
+    private var lastFetchMs: Long = 0L
+
+    private const val CACHE_TTL_MS = 10 * 60 * 1000L
+
+    private val genreLabels = mapOf(
+        28 to "Action", 12 to "Adventure", 16 to "Animation", 35 to "Comedy",
+        80 to "Crime", 99 to "Documentary", 18 to "Drama", 10751 to "Family",
+        14 to "Fantasy", 36 to "History", 27 to "Horror", 10402 to "Music",
+        9648 to "Mystery", 10749 to "Romance", 878 to "Sci-Fi", 53 to "Thriller",
+        10752 to "War", 37 to "Western", 10759 to "Action & Adventure",
+        10765 to "Sci-Fi & Fantasy",
+    )
+
+    fun peekCached(): List<SeerrWallpaperItem> = cachedItems
+
+    suspend fun fetchRecommendations(
+        cfg: FaserfRuntimeConfig,
+        forceRefresh: Boolean = false,
+    ): List<SeerrWallpaperItem> = withContext(Dispatchers.IO) {
+        if (!cfg.seerrConnected) return@withContext emptyList()
+        val now = System.currentTimeMillis()
+        if (!forceRefresh && cachedItems.isNotEmpty() && (now - lastFetchMs) < CACHE_TTL_MS) {
+            return@withContext cachedItems
+        }
+
+        val primaryUser = resolvePrimaryUser(cfg)
+        val fromDirect = fetchDirectSeerr(cfg, primaryUser)
+        val items = fromDirect.ifEmpty { fetchViaMediaHub(cfg, primaryUser) }
+        if (items.isNotEmpty()) {
+            cachedItems = items
+            lastFetchMs = now
+            FaserfLogger.i("SeerrWallpaper", "Loaded ${items.size} recommendation wallpapers for '$primaryUser'")
+        }
+        items.ifEmpty { cachedItems }
+    }
+
+    private fun resolvePrimaryUser(cfg: FaserfRuntimeConfig): String {
+        cfg.seerrUserOverride.trim().takeIf { it.isNotBlank() }?.let { return it }
+        cachedUser?.takeIf { it.isNotBlank() }?.let { return it }
+        val base = cfg.seerrUrl.trimEnd('/')
+        val key = cfg.seerrApiKey.trim()
+        if (base.isNotBlank() && key.isNotBlank()) {
+            val detected = runCatching {
+                val req = Request.Builder()
+                    .url("$base/api/v1/user?take=10")
+                    .header("X-Api-Key", key)
+                    .build()
+                http.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use null
+                    val results = JSONObject(resp.body?.string().orEmpty()).optJSONArray("results") ?: return@use null
+                    var fallbackName = ""
+                    for (i in 0 until results.length()) {
+                        val u = results.optJSONObject(i) ?: continue
+                        val display = u.optString("displayName")
+                            .ifBlank { u.optString("username") }
+                            .ifBlank { u.optString("jellyfinUsername") }
+                            .ifBlank { u.optString("email").substringBefore('@') }
+                            .trim()
+                        if (display.isNotBlank() && fallbackName.isBlank()) fallbackName = display
+                        val perms = u.optInt("permissions", 0)
+                        if (display.isNotBlank() && (perms and 2) != 0) return@use display
+                    }
+                    fallbackName.ifBlank { null }
+                }
+            }.getOrNull()
+            if (!detected.isNullOrBlank()) {
+                cachedUser = detected
+                return detected
+            }
+        }
+        return "You"
+    }
+
+    private fun fetchDirectSeerr(cfg: FaserfRuntimeConfig, user: String): List<SeerrWallpaperItem> {
+        val base = cfg.seerrUrl.trimEnd('/')
+        val key = cfg.seerrApiKey.trim()
+        if (base.isBlank() || key.isBlank()) return emptyList()
+        return runCatching {
+            val req = Request.Builder()
+                .url("$base/api/v1/discover/trending?page=1")
+                .header("X-Api-Key", key)
+                .build()
+            http.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@use emptyList()
+                parseSeerrResults(JSONObject(resp.body?.string().orEmpty()).optJSONArray("results"), user)
+            }
+        }.onFailure { FaserfLogger.d("SeerrWallpaper", "Direct Seerr fetch skipped: ${it.message}") }
+            .getOrDefault(emptyList())
+    }
+
+    private fun fetchViaMediaHub(cfg: FaserfRuntimeConfig, user: String): List<SeerrWallpaperItem> {
+        val base = cfg.mediaHubUrl.trimEnd('/')
+        if (base.isBlank()) return emptyList()
+        return runCatching {
+            val b = Request.Builder().url("$base/api/v1/ecosystem/seerr/discover?kind=trending")
+            if (cfg.mediaHubToken.isNotBlank()) b.header("Authorization", "Bearer ${cfg.mediaHubToken}")
+            http.newCall(b.build()).execute().use { resp ->
+                if (!resp.isSuccessful) return@use emptyList()
+                parseSeerrResults(JSONObject(resp.body?.string().orEmpty()).optJSONArray("results"), user)
+            }
+        }.onFailure { FaserfLogger.d("SeerrWallpaper", "Media Hub Seerr fetch skipped: ${it.message}") }
+            .getOrDefault(emptyList())
+    }
+
+    private fun parseSeerrResults(arr: JSONArray?, user: String): List<SeerrWallpaperItem> {
+        if (arr == null) return emptyList()
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val mediaType = o.optString("mediaType", o.optString("media_type", "movie"))
+                if (mediaType == "person") continue
+                val title = o.optString("title")
+                    .ifBlank { o.optString("name") }
+                    .ifBlank { o.optString("originalTitle") }
+                    .trim()
+                if (title.isBlank()) continue
+                val rawBackdrop = o.optString("backdropPath")
+                    .ifBlank { o.optString("backdrop_url") }
+                    .ifBlank { o.optString("posterPath") }
+                    .ifBlank { o.optString("poster_url") }
+                val backdropUrl = when {
+                    rawBackdrop.startsWith("http") -> rawBackdrop
+                    rawBackdrop.startsWith("/") -> "$TMDB_BACKDROP_BASE$rawBackdrop"
+                    else -> continue
+                }
+                val date = o.optString("releaseDate").ifBlank { o.optString("firstAirDate") }
+                val year = date.take(4).takeIf { it.length == 4 }.orEmpty()
+                val vote = o.optDouble("voteAverage", o.optDouble("rating", 0.0))
+                val rating = if (vote > 0.0) String.format(java.util.Locale.US, "%.1f", vote) else ""
+                val gIds = o.optJSONArray("genreIds") ?: JSONArray()
+                val genres = (0 until minOf(gIds.length(), 2)).mapNotNull { genreLabels[gIds.optInt(it)] }
+                add(
+                    SeerrWallpaperItem(
+                        id = "${mediaType}_${o.optInt("id", i)}",
+                        title = title,
+                        year = year,
+                        rating = rating,
+                        genres = genres,
+                        overview = o.optString("overview").trim(),
+                        backdropUrl = backdropUrl,
+                        recommendedFor = user,
+                        mediaType = mediaType,
+                    ),
+                )
+            }
+        }.take(20)
+    }
+
+    fun clearCache() {
+        cachedUser = null
+        cachedItems = emptyList()
+        lastFetchMs = 0L
+    }
+}

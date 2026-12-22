@@ -402,14 +402,34 @@ fun LauncherSettingsHub(
                             item {
                                 OsSettingRow(
                                     "Unified Wallpaper Source",
-                                    "${wallState.sourceMode.label}  •  click to cycle",
+                                    "${wallState.sourceMode.label}  •  click to cycle${if (cfg.seerrConnected) " (Seerr active)" else ""}",
                                     Icons.Default.Wallpaper,
                                 ) {
-                                    val modes = WallpaperSourceMode.entries
-                                    val next = modes[(modes.indexOf(wallState.sourceMode) + 1) % modes.size]
+                                    val modes = WallpaperSourceMode.availableModes(seerrConnected = cfg.seerrConnected)
+                                    val idx = modes.indexOf(wallState.sourceMode).takeIf { it >= 0 } ?: 0
+                                    val next = modes[(idx + 1) % modes.size]
                                     UnifiedWallpaperStore.updateSettings(context, sourceMode = next)
                                     wallState = UnifiedWallpaperStore.get(context)
                                     notice = "Source: ${next.label}"
+                                }
+                            }
+                            item {
+                                OsSettingRow(
+                                    "Material You Dynamic Color",
+                                    if (cfg.dynamicColorEnabled) "ON — Adaptive Monet palette on Android 12–17+" else "OFF — Fixed dark glass palette",
+                                    Icons.Default.Palette,
+                                ) {
+                                    configStore.update { it.copy(dynamicColorEnabled = !it.dynamicColorEnabled) }
+                                    notice = "Dynamic color: ${if (!cfg.dynamicColorEnabled) "ON" else "OFF"}"
+                                }
+                            }
+                            if (cfg.seerrConnected) {
+                                item {
+                                    OsStatusPill(
+                                        "Seerr Primary User",
+                                        cfg.seerrUserOverride.ifBlank { "Auto-detected from Seerr" },
+                                        true,
+                                    )
                                 }
                             }
                             item {

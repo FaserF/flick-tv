@@ -171,47 +171,89 @@ class MainActivity : ComponentActivity() {
                                 de.faserf.common.DeviceModeHelper.isPhoneMode(context, ecoCfg.formFactorOverride)
                             }
                             val unifiedWall by de.faserf.common.UnifiedWallpaperStore.state.collectAsStateWithLifecycle()
-                            LaunchedEffect(unifiedWall.intervalSeconds, unifiedWall.sourceMode) {
+                            var seerrItems by remember { mutableStateOf(de.faserf.common.SeerrWallpaperEngine.peekCached()) }
+                            var seerrIdx by remember { mutableStateOf(0) }
+                            LaunchedEffect(unifiedWall.sourceMode, ecoCfg.seerrConnected, ecoCfg.seerrUserOverride) {
+                                if (unifiedWall.sourceMode == de.faserf.common.WallpaperSourceMode.Seerr && ecoCfg.seerrConnected) {
+                                    seerrItems = de.faserf.common.SeerrWallpaperEngine.fetchRecommendations(ecoCfg)
+                                }
+                            }
+                            LaunchedEffect(unifiedWall.intervalSeconds, unifiedWall.sourceMode, seerrItems.size) {
                                 while (true) {
                                     kotlinx.coroutines.delay(unifiedWall.intervalSeconds.coerceIn(15, 900) * 1000L)
-                                    de.faserf.common.UnifiedWallpaperStore.advanceFallback(context)
+                                    if (unifiedWall.sourceMode == de.faserf.common.WallpaperSourceMode.Seerr && seerrItems.isNotEmpty()) {
+                                        seerrIdx = (seerrIdx + 1) % seerrItems.size
+                                    } else {
+                                        de.faserf.common.UnifiedWallpaperStore.advanceFallback(context)
+                                    }
                                 }
                             }
                             LaunchedEffect(isPhoneMode) {
                                 requestedOrientation = if (isPhoneMode) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                                     else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                                // Enable 120+ Hz high refresh rate on phones; keep TV at stable 60 Hz.
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                    runCatching {
+                                        val disp = display
+                                        val modes = disp?.supportedModes.orEmpty()
+                                        val target = if (isPhoneMode) {
+                                            modes.maxByOrNull { it.refreshRate }
+                                        } else {
+                                            modes.filter { it.refreshRate <= 60.5f }.maxByOrNull { it.refreshRate }
+                                        }
+                                        if (target != null) {
+                                            val attrs = window.attributes
+                                            if (attrs.preferredDisplayModeId != target.modeId) {
+                                                attrs.preferredDisplayModeId = target.modeId
+                                                window.attributes = attrs
+                                            }
+                                            de.faserf.common.FaserfLogger.i("Display", "Selected ${target.refreshRate}Hz (phone=$isPhoneMode)")
+                                        }
+                                    }
+                                }
                             }
                             androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
-                                // Hardware-accelerated 720p cached rotating 4K wallpaper backdrop (fast on 2GB RAM TVs)
-                                val bgUrl = state.displayedWallpaperUri ?: unifiedWall.currentUrl
-                                val bgReq = remember(bgUrl, context) {
-                                    coil.request.ImageRequest.Builder(context)
-                                        .data(bgUrl)
-                                        .size(1280, 720)
-                                        .crossfade(false)
-                                        .allowHardware(true)
-                                        .allowRgb565(true)
-                                        .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
-                                        .diskCachePolicy(coil.request.CachePolicy.ENABLED)
-                                        .build()
-                                }
-                                coil.compose.AsyncImage(
-                                    model = bgReq,
-                                    contentDescription = null,
-                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                                    modifier = androidx.compose.ui.Modifier.fillMaxSize(),
-                                )
-                                androidx.compose.foundation.layout.Box(
-                                    androidx.compose.ui.Modifier.fillMaxSize().background(
-                                        androidx.compose.ui.graphics.Brush.verticalGradient(
-                                            listOf(
-                                                androidx.compose.ui.graphics.Color(0x52020617),
-                                                androidx.compose.ui.graphics.Color(0x66020617),
-                                                androidx.compose.ui.graphics.Color(0xBB020617),
+                                // Hardware-accelerated 720p backdrop: Dynamic Seerr IMDb/TMDB card OR Unified Wallpaper Pool
+                                val activeSeerr = if (unifiedWall.sourceMode == de.faserf.common.WallpaperSourceMode.Seerr && ecoCfg.seerrConnected && seerrItems.isNotEmpty()) {
+                                    seerrItems[seerrIdx % seerrItems.size]
+                                } else null
+                                if (activeSeerr != null) {
+                                    app.flick.tv.home.SeerrWallpaperBackdrop(item = activeSeerr, isPhone = isPhoneMode)
+                                } else {
+                                    val bgUrl = if (unifiedWall.sourceMode == de.faserf.common.WallpaperSourceMode.Local) {
+                                        state.displayedWallpaperUri ?: unifiedWall.currentUrl
+                                    } else {
+                                        unifiedWall.currentUrl.ifBlank { state.displayedWallpaperUri }
+                                    }
+                                    val bgReq = remember(bgUrl, context) {
+                                        coil.request.ImageRequest.Builder(context)
+                                            .data(bgUrl)
+                                            .size(1280, 720)
+                                            .crossfade(false)
+                                            .allowHardware(true)
+                                            .allowRgb565(true)
+                                            .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
+                                            .diskCachePolicy(coil.request.CachePolicy.ENABLED)
+                                            .build()
+                                    }
+                                    coil.compose.AsyncImage(
+                                        model = bgReq,
+                                        contentDescription = null,
+                                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                        modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                                    )
+                                    androidx.compose.foundation.layout.Box(
+                                        androidx.compose.ui.Modifier.fillMaxSize().background(
+                                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                                listOf(
+                                                    de.faserf.common.M3ExpressiveTokens.ScrimTop,
+                                                    de.faserf.common.M3ExpressiveTokens.ScrimMid,
+                                                    de.faserf.common.M3ExpressiveTokens.ScrimBottom,
+                                                ),
                                             ),
                                         ),
-                                    ),
-                                )
+                                    )
+                                }
                                 if (isPhoneMode) {
                                     app.flick.tv.home.PixelPhoneShell(
                                         apps = state.apps,
