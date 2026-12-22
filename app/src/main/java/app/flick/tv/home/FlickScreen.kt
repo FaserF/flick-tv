@@ -177,9 +177,10 @@ fun FlickScreen(state: HomeState, actions: HomeActions) {
         panelVisibility.targetState = false
         panel = null
     }
-    LaunchedEffect(initialHomeFocusPending, profilePlaced, windowFocused, panel, backgroundEnabled, hadPanel) {
+    LaunchedEffect(initialHomeFocusPending, profilePlaced, windowFocused, panel, backgroundEnabled, hadPanel, displayedApps.size) {
         if (initialHomeFocusPending && profilePlaced && windowFocused && panel == null && backgroundEnabled && !hadPanel) {
-            requesters["profile"]?.requestFocus()
+            val target = displayedApps.firstOrNull()?.let { "app:" + it.packageName } ?: "profile"
+            runCatching { requesters[target]?.requestFocus() }
         }
     }
     val fontScale = if (state.settings.largeText) 1.12f else 1f

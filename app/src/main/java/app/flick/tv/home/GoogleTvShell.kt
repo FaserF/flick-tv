@@ -143,7 +143,7 @@ fun GoogleTvTopTabs(
             ),
             modifier = Modifier.size(34.dp),
         ) {
-            Box(contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Settings, "Settings", modifier = Modifier.size(18.dp))
             }
         }

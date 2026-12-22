@@ -177,7 +177,11 @@ class AndroidCatalogue(context: Context) {
                 while (cursor.moveToNext() && channels.size < 20) {
                     val id = cursor.getLong(0)
                     val pkg = cursor.getString(1).orEmpty()
-                    val name = cursor.getString(2).orEmpty().ifBlank { pkg.substringAfterLast('.') }
+                    val appLabel = runCatching {
+                        val ai = context.packageManager.getApplicationInfo(pkg, 0)
+                        context.packageManager.getApplicationLabel(ai).toString()
+                    }.getOrDefault("")
+                    val name = cursor.getString(2).orEmpty().ifBlank { appLabel.ifBlank { pkg.substringAfterLast('.') } }
                     if (pkg.isNotBlank()) channels[id] = pkg to name
                 }
             }
