@@ -19,14 +19,15 @@
 | | | | |
 | :--- | :--- | :--- | :--- |
 | [Repository](https://github.com/FaserF/smarthome-launcher) | [Architecture](ARCHITECTURE.md) | [Third-Party Notices](THIRD_PARTY_NOTICES.md) | [Issues](https://github.com/FaserF/smarthome-launcher/issues) |
-| [Super-App Docs](docs/super-app-architecture.md) | [Releases](https://github.com/FaserF/smarthome-launcher/releases) | [Security](SECURITY.md) | [License](LICENSE) |
+| [Security](SECURITY.md) | [Releases](https://github.com/FaserF/smarthome-launcher/releases) | [Support](#-support-this-project) | [License](LICENSE) |
+| [Cinema / Music / Video / Cast](docs/cinema-music-video-cast.md) | [Windows Desktop](docs/windows-desktop.md) | [Plugins & AI Studio](docs/plugins.md) | [Docs Index](docs/index.md) |
 <!-- readme:header-end -->
 
 <!-- readme:auto-start -->
 
 ## Overview
 
-Unified adaptive **Home Launcher, Cinema Player (libmpv), Native Multi-Provider Music Hub, 4-Tier Video Bridge, TV Remote Suite & Hermes AI App Hub** for **Android TV (10-ft D-Pad)**, **Android Smartphones (M3 Expressive)**, **Windows Desktop (`SmartHomeLauncher.exe`)**, **Web PWA / Telegram Mini App (`web/`)**, and **Home Assistant Add-on (`media-hub`)**.
+Unified adaptive **Home Launcher, Cinema Player (libmpv), Native Multi-Provider Music Hub, 4-Tier Video Bridge, TV Remote Suite & Hermes AI App Hub** for **Android TV (10-ft D-Pad)**, **Android Smartphones (M3 Expressive)**, and **Windows Desktop (`SmartHomeLauncher.exe`)**.
 
 - **Type:** Multi-module Android + Compose Desktop app (`de.fabiseitz.launcher`)
 - **Per-ABI Form-Factor APKs:**
@@ -69,18 +70,8 @@ Unified adaptive **Home Launcher, Cinema Player (libmpv), Native Multi-Provider 
 ### 6. Unified Adaptive Settings & Windows Desktop
 
 - Exposes ~49 V3 `CinemaSettings`, subtitle customization, Video 4-tier priority selector + `"Open <Active Video Backend> Setup & Sign-In"`, Cast paired-devices manager, JSON import/export, and bundled GPL-3.0 credits dialog.
-- Windows Desktop (`:app-desktop`) builds `SmartHomeLauncher-windows-x64.exe` / `.zip` using JNA-backed `libmpv-2.dll`, display refresh/HDR matching with crash recovery, XInput gamepads, DPAPI secret store, and `JmDNS` Cast.
-
-### 7. Unified Web PWA, Hub Backend & HA Add-on
-
-- **Web PWA (`web/`):** React 19 + TypeScript + Vite + Tailwind v4 PWA (`base: "./"` for Home Assistant Ingress) with Overview, Media, Smart Home, Hermes, Comms, and Settings views plus Telegram Mini App auth (`X-Telegram-Init-Data`).
-- **Hub Backend (`server/`):** Unified Python gateway (`server/gateway.py` on `:8198`) supervising `media_hub` (FastAPI `:8199`) and `hermes_hub` (aiohttp `:8091`) with opt-in feature flags (`HUB_ENABLE_FINANCE`, `HUB_ENABLE_OCR`, `HUB_ENABLE_SHOP`).
-- **Container & HA Add-on:** Multi-arch Docker image `ghcr.io/faserf/smarthome-launcher-hub:latest` (`linux/amd64`, `linux/arm64`) consumed by the thin `FaserF/hassio-addons/media-hub` v2.0.0 wrapper. See [docs/super-app-architecture.md](docs/super-app-architecture.md).
-
-### 8. Universal Internationalization (EN + DE)
-
-- **English (`en`) default** with informal **German (`de`, *Deutsch*)** and live switching (`system` / `en` / `de`) across Android (`res/values{,-de}/strings.xml`), Compose Desktop (`resources/i18n/values{,-de}/strings.xml`), Web PWA (`web/src/i18n/{en,de}.json`), and the HA Add-on (`translations/{en,de}.yaml`).
-- Parity, placeholders, UTF-8, and informal-German rules are enforced centrally via `FaserF/repo-template/scripts/check_i18n.py`.
+- **Store & Plugins (`faserf-app://store`)**: HA-style `plugins/` standard with 4 non-removable official plugins (`media-hub`, `jellyfin`, `seerr`, `homeassistant`), Audio Extensions, GitHub plugin repositories, and AI Plugin Studio (see [docs/plugins.md](docs/plugins.md)).
+- Windows Desktop (`:app-desktop`) builds `SmartHomeLauncher-windows-x64.exe` / `.zip` using JNA-backed `libmpv-2.dll`, display refresh/HDR matching with crash recovery, XInput gamepads, DPAPI secret store, and `JmDNS` Cast (see [docs/windows-desktop.md](docs/windows-desktop.md)).
 
 ## Build & Prerequisites
 

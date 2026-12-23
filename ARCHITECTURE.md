@@ -14,6 +14,7 @@ and **Windows Desktop (`SmartHomeLauncher.exe`)**.
 | `:feature:cinema` | Multi-server Jellyfin/Emby vault, Discover/Libraries/Live TV EPG/Seerr/Downloads/Search UI, isolated `:player` process |
 | `:feature:media-hub-ecosystem` | 100% native multi-provider `Music` Virtual App (Spotify, YT Music, Jellyfin/Emby, SoundCloud, Radio) + `CastItem.MusicQueue` |
 | `:feature:video-hub` | Core-6 `Video` Virtual App consuming 4-tier `video-bridge-core` (SmartTube → Morphe YT → ReVanced YT → Official YT) |
+| `:feature:plugin-store` | Unified **Store & Plugins** (`faserf-app://store`), bundled HA-style `plugins/`, Audio Extensions, GitHub plugins & AI Plugin Studio |
 | `:feature:ha-mqtt-bridge` | Home Assistant MQTT bridge, `TvCompanionServer` (`:8765`), safety-guarded actions, notifications & frame casting |
 | `:feature:hermes-jarvis` | `HermesSuperAppScreen` hosting `VirtualAppsHubGrid` + 13 interactive Hermes apps & TV DreamService |
 | `:feature:launcher-ux` | `VirtualApps` Core-6 specs, `DefaultAppLayoutPolicy` managed-icon suppression, `TvRemoteScreen`, backup sync |
@@ -47,3 +48,9 @@ standalone builds pull `de.faserf:*:8.6.0` from GitHub Packages.
 - `scripts/check-branding.py` enforces zero forbidden legacy brand strings across source, resources, workflows, and docs.
 - `scripts/check-privacy.py` enforces zero private domains, tailnet IPs, or secrets in public files.
 - `HermesDomainClient` honors `HermesEnergyPolicy` (`0%` background CPU while idle).
+
+## Detailed Guides
+
+- [Cinema, Music, Video & Encrypted Cast](docs/cinema-music-video-cast.md)
+- [Windows Desktop (`:app-desktop`)](docs/windows-desktop.md)
+- [Plugins Standard & AI Plugin Studio](docs/plugins.md)

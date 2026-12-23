@@ -48,11 +48,13 @@ jobs:
           fi
           gitleaks version
 
-      - name: Privacy & Zero-Brand Gates
+      - name: Privacy, Zero-Brand & Plugin Schema Gates
         working-directory: smarthome-launcher
         run: |
           python3 scripts/check-privacy.py
           python3 scripts/check-branding.py
+          python3 scripts/validate-plugins.py --self-test
+          python3 scripts/validate-plugins.py
 
       - name: Decode Release Keystore (if configured)
         working-directory: smarthome-launcher

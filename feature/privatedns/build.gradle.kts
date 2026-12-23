@@ -19,7 +19,7 @@ android {
 dependencies {
     api(project(":core:faserf-common"))
     api("de.faserf:privatedns-core:8.7.0")
-    implementation("de.faserf:compose-designsystem:8.6.0")
+    implementation("de.faserf:compose-designsystem:8.8.0")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")

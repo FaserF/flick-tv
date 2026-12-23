@@ -9,6 +9,8 @@ data class AppEntry(
     val system: Boolean = false,
     val artworkIsBanner: Boolean = false,
     val canUninstall: Boolean = false,
+    val icon: Drawable? = artwork,
+    val category: Int = -1,
 )
 
 data class ContinueItem(

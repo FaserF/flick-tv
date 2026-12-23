@@ -64,23 +64,25 @@ class AndroidCatalogue(context: Context) {
         if (!file.exists()) return@withContext emptyList()
         runCatching {
             val arr = JSONArray(file.readText(Charsets.UTF_8))
-            buildList {
-                for (i in 0 until arr.length()) {
-                    val o = arr.optJSONObject(i) ?: continue
-                    val pkg = o.optString("p")
-                    if (pkg.isBlank()) continue
-                    add(
-                        AppEntry(
-                            packageName = pkg,
-                            name = o.optString("n", pkg),
-                            artwork = null,
-                            system = o.optBoolean("s", false),
-                            artworkIsBanner = o.optBoolean("b", false),
-                            canUninstall = o.optBoolean("u", false),
-                        ),
-                    )
-                }
+            val list = mutableListOf<AppEntry>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val pkg = o.optString("p")
+                if (pkg.isBlank()) continue
+                list.add(
+                    AppEntry(
+                        packageName = pkg,
+                        name = o.optString("n", pkg),
+                        artwork = null,
+                        system = o.optBoolean("s", false),
+                        artworkIsBanner = o.optBoolean("b", false),
+                        canUninstall = o.optBoolean("u", false),
+                        icon = null,
+                        category = o.optInt("c", -1),
+                    ),
+                )
             }
+            list
         }.getOrDefault(emptyList())
     }
 
@@ -112,13 +114,17 @@ class AndroidCatalogue(context: Context) {
                         val system = info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
                         val banner = runCatching { item.activityInfo.loadBanner(manager) }.getOrNull()
                             ?: runCatching { manager.getApplicationBanner(info) }.getOrNull()
+                        val appIcon = runCatching { item.loadIcon(manager) }.getOrNull()
+                        val appCategory = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) info.category else -1
                         AppEntry(
-                            info.packageName,
-                            runCatching { item.loadLabel(manager).toString() }.getOrDefault(info.packageName),
-                            banner ?: runCatching { item.loadIcon(manager) }.getOrNull(),
-                            system,
+                            packageName = info.packageName,
+                            name = runCatching { item.loadLabel(manager).toString() }.getOrDefault(info.packageName),
+                            artwork = banner ?: appIcon,
+                            system = system,
                             artworkIsBanner = banner != null,
                             canUninstall = !system && info.packageName !in homes,
+                            icon = appIcon ?: banner,
+                            category = appCategory,
                         )
                     }
                 }
@@ -135,7 +141,8 @@ class AndroidCatalogue(context: Context) {
                         .put("n", e.name)
                         .put("s", e.system)
                         .put("b", e.artworkIsBanner)
-                        .put("u", e.canUninstall),
+                        .put("u", e.canUninstall)
+                        .put("c", e.category),
                 )
             }
             val metaFile = File(context.filesDir, "app_catalogue_meta_v1.json")

@@ -1,0 +1,41 @@
+slug: jellyfin
+name: Jellyfin & Emby
+version: 1.0.0
+schema_version: "1.0"
+author: FaserF
+description: Multi-server Jellyfin and Emby Cinema engine with V3 libmpv playback, Live TV EPG, offline sync, and Music library support.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/jellyfin
+builtin: true
+removable: false
+engine: native:cinema
+capabilities:
+  - home_shelves
+  - cinema_source
+  - media_source
+  - search_provider
+  - settings_panel
+permissions:
+  - network
+  - secret_storage
+  - background_sync
+allowed_domains: []
+options:
+  enabled: true
+  default_player: libmpv
+  enable_emby: true
+  enable_live_tv: true
+  enable_offline_sync: true
+  enable_music_library: true
+  auto_skip_intros: false
+  auto_skip_credits: false
+schema:
+  enabled: bool
+  default_player: list(libmpv|external)
+  enable_emby: bool
+  enable_live_tv: bool
+  enable_offline_sync: bool
+  enable_music_library: bool
+  auto_skip_intros: bool
+  auto_skip_credits: bool
+secrets:
+  - server_tokens

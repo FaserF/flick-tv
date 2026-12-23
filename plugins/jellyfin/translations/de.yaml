@@ -1,0 +1,29 @@
+configuration:
+  enabled:
+    name: Jellyfin & Emby aktivieren
+    description: Integrierten Cinema-Tresor und Wiedergabe-Engine aktivieren.
+  default_player:
+    name: Standard-Player
+    description: Zwischen der isolierten V3-libmpv-Engine und einem externen Player waehlen.
+  enable_emby:
+    name: Emby-Unterstuetzung aktivieren
+    description: Emby-Server zusaetzlich zu Jellyfin im Tresor erlauben.
+  enable_live_tv:
+    name: Live-TV & EPG aktivieren
+    description: Live-TV-Sender und das 2D-EPG-Raster anzeigen.
+  enable_offline_sync:
+    name: Offline-Sync aktivieren
+    description: Hintergrund-Downloads und Auto-Sync-Regeln pro Serie erlauben.
+  enable_music_library:
+    name: Musikbibliothek aktivieren
+    description: Jellyfin- und Emby-Musikbibliotheken im nativen Musik-Hub anzeigen.
+  auto_skip_intros:
+    name: Intros automatisch ueberspringen
+    description: Erkannte Intro-Segmente bei der Wiedergabe automatisch ueberspringen.
+  auto_skip_credits:
+    name: Abspann automatisch ueberspringen
+    description: Erkannten Abspann ueberspringen und zur naechsten Folge wechseln.
+secrets:
+  server_tokens:
+    name: Server-Tokens
+    description: Verschluesselte Zugriffstokens fuer konfigurierte Jellyfin- und Emby-Server.

@@ -1,0 +1,32 @@
+configuration:
+  enabled:
+    name: Enable Media Hub
+    description: Activate the native multi-provider Music Hub and Home shelves.
+  server_url:
+    name: Server URL
+    description: Base URL of your Media Hub backend service.
+  audio_quality_kbps:
+    name: Audio Quality
+    description: Preferred streaming bitrate (original, 320, 192, or 128 kbps).
+  enable_spotify:
+    name: Enable Spotify
+    description: Show Spotify search results, playlists, and liked tracks natively.
+  enable_youtube_music:
+    name: Enable YouTube Music
+    description: Show YouTube Music search, mixes, and playlists natively.
+  enable_soundcloud:
+    name: Enable SoundCloud
+    description: Include SoundCloud tracks and sets in search and playback.
+  enable_radio:
+    name: Enable Internet Radio
+    description: Expose curated live radio stations inside the Music Hub.
+  enable_lyrics:
+    name: Enable Synced Lyrics
+    description: Fetch word-level, LRC, and plain lyrics with offset sync.
+  enable_sponsorblock:
+    name: Enable SponsorBlock
+    description: Skip intros, outros, and sponsor segments on supported music tracks.
+secrets:
+  api_token:
+    name: API Token
+    description: Bearer token used to authenticate requests to Media Hub.

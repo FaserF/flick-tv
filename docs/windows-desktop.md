@@ -11,7 +11,10 @@ Smart Home Launcher Desktop (`:app-desktop`, `desktop/app/`) is a **GPL-3.0-only
   - **TV Remote**: Companion client targeting paired Android TVs on LAN port `:8765`.
   - **Hub**: Core-6 Virtual Apps launcher (Cinema, Music, Video, TV Remote, Hermes & Rules, Settings).
   - **Settings**: `CinemaSettings` controls, custom `mpv.conf`, shader presets, display/HDR/WASAPI toggles, hotkeys, Cast paired devices, JSON export, updater, and GPL-3.0 credits.
-- **Shared JVM modules**: Consumes `de.faserf:cinema-protocol-core` and `de.faserf:cast-core` directly as pure JVM JARs. Android-only AAR modules (`media-core`, `virtual-apps-core`, `updater-core`) are mirrored by lightweight pure-JVM contracts inside `de.faserf.desktop`.
+- **Shared JVM modules**: Consumes `de.faserf:cinema-protocol-core`, `de.faserf:cast-core`, and `de.faserf:plugin-core` directly as pure JVM JARs. Android-only AAR modules (`media-core`, `virtual-apps-core`, `updater-core`) are mirrored by lightweight pure-JVM contracts inside `de.faserf.desktop`.
+- **Store & Plugins** (`DesktopPluginHost.kt`, `DesktopPluginSecretVault.kt`, `PluginStoreView.kt`, `DesktopPluginDslRenderer.kt`):
+  - Loads bundled HA-style `plugins/` (`media-hub`, `jellyfin`, `seerr`, `homeassistant` — all `builtin: true, removable: false`) plus `plugins/audio-extensions/index.json`.
+  - Four tabs inside Settings (`faserf-app://store`): **Official Plugins** (uninstall locked, DPAPI-backed secrets, preference sync), **Audio Extensions**, **GitHub Plugins** (remote repo install/uninstall), and **AI Plugin Studio** (live Server-Driven UI preview & `.zip` export).
 
 ## Native `libmpv` & JNA Binding
 

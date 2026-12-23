@@ -1,0 +1,73 @@
+{
+  "schema_version": "1.0",
+  "name": "SmartHome Launcher Audio Extensions",
+  "description": "Curated first-party catalog of audio source extensions and companion bridges managed via SmartHome Launcher Store.",
+  "extensions": [
+    {
+      "id": "spotify-bridge",
+      "name": "Spotify Audio Source",
+      "category": "streaming",
+      "provider": "spotify",
+      "version": "1.0.0",
+      "maintainer": "FaserF",
+      "description": "Streams playlists, liked tracks, and catalog search natively through Media Hub without external app launches.",
+      "repository": "https://github.com/FaserF/smarthome-launcher",
+      "capabilities": ["search", "playlists", "liked", "lyrics"]
+    },
+    {
+      "id": "youtube-music-bridge",
+      "name": "YouTube Music Source",
+      "category": "streaming",
+      "provider": "youtube_music",
+      "version": "1.0.0",
+      "maintainer": "FaserF",
+      "description": "Native YouTube Music search, playlists, radio mixes, and optional SponsorBlock segment skipping via Media Hub.",
+      "repository": "https://github.com/FaserF/smarthome-launcher",
+      "capabilities": ["search", "playlists", "radio", "sponsorblock"]
+    },
+    {
+      "id": "soundcloud-bridge",
+      "name": "SoundCloud Audio Source",
+      "category": "streaming",
+      "provider": "soundcloud",
+      "version": "1.0.0",
+      "maintainer": "FaserF",
+      "description": "Streams public tracks, sets, and discovery feeds natively through Media Hub.",
+      "repository": "https://github.com/FaserF/smarthome-launcher",
+      "capabilities": ["search", "playlists", "range-stream"]
+    },
+    {
+      "id": "radio-browser-bridge",
+      "name": "Internet Radio Bridge",
+      "category": "radio",
+      "provider": "radio",
+      "version": "1.0.0",
+      "maintainer": "FaserF",
+      "description": "Curated global live radio stations and genre browsing inside the native Music Hub.",
+      "repository": "https://github.com/FaserF/smarthome-launcher",
+      "capabilities": ["live-radio", "search", "favorites"]
+    },
+    {
+      "id": "synced-lyrics-provider",
+      "name": "Synced Lyrics Provider",
+      "category": "enrichment",
+      "provider": "lyrics",
+      "version": "1.0.0",
+      "maintainer": "FaserF",
+      "description": "Word-level, LRC, and plain-text lyrics enrichment with per-track offset sync.",
+      "repository": "https://github.com/FaserF/smarthome-launcher",
+      "capabilities": ["lyrics", "offset-sync"]
+    },
+    {
+      "id": "sponsorblock-audio-skipper",
+      "name": "SponsorBlock Audio Skipper",
+      "category": "enhancement",
+      "provider": "sponsorblock",
+      "version": "1.0.0",
+      "maintainer": "FaserF",
+      "description": "Automatically skips intros, outros, and sponsor segments on supported music videos.",
+      "repository": "https://github.com/FaserF/smarthome-launcher",
+      "capabilities": ["skip-segments"]
+    }
+  ]
+}

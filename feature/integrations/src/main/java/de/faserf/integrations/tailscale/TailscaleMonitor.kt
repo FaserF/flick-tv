@@ -41,12 +41,13 @@ class TailscaleMonitor(private val context: Context) {
 
     fun start() {
         if (registered || cm == null) return
+        val manager = cm ?: return
         val req = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_VPN)
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
             .build()
         runCatching {
-            cm?.registerNetworkCallback(req, callback)
+            manager.registerNetworkCallback(req, callback)
             registered = true
             _isVpnConnected.value = checkVpnNow()
         }.onFailure { err ->
@@ -56,7 +57,8 @@ class TailscaleMonitor(private val context: Context) {
 
     fun stop() {
         if (!registered || cm == null) return
-        runCatching { cm?.unregisterNetworkCallback(callback) }
+        val manager = cm ?: return
+        runCatching { manager.unregisterNetworkCallback(callback) }
         registered = false
     }
 

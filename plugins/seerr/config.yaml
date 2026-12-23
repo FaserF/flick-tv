@@ -1,0 +1,33 @@
+slug: seerr
+name: Seerr
+version: 1.0.0
+schema_version: "1.0"
+author: FaserF
+description: Movie and TV discovery with 1-click and advanced 4K or per-season requests integrated with Cinema libraries.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/seerr
+builtin: true
+removable: false
+engine: native:seerr
+capabilities:
+  - home_shelves
+  - request_provider
+  - search_provider
+  - settings_panel
+permissions:
+  - network
+  - secret_storage
+allowed_domains: []
+options:
+  enabled: true
+  server_url: ""
+  default_4k: false
+  per_season_requests: true
+  show_home_trending_shelf: true
+schema:
+  enabled: bool
+  server_url: url
+  default_4k: bool
+  per_season_requests: bool
+  show_home_trending_shelf: bool
+secrets:
+  - api_key

@@ -1,0 +1,26 @@
+configuration:
+  enabled:
+    name: Enable Home Assistant
+    description: Activate smart home controls, MQTT discovery, and companion remote access.
+  ha_url:
+    name: Home Assistant URL
+    description: Base URL of your Home Assistant instance.
+  mqtt_discovery_enabled:
+    name: Enable MQTT Discovery
+    description: Publish launcher entities to Home Assistant via MQTT auto-discovery.
+  mqtt_topic_prefix:
+    name: MQTT Topic Prefix
+    description: Root topic prefix used for MQTT discovery payloads.
+  companion_port:
+    name: Companion Port
+    description: Local TCP port for the LAN/VPN companion remote server (1024-65535).
+  show_smart_home_tab:
+    name: Show Smart Home Tab
+    description: Display the Smart Home control view inside the launcher navigation.
+secrets:
+  access_token:
+    name: Long-Lived Access Token
+    description: Home Assistant access token stored in the encrypted vault.
+  mqtt_password:
+    name: MQTT Password
+    description: Password for the MQTT broker connection.

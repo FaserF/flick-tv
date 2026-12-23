@@ -1,0 +1,32 @@
+configuration:
+  enabled:
+    name: Media Hub aktivieren
+    description: Nativen Multi-Provider-Musik-Hub und Startseiten-Reihen aktivieren.
+  server_url:
+    name: Server-URL
+    description: Basis-URL deines Media-Hub-Backend-Dienstes.
+  audio_quality_kbps:
+    name: Audioqualitaet
+    description: Bevorzugte Streaming-Bitrate (original, 320, 192 oder 128 kbps).
+  enable_spotify:
+    name: Spotify aktivieren
+    description: Spotify-Suche, Playlists und Lieblingssongs nativ anzeigen.
+  enable_youtube_music:
+    name: YouTube Music aktivieren
+    description: YouTube-Music-Suche, Mixe und Playlists nativ anzeigen.
+  enable_soundcloud:
+    name: SoundCloud aktivieren
+    description: SoundCloud-Titel und -Sets in Suche und Wiedergabe einbeziehen.
+  enable_radio:
+    name: Internetradio aktivieren
+    description: Kuratierte Live-Radiosender im Musik-Hub bereitstellen.
+  enable_lyrics:
+    name: Synchronisierte Songtexte aktivieren
+    description: Wortgenaue, LRC- und Klartext-Songtexte mit Offset-Sync abrufen.
+  enable_sponsorblock:
+    name: SponsorBlock aktivieren
+    description: Intros, Outros und Sponsorensegmente bei unterstuetzten Titeln ueberspringen.
+secrets:
+  api_token:
+    name: API-Token
+    description: Bearer-Token zur Authentifizierung beim Media-Hub-Backend.

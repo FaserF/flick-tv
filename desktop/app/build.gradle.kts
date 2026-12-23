@@ -44,8 +44,9 @@ tasks.withType<KotlinCompile>().configureEach {
 
 dependencies {
     // Pure Kotlin/JVM shared protocol & Cast modules (compatible with composite includeBuild).
-    implementation("de.faserf:cinema-protocol-core:8.6.0")
-    implementation("de.faserf:cast-core:8.6.0")
+    implementation("de.faserf:cinema-protocol-core:8.8.0")
+    implementation("de.faserf:cast-core:8.8.0")
+    implementation("de.faserf:plugin-core:8.8.0")
     // Note: media-core, virtual-apps-core, and updater-core are currently Android AAR libraries;
     // desktop mirrors their pure JVM contracts in de.faserf.desktop.state / updates until KMP/JVM jars ship.
 
@@ -148,6 +149,9 @@ val packagedResources = tasks.register<Sync>("packagedResources") {
     }
     from(rootProject.file("core/cinema-engine/src/main/assets/shaders")) {
         into("shaders")
+    }
+    from(rootProject.file("plugins")) {
+        into("plugins")
     }
     if (isWindows) {
         dependsOn(fetchMpvWindows)

@@ -34,6 +34,9 @@ import de.faserf.hamqtt.HaMqttBridgeService
 import de.faserf.launcherux.RemoteBackupSyncClient
 import de.faserf.launcherux.VirtualApps
 import de.faserf.mediahub.MediaTabRepository
+import de.faserf.pluginstore.AndroidPluginSecretVault
+import de.faserf.pluginstore.BundledOfficialPluginsLoader
+import de.faserf.pluginstore.PluginStoreController
 import de.faserf.videohub.VideoHubController
 import de.faserf.virtualapps.VirtualAppRegistry
 import java.io.File
@@ -60,6 +63,7 @@ sealed interface EcosystemOverlay {
     data object IntegrationsHub : EcosystemOverlay
     data object Tailscale : EcosystemOverlay
     data object DbfDepartures : EcosystemOverlay
+    data class StoreAndPlugins(val initialTab: String? = null) : EcosystemOverlay
     data class VirtualApp(val appId: String) : EcosystemOverlay
 }
 
@@ -100,6 +104,17 @@ class FaserfEcosystemHost(private val context: Context) {
             context = context.applicationContext,
             initialPreferredBackend = configStore.current.videoBackendPreference,
         )
+    }
+    val pluginStoreController: PluginStoreController by lazy {
+        PluginStoreController(
+            ecosystemConfigStore = configStore,
+            storageDir = File(context.applicationContext.filesDir, "plugins_config"),
+            secretVault = AndroidPluginSecretVault(context.applicationContext),
+        ).also { ctrl ->
+            runCatching { BundledOfficialPluginsLoader.loadFromAssets(context.applicationContext.assets) }
+                .onSuccess { catalog -> catalog?.let { ctrl.bootstrapCatalog(it) } }
+                .onFailure { FaserfLogger.w("EcosystemHost", "Failed loading bundled plugins: ${it.message}", it) }
+        }
     }
 
     val castPeerStore: JsonFileCastPairedPeerStore by lazy {
@@ -240,6 +255,7 @@ class FaserfEcosystemHost(private val context: Context) {
             "integrations", "integrations_hub" -> EcosystemOverlay.IntegrationsHub
             "tailscale" -> EcosystemOverlay.Tailscale
             "dbf", "dbf_departures" -> EcosystemOverlay.DbfDepartures
+            "store", "plugins", "plugin_store" -> EcosystemOverlay.StoreAndPlugins()
             else -> {
                 val manifest = VirtualAppRegistry.findById(id) ?: return false
                 EcosystemOverlay.VirtualApp(manifest.id)
@@ -255,6 +271,13 @@ class FaserfEcosystemHost(private val context: Context) {
         val data = intent.data
         if (data?.scheme == "faserf-app") {
             val id = data.host.orEmpty().ifBlank { data.lastPathSegment.orEmpty() }
+            if (id.equals("store", ignoreCase = true) || id.equals("plugins", ignoreCase = true)) {
+                val tab = data.pathSegments.firstOrNull()?.takeIf { it.isNotBlank() }
+                    ?: data.getQueryParameter("tab")?.takeIf { it.isNotBlank() }
+                launchedStandalone = true
+                _overlay.value = EcosystemOverlay.StoreAndPlugins(initialTab = tab)
+                return true
+            }
             if (id.isNotBlank()) return openSurfaceById(id, standalone = true)
         }
         val extraSurface = intent.getStringExtra(AliasIconManager.EXTRA_START_SURFACE)

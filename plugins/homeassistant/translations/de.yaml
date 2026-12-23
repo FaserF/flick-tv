@@ -1,0 +1,26 @@
+configuration:
+  enabled:
+    name: Home Assistant aktivieren
+    description: Smart-Home-Steuerung, MQTT-Discovery und Companion-Fernsteuerung aktivieren.
+  ha_url:
+    name: Home Assistant URL
+    description: Basis-URL deiner Home-Assistant-Instanz.
+  mqtt_discovery_enabled:
+    name: MQTT-Discovery aktivieren
+    description: Launcher-Entitaeten per MQTT Auto-Discovery in Home Assistant bereitstellen.
+  mqtt_topic_prefix:
+    name: MQTT-Topic-Praefix
+    description: Basis-Topic-Praefix fuer MQTT-Discovery-Nachrichten.
+  companion_port:
+    name: Companion-Port
+    description: Lokaler TCP-Port fuer den LAN/VPN-Companion-Server (1024-65535).
+  show_smart_home_tab:
+    name: Smart-Home-Tab anzeigen
+    description: Die Smart-Home-Steuerungsansicht in der Launcher-Navigation einblenden.
+secrets:
+  access_token:
+    name: Langlebiges Zugriffstoken
+    description: Home-Assistant-Zugriffstoken im verschluesselten Tresor gespeichert.
+  mqtt_password:
+    name: MQTT-Passwort
+    description: Passwort fuer die Verbindung zum MQTT-Broker.

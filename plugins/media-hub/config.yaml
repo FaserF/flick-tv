@@ -1,0 +1,41 @@
+slug: media-hub
+name: Media Hub
+version: 1.0.0
+schema_version: "1.0"
+author: FaserF
+description: 100% native multi-provider Music Hub supporting Spotify, YouTube Music, SoundCloud, Radio, synced lyrics, and SponsorBlock.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/media-hub
+builtin: true
+removable: false
+engine: native:media-hub
+capabilities:
+  - home_shelves
+  - media_source
+  - search_provider
+  - settings_panel
+permissions:
+  - network
+  - secret_storage
+allowed_domains: []
+options:
+  enabled: true
+  server_url: ""
+  audio_quality_kbps: "320"
+  enable_spotify: true
+  enable_youtube_music: true
+  enable_soundcloud: true
+  enable_radio: true
+  enable_lyrics: true
+  enable_sponsorblock: true
+schema:
+  enabled: bool
+  server_url: url
+  audio_quality_kbps: list(original|320|192|128)
+  enable_spotify: bool
+  enable_youtube_music: bool
+  enable_soundcloud: bool
+  enable_radio: bool
+  enable_lyrics: bool
+  enable_sponsorblock: bool
+secrets:
+  - api_token

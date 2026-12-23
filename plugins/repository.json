@@ -1,0 +1,57 @@
+{
+  "name": "SmartHome Launcher Official Plugins",
+  "url": "https://github.com/FaserF/smarthome-launcher",
+  "maintainer": "FaserF",
+  "schema_version": "1.0",
+  "channels": [
+    "stable",
+    "edge"
+  ],
+  "audio_extensions_index": "audio-extensions/index.json",
+  "plugins": [
+    {
+      "slug": "media-hub",
+      "name": "Media Hub",
+      "version": "1.0.0",
+      "description": "100% native multi-provider Music Hub (Spotify, YouTube Music, SoundCloud, Radio, synced lyrics, SponsorBlock).",
+      "path": "media-hub",
+      "engine": "native:media-hub",
+      "builtin": true,
+      "removable": false,
+      "channel": "stable"
+    },
+    {
+      "slug": "jellyfin",
+      "name": "Jellyfin & Emby",
+      "version": "1.0.0",
+      "description": "Native V3 libmpv Cinema client with multi-server Jellyfin and Emby vault, Live TV EPG, offline sync, and HDR/DV.",
+      "path": "jellyfin",
+      "engine": "native:cinema",
+      "builtin": true,
+      "removable": false,
+      "channel": "stable"
+    },
+    {
+      "slug": "seerr",
+      "name": "Seerr",
+      "version": "1.0.0",
+      "description": "Discover movies and series with 1-click and advanced 4K or per-season requests tied to connected libraries.",
+      "path": "seerr",
+      "engine": "native:seerr",
+      "builtin": true,
+      "removable": false,
+      "channel": "stable"
+    },
+    {
+      "slug": "homeassistant",
+      "name": "Home Assistant",
+      "version": "1.0.0",
+      "description": "Smart home dashboard, MQTT discovery bridge, and LAN/VPN companion remote integration.",
+      "path": "homeassistant",
+      "engine": "native:homeassistant",
+      "builtin": true,
+      "removable": false,
+      "channel": "stable"
+    }
+  ]
+}

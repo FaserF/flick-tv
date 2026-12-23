@@ -47,6 +47,7 @@ fun UnifiedFaserfSettingsHost(
     onOpenMediaHub: () -> Unit,
     onOpenCinema: () -> Unit = onOpenMediaHub,
     onOpenVideo: () -> Unit = {},
+    onOpenStore: () -> Unit = {},
     onOpenHermes: () -> Unit,
     onOpenQrLogin: () -> Unit,
     onOpenUpdates: () -> Unit,
@@ -127,8 +128,33 @@ fun UnifiedFaserfSettingsHost(
         } else {
             cfg.deviceName
         }
+        val storeSection = de.faserf.settingsui.SettingsSection(
+            id = "section_store_plugins",
+            title = "Store & Plugins",
+            subtitle = "Official plugins, Audio Extensions, GitHub plugins & AI Studio",
+            iconKey = "apps",
+            iconTint = SettingsTone.TEAL,
+            order = 7,
+            keywords = listOf("store", "plugins", "extensions", "marketplace", "github", "studio", "ai"),
+            groups = listOf(
+                de.faserf.settingsui.SettingsCardGroup(
+                    id = "store_plugins_group",
+                    title = "Marketplace & Configuration",
+                    entries = listOf(
+                        de.faserf.settingsui.SettingsEntry.Action(
+                            id = "open_store_plugins",
+                            title = "Open Store & Plugins",
+                            summary = "Configure Media Hub, Jellyfin/Emby, Seerr & Home Assistant built-ins or install third-party plugins",
+                            iconKey = "apps",
+                            iconTint = SettingsTone.TEAL,
+                            onClick = onOpenStore,
+                        ),
+                    ),
+                ),
+            ),
+        )
         SettingsSchema(
-            sections = (osAndLauncher + cinemaSection + subtitlesSection + videoSection + serversSection + remoteAndMedia + hermesAndAbout)
+            sections = (osAndLauncher + cinemaSection + subtitlesSection + videoSection + serversSection + storeSection + remoteAndMedia + hermesAndAbout)
                 .sortedBy { it.order },
             accountHeader = SettingsAccountHeader(
                 displayName = displayDevice,

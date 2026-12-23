@@ -79,6 +79,7 @@ class DesktopAppController(
     val downloads = DesktopDownloads()
     val mpvHost = DesktopMpvHost.fromBundledLibrary()
     val trackMemory = settingsStore.loadTrackMemory()
+    val pluginHost = DesktopPluginHost()
 
     private val initialPrefs = settingsStore.loadPreferences()
     private val initialVault = settingsStore.loadVault()
@@ -92,6 +93,7 @@ class DesktopAppController(
     )
 
     fun start(initialDeepLink: String? = null) {
+        pluginHost.initialize(initialPrefs, ::updatePreferences)
         cast.start()
         if (!initialDeepLink.isNullOrBlank()) handleDeepLink(initialDeepLink)
         refreshActiveServer()
@@ -302,8 +304,10 @@ class DesktopAppController(
                 is FaserfDeepLink.MusicOpen,
                 is FaserfDeepLink.MusicPlay,
                 -> navigate(DesktopRoute.MUSIC)
-                is FaserfDeepLink.Store,
-                -> navigate(DesktopRoute.HUB)
+                is FaserfDeepLink.Store -> {
+                    parsed.tab?.takeIf { it.isNotBlank() }?.let(pluginHost::selectTab)
+                    navigate(DesktopRoute.SETTINGS)
+                }
             }
             return
         }

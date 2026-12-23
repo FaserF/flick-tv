@@ -1,0 +1,20 @@
+configuration:
+  enabled:
+    name: Enable Seerr
+    description: Activate movie and series discovery and request workflows.
+  server_url:
+    name: Server URL
+    description: Base URL of your Seerr instance.
+  default_4k:
+    name: Default to 4K Requests
+    description: Preselect the 4K profile when submitting new media requests.
+  per_season_requests:
+    name: Per-Season Requests
+    description: Enable selecting individual TV seasons in the request dialog.
+  show_home_trending_shelf:
+    name: Show Trending Shelf on Home
+    description: Display trending titles on the launcher Home screen.
+secrets:
+  api_key:
+    name: API Key
+    description: Seerr API key stored securely in the encrypted vault.

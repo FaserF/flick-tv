@@ -1,0 +1,188 @@
+package de.faserf.pluginstore
+
+import de.faserf.common.FaserfRuntimeConfig
+import de.faserf.plugin.LauncherPlugin
+import de.faserf.plugin.PluginActionResult
+import de.faserf.plugin.PluginConfigStore
+import de.faserf.plugin.PluginHealthReport
+import de.faserf.plugin.PluginHealthStatus
+import de.faserf.plugin.PluginManifest
+import de.faserf.plugin.PluginSearchHit
+import de.faserf.plugin.PluginShelf
+
+/**
+ * Native [LauncherPlugin] implementation backing each of the 4 official built-in plugins
+ * (`media-hub`, `jellyfin`, `seerr`, `homeassistant`).
+ */
+class NativeBuiltinPlugin(
+    override val manifest: PluginManifest,
+    private val configStore: PluginConfigStore,
+    private val healthCheckProvider: (PluginManifest) -> PluginHealthReport,
+) : LauncherPlugin {
+    override suspend fun checkHealth(): PluginHealthReport {
+        val stored = configStore.load(manifest)
+        if (!stored.enabled) {
+            return PluginHealthReport(
+                slug = manifest.slug,
+                status = PluginHealthStatus.DISABLED,
+                message = "${manifest.name} is disabled.",
+            )
+        }
+        return healthCheckProvider(manifest)
+    }
+
+    override suspend fun homeShelves(): List<PluginShelf> = emptyList()
+    override suspend fun search(query: String): List<PluginSearchHit> = emptyList()
+
+    override suspend fun executeAction(actionId: String, params: Map<String, Any?>): PluginActionResult =
+        PluginActionResult(success = false, message = "Action '$actionId' is handled natively by ${manifest.name}.")
+}
+
+/**
+ * Handles idempotent migration from [FaserfRuntimeConfig] into [PluginConfigStore] and
+ * live write-back synchronization so Cinema, Music, Seerr, and Home Assistant immediately
+ * reflect edits made inside the Plugin Store.
+ */
+object BuiltinPluginConfigBridge {
+    const val SLUG_MEDIA_HUB = "media-hub"
+    const val SLUG_JELLYFIN = "jellyfin"
+    const val SLUG_SEERR = "seerr"
+    const val SLUG_HOME_ASSISTANT = "homeassistant"
+
+    fun createBuiltinPlugin(
+        manifest: PluginManifest,
+        configStore: PluginConfigStore,
+        runtimeConfigProvider: () -> FaserfRuntimeConfig,
+    ): LauncherPlugin = NativeBuiltinPlugin(
+        manifest = manifest.copy(builtin = true, removable = false),
+        configStore = configStore,
+        healthCheckProvider = { m -> evaluateHealth(m, runtimeConfigProvider()) },
+    )
+
+    /**
+     * Migrates existing credentials and options from [FaserfRuntimeConfig] into
+     * [configStore] once per plugin slug (idempotent via `legacyMigrated`).
+     */
+    fun migrateFromRuntimeConfig(
+        manifest: PluginManifest,
+        configStore: PluginConfigStore,
+        runtime: FaserfRuntimeConfig,
+    ): Boolean {
+        val (options, secrets) = extractLegacyFields(manifest.slug, runtime)
+        return configStore.migrateLegacyCredentials(
+            manifest = manifest,
+            legacyOptions = options,
+            legacySecrets = secrets.filterValues { !it.isNullOrBlank() }.mapValues { it.value.orEmpty() },
+        )
+    }
+
+    /**
+     * Applies saved plugin options and secrets back onto [FaserfRuntimeConfig].
+     */
+    fun applyPluginToRuntimeConfig(
+        slug: String,
+        options: Map<String, Any?>,
+        secrets: Map<String, String?>,
+        current: FaserfRuntimeConfig,
+    ): FaserfRuntimeConfig {
+        val enabled = options["enabled"] as? Boolean ?: true
+        return when (slug) {
+            SLUG_MEDIA_HUB -> current.copy(
+                mediaHubNativeEnabled = enabled,
+                mediaHubUrl = (options["server_url"] as? String)?.trim()?.trimEnd('/') ?: current.mediaHubUrl,
+                sponsorBlockEnabled = options["enable_sponsorblock"] as? Boolean ?: current.sponsorBlockEnabled,
+                mediaHubToken = secrets["api_token"] ?: current.mediaHubToken,
+            )
+
+            SLUG_JELLYFIN -> current.copy(
+                cinemaIconEnabled = enabled,
+                mediaHubVideoPlayerMode = when ((options["default_player"] as? String)?.lowercase()) {
+                    "external" -> "jellyfin_client"
+                    "libmpv" -> "native_media3"
+                    else -> current.mediaHubVideoPlayerMode
+                },
+            )
+
+            SLUG_SEERR -> current.copy(
+                seerrUrl = (options["server_url"] as? String)?.trim()?.trimEnd('/') ?: current.seerrUrl,
+                seerrApiKey = secrets["api_key"] ?: current.seerrApiKey,
+            )
+
+            SLUG_HOME_ASSISTANT -> current.copy(
+                haUrl = (options["ha_url"] as? String)?.trim()?.trimEnd('/') ?: current.haUrl,
+                discoveryPrefix = (options["mqtt_topic_prefix"] as? String)?.trim()?.ifEmpty { null }
+                    ?: current.discoveryPrefix,
+                haToken = secrets["access_token"] ?: current.haToken,
+                mqttPassword = secrets["mqtt_password"] ?: current.mqttPassword,
+            )
+
+            else -> current
+        }
+    }
+
+    private fun extractLegacyFields(
+        slug: String,
+        runtime: FaserfRuntimeConfig,
+    ): Pair<Map<String, Any?>, Map<String, String?>> = when (slug) {
+        SLUG_MEDIA_HUB -> mapOf(
+            "enabled" to runtime.mediaHubNativeEnabled,
+            "server_url" to runtime.mediaHubUrl,
+            "enable_sponsorblock" to runtime.sponsorBlockEnabled,
+        ) to mapOf("api_token" to runtime.mediaHubToken.ifBlank { null })
+
+        SLUG_JELLYFIN -> mapOf(
+            "enabled" to runtime.cinemaIconEnabled,
+            "default_player" to if (runtime.mediaHubVideoPlayerMode == "jellyfin_client") "external" else "libmpv",
+        ) to mapOf("server_tokens" to runtime.jellyfinApiKey.ifBlank { null })
+
+        SLUG_SEERR -> mapOf(
+            "enabled" to runtime.seerrUrl.isNotBlank(),
+            "server_url" to runtime.seerrUrl,
+        ) to mapOf("api_key" to runtime.seerrApiKey.ifBlank { null })
+
+        SLUG_HOME_ASSISTANT -> mapOf(
+            "enabled" to runtime.haUrl.isNotBlank(),
+            "ha_url" to runtime.haUrl,
+            "mqtt_topic_prefix" to runtime.discoveryPrefix.ifBlank { "homeassistant" },
+        ) to mapOf(
+            "access_token" to runtime.haToken.ifBlank { null },
+            "mqtt_password" to runtime.mqttPassword.ifBlank { null },
+        )
+
+        else -> emptyMap<String, Any?>() to emptyMap()
+    }
+
+    private fun evaluateHealth(
+        manifest: PluginManifest,
+        runtime: FaserfRuntimeConfig,
+    ): PluginHealthReport {
+        val (status, msg) = when (manifest.slug) {
+            SLUG_MEDIA_HUB -> if (runtime.mediaHubUrl.isNotBlank()) {
+                PluginHealthStatus.HEALTHY to "Connected to Media Hub"
+            } else {
+                PluginHealthStatus.DEGRADED to "Media Hub URL not configured"
+            }
+
+            SLUG_JELLYFIN -> if (runtime.jellyfinUrl.isNotBlank()) {
+                PluginHealthStatus.HEALTHY to "Cinema server configured"
+            } else {
+                PluginHealthStatus.DEGRADED to "Add a Jellyfin or Emby server"
+            }
+
+            SLUG_SEERR -> if (runtime.seerrUrl.isNotBlank() || runtime.mediaHubUrl.isNotBlank()) {
+                PluginHealthStatus.HEALTHY to "Requests ready"
+            } else {
+                PluginHealthStatus.DEGRADED to "Seerr URL not configured"
+            }
+
+            SLUG_HOME_ASSISTANT -> if (runtime.haUrl.isNotBlank()) {
+                PluginHealthStatus.HEALTHY to "Home Assistant URL configured"
+            } else {
+                PluginHealthStatus.DEGRADED to "Home Assistant URL not configured"
+            }
+
+            else -> PluginHealthStatus.HEALTHY to "Ready"
+        }
+        return PluginHealthReport(slug = manifest.slug, status = status, message = msg)
+    }
+}

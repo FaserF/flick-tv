@@ -1,0 +1,20 @@
+configuration:
+  enabled:
+    name: Seerr aktivieren
+    description: Film- und Serien-Entdeckung sowie Anfrage-Workflows aktivieren.
+  server_url:
+    name: Server-URL
+    description: Basis-URL deiner Seerr-Instanz.
+  default_4k:
+    name: Standardmaessig 4K anfragen
+    description: Bei neuen Medienanfragen standardmaessig das 4K-Profil vorauswaehlen.
+  per_season_requests:
+    name: Anfragen pro Staffel
+    description: Auswahl einzelner Serienstaffeln im Anfragedialog aktivieren.
+  show_home_trending_shelf:
+    name: Trends-Reihe auf Startseite anzeigen
+    description: Beliebte Titel als Reihe auf dem Startbildschirm einblenden.
+secrets:
+  api_key:
+    name: API-Schluessel
+    description: Seerr-API-Schluessel, sicher im verschluesselten Tresor gespeichert.

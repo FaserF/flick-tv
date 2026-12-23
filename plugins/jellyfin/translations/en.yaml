@@ -1,0 +1,29 @@
+configuration:
+  enabled:
+    name: Enable Jellyfin & Emby
+    description: Activate the built-in Cinema vault and media playback engine.
+  default_player:
+    name: Default Player
+    description: Choose between the isolated V3 libmpv engine or an external player.
+  enable_emby:
+    name: Enable Emby Support
+    description: Allow adding Emby servers alongside Jellyfin in the vault.
+  enable_live_tv:
+    name: Enable Live TV & EPG
+    description: Show Live TV channels and the 2D electronic program guide grid.
+  enable_offline_sync:
+    name: Enable Offline Sync
+    description: Allow background downloads and per-show auto-sync rules.
+  enable_music_library:
+    name: Enable Music Library
+    description: Surface Jellyfin and Emby music libraries inside the native Music Hub.
+  auto_skip_intros:
+    name: Auto-Skip Intros
+    description: Automatically skip detected intro segments during playback.
+  auto_skip_credits:
+    name: Auto-Skip Credits
+    description: Automatically skip detected end credits and trigger next episode.
+secrets:
+  server_tokens:
+    name: Server Tokens
+    description: Encrypted access tokens for configured Jellyfin and Emby servers.
