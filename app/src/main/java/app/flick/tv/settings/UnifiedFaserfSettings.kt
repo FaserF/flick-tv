@@ -130,8 +130,9 @@ fun UnifiedFaserfSettingsHost(
         }
     }
 
-    val schema = remember(activeCfg, tuning, ambilightStatusText, isTv, deviceSwitcher, activeDeviceLabel, isEditingRemote, mutator) {
+    val schema = remember(context, activeCfg, tuning, ambilightStatusText, isTv, deviceSwitcher, activeDeviceLabel, isEditingRemote, mutator) {
         val osAndLauncher = buildOsAndLauncherSections(
+            context = context,
             mutator = mutator,
             tuningStore = tuningStore,
             openIntent = openIntent,

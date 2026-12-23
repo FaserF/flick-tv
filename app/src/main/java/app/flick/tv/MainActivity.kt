@@ -1,6 +1,10 @@
 package app.flick.tv
 
+import android.content.Context
 import android.content.Intent
+import androidx.annotation.StringRes
+import de.faserf.common.FaserfLocaleManager
+import de.faserf.common.withAppLocale
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
@@ -65,7 +69,7 @@ class MainActivity : ComponentActivity() {
             val before = model.state.value.settings
             model.updateSettings(before, before.copy(showContinue = true))
         }
-        if (!granted) model.message("Allow TV listings in Android app permissions to use Continue watching")
+        if (!granted) model.message(tr(R.string.msg_allow_tv_listings))
     }
     private val photoPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val profile = model.state.value.settings.profiles.firstOrNull { it.id == photoProfileId }
@@ -78,7 +82,7 @@ class MainActivity : ComponentActivity() {
                     if (wallpaper) model.saveProfileWallpaper(profile, uri.toString())
                     else model.saveProfilePhoto(profile, uri.toString())
                 }
-                .onFailure { model.message("This photo provider cannot keep the image available. Choose another source.") }
+                .onFailure { model.message(tr(R.string.msg_photo_provider_fail)) }
         }
     }
     private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -101,6 +105,15 @@ class MainActivity : ComponentActivity() {
     }
     private val backupWriter = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         model.saveBackup(uri)
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase.withAppLocale(FaserfLocaleManager.readPersistedMode(newBase)))
+    }
+
+    private fun tr(@StringRes id: Int, vararg args: Any): String {
+        val ctx = withAppLocale(runCatching { ecosystem.configStore.current.appLanguage }.getOrDefault(FaserfLocaleManager.MODE_SYSTEM))
+        return if (args.isEmpty()) ctx.getString(id) else ctx.getString(id, *args)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -172,6 +185,8 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(
                 LocalNavigationFeedback provides feedback,
                 androidx.compose.ui.platform.LocalDensity provides scaledDensity,
+                androidx.compose.ui.platform.LocalContext provides remember(this, ecoCfg.appLanguage) { this.withAppLocale(ecoCfg.appLanguage) },
+                androidx.compose.ui.platform.LocalConfiguration provides remember(this, ecoCfg.appLanguage) { this.withAppLocale(ecoCfg.appLanguage).resources.configuration },
             ) {
                 FlickTheme(
                     largeText = state.settings.largeText,

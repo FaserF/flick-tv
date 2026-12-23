@@ -1,5 +1,7 @@
 package app.flick.tv.homeassistant
 
+import app.flick.tv.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -33,7 +35,7 @@ internal fun HomeAssistantControlsPanel(controls: List<HaControl>, connectionSta
             if (connectionState == HaConnectionState.Offline) TvSettingRow("Retry", icon = Icons.Default.Refresh, onClick = onRetry)
         }
         if (controls.isEmpty()) {
-            Text("Choose the devices and scenes you want to use here.", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.ui_choose_devices_scenes), style = MaterialTheme.typography.bodyMedium)
             TvSettingRow("Choose controls", icon = Icons.Default.Tune, onClick = onChooseControls)
         }
         controls.forEach { control -> key(control.id) {
@@ -130,12 +132,12 @@ internal fun HomeAssistantSetupPanel(configuration: HaConfiguration, connectionS
             TvSettingRow("TV connection", detail = connectionDetail, icon = Icons.Default.Tv,
                 onClick = onIntegration)
         } else {
-            Text("Connect your lights, switches and scenes.", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.ui_connect_lights_scenes), style = MaterialTheme.typography.bodyMedium)
             NativeTextField("Home Assistant address", url, { url = it.take(500) })
             NativeTextField("Access token", token, { token = it.take(4096) }, secret = true)
             TvSettingRow(if (busy) "Connecting…" else "Connect", icon = FlickIcons.HomeAssistant,
                 onClick = { if (!busy && url.isNotBlank() && token.isNotBlank()) onConfigure(url.trim(), token) })
-            Text("Use a separate, non-admin account. In its Home Assistant profile, open Security and create a long-lived access token. It stays private on this TV.",
+            Text(stringResource(R.string.ui_ha_token_hint),
                 style = MaterialTheme.typography.bodySmall, color = FlickColors.Secondary)
         }
         TvSettingRow("Home screen text", icon = Icons.Default.Info,
@@ -145,7 +147,7 @@ internal fun HomeAssistantSetupPanel(configuration: HaConfiguration, connectionS
     }
     if (configuration.configured && confirmDisconnect) {
         TvDialog("Disconnect Home Assistant?", onDismiss = { confirmDisconnect = false }) {
-            Text("This removes the saved connection and sidebar controls from this TV.", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.ui_remove_ha_conn_confirm), style = MaterialTheme.typography.bodyMedium)
             TvSettingRow("Cancel", onClick = { confirmDisconnect = false })
             TvSettingRow("Disconnect", icon = Icons.Default.LinkOff, onClick = {
                 confirmDisconnect = false

@@ -1,5 +1,7 @@
 package de.faserf.mediahub.tv
 
+import de.faserf.mediahub.R
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -222,7 +224,7 @@ fun TvNowPlayingScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(Icons.Default.PhoneAndroid, "Continue on Phone", modifier = Modifier.size(16.dp))
-                                Text("Continue on Phone", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.media_continue_phone), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                         Row(
@@ -282,7 +284,7 @@ fun TvNowPlayingScreen(
                 } else {
                     if (ui.lyrics.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("Synchronized lyrics appear automatically when available", color = Color(0x99CBD5E1), fontSize = 15.sp)
+                            Text(stringResource(R.string.media_synced_lyrics_hint), color = Color(0x99CBD5E1), fontSize = 15.sp)
                         }
                     } else {
                         SweptKaraokeLyricsView(

@@ -1,5 +1,6 @@
 package app.flick.tv.profiles
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.foundation.layout.Arrangement
@@ -39,10 +40,10 @@ internal fun ProfileManagementPanel(profiles: List<Profile>, activeProfileId: St
                 onClick = { onEdit(profile) })
         } }
         if (profiles.size < 12) TvSettingRow("Add profile", icon = Icons.Default.Add, onClick = onAdd)
-        else Text("Up to twelve profiles are supported.", style = MaterialTheme.typography.bodySmall)
+        else Text(stringResource(R.string.ui_max_profiles), style = MaterialTheme.typography.bodySmall)
         TvSettingRow("On startup & wake", detail = startup.label(), icon = Icons.Default.PowerSettingsNew,
             onClick = onStartup)
-        Text("Ask requires a PIN for each adult. Other apps stay in control while they are open.",
+        Text(stringResource(R.string.ui_pin_ask_other_apps),
             style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -55,14 +56,14 @@ internal fun ProfileStartupPanel(startup: ProfileStartup, onStartupChange: (Prof
             TvChoiceRow(choice.label(), selected = startup == choice,
                 onClick = { if (choice != startup) onStartupChange(choice) })
         }
-        Text("Ask requires a PIN for each adult. Returning from another app keeps the current profile.",
+        Text(stringResource(R.string.ui_pin_ask_return),
             style = MaterialTheme.typography.bodySmall)
         if (homeAssistantConfigured) {
             TvSettingRow("TV standby detection", detail = standbySource ?: "Android screen-off",
                 icon = Icons.Default.PowerSettingsNew, onClick = onStandby)
-            Text("Optional: use your TV’s Home Assistant state only if the Android box stays awake when the screen turns off.",
+            Text(stringResource(R.string.ui_optional_tv_ha_state),
                 style = MaterialTheme.typography.bodySmall)
-        } else Text("Android screen-off detection is used. Connect Home Assistant if your box stays awake when the television turns off.",
+        } else Text(stringResource(R.string.ui_tv_screen_off_short),
             style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -138,7 +139,7 @@ internal fun ProfileEditor(profile: Profile, profiles: List<Profile>, apps: List
         } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ProfileAvatar(profile.copy(name = name.ifBlank { "?" }), size = 40.dp)
-            Text("Choose a photo after saving.", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.ui_choose_photo_after_save), style = MaterialTheme.typography.bodySmall)
         }
         NativeTextField("Name", name, { if (pending == null) { name = it.take(48); localError = null } })
         TvSettingRow("Child profile", checked = child, icon = Icons.Default.ChildCare,
@@ -179,11 +180,11 @@ internal fun ProfileEditor(profile: Profile, profiles: List<Profile>, apps: List
             })
         localError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color(0xffffd5cd)) }
         if (child) {
-            Text("Set child accounts and content limits inside each media app too.", style = MaterialTheme.typography.bodySmall, color = FlickColors.Secondary)
+            Text(stringResource(R.string.ui_child_accounts_hint), style = MaterialTheme.typography.bodySmall, color = FlickColors.Secondary)
             if (existing && currentProfile.child) TvSettingRow("Allowed apps", icon = Icons.Default.Apps,
                 detail = pluralStringResource(R.plurals.allowed_apps_count, currentProfile.allowedApps.size, currentProfile.allowedApps.size),
                 onClick = { if (pending == null) editingApps = true })
-            else Text("Save this profile before choosing allowed apps.", style = MaterialTheme.typography.bodySmall)
+            else Text(stringResource(R.string.ui_save_profile_first), style = MaterialTheme.typography.bodySmall)
         }
         if (existing && profiles.size > 1 && (currentProfile.child || profiles.count { !it.child } > 1)) {
             TvSettingRow(if (pending == ProfileEditOperation.Delete) "Deleting…" else "Delete profile", icon = Icons.Default.Delete,
@@ -201,7 +202,7 @@ internal fun ProfileEditor(profile: Profile, profiles: List<Profile>, apps: List
         })
     }
     if (confirmDelete) TvDialog("Delete ${currentProfile.name}?", onDismiss = { confirmDelete = false }) {
-        Text("This profile and its preferences will be removed.", style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.ui_profile_remove_confirm), style = MaterialTheme.typography.bodyMedium)
         TvSettingRow("Cancel", onClick = { confirmDelete = false })
         TvSettingRow("Delete profile", icon = Icons.Default.Delete, onClick = {
             confirmDelete = false

@@ -56,6 +56,7 @@ object EcosystemConfigKeys {
         SettingSpec("launcher_tile_hidden", SettingType.Bool, "false", store = "ecosystem"),
         SettingSpec("setup_completed", SettingType.Bool, "false", store = "ecosystem"),
         SettingSpec("form_factor_override", SettingType.Enum, "auto", enumValues = listOf("auto", "tv", "phone"), store = "ecosystem"),
+        SettingSpec("app_language", SettingType.Enum, FaserfLocaleManager.MODE_SYSTEM, enumValues = FaserfLocaleManager.VALID_MODES, description = "UI language override (system, en, de)", store = "ecosystem"),
         SettingSpec("ai_assistant_provider", SettingType.Enum, "hermes", enumValues = listOf("hermes", "gemini"), store = "ecosystem"),
         SettingSpec("apps_only_mode", SettingType.Bool, "false", store = "ecosystem"),
         SettingSpec("omniroute_url", SettingType.String, "", store = "ecosystem"),
@@ -129,6 +130,7 @@ object EcosystemConfigKeys {
         "launcher_tile_hidden" -> c.launcherTileHidden
         "setup_completed" -> c.setupCompleted
         "form_factor_override" -> c.formFactorOverride
+        "app_language" -> c.appLanguage
         "ai_assistant_provider" -> c.aiAssistantProvider
         "apps_only_mode" -> c.appsOnlyMode
         "omniroute_url" -> c.omniRouteUrl

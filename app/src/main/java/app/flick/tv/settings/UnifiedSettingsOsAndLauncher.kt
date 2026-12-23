@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT
 package app.flick.tv.settings
 
+import android.content.Context
 import android.content.Intent
+import app.flick.tv.R
+import de.faserf.common.FaserfLocaleManager
 import android.provider.Settings
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.TuningConfigStore
@@ -15,6 +18,7 @@ import de.faserf.settingsui.SettingsTone
 
 /** Section 1 (Android OS Settings w/ TV quick chips) and Section 2 (Launcher). */
 internal fun buildOsAndLauncherSections(
+    context: Context,
     mutator: SettingsMutator,
     tuningStore: TuningConfigStore,
     openIntent: (Intent) -> Unit,
@@ -159,6 +163,24 @@ internal fun buildOsAndLauncherSections(
                 id = "launcher_appearance",
                 title = "Appearance & Layout",
                 entries = listOf(
+                    SettingsEntry.SingleChoice(
+                        id = "launcher_language",
+                        title = context.getString(R.string.settings_language_title),
+                        summary = context.getString(R.string.settings_language_summary),
+                        iconKey = "language",
+                        iconTint = SettingsTone.PRIMARY,
+                        selectedId = FaserfLocaleManager.normalizeMode(cfg.appLanguage),
+                        keywords = listOf("language", "locale", "sprache", "english", "deutsch", "german", "i18n"),
+                        options = listOf(
+                            SettingsChoiceOption(FaserfLocaleManager.MODE_SYSTEM, context.getString(R.string.settings_language_system), context.getString(R.string.settings_language_system_sub)),
+                            SettingsChoiceOption(FaserfLocaleManager.MODE_EN, context.getString(R.string.settings_language_en), context.getString(R.string.settings_language_en_sub)),
+                            SettingsChoiceOption(FaserfLocaleManager.MODE_DE, context.getString(R.string.settings_language_de), context.getString(R.string.settings_language_de_sub)),
+                        ),
+                        onSelect = { mode ->
+                            mutator.update { it.copy(appLanguage = mode) }
+                            FaserfLocaleManager.syncPlatformPerAppLocale(context, mode)
+                        },
+                    ),
                     SettingsEntry.Toggle(
                         id = "dynamic_color",
                         title = "Material You Dynamic Color",

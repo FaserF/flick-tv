@@ -1,5 +1,7 @@
 package app.flick.tv.home
 
+import app.flick.tv.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -265,7 +267,7 @@ fun HomeAssistantTabScreen(
                 ) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(Icons.Default.Dashboard, null, modifier = Modifier.size(16.dp))
-                        Text("Kiosk Dashboard", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.ui_kiosk_dashboard), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -391,7 +393,7 @@ fun HomeAssistantTabScreen(
                         if (loading) "Loading Home Assistant entities…" else "No matching Home Assistant entities in '${filter.label}'",
                         color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium,
                     )
-                    Text("Long-press OK on any tile to pin to top or hide. Use QR Sign-In to pair.", color = Color(0xFFCBD5E1), fontSize = 13.sp)
+                    Text(stringResource(R.string.ui_tile_long_press_hint), color = Color(0xFFCBD5E1), fontSize = 13.sp)
                 }
             }
         }

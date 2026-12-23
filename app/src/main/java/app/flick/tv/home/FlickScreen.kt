@@ -1,5 +1,7 @@
 package app.flick.tv.home
 
+import app.flick.tv.R
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -623,13 +625,13 @@ fun FlickScreen(
                                             verticalArrangement = Arrangement.spacedBy(4.dp),
                                         ) {
                                             Icon(Icons.Default.Apps, "All apps", Modifier.size(28.dp))
-                                            Text("All apps", fontSize = 11.sp)
+                                            Text(stringResource(R.string.ui_all_apps), fontSize = 11.sp)
                                         }
                                     }
                                 }
                             }
-                            if (state.loading && apps.isEmpty()) Text("Loading apps…", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = rowStartPad))
-                            if (!state.loading && child && displayedApps.isEmpty()) Text("No allowed apps are installed.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = rowStartPad))
+                            if (state.loading && apps.isEmpty()) Text(stringResource(R.string.ui_loading_apps), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = rowStartPad))
+                            if (!state.loading && child && displayedApps.isEmpty()) Text(stringResource(R.string.ui_no_allowed_apps), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = rowStartPad))
                         }
                     }
                     "continue_watching" -> if (!child && state.settings.showContinue && state.continueItems.isNotEmpty()) {
@@ -871,8 +873,8 @@ fun FlickScreen(
 private fun RecoveryScreen(openAndroidSettings: () -> Unit) {
     Box(Modifier.fillMaxSize().background(FlickColors.Background), contentAlignment = Alignment.Center) {
         Column(Modifier.width(440.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Text("Setup could not be read", style = MaterialTheme.typography.headlineSmall)
-            Text("Flick kept the damaged setup private and locked its controls. Open Android app settings to clear its storage, then set it up again. Android will ask you to confirm.", style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.ui_setup_unreadable), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.ui_setup_locked_hint), style = MaterialTheme.typography.bodyLarge)
             TvSettingRow("Open Android app settings", icon = Icons.Default.Settings, onClick = openAndroidSettings)
         }
     }

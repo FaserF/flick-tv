@@ -1,5 +1,7 @@
 package de.faserf.mediahub.tv
 
+import de.faserf.mediahub.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -237,7 +239,7 @@ internal fun ShelvesAndLibrarySection(
     if (isLibrary) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (ui.catalogError.isNotBlank()) PairMediaHubBanner(ui.catalogError, onOpenQrLogin, onRetry)
-            Text("Library", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.media_library), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             if (ui.libraryTracks.isEmpty()) {
                 Text(if (ui.isLoadingCatalog) "Loading from Media Hub..." else "No tracks loaded yet.", color = Color(0xFF94A3B8), fontSize = 13.sp)
             } else {
@@ -375,7 +377,7 @@ internal fun AudioLabSection(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Audio & DJ AutoMix", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.media_audio_dj_automix), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     if (syncNote.isNotBlank()) Text(syncNote, color = Color(0xFF7DD3FC), fontSize = 11.sp)
                 }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -414,7 +416,7 @@ internal fun AudioLabSection(
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Output Target", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.media_output_target), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(PlaybackOutputMode.entries) { m -> ActionChip(m.label, selected = ui.outputMode == m) { controller.setOutputMode(m) } }
                     items(ui.castDevices, key = { it.id }) { d -> ActionChip("Cast: ${d.name}") { controller.castToDevice(d.id) } }
@@ -423,7 +425,7 @@ internal fun AudioLabSection(
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("DJ Transition Style", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.media_dj_transition), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(TransitionStyle.entries) { st -> ActionChip(st.name, selected = ui.transitionStyle == st) { controller.setTransitionStyle(st) } }
                 }
@@ -431,7 +433,7 @@ internal fun AudioLabSection(
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("10-Band EQ Preset", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.media_eq_preset), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(FaserfPlaybackController.EQ_PRESETS, key = { it.name }) { p -> ActionChip(p.name, selected = ui.eqPreset.name == p.name) { controller.setEqPreset(p) } }
                 }

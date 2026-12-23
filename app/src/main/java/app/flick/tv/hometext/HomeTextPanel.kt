@@ -1,5 +1,7 @@
 package app.flick.tv.hometext
 
+import app.flick.tv.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.Icons
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
@@ -94,13 +96,13 @@ private fun HomeTextSetupDialog(url: String, onClose: () -> Unit) {
         catch (_: Exception) { failed = true }
     }
     TvDialog("Edit in Home Assistant", onDismiss = onClose) {
-        Text("Scan with your phone, choose this TV, then Configure → Home screen text.", style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.ui_qr_home_text_hint), style = MaterialTheme.typography.bodyMedium)
         if (!failed) Box(Modifier.align(Alignment.CenterHorizontally).size(176.dp), contentAlignment = Alignment.Center) {
             image?.let {
                 Image(it, contentDescription = "Home Assistant setup link",
                     modifier = Modifier.background(Color.White, RoundedCornerShape(12.dp)).padding(8.dp).size(160.dp),
                     filterQuality = FilterQuality.None)
-            } ?: Text("Preparing link…", style = MaterialTheme.typography.bodySmall)
+            } ?: Text(stringResource(R.string.ui_preparing_link), style = MaterialTheme.typography.bodySmall)
         }
         if (failed) Text(url, style = MaterialTheme.typography.bodySmall, color = FlickColors.Secondary)
         TvSettingRow("Done", onClick = onClose)

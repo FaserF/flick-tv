@@ -1,5 +1,7 @@
 package de.faserf.launcherux
 
+import de.faserf.launcherux.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -142,7 +144,7 @@ private fun OmniRouteUrlDialog(initialUrl: String, onDismiss: () -> Unit, onSave
                 .border(1.dp, Color(0x5538BDF8), RoundedCornerShape(16.dp)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("OmniRoute URL", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.ux_omniroute_url), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             BasicTextField(
                 value = draft,
                 onValueChange = { draft = it },
@@ -152,7 +154,7 @@ private fun OmniRouteUrlDialog(initialUrl: String, onDismiss: () -> Unit, onSave
                 modifier = Modifier.fillMaxWidth().background(Color(0xFF1E293B), RoundedCornerShape(10.dp)).padding(12.dp),
                 decorationBox = { inner ->
                     Box {
-                        if (draft.isEmpty()) Text("https://omniroute.example/v1", color = Color(0x8894A3B8), fontSize = 14.sp)
+                        if (draft.isEmpty()) Text(stringResource(R.string.ux_omniroute_hint), color = Color(0x8894A3B8), fontSize = 14.sp)
                         inner()
                     }
                 },

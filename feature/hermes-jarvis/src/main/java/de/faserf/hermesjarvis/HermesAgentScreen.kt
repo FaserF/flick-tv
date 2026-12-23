@@ -1,5 +1,7 @@
 package de.faserf.hermesjarvis
 
+import de.faserf.hermesjarvis.R
+import androidx.compose.ui.res.stringResource
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -285,10 +287,10 @@ fun HermesAgentScreen(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.size(9.dp).background(if (busy) Color(0xFF38BDF8) else Color(0xFF22C55E), CircleShape))
-                    Text("Hermes AI", style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
-                    if (busy) Text("updating…", color = Color(0xFF7DD3FC), fontSize = 11.sp)
+                    Text(stringResource(R.string.hermes_ai_title), style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
+                    if (busy) Text(stringResource(R.string.hermes_updating), color = Color(0xFF7DD3FC), fontSize = 11.sp)
                 }
-                Text("Live overview, Home Assistant context, movie picks & fleet health.", color = Color(0xCCCBD5E1), fontSize = 12.sp)
+                Text(stringResource(R.string.hermes_overview_sub), color = Color(0xCCCBD5E1), fontSize = 12.sp)
             }
             Surface(
                 onClick = onOpenSettings,
@@ -298,7 +300,7 @@ fun HermesAgentScreen(
             ) {
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Default.Settings, null, modifier = Modifier.size(16.dp))
-                    Text("Configure", fontSize = 12.5.sp)
+                    Text(stringResource(R.string.hermes_configure), fontSize = 12.5.sp)
                 }
             }
         }

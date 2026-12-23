@@ -1,0 +1,19 @@
+{
+  "required_languages": [
+    "en",
+    "de"
+  ],
+  "informal_de": "error",
+  "hardcoded_ui_scan": true,
+  "scan_paths": [
+    "app/src/main",
+    "feature/media-hub-ecosystem/src/main",
+    "feature/launcher-ux/src/main",
+    "feature/hermes-jarvis/src/main",
+    "feature/ha-mqtt-bridge/src/main"
+  ],
+  "ignore_paths": [],
+  "ignore_keys": [],
+  "informal_de_allowlist": [],
+  "allow_extra_locales_partial": true
+}

@@ -1,5 +1,7 @@
 package app.flick.tv.weather
 
+import app.flick.tv.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
@@ -21,9 +23,9 @@ internal fun WeatherLocationPanel(location: WeatherLocation?, places: List<Place
             onSearch(query)
         }, imeAction = ImeAction.Search)
         when {
-            query.length == 1 -> Text("Enter at least two characters.", style = MaterialTheme.typography.bodyMedium)
-            query.length >= 2 && searching -> Text("Searching…", style = MaterialTheme.typography.bodyMedium)
-            query.length >= 2 && places.isEmpty() -> Text("No places found. Try another city or town.",
+            query.length == 1 -> Text(stringResource(R.string.ui_min_two_chars), style = MaterialTheme.typography.bodyMedium)
+            query.length >= 2 && searching -> Text(stringResource(R.string.ui_searching), style = MaterialTheme.typography.bodyMedium)
+            query.length >= 2 && places.isEmpty() -> Text(stringResource(R.string.ui_no_places_found),
                 style = MaterialTheme.typography.bodyMedium)
         }
         if (query.length >= 2 && !searching) places.forEach { place ->

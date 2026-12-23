@@ -1,5 +1,7 @@
 package de.faserf.mediahub.phone
 
+import de.faserf.mediahub.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -65,7 +67,7 @@ private fun BottomGlassModal(title: String, onClose: () -> Unit, content: @Compo
 fun AudioLabSheet(controller: FaserfPlaybackController, onClose: () -> Unit) {
     val ui by controller.uiState.collectAsState()
     BottomGlassModal("Audio Lab • Dual-Deck DSP", onClose) {
-        Text("Transition Style (7 DJ + Cut)", color = Color(0xFF94A3B8), fontSize = 12.sp)
+        Text(stringResource(R.string.media_transition_style_full), color = Color(0xFF94A3B8), fontSize = 12.sp)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(TransitionStyle.entries) { style ->
                 val selected = ui.transitionStyle == style

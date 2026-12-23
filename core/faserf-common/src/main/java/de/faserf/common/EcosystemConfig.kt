@@ -61,6 +61,7 @@ data class FaserfRuntimeConfig(
     val launcherTileHidden: Boolean = false,
     val setupCompleted: Boolean = false,
     val formFactorOverride: String = "auto",
+    val appLanguage: String = FaserfLocaleManager.MODE_SYSTEM,
     val aiAssistantProvider: String = "hermes",
     val appsOnlyMode: Boolean = false,
     val omniRouteUrl: String = "",
@@ -112,9 +113,7 @@ data class FaserfRuntimeConfig(
 
     companion object {
         val VALID_VIDEO_PLAYER_MODES: List<String> = listOf("auto", "native_media3", "jellyfin_client")
-
-        fun normalizeVideoPlayerMode(raw: String): String =
-            VALID_VIDEO_PLAYER_MODES.firstOrNull { it.equals(raw.trim(), ignoreCase = true) } ?: "auto"
+        fun normalizeVideoPlayerMode(raw: String): String = VALID_VIDEO_PLAYER_MODES.firstOrNull { it.equals(raw.trim(), ignoreCase = true) } ?: "auto"
 
         fun applyJsonPatch(cur: FaserfRuntimeConfig, obj: JSONObject): FaserfRuntimeConfig = cur.copy(
             deviceId = obj.optString("device_id", cur.deviceId).ifBlank { cur.deviceId },
@@ -164,6 +163,7 @@ data class FaserfRuntimeConfig(
             launcherTileHidden = obj.optBoolean("launcher_tile_hidden", cur.launcherTileHidden),
             setupCompleted = obj.optBoolean("setup_completed", cur.setupCompleted),
             formFactorOverride = obj.optString("form_factor_override", cur.formFactorOverride).ifBlank { cur.formFactorOverride },
+            appLanguage = if (obj.has("app_language")) FaserfLocaleManager.normalizeMode(obj.optString("app_language", cur.appLanguage)) else cur.appLanguage,
             aiAssistantProvider = obj.optString("ai_assistant_provider", cur.aiAssistantProvider).ifBlank { cur.aiAssistantProvider },
             appsOnlyMode = obj.optBoolean("apps_only_mode", cur.appsOnlyMode),
             omniRouteUrl = obj.optString("omniroute_url", cur.omniRouteUrl),
@@ -222,24 +222,14 @@ class EcosystemConfigStore(context: Context) {
     val current: FaserfRuntimeConfig get() = _state.value
 
     private fun createEncryptedPrefs(ctx: Context): SharedPreferences = runCatching {
-        val masterKey = MasterKey.Builder(ctx)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build()
-        EncryptedSharedPreferences.create(
-            ctx,
-            "faserf_ecosystem_secure",
-            masterKey,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-        )
+        val masterKey = MasterKey.Builder(ctx).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+        EncryptedSharedPreferences.create(ctx, "faserf_ecosystem_secure", masterKey, EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV, EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
     }.getOrElse {
         ctx.getSharedPreferences("faserf_ecosystem_fallback", Context.MODE_PRIVATE)
     }
 
     private fun defaultDeviceId(): String {
-        val raw = runCatching {
-            Settings.Secure.getString(appContext.contentResolver, Settings.Secure.ANDROID_ID)
-        }.getOrNull().orEmpty()
+        val raw = runCatching { Settings.Secure.getString(appContext.contentResolver, Settings.Secure.ANDROID_ID) }.getOrNull().orEmpty()
         val safe = raw.replace(Regex("[^a-zA-Z0-9_-]"), "").take(16)
         return if (safe.isNotBlank()) "tv_$safe" else "tv_launcher"
     }
@@ -295,6 +285,7 @@ class EcosystemConfigStore(context: Context) {
         launcherTileHidden = prefs.getBoolean("launcher_tile_hidden", false),
         setupCompleted = prefs.getBoolean("setup_completed", false),
         formFactorOverride = prefs.getString("form_factor_override", "auto").orEmpty().ifBlank { "auto" },
+        appLanguage = FaserfLocaleManager.normalizeMode(prefs.getString("app_language", FaserfLocaleManager.MODE_SYSTEM)),
         aiAssistantProvider = prefs.getString("ai_assistant_provider", "hermes").orEmpty().ifBlank { "hermes" },
         appsOnlyMode = prefs.getBoolean("apps_only_mode", false),
         omniRouteUrl = prefs.getString("omniroute_url", "").orEmpty(),
@@ -393,6 +384,7 @@ class EcosystemConfigStore(context: Context) {
             .putBoolean("launcher_tile_hidden", next.launcherTileHidden)
             .putBoolean("setup_completed", next.setupCompleted)
             .putString("form_factor_override", next.formFactorOverride)
+            .putString("app_language", FaserfLocaleManager.normalizeMode(next.appLanguage))
             .putString("ai_assistant_provider", next.aiAssistantProvider)
             .putBoolean("apps_only_mode", next.appsOnlyMode)
             .putString("omniroute_url", next.omniRouteUrl.trimEnd('/'))
@@ -435,6 +427,7 @@ class EcosystemConfigStore(context: Context) {
             .putBoolean("update_show_all_ha_up_to_date", next.updateShowAllHaUpToDate)
             .putString("custom_update_sources_json", next.customUpdateSourcesJson)
             .apply()
+        FaserfLocaleManager.persistFastMode(appContext, next.appLanguage)
         _state.value = next
     }
 
