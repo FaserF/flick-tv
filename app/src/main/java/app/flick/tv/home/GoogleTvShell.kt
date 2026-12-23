@@ -1,6 +1,7 @@
 package app.flick.tv.home
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -65,7 +66,7 @@ import app.flick.tv.weather.WeatherReading
 
 enum class LauncherTab(val label: String, val icon: ImageVector) {
     ForYou("For you", Icons.Default.Home),
-    MoviesTv("Movies", Icons.Default.Movie),
+    MoviesTv("Media", Icons.Default.Movie),
     Music("Music", Icons.Default.LibraryMusic),
     HomeAssistant("Home", Icons.Default.Hub),
     Hermes("Hermes", Icons.Default.SmartToy),
@@ -75,6 +76,8 @@ enum class LauncherTab(val label: String, val icon: ImageVector) {
 internal const val SUB_TAB_SCRIM_ALPHA = 0.52f
 
 internal fun subTabScrimAlpha(isSubTab: Boolean): Float = if (isSubTab) SUB_TAB_SCRIM_ALPHA else 0f
+
+internal fun shouldCollapseActiveTab(isActive: Boolean): Boolean = isActive
 
 internal fun topBarGradientStops(isScrolled: Boolean): Array<Pair<Float, Color>> =
     if (isScrolled) {
@@ -169,37 +172,54 @@ fun GoogleTvTopTabs(
                 )
                 Surface(
                     onClick = { onSelect(tab) },
-                    modifier = Modifier.focusRequester(tabRequesters.getValue(tab)),
-                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
+                    modifier = Modifier
+                        .focusRequester(tabRequesters.getValue(tab))
+                        .animateContentSize(animationSpec = tween(180)),
+                    shape = ClickableSurfaceDefaults.shape(if (isActive) CircleShape else RoundedCornerShape(8.dp)),
                     colors = ClickableSurfaceDefaults.colors(
-                        containerColor = Color.Transparent,
+                        containerColor = if (isActive) Color(0x2EFFFFFF) else Color.Transparent,
                         contentColor = labelColor,
-                        focusedContainerColor = Color(0x28FFFFFF),
+                        focusedContainerColor = Color(0x3DFFFFFF),
                         focusedContentColor = Color.White,
                     ),
                     border = ClickableSurfaceDefaults.border(
-                        focusedBorder = Border(BorderStroke(1.dp, Color(0x4DFFFFFF)), shape = RoundedCornerShape(8.dp)),
+                        border = if (isActive) Border(BorderStroke(0.8.dp, Color(0x40FFFFFF)), shape = CircleShape) else Border.None,
+                        focusedBorder = Border(BorderStroke(1.2.dp, Color(0x99FFFFFF)), shape = if (isActive) CircleShape else RoundedCornerShape(8.dp)),
                     ),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        Text(
-                            tab.label,
-                            fontSize = if (isActive) 14.5.sp else 13.5.sp,
-                            fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
-                            maxLines = 1,
-                        )
+                    if (shouldCollapseActiveTab(isActive)) {
                         Box(
-                            Modifier
-                                .width(20.dp)
-                                .height(2.dp)
-                                .clip(CircleShape)
-                                .background(if (isActive) Color.White else Color.Transparent),
-                        )
+                            modifier = Modifier.size(36.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = tab.label,
+                                tint = Color.White,
+                                modifier = Modifier.size(19.dp),
+                            )
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(
+                                tab.label,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                            )
+                            Box(
+                                Modifier
+                                    .width(18.dp)
+                                    .height(2.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.Transparent),
+                            )
+                        }
                     }
                 }
             }

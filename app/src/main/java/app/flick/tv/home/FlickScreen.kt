@@ -121,6 +121,8 @@ fun FlickScreen(
     onHeroMetaVisible: (Boolean) -> Unit = {},
     jellyfinRecs: List<de.faserf.common.JellyfinRecItem> = emptyList(),
     onJellyfinRecClick: (de.faserf.common.JellyfinRecItem) -> Unit = {},
+    seerrTrending: List<de.faserf.mediahub.SeerrDiscoverItem> = emptyList(),
+    onSeerrItemClick: (de.faserf.mediahub.SeerrDiscoverItem) -> Unit = {},
     onOpenUnifiedSettings: (() -> Unit)? = null,
 ) {
     if (state.recoveryRequired) {
@@ -153,6 +155,7 @@ fun FlickScreen(
     val appsScroll = rememberLazyListState()
     val continueScroll = rememberLazyListState()
     val jellyfinRecsScroll = rememberLazyListState()
+    val seerrHomeScroll = rememberLazyListState()
     val channelScroll = rememberLazyListState()
     val homeListState = rememberLazyListState()
     val shortcutScope = rememberCoroutineScope()
@@ -163,7 +166,7 @@ fun FlickScreen(
     var homePlaced by remember { mutableStateOf(false) }
     var activeRowKey by remember { mutableStateOf("your_apps") }
     LaunchedEffect(activeRowKey) {
-        if (activeRowKey != "continue_watching" && activeRowKey != "jellyfin_recs") onContinueFocus(null)
+        if (activeRowKey != "continue_watching" && activeRowKey != "jellyfin_recs" && activeRowKey != "seerr_trending") onContinueFocus(null)
     }
     LaunchedEffect(homeListState.firstVisibleItemIndex, homeListState.firstVisibleItemScrollOffset) {
         onHeroMetaVisible(homeListState.firstVisibleItemIndex == 0 && homeListState.firstVisibleItemScrollOffset < 40)
@@ -712,6 +715,50 @@ fun FlickScreen(
                                     onFocused = { backdrop -> onContinueFocus(backdrop) },
                                     onClick = onJellyfinRecClick,
                                 )
+                            }
+                        }
+                        if (seerrTrending.isNotEmpty()) {
+                            item(key = "seerr-trending") {
+                                val seerrActive = activeRowKey == "seerr_trending"
+                                val seerrStyle = resolveRowVisualStyle(
+                                    isActive = seerrActive,
+                                    isIdle = isIdle,
+                                    compactTiles = state.settings.compactTiles,
+                                )
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier
+                                        .graphicsLayer { alpha = seerrStyle.alpha }
+                                        .padding(vertical = seerrStyle.verticalPaddingDp.dp)
+                                        .onFocusChanged { if (it.hasFocus) activeRowKey = "seerr_trending" },
+                                ) {
+                                    Text(
+                                        "Trending · Seerr",
+                                        fontSize = seerrStyle.headerSizeSp.sp,
+                                        fontWeight = if (seerrActive) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = Color.White.copy(alpha = seerrStyle.headerAlpha),
+                                        modifier = Modifier.padding(horizontal = rowStartPad),
+                                    )
+                                    SeerrHomeRow(
+                                        items = seerrTrending,
+                                        scrollState = seerrHomeScroll,
+                                        startPad = rowStartPad,
+                                        enabled = backgroundEnabled,
+                                        cardWidth = seerrStyle.mediaCardWidthDp.dp,
+                                        focusedScale = seerrStyle.cardFocusedScale,
+                                        itemModifier = { index, s ->
+                                            homeFocus(
+                                                "seerr:${s.mediaType}:${s.id}",
+                                                startBoundary = index == 0,
+                                                endBoundary = index == seerrTrending.lastIndex,
+                                                rowKey = "seerr_trending",
+                                                itemIndex = index,
+                                            )
+                                        },
+                                        onFocused = { backdrop -> onContinueFocus(backdrop) },
+                                        onClick = onSeerrItemClick,
+                                    )
+                                }
                             }
                         }
                     }

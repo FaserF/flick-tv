@@ -1,0 +1,160 @@
+package de.faserf.mediahub
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import coil.compose.AsyncImage
+
+@Composable
+internal fun MediaRowHeader(title: String, meta: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
+        Text(meta, color = Color(0xFF94A3B8), fontSize = 11.sp)
+    }
+}
+
+@Composable
+internal fun CinemaWideCard(
+    title: String,
+    subtitle: String,
+    imageUrl: String,
+    progress: Float,
+    badge: String,
+    meta: String = "",
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF0F172A)),
+        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color(0xFF38BDF8)), shape = RoundedCornerShape(16.dp))),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+        modifier = modifier.width(228.dp).aspectRatio(16f / 9f),
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            if (imageUrl.isNotBlank()) AsyncImage(model = imageUrl, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.62f).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE020617)))))
+            Text(badge, fontSize = 8.5.sp, color = Color(0xFF020617), fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopStart).padding(7.dp).background(Color(0xFF38BDF8), RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+            if (meta.isNotBlank()) {
+                Text(meta, fontSize = 8.5.sp, color = Color(0xFFFDE047), fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopEnd).padding(7.dp).background(Color(0xCC020617), RoundedCornerShape(5.dp)).padding(horizontal = 5.dp, vertical = 2.dp))
+            }
+            Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
+                Text(title, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
+                if (subtitle.isNotBlank()) Text(subtitle, color = Color(0xFFCBD5E1), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (progress > 0.01f && progress < 1f) {
+                    Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.25f), CircleShape)) {
+                        Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(Color(0xFF38BDF8), CircleShape))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SeerrPosterTile(item: SeerrDiscoverItem, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF0F172A)),
+        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color(0xFFFBBF24)), shape = RoundedCornerShape(14.dp))),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+        modifier = modifier.width(136.dp).aspectRatio(2f / 3f),
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            if (item.posterUrl.isNotBlank()) AsyncImage(model = item.posterUrl, contentDescription = item.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.55f).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE020617)))))
+            val chipLabel = seerrStatusLabel(item.status)
+            val chipColor = when (item.status) { 5 -> Color(0xFF22C55E); 2, 3 -> Color(0xFFF59E0B); else -> Color(0xFF38BDF8) }
+            Text(chipLabel, fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFF020617), modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(chipColor, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp))
+            if (item.rating.isNotBlank()) {
+                Text("★ ${item.rating}", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFDE047), modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(Color(0xCC020617), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 2.dp))
+            }
+            Text(item.title, color = Color.White, fontSize = 11.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
+        }
+    }
+}
+
+@Composable
+internal fun LiveChannelTile(ch: IptvChannelItem, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.width(216.dp).height(76.dp),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x660F172A), focusedContainerColor = Color(0xAA1E293B)),
+        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color(0xFF2DD4BF)), shape = RoundedCornerShape(14.dp))),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+    ) {
+        Row(Modifier.fillMaxSize().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (ch.logoUrl.isNotBlank()) AsyncImage(model = ch.logoUrl, contentDescription = ch.name, modifier = Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Fit)
+            Column(Modifier.weight(1f)) {
+                Text("${ch.number} ${ch.name}".trim(), color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
+                Text(ch.currentProgram.ifBlank { "Live TV" }, color = Color(0xFF94A3B8), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PlayerTile(title: String, subtitle: String, icon: ImageVector, accent: Color, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x660F172A), focusedContainerColor = Color(0xAA1E293B)),
+        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, accent), shape = RoundedCornerShape(14.dp))),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        modifier = Modifier.width(178.dp).height(70.dp),
+    ) {
+        Row(Modifier.fillMaxSize().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(36.dp).background(accent.copy(alpha = 0.22f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = accent, modifier = Modifier.size(20.dp))
+            }
+            Column {
+                Text(title, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                Text(subtitle, color = Color(0xFF94A3B8), fontSize = 10.sp, maxLines = 1)
+            }
+        }
+    }
+}
+
+internal fun launchTvApp(context: Context, pkg: String) {
+    val intent = context.packageManager.getLeanbackLaunchIntentForPackage(pkg)
+        ?: context.packageManager.getLaunchIntentForPackage(pkg)
+        ?: return
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }
+}

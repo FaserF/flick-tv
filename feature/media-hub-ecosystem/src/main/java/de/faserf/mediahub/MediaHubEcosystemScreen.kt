@@ -1,4 +1,4 @@
-package de.faserf.mediahub
+﻿package de.faserf.mediahub
 
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
@@ -24,12 +24,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,10 +58,16 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import de.faserf.common.EcosystemConfigStore
+import de.faserf.common.JellyfinRecItem
+import de.faserf.common.JellyfinRecommendationEngine
 import de.faserf.mediahub.controller.FaserfPlaybackController
+import de.faserf.mediahub.tv.DEFAULT_JELLYFIN_TV_PKG
+import de.faserf.mediahub.tv.MediaPlaybackTarget
 import de.faserf.mediahub.tv.TvVideoPlayerOverlay
-import de.faserf.mediahub.tv.VideoRouteTarget
-import de.faserf.mediahub.tv.resolveVideoRoute
+import de.faserf.mediahub.tv.isAppInstalled
+import de.faserf.mediahub.tv.launchMediaTarget
+import de.faserf.mediahub.tv.resolvePlezyPackage
+import de.faserf.mediahub.tv.resolvePreferredMediaTarget
 import kotlinx.coroutines.launch
 
 private data class ActiveVideoPlayback(val title: String, val url: String, val subtitle: String, val isLive: Boolean)
@@ -73,18 +76,19 @@ private data class HeroSpotlight(
     val badge: String,
     val title: String,
     val subtitle: String,
+    val meta: String = "",
     val imageUrl: String = "",
     val accent: Color = Color(0xFF38BDF8),
 )
 
 /**
- * Cinema Hero Spotlight + single-scroll Google TV Leanback carousels (no nested sub-tab bar):
- * 1. Dynamic Hero Spotlight updated on focus
- * 2. Jellyfin Continue Watching (Media Hub + direct Jellyfin fallback)
- * 3. Seerr Trending & 1-click Requests (Media Hub + direct Seerr fallback)
- * 4. Live TV / IPTV Channels
- * 5. Inline Audio & DJ Mix controls + Music Players
- * 6. Native TV Media Apps
+ * Google TV-grade Media tab:
+ * - Dynamic Hero Spotlight with provider & rating metadata
+ * - Filter pills: All / Movies / Series / Live TV
+ * - Jellyfin Continue Watching & Personalized For You (Movies & Series)
+ * - Seerr Trending Movies & Series with 1-click requests
+ * - Live TV / IPTV + Native TV Players (Plezy, Jellyfin, SmartTube, Emby)
+ * - Full-screen MediaDetailOverlay on click (Plezy-first playback priority)
  */
 @Composable
 fun MediaHubEcosystemScreen(
@@ -103,57 +107,100 @@ fun MediaHubEcosystemScreen(
     val scope = rememberCoroutineScope()
     val client = remember { MediaHubEcosystemClient(configStore) }
     val entryFocus = remember { FocusRequester() }
+
+    var activeFilter by remember { mutableStateOf(MediaFilter.ALL) }
     var jfItems by remember { mutableStateOf<List<EcosystemMediaItem>>(emptyList()) }
+    var jfRecs by remember { mutableStateOf<List<JellyfinRecItem>>(emptyList()) }
     var iptv by remember { mutableStateOf<List<IptvChannelItem>>(emptyList()) }
-    var seerr by remember { mutableStateOf<List<SeerrDiscoverItem>>(emptyList()) }
+    var seerrMovies by remember { mutableStateOf<List<SeerrDiscoverItem>>(emptyList()) }
+    var seerrSeries by remember { mutableStateOf<List<SeerrDiscoverItem>>(emptyList()) }
     var statusMsg by remember { mutableStateOf("") }
+    var requestStatus by remember { mutableStateOf("") }
+    var selectedDetail by remember { mutableStateOf<MediaDetailItem?>(null) }
     var activeVideo by remember { mutableStateOf<ActiveVideoPlayback?>(null) }
 
-    fun routeStream(title: String, url: String, subtitle: String, source: String, isLive: Boolean) {
-        val jfInstalled = context.packageManager.getLeanbackLaunchIntentForPackage("org.jellyfin.androidtv") != null ||
-            context.packageManager.getLaunchIntentForPackage("org.jellyfin.androidtv") != null
-        when (resolveVideoRoute(source, url, videoPlayerMode, controller != null, jfInstalled)) {
-            VideoRouteTarget.NATIVE_MEDIA3 -> {
-                if (controller?.uiState?.value?.isPlaying == true) controller.togglePlayPause()
-                activeVideo = ActiveVideoPlayback(title, url, subtitle, isLive)
-            }
-            VideoRouteTarget.JELLYFIN_CLIENT -> launchTvApp(context, "org.jellyfin.androidtv")
-            VideoRouteTarget.EXTERNAL_FALLBACK -> (onOpenExternalVideo ?: onPlayStream).invoke(title, url)
-        }
-    }
     var hero by remember {
         mutableStateOf(
             HeroSpotlight(
-                badge = "CINEMA & AUDIO",
-                title = "Movies, Live TV & DJ Mix",
-                subtitle = "Focus any movie, show or channel below to preview details, play, or request.",
-            ),
-        )
-    }
-    var audioPrefs by remember {
-        mutableStateOf(
-            MediaHubAudioPrefs(
-                crossfadeSeconds = configStore.current.crossfadeSeconds,
-                djMixEnabled = configStore.current.djMixEnabled,
-                gaplessPreload = configStore.current.gaplessPreload,
-                normalizeVolume = configStore.current.normalizeVolume,
+                badge = "MEDIA",
+                title = "Movies, Series & Live TV",
+                subtitle = "Focus any title to preview details, play in Plezy / Jellyfin, or request on Seerr.",
             ),
         )
     }
 
-    LaunchedEffect(configStore.current.mediaHubUrl, configStore.current.jellyfinUrl, configStore.current.seerrUrl) {
-        jfItems = client.fetchJellyfinContinueWatching()
-        iptv = client.fetchIptvChannels()
-        seerr = client.fetchSeerrDiscover()
-        client.fetchAudioPrefs()?.let { audioPrefs = it }
-        jfItems.firstOrNull()?.let { first ->
-            hero = HeroSpotlight("JELLYFIN", first.title, first.subtitle.ifBlank { "Continue watching" }, first.imageUrl, Color(0xFF38BDF8))
-        } ?: seerr.firstOrNull()?.let { first ->
-            hero = HeroSpotlight("SEERR TRENDING", first.title, first.overview.take(120), first.posterUrl, Color(0xFFFBBF24))
+    fun startNativePlayback(detail: MediaDetailItem) {
+        if (controller?.uiState?.value?.isPlaying == true) controller.togglePlayPause()
+        selectedDetail = null
+        activeVideo = ActiveVideoPlayback(detail.title, detail.streamUrl, detail.overview.take(120), detail.isLive)
+    }
+
+    fun launchWithTarget(detail: MediaDetailItem, target: MediaPlaybackTarget) {
+        launchMediaTarget(
+            context = context,
+            target = target,
+            configStore = configStore,
+            streamUrl = detail.streamUrl,
+            title = detail.title,
+            onNativePlay = { startNativePlayback(detail) },
+            onExternalPlay = { t, u -> (onOpenExternalVideo ?: onPlayStream).invoke(t, u) },
+        )
+    }
+
+    fun handleSeerrRequest(detail: MediaDetailItem) {
+        val seerrId = detail.seerrId ?: return
+        val reqItem = SeerrDiscoverItem(
+            id = seerrId,
+            mediaType = detail.mediaType,
+            title = detail.title,
+            overview = detail.overview,
+            posterUrl = detail.posterUrl,
+            status = detail.seerrStatus,
+            backdropUrl = detail.backdropUrl,
+            year = detail.year,
+            rating = detail.tmdb,
+        )
+        scope.launch {
+            val ok = client.submitSeerrRequest(reqItem)
+            requestStatus = if (ok) "Requested on Seerr: ${detail.title}" else "Request failed: ${detail.title}"
+            statusMsg = requestStatus
+            if (ok) {
+                selectedDetail = detail.copy(seerrStatus = 2)
+                seerrMovies = seerrMovies.map { if (it.id == seerrId) it.copy(status = 2) else it }
+                seerrSeries = seerrSeries.map { if (it.id == seerrId) it.copy(status = 2) else it }
+            }
         }
     }
-    LaunchedEffect(onBindFocusAction, activeVideo) {
-        if (activeVideo == null) onBindFocusAction?.invoke { runCatching { entryFocus.requestFocus() } }
+
+    LaunchedEffect(configStore.current.mediaHubUrl, configStore.current.jellyfinUrl, configStore.current.seerrUrl) {
+        launch { jfItems = client.fetchJellyfinContinueWatching() }
+        launch { jfRecs = JellyfinRecommendationEngine.fetchRecommendations(configStore.current) }
+        launch { iptv = client.fetchIptvChannels() }
+        launch {
+            val movies = client.fetchSeerrDiscover("movies")
+            val trending = if (movies.isEmpty()) client.fetchSeerrDiscover("trending") else emptyList()
+            seerrMovies = movies.ifEmpty { trending.filter { it.mediaType.equals("movie", true) } }
+        }
+        launch {
+            val tv = client.fetchSeerrDiscover("tv")
+            seerrSeries = tv
+        }
+    }
+
+    LaunchedEffect(jfItems, seerrMovies, seerrSeries) {
+        if (hero.imageUrl.isBlank()) {
+            jfItems.firstOrNull()?.let { first ->
+                hero = HeroSpotlight("JELLYFIN", first.title, first.overview.ifBlank { first.subtitle }, listOfNotNull(first.year.ifBlank { null }, first.rating.takeIf { it.isNotBlank() }?.let { "â˜… $it" }).joinToString(" Â· "), first.backdropUrl.ifBlank { first.imageUrl }, Color(0xFF38BDF8))
+            } ?: seerrMovies.firstOrNull()?.let { first ->
+                hero = HeroSpotlight("SEERR Â· MOVIE", first.title, first.overview.take(140), listOfNotNull(first.year.ifBlank { null }, first.rating.takeIf { it.isNotBlank() }?.let { "TMDb $it" }).joinToString(" Â· "), first.backdropUrl.ifBlank { first.posterUrl }, Color(0xFFFBBF24))
+            }
+        }
+    }
+
+    LaunchedEffect(onBindFocusAction, activeVideo, selectedDetail) {
+        if (activeVideo == null && selectedDetail == null) {
+            onBindFocusAction?.invoke { runCatching { entryFocus.requestFocus() } }
+        }
     }
 
     activeVideo?.let { vid ->
@@ -166,53 +213,66 @@ fun MediaHubEcosystemScreen(
         return
     }
 
+    selectedDetail?.let { detail ->
+        MediaDetailOverlay(
+            item = detail,
+            configStore = configStore,
+            onDismiss = {
+                selectedDetail = null
+                requestStatus = ""
+            },
+            onPlayPlezy = {
+                val plezyPkg = resolvePlezyPackage(configStore)
+                val target = resolvePreferredMediaTarget(
+                    isLive = detail.isLive,
+                    plezyInstalled = isAppInstalled(context, plezyPkg),
+                    jellyfinInstalled = isAppInstalled(context, DEFAULT_JELLYFIN_TV_PKG),
+                    hasStreamUrl = detail.streamUrl.isNotBlank(),
+                    hasNativeController = controller != null,
+                    videoPlayerMode = videoPlayerMode,
+                )
+                launchWithTarget(detail, target)
+            },
+            onPlayJellyfin = { launchWithTarget(detail, MediaPlaybackTarget.JELLYFIN_APP) },
+            onPlayNative = { startNativePlayback(detail) },
+            onRequestSeerr = { handleSeerrRequest(detail) },
+            requestStatusText = requestStatus,
+        )
+        return
+    }
+
+    val filteredCw = remember(jfItems, activeFilter) {
+        jfItems.filter { matchesMediaFilter(activeFilter, it.mediaType, isLive = false) }
+    }
+    val filteredRecs = remember(jfRecs, activeFilter) {
+        jfRecs.filter { matchesMediaFilter(activeFilter, it.mediaType, isLive = false) }
+    }
+    val showSeerrMovies = activeFilter == MediaFilter.ALL || activeFilter == MediaFilter.MOVIES
+    val showSeerrSeries = activeFilter == MediaFilter.ALL || activeFilter == MediaFilter.SERIES
+    val showLive = activeFilter == MediaFilter.ALL || activeFilter == MediaFilter.LIVE_TV
+
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 44.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 44.dp),
         contentPadding = PaddingValues(top = 12.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (nowPlaying != null) {
-            item(key = "now_playing_studio") {
-                NowPlayingStudioCard(
-                    state = nowPlaying,
-                    onTransport = onMediaTransport,
-                    onOpenApp = onOpenPlayingApp,
-                )
-            }
-        }
         // 1. Dynamic Cinema Hero Spotlight
         item(key = "hero") {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(136.dp)
+                    .height(142.dp)
                     .clip(RoundedCornerShape(22.dp))
                     .background(Brush.linearGradient(listOf(Color(0xCC0F172A), Color(0xAA1E1B4B))))
                     .border(1.dp, Color(0x30FFFFFF), RoundedCornerShape(22.dp)),
             ) {
                 if (hero.imageUrl.isNotBlank()) {
-                    AsyncImage(
-                        model = hero.imageUrl,
-                        contentDescription = hero.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    AsyncImage(model = hero.imageUrl, contentDescription = hero.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
-                Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.horizontalGradient(
-                            listOf(Color(0xF2020617), Color(0xBA020617), Color(0x28020617)),
-                        ),
-                    ),
-                )
+                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xF5020617), Color(0xBC020617), Color(0x28020617)))))
                 Column(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .fillMaxWidth(0.68f)
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.align(Alignment.CenterStart).fillMaxWidth(0.70f).padding(horizontal = 22.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
@@ -222,66 +282,40 @@ fun MediaHubEcosystemScreen(
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.background(hero.accent, RoundedCornerShape(999.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
                         )
-                        if (statusMsg.isNotBlank()) {
-                            Text(statusMsg, color = Color(0xFF7DD3FC), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+                        if (hero.meta.isNotBlank()) Text(hero.meta, color = Color(0xFFFDE68A), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        if (statusMsg.isNotBlank()) Text(statusMsg, color = Color(0xFF7DD3FC), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Text(hero.title, style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(hero.subtitle, color = Color(0xFFE2E8F0), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(hero.subtitle, color = Color(0xFFE2E8F0), fontSize = 12.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
 
-        // 2. Continue Watching (Jellyfin)
-        if (jfItems.isNotEmpty()) {
+        // 2. Google TV-style Filter Pills (All Â· Movies Â· Series Â· Live TV)
+        item(key = "filter_bar") {
+            MediaFilterBar(selected = activeFilter, onSelect = { activeFilter = it }, firstItemFocus = entryFocus)
+        }
+
+        // 3. Continue Watching (Jellyfin)
+        if (filteredCw.isNotEmpty()) {
             item(key = "jf_cw") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RowHeader("Continue Watching", "Jellyfin · ${jfItems.size}")
+                    MediaRowHeader("Continue Watching", "Jellyfin Â· Plezy Â· ${filteredCw.size}")
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
-                        itemsIndexed(jfItems, key = { _, itm -> itm.id }) { idx, itm ->
+                        itemsIndexed(filteredCw, key = { _, itm -> itm.id }) { _, itm ->
                             CinemaWideCard(
                                 title = itm.title,
                                 subtitle = itm.subtitle,
-                                imageUrl = itm.imageUrl,
+                                imageUrl = itm.backdropUrl.ifBlank { itm.imageUrl },
                                 progress = itm.progress,
                                 badge = "JELLYFIN",
-                                modifier = (if (idx == 0) Modifier.focusRequester(entryFocus) else Modifier)
-                                    .onFocusChanged {
-                                        if (it.isFocused) {
-                                            hero = HeroSpotlight("JELLYFIN", itm.title, itm.subtitle.ifBlank { "Press OK to resume" }, itm.imageUrl, Color(0xFF38BDF8))
-                                        }
-                                    },
-                                onClick = { routeStream(itm.title, itm.streamUrl, itm.subtitle, itm.source, isLive = false) },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // 3. Seerr Trending & Requests
-        if (seerr.isNotEmpty()) {
-            item(key = "seerr") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RowHeader("Seerr Trending & Requests", "${seerr.size} titles")
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
-                        itemsIndexed(seerr, key = { _, s -> s.id }) { idx, s ->
-                            val bindFocus = jfItems.isEmpty() && idx == 0
-                            SeerrPosterTile(
-                                item = s,
-                                modifier = (if (bindFocus) Modifier.focusRequester(entryFocus) else Modifier)
-                                    .onFocusChanged {
-                                        if (it.isFocused) {
-                                            val st = when (s.status) { 5 -> "AVAILABLE"; 2, 3 -> "REQUESTED"; else -> "PRESS OK TO REQUEST" }
-                                            hero = HeroSpotlight("SEERR · $st", s.title, s.overview.ifBlank { "Trending title" }, s.posterUrl, Color(0xFFFBBF24))
-                                        }
-                                    },
-                                onClick = {
-                                    scope.launch {
-                                        val ok = client.submitSeerrRequest(s)
-                                        statusMsg = if (ok) "Requested: ${s.title}" else "Request failed: ${s.title}"
+                                meta = itm.rating.takeIf { it.isNotBlank() }?.let { "â˜… $it" }.orEmpty(),
+                                modifier = Modifier.onFocusChanged {
+                                    if (it.isFocused) {
+                                        hero = HeroSpotlight("JELLYFIN", itm.title, itm.overview.ifBlank { itm.subtitle }, listOfNotNull(itm.year.ifBlank { null }, itm.rating.takeIf { r -> r.isNotBlank() }?.let { r -> "â˜… $r" }).joinToString(" Â· "), itm.backdropUrl.ifBlank { itm.imageUrl }, Color(0xFF38BDF8))
                                     }
                                 },
+                                onClick = { selectedDetail = fromEcosystemItem(itm) },
                             )
                         }
                     }
@@ -289,21 +323,92 @@ fun MediaHubEcosystemScreen(
             }
         }
 
-        // 4. Live TV / IPTV
-        if (iptv.isNotEmpty()) {
+        // 4. Jellyfin For You (Movies & Series)
+        if (filteredRecs.isNotEmpty()) {
+            item(key = "jf_recs") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MediaRowHeader("For You Â· Jellyfin", "Plezy Ready Â· ${filteredRecs.size}")
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
+                        items(filteredRecs, key = { "rec_${it.id}" }) { rec ->
+                            CinemaWideCard(
+                                title = rec.title,
+                                subtitle = rec.genres.take(2).joinToString(" Â· ").ifBlank { rec.mediaType },
+                                imageUrl = rec.backdropUrl,
+                                progress = 0f,
+                                badge = rec.reasonTag.ifBlank { "JELLYFIN" },
+                                meta = listOfNotNull(rec.imdb.takeIf { it.isNotBlank() }?.let { "â˜… $it" }, rec.qualityTag.ifBlank { null }).joinToString(" "),
+                                modifier = Modifier.onFocusChanged {
+                                    if (it.isFocused) {
+                                        hero = HeroSpotlight("JELLYFIN Â· PLEZY", rec.title, rec.subtitle, listOfNotNull(rec.year.ifBlank { null }, rec.imdb.takeIf { r -> r.isNotBlank() }?.let { r -> "â˜… $r" }, rec.qualityTag.ifBlank { null }).joinToString(" Â· "), rec.backdropUrl, Color(0xFF818CF8))
+                                    }
+                                },
+                                onClick = { selectedDetail = fromJellyfinRec(rec) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. Seerr Trending Movies
+        if (showSeerrMovies && seerrMovies.isNotEmpty()) {
+            item(key = "seerr_movies") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MediaRowHeader("Trending Movies Â· Seerr", "${seerrMovies.size} titles")
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
+                        items(seerrMovies, key = { "sm_${it.id}" }) { s ->
+                            SeerrPosterTile(
+                                item = s,
+                                modifier = Modifier.onFocusChanged {
+                                    if (it.isFocused) {
+                                        hero = HeroSpotlight("SEERR Â· ${seerrStatusLabel(s.status)}", s.title, s.overview.ifBlank { "Trending movie" }, listOfNotNull(s.year.ifBlank { null }, s.rating.takeIf { r -> r.isNotBlank() }?.let { r -> "TMDb $r" }).joinToString(" Â· "), s.backdropUrl.ifBlank { s.posterUrl }, Color(0xFFFBBF24))
+                                    }
+                                },
+                                onClick = { selectedDetail = fromSeerrItem(s) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 6. Seerr Trending Series
+        if (showSeerrSeries && seerrSeries.isNotEmpty()) {
+            item(key = "seerr_series") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MediaRowHeader("Trending Series Â· Seerr", "${seerrSeries.size} shows")
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
+                        items(seerrSeries, key = { "ss_${it.id}" }) { s ->
+                            SeerrPosterTile(
+                                item = s,
+                                modifier = Modifier.onFocusChanged {
+                                    if (it.isFocused) {
+                                        hero = HeroSpotlight("SEERR Â· ${seerrStatusLabel(s.status)}", s.title, s.overview.ifBlank { "Trending series" }, listOfNotNull(s.year.ifBlank { null }, s.rating.takeIf { r -> r.isNotBlank() }?.let { r -> "TMDb $r" }).joinToString(" Â· "), s.backdropUrl.ifBlank { s.posterUrl }, Color(0xFFF59E0B))
+                                    }
+                                },
+                                onClick = { selectedDetail = fromSeerrItem(s) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 7. Live TV / IPTV
+        if (showLive && iptv.isNotEmpty()) {
             item(key = "iptv") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RowHeader("Live TV & IPTV", "${iptv.size} channels")
+                    MediaRowHeader("Live TV & IPTV", "${iptv.size} channels")
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
                         items(iptv, key = { it.id }) { ch ->
                             LiveChannelTile(
                                 ch = ch,
                                 modifier = Modifier.onFocusChanged {
                                     if (it.isFocused) {
-                                        hero = HeroSpotlight("LIVE TV · CH ${ch.number}", ch.name, ch.currentProgram.ifBlank { "Press OK to watch live" }, ch.logoUrl, Color(0xFF2DD4BF))
+                                        hero = HeroSpotlight("LIVE TV Â· CH ${ch.number}", ch.name, ch.currentProgram.ifBlank { "Press OK to watch live" }, "", ch.logoUrl, Color(0xFF2DD4BF))
                                     }
                                 },
-                                onClick = { routeStream(ch.name, ch.streamUrl, ch.currentProgram, "iptv", isLive = true) },
+                                onClick = { selectedDetail = fromIptvChannel(ch) },
                             )
                         }
                     }
@@ -311,53 +416,14 @@ fun MediaHubEcosystemScreen(
             }
         }
 
-        // 5. Audio & DJ Mix + TV Media Apps
-        item(key = "audio_apps") {
-            val needEntry = jfItems.isEmpty() && seerr.isEmpty()
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                RowHeader("Audio & DJ Mix", "Crossfade ${audioPrefs.crossfadeSeconds}s")
+        // 8. Native Video Players (Audio/DJ Mix moved natively into the Music tab)
+        item(key = "players") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                MediaRowHeader("Media Players", "Direct launch")
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
-                    item {
-                        AudioToggleChip(
-                            label = "Crossfade ${audioPrefs.crossfadeSeconds}s",
-                            active = audioPrefs.crossfadeSeconds > 0,
-                            icon = Icons.Default.GraphicEq,
-                            modifier = if (needEntry) Modifier.focusRequester(entryFocus) else Modifier,
-                        ) {
-                            val steps = listOf(0, 2, 4, 6, 8, 12)
-                            val next = audioPrefs.copy(crossfadeSeconds = steps[(steps.indexOf(audioPrefs.crossfadeSeconds) + 1) % steps.size])
-                            audioPrefs = next
-                            scope.launch { statusMsg = if (client.pushAudioPrefs(next)) "Synced to Media Hub" else "Saved locally" }
-                        }
-                    }
-                    item {
-                        AudioToggleChip("DJ AutoMix", audioPrefs.djMixEnabled, Icons.Default.QueueMusic) {
-                            val next = audioPrefs.copy(djMixEnabled = !audioPrefs.djMixEnabled)
-                            audioPrefs = next
-                            scope.launch { statusMsg = if (client.pushAudioPrefs(next)) "DJ AutoMix updated" else "Saved locally" }
-                        }
-                    }
-                    item {
-                        AudioToggleChip("Gapless", audioPrefs.gaplessPreload, Icons.Default.MusicNote) {
-                            val next = audioPrefs.copy(gaplessPreload = !audioPrefs.gaplessPreload)
-                            audioPrefs = next
-                            scope.launch { client.pushAudioPrefs(next) }
-                        }
-                    }
-                    item {
-                        AudioToggleChip("Normalize", audioPrefs.normalizeVolume, Icons.Default.GraphicEq) {
-                            val next = audioPrefs.copy(normalizeVolume = !audioPrefs.normalizeVolume)
-                            audioPrefs = next
-                            scope.launch { client.pushAudioPrefs(next) }
-                        }
-                    }
-                }
-                RowHeader("Native TV Players", "Instant launch")
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
-                    item { PlayerTile("Plezy", "Direct Play", Icons.Default.Tv, Color(0xFFF59E0B)) { launchTvApp(context, configStore.current.plezyPackage) } }
+                    item { PlayerTile("Plezy", "Primary Player", Icons.Default.Tv, Color(0xFFF59E0B)) { launchTvApp(context, configStore.current.plezyPackage) } }
+                    item { PlayerTile("Jellyfin", "Movies & Series", Icons.Default.Movie, Color(0xFF818CF8)) { launchTvApp(context, DEFAULT_JELLYFIN_TV_PKG) } }
                     item { PlayerTile("SmartTube", "Ad-free YouTube", Icons.Default.PlayArrow, Color(0xFFEF4444)) { launchTvApp(context, configStore.current.smartTubePackage) } }
-                    item { PlayerTile("Jellyfin", "Movies & Series", Icons.Default.Movie, Color(0xFF818CF8)) { launchTvApp(context, "org.jellyfin.androidtv") } }
-                    item { PlayerTile("Spotify", "Music & Mixes", Icons.Default.MusicNote, Color(0xFF22C55E)) { launchTvApp(context, "com.spotify.tv.android") } }
                     item { PlayerTile("Emby", "Live TV & Media", Icons.Default.LiveTv, Color(0xFF38BDF8)) { launchTvApp(context, "tv.emby.embyatv") } }
                 }
             }
@@ -365,130 +431,3 @@ fun MediaHubEcosystemScreen(
     }
 }
 
-@Composable
-private fun RowHeader(title: String, meta: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
-        Text(meta, color = Color(0xFF94A3B8), fontSize = 11.sp)
-    }
-}
-
-@Composable
-private fun CinemaWideCard(title: String, subtitle: String, imageUrl: String, progress: Float, badge: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF0F172A)),
-        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color(0xFF38BDF8)), shape = RoundedCornerShape(16.dp))),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
-        modifier = modifier.width(228.dp).aspectRatio(16f / 9f),
-    ) {
-        Box(Modifier.fillMaxSize()) {
-            if (imageUrl.isNotBlank()) AsyncImage(model = imageUrl, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.62f).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE020617)))))
-            Text(badge, fontSize = 9.sp, color = Color(0xFF020617), fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopStart).padding(7.dp).background(Color(0xFF38BDF8), RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
-            Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
-                Text(title, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-                if (subtitle.isNotBlank()) Text(subtitle, color = Color(0xFFCBD5E1), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (progress > 0.01f && progress < 1f) {
-                    Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.25f), CircleShape)) {
-                        Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(Color(0xFF38BDF8), CircleShape))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SeerrPosterTile(item: SeerrDiscoverItem, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF0F172A)),
-        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color(0xFFFBBF24)), shape = RoundedCornerShape(14.dp))),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
-        modifier = modifier.width(136.dp).aspectRatio(2f / 3f),
-    ) {
-        Box(Modifier.fillMaxSize()) {
-            if (item.posterUrl.isNotBlank()) AsyncImage(model = item.posterUrl, contentDescription = item.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.55f).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE020617)))))
-            val chipLabel = when (item.status) { 5 -> "AVAILABLE"; 2, 3 -> "REQUESTED"; else -> "REQUEST" }
-            val chipColor = when (item.status) { 5 -> Color(0xFF22C55E); 2, 3 -> Color(0xFFF59E0B); else -> Color(0xFF38BDF8) }
-            Text(chipLabel, fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFF020617), modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(chipColor, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp))
-            Text(item.title, color = Color.White, fontSize = 11.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
-        }
-    }
-}
-
-@Composable
-private fun LiveChannelTile(ch: IptvChannelItem, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.width(216.dp).height(76.dp),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x660F172A), focusedContainerColor = Color(0xAA1E293B)),
-        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color(0xFF2DD4BF)), shape = RoundedCornerShape(14.dp))),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
-    ) {
-        Row(Modifier.fillMaxSize().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (ch.logoUrl.isNotBlank()) AsyncImage(model = ch.logoUrl, contentDescription = ch.name, modifier = Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Fit)
-            Column(Modifier.weight(1f)) {
-                Text("${ch.number} ${ch.name}".trim(), color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-                Text(ch.currentProgram.ifBlank { "Live TV" }, color = Color(0xFF94A3B8), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
-
-@Composable
-private fun AudioToggleChip(label: String, active: Boolean, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (active) Color(0xCC38BDF8) else Color(0x440F172A),
-            contentColor = if (active) Color(0xFF020617) else Color.White,
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color(0xFF020617),
-        ),
-        border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(1.dp, Color(0x28FFFFFF)), shape = RoundedCornerShape(999.dp))),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
-    ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(icon, null, modifier = Modifier.size(16.dp))
-            Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
-        }
-    }
-}
-
-@Composable
-private fun PlayerTile(title: String, subtitle: String, icon: ImageVector, accent: Color, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x660F172A), focusedContainerColor = Color(0xAA1E293B)),
-        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, accent), shape = RoundedCornerShape(14.dp))),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
-        modifier = Modifier.width(178.dp).height(70.dp),
-    ) {
-        Row(Modifier.fillMaxSize().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.size(36.dp).background(accent.copy(alpha = 0.22f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = accent, modifier = Modifier.size(20.dp))
-            }
-            Column {
-                Text(title, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
-                Text(subtitle, color = Color(0xFF94A3B8), fontSize = 10.sp, maxLines = 1)
-            }
-        }
-    }
-}
-
-private fun launchTvApp(context: android.content.Context, pkg: String) {
-    val intent = context.packageManager.getLeanbackLaunchIntentForPackage(pkg)
-        ?: context.packageManager.getLaunchIntentForPackage(pkg)
-        ?: return
-    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    runCatching { context.startActivity(intent) }
-}

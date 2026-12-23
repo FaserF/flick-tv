@@ -44,4 +44,10 @@ class HomeHeaderTest {
             assertTrue(stops.first().second.alpha < 0.75f)
         }
     }
+
+    @Test fun activeTabCollapsesToIconWhileInactiveStayText() {
+        assertEquals(true, shouldCollapseActiveTab(true))
+        assertEquals(false, shouldCollapseActiveTab(false))
+        assertEquals("Media", LauncherTab.MoviesTv.label)
+    }
 }

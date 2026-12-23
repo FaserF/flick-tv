@@ -143,22 +143,34 @@ private fun JellyfinRecCard(
                 Brush.verticalGradient(listOf(Color.Transparent, Color(0xEA020617))),
             ),
         )
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(6.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(if (item.isNew) Color(0xDD10B981) else Color(0xB8020617))
-                .border(0.5.dp, Color(0x40FFFFFF), RoundedCornerShape(999.dp))
-                .padding(horizontal = 6.dp, vertical = 2.dp),
+        Row(
+            modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                item.reasonTag.ifBlank { if (item.isNew) "NEW" else "FOR YOU" },
-                color = if (item.isNew) Color(0xFF022C22) else Color(0xFFE2E8F0),
-                fontSize = 7.5.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-            )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (item.isNew) Color(0xDD10B981) else Color(0xB8020617))
+                    .border(0.5.dp, Color(0x40FFFFFF), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    item.reasonTag.ifBlank { if (item.isNew) "NEW" else "FOR YOU" },
+                    color = if (item.isNew) Color(0xFF022C22) else Color(0xFFE2E8F0),
+                    fontSize = 7.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0xC26366F1))
+                    .padding(horizontal = 5.dp, vertical = 2.dp),
+            ) {
+                Text("PLEZY", color = Color.White, fontSize = 6.8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
         }
         if (item.imdb.isNotBlank() || item.rottenTomatoes.isNotBlank() || item.year.isNotBlank() || item.qualityTag.isNotBlank()) {
             Row(

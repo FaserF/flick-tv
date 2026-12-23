@@ -48,4 +48,17 @@
     <string name="widget_show">Einblenden</string>
     <string name="widget_move_up">Hoch</string>
     <string name="widget_move_down">Runter</string>
+
+    <string name="tab_media">Medien</string>
+    <string name="media_filter_all">Alle</string>
+    <string name="media_filter_movies">Filme</string>
+    <string name="media_filter_series">Serien</string>
+    <string name="media_filter_live">Live-TV</string>
+    <string name="media_play_plezy">In Plezy starten</string>
+    <string name="media_open_jellyfin">Jellyfin öffnen</string>
+    <string name="media_play_native">Native</string>
+    <string name="media_request_seerr">Auf Seerr anfragen</string>
+    <string name="media_requested">Angefragt</string>
+    <string name="media_available">Verfügbar</string>
+    <string name="media_close">Schließen</string>
 </resources>

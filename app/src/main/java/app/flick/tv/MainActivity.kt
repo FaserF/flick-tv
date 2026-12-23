@@ -359,8 +359,17 @@ class MainActivity : ComponentActivity() {
                                         playbackController = ecosystem.playbackController,
                                     )
                                     var jellyfinRecs by remember { mutableStateOf(de.faserf.common.JellyfinRecommendationEngine.peekCached()) }
+                                    var seerrTrending by remember { mutableStateOf<List<de.faserf.mediahub.SeerrDiscoverItem>>(emptyList()) }
+                                    var selectedMediaDetail by remember { mutableStateOf<de.faserf.mediahub.MediaDetailItem?>(null) }
+                                    var mediaRequestStatus by remember { mutableStateOf("") }
+                                    val mediaHubClient = remember { de.faserf.mediahub.MediaHubEcosystemClient(ecosystem.configStore) }
                                     val jellyfinClientPkg = remember(ecoCfg.jellyfinClientPackage, isPhoneMode) {
                                         de.faserf.common.JellyfinRecommendationEngine.resolveClientPackage(ecoCfg, isPhoneMode)
+                                    }
+                                    LaunchedEffect(ecoCfg.mediaHubUrl, ecoCfg.seerrUrl, ecoCfg.seerrApiKey) {
+                                        if (ecoCfg.mediaHubUrl.isNotBlank() || (ecoCfg.seerrUrl.isNotBlank() && ecoCfg.seerrApiKey.isNotBlank())) {
+                                            seerrTrending = mediaHubClient.fetchSeerrDiscover("trending").take(14)
+                                        }
                                     }
                                     LaunchedEffect(ecoCfg.jellyfinUrl, ecoCfg.jellyfinApiKey, jellyfinClientPkg) {
                                         if (ecoCfg.jellyfinUrl.isNotBlank() && ecoCfg.jellyfinApiKey.isNotBlank()) {
@@ -472,7 +481,15 @@ class MainActivity : ComponentActivity() {
                                                 onContinueFocus = { backdrop -> focusedContinueBackdrop = backdrop },
                                                 onHeroMetaVisible = { vis -> heroMetaVisible = vis },
                                                 jellyfinRecs = jellyfinRecs,
-                                                onJellyfinRecClick = launchJellyfinClient,
+                                                onJellyfinRecClick = { rec ->
+                                                    mediaRequestStatus = ""
+                                                    selectedMediaDetail = de.faserf.mediahub.fromJellyfinRec(rec)
+                                                },
+                                                seerrTrending = seerrTrending,
+                                                onSeerrItemClick = { item ->
+                                                    mediaRequestStatus = ""
+                                                    selectedMediaDetail = de.faserf.mediahub.fromSeerrItem(item)
+                                                },
                                                 onOpenUnifiedSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
                                             )
                                         } else androidx.compose.foundation.layout.Box(
@@ -657,6 +674,74 @@ class MainActivity : ComponentActivity() {
                                         app.flick.tv.home.GlobalNowPlayingOverlay(
                                             controller = ecosystem.playbackController,
                                             onDismiss = { showNowPlaying = false },
+                                        )
+                                    }
+                                    selectedMediaDetail?.let { detail ->
+                                        de.faserf.mediahub.MediaDetailOverlay(
+                                            item = detail,
+                                            configStore = ecosystem.configStore,
+                                            onDismiss = {
+                                                selectedMediaDetail = null
+                                                mediaRequestStatus = ""
+                                            },
+                                            onPlayPlezy = {
+                                                val plezyPkg = de.faserf.mediahub.tv.resolvePlezyPackage(ecosystem.configStore)
+                                                val target = de.faserf.mediahub.tv.resolvePreferredMediaTarget(
+                                                    isLive = detail.isLive,
+                                                    plezyInstalled = de.faserf.mediahub.tv.isAppInstalled(context, plezyPkg),
+                                                    jellyfinInstalled = de.faserf.mediahub.tv.isAppInstalled(context, de.faserf.mediahub.tv.DEFAULT_JELLYFIN_TV_PKG),
+                                                    hasStreamUrl = detail.streamUrl.isNotBlank(),
+                                                    hasNativeController = true,
+                                                    videoPlayerMode = ecoCfg.mediaHubVideoPlayerMode,
+                                                )
+                                                de.faserf.mediahub.tv.launchMediaTarget(
+                                                    context = context,
+                                                    target = target,
+                                                    configStore = ecosystem.configStore,
+                                                    streamUrl = detail.streamUrl,
+                                                    title = detail.title,
+                                                    onNativePlay = { selectedTab = app.flick.tv.home.LauncherTab.MoviesTv; selectedMediaDetail = null },
+                                                    onExternalPlay = { _, u -> app.flick.tv.home.openExternalVideo(context, ecosystem.configStore, u, model::message) },
+                                                )
+                                            },
+                                            onPlayJellyfin = {
+                                                de.faserf.mediahub.tv.launchMediaTarget(
+                                                    context = context,
+                                                    target = de.faserf.mediahub.tv.MediaPlaybackTarget.JELLYFIN_APP,
+                                                    configStore = ecosystem.configStore,
+                                                    streamUrl = detail.streamUrl,
+                                                    title = detail.title,
+                                                    onNativePlay = { selectedTab = app.flick.tv.home.LauncherTab.MoviesTv; selectedMediaDetail = null },
+                                                    onExternalPlay = { _, u -> app.flick.tv.home.openExternalVideo(context, ecosystem.configStore, u, model::message) },
+                                                )
+                                            },
+                                            onPlayNative = {
+                                                selectedTab = app.flick.tv.home.LauncherTab.MoviesTv
+                                                selectedMediaDetail = null
+                                            },
+                                            onRequestSeerr = {
+                                                val sid = detail.seerrId ?: return@MediaDetailOverlay
+                                                val req = de.faserf.mediahub.SeerrDiscoverItem(
+                                                    id = sid,
+                                                    mediaType = detail.mediaType,
+                                                    title = detail.title,
+                                                    overview = detail.overview,
+                                                    posterUrl = detail.posterUrl,
+                                                    status = detail.seerrStatus,
+                                                    backdropUrl = detail.backdropUrl,
+                                                    year = detail.year,
+                                                    rating = detail.tmdb,
+                                                )
+                                                djScope.launch {
+                                                    val ok = mediaHubClient.submitSeerrRequest(req)
+                                                    mediaRequestStatus = if (ok) "Requested on Seerr" else "Request failed"
+                                                    if (ok) {
+                                                        selectedMediaDetail = detail.copy(seerrStatus = 2)
+                                                        seerrTrending = seerrTrending.map { if (it.id == sid) it.copy(status = 2) else it }
+                                                    }
+                                                }
+                                            },
+                                            requestStatusText = mediaRequestStatus,
                                         )
                                     }
                                 }

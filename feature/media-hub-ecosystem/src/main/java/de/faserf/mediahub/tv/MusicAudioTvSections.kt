@@ -24,10 +24,16 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import de.faserf.common.EcosystemConfigStore
+import de.faserf.mediahub.MediaHubAudioPrefs
+import de.faserf.mediahub.MediaHubEcosystemClient
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -341,26 +347,102 @@ internal fun ExtensionsSection(ui: NativePlayerUiState, controller: FaserfPlayba
 }
 
 @Composable
-internal fun AudioLabSection(ui: NativePlayerUiState, controller: FaserfPlaybackController) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Output Target", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(PlaybackOutputMode.entries) { m -> ActionChip(m.label, selected = ui.outputMode == m) { controller.setOutputMode(m) } }
-            items(ui.castDevices, key = { it.id }) { d -> ActionChip("Cast: ${d.name}") { controller.castToDevice(d.id) } }
-        }
-        Text("DJ Transition Style", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(TransitionStyle.entries) { st -> ActionChip(st.name, selected = ui.transitionStyle == st) { controller.setTransitionStyle(st) } }
-        }
-        Text("10-Band EQ Preset", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(FaserfPlaybackController.EQ_PRESETS, key = { it.name }) { p -> ActionChip(p.name, selected = ui.eqPreset.name == p.name) { controller.setEqPreset(p) } }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            listOf(0.75f, 1.0f, 1.25f, 1.5f).forEach { spd ->
-                ActionChip("${spd}x", selected = ui.playbackSpeed == spd) { controller.setSpeedAndPitch(spd, ui.playbackPitch) }
+internal fun AudioLabSection(
+    ui: NativePlayerUiState,
+    controller: FaserfPlaybackController,
+    configStore: EcosystemConfigStore? = null,
+) {
+    val scope = rememberCoroutineScope()
+    val client = remember(configStore) { configStore?.let(::MediaHubEcosystemClient) }
+    var audioPrefs by remember(configStore) {
+        mutableStateOf(
+            MediaHubAudioPrefs(
+                crossfadeSeconds = configStore?.current?.crossfadeSeconds ?: 4,
+                djMixEnabled = configStore?.current?.djMixEnabled ?: false,
+                gaplessPreload = configStore?.current?.gaplessPreload ?: true,
+                normalizeVolume = configStore?.current?.normalizeVolume ?: true,
+            ),
+        )
+    }
+    var syncNote by remember { mutableStateOf("") }
+
+    LaunchedEffect(client) {
+        client?.fetchAudioPrefs()?.let { audioPrefs = it }
+    }
+
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Audio & DJ AutoMix", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    if (syncNote.isNotBlank()) Text(syncNote, color = Color(0xFF7DD3FC), fontSize = 11.sp)
+                }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    item {
+                        ActionChip("Crossfade ${audioPrefs.crossfadeSeconds}s", selected = audioPrefs.crossfadeSeconds > 0) {
+                            val steps = listOf(0, 2, 4, 6, 8, 12)
+                            val next = audioPrefs.copy(crossfadeSeconds = steps[(steps.indexOf(audioPrefs.crossfadeSeconds) + 1) % steps.size])
+                            audioPrefs = next
+                            client?.let { c -> scope.launch { syncNote = if (c.pushAudioPrefs(next)) "Synced to Media Hub" else "Saved locally" } }
+                        }
+                    }
+                    item {
+                        ActionChip(if (audioPrefs.djMixEnabled) "DJ AutoMix: ON" else "DJ AutoMix: OFF", selected = audioPrefs.djMixEnabled) {
+                            val next = audioPrefs.copy(djMixEnabled = !audioPrefs.djMixEnabled)
+                            audioPrefs = next
+                            controller.setTransitionStyle(if (next.djMixEnabled) TransitionStyle.SMART else TransitionStyle.FADE)
+                            client?.let { c -> scope.launch { syncNote = if (c.pushAudioPrefs(next)) "DJ AutoMix synced" else "Saved locally" } }
+                        }
+                    }
+                    item {
+                        ActionChip(if (audioPrefs.gaplessPreload) "Gapless: ON" else "Gapless: OFF", selected = audioPrefs.gaplessPreload) {
+                            val next = audioPrefs.copy(gaplessPreload = !audioPrefs.gaplessPreload)
+                            audioPrefs = next
+                            client?.let { c -> scope.launch { c.pushAudioPrefs(next) } }
+                        }
+                    }
+                    item {
+                        ActionChip(if (audioPrefs.normalizeVolume) "Normalize: ON" else "Normalize: OFF", selected = audioPrefs.normalizeVolume) {
+                            val next = audioPrefs.copy(normalizeVolume = !audioPrefs.normalizeVolume)
+                            audioPrefs = next
+                            client?.let { c -> scope.launch { c.pushAudioPrefs(next) } }
+                        }
+                    }
+                }
             }
-            ActionChip(if (ui.skipSilence) "Skip Silence: ON" else "Skip Silence: OFF", selected = ui.skipSilence) { controller.setSkipSilence(!ui.skipSilence) }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Output Target", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(PlaybackOutputMode.entries) { m -> ActionChip(m.label, selected = ui.outputMode == m) { controller.setOutputMode(m) } }
+                    items(ui.castDevices, key = { it.id }) { d -> ActionChip("Cast: ${d.name}") { controller.castToDevice(d.id) } }
+                }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("DJ Transition Style", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(TransitionStyle.entries) { st -> ActionChip(st.name, selected = ui.transitionStyle == st) { controller.setTransitionStyle(st) } }
+                }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("10-Band EQ Preset", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(FaserfPlaybackController.EQ_PRESETS, key = { it.name }) { p -> ActionChip(p.name, selected = ui.eqPreset.name == p.name) { controller.setEqPreset(p) } }
+                }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOf(0.75f, 1.0f, 1.25f, 1.5f).forEach { spd ->
+                    ActionChip("${spd}x", selected = ui.playbackSpeed == spd) { controller.setSpeedAndPitch(spd, ui.playbackPitch) }
+                }
+                ActionChip(if (ui.skipSilence) "Skip Silence: ON" else "Skip Silence: OFF", selected = ui.skipSilence) { controller.setSkipSilence(!ui.skipSilence) }
+            }
         }
     }
 }

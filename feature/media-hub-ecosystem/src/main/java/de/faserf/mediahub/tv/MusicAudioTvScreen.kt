@@ -265,7 +265,7 @@ fun MusicAudioTvScreen(
                 )
                 MusicTvSection.Search -> SearchSection(ui, controller) { t, q -> controller.playTrack(t, q); showFullNowPlaying = true }
                 MusicTvSection.Extensions -> ExtensionsSection(ui, controller, onOpenAdminWeb)
-                MusicTvSection.AudioLab -> AudioLabSection(ui, controller)
+                MusicTvSection.AudioLab -> AudioLabSection(ui, controller, configStore)
                 MusicTvSection.Together -> TogetherSection(ui, controller)
                 MusicTvSection.NowPlaying -> Unit
             }

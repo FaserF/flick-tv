@@ -19,6 +19,14 @@ data class EcosystemMediaItem(
     val imageUrl: String,
     val streamUrl: String,
     val progress: Float = 0f,
+    val mediaType: String = "movie",
+    val overview: String = "",
+    val year: String = "",
+    val runtimeMin: Int = 0,
+    val rating: String = "",
+    val qualityTag: String = "",
+    val genres: List<String> = emptyList(),
+    val backdropUrl: String = "",
 )
 
 data class IptvChannelItem(
@@ -37,6 +45,9 @@ data class SeerrDiscoverItem(
     val overview: String,
     val posterUrl: String,
     val status: Int,
+    val backdropUrl: String = "",
+    val year: String = "",
+    val rating: String = "",
 )
 
 data class MediaHubAudioPrefs(
@@ -114,6 +125,8 @@ class MediaHubEcosystemClient(
                         val ud = o.optJSONObject("UserData") ?: JSONObject()
                         val pos = ud.optLong("PlaybackPositionTicks", 0L)
                         val dur = o.optLong("RunTimeTicks", 0L)
+                        val community = o.optDouble("CommunityRating", 0.0)
+                        val yearInt = o.optInt("ProductionYear", 0)
                         add(
                             EcosystemMediaItem(
                                 id = id,
@@ -123,6 +136,12 @@ class MediaHubEcosystemClient(
                                 imageUrl = "$jfBase/Items/$id/Images/Backdrop?maxWidth=720&api_key=$jfKey",
                                 streamUrl = "$jfBase/Videos/$id/master.m3u8?api_key=$jfKey",
                                 progress = if (dur > 0L) (pos.toFloat() / dur.toFloat()).coerceIn(0f, 1f) else 0f,
+                                mediaType = o.optString("Type", "Movie").lowercase(),
+                                overview = o.optString("Overview"),
+                                year = if (yearInt in 1900..2100) yearInt.toString() else "",
+                                runtimeMin = if (dur > 0L) (dur / 600_000_000L).toInt() else 0,
+                                rating = if (community > 0.0) String.format(java.util.Locale.US, "%.1f", community) else "",
+                                backdropUrl = "$jfBase/Items/$id/Images/Backdrop?maxWidth=1280&api_key=$jfKey",
                             ),
                         )
                     }
@@ -199,15 +218,22 @@ class MediaHubEcosystemClient(
                         val o = arr.optJSONObject(i) ?: continue
                         val poster = o.optString("posterPath").takeIf { it.isNotBlank() }
                             ?.let { "https://image.tmdb.org/t/p/w500$it" }.orEmpty()
+                        val backdrop = o.optString("backdropPath").takeIf { it.isNotBlank() }
+                            ?.let { "https://image.tmdb.org/t/p/w1280$it" }.orEmpty()
+                        val date = o.optString("releaseDate").ifBlank { o.optString("firstAirDate") }
+                        val vote = o.optDouble("voteAverage", 0.0)
                         val mediaInfo = o.optJSONObject("mediaInfo")
                         add(
                             SeerrDiscoverItem(
                                 id = o.optInt("id"),
-                                mediaType = o.optString("mediaType", "movie"),
+                                mediaType = o.optString("mediaType", if (kind == "tv") "tv" else "movie"),
                                 title = o.optString("title").ifBlank { o.optString("name") },
                                 overview = o.optString("overview"),
                                 posterUrl = poster,
                                 status = mediaInfo?.optInt("status", 1) ?: 1,
+                                backdropUrl = backdrop,
+                                year = Regex("""\d{4}""").find(date)?.value.orEmpty(),
+                                rating = if (vote > 0.0) String.format(java.util.Locale.US, "%.1f", vote) else "",
                             ),
                         )
                     }
@@ -218,14 +244,32 @@ class MediaHubEcosystemClient(
 
     suspend fun submitSeerrRequest(item: SeerrDiscoverItem): Boolean = withContext(Dispatchers.IO) {
         val base = configStore.current.mediaHubUrl.trimEnd('/')
-        if (base.isBlank()) return@withContext false
-        val body = JSONObject()
-            .put("media_type", item.mediaType)
-            .put("media_id", item.id)
+        if (base.isNotBlank()) {
+            val body = JSONObject()
+                .put("media_type", item.mediaType)
+                .put("media_id", item.id)
+                .toString()
+                .toRequestBody("application/json".toMediaType())
+            val okHub = runCatching {
+                http.newCall(authReq("$base/api/v1/ecosystem/seerr/request").post(body).build()).execute().use { it.isSuccessful }
+            }.getOrDefault(false)
+            if (okHub) return@withContext true
+        }
+        val seerrBase = configStore.current.seerrUrl.trimEnd('/')
+        val seerrKey = configStore.current.seerrApiKey
+        if (seerrBase.isBlank() || seerrKey.isBlank()) return@withContext false
+        val directBody = JSONObject()
+            .put("mediaType", item.mediaType)
+            .put("mediaId", item.id)
             .toString()
             .toRequestBody("application/json".toMediaType())
         runCatching {
-            http.newCall(authReq("$base/api/v1/ecosystem/seerr/request").post(body).build()).execute().use { it.isSuccessful }
+            val req = Request.Builder()
+                .url("$seerrBase/api/v1/request")
+                .header("X-Api-Key", seerrKey)
+                .post(directBody)
+                .build()
+            http.newCall(req).execute().use { it.isSuccessful }
         }.getOrDefault(false)
     }
 
