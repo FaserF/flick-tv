@@ -48,8 +48,7 @@ class FaserfMediaGlanceWidget : GlanceAppWidget() {
                 .cornerRadius(24.dp)
                 .padding(horizontal = 16.dp, vertical = 14.dp)
                 .let { mod ->
-                    val component = launchIntent?.component
-                    if (component != null) mod.clickable(actionStartActivity(component)) else mod
+                    if (launchIntent != null) mod.clickable(actionStartActivity(launchIntent)) else mod
                 }
             Row(
                 modifier = rootMod,
