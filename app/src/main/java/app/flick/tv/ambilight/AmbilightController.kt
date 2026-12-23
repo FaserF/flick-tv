@@ -65,6 +65,7 @@ class AmbilightController(
     @Volatile private var lastArtworkKey = ""
     @Volatile private var lastArtworkColor: RgbColor? = null
     @Volatile private var backoffUntilMs = 0L
+    @Volatile private var lastStateRefreshMs = 0L
     @Volatile private var lastError = ""
     private var consecutiveWholeChanges = 0
     private var consecutiveSegChanges = 0
@@ -122,6 +123,7 @@ class AmbilightController(
         smoothedSegments = emptyList()
         smoothedDominant = null
         blackSinceMs = 0L
+        lastStateRefreshMs = SystemClock.elapsedRealtime()
 
         val primaryEntities = (cfg.wholeEntityList() + cfg.ambilightParentEntity)
             .map { it.trim() }
@@ -165,6 +167,14 @@ class AmbilightController(
             if (now < backoffUntilMs) continue
             val cfg = tuningStore.current
             if (!cfg.ambilightEnabled) continue
+
+            // Re-verify live HA power state periodically so lights turned off externally
+            // (by user or HA automation) are never forced back ON by Ambilight.
+            refreshTrackedStatesIfDue(now)
+            if (snapshots.values.none { it.isOn }) {
+                mode = "waiting_lights_on"
+                continue
+            }
 
             val layout = AmbilightLayoutSpec.parse(cfg.ambilightLayout)
             val segEntities = cfg.segmentEntityList()
@@ -215,14 +225,19 @@ class AmbilightController(
                     consecutiveWholeChanges++
                     val isInitial = wholeEntities.any { lastSent[it] == null }
                     if (isInitial || consecutiveWholeChanges >= 2) {
-                        val ok = haClient.setColor(changedWhole, dom, transitionSeconds = 1.2)
-                        if (ok) {
-                            changedWhole.forEach { lastSent[it] = dom }
-                            lastWholeSendMs = now
-                            lastUpdateMs = System.currentTimeMillis()
-                            consecutiveWholeChanges = 0
+                        val stillOnWhole = confirmStillOn(changedWhole, isInitial || now - lastWholeSendMs >= STATE_REFRESH_INTERVAL_MS)
+                        if (stillOnWhole.isNotEmpty()) {
+                            val ok = haClient.setColor(stillOnWhole, dom, transitionSeconds = 1.2)
+                            if (ok) {
+                                stillOnWhole.forEach { lastSent[it] = dom }
+                                lastWholeSendMs = now
+                                lastUpdateMs = System.currentTimeMillis()
+                                consecutiveWholeChanges = 0
+                            } else {
+                                handleHaFailure()
+                            }
                         } else {
-                            handleHaFailure()
+                            consecutiveWholeChanges = 0
                         }
                     }
                 } else {
@@ -246,13 +261,21 @@ class AmbilightController(
                             if (prev == null || ColorMath.deltaE76(prev, dom) >= cfg.ambilightDeltaE) {
                                 consecutiveSegChanges++
                                 if (prev == null || consecutiveSegChanges >= 2) {
-                                    if (haClient.setColor(listOf(cfg.ambilightParentEntity), dom, transitionSeconds = 1.2)) {
-                                        lastSent[cfg.ambilightParentEntity] = dom
-                                        budget.record(1)
-                                        lastSegmentSendMs = now
-                                        lastUpdateMs = System.currentTimeMillis()
+                                    val stillOnParent = confirmStillOn(
+                                        listOf(cfg.ambilightParentEntity),
+                                        prev == null || now - lastSegmentSendMs >= STATE_REFRESH_INTERVAL_MS,
+                                    )
+                                    if (stillOnParent.isNotEmpty()) {
+                                        if (haClient.setColor(stillOnParent, dom, transitionSeconds = 1.2)) {
+                                            lastSent[cfg.ambilightParentEntity] = dom
+                                            budget.record(1)
+                                            lastSegmentSendMs = now
+                                            lastUpdateMs = System.currentTimeMillis()
+                                            consecutiveSegChanges = 0
+                                        } else handleHaFailure()
+                                    } else {
                                         consecutiveSegChanges = 0
-                                    } else handleHaFailure()
+                                    }
                                 }
                             } else {
                                 consecutiveSegChanges = 0
@@ -314,13 +337,45 @@ class AmbilightController(
             prev == null || ColorMath.deltaE76(prev, color) >= cfg.ambilightDeltaE
         }
         if (changed.isEmpty()) return
-        if (haClient.setColor(changed, color, transitionSeconds = 1.0)) {
-            changed.forEach { lastSent[it] = color }
+        val stillOn = confirmStillOn(changed, now - lastWholeSendMs >= STATE_REFRESH_INTERVAL_MS)
+        if (stillOn.isEmpty()) return
+        if (haClient.setColor(stillOn, color, transitionSeconds = 1.0)) {
+            stillOn.forEach { lastSent[it] = color }
             lastWholeSendMs = now
             lastUpdateMs = System.currentTimeMillis()
         } else {
             handleHaFailure()
         }
+    }
+
+    private suspend fun refreshTrackedStatesIfDue(now: Long) {
+        if (now - lastStateRefreshMs < STATE_REFRESH_INTERVAL_MS) return
+        lastStateRefreshMs = now
+        val activeEntities = snapshots.entries.filter { it.value.isOn }.map { it.key }
+        if (activeEntities.isEmpty()) return
+        confirmStillOn(activeEntities, forceCheck = true)
+    }
+
+    private suspend fun confirmStillOn(entities: List<String>, forceCheck: Boolean): List<String> {
+        if (!forceCheck) return entities.filter { snapshots[it]?.isOn == true }
+        val kept = mutableListOf<String>()
+        for (ent in entities) {
+            val current = snapshots[ent] ?: continue
+            if (!current.isOn) continue
+            val live = haClient.getState(ent, quiet404 = ent.contains("_segment_"))
+            if (live == null) {
+                // Transient network error — keep snapshot without spamming turn_on on unknown state
+                continue
+            }
+            if (!live.isOn) {
+                snapshots[ent] = current.copy(isOn = false)
+                lastSent.remove(ent)
+                FaserfLogger.i("Ambilight", "Light $ent turned off externally — leaving it OFF for this session")
+            } else {
+                kept.add(ent)
+            }
+        }
+        return kept
     }
 
     private fun handleHaFailure() {
@@ -430,5 +485,9 @@ class AmbilightController(
             .put("active_lights", snapshots.values.count { it.isOn })
             .put("last_update_ms", lastUpdateMs)
             .put("last_error", lastError.ifBlank { haClient.lastError })
+    }
+
+    companion object {
+        internal const val STATE_REFRESH_INTERVAL_MS = 10_000L
     }
 }
