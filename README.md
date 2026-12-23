@@ -35,6 +35,7 @@ Unified adaptive Android **Home Launcher, Remote Control Suite, Media Hub & Herm
 ## Key Features
 
 ### 1. Universal Virtual Apps & Official Sub-App Shortcuts
+
 - Ships **Core 4** standalone launcher icon aliases (`activity-alias` with `DONT_KILL_APP`):
   - **Settings** (`.LauncherSettingsAlias`)
   - **Remote Control** (`.RemoteControlLauncherAlias`)
@@ -44,6 +45,7 @@ Unified adaptive Android **Home Launcher, Remote Control Suite, Media Hub & Herm
 - Standalone launches exit cleanly back to the calling launcher on Back.
 
 ### 2. Unified Adaptive Settings UI/UX
+
 - Single declarative `SettingsSchema` rendered natively per form factor via `de.faserf:settings-ui`:
   - **Phone (Pixel 11 Pro M3 Expressive):** Edge-to-edge layout, collapsible `LargeTopAppBar`, persistent search pill, segmented rounded cards (`28.dp` outer / `4.dp` inner / `2.dp` gap), predictive Back.
   - **Android TV (Google TV Streamer):** Right-anchored `420.dp` quick-settings overlay → 2-pane split view (`300.dp` breadcrumb/preview + inverse focus pill list with `3.dp` focus border & deterministic `FocusRequester` restoration).
@@ -56,11 +58,13 @@ Unified adaptive Android **Home Launcher, Remote Control Suite, Media Hub & Herm
   6. Updates & About
 
 ### 3. 1:1 Tellyscope Remote Control (Clean-Room MIT)
+
 - Powered by `de.faserf:tv-remote-core` with dual transport: Companion WebSocket fast-path (`_faserf-tv._tcp` `:8765`) + Wireless ADB (`dadb` + TLS 6-digit pairing + loopback `127.0.0.1:5555` self-management on TV).
 - Safety Rule 1 enforced: built-in system packages are ONLY disabled via `pm disable-user --user 0`; `pm uninstall --user 0` is restricted to confirmed `-3` user apps.
 - Includes multi-TV book, `adb_keys` access control with SHA-256 fingerprints, APK/bundle pre-install inspection, FaserF #1 Home launcher switcher, file manager, D-Pad/touchpad/pointer/gamepad, quick streaming dock, tweaks, guarded shell, and built-in `/ws/cast` Phone → TV casting (`PhoneCastService` + `TvCastReceiverActivity` `MediaCodec` receiver).
 
 ### 4. Hermes AI Hub & 13 Interactive Virtual Apps
+
 - Powered by `de.faserf:hermes-virtual-apps` and `de.faserf:ecosystem-core` (`HermesDomainClient`) with offline cache fallback and mutation outbox gated by `HermesEnergyPolicy` (`0%` idle background drain).
 - All 13 adaptive Phone + TV apps: Chats, Monitor, AGY Headless, Automations, News & Briefings, Code Agents (`paseo`), Team Agora, Knowledge & Memory, Wealth & Finance, GameSeerr (`gameseerr`), Shop Studio (`shop_studio`), OmniDesk (`omnidesk`), and Web/PWA Host.
 
