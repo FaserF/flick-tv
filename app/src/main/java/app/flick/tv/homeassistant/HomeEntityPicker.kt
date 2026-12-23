@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.tv.material3.MaterialTheme
@@ -94,7 +95,7 @@ internal fun HomeEntityPicker(entities: List<HaEntity>, configured: List<HaContr
                     group = choice
                 })
         }
-        if (busy && !loaded) Text(stringResource(R.string.ui_loading_devices), style = MaterialTheme.typography.bodyMedium)
+        if (busy && !loaded) de.faserf.designsystem.glass.SkeletonListRows(count = 5, rowHeight = 56.dp)
         else if (!loaded) TvSettingRow("Retry device list", icon = Icons.Default.Refresh, onClick = onRetry)
         else if (groups.isEmpty()) Text(stringResource(R.string.ui_no_eligible_devices), style = MaterialTheme.typography.bodyMedium)
     }

@@ -507,12 +507,12 @@ fun FlickScreen(
                     compactTiles = state.settings.compactTiles,
                     fontScale = fontScale,
                 )
-                val rowAlpha by animateFloatAsState(rowStyle.alpha, tween(220, easing = FastOutSlowInEasing), label = "rowAlpha_$rowKey")
-                val headerSizeSp by animateFloatAsState(rowStyle.headerSizeSp, tween(220, easing = FastOutSlowInEasing), label = "rowHeadSize_$rowKey")
-                val headerAlpha by animateFloatAsState(rowStyle.headerAlpha, tween(220, easing = FastOutSlowInEasing), label = "rowHeadAlpha_$rowKey")
-                val appWidth by animateDpAsState(rowStyle.appTileWidthDp.dp, tween(220, easing = FastOutSlowInEasing), label = "appWidth_$rowKey")
-                val mediaWidth by animateDpAsState(rowStyle.mediaCardWidthDp.dp, tween(220, easing = FastOutSlowInEasing), label = "mediaWidth_$rowKey")
-                val rowVPad by animateDpAsState(rowStyle.verticalPaddingDp.dp, tween(220, easing = FastOutSlowInEasing), label = "rowVPad_$rowKey")
+                val rowAlpha = rowStyle.alpha
+                val headerSizeSp = rowStyle.headerSizeSp
+                val headerAlpha = rowStyle.headerAlpha
+                val appWidth = rowStyle.appTileWidthDp.dp
+                val mediaWidth = rowStyle.mediaCardWidthDp.dp
+                val rowVPad = rowStyle.verticalPaddingDp.dp
                 val headerWeight = if (isRowActive && !isIdle) FontWeight.SemiBold else FontWeight.Medium
                 when (rowKey) {
                     "smart_feed" -> if (!child && smartFeed.isNotEmpty()) {
@@ -637,7 +637,7 @@ fun FlickScreen(
                             if (state.loading && apps.isEmpty()) {
                                 de.faserf.designsystem.glass.SkeletonAppRow(
                                     count = 7,
-                                    tileWidth = appTileWidth,
+                                    tileWidth = appWidth,
                                     horizontalPadding = rowStartPad,
                                 )
                             }
