@@ -65,6 +65,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import de.faserf.common.EcosystemConfigStore
+import de.faserf.hermesjarvis.assistant.HermesSpeechHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -168,7 +169,10 @@ fun HermesAgentScreen(
     val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (res.resultCode == Activity.RESULT_OK) {
             val spoken = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
-            if (spoken.isNotBlank()) handleUserQuery(spoken)
+            val lastQuery = history.firstOrNull { it.badge == "HERMES AI" }?.title.orEmpty()
+            if (spoken.isNotBlank() && !HermesSpeechHelper.shouldIgnoreDuplicateResult(spoken, lastQuery, busy)) {
+                handleUserQuery(spoken)
+            }
         }
     }
 
@@ -210,10 +214,12 @@ fun HermesAgentScreen(
     fun runCommand(cmd: HermesQuickCommand) {
         when (cmd.id) {
             "voice" -> runCatching {
-                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-                    .putExtra(RecognizerIntent.EXTRA_PROMPT, "Ask Hermes AI…")
+                val intent = HermesSpeechHelper.applyLowLatencyExtras(
+                    Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                        .putExtra(RecognizerIntent.EXTRA_PROMPT, "Ask Hermes AI…")
+                )
                 voiceLauncher.launch(intent)
             }.onFailure {
                 pushInsight(HermesInsight("voice_err", "VOICE", "Speech input unavailable", "No speech recognizer installed on this TV.", "#F59E0B"))
