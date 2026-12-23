@@ -250,7 +250,7 @@ fun HermesAgentScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(start = 40.dp, end = 40.dp, top = 76.dp, bottom = 18.dp),
+            .padding(start = 44.dp, end = 44.dp, top = 12.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // Header + live status

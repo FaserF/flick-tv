@@ -136,8 +136,8 @@ fun MediaHubEcosystemScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(start = 40.dp, end = 40.dp, top = 72.dp),
-        contentPadding = PaddingValues(bottom = 28.dp),
+            .padding(horizontal = 44.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (nowPlaying != null) {
@@ -154,7 +154,7 @@ fun MediaHubEcosystemScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(172.dp)
+                    .height(136.dp)
                     .clip(RoundedCornerShape(22.dp))
                     .background(Brush.linearGradient(listOf(Color(0xCC0F172A), Color(0xAA1E1B4B))))
                     .border(1.dp, Color(0x30FFFFFF), RoundedCornerShape(22.dp)),
@@ -178,7 +178,7 @@ fun MediaHubEcosystemScreen(
                     modifier = Modifier
                         .align(Alignment.CenterStart)
                         .fillMaxWidth(0.68f)
-                        .padding(horizontal = 24.dp, vertical = 18.dp),
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -379,11 +379,11 @@ private fun SeerrPosterTile(item: SeerrDiscoverItem, modifier: Modifier = Modifi
     ) {
         Box(Modifier.fillMaxSize()) {
             if (item.posterUrl.isNotBlank()) AsyncImage(model = item.posterUrl, contentDescription = item.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.45f).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE020617)))))
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.55f).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE020617)))))
             val chipLabel = when (item.status) { 5 -> "AVAILABLE"; 2, 3 -> "REQUESTED"; else -> "REQUEST" }
             val chipColor = when (item.status) { 5 -> Color(0xFF22C55E); 2, 3 -> Color(0xFFF59E0B); else -> Color(0xFF38BDF8) }
             Text(chipLabel, fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFF020617), modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(chipColor, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp))
-            Text(item.title, color = Color.White, fontSize = 11.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
+            Text(item.title, color = Color.White, fontSize = 11.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
         }
     }
 }

@@ -595,7 +595,7 @@ fun FlickScreen(
                                             verticalArrangement = Arrangement.spacedBy(4.dp),
                                         ) {
                                             Icon(Icons.Default.Apps, "All apps", Modifier.size(28.dp))
-                                            Text("All apps", fontSize = 11.sp, color = Color(0xFFCBD5E1))
+                                            Text("All apps", fontSize = 11.sp)
                                         }
                                     }
                                 }

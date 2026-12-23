@@ -60,7 +60,7 @@ fun UniversalWidgetsGrid(
     val mediaCard = cards.firstOrNull { it.id == "media_hub_smart" || it.id == "seerr_pick" }
 
     val cols = if (isPhone) 1 else 2
-    val topPad = if (isPhone) 4.dp else 78.dp
+    val topPad = if (isPhone) 4.dp else 12.dp
     val horizPad = if (isPhone) 0.dp else 44.dp
 
     Column(

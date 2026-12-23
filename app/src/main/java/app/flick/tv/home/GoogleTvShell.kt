@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -103,10 +104,12 @@ fun GoogleTvTopTabs(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .heightIn(min = 84.dp)
             .background(
                 Brush.verticalGradient(
-                    if (isScrolled) listOf(Color(0xFF020617), Color(0xFA020617), Color(0x00020617))
-                    else listOf(Color(0xB8020617), Color(0x44020617), Color.Transparent),
+                    0.0f to (if (isScrolled) Color(0xFF020617) else Color(0xB8020617)),
+                    0.82f to (if (isScrolled) Color(0xFA020617) else Color(0x44020617)),
+                    1.0f to Color.Transparent,
                 ),
             )
             .padding(horizontal = 44.dp, vertical = 14.dp)

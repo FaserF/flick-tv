@@ -105,7 +105,7 @@ internal fun AllAppsDrawer(
                 .background(Brush.verticalGradient(listOf(Color(0xF5020617), Color(0xFA0B1221))))
                 // Pointer remotes must not click Home through the empty parts of this page.
                 .pointerInput(Unit) { detectTapGestures(onTap = {}) }
-                .padding(horizontal = TvLayout.SafeHorizontal, vertical = TvLayout.SafeVertical)
+                .padding(start = 44.dp, end = 44.dp, top = 96.dp, bottom = 24.dp)
                 .focusGroup(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {

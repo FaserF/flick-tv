@@ -19,6 +19,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.unit.dp
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -420,6 +423,18 @@ class MainActivity : ComponentActivity() {
                                     val hiddenRows = remember(ecoCfg.hiddenHomeRows) {
                                         ecoCfg.hiddenHomeRows.split(',').map { it.trim() }.filter { it.isNotBlank() }.toSet()
                                     }
+                                    val subScrimAlpha by androidx.compose.animation.core.animateFloatAsState(
+                                        targetValue = if (selectedTab != app.flick.tv.home.LauncherTab.ForYou) 0.84f else 0f,
+                                        animationSpec = androidx.compose.animation.core.tween(200),
+                                        label = "subViewScrim",
+                                    )
+                                    if (subScrimAlpha > 0.01f) {
+                                        androidx.compose.foundation.layout.Box(
+                                            androidx.compose.ui.Modifier
+                                                .fillMaxSize()
+                                                .background(androidx.compose.ui.graphics.Color(0xFF020617).copy(alpha = subScrimAlpha)),
+                                        )
+                                    }
                                     androidx.compose.foundation.layout.Box(
                                         androidx.compose.ui.Modifier.fillMaxSize().onPreviewKeyEvent { ev ->
                                             if (ev.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
@@ -439,8 +454,8 @@ class MainActivity : ComponentActivity() {
                                             },
                                             label = "LauncherTabTransition",
                                         ) { tab ->
-                                        when (tab) {
-                                            app.flick.tv.home.LauncherTab.ForYou -> FlickScreen(
+                                        if (tab == app.flick.tv.home.LauncherTab.ForYou) {
+                                            FlickScreen(
                                                 state = if (ecoCfg.appsOnlyMode) state.copy(continueItems = emptyList(), previewChannels = emptyList()) else state,
                                                 actions = actions,
                                                 smartFeed = if (ecoCfg.appsOnlyMode) emptyList() else smartFeed,
@@ -462,6 +477,14 @@ class MainActivity : ComponentActivity() {
                                                 jellyfinRecs = jellyfinRecs,
                                                 onJellyfinRecClick = launchJellyfinClient,
                                             )
+                                        } else androidx.compose.foundation.layout.Box(
+                                            androidx.compose.ui.Modifier
+                                                .fillMaxSize()
+                                                .padding(top = 88.dp)
+                                                .clipToBounds(),
+                                        ) {
+                                        when (tab) {
+                                            app.flick.tv.home.LauncherTab.ForYou -> Unit
                                             app.flick.tv.home.LauncherTab.MoviesTv -> {
                                                 val mediaSnap by de.faserf.hamqtt.LauncherNotificationListenerService.media.collectAsStateWithLifecycle()
                                                 val banner = if (mediaSnap.isActive) {
@@ -544,6 +567,7 @@ class MainActivity : ComponentActivity() {
                                             )
                                         }
                                         }
+                                        }
                                     }
                                     app.flick.tv.home.GoogleTvTopTabs(
                                         selected = selectedTab,
@@ -559,7 +583,7 @@ class MainActivity : ComponentActivity() {
                                         activeProfile = activeProf,
                                         onOpenProfiles = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
                                         isIdle = isIdle,
-                                        isScrolled = selectedTab == app.flick.tv.home.LauncherTab.ForYou && !heroMetaVisible,
+                                        isScrolled = selectedTab != app.flick.tv.home.LauncherTab.ForYou || !heroMetaVisible,
                                         showWidgetsTab = ecoCfg.tvWidgetsTabEnabled,
                                         notificationCount = smartFeed.count { it.id == "ha_alert" || it.id == "ha_calendar" },
                                         onOpenNotifications = { showNotificationsDrawer = true },

@@ -300,7 +300,7 @@ fun LauncherSettingsHub(
                 modifier = Modifier.weight(1f),
                 label = "SettingsPane",
             ) { cat ->
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
                     when (cat) {
                         SettingsCategory.System -> {
                             val isPhoneUi = de.faserf.common.DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride)
@@ -532,7 +532,7 @@ private fun OsSettingRow(title: String, detail: String, icon: ImageVector, onCli
             Icon(icon, null, modifier = Modifier.size(20.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                Text(detail, fontSize = 12.sp, color = Color(0x99FFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(detail, fontSize = 12.sp, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Icon(Icons.Default.ChevronRight, null, modifier = Modifier.size(18.dp))
         }
