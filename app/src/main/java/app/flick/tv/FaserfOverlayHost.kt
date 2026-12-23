@@ -136,12 +136,26 @@ internal fun FaserfOverlayHost(
             onAuthenticated = { user -> onMessage("Signed in as $user") },
             onDismiss = dismissOverlay,
         )
-        EcosystemOverlay.SetupWizard -> app.flick.tv.home.SetupWizardDialog(
-            configStore = ecosystem.configStore,
-            onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
-            onRestoreBackup = { onMessage("Checking latest Media Hub backup...") },
-            onFinish = dismissOverlay,
-        )
+        EcosystemOverlay.SetupWizard -> {
+            var showQrInWizard by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            if (showQrInWizard) {
+                app.flick.tv.home.QrSsoLoginDialog(
+                    configStore = ecosystem.configStore,
+                    onAuthenticated = { user ->
+                        onMessage("Signed in as $user")
+                        showQrInWizard = false
+                    },
+                    onDismiss = { showQrInWizard = false },
+                )
+            } else {
+                app.flick.tv.home.SetupWizardDialog(
+                    configStore = ecosystem.configStore,
+                    onOpenQrLogin = { showQrInWizard = true },
+                    onRestoreBackup = { onMessage("Checking latest Media Hub backup...") },
+                    onFinish = dismissOverlay,
+                )
+            }
+        }
         EcosystemOverlay.TvRemote -> de.faserf.launcherux.TvRemoteScreen(
             configStore = ecosystem.configStore,
             onSendRemote = { payload -> de.faserf.hamqtt.HaMqttBridgeService.publishToPairedTv("remote/command", payload.toString()) },

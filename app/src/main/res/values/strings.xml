@@ -71,4 +71,21 @@
     <string name="media_requested">Requested</string>
     <string name="media_available">Available</string>
     <string name="media_close">Close</string>
+
+    <string name="setup_welcome_title">Welcome to Smart Home Launcher</string>
+    <string name="setup_welcome_body">Your Google TV &amp; Pixel home, Media Hub, Hermes Agent, and Home Assistant in one fast, clean launcher.</string>
+    <string name="setup_perms_title">Permissions &amp; Access</string>
+    <string name="setup_pair_title">Pair Hub (Optional)</string>
+    <string name="setup_pair_body">Scan once to connect Home Assistant, Media Hub &amp; Hermes. Pressing Back returns safely to this setup step.</string>
+    <string name="setup_ready_title">Ready to Go</string>
+    <string name="setup_ready_body">Restore your layout and profiles from Media Hub backup, or start fresh right away.</string>
+    <string name="setup_continue">Continue</string>
+    <string name="setup_back">Back</string>
+    <string name="setup_skip">Skip</string>
+    <string name="setup_skip_for_now">Skip for now</string>
+    <string name="setup_open_qr">Open QR Sign-In</string>
+    <string name="setup_restore_backup">Restore Backup</string>
+    <string name="setup_finish">Start Launcher</string>
+    <string name="setup_grant">Grant</string>
+    <string name="setup_granted">Granted</string>
 </resources>

@@ -1,6 +1,7 @@
 package app.flick.tv.home
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -120,13 +121,15 @@ fun UniversalWidgetsGrid(
             )
         }
     } else {
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(cols),
-            contentPadding = PaddingValues(top = topPad, start = horizPad, end = horizPad, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = modifier.fillMaxSize(),
-        ) {
+        BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+            if (maxHeight > 0.dp && maxWidth > 0.dp) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(cols),
+                    contentPadding = PaddingValues(top = topPad, start = horizPad, end = horizPad, bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
             item(key = "widgets_header", span = { GridItemSpan(cols) }) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -229,7 +232,9 @@ fun UniversalWidgetsGrid(
                             customizeBar = customizeBar,
                         )
                 }
+                }
             }
         }
     }
+}
 }
