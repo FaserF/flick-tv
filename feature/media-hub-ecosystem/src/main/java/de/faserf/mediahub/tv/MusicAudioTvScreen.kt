@@ -48,12 +48,12 @@ import de.faserf.designsystem.tokens.FaserfTvTokens
 import de.faserf.mediahub.controller.FaserfPlaybackController
 
 private enum class MusicTvSection(val label: String, val icon: ImageVector) {
-    Shelves("Home Shelves", Icons.Default.Home),
+    Shelves("Shelves", Icons.Default.Home),
     Library("Library", Icons.Default.LibraryMusic),
-    Search("Instant Search", Icons.Default.Search),
-    AudioLab("Audio Lab DSP", Icons.Default.Equalizer),
+    Search("Search", Icons.Default.Search),
+    AudioLab("Audio Lab", Icons.Default.Equalizer),
     Extensions("Extensions", Icons.Default.Extension),
-    Together("Together Room", Icons.Default.Groups),
+    Together("Together", Icons.Default.Groups),
     NowPlaying("Now Playing", Icons.Default.PlayArrow),
 }
 
@@ -66,6 +66,7 @@ fun MusicAudioTvScreen(
     onBackHome: () -> Unit,
     onBindFocusAction: ((() -> Unit) -> Unit)? = null,
     onOpenAdminWeb: () -> Unit = onBackHome,
+    onOpenQrLogin: () -> Unit = {},
 ) {
     val ui by controller.uiState.collectAsState()
     var section by remember { mutableStateOf(MusicTvSection.Shelves) }
@@ -111,7 +112,7 @@ fun MusicAudioTvScreen(
                 ActionChip("Now Playing", selected = true) { showFullNowPlaying = true }
             }
 
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
                 itemsIndexed(MusicTvSection.entries) { idx, item ->
                     val active = item == section
                     Surface(
@@ -128,9 +129,9 @@ fun MusicAudioTvScreen(
                             focusedBorder = Border(BorderStroke(FaserfTvTokens.FocusBorderDp.dp, Color.White), shape = RoundedCornerShape(999.dp)),
                         ),
                     ) {
-                        Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(item.icon, item.label, modifier = Modifier.size(16.dp))
-                            Text(item.label, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(item.icon, item.label, modifier = Modifier.size(15.dp))
+                            Text(item.label, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
@@ -141,6 +142,7 @@ fun MusicAudioTvScreen(
                     ui = ui,
                     isLibrary = section == MusicTvSection.Library,
                     onRetry = controller::refreshHomeAndLibrary,
+                    onOpenQrLogin = onOpenQrLogin,
                     onPlay = { t, q -> controller.playTrack(t, q); showFullNowPlaying = true },
                 )
                 MusicTvSection.Search -> SearchSection(ui, controller) { t, q -> controller.playTrack(t, q); showFullNowPlaying = true }

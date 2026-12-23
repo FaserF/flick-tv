@@ -515,6 +515,7 @@ class MainActivity : ComponentActivity() {
                                                 controller = ecosystem.playbackController,
                                                 onBackHome = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
                                                 onBindFocusAction = { fn -> focusTabAction = fn },
+                                                onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
                                             )
                                             app.flick.tv.home.LauncherTab.HomeAssistant -> app.flick.tv.home.HomeAssistantTabScreen(
                                                 configStore = ecosystem.configStore,

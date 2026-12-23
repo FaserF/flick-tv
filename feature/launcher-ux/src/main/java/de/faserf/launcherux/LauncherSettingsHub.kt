@@ -126,7 +126,7 @@ fun LauncherThreeWayPrompt(
                 ThreeWayTileCard(
                     icon = Icons.Default.Settings,
                     title = "Launcher Settings",
-                    subtitle = "Layout, MQTT, updates & backups",
+                    subtitle = "Layout, MQTT & backups",
                     accent = Color(0xFF818CF8),
                     modifier = Modifier.weight(1f),
                     onClick = onLauncherSettings,
@@ -161,7 +161,7 @@ private fun ThreeWayTileCard(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(148.dp),
+        modifier = modifier.height(156.dp),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(18.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color(0xAA1E293B),
@@ -182,7 +182,14 @@ private fun ThreeWayTileCard(
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(subtitle, color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 2)
+                Text(
+                    subtitle,
+                    color = Color(0xFF94A3B8),
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

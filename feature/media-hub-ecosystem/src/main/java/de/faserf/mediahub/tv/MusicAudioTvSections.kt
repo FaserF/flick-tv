@@ -92,12 +92,16 @@ internal fun ShelvesAndLibrarySection(
     ui: NativePlayerUiState,
     isLibrary: Boolean,
     onRetry: () -> Unit,
+    onOpenQrLogin: () -> Unit = {},
     onPlay: (PlaybackTrack, List<PlaybackTrack>) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (ui.catalogError.isNotBlank()) {
+            val isAuthError = ui.catalogError.contains("401")
+            val msg = if (isAuthError) "Media Hub sign-in required — pair via QR." else ui.catalogError
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(ui.catalogError, color = Color(0xFFFCA5A5), fontSize = 13.sp)
+                Text(msg, color = if (isAuthError) Color(0xFFFCD34D) else Color(0xFFFCA5A5), fontSize = 13.sp)
+                if (isAuthError) ActionChip("Pair QR", selected = true, onClick = onOpenQrLogin)
                 ActionChip("Retry", onClick = onRetry)
             }
         }

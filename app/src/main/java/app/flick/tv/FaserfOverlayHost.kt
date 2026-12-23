@@ -101,6 +101,7 @@ internal fun FaserfOverlayHost(
                 de.faserf.mediahub.tv.MusicAudioTvScreen(
                     controller = ecosystem.playbackController,
                     onBackHome = dismissOverlay,
+                    onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
                 )
             } else {
                 de.faserf.mediahub.MediaHubEcosystemScreen(
