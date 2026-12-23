@@ -8,7 +8,10 @@ import app.flick.tv.json.JsonStructure
 
 /** Limits apply before a JSON library can recurse or allocate large collections. */
 object BridgeProtocol {
-    const val VERSION = 1
+    const val VERSION = 2
+    const val LEGACY_VERSION = 1
+    const val WS_NAMESPACE = "smarthome_launcher"
+    const val LEGACY_WS_NAMESPACE = "flick_tv"
     const val MAX_FRAME_BYTES = 512 * 1024
     private val identifier = Regex("[A-Za-z0-9_.:-]{1,64}")
     private val profileId = Regex("[A-Za-z0-9_-]{1,64}")
@@ -22,7 +25,10 @@ object BridgeProtocol {
 
     internal fun event(value: JSONObject, receivedAtNanos: Long = System.nanoTime()): BridgeEvent {
         keys(value, setOf("type", "protocol", "request_id", "command", "data"))
-        if (value.has("protocol")) require(number(value, "protocol") == VERSION.toDouble()) { "Unsupported integration protocol" }
+        if (value.has("protocol")) {
+            val proto = number(value, "protocol")
+            require(proto == VERSION.toDouble() || proto == LEGACY_VERSION.toDouble()) { "Unsupported integration protocol" }
+        }
         return when (string(value, "type", 16)) {
             "paired" -> { keys(value, setOf("type", "protocol")); BridgeEvent.Paired }
             "command" -> {
