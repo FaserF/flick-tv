@@ -112,3 +112,17 @@ jobs:
           files: |
             smarthome-launcher/flick-tv-release.apk
             smarthome-launcher/flick-tv-fullfleet-release.apk
+
+  virtual-android-e2e:
+    needs: verify
+    if: (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && vars.ENABLE_VIRTUAL_ANDROID_E2E == 'true'
+    uses: FaserF/repo-template/.github/workflows/reusable-android-e2e.yml@main
+    with:
+      apk_artifact_name: flick-tv-release-apk
+      apk_path: .e2e-apk/flick-tv-release.apk
+      package_name: de.fabiseitz.launcher
+      main_activity: de.fabiseitz.launcher/app.flick.tv.MainActivity
+      dpad_smoke_keys: "22 20 19 4"
+      runner: dell-worker
+      continue_on_unavailable: true
+    secrets: inherit
