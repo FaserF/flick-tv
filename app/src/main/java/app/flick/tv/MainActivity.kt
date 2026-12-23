@@ -21,10 +21,18 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -233,12 +241,15 @@ class MainActivity : ComponentActivity() {
                                 requestedOrientation = if (isPhoneMode) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                                     else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                                 val controller = WindowCompat.getInsetsController(window, window.decorView)
-                                controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                                 if (isPhoneMode) {
+                                    // Never use sticky-immersive transient bars on phone: QuickStep needs uncontested bottom-edge swipes for Recents.
+                                    controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
                                     controller.show(WindowInsetsCompat.Type.systemBars())
                                     controller.isAppearanceLightStatusBars = false
                                     controller.isAppearanceLightNavigationBars = false
+                                    androidx.core.view.ViewCompat.setSystemGestureExclusionRects(window.decorView, emptyList())
                                 } else {
+                                    controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                                     controller.hide(WindowInsetsCompat.Type.systemBars())
                                 }
                                 // Enable 120+ Hz high refresh rate on phones; keep TV at stable 60 Hz.
@@ -263,11 +274,23 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                                var phoneBackdropProgress by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
                                 // Hardware-accelerated 720p backdrop: Dynamic Focused Continue Watching OR Seerr OR Unified Pool
                                 val activeSeerr = if (unifiedWall.sourceMode == de.faserf.common.WallpaperSourceMode.Seerr && ecoCfg.seerrConnected && seerrItems.isNotEmpty()) {
                                     seerrItems[seerrIdx % seerrItems.size]
                                 } else null
                                 val dynamicBackdrop = if (!isPhoneMode) focusedContinueBackdrop ?: activeSeerr else activeSeerr
+                                androidx.compose.foundation.layout.Box(
+                                    androidx.compose.ui.Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            if (isPhoneMode && phoneBackdropProgress > 0.001f) {
+                                                val s = 1f + 0.07f * phoneBackdropProgress
+                                                scaleX = s
+                                                scaleY = s
+                                            }
+                                        },
+                                ) {
                                 if (dynamicBackdrop != null) {
                                     app.flick.tv.home.SeerrWallpaperBackdrop(
                                         item = dynamicBackdrop,
@@ -310,11 +333,25 @@ class MainActivity : ComponentActivity() {
                                         ),
                                     )
                                 }
+                                if (isPhoneMode && phoneBackdropProgress > 0.001f) {
+                                    androidx.compose.foundation.layout.Box(
+                                        androidx.compose.ui.Modifier
+                                            .fillMaxSize()
+                                            .background(androidx.compose.ui.graphics.Color(0xFF020617).copy(alpha = (phoneBackdropProgress * 0.45f).coerceIn(0f, 0.45f))),
+                                    )
+                                }
+                                }
                                 if (isPhoneMode) {
+                                    val phoneHomeShortcut by homeShortcutVersion.collectAsStateWithLifecycle()
                                     app.flick.tv.home.PixelPhoneShell(
                                         apps = state.apps,
                                         configStore = ecosystem.configStore,
                                         playbackController = ecosystem.playbackController,
+                                        homeShortcutVersion = phoneHomeShortcut,
+                                        weather = state.weather,
+                                        homeControls = state.homeControls,
+                                        onToggleHomeControl = { ctrl -> model.setHomePower(ctrl, ctrl.state != "on") },
+                                        onBackdropProgressChange = { phoneBackdropProgress = it },
                                         onLaunchApp = actions.launchApp,
                                         onOpenHermes = { ecosystem.openOverlay(EcosystemOverlay.HermesAgent) },
                                         onOpenMediaHub = { ecosystem.openOverlay(EcosystemOverlay.MediaHub) },
@@ -735,26 +772,58 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                        androidx.activity.compose.BackHandler(enabled = ecoOverlay != EcosystemOverlay.None) {
+                            ecosystem.closeOverlay()
+                        }
                         if (ecoOverlay != EcosystemOverlay.None) {
-                            FaserfOverlayHost(
-                                activity = this@MainActivity,
-                                ecoOverlay = ecoOverlay,
-                                ecosystem = ecosystem,
-                                ecoCfg = ecoCfg,
-                                tuning = tuning,
-                                djHandler = djHandler,
-                                openAndroid = { openAndroid(it) },
-                                onSelectTab = { selectedTab = it },
-                                onResetDefaultLayout = {
-                                    model.updateSettings(state.settings, state.settings.copy(favorites = null))
-                                    model.message("Home layout reset to default 13 apps")
-                                },
-                                onTriggerBackup = { model.prepareBackup(); model.message("Backup queued for Media Hub sync") },
-                                onTriggerRestore = { model.message("Checking latest Media Hub backup...") },
-                                onMessage = model::message,
-                                pendingMusicAiMood = pendingMusicAiMood,
-                                onMusicAiMoodConsumed = { pendingMusicAiMood = "" },
-                            )
+                            val isPhoneOverlay = remember(ecoCfg.formFactorOverride) {
+                                de.faserf.common.DeviceModeHelper.isPhoneMode(this@MainActivity, ecoCfg.formFactorOverride)
+                            }
+                            val overlayContent: @Composable () -> Unit = {
+                                if (isPhoneOverlay && (ecoOverlay == EcosystemOverlay.MediaHub || ecoOverlay == EcosystemOverlay.Music)) {
+                                    de.faserf.mediahub.phone.MusicPhoneScreen(
+                                        controller = ecosystem.playbackController,
+                                        configStore = ecosystem.configStore,
+                                        onBack = { ecosystem.closeOverlay() },
+                                        onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                                    )
+                                } else {
+                                    FaserfOverlayHost(
+                                        activity = this@MainActivity,
+                                        ecoOverlay = ecoOverlay,
+                                        ecosystem = ecosystem,
+                                        ecoCfg = ecoCfg,
+                                        tuning = tuning,
+                                        djHandler = djHandler,
+                                        openAndroid = { openAndroid(it) },
+                                        onSelectTab = { selectedTab = it },
+                                        onResetDefaultLayout = {
+                                            app.flick.tv.phone.PhoneWorkspaceStore.clearDisk(this@MainActivity)
+                                            model.updateSettings(state.settings, state.settings.copy(favorites = null))
+                                            model.message("Home layout reset to default")
+                                        },
+                                        onTriggerBackup = { model.prepareBackup(); model.message("Backup queued for Media Hub sync") },
+                                        onTriggerRestore = { model.message("Checking latest Media Hub backup...") },
+                                        onMessage = model::message,
+                                        pendingMusicAiMood = pendingMusicAiMood,
+                                        onMusicAiMoodConsumed = { pendingMusicAiMood = "" },
+                                    )
+                                }
+                            }
+                            if (isPhoneOverlay) {
+                                val safeInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                                androidx.compose.foundation.layout.Box(
+                                    androidx.compose.ui.Modifier
+                                        .fillMaxSize()
+                                        .background(androidx.compose.ui.graphics.Color(0xFF060913))
+                                        .windowInsetsPadding(safeInsets)
+                                        .consumeWindowInsets(safeInsets),
+                                ) {
+                                    overlayContent()
+                                }
+                            } else {
+                                overlayContent()
+                            }
                         }
                     }
                 }
@@ -766,14 +835,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
-        val handledSurface = ecosystem.handleIncomingIntent(intent)
-        if (!handledSurface && intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
+        val isHomeIntent = intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)
+        if (isHomeIntent) {
+            setIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
             ecosystem.closeOverlay()
             runtime.notifications.closeLauncherCamera()
             homeShortcutVersion.value += 1
             model.requestHome()
+            return
         }
+        setIntent(intent)
+        ecosystem.handleIncomingIntent(intent)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -783,24 +855,52 @@ class MainActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
     }
 
-    override fun onResume() {
-        super.onResume()
-        ecosystem.prewarmer.onForegroundChanged(true)
+    override fun onStart() {
+        super.onStart()
         if (::model.isInitialized) {
             model.setContinueAccess(checkSelfPermission(READ_TV_LISTINGS) == PackageManager.PERMISSION_GRANTED)
             model.setActive(true)
             runtime.resume()
-            runtime.updates.refresh()
+            lifecycleScope.launch {
+                kotlinx.coroutines.delay(600L)
+                runtime.updates.refresh()
+            }
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        ecosystem.prewarmer.onForegroundChanged(true)
+    }
+
     override fun onPause() {
         ecosystem.prewarmer.onForegroundChanged(false)
         if (::model.isInitialized) {
             runtime.notifications.closeLauncherCamera()
+        }
+        super.onPause()
+    }
+
+    override fun onStop() {
+        if (::model.isInitialized) {
             model.setActive(false)
             runtime.pause()
         }
-        super.onPause()
+        super.onStop()
+    }
+
+    private fun isDefaultHomeLauncher(): Boolean {
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val resolved = packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+        return resolved?.activityInfo?.packageName == packageName
+    }
+
+    override fun finish() {
+        if (isDefaultHomeLauncher()) {
+            ecosystem.closeOverlay()
+            return
+        }
+        super.finish()
     }
 
     private fun openAndroid(intent: Intent) {

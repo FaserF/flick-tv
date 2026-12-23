@@ -1,0 +1,351 @@
+// SPDX-License-Identifier: MIT
+package app.flick.tv.phone
+
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetManager
+import android.os.Bundle
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import app.flick.tv.apps.AppEntry
+import de.faserf.hamqtt.PhoneNotificationBadge
+import kotlin.math.roundToInt
+
+/**
+ * Interactive 2D cell-grid workspace page supporting:
+ * - Configurable `columns x rows` cell layout (4x4..5x6)
+ * - Live drag-and-drop cell repositioning + folder creation ring on icon hover
+ * - Double-tap empty space & Long-press empty space hooks
+ * - Hosted native Android `AppWidgetHostView` widgets with resize handles
+ */
+@Composable
+fun PhoneWorkspaceGrid(
+    pageIndex: Int,
+    items: List<PhoneGridItem>,
+    appsByPkg: Map<String, AppEntry>,
+    badges: Map<String, PhoneNotificationBadge>,
+    config: PhoneLauncherConfig,
+    widgetHost: AppWidgetHost,
+    resizingWidgetId: String?,
+    onSetResizingWidget: (String?) -> Unit,
+    onResizeWidget: (String, Int, Int) -> Unit,
+    onRemoveItem: (String) -> Unit,
+    onMoveOrMerge: (String, Int, Int, Int) -> Unit,
+    onLaunchApp: (AppEntry, Rect?) -> Unit,
+    onLaunchShortcut: (PhoneGridItem.ShortcutTile, Rect?) -> Unit,
+    onLongPressApp: (AppEntry, PhoneGridItem.AppTile, Rect?) -> Unit,
+    onOpenFolder: (PhoneGridItem.FolderTile, Rect?) -> Unit,
+    onEmptyLongPress: () -> Unit,
+    onEmptyDoubleTap: () -> Unit,
+    onDragStateChanged: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val density = LocalDensity.current
+    val pageItems = remember(items, pageIndex) { items.filter { it.page == pageIndex } }
+
+    var draggingId by remember { mutableStateOf<String?>(null) }
+    var dragOffset by remember { mutableStateOf(Offset.Zero) }
+    var hoverCell by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .pointerInput(pageIndex) {
+                detectTapGestures(
+                    onDoubleTap = { onEmptyDoubleTap() },
+                    onLongPress = {
+                        PhoneHaptics.longPress(view)
+                        onEmptyLongPress()
+                    },
+                )
+            },
+    ) {
+        val cellW = maxWidth / config.gridColumns
+        val cellH = maxHeight / config.gridRows
+        val cellWPx = with(density) { cellW.toPx() }.coerceAtLeast(1f)
+        val cellHPx = with(density) { cellH.toPx() }.coerceAtLeast(1f)
+
+        // Subtle target indicator & folder-creation ring while dragging
+        hoverCell?.let { (hx, hy) ->
+            val occupiedByApp = pageItems.any {
+                it.id != draggingId && it.cellX == hx && it.cellY == hy &&
+                    (it is PhoneGridItem.AppTile || it is PhoneGridItem.FolderTile)
+            }
+            Box(
+                modifier = Modifier
+                    .offset(x = cellW * hx, y = cellH * hy)
+                    .size(cellW, cellH)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(if (occupiedByApp) 999.dp else 20.dp))
+                    .background(
+                        if (occupiedByApp) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                        else Color(0x28FFFFFF),
+                    )
+                    .border(
+                        width = if (occupiedByApp) 2.dp else 1.dp,
+                        color = if (occupiedByApp) MaterialTheme.colorScheme.primary else Color(0x66FFFFFF),
+                        shape = RoundedCornerShape(if (occupiedByApp) 999.dp else 20.dp),
+                    ),
+            )
+        }
+
+        pageItems.forEach { item ->
+            val isDragging = draggingId == item.id
+            val baseX = cellW * item.cellX
+            val baseY = cellH * item.cellY
+            val tileW = cellW * item.spanX
+            val tileH = cellH * item.spanY
+
+            Box(
+                modifier = Modifier
+                    .offset(x = baseX, y = baseY)
+                    .size(tileW, tileH)
+                    .graphicsLayer {
+                        if (isDragging) {
+                            translationX = dragOffset.x
+                            translationY = dragOffset.y
+                            scaleX = 1.08f
+                            scaleY = 1.08f
+                            alpha = 0.94f
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                when (item) {
+                    is PhoneGridItem.AppTile -> {
+                        val entry = appsByPkg[item.packageName]
+                        if (entry != null) {
+                            PhoneAdaptiveIconTile(
+                                entry = entry,
+                                config = config,
+                                showLabel = config.showHomeLabels,
+                                badgeCount = badges[entry.packageName]?.count ?: 0,
+                                onClick = { rect ->
+                                    if (resizingWidgetId != null) onSetResizingWidget(null)
+                                    else onLaunchApp(entry, rect)
+                                },
+                                onLongClick = { rect -> onLongPressApp(entry, item, rect) },
+                                onDragStart = {
+                                    draggingId = item.id
+                                    dragOffset = Offset.Zero
+                                    hoverCell = item.cellX to item.cellY
+                                    onDragStateChanged(true)
+                                },
+                                onDragMove = { delta ->
+                                    dragOffset += delta
+                                    val cx = (item.cellX + (dragOffset.x / cellWPx).roundToInt()).coerceIn(0, config.gridColumns - 1)
+                                    val cy = (item.cellY + (dragOffset.y / cellHPx).roundToInt()).coerceIn(0, config.gridRows - 1)
+                                    if (hoverCell != cx to cy) {
+                                        hoverCell = cx to cy
+                                        PhoneHaptics.tick(view)
+                                    }
+                                },
+                                onDragEnd = {
+                                    val target = hoverCell
+                                    draggingId = null
+                                    dragOffset = Offset.Zero
+                                    hoverCell = null
+                                    onDragStateChanged(false)
+                                    if (target != null && (target.first != item.cellX || target.second != item.cellY)) {
+                                        onMoveOrMerge(item.id, pageIndex, target.first, target.second)
+                                    }
+                                },
+                                onSwipeUp = if (config.swipeOnIconEnabled && !item.swipeShortcutId.isNullOrBlank()) {
+                                    { rect ->
+                                        val sc = PhoneShortcuts.loadForPackage(context, entry.packageName)
+                                            .firstOrNull { it.id == item.swipeShortcutId }
+                                        if (sc != null) PhoneShortcuts.launch(context, sc, view, rect)
+                                    }
+                                } else null,
+                            )
+                        }
+                    }
+
+                    is PhoneGridItem.ShortcutTile -> {
+                        val entry = appsByPkg[item.packageName]
+                        if (entry != null) {
+                            PhoneAdaptiveIconTile(
+                                entry = entry.copy(name = item.label.ifBlank { entry.name }),
+                                config = config,
+                                showLabel = config.showHomeLabels,
+                                onClick = { rect -> onLaunchShortcut(item, rect) },
+                                onLongClick = { onRemoveItem(item.id) },
+                            )
+                        }
+                    }
+
+                    is PhoneGridItem.FolderTile -> {
+                        val entries = item.packages.mapNotNull { appsByPkg[it] }
+                        val count = item.packages.sumOf { badges[it]?.count ?: 0 }
+                        PhoneFolderPreviewTile(
+                            title = item.title,
+                            entries = entries,
+                            config = config,
+                            showLabel = config.showHomeLabels,
+                            badgeCount = count,
+                            onClick = { rect -> onOpenFolder(item, rect) },
+                            onSwipeUp = if (item.swipeFirstApp && entries.isNotEmpty()) {
+                                { rect -> onLaunchApp(entries.first(), rect) }
+                            } else null,
+                        )
+                    }
+
+                    is PhoneGridItem.WidgetTile -> {
+                        val isResizing = resizingWidgetId == item.id
+                        val widgetInfo = remember(item.appWidgetId) {
+                            runCatching { AppWidgetManager.getInstance(context).getAppWidgetInfo(item.appWidgetId) }.getOrNull()
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(6.dp)
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(Color(0x660F172A))
+                                .border(
+                                    width = if (isResizing) 2.dp else 1.dp,
+                                    color = if (isResizing) MaterialTheme.colorScheme.primary else Color(0x28FFFFFF),
+                                    shape = RoundedCornerShape(22.dp),
+                                ),
+                        ) {
+                            if (widgetInfo != null) {
+                                AndroidView(
+                                    factory = { ctx ->
+                                        widgetHost.createView(ctx, item.appWidgetId, widgetInfo).apply {
+                                            setAppWidget(item.appWidgetId, widgetInfo)
+                                            setOnLongClickListener {
+                                                PhoneHaptics.longPress(view)
+                                                onSetResizingWidget(item.id)
+                                                true
+                                            }
+                                        }
+                                    },
+                                    update = { hv ->
+                                        val opts = Bundle().apply {
+                                            val wDp = (tileW.value - 12f).toInt().coerceAtLeast(40)
+                                            val hDp = (tileH.value - 12f).toInt().coerceAtLeast(40)
+                                            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, wDp)
+                                            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, wDp)
+                                            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, hDp)
+                                            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, hDp)
+                                        }
+                                        runCatching { hv.updateAppWidgetOptions(opts) }
+                                    },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else {
+                                Text(
+                                    text = "Widget unavailable",
+                                    color = Color(0xB3FFFFFF),
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.align(Alignment.Center),
+                                )
+                            }
+                            if (isResizing) {
+                                WidgetResizeOverlay(
+                                    spanX = item.spanX,
+                                    spanY = item.spanY,
+                                    onGrowX = { onResizeWidget(item.id, item.spanX + 1, item.spanY) },
+                                    onShrinkX = { onResizeWidget(item.id, item.spanX - 1, item.spanY) },
+                                    onGrowY = { onResizeWidget(item.id, item.spanX, item.spanY + 1) },
+                                    onShrinkY = { onResizeWidget(item.id, item.spanX, item.spanY - 1) },
+                                    onRemove = { onRemoveItem(item.id); onSetResizingWidget(null) },
+                                    modifier = Modifier.align(Alignment.BottomCenter).padding(6.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WidgetResizeOverlay(
+    spanX: Int,
+    spanY: Int,
+    onGrowX: () -> Unit,
+    onShrinkX: () -> Unit,
+    onGrowY: () -> Unit,
+    onShrinkY: () -> Unit,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(Color(0xE60F172A))
+            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f), RoundedCornerShape(999.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ResizeChip(Icons.Rounded.Remove, onShrinkX)
+        Text("W$spanX", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        ResizeChip(Icons.Rounded.Add, onGrowX)
+        ResizeChip(Icons.Rounded.Remove, onShrinkY)
+        Text("H$spanY", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        ResizeChip(Icons.Rounded.Add, onGrowY)
+        ResizeChip(Icons.Rounded.Close, onRemove, tint = Color(0xFFFB7185))
+    }
+}
+
+@Composable
+private fun ResizeChip(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    tint: Color = Color.White,
+) {
+    Box(
+        modifier = Modifier
+            .size(26.dp)
+            .clip(CircleShape)
+            .background(Color(0x33FFFFFF))
+            .pointerInput(Unit) { detectTapGestures { onClick() } },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+    }
+}

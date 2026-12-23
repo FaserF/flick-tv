@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: MIT
+package app.flick.tv.phone
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+enum class PhoneIconShape(val label: String) {
+    CIRCLE("Circle"),
+    SQUIRCLE("Squircle"),
+    ROUNDED_SQUARE("Rounded"),
+    TEARDROP("Teardrop"),
+}
+
+enum class PhoneSwipeDownAction(val label: String) {
+    NOTIFICATIONS("Notifications"),
+    UNIVERSAL_SEARCH("Universal Search"),
+    QUICK_SETTINGS("Quick Settings"),
+    SMART_HOME("Smart Home"),
+}
+
+enum class PhoneDoubleTapAction(val label: String) {
+    LOCK_SCREEN("Lock Screen"),
+    HERMES_AI("Ask Hermes / Gemini"),
+    HA_QUICK_CONTROL("Smart Home"),
+    NONE("Disabled"),
+}
+
+data class PhoneLauncherConfig(
+    val gridColumns: Int = 4,
+    val gridRows: Int = 5,
+    val iconShape: PhoneIconShape = PhoneIconShape.CIRCLE,
+    val themedIcons: Boolean = false,
+    val iconScale: Float = 1.0f,
+    val showHomeLabels: Boolean = true,
+    val showDrawerLabels: Boolean = true,
+    val showNotificationDots: Boolean = true,
+    val hybridHotseatEnabled: Boolean = true,
+    val drawerAutoKeyboard: Boolean = false,
+    val drawerCategoryChips: Boolean = true,
+    val hiddenPackages: Set<String> = emptySet(),
+    val swipeDownAction: PhoneSwipeDownAction = PhoneSwipeDownAction.NOTIFICATIONS,
+    val doubleTapAction: PhoneDoubleTapAction = PhoneDoubleTapAction.LOCK_SCREEN,
+    val swipeOnIconEnabled: Boolean = true,
+    val qsbShowVoice: Boolean = true,
+    val qsbShowLensQr: Boolean = true,
+    val qsbShowAi: Boolean = true,
+    val lockPromptShown: Boolean = false,
+)
+
+class PhoneLauncherPrefsStore(context: Context) {
+    private val prefs: SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val _state = MutableStateFlow(load())
+    val state: StateFlow<PhoneLauncherConfig> = _state.asStateFlow()
+
+    val current: PhoneLauncherConfig get() = _state.value
+
+    private fun load(): PhoneLauncherConfig = PhoneLauncherConfig(
+        gridColumns = prefs.getInt(K_COLS, 4).coerceIn(4, 5),
+        gridRows = prefs.getInt(K_ROWS, 5).coerceIn(4, 6),
+        iconShape = parseEnum(prefs.getString(K_SHAPE, null), PhoneIconShape.CIRCLE),
+        themedIcons = prefs.getBoolean(K_THEMED, false),
+        iconScale = prefs.getFloat(K_SCALE, 1.0f).coerceIn(0.85f, 1.15f),
+        showHomeLabels = prefs.getBoolean(K_HOME_LABELS, true),
+        showDrawerLabels = prefs.getBoolean(K_DRAWER_LABELS, true),
+        showNotificationDots = prefs.getBoolean(K_DOTS, true),
+        hybridHotseatEnabled = prefs.getBoolean(K_HYBRID_DOCK, true),
+        drawerAutoKeyboard = prefs.getBoolean(K_AUTO_KB, false),
+        drawerCategoryChips = prefs.getBoolean(K_CAT_CHIPS, true),
+        hiddenPackages = prefs.getStringSet(K_HIDDEN, emptySet()).orEmpty().toSet(),
+        swipeDownAction = parseEnum(prefs.getString(K_SWIPE_DOWN, null), PhoneSwipeDownAction.NOTIFICATIONS),
+        doubleTapAction = parseEnum(prefs.getString(K_DOUBLE_TAP, null), PhoneDoubleTapAction.LOCK_SCREEN),
+        swipeOnIconEnabled = prefs.getBoolean(K_SWIPE_ICON, true),
+        qsbShowVoice = prefs.getBoolean(K_QSB_VOICE, true),
+        qsbShowLensQr = prefs.getBoolean(K_QSB_QR, true),
+        qsbShowAi = prefs.getBoolean(K_QSB_AI, true),
+        lockPromptShown = prefs.getBoolean(K_LOCK_PROMPT, false),
+    )
+
+    fun update(transform: (PhoneLauncherConfig) -> PhoneLauncherConfig) {
+        val next = transform(_state.value).let { cfg ->
+            cfg.copy(
+                gridColumns = cfg.gridColumns.coerceIn(4, 5),
+                gridRows = cfg.gridRows.coerceIn(4, 6),
+                iconScale = cfg.iconScale.coerceIn(0.85f, 1.15f),
+            )
+        }
+        prefs.edit()
+            .putInt(K_COLS, next.gridColumns)
+            .putInt(K_ROWS, next.gridRows)
+            .putString(K_SHAPE, next.iconShape.name)
+            .putBoolean(K_THEMED, next.themedIcons)
+            .putFloat(K_SCALE, next.iconScale)
+            .putBoolean(K_HOME_LABELS, next.showHomeLabels)
+            .putBoolean(K_DRAWER_LABELS, next.showDrawerLabels)
+            .putBoolean(K_DOTS, next.showNotificationDots)
+            .putBoolean(K_HYBRID_DOCK, next.hybridHotseatEnabled)
+            .putBoolean(K_AUTO_KB, next.drawerAutoKeyboard)
+            .putBoolean(K_CAT_CHIPS, next.drawerCategoryChips)
+            .putStringSet(K_HIDDEN, next.hiddenPackages)
+            .putString(K_SWIPE_DOWN, next.swipeDownAction.name)
+            .putString(K_DOUBLE_TAP, next.doubleTapAction.name)
+            .putBoolean(K_SWIPE_ICON, next.swipeOnIconEnabled)
+            .putBoolean(K_QSB_VOICE, next.qsbShowVoice)
+            .putBoolean(K_QSB_QR, next.qsbShowLensQr)
+            .putBoolean(K_QSB_AI, next.qsbShowAi)
+            .putBoolean(K_LOCK_PROMPT, next.lockPromptShown)
+            .apply()
+        _state.value = next
+    }
+
+    private inline fun <reified T : Enum<T>> parseEnum(raw: String?, fallback: T): T =
+        raw?.let { name -> enumValues<T>().firstOrNull { it.name == name } } ?: fallback
+
+    companion object {
+        private const val PREFS_NAME = "phone_launcher_prefs_v2"
+        private const val K_COLS = "grid_cols"
+        private const val K_ROWS = "grid_rows"
+        private const val K_SHAPE = "icon_shape"
+        private const val K_THEMED = "themed_icons"
+        private const val K_SCALE = "icon_scale"
+        private const val K_HOME_LABELS = "home_labels"
+        private const val K_DRAWER_LABELS = "drawer_labels"
+        private const val K_DOTS = "notif_dots"
+        private const val K_HYBRID_DOCK = "hybrid_dock"
+        private const val K_AUTO_KB = "drawer_auto_kb"
+        private const val K_CAT_CHIPS = "drawer_cat_chips"
+        private const val K_HIDDEN = "hidden_pkgs"
+        private const val K_SWIPE_DOWN = "swipe_down"
+        private const val K_DOUBLE_TAP = "double_tap"
+        private const val K_SWIPE_ICON = "swipe_icon"
+        private const val K_QSB_VOICE = "qsb_voice"
+        private const val K_QSB_QR = "qsb_qr"
+        private const val K_QSB_AI = "qsb_ai"
+        private const val K_LOCK_PROMPT = "lock_prompt_shown"
+
+        @Volatile
+        private var cached: PhoneLauncherPrefsStore? = null
+
+        fun get(context: Context): PhoneLauncherPrefsStore =
+            cached ?: synchronized(this) {
+                cached ?: PhoneLauncherPrefsStore(context.applicationContext).also { cached = it }
+            }
+    }
+}

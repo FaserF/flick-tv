@@ -60,6 +60,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private var weatherLoop: Job? = null
     private var displayedWeatherLocation: WeatherLocation? = null
     private val catalogueActive = MutableStateFlow(false)
+    private var loadedCatalogueRevision = -1L
     private var continueRead: Job? = null
     private var active = true
 
@@ -70,11 +71,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 allApps = cachedMeta + ecosystem.virtualEntries(cachedMeta)
                 updateCatalogue()
             }
-            combine(catalogue.revision, catalogueActive) { _, visible -> visible }.collectLatest { visible ->
+            combine(catalogue.revision, catalogueActive) { rev, visible -> rev to visible }.collectLatest { (rev, visible) ->
                 if (visible) {
+                    if (allApps.isNotEmpty() && rev == loadedCatalogueRevision) {
+                        mutable.update { if (it.loading) it.copy(loading = false) else it }
+                        return@collectLatest
+                    }
                     try {
                         val rawApps = catalogue.apps()
                         allApps = rawApps + ecosystem.virtualEntries(rawApps)
+                        loadedCatalogueRevision = rev
                         updateCatalogue()
                         mutable.update { it.copy(loading = false) }
                     } catch (cancelled: CancellationException) { throw cancelled }

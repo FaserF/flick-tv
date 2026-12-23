@@ -9,10 +9,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -20,18 +23,22 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.QueuePlayNext
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +46,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,7 +61,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import de.faserf.cinemaproto.api.MusicBitratePreset
+import de.faserf.common.EcosystemConfigStore
+import de.faserf.common.SmartMusicRecommendationEngine
 import de.faserf.designsystem.glass.FaserfGlassTier
+import kotlinx.coroutines.launch
 import de.faserf.mediacore.sync.PlaybackTrack
 import de.faserf.mediahub.cast.MusicCastBar
 import de.faserf.mediahub.cast.MusicCastPickerDialog
@@ -82,14 +93,20 @@ private enum class MusicPhoneTab(val label: String) {
 fun MusicPhoneScreen(
     controller: FaserfPlaybackController,
     tier: FaserfGlassTier = FaserfGlassTier.FROST_BLUR,
+    configStore: EcosystemConfigStore? = null,
     onOpenNowPlaying: (() -> Unit)? = null,
+    onBack: (() -> Unit)? = null,
+    onOpenSettings: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val ui by controller.uiState.collectAsState()
+    val scope = rememberCoroutineScope()
     var activeTab by remember { mutableStateOf(MusicPhoneTab.DISCOVER) }
     var searchQuery by remember { mutableStateOf("") }
     var showCastPicker by remember { mutableStateOf(false) }
     var expandedPlayer by remember { mutableStateOf(false) }
+    var activeMood by remember { mutableStateOf("") }
+    var moodTracks by remember { mutableStateOf<List<PlaybackTrack>>(emptyList()) }
 
     LaunchedEffect(Unit) {
         controller.connect()
@@ -107,16 +124,54 @@ fun MusicPhoneScreen(
 
     Box(modifier = modifier.fillMaxSize().background(Color(0xFF060913))) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .displayCutoutPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (onBack != null) {
+                    IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
+                    }
+                }
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.media_music_title), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "${ui.activeProviderFilter.label} · ${ui.musicBitratePreset.label}",
+                        stringResource(R.string.media_music_title),
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "${ui.activeProviderFilter.shortLabel} · ${ui.musicBitratePreset.label}",
                         color = Color(0xFF94A3B8),
                         fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (ui.track != null) {
+                    Text(
+                        text = "Playing",
+                        color = Color(0xFF020617),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0xFF38BDF8))
+                            .clickable { if (onOpenNowPlaying != null) onOpenNowPlaying() else expandedPlayer = true }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
                 IconButton(onClick = { showCastPicker = true }) {
@@ -158,10 +213,41 @@ fun MusicPhoneScreen(
                 }
             }
 
+            if (configStore != null && activeTab == MusicPhoneTab.DISCOVER) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(listOf("Focus", "Chill", "Workout", "Synth", "Energy"), key = { it }) { mood ->
+                        FilterChip(
+                            selected = activeMood == mood,
+                            onClick = {
+                                activeMood = mood
+                                scope.launch {
+                                    val shelf = SmartMusicRecommendationEngine.generateAiPlaylist(configStore.current, mood)
+                                    moodTracks = shelf.items.map {
+                                        PlaybackTrack(
+                                            id = it.id,
+                                            uri = it.streamUrl,
+                                            title = it.title,
+                                            artist = it.artist,
+                                            album = it.album,
+                                            artworkUrl = it.artworkUrl,
+                                            durationMs = 0L,
+                                            source = it.source,
+                                        )
+                                    }.filter { it.uri.isNotBlank() }
+                                }
+                            },
+                            leadingIcon = { Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(14.dp)) },
+                            label = { Text(mood, fontSize = 12.sp, maxLines = 1, softWrap = false) },
+                        )
+                    }
+                }
+            }
+
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (activeTab) {
                     MusicPhoneTab.DISCOVER -> DiscoverList(
-                        tracks = (ui.providerShelves.flatMap { s -> s.items.map { it.toPlaybackTrack() } } +
+                        tracks = (moodTracks +
+                            ui.providerShelves.flatMap { s -> s.items.map { it.toPlaybackTrack() } } +
                             ui.homeShelves.flatMap { it.items } +
                             ui.libraryTracks)
                             .filter { ui.activeProviderFilter.matchesTrack(it) }
@@ -170,6 +256,8 @@ fun MusicPhoneScreen(
                         onPlay = { t, list -> controller.playTrack(t, list) },
                         onPlayNext = controller::playNext,
                         onAddToQueue = controller::addToQueue,
+                        onRetry = { controller.refreshHomeAndLibrary() },
+                        onOpenSettings = onOpenSettings,
                     )
                     MusicPhoneTab.SEARCH -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
@@ -290,14 +378,48 @@ private fun DiscoverList(
     onPlay: (PlaybackTrack, List<PlaybackTrack>) -> Unit,
     onPlayNext: (PlaybackTrack) -> Unit,
     onAddToQueue: (PlaybackTrack) -> Unit,
+    onRetry: (() -> Unit)? = null,
+    onOpenSettings: (() -> Unit)? = null,
 ) {
     if (tracks.isEmpty()) {
-        Text(
-            error.ifBlank { "No tracks available for this source yet." },
-            color = Color(0xFF94A3B8),
-            fontSize = 13.sp,
-            modifier = Modifier.padding(top = 12.dp),
-        )
+        val needsSetup = error.contains("not configured", ignoreCase = true)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color(0xFF111827))
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = if (needsSetup) "Connect Media Hub" else "No tracks loaded yet",
+                color = Color.White,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = if (needsSetup) {
+                    "Add your Media Hub server URL in Settings to browse Spotify, YouTube Music, SoundCloud and Jellyfin/Emby music here."
+                } else {
+                    error.ifBlank { "Pick a mood chip above or tap Retry to refresh your shelves." }
+                },
+                color = Color(0xFFCBD5E1),
+                fontSize = 13.sp,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (needsSetup && onOpenSettings != null) {
+                    Button(onClick = onOpenSettings) {
+                        Text("Configure", maxLines = 1, softWrap = false)
+                    }
+                }
+                if (onRetry != null) {
+                    OutlinedButton(onClick = onRetry) {
+                        Text("Retry", maxLines = 1, softWrap = false)
+                    }
+                }
+            }
+        }
         return
     }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {

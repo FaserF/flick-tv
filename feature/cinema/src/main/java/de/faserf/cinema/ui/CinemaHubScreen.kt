@@ -9,16 +9,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.Download
@@ -128,7 +132,13 @@ fun CinemaHubScreen(
                 }
             }
         } else {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .displayCutoutPadding()
+                    .navigationBarsPadding(),
+            ) {
                 PhoneTopBar(
                     activeTab = activeTab,
                     activeServerName = vault.activeServer?.name ?: "Servers",
@@ -261,6 +271,9 @@ private fun PhoneTopBar(
 ) {
     Column(modifier = Modifier.fillMaxWidth().background(CinemaColors.SurfaceGlass).padding(top = 12.dp, start = 12.dp, end = 12.dp, bottom = 8.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = CinemaColors.TextPrimary)
+            }
             Text(stringResource(R.string.cinema_title), color = CinemaColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).clickable(onClick = onBack))
             TextButton(onClick = onOpenServers) { Text(activeServerName, color = CinemaColors.Accent, fontSize = 12.sp) }
             IconButton(onClick = onOpenCast) { Icon(if (castConnected) Icons.Rounded.CastConnected else Icons.Rounded.Cast, "Cast", tint = if (castConnected) CinemaColors.Accent else CinemaColors.TextPrimary) }

@@ -203,6 +203,18 @@ internal fun buildOsAndLauncherSections(
                         onCheckedChange = { v -> configStore.update { it.copy(dynamicColorEnabled = v) } },
                     ),
                     SettingsEntry.Toggle(
+                        id = "phone_themed_icons",
+                        title = "Themed Monochrome Icons (Phone)",
+                        summary = "Tint adaptive icons with Material You palette",
+                        iconKey = "palette",
+                        iconTint = SettingsTone.PRIMARY,
+                        checked = app.flick.tv.phone.PhoneLauncherPrefsStore.get(context).current.themedIcons,
+                        onCheckedChange = { v ->
+                            app.flick.tv.phone.PhoneLauncherPrefsStore.get(context).update { it.copy(themedIcons = v) }
+                            configStore.update { it.copy(phoneThemedIcons = v) }
+                        },
+                    ),
+                    SettingsEntry.Toggle(
                         id = "apps_only",
                         title = "Apps-only Home Mode",
                         summary = "Hide recommendation rows and show your app grid only",

@@ -31,14 +31,25 @@ data class ActiveMediaSnapshot(
     val isActive: Boolean get() = (state == "playing" || state == "paused") && (title.isNotBlank() || packageName.isNotBlank())
 }
 
+data class PhoneNotificationBadge(
+    val packageName: String,
+    val count: Int,
+    val title: String,
+    val text: String,
+    val key: String,
+    val contentIntent: android.app.PendingIntent?,
+)
+
 /**
- * Tracks active MediaSession playback state & Play Store update notifications.
+ * Tracks active MediaSession playback state, Play Store update notifications,
+ * and live per-package notification badges/previews for the smartphone launcher.
  */
 class LauncherNotificationListenerService : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         instance = this
         refreshMediaSession(this)
+        refreshBadges(this)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -54,12 +65,17 @@ class LauncherNotificationListenerService : NotificationListenerService() {
             }
         }
         refreshMediaSession(this)
+        refreshBadges(this)
         val notifExtras = sbn.notification?.extras
         val notifBody = "${notifExtras?.getCharSequence("android.title")?.toString().orEmpty()} ${notifExtras?.getCharSequence("android.text")?.toString().orEmpty()}".trim()
         if (notifBody.isNotBlank()) AutomationRuntimeBridge.dispatchNotification(pkg, notifBody)
         val curMedia = _media.value
         if (curMedia.isActive) AutomationRuntimeBridge.dispatchMediaMetadata(curMedia.title, curMedia.artist)
         maybeForwardToTv(sbn)
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        refreshBadges(this)
     }
 
     private fun maybeForwardToTv(sbn: android.service.notification.StatusBarNotification) {
@@ -121,6 +137,54 @@ class LauncherNotificationListenerService : NotificationListenerService() {
 
         private val _media = MutableStateFlow(ActiveMediaSnapshot())
         val media: StateFlow<ActiveMediaSnapshot> = _media.asStateFlow()
+
+        private val _badges = MutableStateFlow<Map<String, PhoneNotificationBadge>>(emptyMap())
+        val badges: StateFlow<Map<String, PhoneNotificationBadge>> = _badges.asStateFlow()
+
+        fun refreshBadges(service: NotificationListenerService? = instance) {
+            val active = service?.let { runCatching { it.activeNotifications }.getOrNull() }
+            if (active == null) {
+                if (service == null) _badges.value = emptyMap()
+                return
+            }
+            val ownPkg = service.packageName
+            val grouped = LinkedHashMap<String, MutableList<StatusBarNotification>>()
+            for (sbn in active) {
+                val pkg = sbn.packageName ?: continue
+                if (pkg == ownPkg || pkg == "android" || pkg == "com.android.systemui") continue
+                val n = sbn.notification ?: continue
+                if ((n.flags and android.app.Notification.FLAG_GROUP_SUMMARY) != 0) continue
+                val isOngoing = (n.flags and android.app.Notification.FLAG_ONGOING_EVENT) != 0
+                val extras = n.extras
+                val title = extras?.getCharSequence("android.title")?.toString().orEmpty().trim()
+                val text = extras?.getCharSequence("android.text")?.toString().orEmpty().trim()
+                if (isOngoing && title.isBlank() && text.isBlank()) continue
+                if (isOngoing && (n.category == android.app.Notification.CATEGORY_SERVICE || n.category == android.app.Notification.CATEGORY_TRANSPORT)) continue
+                grouped.getOrPut(pkg) { mutableListOf() }.add(sbn)
+            }
+            val next = LinkedHashMap<String, PhoneNotificationBadge>(grouped.size)
+            for ((pkg, list) in grouped) {
+                val latest = list.maxByOrNull { it.postTime } ?: continue
+                val extras = latest.notification?.extras
+                next[pkg] = PhoneNotificationBadge(
+                    packageName = pkg,
+                    count = list.size,
+                    title = extras?.getCharSequence("android.title")?.toString().orEmpty().trim(),
+                    text = extras?.getCharSequence("android.text")?.toString().orEmpty().trim(),
+                    key = latest.key,
+                    contentIntent = latest.notification?.contentIntent,
+                )
+            }
+            _badges.value = next
+        }
+
+        fun dismissBadgeNotification(key: String): Boolean {
+            val svc = instance ?: return false
+            return runCatching {
+                svc.cancelNotification(key)
+                true
+            }.getOrDefault(false)
+        }
 
         private fun publishFromController(active: MediaController) {
             val pb = active.playbackState

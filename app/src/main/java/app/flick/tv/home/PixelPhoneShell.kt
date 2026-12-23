@@ -1,24 +1,25 @@
+// SPDX-License-Identifier: MIT
 package app.flick.tv.home
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import android.app.Activity
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
+import android.content.Intent
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,57 +27,82 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Hub
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.QrCode2
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.SettingsRemote
-import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Icon
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import app.flick.tv.EcosystemOverlay
+import app.flick.tv.FlickApplication
 import app.flick.tv.apps.AppEntry
+import app.flick.tv.homeassistant.HaControl
+import app.flick.tv.phone.PhoneAtAGlanceHeader
+import app.flick.tv.phone.PhoneBackTarget
+import app.flick.tv.phone.PhoneBottomDockAndQsb
+import app.flick.tv.phone.PhoneDoubleTapAction
+import app.flick.tv.phone.PhoneDrawerMotion
+import app.flick.tv.phone.PhoneGridItem
+import app.flick.tv.phone.PhoneHaptics
+import app.flick.tv.phone.PhoneHomeEditBar
+import app.flick.tv.phone.PhoneLauncherPrefsStore
+import app.flick.tv.phone.PhoneMonetTheme
+import app.flick.tv.phone.PhoneOpenFolderTarget
+import app.flick.tv.phone.PhonePopupTarget
+import app.flick.tv.phone.PhoneShellOverlays
+import app.flick.tv.phone.PhoneShortcuts
+import app.flick.tv.phone.PhoneSwipeDownAction
+import app.flick.tv.phone.PhoneSystemActions
+import app.flick.tv.phone.PhoneUniversalSearchDrawer
+import app.flick.tv.phone.PhoneWorkspaceGrid
+import app.flick.tv.phone.PhoneWorkspaceOps
+import app.flick.tv.phone.PhoneWorkspaceStore
+import app.flick.tv.phone.phoneHomeGestures
+import app.flick.tv.phone.resolvePhoneBackTarget
+import app.flick.tv.weather.WeatherReading
 import de.faserf.common.DeviceModeHelper
 import de.faserf.common.EcosystemConfigStore
-import de.faserf.common.M3ExpressiveTokens
+import de.faserf.common.HaAlertInterpreter
+import de.faserf.common.SmartFeedEngine
 import de.faserf.designsystem.components.MorphingPlayerSheetHost
 import de.faserf.designsystem.glass.FaserfGlassTier
+import de.faserf.hamqtt.LauncherNotificationListenerService
 import de.faserf.mediahub.controller.FaserfPlaybackController
-import de.faserf.mediahub.phone.ImmersiveMiniPlayer
 import de.faserf.mediahub.phone.ImmersivePlayerOverlay
-import kotlinx.coroutines.delay
-import java.util.Date
-import java.util.Locale
+import de.faserf.pixelai.AppPredictionBridge
+import de.faserf.pixelai.GeminiAppBridge
+import de.faserf.pixelai.GeminiLaunchAction
+import de.faserf.pixelai.PredictedApp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+private const val PHONE_WIDGET_HOST_ID = 0xFA5E
 
 /**
- * 1:1 Pixel Launcher 17 Smartphone Home Shell:
- * - Edge-to-edge safe insets (`statusBarsPadding` + `displayCutoutPadding` + `navigationBarsPadding`)
- * - Borderless At a Glance header (date + subtle status + compact Media Hub Now Playing)
- * - Multi-page HorizontalPager 4x4 home grid with curated favorites & virtual apps
- * - Persistent 5-slot Hotseat dock (default: Phone, Messages, Chrome, Camera, Media Hub)
- * - Floating frosted QSB Search Pill with QR SSO & Gemini/Hermes AI button
- * - Vertical swipe-up gesture anywhere opens the fast-scrolling All Apps Drawer
- * - Long-press menu for Pin/Unpin Home & Hotseat, App Info, and Uninstall
+ * Clean Pixel 17 Pro+ Smartphone Launcher Shell:
+ * - Zero duplicate bars (single Morphing At-a-Glance, 2D Workspace Grid, 5-slot Hybrid Hotseat, 1 QSB)
+ * - 120Hz zero-recomposition App Drawer driven in `graphicsLayer` with edge-safe Predictive Back
+ * - Native `LauncherApps` anchored shortcut popups, live notification badges, folders & AppWidgets
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -84,6 +110,12 @@ fun PixelPhoneShell(
     apps: List<AppEntry>,
     configStore: EcosystemConfigStore,
     playbackController: FaserfPlaybackController? = null,
+    homeShortcutVersion: Int = 0,
+    weather: WeatherReading? = null,
+    homeControls: List<HaControl> = emptyList(),
+    onToggleHomeControl: (HaControl) -> Unit = {},
+    onOpenWallpaperPicker: (() -> Unit)? = null,
+    onBackdropProgressChange: (Float) -> Unit = {},
     onLaunchApp: (AppEntry) -> Unit,
     onOpenHermes: () -> Unit,
     onOpenMediaHub: () -> Unit,
@@ -92,392 +124,335 @@ fun PixelPhoneShell(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val cfg = configStore.current
+    val view = LocalView.current
+    val density = LocalDensity.current
+    val configuration = LocalConfiguration.current
+    val scope = rememberCoroutineScope()
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+
+    val cfg by configStore.state.collectAsState()
+    val prefsStore = remember(context) { PhoneLauncherPrefsStore.get(context) }
+    val phoneCfg by prefsStore.state.collectAsState()
+    val workspaceStore = remember(context) { PhoneWorkspaceStore.get(context) }
+    val workspace by workspaceStore.state.collectAsState()
+    val badges by LauncherNotificationListenerService.badges.collectAsState()
     val glassTier = remember(context) { FaserfGlassTier.detect(context) }
-    var playerExpanded by remember { mutableStateOf(false) }
-    var drawerOpen by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
-    var actionTarget by remember { mutableStateOf<AppEntry?>(null) }
-    var dateLabel by remember { mutableStateOf(de.faserf.common.OsDateTimeFormat.formatShortDate(context, Date())) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            dateLabel = de.faserf.common.OsDateTimeFormat.formatShortDate(context, Date())
-            delay(30_000L)
+
+    LaunchedEffect(apps, phoneCfg.gridColumns, phoneCfg.gridRows) {
+        workspaceStore.ensureMigrated(apps, cfg, phoneCfg.gridColumns, phoneCfg.gridRows)
+    }
+
+    val appsByPkg = remember(apps) { apps.associateBy { it.packageName } }
+    val aiLabel = if (cfg.aiAssistantProvider == DeviceModeHelper.AI_GEMINI) "Gemini" else "Hermes"
+    val screenHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }.coerceAtLeast(600f)
+
+    val predBridge = remember(context) { AppPredictionBridge(context) }
+    var predictedRaw by remember { mutableStateOf<List<PredictedApp>>(emptyList()) }
+    DisposableEffect(predBridge) { onDispose { predBridge.release() } }
+    LaunchedEffect(apps.size) { predBridge.fetchSuggestions("hotseat", 8, emptySet()) { predictedRaw = it } }
+    val predictedApps = remember(predictedRaw, appsByPkg, apps) {
+        val fromPred = predictedRaw.mapNotNull { appsByPkg[it.packageName] }
+        if (fromPred.size >= 4) fromPred else (fromPred + PixelPhoneDefaults.resolveSuggested(apps, emptyList())).distinctBy { it.packageName }
+    }
+
+    val widgetHost = remember(context) { AppWidgetHost(context, PHONE_WIDGET_HOST_ID) }
+    DisposableEffect(widgetHost) {
+        runCatching { widgetHost.startListening() }
+        onDispose { runCatching { widgetHost.stopListening() } }
+    }
+    var pendingBindWidget by remember { mutableStateOf<Triple<Int, AppWidgetProviderInfo, Pair<Int, Int>>?>(null) }
+    val bindLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val pending = pendingBindWidget ?: return@rememberLauncherForActivityResult
+        pendingBindWidget = null
+        if (res.resultCode == Activity.RESULT_OK) {
+            val (wid, info, spans) = pending
+            val (p, x, y) = PhoneWorkspaceOps.findFirstFreeSlot(workspaceStore.current, spans.first, spans.second, phoneCfg.gridColumns, phoneCfg.gridRows)
+            val tile = PhoneGridItem.WidgetTile("w_$wid", wid, info.provider.flattenToShortString(), p, x, y, spans.first, spans.second)
+            workspaceStore.update { it.copy(pageCount = maxOf(it.pageCount, p + 1), items = it.items + tile) }
+        } else {
+            runCatching { widgetHost.deleteAppWidgetId(pending.first) }
         }
     }
 
-    val hotseatApps = remember(apps, cfg.phoneHotseatPackages) { PixelPhoneDefaults.resolveHotseat(apps, cfg) }
-    val homeApps = remember(apps, cfg.phoneHomePackages, hotseatApps) { PixelPhoneDefaults.resolveHomeApps(apps, cfg, hotseatApps) }
-    val suggestedApps = remember(apps, hotseatApps) { PixelPhoneDefaults.resolveSuggested(apps, hotseatApps) }
-    val pages = remember(homeApps) {
-        val chunked = homeApps.chunked(16)
-        if (chunked.isEmpty()) listOf(emptyList()) else chunked
-    }
-    // Page 0 = Native AppWidgets page (swipe left from Home Page 1), Page 1+ = Home app grid.
-    val pagerState = rememberPagerState(initialPage = 1, pageCount = { pages.size + 1 })
-    val aiLabel = if (cfg.aiAssistantProvider == DeviceModeHelper.AI_GEMINI) "Gemini" else "Hermes"
-    var dragAccum by remember { mutableFloatStateOf(0f) }
+    val totalPagerPages = workspace.pageCount + 1
+    val pagerState = rememberPagerState(initialPage = 1, pageCount = { totalPagerPages })
+    val drawerMotion = remember(scope) { PhoneDrawerMotion(scope) { screenHeightPx } }
+    var searchQuery by remember { mutableStateOf("") }
+    var focusSearchTrigger by remember { mutableIntStateOf(0) }
+    var playerExpanded by remember { mutableStateOf(false) }
+    var popupTarget by remember { mutableStateOf<PhonePopupTarget?>(null) }
+    var openFolder by remember { mutableStateOf<PhoneOpenFolderTarget?>(null) }
+    var editMode by remember { mutableStateOf(false) }
+    var resizingWidgetId by remember { mutableStateOf<String?>(null) }
+    var draggingTile by remember { mutableStateOf(false) }
+    var showWidgetPicker by remember { mutableStateOf(false) }
+    var widgetFilterPkg by remember { mutableStateOf<String?>(null) }
+    var showPhoneSettings by remember { mutableStateOf(false) }
+    var showLockOptIn by remember { mutableStateOf(false) }
+    var backProgress by remember { mutableFloatStateOf(0f) }
 
-    MorphingPlayerSheetHost(
-        expanded = playerExpanded && playbackController != null,
-        onExpandedChange = { playerExpanded = it },
-        modifier = modifier,
-        backdrop = {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .pointerInput(drawerOpen) {
-                if (!drawerOpen) {
-                    detectVerticalDragGestures(
-                        onDragStart = { dragAccum = 0f },
-                        onDragEnd = { dragAccum = 0f },
-                        onVerticalDrag = { _, dragAmount ->
-                            dragAccum += dragAmount
-                            if (dragAccum < -90f) {
-                                dragAccum = 0f
-                                drawerOpen = true
+    val drawerOpen by remember { derivedStateOf { drawerMotion.progress.value > 0.08f } }
+    val backdropProg by remember { derivedStateOf { maxOf(drawerMotion.progress.value, if (editMode || openFolder != null) 0.55f else 0f) } }
+    LaunchedEffect(backdropProg) { onBackdropProgressChange(backdropProg) }
+
+    val launchWithReveal: (AppEntry, Rect?) -> Unit = { entry, rect ->
+        if (entry.packageName.startsWith("virtual.")) onLaunchApp(entry)
+        else if (!PhoneSystemActions.launchPackageWithReveal(context, view, rect, entry.packageName)) onLaunchApp(entry)
+    }
+    val openInstantSearch: () -> Unit = {
+        searchQuery = ""
+        drawerMotion.open()
+        focusSearchTrigger++
+    }
+
+    LaunchedEffect(homeShortcutVersion) {
+        if (homeShortcutVersion > 0) {
+            popupTarget = null; openFolder = null; showWidgetPicker = false
+            showPhoneSettings = false; showLockOptIn = false; editMode = false
+            resizingWidgetId = null; playerExpanded = false; searchQuery = ""
+            keyboard?.hide(); focusManager.clearFocus(); drawerMotion.close()
+            if (pagerState.currentPage != 1) pagerState.animateScrollToPage(1)
+        }
+    }
+
+    val backTarget = resolvePhoneBackTarget(
+        hasPopup = popupTarget != null,
+        hasFolder = openFolder != null,
+        hasSheet = showWidgetPicker || showPhoneSettings || showLockOptIn || playerExpanded,
+        isDrawerOpen = drawerOpen,
+        isEditOrResize = editMode || resizingWidgetId != null,
+        currentPage = pagerState.currentPage,
+        homePage = 1,
+    )
+    PredictiveBackHandler(enabled = backTarget != PhoneBackTarget.NONE) { progressFlow ->
+        try {
+            progressFlow.collect { ev -> backProgress = ev.progress }
+            backProgress = 0f
+            when (backTarget) {
+                PhoneBackTarget.POPUP -> popupTarget = null
+                PhoneBackTarget.FOLDER -> openFolder = null
+                PhoneBackTarget.SHEET -> { showWidgetPicker = false; showPhoneSettings = false; showLockOptIn = false; playerExpanded = false }
+                PhoneBackTarget.DRAWER_OR_SEARCH -> { searchQuery = ""; keyboard?.hide(); focusManager.clearFocus(); drawerMotion.close() }
+                PhoneBackTarget.EDIT_OR_RESIZE -> { editMode = false; resizingWidgetId = null }
+                PhoneBackTarget.NON_HOME_PAGE -> scope.launch { pagerState.animateScrollToPage(1) }
+                PhoneBackTarget.NONE -> Unit
+            }
+        } catch (_: CancellationException) {
+            backProgress = 0f
+        }
+    }
+
+    val placeWidget: (AppWidgetProviderInfo, Int, Int) -> Unit = { info, sx, sy ->
+        val wid = widgetHost.allocateAppWidgetId()
+        val bound = runCatching { AppWidgetManager.getInstance(context).bindAppWidgetIdIfAllowed(wid, info.provider) }.getOrDefault(false)
+        if (bound) {
+            val (p, x, y) = PhoneWorkspaceOps.findFirstFreeSlot(workspaceStore.current, sx, sy, phoneCfg.gridColumns, phoneCfg.gridRows, (pagerState.currentPage - 1).coerceAtLeast(0))
+            val tile = PhoneGridItem.WidgetTile("w_$wid", wid, info.provider.flattenToShortString(), p, x, y, sx, sy)
+            workspaceStore.update { it.copy(pageCount = maxOf(it.pageCount, p + 1), items = it.items + tile) }
+        } else {
+            pendingBindWidget = Triple(wid, info, sx to sy)
+            bindLauncher.launch(Intent(AppWidgetManager.ACTION_APPWIDGET_BIND).apply {
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, wid)
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider)
+            })
+        }
+    }
+
+    val edgePx = with(density) { 28.dp.toPx() }
+    val navBottomPx = WindowInsets.navigationBars.getBottom(density).toFloat()
+    val bottomPx = maxOf(navBottomPx + with(density) { 28.dp.toPx() }, with(density) { 54.dp.toPx() })
+    val homeGesturesActive = !drawerOpen && popupTarget == null && openFolder == null && !draggingTile && !editMode && !showWidgetPicker && !showPhoneSettings
+
+    PhoneMonetTheme(useDynamicColor = cfg.dynamicColorEnabled) {
+        MorphingPlayerSheetHost(
+            expanded = playerExpanded && playbackController != null,
+            onExpandedChange = { playerExpanded = it },
+            modifier = modifier.clipToBounds(),
+            backdrop = {
+                Box(
+                    modifier = Modifier.fillMaxSize().phoneHomeGestures(
+                        enabled = homeGesturesActive,
+                        scope = scope,
+                        edgeExclusionPx = edgePx,
+                        bottomExclusionPx = bottomPx,
+                        motion = drawerMotion,
+                        onSwipeDown = {
+                            when (phoneCfg.swipeDownAction) {
+                                PhoneSwipeDownAction.NOTIFICATIONS -> PhoneSystemActions.expandNotificationsShade(context)
+                                PhoneSwipeDownAction.QUICK_SETTINGS -> PhoneSystemActions.expandQuickSettingsShade(context)
+                                PhoneSwipeDownAction.UNIVERSAL_SEARCH -> openInstantSearch()
+                                PhoneSwipeDownAction.SMART_HOME -> (context.applicationContext as? FlickApplication)?.ecosystem?.openOverlay(EcosystemOverlay.LauncherThreeWay)
                             }
                         },
-                    )
-                }
-            },
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .displayCutoutPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            // 1. Borderless Pixel At a Glance
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                        onTwoFingerSwipeDown = { PhoneSystemActions.expandQuickSettingsShade(context) },
+                        onSwipeUpAndHoldRecents = {
+                            PhoneHaptics.gestureSnap(view)
+                            if (!PhoneSystemActions.openRecents()) showLockOptIn = true
+                        },
+                        onPinchIn = { PhoneHaptics.gestureSnap(view); editMode = true },
+                        onDrawerDragStart = { if (phoneCfg.drawerAutoKeyboard) focusSearchTrigger++ },
+                    ),
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            dateLabel,
-                            color = Color.White,
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Normal,
-                        )
-                        Text(
-                            "${if (cfg.haConfigured) "● Home connected" else "Standalone"}  •  $aiLabel",
-                            color = if (cfg.haConfigured) Color(0xFF6EE7B7) else Color(0xCCFFFFFF),
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PhoneTopCircle(Icons.Default.Hub, "Media Hub", onOpenMediaHub)
-                        PhoneTopCircle(Icons.Default.Settings, "Settings", onOpenSettings)
-                    }
-                }
-                NowPlayingPill(onOpenMediaHub = onOpenMediaHub)
-            }
-
-            // 2. Multi-page Pixel 4x4 Workspace
-            Column(
-                modifier = Modifier.weight(1f).padding(vertical = 12.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                HorizontalPager(
-                    state = pagerState,
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                ) { pageIdx ->
-                    if (pageIdx == 0) {
-                        val phoneCards = remember(apps, cfg) {
-                            de.faserf.common.SmartFeedEngine.buildLocalFeed(
-                                cfg = cfg,
-                                isPhone = true,
-                                installedPackages = apps.map { it.packageName }.toSet(),
-                            )
-                        }
-                        PixelPhoneWidgetsPage(
-                            cards = phoneCards,
-                            onOpenHa = {
-                                (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
-                                    app.flick.tv.EcosystemOverlay.LauncherThreeWay,
-                                )
-                            },
-                            onOpenMedia = onOpenMediaHub,
-                            onOpenRemote = {
-                                (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
-                                    app.flick.tv.EcosystemOverlay.TvRemote,
-                                )
-                            },
-                            onSnoozeAlert = { eid -> de.faserf.common.HaAlertInterpreter.snooze(eid) },
-                        )
-                    } else {
-                        val pageItems = pages[pageIdx - 1]
-                        if (apps.isEmpty()) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.BottomCenter,
-                            ) {
-                                de.faserf.designsystem.glass.SkeletonAppGrid(columns = 4, rows = 4, itemSize = 56.dp)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val p = drawerMotion.progress.value
+                                val editScale = if (editMode) 0.88f else 1f
+                                val s = (1f - p * 0.06f) * editScale * (1f - if (backTarget == PhoneBackTarget.NON_HOME_PAGE) backProgress * 0.04f else 0f)
+                                scaleX = s; scaleY = s; alpha = (1f - p * 0.85f).coerceIn(0f, 1f)
                             }
-                        } else {
-                        Column(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.Bottom),
-                        ) {
-                            pageItems.chunked(4).forEach { row ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceEvenly,
-                                ) {
-                                    row.forEach { entry ->
-                                        PixelAdaptiveIcon(
-                                            entry = entry,
-                                            showLabel = true,
-                                            onClick = { onLaunchApp(entry) },
-                                            onLongClick = { actionTarget = entry },
-                                        )
+                            .statusBarsPadding().displayCutoutPadding().navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        PhoneAtAGlanceHeader(
+                            weather = weather,
+                            haConfigured = cfg.haConfigured,
+                            aiLabel = aiLabel,
+                            playbackController = playbackController,
+                            onExpandPlayer = { playerExpanded = true },
+                            onOpenAtAGlance = { (context.applicationContext as? FlickApplication)?.ecosystem?.openOverlay(EcosystemOverlay.LauncherThreeWay) },
+                        )
+
+                        Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                            HorizontalPager(state = pagerState, userScrollEnabled = !draggingTile, modifier = Modifier.fillMaxWidth().weight(1f)) { pageIdx ->
+                                if (pageIdx == 0) {
+                                    val cards = remember(apps, cfg) {
+                                        SmartFeedEngine.buildLocalFeed(cfg, isPhone = true, installedPackages = apps.map { it.packageName }.toSet())
                                     }
-                                    repeat(4 - row.size) { Spacer(Modifier.size(74.dp)) }
+                                    PixelPhoneWidgetsPage(
+                                        cards = cards,
+                                        onOpenHa = { (context.applicationContext as? FlickApplication)?.ecosystem?.openOverlay(EcosystemOverlay.LauncherThreeWay) },
+                                        onOpenMedia = onOpenMediaHub,
+                                        onOpenRemote = { (context.applicationContext as? FlickApplication)?.ecosystem?.openOverlay(EcosystemOverlay.TvRemote) },
+                                        onSnoozeAlert = { eid -> HaAlertInterpreter.snooze(eid) },
+                                    )
+                                } else {
+                                    PhoneWorkspaceGrid(
+                                        pageIndex = pageIdx - 1,
+                                        items = workspace.items,
+                                        appsByPkg = appsByPkg,
+                                        badges = badges,
+                                        config = phoneCfg,
+                                        widgetHost = widgetHost,
+                                        resizingWidgetId = resizingWidgetId,
+                                        onSetResizingWidget = { resizingWidgetId = it },
+                                        onResizeWidget = { id, sx, sy -> workspaceStore.update { PhoneWorkspaceOps.resizeWidgetClamped(it, id, sx, sy, phoneCfg.gridColumns, phoneCfg.gridRows) } },
+                                        onRemoveItem = { id -> workspaceStore.update { PhoneWorkspaceOps.removeItem(it, id) } },
+                                        onMoveOrMerge = { id, p, x, y -> workspaceStore.update { PhoneWorkspaceOps.moveItemOrMergeFolder(it, id, p, x, y, phoneCfg.gridColumns, phoneCfg.gridRows) } },
+                                        onLaunchApp = launchWithReveal,
+                                        onLaunchShortcut = { sc, rect -> PhoneShortcuts.launchPinned(context, sc.packageName, sc.shortcutId, sc.intentUri, view, rect) },
+                                        onLongPressApp = { entry, _, rect -> popupTarget = PhonePopupTarget(entry, rect) },
+                                        onOpenFolder = { folder, _ -> openFolder = PhoneOpenFolderTarget.Grid(folder) },
+                                        onEmptyLongPress = { editMode = true },
+                                        onEmptyDoubleTap = {
+                                            when (phoneCfg.doubleTapAction) {
+                                                PhoneDoubleTapAction.LOCK_SCREEN -> if (!PhoneSystemActions.tryLockScreen()) showLockOptIn = true
+                                                PhoneDoubleTapAction.HERMES_AI -> DeviceModeHelper.launchAiAssistant(context, cfg, onOpenHermes)
+                                                PhoneDoubleTapAction.HA_QUICK_CONTROL -> (context.applicationContext as? FlickApplication)?.ecosystem?.openOverlay(EcosystemOverlay.LauncherThreeWay)
+                                                PhoneDoubleTapAction.NONE -> Unit
+                                            }
+                                        },
+                                        onDragStateChanged = { draggingTile = it },
+                                    )
+                                }
+                            }
+                            Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.Center) {
+                                repeat(totalPagerPages) { idx ->
+                                    Box(Modifier.padding(horizontal = 4.dp).size(if (pagerState.currentPage == idx) 7.dp else 5.dp).clip(CircleShape).background(if (pagerState.currentPage == idx) Color.White else Color(0x66FFFFFF)))
                                 }
                             }
                         }
-                        }
-                    }
-                }
-                // Page indicator dots (first dot = Widgets page)
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    repeat(pages.size + 1) { idx ->
-                        val active = pagerState.currentPage == idx
-                        Box(
-                            Modifier
-                                .padding(horizontal = 4.dp)
-                                .size(if (active) 7.dp else 5.dp)
-                                .clip(CircleShape)
-                                .background(if (active) Color.White else Color(0x66FFFFFF)),
-                        )
-                    }
-                }
-            }
 
-            // 3. Conditional ImmersiveMiniPlayer + Quick Glass Pill + Persistent 5-slot Hotseat + Floating Pixel QSB
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (playbackController != null) {
-                    ImmersiveMiniPlayer(
-                        controller = playbackController,
-                        tier = glassTier,
-                        onExpand = { playerExpanded = true },
-                    )
-                }
-                PixelPhoneAiStrip(
-                    cfg = cfg,
-                    dateLabel = dateLabel,
-                    excludedPackages = hotseatApps.map { it.packageName }.toSet(),
-                    onOpenSearch = { drawerOpen = true },
-                    onOpenSmartSpace = onOpenHermes,
-                )
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .clip(RoundedCornerShape(M3ExpressiveTokens.RadiusPill))
-                        .background(Color(0x661E293B))
-                        .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(M3ExpressiveTokens.RadiusPill))
-                        .padding(horizontal = 8.dp, vertical = 5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    QuickGlassChip(Icons.Default.SettingsRemote, "TV Remote") {
-                        (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
-                            app.flick.tv.EcosystemOverlay.TvRemote,
-                        )
-                    }
-                    if (cfg.haConfigured) {
-                        QuickGlassChip(Icons.Default.Lightbulb, "Home") {
-                            (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
-                                app.flick.tv.EcosystemOverlay.LauncherThreeWay,
+                        if (editMode) {
+                            PhoneHomeEditBar(
+                                onWallpapers = { editMode = false; onOpenWallpaperPicker?.invoke() ?: onOpenSettings() },
+                                onWidgets = { editMode = false; widgetFilterPkg = null; showWidgetPicker = true },
+                                onHomeSettings = { editMode = false; showPhoneSettings = true },
+                                onAddPage = { workspaceStore.update { it.copy(pageCount = it.pageCount + 1) } },
+                                onDone = { editMode = false },
+                            )
+                        } else {
+                            PhoneBottomDockAndQsb(
+                                dockSlots = workspace.dock,
+                                appsByPkg = appsByPkg,
+                                predictedApps = predictedApps,
+                                badges = badges,
+                                config = phoneCfg,
+                                aiLabel = aiLabel,
+                                onLaunchApp = launchWithReveal,
+                                onLongPressApp = { entry, rect -> popupTarget = PhonePopupTarget(entry, rect) },
+                                onOpenFolder = { folder, _ -> openFolder = PhoneOpenFolderTarget.Dock(folder, workspace.dock.indexOf(folder).coerceAtLeast(0)) },
+                                onLaunchShortcut = { sc, rect -> PhoneShortcuts.launchPinned(context, sc.packageName, sc.shortcutId, sc.intentUri, view, rect) },
+                                onOpenInstantSearch = openInstantSearch,
+                                onOpenVoice = { GeminiAppBridge.launch(context, GeminiLaunchAction.VOICE) },
+                                onOpenQrOrLens = onOpenQrLogin,
+                                onOpenAi = { DeviceModeHelper.launchAiAssistant(context, cfg, onOpenHermes) },
+                                onLongPressAi = { GeminiAppBridge.launch(context, GeminiLaunchAction.LIVE) },
                             )
                         }
                     }
-                    QuickGlassChip(Icons.Default.AutoAwesome, aiLabel) {
-                        DeviceModeHelper.launchAiAssistant(context, cfg, onOpenHermes)
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    hotseatApps.forEach { entry ->
-                        PixelAdaptiveIcon(
-                            entry = entry,
-                            showLabel = false,
-                            onClick = { onLaunchApp(entry) },
-                            onLongClick = { actionTarget = entry },
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .clip(RoundedCornerShape(M3ExpressiveTokens.RadiusPill))
-                        .background(Color(0xB31E293B))
-                        .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(M3ExpressiveTokens.RadiusPill))
-                        .padding(start = 16.dp, end = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(
-                        Icons.Default.Search,
-                        "Search apps",
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp).clickable { drawerOpen = true },
-                    )
-                    Text(
-                        "Search apps & home",
-                        color = Color(0xCCFFFFFF),
-                        fontSize = 15.sp,
-                        modifier = Modifier.weight(1f).clickable { drawerOpen = true },
-                    )
-                    Icon(
-                        Icons.Default.QrCode2,
-                        "QR Sign-In",
-                        tint = Color(0xFFE2E8F0),
-                        modifier = Modifier.size(21.dp).clickable(onClick = onOpenQrLogin),
-                    )
-                    Icon(
-                        Icons.Default.Mic,
-                        "Voice",
-                        tint = Color(0xFFE2E8F0),
-                        modifier = Modifier.size(21.dp).clickable {
-                            DeviceModeHelper.launchAiAssistant(context, cfg, onOpenHermes)
+
+                    PhoneUniversalSearchDrawer(
+                        apps = apps,
+                        suggestedApps = predictedApps,
+                        homeControls = homeControls,
+                        badges = badges,
+                        config = phoneCfg,
+                        motion = drawerMotion,
+                        searchQuery = searchQuery,
+                        focusSearchTrigger = focusSearchTrigger,
+                        onSearchChange = { searchQuery = it },
+                        onLaunchApp = { entry, rect -> searchQuery = ""; drawerMotion.close(); launchWithReveal(entry, rect) },
+                        onLongPressApp = { entry, rect -> popupTarget = PhonePopupTarget(entry, rect) },
+                        onToggleHaControl = onToggleHomeControl,
+                        onAskAi = { _ -> searchQuery = ""; drawerMotion.close(); DeviceModeHelper.launchAiAssistant(context, cfg, onOpenHermes) },
+                        onClose = { searchQuery = ""; drawerMotion.close() },
+                        modifier = Modifier.graphicsLayer {
+                            val p = drawerMotion.progress.value
+                            val backScale = if (backTarget == PhoneBackTarget.DRAWER_OR_SEARCH) 1f - backProgress * 0.08f else 1f
+                            translationY = (1f - p) * screenHeightPx + (if (backTarget == PhoneBackTarget.DRAWER_OR_SEARCH) backProgress * 90f else 0f)
+                            scaleX = backScale; scaleY = backScale
+                            alpha = (p * 1.45f).coerceIn(0f, 1f)
                         },
                     )
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary)
-                            .clickable { DeviceModeHelper.launchAiAssistant(context, cfg, onOpenHermes) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            Icons.Default.AutoAwesome,
-                            "AI ($aiLabel)",
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
+
+                    PhoneShellOverlays(
+                        context = context,
+                        view = view,
+                        apps = apps,
+                        appsByPkg = appsByPkg,
+                        badges = badges,
+                        phoneCfg = phoneCfg,
+                        workspace = workspace,
+                        currentWorkspacePage = (pagerState.currentPage - 1).coerceAtLeast(0),
+                        popupTarget = popupTarget,
+                        openFolder = openFolder,
+                        showWidgetPicker = showWidgetPicker,
+                        widgetFilterPkg = widgetFilterPkg,
+                        showPhoneSettings = showPhoneSettings,
+                        showLockOptIn = showLockOptIn,
+                        prefsStore = prefsStore,
+                        workspaceStore = workspaceStore,
+                        onSetPopup = { popupTarget = it },
+                        onSetFolder = { openFolder = it },
+                        onOpenWidgetsForApp = { widgetFilterPkg = it; showWidgetPicker = true },
+                        onDismissWidgetPicker = { showWidgetPicker = false },
+                        onPickWidget = placeWidget,
+                        onDismissSettings = { showPhoneSettings = false },
+                        onOpenFullSettings = onOpenSettings,
+                        onDismissLockOptIn = { showLockOptIn = false },
+                        onLaunchWithReveal = launchWithReveal,
+                    )
                 }
-            }
-        }
-
-        // 4. All Apps Drawer
-        AnimatedVisibility(
-            visible = drawerOpen,
-            enter = slideInVertically(spring(stiffness = Spring.StiffnessMediumLow)) { it },
-            exit = slideOutVertically(spring(stiffness = Spring.StiffnessMedium)) { it },
-        ) {
-            PixelPhoneDrawer(
-                apps = apps,
-                suggestedApps = suggestedApps,
-                searchQuery = searchQuery,
-                onSearchChange = { searchQuery = it },
-                onLaunch = { entry ->
-                    searchQuery = ""
-                    drawerOpen = false
-                    onLaunchApp(entry)
-                },
-                onSmartAction = {
-                    searchQuery = ""
-                    drawerOpen = false
-                    onOpenHermes()
-                },
-                onLongPress = { entry -> actionTarget = entry },
-                onClose = {
-                    searchQuery = ""
-                    drawerOpen = false
-                },
-            )
-        }
-
-        // 5. Long-Press App Context Sheet
-        actionTarget?.let { target ->
-            val currentHotseat = hotseatApps.map { it.packageName }
-            val currentHome = homeApps.map { it.packageName }
-            val isHome = target.packageName in currentHome
-            val isHotseat = target.packageName in currentHotseat
-            PixelAppActionSheet(
-                app = target,
-                isPinnedHome = isHome,
-                isPinnedHotseat = isHotseat,
-                onToggleHome = {
-                    val next = if (isHome) currentHome - target.packageName else currentHome + target.packageName
-                    configStore.update { it.copy(phoneHomePackages = next.joinToString(",")) }
-                },
-                onToggleHotseat = {
-                    val next = if (isHotseat) {
-                        currentHotseat - target.packageName
-                    } else {
-                        (listOf(target.packageName) + currentHotseat).take(5)
-                    }
-                    configStore.update { it.copy(phoneHotseatPackages = next.joinToString(",")) }
-                },
-                onAppInfo = { PixelPhoneDefaults.openAppInfo(context, target.packageName) },
-                onUninstall = { PixelPhoneDefaults.uninstallApp(context, target.packageName) },
-                onDismiss = { actionTarget = null },
-            )
-        }
-    }
-        },
-        sheet = {
-            if (playbackController != null) {
-                ImmersivePlayerOverlay(
-                    controller = playbackController,
-                    tier = glassTier,
-                    onCollapse = { playerExpanded = false },
-                )
-            }
-        },
-    )
-}
-
-@Composable
-private fun QuickGlassChip(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(M3ExpressiveTokens.RadiusPill))
-            .background(Color(0x440F172A))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Icon(icon, label, tint = Color(0xFFE2E8F0), modifier = Modifier.size(14.dp))
-        Text(label, color = Color(0xFFF1F5F9), fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-    }
-}
-
-@Composable
-private fun PhoneTopCircle(icon: androidx.compose.ui.graphics.vector.ImageVector, desc: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(38.dp)
-            .clip(CircleShape)
-            .background(Color(0x440F172A))
-            .border(1.dp, Color(0x28FFFFFF), CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, desc, tint = Color.White, modifier = Modifier.size(19.dp))
+            },
+            sheet = {
+                if (playbackController != null) {
+                    ImmersivePlayerOverlay(controller = playbackController, tier = glassTier, onCollapse = { playerExpanded = false })
+                }
+            },
+        )
     }
 }
