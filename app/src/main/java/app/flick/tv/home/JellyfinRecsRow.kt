@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import app.flick.tv.ui.components.TvFocusSurface
+import app.flick.tv.ui.components.horizontalFadingEdges
 import app.flick.tv.ui.theme.TvLayout
 import coil.compose.AsyncImage
 import coil.request.CachePolicy

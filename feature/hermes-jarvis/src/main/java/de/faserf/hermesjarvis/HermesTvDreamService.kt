@@ -52,16 +52,17 @@ class HermesTvDreamService : DreamService() {
     private var webViewFallbackTried = false
     private var webViewAuthInjected = false
 
-    private val kioskCssJs = "(function(){var s=document.getElementById('faserf-tv-kiosk-css');if(!s){s=document.createElement('style');s.id='faserf-tv-kiosk-css';s.textContent='app-header,ha-top-app-bar-fixed,.header{display:none!important;height:0!important;}body,home-assistant{background:#020617!important;}';document.head&&document.head.appendChild(s);}})();"
+    private val kioskCssJs = "(function(){var s=document.getElementById('faserf-tv-kiosk-css');if(!s){s=document.createElement('style');s.id='faserf-tv-kiosk-css';s.textContent='app-header,ha-top-app-bar-fixed,.header,#ha-launch-screen,.launch-screen{display:none!important;height:0!important;opacity:0!important;visibility:hidden!important;}html,body,home-assistant{background:#020617!important;color-scheme:dark!important;}';document.head&&document.head.appendChild(s);}})();"
     private val webWatchdog = Runnable { if (webViewModeActive && !webViewLoaded) switchToNativeFallback() }
     private val webRetryTick = Runnable {
         if (!webViewModeActive && settings.useHaWebViewDream && settings.haUrl.isNotBlank()) {
             haWebView?.let { wv ->
                 webViewFallbackTried = false; webViewAuthInjected = false; webViewLoaded = false; webViewModeActive = true
-                wv.visibility = View.VISIBLE
+                wv.visibility = View.INVISIBLE
+                wv.alpha = 0f
                 val path = settings.tvScreensaverPath.let { if (it.startsWith("/")) it else "/$it" }
                 wv.loadUrl("${settings.haUrl.trimEnd('/')}$path")
-                handler.postDelayed(webWatchdog, 30_000L)
+                handler.postDelayed(webWatchdog, 20_000L)
             }
         }
     }
@@ -164,9 +165,10 @@ class HermesTvDreamService : DreamService() {
     }
 
     private fun loadAndSwapWallpaper(startIdx: Int) {
-        val pool = intelligence.wallpapers.ifEmpty { HermesTvDreamConfig.FALLBACK_WALLPAPERS }
+        val pool = (intelligence.wallpapers + HermesTvDreamConfig.FALLBACK_WALLPAPERS).distinctBy { it.url }
+        if (pool.isEmpty()) return
         wallpaperPool.execute {
-            for (offset in 0 until minOf(3, pool.size)) {
+            for (offset in 0 until minOf(6, pool.size)) {
                 val idx = (startIdx + offset) % pool.size
                 val meta = pool[idx]
                 val bmp = HermesTvDreamConfig.loadBitmapCached(this@HermesTvDreamService, meta.url)
@@ -264,13 +266,33 @@ class HermesTvDreamService : DreamService() {
             isAuthInjected = { webViewAuthInjected }, markAuthInjected = { webViewAuthInjected = it },
             onLoaded = {
                 webViewLoaded = true
-                bgImageA.visibility = View.GONE; bgImageB.visibility = View.GONE; vignetteView.visibility = View.GONE; contentColumn.visibility = View.GONE
                 handler.removeCallbacks(webWatchdog); handler.removeCallbacks(webRetryTick)
+                haWebView?.let { activeWv ->
+                    val animScale = runCatching {
+                        android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+                    }.getOrDefault(1f)
+                    activeWv.visibility = View.VISIBLE
+                    if (animScale <= 0f) {
+                        activeWv.alpha = 1f
+                        bgImageA.visibility = View.GONE; bgImageB.visibility = View.GONE
+                        vignetteView.visibility = View.GONE; contentColumn.visibility = View.GONE
+                    } else {
+                        activeWv.alpha = 0f
+                        activeWv.animate().alpha(1f).setDuration(350L).withEndAction {
+                            bgImageA.visibility = View.GONE; bgImageB.visibility = View.GONE
+                            vignetteView.visibility = View.GONE; contentColumn.visibility = View.GONE
+                        }.start()
+                    }
+                }
             },
             onNativeFallback = { switchToNativeFallback() },
         )
         haWebView = wv; webViewModeActive = true
-        bgImageA.visibility = View.GONE; bgImageB.visibility = View.GONE; vignetteView.visibility = View.GONE; contentColumn.visibility = View.GONE
+        wv.visibility = View.INVISIBLE
+        wv.alpha = 0f
+        // Keep dark native 4K ambient visible while HA loads silently behind the scenes (no white splash!).
+        bgImageA.visibility = View.VISIBLE; bgImageB.visibility = View.VISIBLE
+        vignetteView.visibility = View.VISIBLE; contentColumn.visibility = View.VISIBLE
         root.addView(wv, root.indexOfChild(powerSaveView).coerceAtLeast(0), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         wv.loadUrl("$base0$path")
     }
@@ -279,8 +301,11 @@ class HermesTvDreamService : DreamService() {
         HermesTvDreamConfig.loadCachedDreamState(this)?.let { intelligence = it }
         renderIntelligence()
         wallpaperPool.execute {
-            HermesTvDreamConfig.getAnyCachedWallpaperBitmap(this@HermesTvDreamService)?.let { bmp ->
-                handler.post { if (bgImageA.drawable == null && bgImageB.drawable == null) swapWallpaper(bmp, intelligence.wallpapers.firstOrNull()) }
+            val cached = HermesTvDreamConfig.getAnyCachedWallpaperBitmap(this@HermesTvDreamService)
+            if (cached != null) {
+                handler.post { if (bgImageA.drawable == null && bgImageB.drawable == null) swapWallpaper(cached, intelligence.wallpapers.firstOrNull()) }
+            } else {
+                loadAndSwapWallpaper(0)
             }
         }
         handler.post(clockTick); handler.post(refreshTick)
@@ -289,7 +314,7 @@ class HermesTvDreamService : DreamService() {
     }
 
     private fun switchToNativeFallback() {
-        webViewModeActive = false; haWebView?.visibility = View.GONE
+        webViewModeActive = false; haWebView?.visibility = View.INVISIBLE; haWebView?.alpha = 0f
         bgImageA.visibility = View.VISIBLE; bgImageB.visibility = View.VISIBLE; vignetteView.visibility = View.VISIBLE; contentColumn.visibility = View.VISIBLE
         startNativeDreamLoops()
         handler.postDelayed(webRetryTick, 60_000L)
@@ -315,8 +340,8 @@ class HermesTvDreamService : DreamService() {
             }
         }
         handler.post(dimmingTick)
-        if (webViewModeActive) { handler.postDelayed(webWatchdog, 12_000L); return }
         startNativeDreamLoops()
+        if (webViewModeActive) handler.postDelayed(webWatchdog, 16_000L)
     }
 
     override fun onDreamingStopped() {
