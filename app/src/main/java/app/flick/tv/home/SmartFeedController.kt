@@ -18,7 +18,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 private const val FEED_CACHE_PREFS = "faserf_smart_feed_cache"
-private const val KEY_HA_CARDS_JSON = "ha_cards_json"
+private const val KEY_HA_CARDS_JSON = "ha_cards_json_v2"
 
 /**
  * Remembers the live Smart Feed list with instant warm-start from SharedPreferences

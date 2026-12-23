@@ -255,16 +255,22 @@ fun FlickScreen(
         panel = null
     }
     fun focusEntry(): Boolean {
-        val preferred = returnFocus.takeIf { it.isNotBlank() && it in requesters }
-        val fallback = displayedApps.firstOrNull()?.let { "app:" + it.packageName }
-            ?: "feed:hero".takeIf { smartFeed.isNotEmpty() }
-            ?: state.continueItems.firstOrNull()?.let { "show:" + it.id }
-            ?: "all-apps"
-        return runCatching {
-            val req = requesters[preferred ?: fallback] ?: return false
-            req.requestFocus()
-            true
-        }.getOrDefault(false)
+        val visibleAppKeys = appsScroll.layoutInfo.visibleItemsInfo.mapNotNull { info ->
+            displayedApps.getOrNull(info.index)?.let { "app:" + it.packageName }
+        }
+        val candidates = buildList {
+            if (returnFocus.isNotBlank()) add(returnFocus)
+            addAll(visibleAppKeys)
+            add("all-apps")
+            addAll(displayedApps.map { "app:" + it.packageName })
+            addAll(state.continueItems.take(5).map { "show:" + it.id })
+            if (smartFeed.isNotEmpty()) add("feed:hero")
+        }.distinct()
+        for (key in candidates) {
+            val req = requesters[key] ?: continue
+            if (runCatching { req.requestFocus() }.isSuccess) return true
+        }
+        return false
     }
     LaunchedEffect(onBindFocusAction, displayedApps.size, smartFeed.size, state.continueItems.size) {
         onBindFocusAction?.invoke { focusEntry() }

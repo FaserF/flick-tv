@@ -105,7 +105,7 @@ fun GoogleTvTopTabs(
             .fillMaxWidth()
             .background(
                 Brush.verticalGradient(
-                    if (isScrolled) listOf(Color(0xF5020617), Color(0xE8020617), Color(0x00020617))
+                    if (isScrolled) listOf(Color(0xFF020617), Color(0xFA020617), Color(0x00020617))
                     else listOf(Color(0xB8020617), Color(0x44020617), Color.Transparent),
                 ),
             )

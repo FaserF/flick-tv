@@ -20,7 +20,7 @@ data class DreamInsightItem(
  *  - Enriches weather with humidity/wind when present
  */
 object SmartContextParser {
-    private val noisyKeywords = listOf("xiaomi", "ax3600", "router", "connectivity", "update", "ssid", "adaptive_lighting", "logitech")
+    private val noisyKeywords = listOf("xiaomi", "ax3600", "router", "connectivity", "update", "ssid", "adaptive_lighting", "logitech", "shielddns", "adguard", "pihole")
 
     fun parseHaStatesToCards(
         arr: JSONArray,
@@ -92,7 +92,7 @@ object SmartContextParser {
                 alertCard == null && lowerEid.startsWith("binary_sensor.") && state == "on" &&
                     !lowerEid.contains("mydealz") &&
                     !HaAlertInterpreter.isSnoozed(eid) &&
-                    noisyKeywords.none { it in lowerEid } &&
+                    noisyKeywords.none { it in lowerEid || it in friendly.lowercase(Locale.ROOT) } &&
                     (lowerEid.contains("door") || lowerEid.contains("window") || lowerEid.contains("fenster") ||
                         lowerEid.contains("tur") || lowerEid.contains("smoke") || lowerEid.contains("leak") ||
                         lowerEid.contains("water") || lowerEid.contains("rauch") || lowerEid.contains("problem") ||
