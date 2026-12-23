@@ -46,6 +46,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import app.flick.tv.ui.theme.FlickColors
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
@@ -505,12 +506,6 @@ fun FlickScreen(
                     compactTiles = state.settings.compactTiles,
                     fontScale = fontScale,
                 )
-                val rowAlpha by animateFloatAsState(rowStyle.alpha, tween(220, easing = FastOutSlowInEasing), label = "rowAlpha_$rowKey")
-                val headerSizeSp by animateFloatAsState(rowStyle.headerSizeSp, tween(220, easing = FastOutSlowInEasing), label = "rowHeadSize_$rowKey")
-                val headerAlpha by animateFloatAsState(rowStyle.headerAlpha, tween(220, easing = FastOutSlowInEasing), label = "rowHeadAlpha_$rowKey")
-                val appWidth by animateDpAsState(rowStyle.appTileWidthDp.dp, tween(220, easing = FastOutSlowInEasing), label = "appWidth_$rowKey")
-                val mediaWidth by animateDpAsState(rowStyle.mediaCardWidthDp.dp, tween(220, easing = FastOutSlowInEasing), label = "mediaWidth_$rowKey")
-                val rowVPad by animateDpAsState(rowStyle.verticalPaddingDp.dp, tween(220, easing = FastOutSlowInEasing), label = "rowVPad_$rowKey")
                 val headerWeight = if (isRowActive && !isIdle) FontWeight.SemiBold else FontWeight.Medium
                 when (rowKey) {
                     "smart_feed" -> if (!child && smartFeed.isNotEmpty()) {
@@ -551,11 +546,12 @@ fun FlickScreen(
                         }
                     }
                     "your_apps" -> item(key = "apps-dock") {
+                        val anim = rememberAnimatedRowVisuals(rowKey, rowStyle)
                         Column(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier
-                                .graphicsLayer { alpha = rowAlpha }
-                                .padding(vertical = rowVPad)
+                                .graphicsLayer { alpha = anim.alpha }
+                                .padding(vertical = anim.rowVPad)
                                 .onFocusChanged { if (it.hasFocus) activeRowKey = "your_apps" },
                         ) {
                             Row(
@@ -565,9 +561,9 @@ fun FlickScreen(
                             ) {
                                 Text(
                                     "Your apps",
-                                    fontSize = headerSizeSp.sp,
+                                    fontSize = anim.headerSizeSp.sp,
                                     fontWeight = headerWeight,
-                                    color = Color.White.copy(alpha = headerAlpha),
+                                    color = Color.White.copy(alpha = anim.headerAlpha),
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     if (!child && state.settings.showHomeAssistant && state.haConfiguration.configured) TvAction(
@@ -588,7 +584,7 @@ fun FlickScreen(
                                     AppCard(
                                         app,
                                         enabled = backgroundEnabled,
-                                        tileWidth = appWidth,
+                                        tileWidth = anim.appWidth,
                                         focusedScale = rowStyle.cardFocusedScale,
                                         showFocusedLabel = isRowActive && !isIdle,
                                         modifier = homeFocus(
@@ -619,7 +615,7 @@ fun FlickScreen(
                                         focusedGlowColor = Color(0x6638BDF8),
                                         focusedGlowElevation = 14.dp,
                                         modifier = homeFocus("all-apps", startBoundary = displayedApps.isEmpty(), endBoundary = true)
-                                            .width(appWidth).aspectRatio(16f / 9f),
+                                            .width(anim.appWidth).aspectRatio(16f / 9f),
                                     ) {
                                         Column(
                                             Modifier.align(Alignment.Center),
@@ -638,18 +634,19 @@ fun FlickScreen(
                     }
                     "continue_watching" -> if (!child && state.settings.showContinue && state.continueItems.isNotEmpty()) {
                         item(key = "continue-watching") {
+                            val anim = rememberAnimatedRowVisuals(rowKey, rowStyle)
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier
-                                    .graphicsLayer { alpha = rowAlpha }
-                                    .padding(vertical = rowVPad)
+                                    .graphicsLayer { alpha = anim.alpha }
+                                    .padding(vertical = anim.rowVPad)
                                     .onFocusChanged { if (it.hasFocus) activeRowKey = "continue_watching" },
                             ) {
                                 Text(
                                     "Continue watching",
-                                    fontSize = headerSizeSp.sp,
+                                    fontSize = anim.headerSizeSp.sp,
                                     fontWeight = headerWeight,
-                                    color = Color.White.copy(alpha = headerAlpha),
+                                    color = Color.White.copy(alpha = anim.headerAlpha),
                                     modifier = Modifier.padding(horizontal = rowStartPad),
                                 )
                                 LazyRow(
@@ -662,7 +659,7 @@ fun FlickScreen(
                                         ContinueCard(
                                             item,
                                             enabled = backgroundEnabled,
-                                            cardWidth = mediaWidth,
+                                            cardWidth = anim.mediaWidth,
                                             focusedScale = rowStyle.cardFocusedScale,
                                             modifier = homeFocus(
                                                 "show:" + item.id,
@@ -682,18 +679,19 @@ fun FlickScreen(
                     }
                     "jellyfin_recs" -> if (!child && jellyfinRecs.isNotEmpty()) {
                         item(key = "jellyfin-recs") {
+                            val anim = rememberAnimatedRowVisuals(rowKey, rowStyle)
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier
-                                    .graphicsLayer { alpha = rowAlpha }
-                                    .padding(vertical = rowVPad)
+                                    .graphicsLayer { alpha = anim.alpha }
+                                    .padding(vertical = anim.rowVPad)
                                     .onFocusChanged { if (it.hasFocus) activeRowKey = "jellyfin_recs" },
                             ) {
                                 Text(
                                     "For You · Jellyfin",
-                                    fontSize = headerSizeSp.sp,
+                                    fontSize = anim.headerSizeSp.sp,
                                     fontWeight = headerWeight,
-                                    color = Color.White.copy(alpha = headerAlpha),
+                                    color = Color.White.copy(alpha = anim.headerAlpha),
                                     modifier = Modifier.padding(horizontal = rowStartPad),
                                 )
                                 JellyfinRecsRow(
@@ -701,7 +699,7 @@ fun FlickScreen(
                                     scrollState = jellyfinRecsScroll,
                                     startPad = rowStartPad,
                                     enabled = backgroundEnabled,
-                                    cardWidth = mediaWidth,
+                                    cardWidth = anim.mediaWidth,
                                     focusedScale = rowStyle.cardFocusedScale,
                                     itemModifier = { index, rec ->
                                         homeFocus(
@@ -764,19 +762,20 @@ fun FlickScreen(
                     }
                     "channels" -> if (!child && state.settings.showContinue && state.previewChannels.isNotEmpty()) {
                         item(key = "primary-channel") {
+                            val anim = rememberAnimatedRowVisuals(rowKey, rowStyle)
                             val channel = state.previewChannels.first()
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier
-                                    .graphicsLayer { alpha = rowAlpha }
-                                    .padding(vertical = rowVPad)
+                                    .graphicsLayer { alpha = anim.alpha }
+                                    .padding(vertical = anim.rowVPad)
                                     .onFocusChanged { if (it.hasFocus) activeRowKey = "channels" },
                             ) {
                                 Text(
                                     channel.displayName,
-                                    fontSize = headerSizeSp.sp,
+                                    fontSize = anim.headerSizeSp.sp,
                                     fontWeight = headerWeight,
-                                    color = Color.White.copy(alpha = headerAlpha),
+                                    color = Color.White.copy(alpha = anim.headerAlpha),
                                     modifier = Modifier.padding(horizontal = rowStartPad),
                                 )
                                 LazyRow(
@@ -789,7 +788,7 @@ fun FlickScreen(
                                         ContinueCard(
                                             item,
                                             enabled = backgroundEnabled,
-                                            cardWidth = mediaWidth,
+                                            cardWidth = anim.mediaWidth,
                                             focusedScale = rowStyle.cardFocusedScale,
                                             modifier = homeFocus(
                                                 "channel:${channel.id}:${item.id}",
@@ -877,4 +876,31 @@ private fun RecoveryScreen(openAndroidSettings: () -> Unit) {
             TvSettingRow("Open Android app settings", icon = Icons.Default.Settings, onClick = openAndroidSettings)
         }
     }
+}
+
+private data class AnimatedRowVisuals(
+    val alpha: Float,
+    val headerSizeSp: Float,
+    val headerAlpha: Float,
+    val appWidth: Dp,
+    val mediaWidth: Dp,
+    val rowVPad: Dp,
+)
+
+@Composable
+private fun rememberAnimatedRowVisuals(rowKey: String, rowStyle: RowVisualStyle): AnimatedRowVisuals {
+    val rowAlpha by animateFloatAsState(rowStyle.alpha, tween(220, easing = FastOutSlowInEasing), label = "rowAlpha_$rowKey")
+    val headerSizeSp by animateFloatAsState(rowStyle.headerSizeSp, tween(220, easing = FastOutSlowInEasing), label = "rowHeadSize_$rowKey")
+    val headerAlpha by animateFloatAsState(rowStyle.headerAlpha, tween(220, easing = FastOutSlowInEasing), label = "rowHeadAlpha_$rowKey")
+    val appWidth by animateDpAsState(rowStyle.appTileWidthDp.dp, tween(220, easing = FastOutSlowInEasing), label = "appWidth_$rowKey")
+    val mediaWidth by animateDpAsState(rowStyle.mediaCardWidthDp.dp, tween(220, easing = FastOutSlowInEasing), label = "mediaWidth_$rowKey")
+    val rowVPad by animateDpAsState(rowStyle.verticalPaddingDp.dp, tween(220, easing = FastOutSlowInEasing), label = "rowVPad_$rowKey")
+    return AnimatedRowVisuals(
+        alpha = rowAlpha,
+        headerSizeSp = headerSizeSp,
+        headerAlpha = headerAlpha,
+        appWidth = appWidth,
+        mediaWidth = mediaWidth,
+        rowVPad = rowVPad,
+    )
 }
