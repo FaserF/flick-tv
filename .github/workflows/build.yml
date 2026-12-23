@@ -123,6 +123,6 @@ jobs:
       package_name: de.fabiseitz.launcher
       main_activity: de.fabiseitz.launcher/app.flick.tv.MainActivity
       dpad_smoke_keys: "22 20 19 4"
-      runner: dell-worker
+      runner: virtual-android
       continue_on_unavailable: true
     secrets: inherit
