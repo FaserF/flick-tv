@@ -231,6 +231,110 @@ fun UniversalWidgetsGrid(
                             onOpenHermes = onOpenHermes,
                             customizeBar = customizeBar,
                         )
+                        SmartWidgetId.PRIVATE_DNS -> IntegrationBentoWidgetCard(
+                            title = "Private DNS",
+                            subtitle = "Cycle Off / Auto / custom DoT",
+                            badge = "DNS",
+                            accent = Color(0xFF38BDF8),
+                            isPhone = isPhone,
+                            onClick = {
+                                (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
+                                    app.flick.tv.EcosystemOverlay.PrivateDns,
+                                ) ?: onOpenRemote()
+                            },
+                            customizeBar = customizeBar,
+                        )
+                        SmartWidgetId.TAILSCALE -> IntegrationBentoWidgetCard(
+                            title = "Tailscale",
+                            subtitle = "Mesh VPN status & Taildrop",
+                            badge = "VPN",
+                            accent = Color(0xFF34D399),
+                            isPhone = isPhone,
+                            onClick = {
+                                (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
+                                    app.flick.tv.EcosystemOverlay.Tailscale,
+                                ) ?: onOpenHa()
+                            },
+                            customizeBar = customizeBar,
+                        )
+                        SmartWidgetId.DBF_DEPARTURES -> IntegrationBentoWidgetCard(
+                            title = "DBF Departures",
+                            subtitle = "Live train times & delay alerts",
+                            badge = "LIVE",
+                            accent = Color(0xFFFBBF24),
+                            isPhone = isPhone,
+                            onClick = {
+                                (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
+                                    app.flick.tv.EcosystemOverlay.DbfDepartures,
+                                ) ?: onOpenHa()
+                            },
+                            customizeBar = customizeBar,
+                        )
+                        SmartWidgetId.FINANCE_HUB -> IntegrationBentoWidgetCard(
+                            title = "Finance Hub",
+                            subtitle = "Net worth, cashflow & budgets",
+                            badge = "HA",
+                            accent = Color(0xFF34D399),
+                            isPhone = isPhone,
+                            onClick = {
+                                (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
+                                    app.flick.tv.EcosystemOverlay.IntegrationsHub,
+                                ) ?: onOpenHa()
+                            },
+                            customizeBar = customizeBar,
+                        )
+                        SmartWidgetId.OPENWRT -> IntegrationBentoWidgetCard(
+                            title = "OpenWrt",
+                            subtitle = "Router vitals, WoL & Guest Wi-Fi",
+                            badge = "NET",
+                            accent = Color(0xFF60A5FA),
+                            isPhone = isPhone,
+                            onClick = {
+                                (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
+                                    app.flick.tv.EcosystemOverlay.IntegrationsHub,
+                                ) ?: onOpenHa()
+                            },
+                            customizeBar = customizeBar,
+                        )
+                        SmartWidgetId.SHIELD_DNS -> IntegrationBentoWidgetCard(
+                            title = "ShieldDNS",
+                            subtitle = "Pause blocking & DoT bridge",
+                            badge = "SEC",
+                            accent = Color(0xFF818CF8),
+                            isPhone = isPhone,
+                            onClick = {
+                                (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
+                                    app.flick.tv.EcosystemOverlay.IntegrationsHub,
+                                ) ?: onOpenHa()
+                            },
+                            customizeBar = customizeBar,
+                        )
+                        SmartWidgetId.AEGIS_BOT -> IntegrationBentoWidgetCard(
+                            title = "AegisBot",
+                            subtitle = "Security status & incidents",
+                            badge = "BOT",
+                            accent = Color(0xFFF87171),
+                            isPhone = isPhone,
+                            onClick = {
+                                (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
+                                    app.flick.tv.EcosystemOverlay.IntegrationsHub,
+                                ) ?: onOpenHa()
+                            },
+                            customizeBar = customizeBar,
+                        )
+                        SmartWidgetId.PAPERLESS_NGX -> IntegrationBentoWidgetCard(
+                            title = "Paperless-ngx",
+                            subtitle = "Share PDFs & scan documents",
+                            badge = "DOC",
+                            accent = Color(0xFF38BDF8),
+                            isPhone = isPhone,
+                            onClick = {
+                                (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
+                                    app.flick.tv.EcosystemOverlay.IntegrationsHub,
+                                ) ?: onOpenHa()
+                            },
+                            customizeBar = customizeBar,
+                        )
                 }
                 }
             }

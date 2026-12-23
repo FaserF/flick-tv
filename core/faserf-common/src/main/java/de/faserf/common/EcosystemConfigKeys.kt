@@ -57,7 +57,6 @@ object EcosystemConfigKeys {
         SettingSpec("setup_completed", SettingType.Bool, "false", store = "ecosystem"),
         SettingSpec("form_factor_override", SettingType.Enum, "auto", enumValues = listOf("auto", "tv", "phone"), store = "ecosystem"),
         SettingSpec("app_language", SettingType.Enum, FaserfLocaleManager.MODE_SYSTEM, enumValues = FaserfLocaleManager.VALID_MODES, description = "UI language override (system, en, de)", store = "ecosystem"),
-        SettingSpec("app_language", SettingType.Enum, FaserfLocaleManager.MODE_SYSTEM, enumValues = FaserfLocaleManager.VALID_MODES, description = "UI language override (system, en, de)", store = "ecosystem"),
         SettingSpec("ai_assistant_provider", SettingType.Enum, "hermes", enumValues = listOf("hermes", "gemini"), store = "ecosystem"),
         SettingSpec("apps_only_mode", SettingType.Bool, "false", store = "ecosystem"),
         SettingSpec("omniroute_url", SettingType.String, "", store = "ecosystem"),
@@ -82,6 +81,19 @@ object EcosystemConfigKeys {
         SettingSpec("video_icon_enabled", SettingType.Bool, "true", description = "Show Video launcher icon and virtual tile", store = "ecosystem"),
         SettingSpec("video_backend_preference", SettingType.String, "auto", description = "4-tier video backend override (auto, SMARTTUBE, MORPHE_YOUTUBE, REVANCED_YOUTUBE, OFFICIAL_YOUTUBE, or package)", store = "ecosystem"),
         SettingSpec("hide_managed_media_icons", SettingType.Bool, "true", description = "Hide raw YouTube/SmartTube/Spotify/YT Music icons when native Video/Music hubs are active", store = "ecosystem"),
+        SettingSpec("dbf_base_url", SettingType.String, "", description = "Optional self-hosted DBF server URL", store = "ecosystem"),
+        SettingSpec("dbf_favorite_stations", SettingType.String, "", description = "Comma-separated DBF favorite station names", store = "ecosystem"),
+        SettingSpec("paperless_url", SettingType.String, "", description = "Paperless-ngx server URL", store = "ecosystem"),
+        SettingSpec("paperless_token", SettingType.String, "", secret = true, description = "Paperless-ngx API token", store = "ecosystem"),
+        SettingSpec("shielddns_url", SettingType.String, "", description = "ShieldDNS server URL", store = "ecosystem"),
+        SettingSpec("shielddns_token", SettingType.String, "", secret = true, description = "ShieldDNS API token", store = "ecosystem"),
+        SettingSpec("shielddns_dot_host", SettingType.String, "", description = "ShieldDNS DNS-over-TLS hostname", store = "ecosystem"),
+        SettingSpec("aegisbot_url", SettingType.String, "", description = "AegisBot server URL", store = "ecosystem"),
+        SettingSpec("aegisbot_token", SettingType.String, "", secret = true, description = "AegisBot API token", store = "ecosystem"),
+        SettingSpec("tailscale_api_url", SettingType.String, "", description = "Optional Tailscale or Headscale API URL", store = "ecosystem"),
+        SettingSpec("tailscale_api_key", SettingType.String, "", secret = true, description = "Optional Tailscale or Headscale API key", store = "ecosystem"),
+        SettingSpec("pixel_ai_prefer_local", SettingType.Bool, "true", description = "Prefer on-device Pixel AI (AICore/Nano) before cloud fallback", store = "ecosystem"),
+        SettingSpec("omniroute_fallback_enabled", SettingType.Bool, "false", description = "Allow OmniRoute cloud fallback when local AI is unavailable", store = "ecosystem"),
     )
 
     private val byKey: Map<String, SettingSpec> = SPECS.associateBy { it.key }
@@ -136,7 +148,6 @@ object EcosystemConfigKeys {
         "setup_completed" -> c.setupCompleted
         "form_factor_override" -> c.formFactorOverride
         "app_language" -> c.appLanguage
-        "app_language" -> c.appLanguage
         "ai_assistant_provider" -> c.aiAssistantProvider
         "apps_only_mode" -> c.appsOnlyMode
         "omniroute_url" -> c.omniRouteUrl
@@ -161,6 +172,19 @@ object EcosystemConfigKeys {
         "video_icon_enabled" -> c.videoIconEnabled
         "video_backend_preference" -> c.videoBackendPreference
         "hide_managed_media_icons" -> c.hideManagedMediaIcons
+        "dbf_base_url" -> c.dbfBaseUrl
+        "dbf_favorite_stations" -> c.dbfFavoriteStations
+        "paperless_url" -> c.paperlessUrl
+        "paperless_token" -> c.paperlessToken
+        "shielddns_url" -> c.shieldDnsUrl
+        "shielddns_token" -> c.shieldDnsToken
+        "shielddns_dot_host" -> c.shieldDnsDotHost
+        "aegisbot_url" -> c.aegisBotUrl
+        "aegisbot_token" -> c.aegisBotToken
+        "tailscale_api_url" -> c.tailscaleApiUrl
+        "tailscale_api_key" -> c.tailscaleApiKey
+        "pixel_ai_prefer_local" -> c.pixelAiPreferLocal
+        "omniroute_fallback_enabled" -> c.omniRouteFallbackEnabled
         else -> null
     }
 

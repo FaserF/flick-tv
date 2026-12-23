@@ -134,6 +134,10 @@ class FaserfConfigReceiver : BroadcastReceiver() {
                         "qr_login" -> host.openOverlay(EcosystemOverlay.QrSsoLogin)
                         "wizard" -> host.openOverlay(EcosystemOverlay.SetupWizard)
                         "tv_remote" -> host.openOverlay(EcosystemOverlay.TvRemote)
+                        "private_dns", "dns" -> host.openOverlay(EcosystemOverlay.PrivateDns)
+                        "integrations" -> host.openOverlay(EcosystemOverlay.IntegrationsHub)
+                        "tailscale" -> host.openOverlay(EcosystemOverlay.Tailscale)
+                        "dbf" -> host.openOverlay(EcosystemOverlay.DbfDepartures)
                         else -> host.closeOverlay()
                     }
                     JSONObject().put("ok", true).put("overlay", target.ifBlank { "none" })

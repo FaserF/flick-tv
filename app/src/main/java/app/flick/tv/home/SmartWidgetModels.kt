@@ -7,6 +7,14 @@ internal enum class SmartWidgetId {
     HOME_CONTROLS,
     MEDIA_NOW_PLAYING,
     QUICK_ACTIONS,
+    PRIVATE_DNS,
+    TAILSCALE,
+    DBF_DEPARTURES,
+    FINANCE_HUB,
+    OPENWRT,
+    SHIELD_DNS,
+    AEGIS_BOT,
+    PAPERLESS_NGX,
 }
 
 internal data class SmartWidgetContext(
@@ -60,6 +68,14 @@ internal fun contextualPriorityScore(id: SmartWidgetId, ctx: SmartWidgetContext)
     }
     SmartWidgetId.WEATHER -> if (ctx.hourOfDay in 6..18) 65 else 20
     SmartWidgetId.QUICK_ACTIONS -> 15
+    SmartWidgetId.DBF_DEPARTURES -> if (ctx.hourOfDay in 6..9 || ctx.hourOfDay in 16..19) 78 else 32
+    SmartWidgetId.PRIVATE_DNS -> 48
+    SmartWidgetId.TAILSCALE -> 46
+    SmartWidgetId.SHIELD_DNS -> 44
+    SmartWidgetId.OPENWRT -> 38
+    SmartWidgetId.AEGIS_BOT -> if (ctx.hasActiveAlert) 82 else 36
+    SmartWidgetId.FINANCE_HUB -> if (ctx.hourOfDay in 18..22) 34 else 22
+    SmartWidgetId.PAPERLESS_NGX -> 28
 }
 
 internal fun greetingResKey(hourOfDay: Int): String = when (hourOfDay.mod(24)) {

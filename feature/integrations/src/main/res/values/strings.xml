@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="int_tailscale_title">Tailscale</string>
+    <string name="int_tailscale_widget_label">Tailscale Status</string>
+    <string name="int_tailscale_connect">Connect</string>
+    <string name="int_tailscale_disconnect">Disconnect</string>
+    <string name="int_tailscale_open_app">Open App</string>
+    <string name="int_dbf_title">DBF Departures</string>
+    <string name="int_dbf_widget_label">DBF Departures Board</string>
+    <string name="int_dbf_no_departures">No departures available</string>
+    <string name="int_paperless_title">Paperless-ngx</string>
+    <string name="int_paperless_share_label">Upload to Paperless-ngx</string>
+    <string name="int_paperless_scan">Scan Document</string>
+    <string name="int_shielddns_title">ShieldDNS</string>
+    <string name="int_shielddns_use_dot">Use as Android Private DNS</string>
+    <string name="int_shielddns_pause_15m">Pause 15m</string>
+    <string name="int_openwrt_title">OpenWrt</string>
+    <string name="int_openwrt_wol">Wake Device</string>
+    <string name="int_financehub_title">Finance Hub</string>
+    <string name="int_aegisbot_title">AegisBot</string>
+    <string name="int_open_pwa">Open PWA</string>
+</resources>

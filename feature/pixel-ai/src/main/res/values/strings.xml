@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pai_suggestions_title">Suggested for you</string>
+    <string name="pai_search_hint">Search apps, actions, or ask Gemini…</string>
+    <string name="pai_gemini_voice">Voice</string>
+    <string name="pai_gemini_live">Live</string>
+    <string name="pai_gemini_camera">Lens</string>
+    <string name="pai_tier_local">Local AI</string>
+    <string name="pai_tier_fallback">OmniRoute</string>
+</resources>
