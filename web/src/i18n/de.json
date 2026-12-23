@@ -1,0 +1,85 @@
+{
+  "app": {
+    "title": "Smart Home Launcher",
+    "subtitle": "Einheitliches Super-App-Kontrollzentrum"
+  },
+  "nav": {
+    "home": "Startseite",
+    "media": "Medien-Hub",
+    "smarthome": "Smart Home",
+    "hermes": "Hermes KI",
+    "comms": "Anrufe & Hinweise",
+    "settings": "Einstellungen"
+  },
+  "home": {
+    "status_online": "Alle Systeme betriebsbereit",
+    "status_degraded": "Einige Dienste sind offline",
+    "quick_actions": "Schnellzugriff",
+    "open_media": "Medien-Hub öffnen",
+    "open_hermes": "Hermes KI öffnen",
+    "open_smarthome": "Smart Home öffnen",
+    "open_settings": "Einstellungen öffnen",
+    "services": "Verbundene Dienste"
+  },
+  "media": {
+    "title": "Medien-Hub",
+    "subtitle": "Musik, Kino, Live-TV, Warteschlange, Songtexte, Cast & Together-Räume",
+    "playback": "Wiedergabe",
+    "extensions": "Erweiterungen",
+    "cast": "Cast-Geräte",
+    "together": "Together-Räume",
+    "empty": "Verbinde dein Medien-Hub-Backend oder deinen Jellyfin-/Seerr-Server in den Einstellungen."
+  },
+  "smarthome": {
+    "title": "Smart Home & Fernbedienung",
+    "subtitle": "Home-Assistant-Entitäten, ADB-Fernbedienung, Bildschirmschoner & Backups",
+    "entities": "Entitäten",
+    "remote": "Fernbedienung",
+    "backups": "Launcher-Backups",
+    "updates": "Flotten-Updates",
+    "empty": "Noch keine Smart-Home-Entitäten geladen."
+  },
+  "hermes": {
+    "title": "Hermes KI & Flotte",
+    "subtitle": "Chat, Agenten, Conductor, Gremium, Aufgaben, Topologie & Telemetrie",
+    "chat_placeholder": "Frag Hermes etwas…",
+    "send": "Senden",
+    "agents": "Agenten & Flotte",
+    "jobs": "Aufgaben & Warteschlange",
+    "topology": "Topologie",
+    "telemetry": "Telemetrie",
+    "refresh": "Aktualisieren"
+  },
+  "comms": {
+    "title": "Anrufe, Sync & Webhooks",
+    "subtitle": "WebRTC-Sprachanrufe, Telegram-Sync, Benachrichtigungen & Webhooks",
+    "calls": "Sprachanrufe",
+    "telegram": "Telegram-Sync",
+    "webhooks": "Webhooks",
+    "notifications": "Benachrichtigungen"
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "subtitle": "Sprache, optionale Module & verbundene Hub-Endpunkte",
+    "language": "Sprache",
+    "language_system": "Systemstandard",
+    "language_en": "English",
+    "language_de": "Deutsch",
+    "plugins": "Optionale Module",
+    "plugin_media": "Medien-Hub-Engine",
+    "plugin_hermes": "Hermes-KI-Hub",
+    "plugin_webhooks": "Webhooks",
+    "plugin_calls": "Sprachanrufe & WebRTC",
+    "plugin_finance": "Finanzen & Depot",
+    "plugin_ocr": "Dokumenten-OCR",
+    "plugin_shop": "Shop-Studio"
+  },
+  "common": {
+    "loading": "Lädt…",
+    "enabled": "Aktiviert",
+    "disabled": "Deaktiviert",
+    "online": "Online",
+    "offline": "Offline",
+    "error": "Anfrage fehlgeschlagen"
+  }
+}

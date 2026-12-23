@@ -1,0 +1,53 @@
+# Multi-stage Dockerfile for Smart Home Launcher Super-App Hub
+# Builds unified React 19 EN+DE Web PWA + Python Media Hub (FastAPI) & Hermes Hub (aiohttp) gateway.
+
+FROM node:22-alpine AS web-builder
+WORKDIR /web
+COPY web/package*.json web/.npmrc* ./
+RUN npm install --no-audit --no-fund --legacy-peer-deps
+COPY web/ ./
+RUN npm run build
+
+FROM python:3.13-slim AS runtime
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    DEBIAN_FRONTEND=noninteractive \
+    HUB_HOST=0.0.0.0 \
+    HUB_PORT=8198 \
+    HUB_STATIC_DIR=/srv/web/dist \
+    DATA_DIR=/data
+
+LABEL org.opencontainers.image.title="Smart Home Launcher Super-App Hub" \
+      org.opencontainers.image.description="Unified Web PWA, Telegram Mini App, Media Hub & Smart Home Control Center" \
+      org.opencontainers.image.source="https://github.com/FaserF/smarthome-launcher" \
+      org.opencontainers.image.licenses="GPL-3.0-only"
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates \
+      curl \
+      ffmpeg \
+      gcc \
+      g++ \
+      libffi-dev \
+      libssl-dev \
+      openssh-client \
+      poppler-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /srv
+COPY server/requirements.txt ./server/requirements.txt
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir -r server/requirements.txt
+
+COPY server/ ./server/
+COPY --from=web-builder /web/dist ./web/dist
+
+RUN mkdir -p /data && useradd -r -u 10001 -d /data hub && chown -R hub:hub /data /srv
+USER hub
+
+EXPOSE 8198
+VOLUME ["/data"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s \
+  CMD curl -fsS http://127.0.0.1:8198/api/health || exit 1
+
+CMD ["python3", "-m", "server.entrypoint"]

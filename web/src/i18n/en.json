@@ -1,0 +1,85 @@
+{
+  "app": {
+    "title": "Smart Home Launcher",
+    "subtitle": "Unified Super-App Control Center"
+  },
+  "nav": {
+    "home": "Home",
+    "media": "Media Hub",
+    "smarthome": "Smart Home",
+    "hermes": "Hermes AI",
+    "comms": "Calls & Alerts",
+    "settings": "Settings"
+  },
+  "home": {
+    "status_online": "All systems operational",
+    "status_degraded": "Some upstreams are offline",
+    "quick_actions": "Quick Actions",
+    "open_media": "Open Media Hub",
+    "open_hermes": "Open Hermes AI",
+    "open_smarthome": "Open Smart Home",
+    "open_settings": "Open Settings",
+    "services": "Connected Engines"
+  },
+  "media": {
+    "title": "Media Hub",
+    "subtitle": "Music, Cinema, Live TV, Queue, Lyrics, Cast & Together Rooms",
+    "playback": "Playback",
+    "extensions": "Extensions",
+    "cast": "Cast Devices",
+    "together": "Together Rooms",
+    "empty": "Connect your Media Hub backend or Jellyfin/Seerr server in Settings."
+  },
+  "smarthome": {
+    "title": "Smart Home & TV Remote",
+    "subtitle": "Home Assistant entities, ADB remote, screensaver & launcher backups",
+    "entities": "Entities",
+    "remote": "TV Remote",
+    "backups": "Launcher Backups",
+    "updates": "Fleet Updates",
+    "empty": "No smart home entities loaded yet."
+  },
+  "hermes": {
+    "title": "Hermes AI & Fleet",
+    "subtitle": "Chat, Agents, Conductor, Council, Jobs, Topology & Telemetry",
+    "chat_placeholder": "Ask Hermes anything…",
+    "send": "Send",
+    "agents": "Agents & Fleet",
+    "jobs": "Jobs & Smart Queue",
+    "topology": "Topology",
+    "telemetry": "Telemetry",
+    "refresh": "Refresh"
+  },
+  "comms": {
+    "title": "Calls, Sync & Webhooks",
+    "subtitle": "WebRTC voice calls, Telegram sync, notifications & automation webhooks",
+    "calls": "Voice Calls",
+    "telegram": "Telegram Sync",
+    "webhooks": "Webhooks",
+    "notifications": "Notifications"
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Language, optional modules & connected Hub endpoints",
+    "language": "Language",
+    "language_system": "System default",
+    "language_en": "English",
+    "language_de": "Deutsch",
+    "plugins": "Optional Modules",
+    "plugin_media": "Media Hub Engine",
+    "plugin_hermes": "Hermes AI Hub",
+    "plugin_webhooks": "Webhooks",
+    "plugin_calls": "Voice Calls & WebRTC",
+    "plugin_finance": "Finance & Portfolio",
+    "plugin_ocr": "Document OCR",
+    "plugin_shop": "Shop Studio"
+  },
+  "common": {
+    "loading": "Loading…",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "online": "Online",
+    "offline": "Offline",
+    "error": "Request failed"
+  }
+}
