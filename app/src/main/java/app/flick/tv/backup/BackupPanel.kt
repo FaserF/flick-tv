@@ -1,5 +1,7 @@
 package app.flick.tv.backup
 
+import app.flick.tv.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FileDownload
@@ -18,9 +20,9 @@ fun BackupPanel(state: BackupState, onPrepare: () -> Unit, onSave: () -> Unit, o
     var enteringPin by remember(state.preview) { mutableStateOf(false) }
     val back = { if (state.preview != null && !state.busy) onDiscard() else onBack() }
     TvPanel("Backup & restore", onBack = back, focusKey = state.preview to state.busy) {
-        if (state.busy) Text("Please wait…", style = MaterialTheme.typography.bodyMedium)
+        if (state.busy) Text(stringResource(R.string.ui_please_wait), style = MaterialTheme.typography.bodyMedium)
         else if (state.preview == null) {
-            Text("Save your profiles, photos and launcher preferences. Passwords, PINs and Home Assistant connections stay on this TV.",
+            Text(stringResource(R.string.ui_backup_hint),
                 style = MaterialTheme.typography.bodySmall)
             TvSettingRow("Back up", icon = Icons.Default.FileUpload, onClick = onPrepare)
             TvSettingRow("Restore", icon = Icons.Default.FileDownload, onClick = onChoose)
@@ -35,9 +37,9 @@ fun BackupPanel(state: BackupState, onPrepare: () -> Unit, onSave: () -> Unit, o
             }
             if (state.preview == BackupPreview.Export) TvSettingRow("Save backup", icon = Icons.Default.FileUpload, onClick = onSave)
             else {
-                Text("This replaces profiles and launcher preferences. Home Assistant and this TV’s connections stay unchanged.",
+                Text(stringResource(R.string.ui_restore_profiles_confirm),
                     style = MaterialTheme.typography.bodySmall)
-                if (state.needsParentPin) Text("Set a new four-digit parent PIN for the restored adult profiles.", style = MaterialTheme.typography.bodySmall)
+                if (state.needsParentPin) Text(stringResource(R.string.ui_set_new_parent_pin), style = MaterialTheme.typography.bodySmall)
                 TvSettingRow("Restore backup", icon = Icons.Default.Restore,
                     onClick = { if (state.needsParentPin) enteringPin = true else onRestore(null) { } })
             }

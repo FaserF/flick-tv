@@ -1,5 +1,7 @@
 package app.flick.tv.wallpaper
 
+import app.flick.tv.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
@@ -33,7 +35,7 @@ internal fun BuiltInWallpaperPicker(selectedUri: String?, onSelect: (BuiltInWall
             AsyncImage(model = preview.drawable, contentDescription = preview.title, contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(8.dp)))
             TvSettingRow("Use wallpaper", icon = Icons.Default.Check, onClick = { onSelect(preview) })
-            Text("Included with Flick. Available offline.", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.ui_included_offline), style = MaterialTheme.typography.bodySmall)
         }
     } else TvLazyPanel("Built-in wallpapers", onBack = onBack) {
         if (onUseAll != null) item(key = "slideshow") {
@@ -48,7 +50,7 @@ internal fun BuiltInWallpaperPicker(selectedUri: String?, onSelect: (BuiltInWall
                         modifier = Modifier.size(96.dp, 54.dp).clip(RoundedCornerShape(6.dp)).background(FlickColors.SurfaceRaised))
                     Column {
                         Text(wallpaper.title, style = MaterialTheme.typography.bodyMedium)
-                        if (wallpaper.uri == selectedUri) Text("Selected", style = MaterialTheme.typography.bodySmall)
+                        if (wallpaper.uri == selectedUri) Text(stringResource(R.string.ui_selected), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

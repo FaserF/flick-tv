@@ -1,5 +1,7 @@
 package app.flick.tv.home
 
+import app.flick.tv.R
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -94,7 +96,7 @@ fun NotificationCenterDrawer(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(Icons.Default.Notifications, null, tint = Color(0xFF38BDF8), modifier = Modifier.size(20.dp))
-                    Text("Notifications", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.ui_notifications), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Surface(
                     onClick = onDismiss,
@@ -130,14 +132,14 @@ fun NotificationCenterDrawer(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Icon(Icons.Default.NotificationsOff, null, tint = Color(0xFF64748B), modifier = Modifier.size(32.dp))
-                            Text("All caught up", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                            Text("No active Home Assistant alerts or upcoming reminders.", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                            Text(stringResource(R.string.ui_all_caught_up), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.ui_no_ha_alerts), color = Color(0xFF94A3B8), fontSize = 12.sp)
                         }
                     }
                 } else {
                     if (alerts.isNotEmpty()) {
                         item(key = "hdr_alerts") {
-                            Text("HOME ASSISTANT ALERTS", color = Color(0xFFFB7185), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.ui_ha_alerts_badge), color = Color(0xFFFB7185), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                         items(alerts, key = { it.id + it.target }) { card ->
                             Column(
@@ -165,7 +167,7 @@ fun NotificationCenterDrawer(
                     if (calendars.isNotEmpty()) {
                         item(key = "hdr_cal") {
                             Spacer(Modifier.height(4.dp))
-                            Text("CALENDAR & REMINDERS", color = Color(0xFFA78BFA), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.ui_calendar_reminders), color = Color(0xFFA78BFA), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                         items(calendars, key = { it.id }) { card ->
                             Row(

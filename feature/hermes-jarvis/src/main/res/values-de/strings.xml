@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hermes_configure">Konfigurieren</string>
+    <string name="hermes_ai_title">Hermes KI</string>
+    <string name="hermes_quick_commands">Hermes Schnellbefehle &amp; Flotte</string>
+    <string name="hermes_overview_sub">Live-Übersicht, Home-Assistant-Kontext, Filmtipps &amp; Flottenstatus.</string>
+    <string name="hermes_updating">wird aktualisiert…</string>
+</resources>

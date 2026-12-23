@@ -1,5 +1,7 @@
 package app.flick.tv.integration
 
+import app.flick.tv.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.*
@@ -81,7 +83,7 @@ internal fun IntegrationPanel(state: HomeState, actions: HomeActions, onBack: ()
         }
     }
     if (confirmForget) TvDialog("Unpair this TV?", onDismiss = { confirmForget = false }) {
-        Text("Stop Home screen text, notifications and launcher management. Your light controls stay connected.",
+        Text(stringResource(R.string.ui_stop_ha_mgmt_hint),
             style = MaterialTheme.typography.bodyMedium)
         TvSettingRow("Cancel", onClick = { confirmForget = false })
         TvSettingRow("Unpair TV", onClick = { confirmForget = false; actions.forgetIntegration() })

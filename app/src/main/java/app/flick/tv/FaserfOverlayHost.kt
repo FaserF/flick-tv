@@ -7,8 +7,14 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import app.flick.tv.home.LauncherTab
 import app.flick.tv.settings.UnifiedFaserfSettingsHost
 import de.faserf.common.FaserfLogger
@@ -71,7 +77,7 @@ internal fun FaserfOverlayHost(
                 onOpenMediaHub = { ecosystem.openOverlay(EcosystemOverlay.MediaHub) },
                 onOpenHermes = { ecosystem.openOverlay(EcosystemOverlay.HermesAgent) },
                 onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
-                onOpenUpdates = { openAndroid(Intent(Settings.ACTION_SETTINGS)) },
+                onOpenUpdates = { ecosystem.openOverlay(EcosystemOverlay.Updates) },
                 onOpenScreensaverSettings = { openAndroid(Intent(Settings.ACTION_DREAM_SETTINGS)) },
                 onResetDefaultLayout = onResetDefaultLayout,
                 onTriggerBackup = onTriggerBackup,
@@ -150,6 +156,38 @@ internal fun FaserfOverlayHost(
             onSendMedia = { payload -> de.faserf.hamqtt.HaMqttBridgeService.publishToPairedTv("media_player/command", payload.toString()) },
             onBack = dismissOverlay,
         )
+        EcosystemOverlay.Updates -> {
+            val scope = rememberCoroutineScope()
+            val fleet = de.faserf.hamqtt.HaMqttBridgeService.fleetUpdaterOrNull()
+            val items by (fleet?.allItems ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList()) }).collectAsState()
+            val checking by (fleet?.isChecking ?: remember { kotlinx.coroutines.flow.MutableStateFlow(false) }).collectAsState()
+            val morpheRun by (fleet?.morpheLastRun ?: remember { kotlinx.coroutines.flow.MutableStateFlow(null) }).collectAsState()
+            val installedApps = remember(fleet) { fleet?.installedAppSummaries().orEmpty() }
+            LaunchedEffect(fleet) {
+                if (fleet != null && items.isEmpty()) fleet.checkAll()
+            }
+            de.faserf.updater.ui.CentralizedUpdateScreen(
+                items = items,
+                localDeviceId = ecoCfg.deviceId,
+                isChecking = checking,
+                morpheConfigured = ecoCfg.morpheConfigured,
+                morpheLastRun = morpheRun,
+                installedApps = installedApps,
+                onBack = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                onCheckAll = { scope.launch { fleet?.checkAll() } },
+                onUpdateItem = { item -> scope.launch { fleet?.runUpdate(item) } },
+                onCancelItem = { onMessage("Cancellation requested") },
+                onSkipItem = { item -> scope.launch { fleet?.haClient?.callUpdateService("skip", item.id) } },
+                onUpdateAll = { pending -> scope.launch { pending.forEach { fleet?.runUpdate(it) } } },
+                onTriggerMorpheRebuild = { scope.launch { fleet?.triggerMorpheRebuild(); onMessage("Morphe rebuild triggered") } },
+                onAddCustomSource = { src ->
+                    fleet?.addAndSyncCustomSource(src)
+                    scope.launch { fleet?.checkAll() }
+                    onMessage("Added ${src.name} and synced across fleet")
+                },
+                onOpenUrl = openDocsUrl,
+            )
+        }
         EcosystemOverlay.None -> Unit
     }
 }

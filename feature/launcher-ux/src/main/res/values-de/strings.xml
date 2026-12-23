@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ux_back_to_launcher">Zurück zum Launcher</string>
+    <string name="ux_choose_destination">Wähle, wohin du möchtest</string>
+    <string name="ux_close">Schließen</string>
+    <string name="ux_omniroute_url">OmniRoute-URL</string>
+    <string name="ux_settings">Einstellungen</string>
+    <string name="ux_omniroute_hint">https://omniroute.example/v1</string>
+</resources>

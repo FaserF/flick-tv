@@ -1,5 +1,7 @@
 package de.faserf.hermesjarvis
 
+import de.faserf.hermesjarvis.R
+import androidx.compose.ui.res.stringResource
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -65,6 +67,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import de.faserf.common.EcosystemConfigStore
+import de.faserf.hermesjarvis.assistant.HermesSpeechHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -168,7 +171,10 @@ fun HermesAgentScreen(
     val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (res.resultCode == Activity.RESULT_OK) {
             val spoken = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
-            if (spoken.isNotBlank()) handleUserQuery(spoken)
+            val lastQuery = history.firstOrNull { it.badge == "HERMES AI" }?.title.orEmpty()
+            if (spoken.isNotBlank() && !HermesSpeechHelper.shouldIgnoreDuplicateResult(spoken, lastQuery, busy)) {
+                handleUserQuery(spoken)
+            }
         }
     }
 
@@ -210,10 +216,12 @@ fun HermesAgentScreen(
     fun runCommand(cmd: HermesQuickCommand) {
         when (cmd.id) {
             "voice" -> runCatching {
-                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-                    .putExtra(RecognizerIntent.EXTRA_PROMPT, "Ask Hermes AI…")
+                val intent = HermesSpeechHelper.applyLowLatencyExtras(
+                    Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                        .putExtra(RecognizerIntent.EXTRA_PROMPT, "Ask Hermes AI…")
+                )
                 voiceLauncher.launch(intent)
             }.onFailure {
                 pushInsight(HermesInsight("voice_err", "VOICE", "Speech input unavailable", "No speech recognizer installed on this TV.", "#F59E0B"))
@@ -279,10 +287,10 @@ fun HermesAgentScreen(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.size(9.dp).background(if (busy) Color(0xFF38BDF8) else Color(0xFF22C55E), CircleShape))
-                    Text("Hermes AI", style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
-                    if (busy) Text("updating…", color = Color(0xFF7DD3FC), fontSize = 11.sp)
+                    Text(stringResource(R.string.hermes_ai_title), style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
+                    if (busy) Text(stringResource(R.string.hermes_updating), color = Color(0xFF7DD3FC), fontSize = 11.sp)
                 }
-                Text("Live overview, Home Assistant context, movie picks & fleet health.", color = Color(0xCCCBD5E1), fontSize = 12.sp)
+                Text(stringResource(R.string.hermes_overview_sub), color = Color(0xCCCBD5E1), fontSize = 12.sp)
             }
             Surface(
                 onClick = onOpenSettings,
@@ -292,7 +300,7 @@ fun HermesAgentScreen(
             ) {
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Default.Settings, null, modifier = Modifier.size(16.dp))
-                    Text("Configure", fontSize = 12.5.sp)
+                    Text(stringResource(R.string.hermes_configure), fontSize = 12.5.sp)
                 }
             }
         }

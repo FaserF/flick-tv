@@ -19,6 +19,9 @@ require(!signingConfigured || releaseSigning.all { !it.isNullOrBlank() }) {
     "Provide all four Flick signing settings, or omit them to build an unsigned release."
 }
 
+val tvOnly = providers.gradleProperty("tvOnly").orNull?.toBooleanStrictOrNull() ?: false
+val targetAbi = providers.gradleProperty("targetAbi").orNull?.trim()?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "app.flick.tv"
     compileSdk = 35
@@ -26,8 +29,21 @@ android {
         applicationId = "de.fabiseitz.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 251
-        versionName = "0.3.1"
+        versionCode = 260
+        versionName = "0.4.0"
+        buildConfigField("Boolean", "TV_ONLY", tvOnly.toString())
+        buildConfigField("String", "TARGET_ABI", "\"${targetAbi ?: "universal"}\"")
+        if (targetAbi != null) {
+            ndk {
+                abiFilters += targetAbi
+            }
+        }
+    }
+    if (tvOnly) {
+        sourceSets {
+            getByName("debug").manifest.srcFile("src/tvOnly/AndroidManifest.xml")
+            getByName("release").manifest.srcFile("src/tvOnly/AndroidManifest.xml")
+        }
     }
     flavorDimensions += "tier"
     productFlavors {
@@ -69,18 +85,25 @@ android {
 
 dependencies {
     implementation(project(":core:faserf-common"))
+    implementation(project(":core:cinema-engine"))
     implementation(project(":feature:ha-mqtt-bridge"))
     implementation(project(":feature:hermes-jarvis"))
     implementation(project(":feature:media-hub-ecosystem"))
+    implementation(project(":feature:cinema"))
+    implementation(project(":feature:video-hub"))
     implementation(project(":feature:launcher-ux"))
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
-    implementation("de.faserf:updater-core:8.5.1")
-    implementation("de.faserf:updater-ui:8.5.1")
-    implementation("de.faserf:virtual-apps-core:8.5.1")
-    implementation("de.faserf:settings-ui:8.5.1")
-    implementation("de.faserf:tv-remote-core:8.5.1")
-    implementation("de.faserf:hermes-virtual-apps:8.5.1")
-    implementation("de.faserf:automation-core:8.5.1")
+    implementation("de.faserf:updater-core:8.6.0")
+    implementation("de.faserf:updater-ui:8.6.0")
+    implementation("de.faserf:virtual-apps-core:8.6.0")
+    implementation("de.faserf:settings-ui:8.6.0")
+    implementation("de.faserf:tv-remote-core:8.6.0")
+    implementation("de.faserf:hermes-virtual-apps:8.6.0")
+    implementation("de.faserf:automation-core:8.6.0")
+    implementation("de.faserf:cast-core:8.6.0")
+    implementation("de.faserf:cinema-protocol-core:8.6.0")
+    implementation("de.faserf:video-bridge-core:8.6.0")
+    implementation("de.faserf:media-core:8.6.0")
     implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.32.0")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.activity:activity-compose:1.9.3")

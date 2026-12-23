@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 package app.flick.tv
 
 import android.content.ComponentName
@@ -11,20 +11,24 @@ import de.faserf.virtualapps.VirtualAppRegistry
 import de.faserf.virtualapps.VirtualAppShortcutBridge
 
 /**
- * Toggles all 4 Core launcher icon aliases (`DONT_KILL_APP`) and publishes dynamic
+ * Toggles all Core-6 launcher icon aliases (`DONT_KILL_APP`) and publishes dynamic
  * Android shortcuts via [VirtualAppShortcutBridge].
  */
 object AliasIconManager {
     const val ALIAS_SETTINGS = "app.flick.tv.LauncherSettingsAlias"
     const val ALIAS_TV_REMOTE = "app.flick.tv.RemoteControlLauncherAlias"
-    const val ALIAS_MEDIA_HUB = "app.flick.tv.MediaHubLauncherAlias"
+    const val ALIAS_CINEMA = "app.flick.tv.CinemaLauncherAlias"
+    const val ALIAS_MUSIC = "app.flick.tv.MusicLauncherAlias"
+    const val ALIAS_VIDEO = "app.flick.tv.VideoLauncherAlias"
     const val ALIAS_HERMES = "app.flick.tv.HermesLauncherAlias"
     const val EXTRA_START_SURFACE = "faserf.start_surface"
 
     private val aliasMap: Map<String, String> = mapOf(
         VirtualAppRegistry.CORE_SETTINGS to ALIAS_SETTINGS,
         VirtualAppRegistry.CORE_TV_REMOTE to ALIAS_TV_REMOTE,
-        VirtualAppRegistry.CORE_MEDIA_HUB to ALIAS_MEDIA_HUB,
+        VirtualAppRegistry.CORE_CINEMA to ALIAS_CINEMA,
+        VirtualAppRegistry.CORE_MUSIC to ALIAS_MUSIC,
+        VirtualAppRegistry.CORE_VIDEO to ALIAS_VIDEO,
         VirtualAppRegistry.CORE_HERMES to ALIAS_HERMES,
     )
 
@@ -33,7 +37,9 @@ object AliasIconManager {
     fun iconResFor(appId: String): Int = when (appId.trim().lowercase()) {
         VirtualAppRegistry.CORE_SETTINGS -> R.drawable.ic_virtual_settings
         VirtualAppRegistry.CORE_TV_REMOTE -> R.drawable.ic_virtual_remote
-        VirtualAppRegistry.CORE_MEDIA_HUB -> R.drawable.ic_virtual_mediahub
+        VirtualAppRegistry.CORE_CINEMA -> R.drawable.ic_virtual_cinema
+        VirtualAppRegistry.CORE_MUSIC -> R.drawable.ic_virtual_music
+        VirtualAppRegistry.CORE_VIDEO -> R.drawable.ic_virtual_video
         VirtualAppRegistry.CORE_HERMES -> R.drawable.ic_virtual_hermes
         else -> R.drawable.ic_virtual_hermes
     }
@@ -41,7 +47,9 @@ object AliasIconManager {
     fun bannerResFor(appId: String): Int = when (appId.trim().lowercase()) {
         VirtualAppRegistry.CORE_SETTINGS -> R.drawable.banner_virtual_settings
         VirtualAppRegistry.CORE_TV_REMOTE -> R.drawable.banner_virtual_remote
-        VirtualAppRegistry.CORE_MEDIA_HUB -> R.drawable.banner_media_hub
+        VirtualAppRegistry.CORE_CINEMA -> R.drawable.banner_virtual_cinema
+        VirtualAppRegistry.CORE_MUSIC -> R.drawable.banner_virtual_music
+        VirtualAppRegistry.CORE_VIDEO -> R.drawable.banner_virtual_video
         VirtualAppRegistry.CORE_HERMES -> R.drawable.banner_virtual_hermes
         else -> R.drawable.banner_virtual_hermes
     }
@@ -64,11 +72,13 @@ object AliasIconManager {
 
     fun sync(context: Context, config: FaserfRuntimeConfig) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val tvRemoteDefault = !de.faserf.common.DeviceModeHelper.isTvHardware(context)
+        val tvRemoteDefault = !BuildConfig.TV_ONLY && !de.faserf.common.DeviceModeHelper.isTvHardware(context)
         val tvRemoteEnabled = prefs.getBoolean(KEY_TV_REMOTE_ENABLED, tvRemoteDefault)
         setEnabled(context, ALIAS_SETTINGS, !config.launcherTileHidden)
         setEnabled(context, ALIAS_TV_REMOTE, tvRemoteEnabled)
-        setEnabled(context, ALIAS_MEDIA_HUB, config.mediaHubIconEnabled)
+        setEnabled(context, ALIAS_CINEMA, config.cinemaIconEnabled)
+        setEnabled(context, ALIAS_MUSIC, config.mediaHubIconEnabled)
+        setEnabled(context, ALIAS_VIDEO, config.videoIconEnabled)
         setEnabled(context, ALIAS_HERMES, config.hermesIconEnabled)
         val coreManifests = VirtualAppRegistry.coreApps.map(::manifestWithResources)
         shortcutBridge(context).publishDynamicShortcuts(coreManifests)

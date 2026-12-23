@@ -1,0 +1,229 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Unified HTTP/WebSocket gateway for Smart Home Launcher Super-App Hub.
+
+Routes Media Hub API traffic to the internal FastAPI engine (127.0.0.1:8199),
+routes Hermes Agent Hub / Smart Home / Fleet / Comms / Webhook traffic to the
+internal aiohttp engine (127.0.0.1:8091), and serves the unified React PWA
+from ``web/dist`` with Home Assistant Ingress relative-path compatibility.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+from pathlib import Path
+from typing import Any
+
+import aiohttp
+from aiohttp import WSMsgType, web
+
+log = logging.getLogger("smarthome_hub.gateway")
+
+MEDIA_HUB_PREFIXES: tuple[str, ...] = (
+    "/api/media/",
+    "/api/playback/",
+    "/api/extensions/",
+    "/api/cast/",
+    "/api/together/",
+    "/api/backups/",
+    "/api/tv/",
+    "/api/library/",
+    "/api/search/",
+    "/api/vault/",
+    "/api/settings/media",
+    "/api/handoff/",
+    "/api/pass/",
+    "/ws/playback",
+)
+
+FEATURE_FLAG_KEYS: tuple[str, ...] = (
+    "HUB_ENABLE_MEDIA",
+    "HUB_ENABLE_HERMES",
+    "HUB_ENABLE_WEBHOOKS",
+    "HUB_ENABLE_CALLS",
+    "HUB_ENABLE_FINANCE",
+    "HUB_ENABLE_OCR",
+    "HUB_ENABLE_SHOP",
+)
+
+HOP_BY_HOP_HEADERS = frozenset(
+    {
+        "connection",
+        "keep-alive",
+        "proxy-authenticate",
+        "proxy-authorization",
+        "te",
+        "trailers",
+        "transfer-encoding",
+        "upgrade",
+        "host",
+    }
+)
+
+
+def env_bool(name: str, default: bool) -> bool:
+    raw = os.environ.get(name)
+    if raw is None or raw.strip() == "":
+        return default
+    return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
+def get_feature_flags() -> dict[str, bool]:
+    return {
+        "media": env_bool("HUB_ENABLE_MEDIA", True),
+        "hermes": env_bool("HUB_ENABLE_HERMES", True),
+        "webhooks": env_bool("HUB_ENABLE_WEBHOOKS", True),
+        "calls": env_bool("HUB_ENABLE_CALLS", True),
+        "finance": env_bool("HUB_ENABLE_FINANCE", False),
+        "ocr": env_bool("HUB_ENABLE_OCR", False),
+        "shop": env_bool("HUB_ENABLE_SHOP", False),
+    }
+
+
+def resolve_upstream(path: str, media_url: str, hermes_url: str) -> tuple[str, str]:
+    """Return ``(service_name, base_url)`` for a given request path."""
+    for prefix in MEDIA_HUB_PREFIXES:
+        if path == prefix.rstrip("/") or path.startswith(prefix):
+            return ("media_hub", media_url.rstrip("/"))
+    return ("hermes_hub", hermes_url.rstrip("/"))
+
+
+async def _probe(session: aiohttp.ClientSession, url: str) -> dict[str, Any]:
+    try:
+        async with session.get(url, timeout=aiohttp.ClientTimeout(total=2.0)) as resp:
+            return {"ok": resp.status < 500, "status": resp.status}
+    except (aiohttp.ClientError, TimeoutError, OSError) as exc:
+        return {"ok": False, "error": type(exc).__name__}
+
+
+def create_gateway_app(
+    media_url: str | None = None,
+    hermes_url: str | None = None,
+    static_dir: Path | None = None,
+) -> web.Application:
+    resolved_media = (media_url or os.environ.get("MEDIA_HUB_INTERNAL_URL", "http://127.0.0.1:8199")).rstrip("/")
+    resolved_hermes = (hermes_url or os.environ.get("HERMES_HUB_INTERNAL_URL", "http://127.0.0.1:8091")).rstrip("/")
+    resolved_static = static_dir or Path(os.environ.get("HUB_STATIC_DIR", str(Path(__file__).resolve().parent.parent / "web" / "dist")))
+
+    app = web.Application(client_max_size=64 * 1024 * 1024)
+    app["media_url"] = resolved_media
+    app["hermes_url"] = resolved_hermes
+    app["static_dir"] = resolved_static
+
+    async def on_startup(application: web.Application) -> None:
+        application["http"] = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=120))
+
+    async def on_cleanup(application: web.Application) -> None:
+        session: aiohttp.ClientSession | None = application.get("http")
+        if session and not session.closed:
+            await session.close()
+
+    app.on_startup.append(on_startup)
+    app.on_cleanup.append(on_cleanup)
+
+    async def handle_health(request: web.Request) -> web.Response:
+        flags = get_feature_flags()
+        session: aiohttp.ClientSession = request.app["http"]
+        checks: dict[str, Any] = {}
+        if flags["media"]:
+            checks["media_hub"] = await _probe(session, f"{resolved_media}/api/health")
+        if flags["hermes"]:
+            checks["hermes_hub"] = await _probe(session, f"{resolved_hermes}/api/health")
+        return web.json_response(
+            {
+                "status": "ok",
+                "service": "smarthome-launcher-hub",
+                "features": flags,
+                "upstreams": checks,
+            }
+        )
+
+    async def handle_ws_proxy(request: web.Request, target_url: str) -> web.WebSocketResponse:
+        ws_server = web.WebSocketResponse(heartbeat=25)
+        await ws_server.prepare(request)
+        ws_target = target_url.replace("http://", "ws://", 1).replace("https://", "wss://", 1)
+        headers = {k: v for k, v in request.headers.items() if k.lower() not in HOP_BY_HOP_HEADERS and not k.lower().startswith("sec-websocket-")}
+        session: aiohttp.ClientSession = request.app["http"]
+        async with session.ws_connect(ws_target, headers=headers, heartbeat=25) as ws_client:
+            async def pump(src: Any, dst: Any) -> None:
+                async for msg in src:
+                    if msg.type == WSMsgType.TEXT:
+                        await dst.send_str(msg.data)
+                    elif msg.type == WSMsgType.BINARY:
+                        await dst.send_bytes(msg.data)
+                    elif msg.type in (WSMsgType.CLOSE, WSMsgType.ERROR):
+                        break
+
+            await asyncio.gather(pump(ws_server, ws_client), pump(ws_client, ws_server), return_exceptions=True)
+        return ws_server
+
+    async def handle_proxy(request: web.Request) -> web.StreamResponse:
+        service, base = resolve_upstream(request.path, resolved_media, resolved_hermes)
+        flags = get_feature_flags()
+        if service == "media_hub" and not flags["media"]:
+            return web.json_response({"error": "media_hub disabled"}, status=503)
+        if service == "hermes_hub" and not flags["hermes"]:
+            return web.json_response({"error": "hermes_hub disabled"}, status=503)
+
+        target_url = f"{base}{request.rel_url}"
+        if request.headers.get("Upgrade", "").lower() == "websocket":
+            return await handle_ws_proxy(request, target_url)
+
+        fwd_headers = {k: v for k, v in request.headers.items() if k.lower() not in HOP_BY_HOP_HEADERS}
+        fwd_headers.setdefault("X-Forwarded-Proto", request.scheme)
+        fwd_headers.setdefault("X-Forwarded-Host", request.host)
+        if request.remote:
+            fwd_headers.setdefault("X-Forwarded-For", request.remote)
+
+        body = await request.read() if request.can_read_body else None
+        session: aiohttp.ClientSession = request.app["http"]
+        try:
+            async with session.request(
+                request.method,
+                target_url,
+                headers=fwd_headers,
+                data=body,
+                allow_redirects=False,
+            ) as upstream_resp:
+                resp_headers = {k: v for k, v in upstream_resp.headers.items() if k.lower() not in HOP_BY_HOP_HEADERS}
+                stream = web.StreamResponse(status=upstream_resp.status, headers=resp_headers)
+                await stream.prepare(request)
+                async for chunk in upstream_resp.content.iter_chunked(64 * 1024):
+                    await stream.write(chunk)
+                await stream.write_eof()
+                return stream
+        except aiohttp.ClientError as exc:
+            log.warning("Upstream %s unavailable (%s): %s", service, target_url, exc)
+            return web.json_response({"error": "upstream_unavailable", "service": service}, status=502)
+
+    async def handle_spa(request: web.Request) -> web.StreamResponse:
+        rel = request.match_info.get("tail", "").lstrip("/")
+        if rel:
+            candidate = (resolved_static / rel).resolve()
+            if resolved_static.resolve() in candidate.parents and candidate.is_file():
+                return web.FileResponse(candidate)
+        index = resolved_static / "index.html"
+        if index.is_file():
+            return web.FileResponse(index)
+        return web.json_response({"service": "smarthome-launcher-hub", "status": "spa_not_built"}, status=200)
+
+    app.router.add_get("/api/health", handle_health)
+    app.router.add_route("*", "/api/{tail:.*}", handle_proxy)
+    app.router.add_route("*", "/a2a/{tail:.*}", handle_proxy)
+    app.router.add_route("*", "/ws/{tail:.*}", handle_proxy)
+    app.router.add_get("/", handle_spa)
+    app.router.add_get("/{tail:.*}", handle_spa)
+    return app
+
+
+def main() -> None:
+    logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO").upper())
+    host = os.environ.get("HUB_HOST", "0.0.0.0")
+    port = int(os.environ.get("HUB_PORT", "8198"))
+    log.info("Starting Smart Home Launcher unified gateway on %s:%s", host, port)
+    web.run_app(create_gateway_app(), host=host, port=port, access_log=None)
+
+
+if __name__ == "__main__":
+    main()

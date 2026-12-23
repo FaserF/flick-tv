@@ -1,5 +1,7 @@
 package app.flick.tv.profiles
 
+import app.flick.tv.R
+import androidx.compose.ui.res.stringResource
 import android.view.KeyEvent
 import android.view.InputDevice
 import androidx.compose.foundation.focusGroup
@@ -158,7 +160,7 @@ internal fun FourDigitPin(title: String, entryKey: String, error: String?, onBac
                     Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = null, modifier = Modifier.size(20.dp))
                 }
                 PinKey("0", Modifier.weight(1f), onClick = { digit('0') }) { Text("0", style = MaterialTheme.typography.titleMedium) }
-                PinKey("Back", Modifier.weight(1f), onClick = onBack) { Text("Back", style = MaterialTheme.typography.bodyMedium) }
+                PinKey("Back", Modifier.weight(1f), onClick = onBack) { Text(stringResource(R.string.ui_back), style = MaterialTheme.typography.bodyMedium) }
             }
         }
     }

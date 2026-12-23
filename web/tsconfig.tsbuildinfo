@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/main.tsx","./src/__tests__/app.test.tsx","./src/components/CommsView.tsx","./src/components/HermesView.tsx","./src/components/MediaView.tsx","./src/components/OverviewView.tsx","./src/components/SettingsView.tsx","./src/components/SmartHomeView.tsx","./src/i18n/index.tsx","./src/lib/api.ts"],"version":"5.9.3"}

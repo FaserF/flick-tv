@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hermes_configure">Configure</string>
+    <string name="hermes_ai_title">Hermes AI</string>
+    <string name="hermes_quick_commands">Hermes Quick Commands &amp; Fleet</string>
+    <string name="hermes_overview_sub">Live overview, Home Assistant context, movie picks &amp; fleet health.</string>
+    <string name="hermes_updating">updating…</string>
+</resources>

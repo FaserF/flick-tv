@@ -16,3 +16,7 @@ dist/
 __pycache__/
 *.pyc
 *.bak
+
+web/node_modules/
+web/dist/
+**/__pycache__/

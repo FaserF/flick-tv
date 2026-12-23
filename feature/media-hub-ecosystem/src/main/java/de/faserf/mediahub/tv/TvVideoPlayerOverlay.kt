@@ -1,5 +1,7 @@
 package de.faserf.mediahub.tv
 
+import de.faserf.mediahub.R
+import androidx.compose.ui.res.stringResource
 import android.view.KeyEvent
 import android.view.SurfaceView
 import androidx.activity.compose.BackHandler
@@ -205,7 +207,7 @@ fun TvVideoPlayerOverlay(
         errorMsg?.let { msg ->
             Column(Modifier.align(Alignment.Center).background(Color(0xE60F172A), RoundedCornerShape(20.dp)).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Default.ErrorOutline, null, tint = Color(0xFFFB7185), modifier = Modifier.size(36.dp))
-                Text("Stream Error", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.media_stream_error), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Text(msg, color = Color(0xFFCBD5E1), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OverlayActionBtn(Icons.Default.Refresh, "Retry", primary = true) { errorMsg = null; retryKey += 1 }

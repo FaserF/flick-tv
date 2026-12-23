@@ -1,0 +1,213 @@
+package de.faserf.cinema.ui
+
+import de.faserf.cinema.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import de.faserf.cinema.state.CinemaSessionCoordinator
+import de.faserf.cinemaproto.api.AlphaIndexCount
+import de.faserf.cinemaproto.api.BrowseQueryOptions
+import de.faserf.cinemaproto.api.LibraryView
+import de.faserf.cinemaproto.api.MediaItem
+import de.faserf.cinemaproto.api.MediaSortBy
+import de.faserf.cinemaproto.api.MediaSortOrder
+import de.faserf.common.FaserfLogger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+private enum class LibraryMode(val label: String) {
+    LIBRARY("Library"),
+    COLLECTIONS("Collections"),
+    PLAYLISTS("Playlists"),
+    FOLDERS("Folders"),
+}
+
+/**
+ * Library browser supporting Movies, Series, Collections, Playlists, Folder view,
+ * Shuffle library, Filter/Sort bar, HDR/DV/Codec badges, and alphabetical jump sidebar.
+ */
+@Composable
+fun LibraryBrowseTab(
+    coordinator: CinemaSessionCoordinator,
+    onOpenItem: (MediaItem) -> Unit,
+    onShufflePlay: (MediaItem) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var libraries by remember { mutableStateOf<List<LibraryView>>(emptyList()) }
+    var selectedLibrary by remember { mutableStateOf<LibraryView?>(null) }
+    var mode by remember { mutableStateOf(LibraryMode.LIBRARY) }
+    var sortBy by remember { mutableStateOf(MediaSortBy.SORT_NAME) }
+    var sortOrder by remember { mutableStateOf(MediaSortOrder.ASCENDING) }
+    var unplayedOnly by remember { mutableStateOf(false) }
+    var letterFilter by remember { mutableStateOf<String?>(null) }
+    var alphaIndex by remember { mutableStateOf<List<AlphaIndexCount>>(emptyList()) }
+    var items by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        val client = coordinator.vaultManager.activeClient() ?: run { isLoading = false; return@LaunchedEffect }
+        try {
+            libraries = client.browse.getLibraries()
+            selectedLibrary = libraries.firstOrNull()
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            FaserfLogger.w("LibraryBrowseTab", "Failed loading libraries", ex)
+            isLoading = false
+        }
+    }
+
+    LaunchedEffect(selectedLibrary, mode, sortBy, sortOrder, unplayedOnly, letterFilter) {
+        val client = coordinator.vaultManager.activeClient() ?: return@LaunchedEffect
+        isLoading = true
+        try {
+            items = when (mode) {
+                LibraryMode.COLLECTIONS -> client.browse.getCollections()
+                LibraryMode.PLAYLISTS -> client.browse.getPlaylists()
+                LibraryMode.FOLDERS -> selectedLibrary?.let { client.browse.getFolderItems(it.id).items }.orEmpty()
+                LibraryMode.LIBRARY -> selectedLibrary?.let { lib ->
+                    alphaIndex = runCatching { client.browse.getAlphabeticalIndexCounts(lib.id) }.getOrDefault(emptyList())
+                    client.browse.getLibraryItems(
+                        parentId = lib.id,
+                        options = BrowseQueryOptions(
+                            limit = 80,
+                            sortBy = sortBy,
+                            sortOrder = sortOrder,
+                            filters = if (unplayedOnly) listOf("IsUnplayed") else emptyList(),
+                            nameStartsWith = letterFilter,
+                        ),
+                    ).items
+                }.orEmpty()
+            }
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            FaserfLogger.w("LibraryBrowseTab", "Failed loading library items", ex)
+        } finally {
+            isLoading = false
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(libraries, key = { it.id }) { lib ->
+                FilterChip(selected = selectedLibrary?.id == lib.id && mode == LibraryMode.LIBRARY, onClick = { mode = LibraryMode.LIBRARY; selectedLibrary = lib; letterFilter = null }, label = { Text(lib.name) })
+            }
+            items(LibraryMode.entries.filter { it != LibraryMode.LIBRARY }) { m ->
+                FilterChip(selected = mode == m, onClick = { mode = m }, label = { Text(m.label) })
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FilterChip(
+                selected = sortBy == MediaSortBy.SORT_NAME,
+                onClick = { sortBy = MediaSortBy.SORT_NAME },
+                label = { Text("A–Z") },
+            )
+            FilterChip(
+                selected = sortBy == MediaSortBy.DATE_CREATED,
+                onClick = { sortBy = MediaSortBy.DATE_CREATED; sortOrder = MediaSortOrder.DESCENDING },
+                label = { Text(stringResource(R.string.cinema_recent)) },
+            )
+            FilterChip(
+                selected = sortBy == MediaSortBy.COMMUNITY_RATING,
+                onClick = { sortBy = MediaSortBy.COMMUNITY_RATING; sortOrder = MediaSortOrder.DESCENDING },
+                label = { Text(stringResource(R.string.cinema_rating)) },
+            )
+            FilterChip(selected = unplayedOnly, onClick = { unplayedOnly = !unplayedOnly }, label = { Text(stringResource(R.string.cinema_unplayed)) })
+            IconButton(
+                onClick = {
+                    val lib = selectedLibrary ?: return@IconButton
+                    val client = coordinator.vaultManager.activeClient() ?: return@IconButton
+                    scope.launch {
+                        runCatching { client.browse.shuffleLibrary(lib.id, limit = 1).firstOrNull() }
+                            .getOrNull()?.let(onShufflePlay)
+                    }
+                },
+            ) { Icon(Icons.Rounded.Shuffle, "Shuffle Library", tint = CinemaColors.Accent) }
+        }
+
+        if (isLoading) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = CinemaColors.Accent)
+            }
+        } else {
+            Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 148.dp),
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    contentPadding = PaddingValues(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(items, key = { "${it.serverId}:${it.id}" }) { item ->
+                        CinemaPosterCard(item = item, onClick = { onOpenItem(item) })
+                    }
+                }
+                if (mode == LibraryMode.LIBRARY && alphaIndex.isNotEmpty()) {
+                    LazyColumn(
+                        modifier = Modifier.width(28.dp).fillMaxHeight().padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        item {
+                            Text(
+                                "*",
+                                color = if (letterFilter == null) CinemaColors.Accent else CinemaColors.TextMuted,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clickable { letterFilter = null }.padding(vertical = 3.dp),
+                            )
+                        }
+                        items(alphaIndex, key = { it.letter }) { entry ->
+                            Text(
+                                entry.letter,
+                                color = if (letterFilter == entry.letter) CinemaColors.Accent else CinemaColors.TextMuted,
+                                fontSize = 11.sp,
+                                fontWeight = if (letterFilter == entry.letter) FontWeight.Bold else FontWeight.Normal,
+                                modifier = Modifier.clickable { letterFilter = entry.letter }.padding(vertical = 2.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,38 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" />
+
+    <queries>
+        <!-- Tier 1: SmartTube -->
+        <package android:name="org.smarttube.stable" />
+        <package android:name="org.smarttube.beta" />
+        <package android:name="com.teamsmarttube.videomanager.tv" />
+        <package android:name="com.liskovsoft.smarttubetv.beta" />
+        <package android:name="com.liskovsoft.smarttubetv" />
+
+        <!-- Tier 2: Morphe YouTube -->
+        <package android:name="app.morphe.android.youtube" />
+        <package android:name="morphe.android.youtube" />
+        <package android:name="app.morphe.youtube" />
+
+        <!-- Tier 3: ReVanced YouTube -->
+        <package android:name="app.revanced.android.youtube" />
+        <package android:name="app.rvx.android.youtube" />
+        <package android:name="com.rvx.android.youtube" />
+        <package android:name="app.revanced.youtube" />
+        <package android:name="com.vanced.android.youtube" />
+
+        <!-- Tier 4: Official YouTube -->
+        <package android:name="com.google.android.youtube.tv" />
+        <package android:name="com.google.android.youtube" />
+        <package android:name="com.google.android.youtube.tvkids" />
+
+        <!-- Dynamic package discovery for custom Morphe/ReVanced builds -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data
+                android:scheme="https"
+                android:host="www.youtube.com"
+                android:pathPrefix="/watch" />
+        </intent>
+    </queries>
+</manifest>

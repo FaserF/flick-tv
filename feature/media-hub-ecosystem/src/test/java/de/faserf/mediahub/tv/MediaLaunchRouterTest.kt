@@ -1,72 +1,78 @@
 package de.faserf.mediahub.tv
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class MediaLaunchRouterTest {
-    @Test fun plezyHasHighestPriorityWhenInstalled() {
+    @Test fun audioTracksAlwaysRouteToNativeMusic() {
         assertEquals(
-            MediaPlaybackTarget.PLEZY,
+            MediaPlaybackTarget.NATIVE_MUSIC,
             resolvePreferredMediaTarget(
                 isLive = false,
-                plezyInstalled = true,
-                jellyfinInstalled = true,
                 hasStreamUrl = true,
                 hasNativeController = true,
+                isAudioTrack = true,
             ),
         )
     }
 
-    @Test fun fallsBackToJellyfinWhenPlezyMissing() {
+    @Test fun castPreferenceRoutesToCentralizedCastReceiver() {
         assertEquals(
-            MediaPlaybackTarget.JELLYFIN_APP,
+            MediaPlaybackTarget.CAST_RECEIVER,
             resolvePreferredMediaTarget(
                 isLive = false,
-                plezyInstalled = false,
-                jellyfinInstalled = true,
                 hasStreamUrl = true,
                 hasNativeController = true,
+                isAudioTrack = true,
+                preferCast = true,
             ),
         )
     }
 
-    @Test fun fallsBackToNativeMedia3WhenNoExternalClientInstalled() {
+    @Test fun streamPlaybackRoutesToNativeMedia3() {
         assertEquals(
             MediaPlaybackTarget.NATIVE_MEDIA3,
             resolvePreferredMediaTarget(
                 isLive = false,
-                plezyInstalled = false,
-                jellyfinInstalled = false,
                 hasStreamUrl = true,
                 hasNativeController = true,
             ),
         )
     }
 
-    @Test fun liveTvPrefersNativeMedia3WhenStreamPresent() {
+    @Test fun liveTvRoutesToNativeMedia3WhenStreamPresent() {
         assertEquals(
             MediaPlaybackTarget.NATIVE_MEDIA3,
             resolvePreferredMediaTarget(
                 isLive = true,
-                plezyInstalled = true,
-                jellyfinInstalled = true,
                 hasStreamUrl = true,
                 hasNativeController = false,
             ),
         )
     }
 
-    @Test fun explicitNativeModeOverridesExternalClients() {
+    @Test fun missingStreamFallsBackToNativeCinemaWithoutExternalClient() {
         assertEquals(
-            MediaPlaybackTarget.NATIVE_MEDIA3,
+            MediaPlaybackTarget.NATIVE_CINEMA,
             resolvePreferredMediaTarget(
                 isLive = false,
-                plezyInstalled = true,
-                jellyfinInstalled = true,
-                hasStreamUrl = true,
-                hasNativeController = true,
-                videoPlayerMode = "native_media3",
+                hasStreamUrl = false,
+                hasNativeController = false,
             ),
         )
+    }
+
+    @Test fun explicitNativeModeOverridesAuto() {
+        assertEquals(
+            MediaPlaybackTarget.NATIVE_MUSIC,
+            resolvePreferredMediaTarget(
+                isLive = false,
+                hasStreamUrl = true,
+                hasNativeController = true,
+                videoPlayerMode = "native_music",
+            ),
+        )
+        assertFalse(MediaPlaybackTarget.entries.any { it.name.contains("EXTERNAL") || it.name.contains("SPOTIFY") })
     }
 }

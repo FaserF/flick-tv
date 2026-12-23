@@ -24,14 +24,38 @@
             android:targetClass="app.flick.tv.MainActivity" />
     </shortcut>
     <shortcut
-        android:shortcutId="faserf_vapp_media_hub"
+        android:shortcutId="faserf_vapp_cinema"
         android:enabled="true"
-        android:icon="@drawable/ic_virtual_mediahub"
-        android:shortcutShortLabel="@string/vapp_mediahub_short"
-        android:shortcutLongLabel="@string/vapp_mediahub_long">
+        android:icon="@drawable/ic_virtual_cinema"
+        android:shortcutShortLabel="@string/vapp_cinema_short"
+        android:shortcutLongLabel="@string/vapp_cinema_long">
         <intent
             android:action="android.intent.action.VIEW"
-            android:data="faserf-app://media_hub"
+            android:data="faserf-app://cinema"
+            android:targetPackage="de.fabiseitz.launcher"
+            android:targetClass="app.flick.tv.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="faserf_vapp_music"
+        android:enabled="true"
+        android:icon="@drawable/ic_virtual_music"
+        android:shortcutShortLabel="@string/vapp_music_short"
+        android:shortcutLongLabel="@string/vapp_music_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="faserf-app://music"
+            android:targetPackage="de.fabiseitz.launcher"
+            android:targetClass="app.flick.tv.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="faserf_vapp_video"
+        android:enabled="true"
+        android:icon="@drawable/ic_virtual_video"
+        android:shortcutShortLabel="@string/vapp_video_short"
+        android:shortcutLongLabel="@string/vapp_video_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="faserf-app://video"
             android:targetPackage="de.fabiseitz.launcher"
             android:targetClass="app.flick.tv.MainActivity" />
     </shortcut>

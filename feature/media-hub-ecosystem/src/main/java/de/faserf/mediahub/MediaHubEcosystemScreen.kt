@@ -66,12 +66,9 @@ import de.faserf.designsystem.glass.SkeletonHeroCard
 import de.faserf.designsystem.glass.SkeletonMediaRow
 import de.faserf.designsystem.glass.SkeletonSyncBadge
 import de.faserf.mediahub.controller.FaserfPlaybackController
-import de.faserf.mediahub.tv.DEFAULT_JELLYFIN_TV_PKG
 import de.faserf.mediahub.tv.MediaPlaybackTarget
 import de.faserf.mediahub.tv.TvVideoPlayerOverlay
-import de.faserf.mediahub.tv.isAppInstalled
 import de.faserf.mediahub.tv.launchMediaTarget
-import de.faserf.mediahub.tv.resolvePlezyPackage
 import de.faserf.mediahub.tv.resolvePreferredMediaTarget
 import kotlinx.coroutines.launch
 
@@ -216,19 +213,16 @@ fun MediaHubEcosystemScreen(
                 selectedDetail = null
                 requestStatus = ""
             },
-            onPlayPlezy = {
-                val plezyPkg = resolvePlezyPackage(configStore)
+            onPlayPrimary = {
                 val target = resolvePreferredMediaTarget(
                     isLive = detail.isLive,
-                    plezyInstalled = isAppInstalled(context, plezyPkg),
-                    jellyfinInstalled = isAppInstalled(context, DEFAULT_JELLYFIN_TV_PKG),
                     hasStreamUrl = detail.streamUrl.isNotBlank(),
                     hasNativeController = controller != null,
                     videoPlayerMode = videoPlayerMode,
                 )
                 launchWithTarget(detail, target)
             },
-            onPlayJellyfin = { launchWithTarget(detail, MediaPlaybackTarget.JELLYFIN_APP) },
+            onPlayJellyfin = { launchWithTarget(detail, MediaPlaybackTarget.NATIVE_CINEMA) },
             onPlayNative = { startNativePlayback(detail) },
             onRequestSeerr = { handleSeerrRequest(detail) },
             requestStatusText = requestStatus,

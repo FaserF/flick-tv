@@ -1,0 +1,267 @@
+package de.faserf.mediahub.tv
+
+import de.faserf.mediahub.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import coil.compose.AsyncImage
+import de.faserf.cinemaproto.api.MusicBitratePreset
+import de.faserf.designsystem.tokens.FaserfTvTokens
+import de.faserf.mediacore.sync.PlaybackTrack
+import de.faserf.mediahub.controller.FaserfPlaybackController
+import de.faserf.mediahub.controller.MusicProviderFilter
+import de.faserf.mediahub.controller.NativePlayerUiState
+import de.faserf.mediahub.controller.playServerAlbum
+import de.faserf.mediahub.controller.playServerArtist
+import de.faserf.mediahub.controller.playServerInstantMix
+import de.faserf.mediahub.controller.refreshServerMusic
+
+/**
+ * 10-ft D-Pad provider filter bar:
+ * `All` / `Spotify` / `YouTube Music` / `Jellyfin & Emby` / `SoundCloud` / `Radio`.
+ */
+@Composable
+internal fun MusicProviderFilterBar(
+    selected: MusicProviderFilter,
+    onSelect: (MusicProviderFilter) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(vertical = 2.dp),
+    ) {
+        items(MusicProviderFilter.entries, key = { it.name }) { filter ->
+            val active = filter == selected
+            Surface(
+                onClick = { onSelect(filter) },
+                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                colors = ClickableSurfaceDefaults.colors(
+                    containerColor = if (active) Color(0xFF22C55E) else Color(0x55141822),
+                    contentColor = if (active) Color(0xFF020617) else Color(0xFFE2E8F0),
+                    focusedContainerColor = FaserfTvTokens.FocusFill,
+                    focusedContentColor = FaserfTvTokens.FocusInverseText,
+                ),
+                border = ClickableSurfaceDefaults.border(
+                    border = Border(BorderStroke(1.dp, if (active) Color(0xFF86EFAC) else Color(0x28FFFFFF)), shape = RoundedCornerShape(999.dp)),
+                    focusedBorder = Border(BorderStroke(FaserfTvTokens.FocusBorderDp.dp, Color.White), shape = RoundedCornerShape(999.dp)),
+                ),
+            ) {
+                Text(
+                    filter.label,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Bitrate quality selector backed by `de.faserf.cinemaproto.api.MusicBitratePreset`.
+ */
+@Composable
+internal fun MusicBitrateBar(
+    selected: MusicBitratePreset,
+    onSelect: (MusicBitratePreset) -> Unit,
+) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(MusicBitratePreset.entries, key = { it.wireName }) { preset ->
+            ActionChip(preset.label, selected = preset == selected) { onSelect(preset) }
+        }
+    }
+}
+
+/**
+ * Jellyfin & Emby Music section displaying Artists, Albums, Tracks, Instant Mix, and bitrate presets.
+ */
+@Composable
+internal fun JellyfinEmbyMusicTvSection(
+    ui: NativePlayerUiState,
+    controller: FaserfPlaybackController,
+    onPlay: (PlaybackTrack, List<PlaybackTrack>) -> Unit,
+) {
+    val server = ui.serverMusic
+    LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(bottom = 16.dp),
+    ) {
+        item(key = "jf_header") {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column {
+                    Text(
+                        if (server.serverName.isNotBlank()) "${server.serverName} Music" else "Jellyfin & Emby Music",
+                        color = Color.White,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "Streaming: ${ui.musicBitratePreset.label} · ${server.artists.size} artists · ${server.albums.size} albums",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 12.sp,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        onClick = { controller.refreshServerMusic() },
+                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x661C1C22), contentColor = Color.White),
+                    ) {
+                        Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Refresh, null, modifier = Modifier.size(14.dp))
+                            Text(stringResource(R.string.media_refresh), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    server.tracks.firstOrNull()?.let { seed ->
+                        Surface(
+                            onClick = { controller.playServerInstantMix(seed.id, "Instant Mix: ${seed.title}") },
+                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                            colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF818CF8), contentColor = Color(0xFF020617)),
+                        ) {
+                            Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(14.dp))
+                                Text(stringResource(R.string.media_instant_mix), fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item(key = "jf_bitrate") {
+            MusicBitrateBar(ui.musicBitratePreset, controller::setMusicBitratePreset)
+        }
+        if (server.error.isNotBlank() && server.tracks.isEmpty()) {
+            item(key = "jf_err") {
+                Text(server.error, color = Color(0xFFFCD34D), fontSize = 12.5.sp)
+            }
+        }
+        if (server.artists.isNotEmpty()) {
+            item(key = "jf_artists") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.media_artists), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(server.artists, key = { it.id }) { artist ->
+                            ServerTile(
+                                title = artist.name,
+                                subtitle = "Artist",
+                                imageUrl = artist.primaryImageUrl.orEmpty(),
+                                isArtist = true,
+                                onClick = { controller.playServerArtist(artist.id) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (server.albums.isNotEmpty()) {
+            item(key = "jf_albums") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.media_albums), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(server.albums, key = { it.id }) { album ->
+                            ServerTile(
+                                title = album.name,
+                                subtitle = album.artists.firstOrNull().orEmpty().ifBlank { "Album" },
+                                imageUrl = album.primaryImageUrl.orEmpty(),
+                                isArtist = false,
+                                onClick = { controller.playServerAlbum(album.id) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (server.tracks.isNotEmpty()) {
+            item(key = "jf_tracks") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.media_tracks), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        items(server.tracks, key = { it.id }) { track ->
+                            TrackCard(track) { onPlay(track, server.tracks) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServerTile(
+    title: String,
+    subtitle: String,
+    imageUrl: String,
+    isArtist: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color(0x77141822),
+            contentColor = Color.White,
+            focusedContainerColor = Color(0xDD1E293B),
+            focusedContentColor = Color.White,
+        ),
+        border = ClickableSurfaceDefaults.border(
+            focusedBorder = Border(BorderStroke(FaserfTvTokens.FocusBorderDp.dp, FaserfTvTokens.FocusFill), shape = RoundedCornerShape(16.dp)),
+        ),
+        modifier = Modifier.width(156.dp),
+    ) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(
+                Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(if (isArtist) 52.dp else 10.dp)).background(Color(0xFF1E293B)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (imageUrl.isNotBlank()) {
+                    AsyncImage(model = imageUrl, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                } else {
+                    Icon(if (isArtist) Icons.Default.Person else Icons.Default.Album, null, tint = Color(0xFF7DD3FC), modifier = Modifier.size(32.dp))
+                }
+            }
+            Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}

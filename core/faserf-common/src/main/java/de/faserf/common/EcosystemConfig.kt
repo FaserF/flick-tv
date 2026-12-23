@@ -48,7 +48,6 @@ data class FaserfRuntimeConfig(
     val forwardedAppAllowlist: String = "",
     val phoneRemoteHaptics: Boolean = true,
     val smartTubePackage: String = "com.teamsmarttube.videomanager.tv",
-    val plezyPackage: String = "com.edde746.plezy",
     val launcherRepo: String = "FaserF/smarthome-launcher",
     val crossfadeSeconds: Int = 4,
     val djMixEnabled: Boolean = false,
@@ -61,6 +60,7 @@ data class FaserfRuntimeConfig(
     val launcherTileHidden: Boolean = false,
     val setupCompleted: Boolean = false,
     val formFactorOverride: String = "auto",
+    val appLanguage: String = FaserfLocaleManager.MODE_SYSTEM,
     val aiAssistantProvider: String = "hermes",
     val appsOnlyMode: Boolean = false,
     val omniRouteUrl: String = "",
@@ -92,18 +92,40 @@ data class FaserfRuntimeConfig(
     val playbackOutputMode: String = "local",
     val omdbApiKey: String = "",
     val mdblistApiKey: String = "",
+    val cinemaIconEnabled: Boolean = true,
+    val videoIconEnabled: Boolean = true,
+    val videoBackendPreference: String = "auto",
+    val hideManagedMediaIcons: Boolean = true,
+    val morphePortalUrl: String = "",
+    val morphePortalToken: String = "",
+    val updateChannel: String = "stable",
+    val updatePolicy: String = "download",
+    val updateWifiOnly: Boolean = true,
+    val updateShizukuEnabled: Boolean = false,
+    val updateRootEnabled: Boolean = false,
+    val updateIncludeHaFleet: Boolean = true,
+    val updateShowAllHaUpToDate: Boolean = false,
+    val customUpdateSourcesJson: String = "",
 ) {
     val mqttConfigured: Boolean get() = mqttHost.isNotBlank()
     val haConfigured: Boolean get() = haUrl.isNotBlank()
     val mediaHubConfigured: Boolean get() = mediaHubUrl.isNotBlank()
     val hermesConfigured: Boolean get() = hermesUrl.isNotBlank()
+    val morpheConfigured: Boolean get() = morphePortalUrl.isNotBlank()
     val seerrConnected: Boolean get() = seerrUrl.isNotBlank() || mediaHubUrl.isNotBlank()
 
     companion object {
         val VALID_VIDEO_PLAYER_MODES: List<String> = listOf("auto", "native_media3", "jellyfin_client")
+        val VALID_APP_LANGUAGES: List<String> = listOf(
+            FaserfLocaleManager.MODE_SYSTEM,
+            FaserfLocaleManager.MODE_EN,
+            FaserfLocaleManager.MODE_DE,
+        )
 
         fun normalizeVideoPlayerMode(raw: String): String =
             VALID_VIDEO_PLAYER_MODES.firstOrNull { it.equals(raw.trim(), ignoreCase = true) } ?: "auto"
+
+        fun normalizeAppLanguage(raw: String): String = FaserfLocaleManager.normalizeMode(raw)
 
         fun applyJsonPatch(cur: FaserfRuntimeConfig, obj: JSONObject): FaserfRuntimeConfig = cur.copy(
             deviceId = obj.optString("device_id", cur.deviceId).ifBlank { cur.deviceId },
@@ -153,6 +175,8 @@ data class FaserfRuntimeConfig(
             launcherTileHidden = obj.optBoolean("launcher_tile_hidden", cur.launcherTileHidden),
             setupCompleted = obj.optBoolean("setup_completed", cur.setupCompleted),
             formFactorOverride = obj.optString("form_factor_override", cur.formFactorOverride).ifBlank { cur.formFactorOverride },
+            formFactorOverride = obj.optString("form_factor_override", cur.formFactorOverride).ifBlank { cur.formFactorOverride },
+            appLanguage = if (obj.has("app_language")) normalizeAppLanguage(obj.optString("app_language", cur.appLanguage)) else cur.appLanguage,
             aiAssistantProvider = obj.optString("ai_assistant_provider", cur.aiAssistantProvider).ifBlank { cur.aiAssistantProvider },
             appsOnlyMode = obj.optBoolean("apps_only_mode", cur.appsOnlyMode),
             omniRouteUrl = obj.optString("omniroute_url", cur.omniRouteUrl),
@@ -188,6 +212,20 @@ data class FaserfRuntimeConfig(
             playbackOutputMode = obj.optString("playback_output_mode", cur.playbackOutputMode).ifBlank { cur.playbackOutputMode },
             omdbApiKey = obj.optString("omdb_api_key", cur.omdbApiKey),
             mdblistApiKey = obj.optString("mdblist_api_key", cur.mdblistApiKey),
+            cinemaIconEnabled = obj.optBoolean("cinema_icon_enabled", cur.cinemaIconEnabled),
+            videoIconEnabled = obj.optBoolean("video_icon_enabled", cur.videoIconEnabled),
+            videoBackendPreference = obj.optString("video_backend_preference", cur.videoBackendPreference).ifBlank { "auto" },
+            hideManagedMediaIcons = obj.optBoolean("hide_managed_media_icons", cur.hideManagedMediaIcons),
+            morphePortalUrl = obj.optString("morphe_portal_url", cur.morphePortalUrl),
+            morphePortalToken = obj.optString("morphe_portal_token", cur.morphePortalToken),
+            updateChannel = obj.optString("update_channel", cur.updateChannel).ifBlank { cur.updateChannel },
+            updatePolicy = obj.optString("update_policy", cur.updatePolicy).ifBlank { cur.updatePolicy },
+            updateWifiOnly = obj.optBoolean("update_wifi_only", cur.updateWifiOnly),
+            updateShizukuEnabled = obj.optBoolean("update_shizuku_enabled", cur.updateShizukuEnabled),
+            updateRootEnabled = obj.optBoolean("update_root_enabled", cur.updateRootEnabled),
+            updateIncludeHaFleet = obj.optBoolean("update_include_ha_fleet", cur.updateIncludeHaFleet),
+            updateShowAllHaUpToDate = obj.optBoolean("update_show_all_ha_up_to_date", cur.updateShowAllHaUpToDate),
+            customUpdateSourcesJson = obj.optString("custom_update_sources_json", cur.customUpdateSourcesJson),
         )
     }
 }
@@ -261,7 +299,6 @@ class EcosystemConfigStore(context: Context) {
         forwardedAppAllowlist = prefs.getString("forwarded_app_allowlist", "") ?: "",
         phoneRemoteHaptics = prefs.getBoolean("phone_remote_haptics", true),
         smartTubePackage = prefs.getString("smarttube_pkg", "com.teamsmarttube.videomanager.tv") ?: "com.teamsmarttube.videomanager.tv",
-        plezyPackage = prefs.getString("plezy_pkg", "com.edde746.plezy") ?: "com.edde746.plezy",
         launcherRepo = prefs.getString("launcher_repo", "FaserF/smarthome-launcher") ?: "FaserF/smarthome-launcher",
         crossfadeSeconds = prefs.getInt("crossfade_s", 4).coerceIn(0, 12),
         djMixEnabled = prefs.getBoolean("dj_mix_enabled", false),
@@ -274,6 +311,7 @@ class EcosystemConfigStore(context: Context) {
         launcherTileHidden = prefs.getBoolean("launcher_tile_hidden", false),
         setupCompleted = prefs.getBoolean("setup_completed", false),
         formFactorOverride = prefs.getString("form_factor_override", "auto").orEmpty().ifBlank { "auto" },
+        appLanguage = FaserfLocaleManager.normalizeMode(prefs.getString("app_language", FaserfLocaleManager.MODE_SYSTEM)),
         aiAssistantProvider = prefs.getString("ai_assistant_provider", "hermes").orEmpty().ifBlank { "hermes" },
         appsOnlyMode = prefs.getBoolean("apps_only_mode", false),
         omniRouteUrl = prefs.getString("omniroute_url", "").orEmpty(),
@@ -307,6 +345,20 @@ class EcosystemConfigStore(context: Context) {
         playbackOutputMode = prefs.getString("playback_output_mode", "local").orEmpty().ifBlank { "local" },
         omdbApiKey = prefs.getString("omdb_api_key", "").orEmpty(),
         mdblistApiKey = prefs.getString("mdblist_api_key", "").orEmpty(),
+        cinemaIconEnabled = prefs.getBoolean("cinema_icon_enabled", true),
+        videoIconEnabled = prefs.getBoolean("video_icon_enabled", true),
+        videoBackendPreference = prefs.getString("video_backend_preference", "auto").orEmpty().ifBlank { "auto" },
+        hideManagedMediaIcons = prefs.getBoolean("hide_managed_media_icons", true),
+        morphePortalUrl = prefs.getString("morphe_portal_url", "").orEmpty(),
+        morphePortalToken = prefs.getString("morphe_portal_token", "").orEmpty(),
+        updateChannel = prefs.getString("update_channel", "stable").orEmpty().ifBlank { "stable" },
+        updatePolicy = prefs.getString("update_policy", "download").orEmpty().ifBlank { "download" },
+        updateWifiOnly = prefs.getBoolean("update_wifi_only", true),
+        updateShizukuEnabled = prefs.getBoolean("update_shizuku_enabled", false),
+        updateRootEnabled = prefs.getBoolean("update_root_enabled", false),
+        updateIncludeHaFleet = prefs.getBoolean("update_include_ha_fleet", true),
+        updateShowAllHaUpToDate = prefs.getBoolean("update_show_all_ha_up_to_date", false),
+        customUpdateSourcesJson = prefs.getString("custom_update_sources_json", "").orEmpty(),
     )
 
     fun update(transform: (FaserfRuntimeConfig) -> FaserfRuntimeConfig) {
@@ -349,7 +401,6 @@ class EcosystemConfigStore(context: Context) {
             .putString("forwarded_app_allowlist", next.forwardedAppAllowlist)
             .putBoolean("phone_remote_haptics", next.phoneRemoteHaptics)
             .putString("smarttube_pkg", next.smartTubePackage)
-            .putString("plezy_pkg", next.plezyPackage)
             .putString("launcher_repo", next.launcherRepo)
             .putInt("crossfade_s", next.crossfadeSeconds.coerceIn(0, 12))
             .putBoolean("dj_mix_enabled", next.djMixEnabled)
@@ -362,6 +413,7 @@ class EcosystemConfigStore(context: Context) {
             .putBoolean("launcher_tile_hidden", next.launcherTileHidden)
             .putBoolean("setup_completed", next.setupCompleted)
             .putString("form_factor_override", next.formFactorOverride)
+            .putString("app_language", FaserfLocaleManager.normalizeMode(next.appLanguage))
             .putString("ai_assistant_provider", next.aiAssistantProvider)
             .putBoolean("apps_only_mode", next.appsOnlyMode)
             .putString("omniroute_url", next.omniRouteUrl.trimEnd('/'))
@@ -393,65 +445,27 @@ class EcosystemConfigStore(context: Context) {
             .putString("playback_output_mode", next.playbackOutputMode)
             .putString("omdb_api_key", next.omdbApiKey)
             .putString("mdblist_api_key", next.mdblistApiKey)
+            .putBoolean("cinema_icon_enabled", next.cinemaIconEnabled)
+            .putBoolean("video_icon_enabled", next.videoIconEnabled)
+            .putString("video_backend_preference", next.videoBackendPreference.ifBlank { "auto" })
+            .putBoolean("hide_managed_media_icons", next.hideManagedMediaIcons)
+            .putString("morphe_portal_url", next.morphePortalUrl.trimEnd('/'))
+            .putString("morphe_portal_token", next.morphePortalToken)
+            .putString("update_channel", next.updateChannel)
+            .putString("update_policy", next.updatePolicy)
+            .putBoolean("update_wifi_only", next.updateWifiOnly)
+            .putBoolean("update_shizuku_enabled", next.updateShizukuEnabled)
+            .putBoolean("update_root_enabled", next.updateRootEnabled)
+            .putBoolean("update_include_ha_fleet", next.updateIncludeHaFleet)
+            .putBoolean("update_show_all_ha_up_to_date", next.updateShowAllHaUpToDate)
+            .putString("custom_update_sources_json", next.customUpdateSourcesJson)
             .apply()
+        FaserfLocaleManager.persistFastMode(appContext, next.appLanguage)
         _state.value = next
     }
 
     fun applyJsonPatch(obj: JSONObject) = update { cur -> FaserfRuntimeConfig.applyJsonPatch(cur, obj) }
 
     /** Redacted diagnostics snapshot (never exposes secrets). */
-    fun redactedSummaryJson(): JSONObject = JSONObject().apply {
-        val c = current
-        put("device_id", c.deviceId)
-        put("device_name", c.deviceName)
-        put("mqtt_configured", c.mqttConfigured)
-        put("mqtt_host", c.mqttHost)
-        put("mqtt_port", c.mqttPort)
-        put("ha_configured", c.haConfigured)
-        put("ha_url", c.haUrl)
-        put("ha_public_url", c.haPublicUrl)
-        put("media_hub_configured", c.mediaHubConfigured)
-        put("media_hub_url", c.mediaHubUrl)
-        put("media_hub_public_url", c.mediaHubPublicUrl)
-        put("hermes_configured", c.hermesConfigured)
-        put("jellyfin_configured", c.jellyfinUrl.isNotBlank())
-        put("seerr_configured", c.seerrConnected)
-        put("seerr_user_override", c.seerrUserOverride)
-        put("dynamic_color_enabled", c.dynamicColorEnabled)
-        put("paired_tv_device_id", c.pairedTvDeviceId)
-        put("forward_phone_notifications", c.forwardPhoneNotificationsToTv)
-        put("local_adb_enabled", c.localAdbEnabled)
-        put("use_ha_webview_dream", c.useHaWebViewDream)
-        put("launcher_tile_hidden", c.launcherTileHidden)
-        put("form_factor_override", c.formFactorOverride)
-        put("ai_assistant_provider", c.aiAssistantProvider)
-        put("apps_only_mode", c.appsOnlyMode)
-        put("omniroute_configured", c.omniRouteUrl.isNotBlank())
-        put("omniroute_model", c.omniRouteModel)
-        put("home_row_order", c.homeRowOrder)
-        put("home_top_spacer_dp", c.homeTopSpacerDp)
-        put("jellyfin_client_package", c.jellyfinClientPackage)
-        put("tv_widgets_tab_enabled", c.tvWidgetsTabEnabled)
-        put("wol_mac", c.wolMac)
-        put("media_hub_native_enabled", c.mediaHubNativeEnabled)
-        put("media_hub_tab_enabled", c.mediaHubTabEnabled)
-        put("media_hub_icon_enabled", c.mediaHubIconEnabled)
-        put("media_hub_mini_player_enabled", c.mediaHubMiniPlayerEnabled)
-        put("media_hub_screensaver_lyrics_enabled", c.mediaHubScreensaverLyricsEnabled)
-        put("media_hub_cover_ambilight_enabled", c.mediaHubCoverAmbilightEnabled)
-        put("media_hub_video_player_mode", c.mediaHubVideoPlayerMode)
-        put("hermes_icon_enabled", c.hermesIconEnabled)
-        put("oled_blackout_enabled", c.oledBlackoutEnabled)
-        put("audio_transition_style", c.audioTransitionStyle)
-        put("eq_preset_name", c.eqPresetName)
-        put("sponsorblock_enabled", c.sponsorBlockEnabled)
-        put("playback_speed", c.playbackSpeed.toDouble())
-        put("playback_pitch", c.playbackPitch.toDouble())
-        put("skip_silence", c.skipSilence)
-        put("shuffle_enabled", c.shuffleEnabled)
-        put("repeat_mode", c.repeatMode)
-        put("playback_output_mode", c.playbackOutputMode)
-        put("omdb_configured", c.omdbApiKey.isNotBlank())
-        put("mdblist_configured", c.mdblistApiKey.isNotBlank())
-    }
+    fun redactedSummaryJson(): JSONObject = current.toRedactedSummaryJson()
 }

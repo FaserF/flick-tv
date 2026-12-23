@@ -1,5 +1,7 @@
 package de.faserf.launcherux
 
+import de.faserf.launcherux.R
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
@@ -104,7 +106,7 @@ fun LauncherThreeWayPrompt(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Smart Home Launcher", style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
-                Text("Choose where you want to go", color = Color(0xFF94A3B8), fontSize = 14.sp)
+                Text(stringResource(R.string.ux_choose_destination), color = Color(0xFF94A3B8), fontSize = 14.sp)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 ThreeWayTileCard(
@@ -143,7 +145,7 @@ fun LauncherThreeWayPrompt(
                         focusedContentColor = Color(0xFF020617),
                     ),
                 ) {
-                    Text("Close", fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+                    Text(stringResource(R.string.ux_close), fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                 }
             }
         }
@@ -247,7 +249,7 @@ fun LauncherSettingsHub(
             modifier = Modifier.width(260.dp).fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("Settings", style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp, bottom = 10.dp))
+            Text(stringResource(R.string.ux_settings), style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp, bottom = 10.dp))
             SettingsCategory.entries.forEach { cat ->
                 val active = cat == selected
                 Surface(
@@ -283,7 +285,7 @@ fun LauncherSettingsHub(
                     focusedContentColor = Color(0xFF020617),
                 ),
             ) {
-                Text("Back to Launcher", fontSize = 13.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+                Text(stringResource(R.string.ux_back_to_launcher), fontSize = 13.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
             }
         }
 

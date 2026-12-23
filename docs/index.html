@@ -26,33 +26,34 @@
 <body>
 <main>
   <h1>Smart Home Launcher</h1>
-  <p class="sub">Google TV-style Android TV launcher (<code>de.fabiseitz.launcher</code>) with Home Assistant MQTT Auto-Discovery, Hermes Agent, Revera Media Hub, Jellyfin/IPTV, Seerr, SmartTube &amp; Plezy.</p>
+  <p class="sub">Adaptive Android TV, Smartphone &amp; Windows Desktop launcher (<code>de.fabiseitz.launcher</code>) with Home Assistant MQTT Auto-Discovery, Hermes Agent, Cinema (<code>libmpv</code>), Native Multi-Provider Music Hub, 4-Tier Video Bridge &amp; Encrypted Cast.</p>
   <p class="badges">
     <a href="https://github.com/FaserF/smarthome-launcher"><img src="https://img.shields.io/badge/GitHub-FaserF%2Fsmarthome--launcher-0f172a?logo=github" alt="GitHub" /></a>
     <a href="https://github.com/FaserF/smarthome-launcher/actions/workflows/build.yml"><img src="https://github.com/FaserF/smarthome-launcher/actions/workflows/build.yml/badge.svg" alt="Build" /></a>
-    <img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="MIT License" />
+    <img src="https://img.shields.io/badge/License-GPL--3.0--only-blue.svg" alt="GPL-3.0-only License" />
   </p>
 
-  <h2>Navigation Tabs</h2>
+  <h2>Core-6 Virtual Apps</h2>
   <div class="card">
     <ul>
-      <li><strong>For you:</strong> Live Hero Continue Watching (Watch Next + Preview Channels), dynamic 12-app dock &amp; <code>All apps</code>.</li>
-      <li><strong>Movies &amp; TV:</strong> Native Jellyfin Continue Watching, Jellyfin IPTV Live TV + EPG, Seerr discovery/requests, SmartTube &amp; Plezy.</li>
-      <li><strong>Home Assistant:</strong> Interactive controls, scenes, MQTT/ADB status &amp; one-click HA Kiosk Dashboard launcher.</li>
-      <li><strong>Hermes:</strong> Device vitals (CPU/RAM/storage/network/peripherals), APK/downloads inspector &amp; full <code>HermesTvDreamService</code> (HA WebView kiosk + 4K ambient fallback).</li>
-      <li><strong>Apps:</strong> Full installed + virtual app grid with <em>Pin to Home</em> / <em>Move to All apps</em>.</li>
+      <li><strong>Settings:</strong> Adaptive OS, Launcher, ~49 V3 Cinema settings, Subtitles, Video Bridge priority, Cast paired devices &amp; GPL-3.0 Credits.</li>
+      <li><strong>Remote Control:</strong> Dual-transport TV companion (<code>:8765</code> + loopback ADB), Safety Rule 1 debloat &amp; tweaks.</li>
+      <li><strong>Cinema:</strong> Native <code>libmpv</code> playback, multi-server Jellyfin/Emby, Live TV 2D EPG, Seerr 4K/season requests &amp; downloads.</li>
+      <li><strong>Music:</strong> 100% native Spotify, YouTube Music, Jellyfin/Emby, SoundCloud &amp; Radio with synced lyrics, SponsorBlock &amp; Cast Queue.</li>
+      <li><strong>Video:</strong> 4-tier bridge (SmartTube &rarr; Morphe YT &rarr; ReVanced YT &rarr; Official YT) with Preview Channels &amp; signed-in search.</li>
+      <li><strong>Hermes:</strong> Command Center &amp; 13 interactive adaptive virtual apps.</li>
     </ul>
   </div>
 
-  <h2>Dynamic 12-App Default Layout</h2>
+  <h2>Dynamic Default Layout (TV)</h2>
   <div class="card">
     <table>
       <thead><tr><th>Slot</th><th>Default App (Fallback Order)</th></tr></thead>
       <tbody>
-        <tr><td>1</td><td>Launcher Virtual App (Android System Settings default focus, Hermes Agent, Launcher Settings)</td></tr>
-        <tr><td>2</td><td>SmartTube &rarr; YouTube</td></tr>
-        <tr><td>3</td><td>Plezy &rarr; Jellyfin &rarr; Emby &rarr; Plex &rarr; Netflix</td></tr>
-        <tr><td>4</td><td>Spotify</td></tr>
+        <tr><td>1</td><td>Settings Virtual App</td></tr>
+        <tr><td>2</td><td>Cinema &rarr; Jellyfin &rarr; Emby &rarr; Netflix</td></tr>
+        <tr><td>3</td><td>Music Virtual App</td></tr>
+        <tr><td>4</td><td>Video Virtual App</td></tr>
         <tr><td>5</td><td>Disney+</td></tr>
         <tr><td>6</td><td>Prime Video</td></tr>
         <tr><td>7</td><td>Google Play Store Virtual App</td></tr>
@@ -60,35 +61,20 @@
         <tr><td>9</td><td>ARD</td></tr>
         <tr><td>10</td><td>Twitch</td></tr>
         <tr><td>11</td><td>SoundCloud</td></tr>
-        <tr><td>12</td><td>YouTube Music</td></tr>
+        <tr><td>12</td><td>Hermes Virtual App</td></tr>
       </tbody>
     </table>
-    <p class="sub" style="margin-bottom:0">All other installed apps appear in <strong>All apps</strong> by default and can be pinned/unpinned anytime.</p>
+    <p class="sub" style="margin-bottom:0">Raw managed YouTube, SmartTube, Spotify &amp; YouTube Music icons stay hidden when native Video/Music hubs are active.</p>
   </div>
 
-  <h2 id="setup">Runtime Provisioning (Zero Hardcoding)</h2>
+  <h2 id="setup">Runtime Provisioning</h2>
   <pre>adb shell am broadcast -a de.fabiseitz.launcher.CONFIG_CMD \
   -n de.fabiseitz.launcher/app.flick.tv.FaserfConfigReceiver \
   --es cmd apply_json \
   --es json '{"mqtt_host":"&lt;broker-ip&gt;","mqtt_port":1883,"ha_url":"http://&lt;ha-host&gt;:8123"}'</pre>
 
-  <h2>MQTT Auto-Discovery &amp; 4 Managed Updates</h2>
-  <div class="card">
-    <ul>
-      <li><code>notify</code> — Dual notification engine (floating overlay with snapshot/actions + native Android TV Notification Center).</li>
-      <li><code>media_player</code> — Active MediaSession playback, foreground app source, installed app list, volume/mute.</li>
-      <li><code>remote</code> — D-Pad, Back, Home, Menu, arbitrary keycodes, text input via Accessibility + on-device local ADB (<code>dadb</code>), WoL MAC metadata.</li>
-      <li><code>update</code> (4 entities) — Android TV OS, Launcher (GitHub Releases), SmartTube, aggregated Google Play Store batch updater.</li>
-    </ul>
-  </div>
-
-  <h2>Centralized Logging (<code>repo-template</code> v8)</h2>
-  <pre>adb shell am broadcast -a de.fabiseitz.launcher.CONFIG_CMD \
-  -n de.fabiseitz.launcher/app.flick.tv.FaserfConfigReceiver \
-  --es cmd dump_logs</pre>
-
   <h2>Credits &amp; License</h2>
-  <p>Built on MIT-licensed upstream <a href="https://github.com/alphasixtyfive/flick-tv">alphasixtyfive/flick-tv</a>. UX inspired by Google TV &amp; Projectivy Launcher. Maintained by <a href="https://github.com/FaserF">@FaserF</a>.</p>
+  <p>Licensed under <strong>GPL-3.0-only</strong>. Built on upstream <a href="https://github.com/alphasixtyfive/flick-tv">alphasixtyfive/flick-tv</a>. Maintained by <a href="https://github.com/FaserF">@FaserF</a>.</p>
 </main>
 </body>
 </html>

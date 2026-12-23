@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_eq_preset">10-Band EQ Preset</string>
+    <string name="media_albums">Albums</string>
+    <string name="media_artists">Artists</string>
+    <string name="media_audio_dj_automix">Audio &amp; DJ AutoMix</string>
+    <string name="media_cast_music_queue">Cast Music Queue</string>
+    <string name="media_continue_phone">Continue on Phone</string>
+    <string name="media_dj_transition">DJ Transition Style</string>
+    <string name="media_instant_mix">Instant Mix</string>
+    <string name="media_music_title">Music</string>
+    <string name="media_music_audio">Music &amp; Audio</string>
+    <string name="media_no_cast_receivers">No Cast receivers discovered yet. Enter a host or IP above.</string>
+    <string name="media_no_music_shelves">No music shelves loaded yet.</string>
+    <string name="media_open">Open</string>
+    <string name="media_output_target">Output Target</string>
+    <string name="media_refresh">Refresh</string>
+    <string name="media_stream_error">Stream Error</string>
+    <string name="media_synced_lyrics_hint">Synchronized lyrics appear automatically when available</string>
+    <string name="media_tracks">Tracks</string>
+    <string name="media_transition_style_full">Transition Style (7 DJ + Cut)</string>
+    <string name="media_library">Library</string>
+</resources>

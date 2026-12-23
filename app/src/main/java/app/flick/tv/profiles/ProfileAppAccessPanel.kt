@@ -1,5 +1,7 @@
 package app.flick.tv.profiles
 
+import app.flick.tv.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
@@ -46,7 +48,7 @@ internal fun ProfileAppAccessPanel(
                 onClick = { toggleApp(packageName) })
         }
         if (apps.isEmpty()) item(key = "empty") {
-            Text("No TV apps are installed.", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.ui_no_tv_apps), style = MaterialTheme.typography.bodySmall)
         }
     }
 }

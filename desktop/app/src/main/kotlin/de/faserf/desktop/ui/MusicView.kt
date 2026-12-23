@@ -1,0 +1,120 @@
+package de.faserf.desktop.ui
+
+import de.faserf.desktop.i18n.tr
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import de.faserf.desktop.state.DesktopAppController
+import de.faserf.desktop.state.DesktopMusicProvider
+import de.faserf.desktop.state.DesktopUiState
+
+/**
+ * 100% Native Multi-Provider Music view: Spotify, YouTube Music, Jellyfin & Emby, SoundCloud, Radio.
+ * Plays streams natively through libmpv with synced lyrics and Cast Queue support — zero external apps.
+ */
+@Composable
+fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
+    var query by remember(state.searchQuery) { mutableStateOf(state.searchQuery) }
+
+    Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            SectionHeader("Music", "100% Native Spotify, YouTube Music, Jellyfin/Emby, SoundCloud & Radio")
+            OutlinedButton(onClick = controller::castCurrentMusicQueue) { Text(tr("desk_cast_queue")) }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (provider in DesktopMusicProvider.entries) {
+                ProviderPill(
+                    label = provider.label,
+                    selected = state.selectedMusicProvider == provider,
+                    onClick = { controller.selectMusicProvider(provider) },
+                )
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                label = { Text(tr("desk_search_music_hint")) },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            Button(onClick = { controller.searchMusic(query) }) { Text(tr("desk_search")) }
+        }
+
+        Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            LazyColumn(modifier = Modifier.weight(0.6f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.musicTracks.isEmpty()) {
+                    item {
+                        GlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                if (state.preferences.mediaHubBaseUrl.isBlank()) {
+                                    "Set your Media Hub URL in Settings to search Spotify, YouTube Music, SoundCloud & Radio."
+                                } else {
+                                    "Search to stream tracks natively with synced lyrics and SponsorBlock skipping."
+                                },
+                                modifier = Modifier.padding(18.dp),
+                                color = DesktopColors.TextMuted,
+                            )
+                        }
+                    }
+                } else {
+                    items(state.musicTracks, key = { "${it.provider.wire}:${it.id}" }) { track ->
+                        GlassCard(modifier = Modifier.fillMaxWidth(), onClick = { controller.playMusicTrack(track) }) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(track.title, color = DesktopColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                                    Text("${track.artist} • ${track.provider.label}", color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
+                                }
+                                Button(onClick = { controller.playMusicTrack(track) }) { Text(tr("desk_play")) }
+                            }
+                        }
+                    }
+                }
+            }
+
+            GlassCard(modifier = Modifier.weight(0.4f).fillMaxSize()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("desk_synced_lyrics_queue"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
+                    if (state.musicLyrics.isEmpty()) {
+                        Text(
+                            state.activeTrack?.let { "Playing: ${it.title} — ${it.artist}" } ?: "No lyrics loaded.",
+                            color = DesktopColors.TextMuted,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    } else {
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(state.musicLyrics) { line ->
+                                Text(line.text, color = DesktopColors.TextPrimary, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

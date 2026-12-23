@@ -144,7 +144,9 @@ fun HermesSuperAppScreen(
             when (manifest.id) {
                 VirtualAppRegistry.CORE_SETTINGS -> onOpenSettings()
                 VirtualAppRegistry.CORE_TV_REMOTE,
-                VirtualAppRegistry.CORE_MEDIA_HUB,
+                VirtualAppRegistry.CORE_CINEMA,
+                VirtualAppRegistry.CORE_MUSIC,
+                VirtualAppRegistry.CORE_VIDEO,
                 VirtualAppRegistry.CORE_HERMES,
                 -> onOpenCoreSurface?.invoke(manifest.id)
                 else -> activeAppId = manifest.id

@@ -23,7 +23,7 @@ import de.faserf.tvremote.cast.PhoneAudioMuter
 import de.faserf.tvremote.cast.ScreenAudioCastController
 import de.faserf.tvremote.debloat.DebloatEngine
 import de.faserf.tvremote.debloat.ProtectedPackagesGuard
-import de.faserf.tvremote.debloat.TellyscopeDevicesCatalog
+import de.faserf.tvremote.debloat.TvDebloatDevicesCatalog
 import de.faserf.tvremote.debloat.TvHistoryAndRestore
 import de.faserf.tvremote.devices.SavedTvDevice
 import de.faserf.tvremote.devices.TvAccessManager
@@ -43,22 +43,22 @@ import de.faserf.tvremote.transport.TvLanScanner
 import de.faserf.tvremote.transport.TvTransport
 import de.faserf.tvremote.tweaks.PrivateDnsPreset
 import de.faserf.tvremote.tweaks.TvTweaksAndShell
-import de.faserf.tvremote.ui.TellyscopeCallbacks
-import de.faserf.tvremote.ui.TellyscopeUiState
-import de.faserf.tvremote.ui.TellyscopeVirtualAppScreen
+import de.faserf.tvremote.ui.TvRemoteCallbacks
+import de.faserf.tvremote.ui.TvRemoteUiState
+import de.faserf.tvremote.ui.TvRemoteVirtualAppScreen
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.File
 
 private class PrefsTvKeyValueStore(context: Context) : TvKeyValueStore {
-    private val prefs = context.applicationContext.getSharedPreferences("faserf_tellyscope_store", Context.MODE_PRIVATE)
+    private val prefs = context.applicationContext.getSharedPreferences("faserf_tvremote_store", Context.MODE_PRIVATE)
     override fun getString(key: String, defaultValue: String): String = prefs.getString(key, defaultValue).orEmpty()
     override fun putString(key: String, value: String) { prefs.edit().putString(key, value).apply() }
 }
 
 /**
- * Built-in Virtual App: Tellyscope TV Remote (`virtual.faserf.tvremote`).
- * Hosts `de.faserf.tvremote.ui.TellyscopeVirtualAppScreen` universally on both
+ * Built-in Virtual App: TV Remote (`virtual.faserf.tvremote`).
+ * Hosts `de.faserf.tvremote.ui.TvRemoteVirtualAppScreen` universally on both
  * Smartphone (touch / LAN / Companion WS fast-path / MQTT fallback) and
  * Android TV (10-ft D-Pad / `TV_TONAL_GLASS` zero live blur / `127.0.0.1:5555` loopback).
  */
@@ -80,7 +80,7 @@ fun TvRemoteScreen(
     val deviceBook = remember(store) { TvDeviceBook(store) }
     val accessManager = remember(store) { TvAccessManager(store) }
     val pairing = remember(keyDir) { AdbWirelessPairing(keyDir) }
-    val catalog = remember(store) { TellyscopeDevicesCatalog(store) }
+    val catalog = remember(store) { TvDebloatDevicesCatalog(store) }
     val history = remember(store) { TvHistoryAndRestore(store) }
     val guard = remember { ProtectedPackagesGuard() }
     val debloat = remember(guard, history, store) { DebloatEngine(guard, history, store) }
@@ -121,7 +121,7 @@ fun TvRemoteScreen(
     var activeTransport by remember { mutableStateOf<TvTransport?>(null) }
     var uiState by remember {
         mutableStateOf(
-            TellyscopeUiState(
+            TvRemoteUiState(
                 pinnedStreaming = quickDock.pinnedPresets(),
                 savedDevices = deviceBook.list(),
                 launcherPresets = launcherSwitcher.presets,
@@ -130,7 +130,7 @@ fun TvRemoteScreen(
         )
     }
 
-    fun updateState(block: (TellyscopeUiState) -> TellyscopeUiState) {
+    fun updateState(block: (TvRemoteUiState) -> TvRemoteUiState) {
         uiState = block(uiState)
     }
 
@@ -211,38 +211,38 @@ fun TvRemoteScreen(
     BackHandler(onBack = onBack)
 
     val callbacks = remember(activeTransport, uiState.activeDevice, uiState.currentDir) {
-        TellyscopeCallbacks(
+        TvRemoteCallbacks(
             onSendKey = { key -> scope.launch { activeTransport?.sendKey(key) ?: onSendRemote(JSONObject().put("command", key.name)) } },
             onSendText = { txt -> scope.launch { activeTransport?.sendText(txt) ?: onSendRemote(JSONObject().put("command", "INPUT_TEXT").put("text", txt)) } },
             onModeChange = { m -> updateState { it.copy(inputMode = m) } },
             onLaunchStreaming = { preset -> scope.launch { activeTransport?.let { appsMgr.launchApp(it, preset.packageName) } } },
             onDisableDebloatApp = { app ->
-                val tr = activeTransport ?: return@TellyscopeCallbacks
-                val tvId = uiState.activeDevice?.id ?: return@TellyscopeCallbacks
+                val tr = activeTransport ?: return@TvRemoteCallbacks
+                val tvId = uiState.activeDevice?.id ?: return@TvRemoteCallbacks
                 scope.launch {
                     val res = debloat.disablePackage(tvId, tr, app.packageName, app.label)
                     updateState { it.copy(history = history.getHistory(tvId), statusMessage = if (res.succeeded) "Disabled ${app.label}" else res.message) }
                 }
             },
             onUndoHistory = { entry ->
-                val tr = activeTransport ?: return@TellyscopeCallbacks
-                val tvId = uiState.activeDevice?.id ?: return@TellyscopeCallbacks
+                val tr = activeTransport ?: return@TvRemoteCallbacks
+                val tvId = uiState.activeDevice?.id ?: return@TvRemoteCallbacks
                 scope.launch {
                     history.undoEntry(tvId, tr, entry.id)
                     updateState { it.copy(history = history.getHistory(tvId)) }
                 }
             },
             onRestoreEverything = {
-                val tr = activeTransport ?: return@TellyscopeCallbacks
-                val tvId = uiState.activeDevice?.id ?: return@TellyscopeCallbacks
+                val tr = activeTransport ?: return@TvRemoteCallbacks
+                val tvId = uiState.activeDevice?.id ?: return@TvRemoteCallbacks
                 scope.launch {
                     val count = history.restoreEverything(tvId, tr).getOrDefault(0)
                     updateState { it.copy(history = history.getHistory(tvId), statusMessage = "Restored $count apps") }
                 }
             },
             onReturnToShipped = {
-                val tr = activeTransport ?: return@TellyscopeCallbacks
-                val tvId = uiState.activeDevice?.id ?: return@TellyscopeCallbacks
+                val tr = activeTransport ?: return@TvRemoteCallbacks
+                val tvId = uiState.activeDevice?.id ?: return@TvRemoteCallbacks
                 scope.launch {
                     val count = history.returnToShippedState(tvId, tr).getOrDefault(0)
                     updateState { it.copy(history = history.getHistory(tvId), statusMessage = "Returned to shipped state ($count changes)") }
@@ -337,7 +337,7 @@ fun TvRemoteScreen(
         )
     }
 
-    TellyscopeVirtualAppScreen(
+    TvRemoteVirtualAppScreen(
         state = uiState.copy(
             discoveredEndpoints = endpoints,
             isScanning = scanning,

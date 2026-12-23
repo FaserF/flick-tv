@@ -1,5 +1,7 @@
 package app.flick.tv.profiles
 
+import app.flick.tv.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.activity.compose.BackHandler
@@ -81,7 +83,7 @@ internal fun ProfileChooser(profiles: List<Profile>, activeProfileId: String, on
         ProfilePickerBackdrop()
         Column(Modifier.align(Alignment.Center).widthIn(max = 600.dp).fillMaxWidth().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(28.dp)) {
-            Text("Who’s watching?", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.ui_whos_watching), style = MaterialTheme.typography.titleLarge)
             ProfileChoices(profiles, activeProfileId, onChoose, showActive)
         }
     }

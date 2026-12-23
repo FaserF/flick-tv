@@ -67,8 +67,7 @@ class AndroidCatalogue(context: Context) {
             buildList {
                 for (i in 0 until arr.length()) {
                     val o = arr.optJSONObject(i) ?: continue
-                    val pkg = o.optString("p")
-                    if (pkg.isBlank()) continue
+                    val pkg = o.optString("p").ifBlank { continue }
                     add(
                         AppEntry(
                             packageName = pkg,
@@ -90,9 +89,18 @@ class AndroidCatalogue(context: Context) {
         val tvItems = manager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0)
         val phoneItems = manager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
         val combined = if (tvItems.isNotEmpty() && de.faserf.common.DeviceModeHelper.isTvHardware(context)) tvItems else (tvItems + phoneItems)
+        val ecoPrefs = de.faserf.common.EcosystemConfigStore(context).current
         val uniqueItems = combined
             .distinctBy { it.activityInfo.packageName }
-            .filter { it.activityInfo.packageName != context.packageName }
+            .filter {
+                val pkg = it.activityInfo.packageName
+                pkg != context.packageName &&
+                    !(ecoPrefs.hideManagedMediaIcons && de.faserf.launcherux.DefaultAppLayoutPolicy.shouldHideManagedIcon(
+                        packageName = pkg,
+                        nativeVideoActive = ecoPrefs.videoIconEnabled,
+                        nativeMusicActive = ecoPrefs.mediaHubNativeEnabled && ecoPrefs.mediaHubIconEnabled,
+                    ))
+            }
         val sem = Semaphore(4)
         val entries = coroutineScope {
             uniqueItems.map { item ->

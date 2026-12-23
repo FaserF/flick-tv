@@ -54,6 +54,7 @@ import de.faserf.designsystem.motion.pauseShrink
 import de.faserf.designsystem.palette.AmbientMeshBackdrop
 import de.faserf.mediahub.controller.FaserfPlaybackController
 import de.faserf.mediahub.controller.PlayerVisualMode
+import de.faserf.mediahub.controller.sendHandoff
 
 private enum class ActivePlayerSheet { NONE, LYRICS, QUEUE, AUDIO_LAB, TOGETHER }
 

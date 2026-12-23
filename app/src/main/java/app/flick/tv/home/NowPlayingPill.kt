@@ -58,7 +58,7 @@ import de.faserf.hamqtt.LauncherNotificationListenerService
 import kotlinx.coroutines.delay
 
 /**
- * Enhanced universal Now Playing pill (Spotify, YouTube Music, SmartTube, Plezy, Jellyfin, Media Hub):
+ * Enhanced universal Now Playing pill (Cinema, Music, Video, Spotify, YouTube Music, SmartTube, Jellyfin):
  *  - Album artwork + source app badge + subtle accent ring
  *  - Previous / Play-Pause / Next transport buttons
  *  - Thin live progress bar ticking every second while playing
@@ -230,9 +230,9 @@ internal fun friendlyMediaSource(packageName: String): String = when {
     packageName.contains("spotify", true) -> "Spotify"
     packageName.contains("youtube.tvmusic", true) || packageName.contains("music", true) -> "YT Music"
     packageName.contains("smarttube", true) -> "SmartTube"
-    packageName.contains("plezy", true) -> "Plezy"
+    packageName.contains("cinema", true) -> "Cinema"
     packageName.contains("jellyfin", true) -> "Jellyfin"
-    packageName.contains("mediahub", true) || packageName.contains("revera", true) -> "Media Hub"
+    packageName.contains("mediahub", true) || packageName.contains("de.fabiseitz.launcher", true) -> "Music"
     packageName.isBlank() -> ""
     else -> packageName.substringAfterLast('.').replaceFirstChar { it.uppercase() }
 }
