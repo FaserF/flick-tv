@@ -4,7 +4,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.tv.material3.Glow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -145,7 +147,12 @@ fun GoogleTvTopTabs(
                 .background(Color(0x520B1221))
                 .border(1.dp, Color(0x2AFFFFFF), RoundedCornerShape(999.dp))
                 .padding(4.dp)
-                .animateContentSize(animationSpec = tween(220, easing = FastOutSlowInEasing)),
+                .animateContentSize(
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                ),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -181,7 +188,12 @@ fun GoogleTvTopTabs(
                 ) {
                     Row(
                         modifier = Modifier
-                            .animateContentSize(animationSpec = tween(220, easing = FastOutSlowInEasing))
+                            .animateContentSize(
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMediumLow,
+                                ),
+                            )
                             .padding(horizontal = if (isActive) 15.dp else 11.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(7.dp),

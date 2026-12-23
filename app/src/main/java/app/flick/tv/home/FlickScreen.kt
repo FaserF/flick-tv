@@ -114,6 +114,7 @@ fun FlickScreen(
     onSmartFeedClick: (de.faserf.common.SmartFeedCard) -> Unit = {},
     onSmartFeedLongPressQr: (de.faserf.common.SmartFeedCard) -> Unit = {},
     onSmartFeedQuickAction: (de.faserf.common.SmartFeedCard, de.faserf.common.SmartFeedAction) -> Unit = { c, _ -> onSmartFeedClick(c) },
+    onContinueFocus: (de.faserf.common.SeerrWallpaperItem?) -> Unit = {},
 ) {
     if (state.recoveryRequired) {
         RecoveryScreen(actions.openRecoverySettings)
@@ -153,6 +154,9 @@ fun FlickScreen(
     var initialHomeFocusPending by remember { mutableStateOf(true) }
     var homePlaced by remember { mutableStateOf(false) }
     var activeRowKey by remember { mutableStateOf("smart_feed") }
+    LaunchedEffect(activeRowKey) {
+        if (activeRowKey != "continue_watching") onContinueFocus(null)
+    }
     var focusedIndexInRow by remember { mutableIntStateOf(0) }
     var lastBackPressMs by remember { mutableStateOf(0L) }
     var lastHomeShortcutAtMs by remember { mutableStateOf(0L) }
@@ -613,6 +617,7 @@ fun FlickScreen(
                                                 rowKey = "continue_watching",
                                                 itemIndex = index,
                                             ),
+                                            onFocused = { backdrop -> onContinueFocus(backdrop) },
                                             onClick = { actions.openContinue(item) },
                                             onLongClick = { openPanel(HomePanel.ContinueOptions(item)) },
                                         )

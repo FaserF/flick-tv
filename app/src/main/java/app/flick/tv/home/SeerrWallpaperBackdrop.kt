@@ -1,5 +1,7 @@
 package app.flick.tv.home
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -39,73 +41,86 @@ import de.faserf.common.SeerrWallpaperItem
 fun SeerrWallpaperBackdrop(
     item: SeerrWallpaperItem,
     isPhone: Boolean,
+    isFocusedContinue: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val req = remember(item.backdropUrl, context) {
-        ImageRequest.Builder(context)
-            .data(item.backdropUrl)
-            .size(1280, 720)
-            .crossfade(false)
-            .allowHardware(true)
-            .allowRgb565(true)
-            .memoryCachePolicy(CachePolicy.ENABLED)
-            .diskCachePolicy(CachePolicy.ENABLED)
-            .build()
-    }
     Box(modifier = modifier.fillMaxSize()) {
-        AsyncImage(
-            model = req,
-            contentDescription = item.title,
-            contentScale = ContentScale.Crop,
+        Crossfade(
+            targetState = item,
+            animationSpec = tween(550),
+            label = "SeerrBackdropCrossfade",
             modifier = Modifier.fillMaxSize(),
-        )
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    listOf(
-                        M3ExpressiveTokens.ScrimTop,
-                        M3ExpressiveTokens.ScrimMid,
-                        M3ExpressiveTokens.ScrimBottom,
-                    ),
-                ),
-            ),
-        )
-        if (!isPhone) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = 48.dp, top = 76.dp, end = 48.dp)
-                    .widthIn(max = 560.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    MetaChip("FOR ${item.recommendedFor.uppercase()}", M3ExpressiveTokens.AccentPrimary, Color(0xFF020617))
-                    if (item.rating.isNotBlank()) MetaChip("★ ${item.rating}", Color(0xEEFBBF24), Color(0xFF020617))
-                    if (item.year.isNotBlank()) MetaChip(item.year, M3ExpressiveTokens.GlassFillStrong, Color.White)
-                    item.genres.take(2).forEach { g ->
-                        MetaChip(g, M3ExpressiveTokens.GlassFill, Color(0xFFE2E8F0))
-                    }
-                }
-                Text(
-                    item.title,
-                    color = Color.White,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+        ) { current ->
+            val req = remember(current.backdropUrl, context) {
+                ImageRequest.Builder(context)
+                    .data(current.backdropUrl)
+                    .size(1280, 720)
+                    .crossfade(false)
+                    .allowHardware(true)
+                    .allowRgb565(true)
+                    .memoryCachePolicy(CachePolicy.ENABLED)
+                    .diskCachePolicy(CachePolicy.ENABLED)
+                    .build()
+            }
+            Box(Modifier.fillMaxSize()) {
+                AsyncImage(
+                    model = req,
+                    contentDescription = current.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
                 )
-                if (item.overview.isNotBlank()) {
-                    Text(
-                        item.overview,
-                        color = Color(0xD9E2E8F0),
-                        fontSize = 12.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0x99020617),
+                                Color(0x66020617),
+                                Color(0xDD020617),
+                                Color(0xF5020617),
+                            ),
+                        ),
+                    ),
+                )
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.horizontalGradient(
+                            listOf(Color(0xB8020617), Color(0x33020617), Color(0x66020617)),
+                        ),
+                    ),
+                )
+                if (!isPhone && current.title.isNotBlank()) {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(start = 48.dp, top = 74.dp, end = 48.dp)
+                            .widthIn(max = 520.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            MetaChip(
+                                if (isFocusedContinue) "CONTINUE WATCHING" else "FOR ${current.recommendedFor.uppercase()}",
+                                if (isFocusedContinue) Color(0xE638BDF8) else M3ExpressiveTokens.AccentPrimary,
+                                Color(0xFF020617),
+                            )
+                            if (current.rating.isNotBlank()) MetaChip("★ ${current.rating}", Color(0xEEF5C518), Color(0xFF020617))
+                            if (current.year.isNotBlank()) MetaChip(current.year, M3ExpressiveTokens.GlassFillStrong, Color.White)
+                            current.genres.take(2).forEach { g ->
+                                MetaChip(g, M3ExpressiveTokens.GlassFill, Color(0xFFE2E8F0))
+                            }
+                        }
+                        Text(
+                            current.title,
+                            color = Color.White.copy(alpha = 0.92f),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }

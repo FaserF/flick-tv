@@ -34,6 +34,8 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SettingsRemote
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -164,9 +166,10 @@ fun PixelPhoneShell(
                             fontWeight = FontWeight.Normal,
                         )
                         Text(
-                            "${if (cfg.haConfigured) "Home connected" else "Standalone"}  •  $aiLabel",
-                            color = Color(0xCCFFFFFF),
-                            fontSize = 13.sp,
+                            "${if (cfg.haConfigured) "● Home connected" else "Standalone"}  •  $aiLabel",
+                            color = if (cfg.haConfigured) Color(0xFF6EE7B7) else Color(0xCCFFFFFF),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -232,7 +235,7 @@ fun PixelPhoneShell(
                 }
             }
 
-            // 3. Conditional ImmersiveMiniPlayer + Persistent 5-slot Hotseat + Floating Pixel QSB Search Pill
+            // 3. Conditional ImmersiveMiniPlayer + Quick Glass Pill + Persistent 5-slot Hotseat + Floating Pixel QSB
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (playbackController != null) {
                     ImmersiveMiniPlayer(
@@ -240,6 +243,32 @@ fun PixelPhoneShell(
                         tier = glassTier,
                         onExpand = { playerExpanded = true },
                     )
+                }
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .clip(RoundedCornerShape(M3ExpressiveTokens.RadiusPill))
+                        .background(Color(0x661E293B))
+                        .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(M3ExpressiveTokens.RadiusPill))
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    QuickGlassChip(Icons.Default.SettingsRemote, "TV Remote") {
+                        (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
+                            app.flick.tv.EcosystemOverlay.TvRemote,
+                        )
+                    }
+                    if (cfg.haConfigured) {
+                        QuickGlassChip(Icons.Default.Lightbulb, "Home") {
+                            (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
+                                app.flick.tv.EcosystemOverlay.LauncherThreeWay,
+                            )
+                        }
+                    }
+                    QuickGlassChip(Icons.Default.AutoAwesome, aiLabel) {
+                        DeviceModeHelper.launchAiAssistant(context, cfg, onOpenHermes)
+                    }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
@@ -327,6 +356,11 @@ fun PixelPhoneShell(
                     drawerOpen = false
                     onLaunchApp(entry)
                 },
+                onSmartAction = {
+                    searchQuery = ""
+                    drawerOpen = false
+                    onOpenHermes()
+                },
                 onLongPress = { entry -> actionTarget = entry },
                 onClose = {
                     searchQuery = ""
@@ -374,6 +408,26 @@ fun PixelPhoneShell(
             }
         },
     )
+}
+
+@Composable
+private fun QuickGlassChip(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(M3ExpressiveTokens.RadiusPill))
+            .background(Color(0x440F172A))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Icon(icon, label, tint = Color(0xFFE2E8F0), modifier = Modifier.size(14.dp))
+        Text(label, color = Color(0xFFF1F5F9), fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    }
 }
 
 @Composable

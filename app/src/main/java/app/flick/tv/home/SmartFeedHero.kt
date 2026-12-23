@@ -41,6 +41,10 @@ import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -116,13 +120,14 @@ fun SmartFeedHeroRow(
         progress = 0f
         if (!shouldRotate) return@LaunchedEffect
         val dwellMultiplier = if (activeCard.id == "ha_alert" || activeCard.iconKey == "alert") 2 else 1
-        val durationMs = rotateSeconds.coerceIn(5, 120) * 1000L * dwellMultiplier
-        val startMs = System.currentTimeMillis()
+        val durationNs = rotateSeconds.coerceIn(5, 120) * 1_000_000_000L * dwellMultiplier
+        val startNs = System.nanoTime()
         while (true) {
-            val elapsed = System.currentTimeMillis() - startMs
-            progress = (elapsed.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
-            if (elapsed >= durationMs) break
-            delay(50L)
+            withFrameNanos {
+                val elapsedNs = System.nanoTime() - startNs
+                progress = (elapsedNs.toFloat() / durationNs.toFloat()).coerceIn(0f, 1f)
+            }
+            if (System.nanoTime() - startNs >= durationNs) break
         }
         activeCardId = cards[(safeIndex + 1) % cards.size].id
     }
@@ -195,7 +200,7 @@ private fun SmartFeedHeroCard(
             .height(142.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(Color(0xCC0B1221))
-            .border(1.dp, accent.copy(alpha = 0.42f), RoundedCornerShape(18.dp))
+            .border(1.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(18.dp))
             .padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -213,7 +218,7 @@ private fun SmartFeedHeroCard(
             border = ClickableSurfaceDefaults.border(
                 focusedBorder = Border(BorderStroke(2.dp, accent), shape = RoundedCornerShape(14.dp)),
             ),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
         ) {
             AnimatedContent(
                 targetState = card,
@@ -265,8 +270,8 @@ private fun SmartFeedHeroCard(
                                 Text(
                                     current.title,
                                     color = Color.White,
-                                    fontSize = 16.sp,
-                                    lineHeight = 20.sp,
+                                    fontSize = 17.sp,
+                                    lineHeight = 21.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
@@ -295,18 +300,27 @@ private fun SmartFeedHeroCard(
                                 }
                                 if (showProgress) {
                                     Box(
-                                        Modifier.weight(1f).height(2.dp).clip(CircleShape).background(Color(0x28FFFFFF)),
-                                    ) {
-                                        Box(
-                                            Modifier
-                                                .fillMaxSize()
-                                                .graphicsLayer {
-                                                    transformOrigin = TransformOrigin(0f, 0.5f)
-                                                    scaleX = progressProvider().coerceIn(0f, 1f)
+                                        Modifier
+                                            .weight(1f)
+                                            .height(3.dp)
+                                            .drawBehind {
+                                                val p = progressProvider().coerceIn(0f, 1f)
+                                                val r = CornerRadius(size.height / 2f, size.height / 2f)
+                                                drawRoundRect(color = Color(0x28FFFFFF), cornerRadius = r)
+                                                val fillW = (size.width * p).coerceAtLeast(0f)
+                                                if (fillW > 1f) {
+                                                    drawRoundRect(
+                                                        brush = Brush.horizontalGradient(
+                                                            colors = listOf(curAccent.copy(alpha = 0.65f), curAccent, Color.White.copy(alpha = 0.92f)),
+                                                            startX = 0f,
+                                                            endX = fillW,
+                                                        ),
+                                                        size = Size(fillW, size.height),
+                                                        cornerRadius = r,
+                                                    )
                                                 }
-                                                .background(curAccent, CircleShape),
-                                        )
-                                    }
+                                            },
+                                    )
                                 }
                             }
                         }

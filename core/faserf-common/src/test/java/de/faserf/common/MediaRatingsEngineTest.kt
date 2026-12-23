@@ -1,5 +1,6 @@
 package de.faserf.common
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -52,6 +53,53 @@ class MediaRatingsEngineTest {
         assertNotNull(parsed)
         assertEquals("7.9", parsed!!.imdb)
         assertEquals("88%", parsed.rottenTomatoes)
+        assertEquals("2024", parsed.year)
+    }
+
+    @Test
+    fun parsesJellyfinItemsWith4kHdrAndRatings() {
+        val sample = """
+            {
+              "Items": [
+                {
+                  "Name": "Wednesday",
+                  "CommunityRating": 8.1,
+                  "CriticRating": 73,
+                  "ProductionYear": 2022,
+                  "RunTimeTicks": 30000000000,
+                  "MediaStreams": [
+                    {"Type": "Video", "Width": 3840, "VideoRange": "HDR"}
+                  ]
+                }
+              ]
+            }
+        """.trimIndent()
+        val parsed = MediaRatingsEngine.parseJellyfinItemsResponse(sample, "Wednesday")
+        assertNotNull(parsed)
+        assertEquals("8.1", parsed!!.imdb)
+        assertEquals("73%", parsed.rottenTomatoes)
+        assertEquals("2022", parsed.year)
+        assertEquals(50, parsed.runtimeMin)
+        assertEquals("4K HDR", parsed.qualityTag)
+    }
+
+    @Test
+    fun parsesSeerrCombinedRatingsPayload() {
+        val item = JSONObject(
+            """{"id":42,"mediaType":"movie","releaseDate":"2024-03-01","voteAverage":8.3}""",
+        )
+        val ratings = """
+            {
+              "rt": {"criticsScore": 92, "audienceScore": 95},
+              "imdb": {"rating": 8.5}
+            }
+        """.trimIndent()
+        val parsed = MediaRatingsEngine.parseSeerrRatingsResponse(item, ratings)
+        assertNotNull(parsed)
+        assertEquals("8.5", parsed!!.imdb)
+        assertEquals("92%", parsed.rottenTomatoes)
+        assertEquals("95%", parsed.rtAudience)
+        assertEquals("8.3", parsed.tmdb)
         assertEquals("2024", parsed.year)
     }
 }

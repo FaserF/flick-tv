@@ -218,6 +218,7 @@ class MainActivity : ComponentActivity() {
                             val unifiedWall by de.faserf.common.UnifiedWallpaperStore.state.collectAsStateWithLifecycle()
                             var seerrItems by remember { mutableStateOf(de.faserf.common.SeerrWallpaperEngine.peekCached()) }
                             var seerrIdx by remember { mutableStateOf(0) }
+                            var focusedContinueBackdrop by remember { mutableStateOf<de.faserf.common.SeerrWallpaperItem?>(null) }
                             LaunchedEffect(unifiedWall.sourceMode, ecoCfg.seerrConnected, ecoCfg.seerrUserOverride) {
                                 if (unifiedWall.sourceMode == de.faserf.common.WallpaperSourceMode.Seerr && ecoCfg.seerrConnected) {
                                     seerrItems = de.faserf.common.SeerrWallpaperEngine.fetchRecommendations(ecoCfg)
@@ -225,7 +226,10 @@ class MainActivity : ComponentActivity() {
                             }
                             LaunchedEffect(unifiedWall.intervalSeconds, unifiedWall.sourceMode, seerrItems.size) {
                                 while (true) {
-                                    kotlinx.coroutines.delay(unifiedWall.intervalSeconds.coerceIn(15, 900) * 1000L)
+                                    val waitSec = if (unifiedWall.sourceMode == de.faserf.common.WallpaperSourceMode.Seerr) {
+                                        unifiedWall.intervalSeconds.coerceIn(15, 900)
+                                    } else unifiedWall.intervalSeconds.coerceIn(15, 900)
+                                    kotlinx.coroutines.delay(waitSec * 1000L)
                                     if (unifiedWall.sourceMode == de.faserf.common.WallpaperSourceMode.Seerr && seerrItems.isNotEmpty()) {
                                         seerrIdx = (seerrIdx + 1) % seerrItems.size
                                     } else {
@@ -267,12 +271,17 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
-                                // Hardware-accelerated 720p backdrop: Dynamic Seerr IMDb/TMDB card OR Unified Wallpaper Pool
+                                // Hardware-accelerated 720p backdrop: Dynamic Focused Continue Watching OR Seerr OR Unified Pool
                                 val activeSeerr = if (unifiedWall.sourceMode == de.faserf.common.WallpaperSourceMode.Seerr && ecoCfg.seerrConnected && seerrItems.isNotEmpty()) {
                                     seerrItems[seerrIdx % seerrItems.size]
                                 } else null
-                                if (activeSeerr != null) {
-                                    app.flick.tv.home.SeerrWallpaperBackdrop(item = activeSeerr, isPhone = isPhoneMode)
+                                val dynamicBackdrop = if (!isPhoneMode) focusedContinueBackdrop ?: activeSeerr else activeSeerr
+                                if (dynamicBackdrop != null) {
+                                    app.flick.tv.home.SeerrWallpaperBackdrop(
+                                        item = dynamicBackdrop,
+                                        isPhone = isPhoneMode,
+                                        isFocusedContinue = focusedContinueBackdrop != null && !isPhoneMode,
+                                    )
                                 } else {
                                     val bgUrl = if (unifiedWall.sourceMode == de.faserf.common.WallpaperSourceMode.Local) {
                                         state.displayedWallpaperUri ?: unifiedWall.currentUrl
@@ -415,6 +424,7 @@ class MainActivity : ComponentActivity() {
                                                 onSmartFeedClick = { card -> dispatchFeedAction(card, card.actionType, card.target) },
                                                 onSmartFeedLongPressQr = { card -> if (card.qrUrl.isNotBlank()) qrCard = card else dispatchFeedAction(card, card.actionType, card.target) },
                                                 onSmartFeedQuickAction = { card, action -> dispatchFeedAction(card, action.actionType, action.target) },
+                                                onContinueFocus = { backdrop -> focusedContinueBackdrop = backdrop },
                                             )
                                             app.flick.tv.home.LauncherTab.MoviesTv -> {
                                                 val mediaSnap by de.faserf.hamqtt.LauncherNotificationListenerService.media.collectAsStateWithLifecycle()

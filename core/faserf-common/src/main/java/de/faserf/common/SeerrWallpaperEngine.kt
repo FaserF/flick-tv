@@ -281,17 +281,23 @@ object SeerrWallpaperEngine {
         val base = cfg.seerrUrl.trimEnd('/')
         val key = cfg.seerrApiKey.trim()
         if (base.isBlank() || key.isBlank()) return emptyList()
-        return runCatching {
-            val req = Request.Builder()
-                .url("$base/api/v1/discover/trending?page=1")
-                .header("X-Api-Key", key)
-                .build()
-            http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@use emptyList()
-                parseSeerrResults(JSONObject(resp.body?.string().orEmpty()).optJSONArray("results"), user)
-            }
-        }.onFailure { FaserfLogger.d("SeerrWallpaper", "Direct Seerr fetch skipped: ${it.message}") }
-            .getOrDefault(emptyList())
+        val endpoints = listOf(
+            "$base/api/v1/discover/trending?page=1",
+            "$base/api/v1/discover/movies?page=1",
+            "$base/api/v1/discover/tv?page=1",
+        )
+        for (url in endpoints) {
+            val items = runCatching {
+                val req = Request.Builder().url(url).header("X-Api-Key", key).build()
+                http.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use emptyList()
+                    parseSeerrResults(JSONObject(resp.body?.string().orEmpty()).optJSONArray("results"), user)
+                }
+            }.onFailure { FaserfLogger.d("SeerrWallpaper", "Direct Seerr fetch failed ($url): ${it.message}") }
+                .getOrDefault(emptyList())
+            if (items.isNotEmpty()) return items
+        }
+        return emptyList()
     }
 
     private fun fetchViaMediaHub(cfg: FaserfRuntimeConfig, user: String): List<SeerrWallpaperItem> {

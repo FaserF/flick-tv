@@ -38,7 +38,7 @@ object HermesCommandRouter {
         .readTimeout(6, TimeUnit.SECONDS)
         .build()
 
-    private val openPrefixes = listOf("öffne ", "offne ", "open ", "starte ", "start ", "launch ", "zeig ", "show ")
+    private val openPrefixes = listOf("öffne ", "oeffne ", "offne ", "open ", "starte ", "start ", "launch ", "zeig ", "show ")
     private val playPrefixes = listOf("spiele ", "spiel ", "play ", "schau ", "schauen ", "watch ", "fortsetzen ", "resume ")
 
     fun routeLocalCommand(

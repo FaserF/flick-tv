@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
@@ -75,6 +76,7 @@ fun PixelPhoneDrawer(
     searchQuery: String,
     onSearchChange: (String) -> Unit,
     onLaunch: (AppEntry) -> Unit,
+    onSmartAction: () -> Unit = {},
     onLongPress: (AppEntry) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -129,7 +131,7 @@ fun PixelPhoneDrawer(
             ) {
                 Icon(Icons.Default.Search, null, tint = Color(0xFFCBD5E1), modifier = Modifier.size(20.dp))
                 Box(Modifier.weight(1f)) {
-                    if (searchQuery.isEmpty()) Text("Search apps", color = Color(0xFF94A3B8), fontSize = 15.sp)
+                    if (searchQuery.isEmpty()) Text("Search apps & smart home", color = Color(0xFF94A3B8), fontSize = 15.sp)
                     BasicTextField(
                         value = searchQuery,
                         onValueChange = onSearchChange,
@@ -153,6 +155,27 @@ fun PixelPhoneDrawer(
                         tint = Color(0xFFCBD5E1),
                         modifier = Modifier.size(20.dp).clickable(onClick = onClose),
                     )
+                }
+            }
+
+            val isSmartQuery = remember(searchQuery) {
+                val lower = searchQuery.trim().lowercase()
+                lower.length >= 2 && listOf("licht", "light", "ambilight", "tv", "screensaver", "wetter", "weather", "hermes").any { lower.contains(it) }
+            }
+            if (isSmartQuery) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(M3ExpressiveTokens.RadiusLg))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), RoundedCornerShape(M3ExpressiveTokens.RadiusLg))
+                        .clickable(onClick = onSmartAction)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(Icons.Default.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                    Text("Ask Hermes: \"$searchQuery\"", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
 

@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -80,17 +81,13 @@ internal fun ContinueCard(
     item: ContinueItem,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    onFocused: (de.faserf.common.SeerrWallpaperItem) -> Unit = {},
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    TvFocusSurface(
-        onClick = onClick,
-        onLongClick = onLongClick,
-        enabled = enabled,
-        modifier = modifier.size(184.dp, 103.dp),
-    ) {
-        val candidates = listOfNotNull(
+    val candidates = remember(item.id, item.artwork, item.fallbackArtwork) {
+        listOfNotNull(
             item.artwork?.takeIf { it.isNotBlank() },
             item.fallbackArtwork?.takeIf { it.isNotBlank() && it != item.artwork },
         ).filter { raw ->
@@ -100,20 +97,67 @@ internal fun ContinueCard(
                 auth == null || auth !in deniedArtworkAuthorities
             }
         }
-        var attempt by remember(item.id, candidates) { mutableIntStateOf(0) }
-        val activeUrl = candidates.getOrNull(attempt)
-        val ecoCfg = remember(context) {
-            (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.configStore?.current
+    }
+    var attempt by remember(item.id, candidates) { mutableIntStateOf(0) }
+    val activeUrl = candidates.getOrNull(attempt)
+    val ecoCfg = remember(context) {
+        (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.configStore?.current
+    }
+    var seerrArtUrl by remember(item.id, item.title) { mutableStateOf<String?>(null) }
+    var seerrArtFailed by remember(item.id, item.title) { mutableStateOf(false) }
+    LaunchedEffect(item.id, item.title, activeUrl == null, ecoCfg) {
+        if (activeUrl == null && ecoCfg != null && seerrArtUrl == null && !seerrArtFailed) {
+            val found = de.faserf.common.SeerrWallpaperEngine.resolveArtworkUrl(ecoCfg, item.title)
+            if (found != null) seerrArtUrl = found else seerrArtFailed = true
         }
-        var seerrArtUrl by remember(item.id, item.title) { mutableStateOf<String?>(null) }
-        var seerrArtFailed by remember(item.id, item.title) { mutableStateOf(false) }
-        LaunchedEffect(item.id, item.title, activeUrl == null, ecoCfg) {
-            if (activeUrl == null && ecoCfg != null && seerrArtUrl == null && !seerrArtFailed) {
-                val found = de.faserf.common.SeerrWallpaperEngine.resolveArtworkUrl(ecoCfg, item.title)
-                if (found != null) seerrArtUrl = found else seerrArtFailed = true
-            }
+    }
+    val displayUrl = activeUrl ?: seerrArtUrl?.takeIf { !seerrArtFailed }
+    var ratings by remember(item.id, item.title) { mutableStateOf<de.faserf.common.MediaRatings?>(null) }
+    LaunchedEffect(
+        item.id,
+        item.title,
+        ecoCfg?.jellyfinUrl,
+        ecoCfg?.seerrUrl,
+        ecoCfg?.omdbApiKey,
+        ecoCfg?.mdblistApiKey,
+    ) {
+        val cfg = ecoCfg ?: return@LaunchedEffect
+        val hasAnySource = (cfg.jellyfinUrl.isNotBlank() && cfg.jellyfinApiKey.isNotBlank()) ||
+            (cfg.seerrUrl.isNotBlank() && cfg.seerrApiKey.isNotBlank()) ||
+            cfg.omdbApiKey.isNotBlank() ||
+            cfg.mdblistApiKey.isNotBlank()
+        if (hasAnySource) {
+            ratings = de.faserf.common.MediaRatingsEngine.resolveRatings(cfg, item.title)
         }
-        val displayUrl = activeUrl ?: seerrArtUrl?.takeIf { !seerrArtFailed }
+    }
+    TvFocusSurface(
+        onClick = onClick,
+        onLongClick = onLongClick,
+        enabled = enabled,
+        modifier = modifier
+            .size(184.dp, 103.dp)
+            .onFocusChanged { f ->
+                if (f.isFocused && displayUrl != null && displayUrl.startsWith("http")) {
+                    val r = ratings
+                    onFocused(
+                        de.faserf.common.SeerrWallpaperItem(
+                            id = "cw_${item.id}",
+                            title = de.faserf.common.SeerrWallpaperEngine.cleanMediaTitle(item.title),
+                            year = r?.year.orEmpty(),
+                            rating = r?.imdb.orEmpty().ifBlank { r?.tmdb.orEmpty() },
+                            genres = listOfNotNull(
+                                r?.rottenTomatoes?.takeIf { it.isNotBlank() }?.let { "🍅 $it" },
+                                r?.qualityTag?.takeIf { it.isNotBlank() },
+                            ),
+                            overview = item.subtitle,
+                            backdropUrl = displayUrl,
+                            recommendedFor = "YOU",
+                            mediaType = "cw",
+                        ),
+                    )
+                }
+            },
+    ) {
         val appBanner = remember(item.packageName, context) {
             runCatching { context.packageManager.getApplicationBanner(item.packageName) }.getOrNull()
         }
@@ -218,17 +262,6 @@ internal fun ContinueCard(
                 Brush.verticalGradient(listOf(Color.Transparent, Color(0xEC020617))),
             ),
         )
-        val ratings by produceState<de.faserf.common.MediaRatings?>(
-            initialValue = null,
-            item.id,
-            item.title,
-            ecoCfg?.omdbApiKey,
-            ecoCfg?.mdblistApiKey,
-        ) {
-            value = if (ecoCfg != null && (ecoCfg.omdbApiKey.isNotBlank() || ecoCfg.mdblistApiKey.isNotBlank())) {
-                de.faserf.common.MediaRatingsEngine.resolveRatings(ecoCfg, item.title)
-            } else null
-        }
         Box(
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -252,14 +285,20 @@ internal fun ContinueCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                if (r.imdb.isNotBlank()) {
-                    Text("★ ${r.imdb}", color = Color(0xFFF5C518), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                val starScore = r.imdb.ifBlank { r.tmdb }
+                if (starScore.isNotBlank()) {
+                    Text("★ $starScore", color = Color(0xFFF5C518), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
                 if (r.rottenTomatoes.isNotBlank()) {
                     Text("🍅 ${r.rottenTomatoes}", color = Color(0xFFFB7185), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                } else if (r.rtAudience.isNotBlank()) {
+                    Text("🍿 ${r.rtAudience}", color = Color(0xFFFBBF24), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
                 if (r.year.isNotBlank()) {
                     Text(r.year, color = Color(0xFFE2E8F0), fontSize = 8.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                }
+                if (r.qualityTag.isNotBlank()) {
+                    Text(r.qualityTag, color = Color(0xFF7DD3FC), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
         }

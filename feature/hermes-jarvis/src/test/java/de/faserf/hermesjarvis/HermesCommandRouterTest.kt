@@ -24,6 +24,10 @@ class HermesCommandRouterTest {
         assertTrue(de!!.autoExecuted)
         assertEquals("com.spotify.tv.android", de.actions.first().target)
 
+        val deAscii = HermesCommandRouter.routeLocalCommand("Oeffne Spotify", apps, continues, false)
+        assertNotNull(deAscii)
+        assertEquals("com.spotify.tv.android", deAscii!!.actions.first().target)
+
         val en = HermesCommandRouter.routeLocalCommand("open plezy", apps, continues, false)
         assertNotNull(en)
         assertEquals("com.edde746.plezy", en!!.actions.first().target)

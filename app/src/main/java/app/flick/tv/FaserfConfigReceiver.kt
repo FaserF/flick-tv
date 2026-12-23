@@ -59,11 +59,29 @@ class FaserfConfigReceiver : BroadcastReceiver() {
                     val raw = intent.getStringExtra("json").orEmpty()
                     ConfigCommandRouter.applyJson(adapter, JSONObject(raw))
                 }
-                "set" -> ConfigCommandRouter.set(
-                    adapter,
-                    intent.getStringExtra("key").orEmpty(),
-                    intent.getStringExtra("value").orEmpty(),
-                )
+                "set" -> {
+                    val key = intent.getStringExtra("key").orEmpty()
+                    val value = intent.getStringExtra("value").orEmpty()
+                    when (key) {
+                        "wallpaper_source_mode" -> {
+                            val mode = de.faserf.common.WallpaperSourceMode.fromId(value)
+                            de.faserf.common.UnifiedWallpaperStore.updateSettings(context, sourceMode = mode)
+                            JSONObject().put("ok", true).put("store", "wallpaper").put("key", key).put("value", mode.id)
+                        }
+                        "wallpaper_interval_seconds" -> {
+                            val sec = value.toIntOrNull()?.coerceIn(15, 900) ?: 45
+                            de.faserf.common.UnifiedWallpaperStore.updateSettings(context, intervalSeconds = sec)
+                            JSONObject().put("ok", true).put("store", "wallpaper").put("key", key).put("value", sec)
+                        }
+                        else -> ConfigCommandRouter.set(adapter, key, value)
+                    }
+                }
+                "wallpaper_status" -> {
+                    val st = de.faserf.common.UnifiedWallpaperStore.summaryJson(context)
+                    st.put("seerr_items_count", de.faserf.common.SeerrWallpaperEngine.peekCached().size)
+                    st.put("seerr_connected", host.configStore.current.seerrConnected)
+                    JSONObject().put("ok", true).put("wallpaper", st)
+                }
                 "get" -> ConfigCommandRouter.get(adapter, intent.getStringExtra("key").orEmpty())
                 "reset" -> ConfigCommandRouter.reset(adapter, intent.getStringExtra("key").orEmpty())
                 "list_settings" -> ConfigCommandRouter.listSettings(adapter)
