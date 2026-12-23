@@ -52,6 +52,7 @@ fun UniversalWidgetsGrid(
     onOpenHermes: () -> Unit = onOpenHa,
     onToggleMedia: () -> Unit = onOpenMedia,
     onNextMedia: () -> Unit = onOpenMedia,
+    topContentInset: androidx.compose.ui.unit.Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -101,58 +102,67 @@ fun UniversalWidgetsGrid(
     }
 
     val cols = if (isPhone) 1 else 2
-    val topPad = if (isPhone) 4.dp else 12.dp
+    val topPad = if (isPhone) 4.dp else topContentInset + 8.dp
     val horizPad = if (isPhone) 4.dp else 44.dp
 
-    Column(
-        modifier = modifier.fillMaxSize().padding(top = topPad, start = horizPad, end = horizPad),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+    if (orderedIds.isEmpty()) {
+        Column(
+            modifier = modifier.fillMaxSize().padding(top = topPad, start = horizPad, end = horizPad),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    stringResource(R.string.widgets_title),
-                    color = Color.White,
-                    fontSize = if (isPhone) 19.sp else 24.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                if (!isPhone) {
-                    Text(stringResource(R.string.widgets_subtitle), color = Color(0xFF94A3B8), fontSize = 12.sp)
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (customizing || prefs.hiddenIds.isNotEmpty() || prefs.manualOrder.isNotEmpty() || prefs.pinnedIds.isNotEmpty()) {
-                    WidgetActionChip(
-                        label = stringResource(R.string.widgets_reset_order),
-                        accent = Color(0xFF94A3B8),
-                        icon = Icons.Default.Refresh,
-                        onClick = { prefs = SmartWidgetPrefsStore.reset(context) },
-                    )
-                }
-                WidgetActionChip(
-                    label = stringResource(if (customizing) R.string.widgets_done else R.string.widgets_customize),
-                    accent = if (customizing) Color(0xFF34D399) else Color(0xFF38BDF8),
-                    icon = if (customizing) Icons.Default.Check else Icons.Default.Tune,
-                    onClick = { customizing = !customizing },
-                )
-            }
-        }
-
-        if (orderedIds.isEmpty()) {
+            Text(stringResource(R.string.widgets_title), color = Color.White, fontSize = if (isPhone) 19.sp else 24.sp, fontWeight = FontWeight.Bold)
             Text(stringResource(R.string.widgets_hidden_empty), color = Color(0xFFCBD5E1), fontSize = 13.sp)
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(cols),
-                contentPadding = PaddingValues(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                itemsIndexed(
+            WidgetActionChip(
+                label = stringResource(R.string.widgets_reset_order),
+                accent = Color(0xFF94A3B8),
+                icon = Icons.Default.Refresh,
+                onClick = { prefs = SmartWidgetPrefsStore.reset(context) },
+            )
+        }
+    } else {
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(cols),
+            contentPadding = PaddingValues(top = topPad, start = horizPad, end = horizPad, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = modifier.fillMaxSize(),
+        ) {
+            item(key = "widgets_header", span = { GridItemSpan(cols) }) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            stringResource(R.string.widgets_title),
+                            color = Color.White,
+                            fontSize = if (isPhone) 19.sp else 24.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        if (!isPhone) {
+                            Text(stringResource(R.string.widgets_subtitle), color = Color(0xFF94A3B8), fontSize = 12.sp)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (customizing || prefs.hiddenIds.isNotEmpty() || prefs.manualOrder.isNotEmpty() || prefs.pinnedIds.isNotEmpty()) {
+                            WidgetActionChip(
+                                label = stringResource(R.string.widgets_reset_order),
+                                accent = Color(0xFF94A3B8),
+                                icon = Icons.Default.Refresh,
+                                onClick = { prefs = SmartWidgetPrefsStore.reset(context) },
+                            )
+                        }
+                        WidgetActionChip(
+                            label = stringResource(if (customizing) R.string.widgets_done else R.string.widgets_customize),
+                            accent = if (customizing) Color(0xFF34D399) else Color(0xFF38BDF8),
+                            icon = if (customizing) Icons.Default.Check else Icons.Default.Tune,
+                            onClick = { customizing = !customizing },
+                        )
+                    }
+                }
+            }
+            itemsIndexed(
                     items = orderedIds,
                     key = { _, id -> id.name },
                     span = { _, id -> GridItemSpan(if (!isPhone && id == SmartWidgetId.AT_A_GLANCE) cols else 1) },
@@ -218,7 +228,6 @@ fun UniversalWidgetsGrid(
                             onOpenHermes = onOpenHermes,
                             customizeBar = customizeBar,
                         )
-                    }
                 }
             }
         }

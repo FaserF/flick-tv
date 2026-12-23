@@ -84,6 +84,7 @@ fun MusicAudioTvScreen(
     onOpenSpotify: (String) -> Unit = {},
     initialAiMood: String = "",
     onAiMoodConsumed: () -> Unit = {},
+    topContentInset: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val ui by controller.uiState.collectAsState()
     val scope = rememberCoroutineScope()
@@ -187,19 +188,19 @@ fun MusicAudioTvScreen(
                 .background(
                     Brush.radialGradient(
                         colorStops = arrayOf(
-                            0.0f to ui.palette.vibrant.copy(alpha = 0.22f),
-                            0.50f to ui.palette.dominant.copy(alpha = 0.10f),
+                            0.0f to ui.palette.vibrant.copy(alpha = 0.16f),
+                            0.45f to ui.palette.dominant.copy(alpha = 0.08f),
                             1.0f to Color.Transparent,
                         ),
-                        center = Offset(1400f, 120f),
-                        radius = 1200f,
+                        center = Offset(1400f, 80f),
+                        radius = 1400f,
                     ),
                 ),
         )
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 44.dp, end = 44.dp, top = 12.dp, bottom = 20.dp),
+                .padding(start = 44.dp, end = 44.dp, top = topContentInset + 8.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {

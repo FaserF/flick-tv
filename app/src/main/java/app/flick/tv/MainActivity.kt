@@ -493,11 +493,9 @@ class MainActivity : ComponentActivity() {
                                                 onOpenUnifiedSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
                                             )
                                         } else androidx.compose.foundation.layout.Box(
-                                            androidx.compose.ui.Modifier
-                                                .fillMaxSize()
-                                                .padding(top = 88.dp)
-                                                .clipToBounds(),
+                                            androidx.compose.ui.Modifier.fillMaxSize(),
                                         ) {
+                                        val subTabTopInset = app.flick.tv.home.SUB_TAB_TOP_INSET_DP.dp
                                         when (tab) {
                                             app.flick.tv.home.LauncherTab.ForYou -> Unit
                                             app.flick.tv.home.LauncherTab.MoviesTv -> {
@@ -533,6 +531,7 @@ class MainActivity : ComponentActivity() {
                                                         app.flick.tv.home.openExternalVideo(context, ecosystem.configStore, streamUrl, model::message)
                                                     },
                                                     controller = ecosystem.playbackController,
+                                                    topContentInset = subTabTopInset,
                                                 )
                                             }
                                             app.flick.tv.home.LauncherTab.Music -> de.faserf.mediahub.tv.MusicAudioTvScreen(
@@ -544,6 +543,7 @@ class MainActivity : ComponentActivity() {
                                                 onOpenSpotify = { q -> app.flick.tv.home.openSpotifyQuery(context, q) },
                                                 initialAiMood = pendingMusicAiMood,
                                                 onAiMoodConsumed = { pendingMusicAiMood = "" },
+                                                topContentInset = subTabTopInset,
                                             )
                                             app.flick.tv.home.LauncherTab.HomeAssistant -> app.flick.tv.home.HomeAssistantTabScreen(
                                                 configStore = ecosystem.configStore,
@@ -561,6 +561,7 @@ class MainActivity : ComponentActivity() {
                                                 tuningStore = ecosystem.tuning,
                                                 onBindFocusAction = { fn -> focusTabAction = fn },
                                                 onBackHome = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
+                                                topContentInset = subTabTopInset,
                                             )
                                             app.flick.tv.home.LauncherTab.Hermes -> de.faserf.hermesjarvis.HermesAgentScreen(
                                                 configStore = ecosystem.configStore,
@@ -594,6 +595,7 @@ class MainActivity : ComponentActivity() {
                                                     selectedTab = app.flick.tv.home.LauncherTab.Music
                                                 },
                                                 onOpenMusicTab = { selectedTab = app.flick.tv.home.LauncherTab.Music },
+                                                topContentInset = subTabTopInset,
                                             )
                                             app.flick.tv.home.LauncherTab.Widgets -> app.flick.tv.home.UniversalWidgetsGrid(
                                                 cards = smartFeed,
@@ -608,6 +610,7 @@ class MainActivity : ComponentActivity() {
                                                 onOpenHermes = { selectedTab = app.flick.tv.home.LauncherTab.Hermes },
                                                 onToggleMedia = { ecosystem.playbackController.togglePlayPause() },
                                                 onNextMedia = { ecosystem.playbackController.skipNext() },
+                                                topContentInset = subTabTopInset,
                                             )
                                         }
                                         }
@@ -627,7 +630,7 @@ class MainActivity : ComponentActivity() {
                                         activeProfile = activeProf,
                                         onOpenProfiles = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
                                         isIdle = isIdle,
-                                        isScrolled = selectedTab != app.flick.tv.home.LauncherTab.ForYou || !heroMetaVisible,
+                                        isScrolled = selectedTab == app.flick.tv.home.LauncherTab.ForYou && !heroMetaVisible,
                                         showMusicTab = musicEnabled,
                                         showWidgetsTab = ecoCfg.tvWidgetsTabEnabled,
                                         showMiniPlayer = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubMiniPlayerEnabled && playerUi.track != null,

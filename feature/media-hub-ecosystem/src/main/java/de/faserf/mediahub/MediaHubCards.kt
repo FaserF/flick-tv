@@ -60,9 +60,12 @@ internal fun CinemaWideCard(
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF0F172A)),
-        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color(0xFF38BDF8)), shape = RoundedCornerShape(16.dp))),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x520F172A)),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, Color(0x28FFFFFF)), shape = RoundedCornerShape(16.dp)),
+            focusedBorder = Border(BorderStroke(2.5.dp, Color.White), shape = RoundedCornerShape(16.dp)),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
         modifier = modifier.width(228.dp).aspectRatio(16f / 9f),
     ) {
         Box(Modifier.fillMaxSize()) {
@@ -90,9 +93,12 @@ internal fun SeerrPosterTile(item: SeerrDiscoverItem, modifier: Modifier = Modif
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF0F172A)),
-        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color(0xFFFBBF24)), shape = RoundedCornerShape(14.dp))),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x520F172A)),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, Color(0x28FFFFFF)), shape = RoundedCornerShape(14.dp)),
+            focusedBorder = Border(BorderStroke(2.5.dp, Color.White), shape = RoundedCornerShape(14.dp)),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
         modifier = modifier.width(136.dp).aspectRatio(2f / 3f),
     ) {
         Box(Modifier.fillMaxSize()) {
@@ -115,9 +121,12 @@ internal fun LiveChannelTile(ch: IptvChannelItem, modifier: Modifier = Modifier,
         onClick = onClick,
         modifier = modifier.width(216.dp).height(76.dp),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x660F172A), focusedContainerColor = Color(0xAA1E293B)),
-        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color(0xFF2DD4BF)), shape = RoundedCornerShape(14.dp))),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x520F172A), focusedContainerColor = Color(0x991E293B)),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, Color(0x28FFFFFF)), shape = RoundedCornerShape(14.dp)),
+            focusedBorder = Border(BorderStroke(2.5.dp, Color.White), shape = RoundedCornerShape(14.dp)),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
     ) {
         Row(Modifier.fillMaxSize().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (ch.logoUrl.isNotBlank()) AsyncImage(model = ch.logoUrl, contentDescription = ch.name, modifier = Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Fit)
@@ -134,9 +143,12 @@ internal fun PlayerTile(title: String, subtitle: String, icon: ImageVector, acce
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x660F172A), focusedContainerColor = Color(0xAA1E293B)),
-        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, accent), shape = RoundedCornerShape(14.dp))),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x520F172A), focusedContainerColor = Color(0x991E293B)),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, Color(0x28FFFFFF)), shape = RoundedCornerShape(14.dp)),
+            focusedBorder = Border(BorderStroke(2.5.dp, Color.White), shape = RoundedCornerShape(14.dp)),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
         modifier = Modifier.width(178.dp).height(70.dp),
     ) {
         Row(Modifier.fillMaxSize().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

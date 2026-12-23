@@ -102,6 +102,7 @@ fun MediaHubEcosystemScreen(
     videoPlayerMode: String = "auto",
     onOpenExternalVideo: ((title: String, url: String) -> Unit)? = null,
     controller: FaserfPlaybackController? = null,
+    topContentInset: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -253,7 +254,7 @@ fun MediaHubEcosystemScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 44.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 36.dp),
+        contentPadding = PaddingValues(top = topContentInset + 8.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         // 1. Dynamic Cinema Hero Spotlight

@@ -30,8 +30,9 @@ class HomeHeaderTest {
     @Test fun subTabScrimKeepsWallpaperVisible() {
         assertEquals(0f, subTabScrimAlpha(false), 0.001f)
         val subAlpha = subTabScrimAlpha(true)
-        assertEquals(0.52f, subAlpha, 0.001f)
+        assertEquals(0.48f, subAlpha, 0.001f)
         assertTrue(subAlpha in 0.40f..0.60f)
+        assertTrue(SUB_TAB_TOP_INSET_DP >= 88)
     }
 
     @Test fun topBarGradientFadesSeamlesslyWithoutOpaqueBar() {
@@ -41,7 +42,7 @@ class HomeHeaderTest {
             assertEquals(0.0f, stops.first().first, 0.001f)
             assertEquals(1.0f, stops.last().first, 0.001f)
             assertEquals(Color.Transparent, stops.last().second)
-            assertTrue(stops.first().second.alpha < 0.75f)
+            assertTrue(stops.first().second.alpha <= 0.55f)
         }
     }
 

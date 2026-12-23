@@ -73,7 +73,8 @@ enum class LauncherTab(val label: String, val icon: ImageVector) {
     Widgets("Widgets", Icons.Default.Widgets),
 }
 
-internal const val SUB_TAB_SCRIM_ALPHA = 0.52f
+internal const val SUB_TAB_SCRIM_ALPHA = 0.48f
+internal const val SUB_TAB_TOP_INSET_DP = 92
 
 internal fun subTabScrimAlpha(isSubTab: Boolean): Float = if (isSubTab) SUB_TAB_SCRIM_ALPHA else 0f
 
@@ -82,14 +83,14 @@ internal fun shouldCollapseActiveTab(isActive: Boolean): Boolean = isActive
 internal fun topBarGradientStops(isScrolled: Boolean): Array<Pair<Float, Color>> =
     if (isScrolled) {
         arrayOf(
-            0.0f to Color(0x99020617),
-            0.55f to Color(0x4D020617),
+            0.0f to Color(0x80020617),
+            0.55f to Color(0x38020617),
             1.0f to Color.Transparent,
         )
     } else {
         arrayOf(
-            0.0f to Color(0x70020617),
-            0.60f to Color(0x28020617),
+            0.0f to Color(0x55020617),
+            0.60f to Color(0x1C020617),
             1.0f to Color.Transparent,
         )
     }

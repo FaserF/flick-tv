@@ -106,6 +106,7 @@ fun HermesAgentScreen(
     onCinemaMode: (Boolean?) -> Unit = {},
     onMediaAiPlaylist: (String) -> Unit = {},
     onOpenMusicTab: () -> Unit = {},
+    topContentInset: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val context = LocalContext.current
     val cfg = configStore.current
@@ -266,7 +267,7 @@ fun HermesAgentScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(start = 44.dp, end = 44.dp, top = 12.dp, bottom = 20.dp),
+            .padding(start = 44.dp, end = 44.dp, top = topContentInset + 8.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // Header + live status

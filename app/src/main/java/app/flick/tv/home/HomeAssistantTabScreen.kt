@@ -171,6 +171,7 @@ fun HomeAssistantTabScreen(
     tuningStore: TuningConfigStore? = null,
     onBindFocusAction: ((() -> Unit) -> Unit)? = null,
     onBackHome: () -> Unit,
+    topContentInset: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val cfg = configStore.current
     val tuning = tuningStore?.state?.collectAsState()?.value ?: TuningConfig()
@@ -230,7 +231,7 @@ fun HomeAssistantTabScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(start = 44.dp, end = 44.dp, top = 12.dp, bottom = 24.dp),
+            .padding(start = 44.dp, end = 44.dp, top = topContentInset + 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(
