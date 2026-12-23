@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
     private val sounds get() = runtime.navigationSounds
     private var photoProfileId: String? = null
     private var choosingProfileWallpaper = false
+    private val homeShortcutVersion = kotlinx.coroutines.flow.MutableStateFlow(0)
     private val runtime get() = (application as FlickApplication).runtime
     private val ecosystem get() = (application as FlickApplication).ecosystem
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -303,7 +304,22 @@ class MainActivity : ComponentActivity() {
                                     var qrCard by remember { mutableStateOf<de.faserf.common.SmartFeedCard?>(null) }
                                     var lastActivityMs by remember { mutableStateOf(System.currentTimeMillis()) }
                                     var isIdle by remember { mutableStateOf(false) }
-                                    var focusForYouAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+                                    var focusTabAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+                                    val homeShortcut by homeShortcutVersion.collectAsStateWithLifecycle()
+                                    LaunchedEffect(homeShortcut) {
+                                        if (homeShortcut > 0) {
+                                            selectedTab = app.flick.tv.home.LauncherTab.ForYou
+                                            qrCard = null
+                                            lastActivityMs = System.currentTimeMillis()
+                                        }
+                                    }
+                                    val startScreensaver: () -> Unit = {
+                                        val dreamIntent = Intent(Intent.ACTION_MAIN)
+                                            .setClassName("com.android.systemui", "com.android.systemui.Somnambulator")
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        runCatching { startActivity(dreamIntent) }
+                                            .onFailure { runCatching { startActivity(Intent(Settings.ACTION_DREAM_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                                    }
                                     LaunchedEffect(ecoCfg.idleFadeSeconds, lastActivityMs) {
                                         isIdle = false
                                         if (ecoCfg.idleFadeSeconds > 0) {
@@ -363,7 +379,9 @@ class MainActivity : ComponentActivity() {
                                                 topSpacerDp = ecoCfg.homeTopSpacerDp,
                                                 isIdle = isIdle,
                                                 onUserActivity = { lastActivityMs = System.currentTimeMillis() },
-                                                onBindFocusAction = { fn -> focusForYouAction = fn },
+                                                onBindFocusAction = { fn -> focusTabAction = fn },
+                                                homeShortcutVersion = homeShortcut,
+                                                onStartScreensaver = startScreensaver,
                                                 onSmartFeedClick = { card ->
                                                     lastActivityMs = System.currentTimeMillis()
                                                     if (card.actionType == "qr_card" && card.qrUrl.isNotBlank()) {
@@ -386,6 +404,7 @@ class MainActivity : ComponentActivity() {
                                                     if (streamUrl.isNotBlank()) openAndroid(Intent(Intent.ACTION_VIEW, Uri.parse(streamUrl)).setType("video/*"))
                                                 },
                                                 onBack = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
+                                                onBindFocusAction = { fn -> focusTabAction = fn },
                                             )
                                             app.flick.tv.home.LauncherTab.HomeAssistant -> app.flick.tv.home.HomeAssistantTabScreen(
                                                 configStore = ecosystem.configStore,
@@ -398,12 +417,14 @@ class MainActivity : ComponentActivity() {
                                                 },
                                                 onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
                                                 onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
+                                                onBindFocusAction = { fn -> focusTabAction = fn },
                                                 onBackHome = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
                                             )
                                             app.flick.tv.home.LauncherTab.Hermes -> de.faserf.hermesjarvis.HermesAgentScreen(
                                                 configStore = ecosystem.configStore,
                                                 onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
                                                 onBack = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
+                                                onBindFocusAction = { fn -> focusTabAction = fn },
                                             )
                                             app.flick.tv.home.LauncherTab.Apps -> app.flick.tv.home.AppsTabScreen(
                                                 apps = state.apps,
@@ -414,6 +435,7 @@ class MainActivity : ComponentActivity() {
                                                     val next = if (isPinned) cur - entry.packageName else (app.flick.tv.home.HomePolicy.addFavorite(cur, entry.packageName) ?: cur)
                                                     model.updateSettings(state.settings, state.settings.copy(favorites = next))
                                                 },
+                                                onBindFocusAction = { fn -> focusTabAction = fn },
                                             )
                                         }
                                     }
@@ -431,9 +453,7 @@ class MainActivity : ComponentActivity() {
                                         activeProfile = activeProf,
                                         onOpenProfiles = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
                                         isIdle = isIdle,
-                                        onMoveDown = if (selectedTab == app.flick.tv.home.LauncherTab.ForYou) {
-                                            { lastActivityMs = System.currentTimeMillis(); focusForYouAction?.invoke() }
-                                        } else null,
+                                        onMoveDown = { lastActivityMs = System.currentTimeMillis(); focusTabAction?.invoke() },
                                         modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopCenter),
                                     )
                                     qrCard?.let { activeCard ->
@@ -467,6 +487,7 @@ class MainActivity : ComponentActivity() {
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             ecosystem.closeOverlay()
             runtime.notifications.closeLauncherCamera()
+            homeShortcutVersion.value += 1
             model.requestHome()
         }
     }

@@ -68,24 +68,60 @@ class MediaHubEcosystemClient(
 
     suspend fun fetchJellyfinContinueWatching(): List<EcosystemMediaItem> = withContext(Dispatchers.IO) {
         val base = configStore.current.mediaHubUrl.trimEnd('/')
-        if (base.isBlank()) return@withContext emptyList()
+        if (base.isNotBlank()) {
+            val fromHub = runCatching {
+                http.newCall(authReq("$base/api/v1/ecosystem/jellyfin/continue-watching").build()).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use emptyList()
+                    val items = JSONObject(resp.body?.string().orEmpty()).optJSONArray("items") ?: JSONArray()
+                    buildList {
+                        for (i in 0 until items.length()) {
+                            val o = items.optJSONObject(i) ?: continue
+                            val pos = o.optLong("position_ticks", 0L)
+                            val dur = o.optLong("runtime_ticks", 0L)
+                            add(
+                                EcosystemMediaItem(
+                                    id = o.optString("id"),
+                                    title = o.optString("title"),
+                                    subtitle = o.optString("series_name").ifBlank { o.optString("type") },
+                                    source = "jellyfin",
+                                    imageUrl = o.optString("backdrop_url").ifBlank { o.optString("image_url") },
+                                    streamUrl = o.optString("hls_url").ifBlank { o.optString("stream_url") },
+                                    progress = if (dur > 0L) (pos.toFloat() / dur.toFloat()).coerceIn(0f, 1f) else 0f,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }.getOrDefault(emptyList())
+            if (fromHub.isNotEmpty()) return@withContext fromHub
+        }
+        // Direct Jellyfin fallback when Media Hub Edge is not yet upgraded
+        val jfBase = configStore.current.jellyfinUrl.trimEnd('/')
+        val jfKey = configStore.current.jellyfinApiKey
+        if (jfBase.isBlank() || jfKey.isBlank()) return@withContext emptyList()
         runCatching {
-            http.newCall(authReq("$base/api/v1/ecosystem/jellyfin/continue-watching").build()).execute().use { resp ->
+            val req = Request.Builder()
+                .url("$jfBase/Items/Resume?Limit=16&Fields=Overview,SeriesName&api_key=$jfKey")
+                .header("X-Emby-Token", jfKey)
+                .build()
+            http.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@use emptyList()
-                val items = JSONObject(resp.body?.string().orEmpty()).optJSONArray("items") ?: JSONArray()
+                val arr = JSONObject(resp.body?.string().orEmpty()).optJSONArray("Items") ?: JSONArray()
                 buildList {
-                    for (i in 0 until items.length()) {
-                        val o = items.optJSONObject(i) ?: continue
-                        val pos = o.optLong("position_ticks", 0L)
-                        val dur = o.optLong("runtime_ticks", 0L)
+                    for (i in 0 until arr.length()) {
+                        val o = arr.optJSONObject(i) ?: continue
+                        val id = o.optString("Id")
+                        val ud = o.optJSONObject("UserData") ?: JSONObject()
+                        val pos = ud.optLong("PlaybackPositionTicks", 0L)
+                        val dur = o.optLong("RunTimeTicks", 0L)
                         add(
                             EcosystemMediaItem(
-                                id = o.optString("id"),
-                                title = o.optString("title"),
-                                subtitle = o.optString("series_name").ifBlank { o.optString("type") },
+                                id = id,
+                                title = o.optString("Name"),
+                                subtitle = o.optString("SeriesName").ifBlank { o.optString("Overview").take(90) },
                                 source = "jellyfin",
-                                imageUrl = o.optString("backdrop_url").ifBlank { o.optString("image_url") },
-                                streamUrl = o.optString("hls_url").ifBlank { o.optString("stream_url") },
+                                imageUrl = "$jfBase/Items/$id/Images/Backdrop?maxWidth=720&api_key=$jfKey",
+                                streamUrl = "$jfBase/Videos/$id/master.m3u8?api_key=$jfKey",
                                 progress = if (dur > 0L) (pos.toFloat() / dur.toFloat()).coerceIn(0f, 1f) else 0f,
                             ),
                         )
@@ -123,22 +159,55 @@ class MediaHubEcosystemClient(
 
     suspend fun fetchSeerrDiscover(kind: String = "trending"): List<SeerrDiscoverItem> = withContext(Dispatchers.IO) {
         val base = configStore.current.mediaHubUrl.trimEnd('/')
-        if (base.isBlank()) return@withContext emptyList()
+        if (base.isNotBlank()) {
+            val fromHub = runCatching {
+                http.newCall(authReq("$base/api/v1/ecosystem/seerr/discover?kind=$kind").build()).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use emptyList()
+                    val items = JSONObject(resp.body?.string().orEmpty()).optJSONArray("results") ?: JSONArray()
+                    buildList {
+                        for (i in 0 until items.length()) {
+                            val o = items.optJSONObject(i) ?: continue
+                            add(
+                                SeerrDiscoverItem(
+                                    id = o.optInt("id"),
+                                    mediaType = o.optString("media_type", "movie"),
+                                    title = o.optString("title"),
+                                    overview = o.optString("overview"),
+                                    posterUrl = o.optString("poster_url"),
+                                    status = o.optInt("status", 1),
+                                ),
+                            )
+                        }
+                    }
+                }
+            }.getOrDefault(emptyList())
+            if (fromHub.isNotEmpty()) return@withContext fromHub
+        }
+        val seerrBase = configStore.current.seerrUrl.trimEnd('/')
+        val seerrKey = configStore.current.seerrApiKey
+        if (seerrBase.isBlank() || seerrKey.isBlank()) return@withContext emptyList()
         runCatching {
-            http.newCall(authReq("$base/api/v1/ecosystem/seerr/discover?kind=$kind").build()).execute().use { resp ->
+            val req = Request.Builder()
+                .url("$seerrBase/api/v1/discover/$kind?page=1")
+                .header("X-Api-Key", seerrKey)
+                .build()
+            http.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@use emptyList()
-                val items = JSONObject(resp.body?.string().orEmpty()).optJSONArray("results") ?: JSONArray()
+                val arr = JSONObject(resp.body?.string().orEmpty()).optJSONArray("results") ?: JSONArray()
                 buildList {
-                    for (i in 0 until items.length()) {
-                        val o = items.optJSONObject(i) ?: continue
+                    for (i in 0 until arr.length()) {
+                        val o = arr.optJSONObject(i) ?: continue
+                        val poster = o.optString("posterPath").takeIf { it.isNotBlank() }
+                            ?.let { "https://image.tmdb.org/t/p/w500$it" }.orEmpty()
+                        val mediaInfo = o.optJSONObject("mediaInfo")
                         add(
                             SeerrDiscoverItem(
                                 id = o.optInt("id"),
-                                mediaType = o.optString("media_type", "movie"),
-                                title = o.optString("title"),
+                                mediaType = o.optString("mediaType", "movie"),
+                                title = o.optString("title").ifBlank { o.optString("name") },
                                 overview = o.optString("overview"),
-                                posterUrl = o.optString("poster_url"),
-                                status = o.optInt("status", 1),
+                                posterUrl = poster,
+                                status = mediaInfo?.optInt("status", 1) ?: 1,
                             ),
                         )
                     }

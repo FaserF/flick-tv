@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.launch
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
@@ -105,6 +106,8 @@ fun FlickScreen(
     isIdle: Boolean = false,
     onUserActivity: () -> Unit = {},
     onBindFocusAction: ((() -> Unit) -> Unit)? = null,
+    homeShortcutVersion: Int = 0,
+    onStartScreensaver: () -> Unit = {},
     onSmartFeedClick: (de.faserf.common.SmartFeedCard) -> Unit = {},
 ) {
     if (state.recoveryRequired) {
@@ -133,14 +136,20 @@ fun FlickScreen(
     val layoutDirection = LocalLayoutDirection.current
     val allAppsScroll = rememberLazyGridState()
     var focusedAllApp by remember { mutableStateOf<String?>(null) }
+    val feedScroll = rememberLazyListState()
     val appsScroll = rememberLazyListState()
     val continueScroll = rememberLazyListState()
+    val channelScroll = rememberLazyListState()
+    val homeListState = rememberLazyListState()
+    val shortcutScope = rememberCoroutineScope()
     val requesters = remember { mutableMapOf<String, FocusRequester>() }
     var returnFocus by remember { mutableStateOf("") }
     var hadPanel by remember { mutableStateOf(false) }
     var initialHomeFocusPending by remember { mutableStateOf(true) }
     var homePlaced by remember { mutableStateOf(false) }
     var activeRowKey by remember { mutableStateOf("smart_feed") }
+    var focusedIndexInRow by remember { mutableIntStateOf(0) }
+    var lastBackPressMs by remember { mutableStateOf(0L) }
     var resumeToken by remember { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -165,7 +174,13 @@ fun FlickScreen(
     val backgroundEnabled = panel == null && !panelVisibility.currentState && !panelVisibility.targetState
     val homeSemantics = if (backgroundEnabled) Modifier else Modifier.clearAndSetSemantics {}
     @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-    fun homeFocus(id: String, startBoundary: Boolean = false, endBoundary: Boolean = false): Modifier = Modifier
+    fun homeFocus(
+        id: String,
+        startBoundary: Boolean = false,
+        endBoundary: Boolean = false,
+        rowKey: String? = null,
+        itemIndex: Int = 0,
+    ): Modifier = Modifier
         .focusProperties {
             canFocus = backgroundEnabled
             start = if (startBoundary) FocusRequester.Cancel else FocusRequester.Default
@@ -175,6 +190,10 @@ fun FlickScreen(
         .onFocusChanged {
             if (it.isFocused) {
                 initialHomeFocusPending = false
+                if (rowKey != null) {
+                    activeRowKey = rowKey
+                    focusedIndexInRow = itemIndex
+                }
                 if (backgroundEnabled && !hadPanel) returnFocus = id
             }
         }
@@ -301,6 +320,24 @@ fun FlickScreen(
     LaunchedEffect(state.backup.preview) {
         if (state.backup.preview == app.flick.tv.backup.BackupPreview.Restore) openPanel(HomePanel.Backup)
     }
+    LaunchedEffect(homeShortcutVersion) {
+        if (homeShortcutVersion > 0) {
+            if (panel is HomePanel.Pin) actions.cancelProfileSelection()
+            closePanel()
+            moving = null
+            onUserActivity()
+            val appsRowIdx = rowOrder.filter { it !in hiddenRows }.distinct().indexOf("your_apps").coerceAtLeast(0)
+            runCatching { homeListState.scrollToItem(appsRowIdx) }
+            runCatching { appsScroll.scrollToItem(0) }
+            kotlinx.coroutines.delay(90L)
+            withFrameNanos { }
+            val firstAppKey = displayedApps.firstOrNull()?.let { "app:" + it.packageName } ?: "all-apps"
+            activeRowKey = "your_apps"
+            focusedIndexInRow = 0
+            returnFocus = firstAppKey
+            runCatching { requesters[firstAppKey]?.requestFocus() }
+        }
+    }
     LaunchedEffect(state.homeRequestVersion) {
         if (state.homeRequestVersion > 0) {
             if (panel is HomePanel.Pin) actions.cancelProfileSelection()
@@ -308,10 +345,52 @@ fun FlickScreen(
             moving = null
         }
     }
-    // Keep Back inside Flick while an animated panel is waiting for its own handler.
+    // Single Back closes panels/moves; double Back jumps to row start, or starts screensaver at row start.
     BackHandler {
-        if (panel != null) closePanel()
-        moving = null
+        onUserActivity()
+        if (panel != null) {
+            closePanel()
+            moving = null
+            lastBackPressMs = 0L
+            return@BackHandler
+        }
+        if (moving != null) {
+            moving = null
+            lastBackPressMs = 0L
+            return@BackHandler
+        }
+        val now = System.currentTimeMillis()
+        if (now - lastBackPressMs <= 650L) {
+            lastBackPressMs = 0L
+            if (focusedIndexInRow > 0) {
+                val targetKey = when (activeRowKey) {
+                    "smart_feed" -> smartFeed.firstOrNull()?.let { "feed:" + it.id }
+                    "your_apps" -> displayedApps.firstOrNull()?.let { "app:" + it.packageName }
+                    "continue_watching" -> state.continueItems.firstOrNull()?.let { "show:" + it.id }
+                    "channels" -> state.previewChannels.firstOrNull()?.let { ch ->
+                        ch.items.firstOrNull()?.let { "channel:${ch.id}:${it.id}" }
+                    }
+                    else -> displayedApps.firstOrNull()?.let { "app:" + it.packageName }
+                }
+                val rowScroll = when (activeRowKey) {
+                    "smart_feed" -> feedScroll
+                    "your_apps" -> appsScroll
+                    "continue_watching" -> continueScroll
+                    "channels" -> channelScroll
+                    else -> appsScroll
+                }
+                shortcutScope.launch {
+                    runCatching { rowScroll.animateScrollToItem(0) }
+                    withFrameNanos { }
+                    focusedIndexInRow = 0
+                    if (targetKey != null) runCatching { requesters[targetKey]?.requestFocus() }
+                }
+            } else {
+                onStartScreensaver()
+            }
+        } else {
+            lastBackPressMs = now
+        }
     }
 
     Box(Modifier.fillMaxSize().navigationFeedback()
@@ -350,7 +429,6 @@ fun FlickScreen(
         key(profile.id) {
             // Live rotating 4K wallpaper is rendered edge-to-edge behind all tabs in MainActivity.
         }
-        val homeListState = rememberLazyListState()
         val orderedRows = remember(rowOrder, hiddenRows) {
             rowOrder.filter { it !in hiddenRows }.distinct().ifEmpty { listOf("your_apps") }
         }
@@ -411,6 +489,7 @@ fun FlickScreen(
                                     modifier = Modifier.padding(horizontal = TvLayout.HomeRowPadding),
                                 )
                                 LazyRow(
+                                    state = feedScroll,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     contentPadding = PaddingValues(horizontal = TvLayout.HomeRowPadding, vertical = 2.dp),
                                 ) {
@@ -422,6 +501,8 @@ fun FlickScreen(
                                                 "feed:" + card.id,
                                                 startBoundary = index == 0,
                                                 endBoundary = index == smartFeed.lastIndex,
+                                                rowKey = "smart_feed",
+                                                itemIndex = index,
                                             ),
                                             onClick = { onSmartFeedClick(card) },
                                         )
@@ -470,6 +551,8 @@ fun FlickScreen(
                                             "app:" + app.packageName,
                                             startBoundary = index == 0,
                                             endBoundary = child && index == displayedApps.lastIndex,
+                                            rowKey = "your_apps",
+                                            itemIndex = index,
                                         ),
                                         compact = state.settings.compactTiles,
                                         moving = moving == app.packageName,
@@ -536,6 +619,8 @@ fun FlickScreen(
                                                 "show:" + item.id,
                                                 startBoundary = index == 0,
                                                 endBoundary = index == state.continueItems.lastIndex,
+                                                rowKey = "continue_watching",
+                                                itemIndex = index,
                                             ),
                                             onClick = { actions.openContinue(item) },
                                             onLongClick = { openPanel(HomePanel.ContinueOptions(item)) },
@@ -566,6 +651,7 @@ fun FlickScreen(
                                     modifier = Modifier.padding(horizontal = TvLayout.HomeRowPadding),
                                 )
                                 LazyRow(
+                                    state = channelScroll,
                                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                                     contentPadding = PaddingValues(TvLayout.HomeRowPadding),
                                 ) {
@@ -577,6 +663,8 @@ fun FlickScreen(
                                                 "channel:${channel.id}:${item.id}",
                                                 startBoundary = index == 0,
                                                 endBoundary = index == channel.items.lastIndex,
+                                                rowKey = "channels",
+                                                itemIndex = index,
                                             ),
                                             onClick = { actions.openContinue(item) },
                                             onLongClick = { openPanel(HomePanel.ContinueOptions(item)) },

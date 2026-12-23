@@ -1,0 +1,380 @@
+package app.flick.tv.home
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Blinds
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import app.flick.tv.homeassistant.HaControl
+import de.faserf.common.EcosystemConfigStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
+
+private data class HaLiveEntity(
+    val entityId: String,
+    val domain: String,
+    val name: String,
+    val state: String,
+    val detail: String,
+)
+
+private enum class HaFilter(val label: String) {
+    Active("Active"),
+    Wohnzimmer("Wohnzimmer"),
+    Lights("Lights"),
+    Switches("Switches"),
+    Scenes("Scenes"),
+    All("All"),
+}
+
+private val haHttp = OkHttpClient.Builder()
+    .connectTimeout(5, TimeUnit.SECONDS)
+    .readTimeout(8, TimeUnit.SECONDS)
+    .build()
+
+private val HA_DOMAINS = setOf("light", "switch", "scene", "script", "cover", "climate", "media_player")
+
+private suspend fun fetchHaEntities(baseUrl: String, token: String): List<HaLiveEntity> = withContext(Dispatchers.IO) {
+    val clean = baseUrl.trimEnd('/')
+    if (clean.isBlank() || token.isBlank()) return@withContext emptyList()
+    runCatching {
+        val req = Request.Builder()
+            .url("$clean/api/states")
+            .header("Authorization", "Bearer $token")
+            .build()
+        haHttp.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return@use emptyList()
+            val arr = JSONArray(resp.body?.string().orEmpty())
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val eid = o.optString("entity_id")
+                    val domain = eid.substringBefore('.')
+                    if (domain !in HA_DOMAINS) continue
+                    val state = o.optString("state")
+                    if (state == "unavailable" || state == "unknown") continue
+                    val attrs = o.optJSONObject("attributes") ?: JSONObject()
+                    val name = attrs.optString("friendly_name", eid).ifBlank { eid }
+                    val detail = when (domain) {
+                        "light" -> {
+                            val b = attrs.optInt("brightness", -1)
+                            if (state == "on" && b >= 0) "${(b * 100 / 255)}%" else state.uppercase()
+                        }
+                        "climate" -> {
+                            val cur = attrs.optString("current_temperature")
+                            if (cur.isNotBlank()) "${cur}°C · ${state.uppercase()}" else state.uppercase()
+                        }
+                        else -> state.uppercase()
+                    }
+                    add(HaLiveEntity(eid, domain, name, state, detail))
+                }
+            }.sortedWith(compareByDescending<HaLiveEntity> { it.state == "on" }.thenBy { it.name.lowercase() })
+        }
+    }.getOrDefault(emptyList())
+}
+
+private suspend fun toggleHaEntity(baseUrl: String, token: String, entity: HaLiveEntity): Boolean = withContext(Dispatchers.IO) {
+    val clean = baseUrl.trimEnd('/')
+    if (clean.isBlank() || token.isBlank()) return@withContext false
+    val service = when (entity.domain) {
+        "scene", "script" -> "turn_on"
+        else -> "toggle"
+    }
+    val payload = JSONObject().put("entity_id", entity.entityId).toString().toRequestBody("application/json".toMediaType())
+    runCatching {
+        val req = Request.Builder()
+            .url("$clean/api/services/${entity.domain}/$service")
+            .header("Authorization", "Bearer $token")
+            .post(payload)
+            .build()
+        haHttp.newCall(req).execute().use { it.isSuccessful }
+    }.getOrDefault(false)
+}
+
+/**
+ * TV-optimized Home Assistant control center:
+ * Auto-loads live entities directly from HA REST API with room/domain filters and 1-click D-Pad toggles.
+ */
+@Composable
+fun HomeAssistantTabScreen(
+    configStore: EcosystemConfigStore,
+    controls: List<HaControl>,
+    onToggleControl: (HaControl) -> Unit,
+    onOpenDashboard: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenQrLogin: () -> Unit = {},
+    onBindFocusAction: ((() -> Unit) -> Unit)? = null,
+    onBackHome: () -> Unit,
+) {
+    val cfg = configStore.current
+    val scope = rememberCoroutineScope()
+    val entryFocus = remember { FocusRequester() }
+    var filter by remember { mutableStateOf(HaFilter.Active) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+    var loading by remember { mutableStateOf(false) }
+    var liveEntities by remember { mutableStateOf<List<HaLiveEntity>>(emptyList()) }
+
+    LaunchedEffect(cfg.haUrl, cfg.haToken, refreshKey) {
+        if (cfg.haUrl.isNotBlank() && cfg.haToken.isNotBlank()) {
+            loading = true
+            liveEntities = fetchHaEntities(cfg.haUrl, cfg.haToken)
+            loading = false
+            if (filter == HaFilter.Active && liveEntities.none { it.state == "on" }) {
+                filter = HaFilter.Lights
+            }
+        }
+    }
+    LaunchedEffect(onBindFocusAction) {
+        onBindFocusAction?.invoke { runCatching { entryFocus.requestFocus() } }
+    }
+
+    val filtered = remember(liveEntities, filter) {
+        when (filter) {
+            HaFilter.Active -> liveEntities.filter { it.state == "on" || it.state == "playing" || it.state == "open" }
+            HaFilter.Wohnzimmer -> liveEntities.filter {
+                it.entityId.contains("wohnzimmer", true) || it.name.contains("wohnzimmer", true) || it.name.contains("living", true)
+            }
+            HaFilter.Lights -> liveEntities.filter { it.domain == "light" }
+            HaFilter.Switches -> liveEntities.filter { it.domain == "switch" || it.domain == "cover" }
+            HaFilter.Scenes -> liveEntities.filter { it.domain == "scene" || it.domain == "script" }
+            HaFilter.All -> liveEntities
+        }.take(60)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(start = 44.dp, end = 44.dp, top = 80.dp, bottom = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Home Assistant", style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (liveEntities.isNotEmpty()) "${liveEntities.count { it.state == "on" }} active · ${liveEntities.size} live entities"
+                    else if (loading) "Syncing live entities…"
+                    else "Control rooms, lights & scenes directly from your TV.",
+                    color = Color(0xCCCBD5E1),
+                    fontSize = 13.sp,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                HaActionPill(Icons.Default.Refresh, "Refresh") { refreshKey++ }
+                HaActionPill(Icons.Default.QrCode2, "QR Sign-In", onClick = onOpenQrLogin)
+                Surface(
+                    onClick = onOpenDashboard,
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                    colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xDD38BDF8), contentColor = Color(0xFF020617), focusedContainerColor = Color.White),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+                ) {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Default.Dashboard, null, modifier = Modifier.size(16.dp))
+                        Text("Kiosk Dashboard", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+
+        // Room / Domain filter bar
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            HaFilter.entries.forEachIndexed { idx, f ->
+                val active = f == filter
+                Surface(
+                    onClick = { filter = f },
+                    modifier = if (idx == 0) Modifier.focusRequester(entryFocus) else Modifier,
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                    colors = ClickableSurfaceDefaults.colors(
+                        containerColor = if (active) Color(0xCC38BDF8) else Color(0x440F172A),
+                        contentColor = if (active) Color(0xFF020617) else Color(0xFFE2E8F0),
+                        focusedContainerColor = Color.White,
+                        focusedContentColor = Color(0xFF020617),
+                    ),
+                    border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(1.dp, Color(0x28FFFFFF)), shape = RoundedCornerShape(999.dp))),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+                ) {
+                    Text(f.label, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            HaStatusDot("HA", cfg.haConfigured)
+            HaStatusDot("MQTT", cfg.mqttConfigured)
+            HaStatusDot("Media Hub", cfg.mediaHubConfigured)
+        }
+
+        if (filtered.isNotEmpty()) {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(4),
+                contentPadding = PaddingValues(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                items(filtered, key = { it.entityId }) { entity ->
+                    val isOn = entity.state == "on" || entity.state == "playing" || entity.state == "open"
+                    val icon = when (entity.domain) {
+                        "light" -> Icons.Default.Lightbulb
+                        "cover" -> Icons.Default.Blinds
+                        "climate" -> Icons.Default.Thermostat
+                        "scene", "script" -> Icons.Default.PlayArrow
+                        else -> Icons.Default.PowerSettingsNew
+                    }
+                    Surface(
+                        onClick = {
+                            if (entity.domain != "scene" && entity.domain != "script") {
+                                val nextState = if (isOn) "off" else "on"
+                                liveEntities = liveEntities.map {
+                                    if (it.entityId == entity.entityId) it.copy(state = nextState, detail = nextState.uppercase()) else it
+                                }
+                            }
+                            scope.launch {
+                                val ok = toggleHaEntity(cfg.haUrl, cfg.haToken, entity)
+                                if (ok && (entity.domain == "scene" || entity.domain == "script")) refreshKey++
+                            }
+                        },
+                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(18.dp)),
+                        colors = ClickableSurfaceDefaults.colors(
+                            containerColor = if (isOn) Color(0x5238BDF8) else Color(0x5C0F172A),
+                            focusedContainerColor = if (isOn) Color(0x7738BDF8) else Color(0x991E293B),
+                        ),
+                        border = ClickableSurfaceDefaults.border(
+                            border = Border(BorderStroke(1.dp, if (isOn) Color(0x9938BDF8) else Color(0x28FFFFFF)), shape = RoundedCornerShape(18.dp)),
+                            focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(18.dp)),
+                        ),
+                        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+                        modifier = Modifier.height(106.dp),
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Icon(icon, null, tint = if (isOn) Color(0xFF7DD3FC) else Color(0xFF94A3B8), modifier = Modifier.size(22.dp))
+                                Text(entity.detail, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (isOn) Color.White else Color(0xFF94A3B8))
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(entity.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(entity.domain.replaceFirstChar { it.uppercase() }, color = Color(0xFF94A3B8), fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (controls.isNotEmpty()) {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(4),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                items(controls, key = { it.id }) { ctrl ->
+                    val isOn = ctrl.state == "on"
+                    Surface(
+                        onClick = { onToggleControl(ctrl) },
+                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(18.dp)),
+                        colors = ClickableSurfaceDefaults.colors(containerColor = if (isOn) Color(0x4438BDF8) else Color(0x520F172A)),
+                        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(18.dp))),
+                        modifier = Modifier.height(106.dp),
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                            Icon(if (ctrl.kind == "light") Icons.Default.Lightbulb else Icons.Default.PowerSettingsNew, null, tint = if (isOn) Color(0xFF38BDF8) else Color(0xFF94A3B8))
+                            Text(ctrl.name, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        } else {
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0x520F172A)).border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(18.dp)).padding(28.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        if (loading) "Loading Home Assistant entities…" else "No matching Home Assistant entities in '${filter.label}'",
+                        color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium,
+                    )
+                    Text("Use QR Sign-In or Settings → HA & MQTT to pair your server, or switch filter pill above.", color = Color(0xFFCBD5E1), fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HaActionPill(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x440F172A), contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color(0xFF020617)),
+        border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(1.dp, Color(0x33FFFFFF)), shape = RoundedCornerShape(999.dp))),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(icon, null, modifier = Modifier.size(16.dp))
+            Text(label, fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun HaStatusDot(label: String, ok: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.size(7.dp).background(if (ok) Color(0xFF22C55E) else Color(0xFFF59E0B), CircleShape))
+        Text(label, color = Color(0xFFCBD5E1), fontSize = 11.sp)
+    }
+}
