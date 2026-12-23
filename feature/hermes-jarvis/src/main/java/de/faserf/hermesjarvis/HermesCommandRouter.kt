@@ -48,13 +48,18 @@ object HermesCommandRouter {
     private val nextPhrases = setOf("nächster track", "naechster track", "nächster song", "naechster song", "nächstes lied", "naechstes lied", "next song", "next track", "skip", "weiter", "überspringen", "ueberspringen")
     private val offRegex = Regex("\\b(aus|off|stop|deaktivier\\w*|disable)\\b")
     private val onRegex = Regex("\\b(an|ein|on|start|aktivier\\w*|enable)\\b")
-    private val aiPlaylistDeRegex = Regex(
-        "^(?:mach(?:e)?(?:\\s+mir)?(?:\\s+(?:eine|ein|ne))?|erstell(?:e)?(?:\\s+mir)?(?:\\s+(?:eine|ein|ne))?)\\s+(.+?)\\s+playlist$",
-        RegexOption.IGNORE_CASE,
-    )
-    private val aiPlaylistEnRegex = Regex(
-        "^(?:generate|create|make(?:\\s+me)?(?:\\s+(?:a|an|the))?)\\s+(.+?)\\s+playlist$",
-        RegexOption.IGNORE_CASE,
+    private val aiPlaylistPrefixes = listOf(
+        "mach mir eine ", "mache mir eine ", "mach mir ein ", "mache mir ein ",
+        "mach mir ne ", "mache mir ne ", "mach mir ", "mache mir ",
+        "mach eine ", "mache eine ", "mach ein ", "mache ein ", "mach ne ", "mache ne ",
+        "erstelle mir eine ", "erstell mir eine ", "erstelle mir ein ", "erstell mir ein ",
+        "erstelle mir ne ", "erstell mir ne ", "erstelle mir ", "erstell mir ",
+        "erstelle eine ", "erstell eine ", "erstelle ein ", "erstell ein ",
+        "erstelle ne ", "erstell ne ", "erstelle ", "erstell ",
+        "make me the ", "make me an ", "make me a ", "make me ",
+        "generate the ", "generate an ", "generate a ", "generate ",
+        "create the ", "create an ", "create a ", "create ",
+        "make the ", "make an ", "make a ", "make ",
     )
     private val musicRecPhrases = setOf(
         "spotify empfehlungen",
@@ -183,10 +188,14 @@ object HermesCommandRouter {
 
         // 1d. Fast AI Music Playlist & Recommendation intents (< 10ms, BEFORE musicPrefixes / async section)
         val playlistMood = if (lower.endsWith("playlist")) {
-            (aiPlaylistDeRegex.find(q) ?: aiPlaylistEnRegex.find(q))
-                ?.groupValues?.getOrNull(1)
-                ?.trim()
-                ?.takeIf { it.isNotBlank() }
+            aiPlaylistPrefixes.firstOrNull { lower.startsWith(it) }?.let { prefix ->
+                val rest = q.substring(prefix.length).trim()
+                if (rest.length > "playlist".length && rest[rest.length - "playlist".length - 1].isWhitespace()) {
+                    rest.dropLast("playlist".length).trim().takeIf { it.isNotBlank() }
+                } else {
+                    null
+                }
+            }
         } else {
             null
         }

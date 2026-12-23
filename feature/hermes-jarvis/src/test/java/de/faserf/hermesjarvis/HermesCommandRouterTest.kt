@@ -113,8 +113,10 @@ class HermesCommandRouterTest {
 
     @Test
     fun routesAiPlaylistAndMusicRecommendationsUnderTenMs() {
-        // Warm up object/regex class init so timing measures routing latency rather than JVM cold start.
-        HermesCommandRouter.routeLocalCommand("pause", apps, continues, false)
+        // Warm up playlist & music-rec paths so timing measures routing latency rather than JVM classloading.
+        HermesCommandRouter.routeLocalCommand("mach mir eine Focus playlist", apps, continues, false)
+        HermesCommandRouter.routeLocalCommand("generate Focus playlist", apps, continues, false)
+        HermesCommandRouter.routeLocalCommand("spotify empfehlungen", apps, continues, false)
         val startNs = System.nanoTime()
         val deMake = HermesCommandRouter.routeLocalCommand("mach mir eine Chill playlist", apps, continues, false)
         val deCreate = HermesCommandRouter.routeLocalCommand("erstelle Workout Playlist", apps, continues, false)
