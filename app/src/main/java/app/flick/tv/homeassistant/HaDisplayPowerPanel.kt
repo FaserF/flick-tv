@@ -4,6 +4,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.*
+import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.flick.tv.ui.components.TvLazyPanel
@@ -50,7 +51,7 @@ internal fun HomeDisplayPowerPicker(selected: HaControlSpec?, discover: suspend 
         item(key = "none") {
             TvChoiceRow("Android screen-off", selected = selected == null, onClick = { choose(null) })
         }
-        if (loading) item(key = "loading") { Text("Loading TVs…", style = MaterialTheme.typography.bodySmall) }
+        if (loading) item(key = "loading") { de.faserf.designsystem.glass.SkeletonListRows(count = 4, rowHeight = 54.dp) }
         error?.let { message -> item(key = "error") { Text(message, style = MaterialTheme.typography.bodySmall) } }
         if (!loading && error != null) item(key = "retry") {
             TvSettingRow("Retry", icon = Icons.Default.Refresh, onClick = { if (!saving) attempt++ })

@@ -39,11 +39,21 @@ internal fun rememberSmartFeedCards(
     playbackController: FaserfPlaybackController? = null,
 ): List<SmartFeedCard> {
     val context = LocalContext.current
-    val playerUi = if (playbackController != null) {
-        playbackController.uiState.collectAsState().value
-    } else {
-        null
+    val playerBadgeFlow = remember(playbackController) {
+        playbackController?.uiState?.let { flow ->
+            kotlinx.coroutines.flow.flow {
+                var lastKey: String? = null
+                flow.collect { ui ->
+                    val key = "${ui.track?.id}|${ui.track?.title}|${ui.track?.artist}|${ui.track?.artworkUrl}|${ui.isPlaying}|${ui.codecBadge}"
+                    if (key != lastKey) {
+                        lastKey = key
+                        emit(ui)
+                    }
+                }
+            }
+        }
     }
+    val playerUi = playerBadgeFlow?.collectAsState(initial = playbackController?.uiState?.value)?.value
     var haCards by remember { mutableStateOf(loadCachedHaCards(context)) }
     var aiMusicCard by remember { mutableStateOf(loadCachedAiMusicCard(context)) }
     var hermesHubCard by remember { mutableStateOf<SmartFeedCard?>(null) }

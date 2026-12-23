@@ -174,8 +174,7 @@ fun GoogleTvTopTabs(
                 Surface(
                     onClick = { onSelect(tab) },
                     modifier = Modifier
-                        .focusRequester(tabRequesters.getValue(tab))
-                        .animateContentSize(animationSpec = tween(180)),
+                        .focusRequester(tabRequesters.getValue(tab)),
                     shape = ClickableSurfaceDefaults.shape(if (isActive) CircleShape else RoundedCornerShape(8.dp)),
                     colors = ClickableSurfaceDefaults.colors(
                         containerColor = if (isActive) Color(0x2EFFFFFF) else Color.Transparent,

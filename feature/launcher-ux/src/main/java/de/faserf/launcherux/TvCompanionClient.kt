@@ -27,17 +27,14 @@ data class DiscoveredTv(
 }
 
 /**
- * Direct LAN / Tailscale companion client for the Tellyscope-style TV server (`:8765`).
+ * Direct LAN / Tailscale companion client for the TV remote server (`:8765`).
  * Uses mDNS (`_faserf-tv._tcp.`) for zero-config discovery and WebSocket for sub-5ms remote keys.
  */
 class TvCompanionClient(
     private val context: Context,
 ) {
     private val prefs = context.getSharedPreferences("faserf_companion_client", Context.MODE_PRIVATE)
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(4, TimeUnit.SECONDS)
-        .readTimeout(12, TimeUnit.SECONDS)
-        .build()
+    private val http = de.faserf.ecosystem.http.FaserfHttpPool.client(connectTimeoutMs = 4_000, readTimeoutMs = 12_000)
 
     private val _tvs = MutableStateFlow<List<DiscoveredTv>>(emptyList())
     val discoveredTvs: StateFlow<List<DiscoveredTv>> = _tvs

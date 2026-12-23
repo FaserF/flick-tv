@@ -56,15 +56,9 @@ object SmartMusicRecommendationEngine {
     private const val MAX_ARTWORK_CACHE = 200
     private val artworkCache = ConcurrentHashMap<String, String>()
 
-    private val aiHttp = OkHttpClient.Builder()
-        .connectTimeout(5, TimeUnit.SECONDS)
-        .readTimeout(18, TimeUnit.SECONDS)
-        .build()
+    private val aiHttp = de.faserf.ecosystem.http.FaserfHttpPool.client(connectTimeoutMs = 5_000, readTimeoutMs = 18_000)
 
-    private val artworkHttp = OkHttpClient.Builder()
-        .connectTimeout(2500, TimeUnit.MILLISECONDS)
-        .readTimeout(3500, TimeUnit.MILLISECONDS)
-        .build()
+    private val artworkHttp = de.faserf.ecosystem.http.FaserfHttpPool.client(connectTimeoutMs = 2_500, readTimeoutMs = 3_500)
 
     suspend fun fetchRecommendations(
         cfg: FaserfRuntimeConfig,

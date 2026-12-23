@@ -187,11 +187,15 @@ internal fun AllAppsDrawer(
                 }
             }
             if (filteredApps.isEmpty()) {
-                Text(
-                    if (state.loading) "Loading apps…" else "No apps match this filter",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = FlickColors.Secondary,
-                )
+                if (state.loading) {
+                    de.faserf.designsystem.glass.SkeletonAppGrid(columns = 5, rows = 2, itemSize = 72.dp)
+                } else {
+                    Text(
+                        "No apps match this filter",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = FlickColors.Secondary,
+                    )
+                }
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(168.dp),

@@ -1,6 +1,5 @@
 package app.flick.tv.home
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -13,7 +12,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -120,17 +118,6 @@ fun PixelPhoneShell(
     val aiLabel = if (cfg.aiAssistantProvider == DeviceModeHelper.AI_GEMINI) "Gemini" else "Hermes"
     var dragAccum by remember { mutableFloatStateOf(0f) }
 
-    BackHandler(enabled = actionTarget != null || drawerOpen || playerExpanded) {
-        when {
-            actionTarget != null -> actionTarget = null
-            drawerOpen -> {
-                searchQuery = ""
-                drawerOpen = false
-            }
-            playerExpanded -> playerExpanded = false
-        }
-    }
-
     MorphingPlayerSheetHost(
         expanded = playerExpanded && playbackController != null,
         onExpandedChange = { playerExpanded = it },
@@ -194,84 +181,86 @@ fun PixelPhoneShell(
             }
 
             // 2. Multi-page Pixel 4x4 Workspace
-            BoxWithConstraints(
-                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+            Column(
+                modifier = Modifier.weight(1f).padding(vertical = 12.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                val safePagerHeight = maxHeight
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    if (safePagerHeight > 40.dp) {
-                        HorizontalPager(
-                            state = pagerState,
-                            modifier = Modifier.fillMaxWidth().weight(1f),
-                        ) { pageIdx ->
-                            if (pageIdx == 0) {
-                                val phoneCards = remember(apps, cfg) {
-                                    de.faserf.common.SmartFeedEngine.buildLocalFeed(
-                                        cfg = cfg,
-                                        isPhone = true,
-                                        installedPackages = apps.map { it.packageName }.toSet(),
-                                    )
-                                }
-                                PixelPhoneWidgetsPage(
-                                    cards = phoneCards,
-                                    onOpenHa = {
-                                        (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
-                                            app.flick.tv.EcosystemOverlay.LauncherThreeWay,
-                                        )
-                                    },
-                                    onOpenMedia = onOpenMediaHub,
-                                    onOpenRemote = {
-                                        (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
-                                            app.flick.tv.EcosystemOverlay.TvRemote,
-                                        )
-                                    },
-                                    onSnoozeAlert = { eid -> de.faserf.common.HaAlertInterpreter.snooze(eid) },
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                ) { pageIdx ->
+                    if (pageIdx == 0) {
+                        val phoneCards = remember(apps, cfg) {
+                            de.faserf.common.SmartFeedEngine.buildLocalFeed(
+                                cfg = cfg,
+                                isPhone = true,
+                                installedPackages = apps.map { it.packageName }.toSet(),
+                            )
+                        }
+                        PixelPhoneWidgetsPage(
+                            cards = phoneCards,
+                            onOpenHa = {
+                                (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
+                                    app.flick.tv.EcosystemOverlay.LauncherThreeWay,
                                 )
-                            } else {
-                                val pageItems = pages.getOrNull(pageIdx - 1).orEmpty()
-                                Column(
-                                    modifier = Modifier.fillMaxSize(),
-                                    verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.Bottom),
+                            },
+                            onOpenMedia = onOpenMediaHub,
+                            onOpenRemote = {
+                                (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
+                                    app.flick.tv.EcosystemOverlay.TvRemote,
+                                )
+                            },
+                            onSnoozeAlert = { eid -> de.faserf.common.HaAlertInterpreter.snooze(eid) },
+                        )
+                    } else {
+                        val pageItems = pages[pageIdx - 1]
+                        if (apps.isEmpty()) {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.BottomCenter,
+                            ) {
+                                de.faserf.designsystem.glass.SkeletonAppGrid(columns = 4, rows = 4, itemSize = 56.dp)
+                            }
+                        } else {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.Bottom),
+                        ) {
+                            pageItems.chunked(4).forEach { row ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
                                 ) {
-                                    pageItems.chunked(4).forEach { row ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceEvenly,
-                                        ) {
-                                            row.forEach { entry ->
-                                                PixelAdaptiveIcon(
-                                                    entry = entry,
-                                                    showLabel = true,
-                                                    onClick = { onLaunchApp(entry) },
-                                                    onLongClick = { actionTarget = entry },
-                                                )
-                                            }
-                                            repeat(4 - row.size) { Spacer(Modifier.size(74.dp)) }
-                                        }
+                                    row.forEach { entry ->
+                                        PixelAdaptiveIcon(
+                                            entry = entry,
+                                            showLabel = true,
+                                            onClick = { onLaunchApp(entry) },
+                                            onLongClick = { actionTarget = entry },
+                                        )
                                     }
+                                    repeat(4 - row.size) { Spacer(Modifier.size(74.dp)) }
                                 }
                             }
                         }
-                    }
-                    // Page indicator dots (first dot = Widgets page)
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        repeat(pages.size + 1) { idx ->
-                            val active = pagerState.currentPage == idx
-                            Box(
-                                Modifier
-                                    .padding(horizontal = 4.dp)
-                                    .size(if (active) 7.dp else 5.dp)
-                                    .clip(CircleShape)
-                                    .background(if (active) Color.White else Color(0x66FFFFFF)),
-                            )
                         }
+                    }
+                }
+                // Page indicator dots (first dot = Widgets page)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    repeat(pages.size + 1) { idx ->
+                        val active = pagerState.currentPage == idx
+                        Box(
+                            Modifier
+                                .padding(horizontal = 4.dp)
+                                .size(if (active) 7.dp else 5.dp)
+                                .clip(CircleShape)
+                                .background(if (active) Color.White else Color(0x66FFFFFF)),
+                        )
                     }
                 }
             }

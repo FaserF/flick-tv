@@ -1,13 +1,12 @@
 package de.faserf.common
 
+import de.faserf.ecosystem.http.FaserfHttpPool
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 data class JellyfinRecItem(
     val id: String,
@@ -28,16 +27,13 @@ data class JellyfinRecItem(
 /**
  * Personalized Jellyfin recommendation engine implementing the canonical
  * Stream Hub AI hybrid scoring contract (40% Latest + 60% Watch-History Genre-Affinity Back-Catalog).
- * Also resolves the configurable Jellyfin client package (default official, override e.g. Plezy).
+ * Also resolves the configurable Jellyfin client package (default official, optional custom override).
  */
 object JellyfinRecommendationEngine {
     const val DEFAULT_TV_CLIENT = "org.jellyfin.androidtv"
     const val DEFAULT_PHONE_CLIENT = "org.jellyfin.mobile"
 
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(5, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
-        .build()
+    private val http = FaserfHttpPool.client(connectTimeoutMs = 5_000, readTimeoutMs = 8_000)
 
     @Volatile
     private var cachedUserId: String? = null

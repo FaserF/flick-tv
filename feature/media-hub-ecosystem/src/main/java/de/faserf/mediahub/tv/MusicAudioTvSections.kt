@@ -239,7 +239,11 @@ internal fun ShelvesAndLibrarySection(
             if (ui.catalogError.isNotBlank()) PairMediaHubBanner(ui.catalogError, onOpenQrLogin, onRetry)
             Text("Library", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             if (ui.libraryTracks.isEmpty()) {
-                Text(if (ui.isLoadingCatalog) "Loading from Media Hub..." else "No tracks loaded yet.", color = Color(0xFF94A3B8), fontSize = 13.sp)
+                if (ui.isLoadingCatalog) {
+                    de.faserf.designsystem.glass.SkeletonMediaRow(titleWidth = 0.dp, count = 5, cardWidth = 176.dp, aspectRatio = 1f)
+                } else {
+                    Text("No tracks loaded yet.", color = Color(0xFF94A3B8), fontSize = 13.sp)
+                }
             } else {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     items(ui.libraryTracks, key = { it.id }) { t -> TrackCard(t) { onPlay(t, ui.libraryTracks) } }
@@ -286,7 +290,11 @@ internal fun ShelvesAndLibrarySection(
         }
         if (recShelves.isEmpty() && aiPlaylistShelf == null && ui.homeShelves.isEmpty()) {
             item(key = "empty_state") {
-                Text(if (ui.isLoadingCatalog) "Loading recommendations..." else "No music shelves loaded yet.", color = Color(0xFF94A3B8), fontSize = 13.sp)
+                if (ui.isLoadingCatalog) {
+                    de.faserf.designsystem.glass.SkeletonMediaRow(titleWidth = 180.dp, count = 5, cardWidth = 190.dp, aspectRatio = 1f)
+                } else {
+                    Text("No music shelves loaded yet.", color = Color(0xFF94A3B8), fontSize = 13.sp)
+                }
             }
         }
     }

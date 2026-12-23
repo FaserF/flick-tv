@@ -70,11 +70,7 @@ object HermesTvDreamConfig {
     private const val PREFS_NAME = "faserf_tv_dream_prefs"
     private const val STATE_CACHE_FILE = "screensaver_state_cache.json"
 
-    private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(7, TimeUnit.SECONDS)
-        .readTimeout(12, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .build()
+    private val httpClient = de.faserf.ecosystem.http.FaserfHttpPool.client(connectTimeoutMs = 7_000, readTimeoutMs = 12_000, followRedirects = true)
 
     private val memoryCache = object : LruCache<String, Bitmap>(6) {}
 

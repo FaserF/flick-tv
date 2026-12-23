@@ -259,7 +259,7 @@ fun MusicAudioTvScreen(
                             statusNote = heroStatus,
                             isGenerating = isGeneratingMood,
                             onPlayMix = ::playRecItem,
-                            onOpenSpotify = ::openSpotifyItem,
+                            onSearchNative = ::playRecItem,
                             onGenerateMoodMix = { triggerMoodMix(activeMood) },
                         )
                     },

@@ -10,6 +10,12 @@ import app.flick.tv.apps.AppEntry
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
 import de.faserf.common.TuningConfigStore
+import de.faserf.ecosystem.ha.HaLiveStateRepository
+import de.faserf.ecosystem.hermes.HermesDomainClient
+import de.faserf.ecosystem.hermes.HermesHubClient
+import de.faserf.ecosystem.hermes.HermesOfflineCache
+import de.faserf.mediahub.MediaTabRepository
+import java.io.File
 import de.faserf.hamqtt.HaMqttBridgeService
 import de.faserf.launcherux.RemoteBackupSyncClient
 import de.faserf.launcherux.VirtualApps
@@ -38,6 +44,21 @@ class FaserfEcosystemHost(private val context: Context) {
     val configStore = EcosystemConfigStore(context)
     val tuning = TuningConfigStore(context)
     val backupSync = RemoteBackupSyncClient(configStore)
+    val haLiveRepo: HaLiveStateRepository by lazy {
+        HaLiveStateRepository(cacheFile = File(context.applicationContext.filesDir, "ha_live_cache_v1.json"))
+    }
+    val mediaTabRepo: MediaTabRepository by lazy {
+        MediaTabRepository(context.applicationContext, configStore)
+    }
+    val hermesDomainClient: HermesDomainClient by lazy {
+        val hub = HermesHubClient(
+            baseUrlProvider = { configStore.current.hermesHubUrl.ifBlank { configStore.current.hermesUrl } },
+            tokenProvider = { configStore.current.hermesToken },
+        )
+        val cache = HermesOfflineCache(File(context.applicationContext.filesDir, "hermes_domain_cache.json"))
+        HermesDomainClient(hub = hub, cache = cache)
+    }
+    val prewarmer: LauncherPrewarmer by lazy { LauncherPrewarmer(this) }
     val playbackController: de.faserf.mediahub.controller.FaserfPlaybackController by lazy {
         de.faserf.mediahub.controller.FaserfPlaybackController.getOrCreate(context, configStore)
     }

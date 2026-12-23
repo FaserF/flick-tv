@@ -9,9 +9,17 @@ import android.content.pm.ApplicationInfo
 import android.net.Uri
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
 
 class AndroidCatalogue(context: Context) {
     private val context = context.applicationContext
@@ -51,25 +59,85 @@ class AndroidCatalogue(context: Context) {
         context.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
             .mapTo(mutableSetOf()) { it.activityInfo.packageName }
 
+    suspend fun readCachedMetadata(): List<AppEntry> = withContext(Dispatchers.IO) {
+        val file = File(context.filesDir, "app_catalogue_meta_v1.json")
+        if (!file.exists()) return@withContext emptyList()
+        runCatching {
+            val arr = JSONArray(file.readText(Charsets.UTF_8))
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val pkg = o.optString("p")
+                    if (pkg.isBlank()) continue
+                    add(
+                        AppEntry(
+                            packageName = pkg,
+                            name = o.optString("n", pkg),
+                            artwork = null,
+                            system = o.optBoolean("s", false),
+                            artworkIsBanner = o.optBoolean("b", false),
+                            canUninstall = o.optBoolean("u", false),
+                        ),
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
     private suspend fun readApps(): List<AppEntry> = withContext(Dispatchers.IO) {
         val manager = context.packageManager
         val homes = homePackages()
         val tvItems = manager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0)
         val phoneItems = manager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
         val combined = if (tvItems.isNotEmpty() && de.faserf.common.DeviceModeHelper.isTvHardware(context)) tvItems else (tvItems + phoneItems)
-        combined
-            .distinctBy { it.activityInfo.packageName }.filter { it.activityInfo.packageName != context.packageName }
-            .map { item ->
-                currentCoroutineContext().ensureActive()
-                val info = item.activityInfo.applicationInfo
-                val system = info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
-                val banner = runCatching { item.activityInfo.loadBanner(manager) }.getOrNull()
-                    ?: runCatching { manager.getApplicationBanner(info) }.getOrNull()
-                AppEntry(info.packageName, runCatching { item.loadLabel(manager).toString() }.getOrDefault(info.packageName),
-                    banner ?: runCatching { item.loadIcon(manager) }.getOrNull(),
-                    system, artworkIsBanner = banner != null,
-                    canUninstall = !system && info.packageName !in homes)
-            }.sortedBy { it.name.lowercase() }
+        val uniqueItems = combined
+            .distinctBy { it.activityInfo.packageName }
+            .filter { it.activityInfo.packageName != context.packageName }
+        val sem = Semaphore(4)
+        val entries = coroutineScope {
+            uniqueItems.map { item ->
+                async(Dispatchers.IO) {
+                    sem.withPermit {
+                        currentCoroutineContext().ensureActive()
+                        val info = item.activityInfo.applicationInfo
+                        val system = info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+                        val banner = runCatching { item.activityInfo.loadBanner(manager) }.getOrNull()
+                            ?: runCatching { manager.getApplicationBanner(info) }.getOrNull()
+                        AppEntry(
+                            info.packageName,
+                            runCatching { item.loadLabel(manager).toString() }.getOrDefault(info.packageName),
+                            banner ?: runCatching { item.loadIcon(manager) }.getOrNull(),
+                            system,
+                            artworkIsBanner = banner != null,
+                            canUninstall = !system && info.packageName !in homes,
+                        )
+                    }
+                }
+            }.awaitAll()
+        }.sortedBy { it.name.lowercase() }
+
+        // Persist lightweight metadata snapshot for instant next cold-start layout.
+        runCatching {
+            val arr = JSONArray()
+            entries.forEach { e ->
+                arr.put(
+                    JSONObject()
+                        .put("p", e.packageName)
+                        .put("n", e.name)
+                        .put("s", e.system)
+                        .put("b", e.artworkIsBanner)
+                        .put("u", e.canUninstall),
+                )
+            }
+            val metaFile = File(context.filesDir, "app_catalogue_meta_v1.json")
+            val tmp = File(context.filesDir, "app_catalogue_meta_v1.json.tmp")
+            tmp.writeText(arr.toString(), Charsets.UTF_8)
+            if (!tmp.renameTo(metaFile)) {
+                metaFile.writeText(arr.toString(), Charsets.UTF_8)
+                tmp.delete()
+            }
+        }.onFailure { de.faserf.common.FaserfLogger.w("AndroidCatalogue", "Meta cache save failed", it) }
+        entries
     }
 
     suspend fun continueItems(): List<ContinueItem> = withContext(Dispatchers.IO) {
@@ -257,7 +325,6 @@ class AndroidCatalogue(context: Context) {
         fun humanizePackageLabel(pkg: String): String = when (pkg.lowercase()) {
             "tv.emby.embyatv" -> "Emby"
             "org.jellyfin.androidtv" -> "Jellyfin"
-            "com.edde746.plezy" -> "Plezy"
             "org.smarttube.stable", "com.teamsmarttube.videomanager.tv" -> "SmartTube"
             "com.netflix.ninja", "com.netflix.ninja.clone" -> "Netflix"
             "com.disney.disneyplus" -> "Disney+"

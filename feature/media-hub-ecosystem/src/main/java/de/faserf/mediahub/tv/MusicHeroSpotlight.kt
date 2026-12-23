@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -40,13 +40,24 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
+import coil.request.CachePolicy
+import coil.request.ImageRequest
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import de.faserf.common.MusicRecItem
+import de.faserf.designsystem.glass.FaserfGlassTier
+import de.faserf.designsystem.glass.LocalFaserfGlassTier
 import de.faserf.designsystem.tokens.FaserfTvTokens
 
 internal fun resolveMusicSourceBadge(itemSource: String?, fallbackSource: String): Pair<String, Color> {
     val normalized = itemSource.orEmpty().ifBlank { fallbackSource }.lowercase()
     return when {
-        normalized.contains("spotify") -> "SPOTIFY PICK" to Color(0xFF22C55E)
+        normalized.contains("spotify") -> "SPOTIFY" to Color(0xFF22C55E)
+        normalized.contains("youtube") || normalized.contains("ytm") || normalized.contains("yt_music") -> "YT MUSIC" to Color(0xFFEF4444)
+        normalized.contains("soundcloud") -> "SOUNDCLOUD" to Color(0xFFF97316)
+        normalized.contains("jellyfin") -> "JELLYFIN" to Color(0xFF818CF8)
+        normalized.contains("emby") -> "EMBY" to Color(0xFF34D399)
+        normalized.contains("radio") -> "RADIO" to Color(0xFFFBBF24)
         normalized.contains("omniroute") || normalized == "ai" -> "OMNIROUTE AI" to Color(0xFFA78BFA)
         normalized.contains("media_hub") || normalized.contains("hub") -> "FOR YOU · AI DJ" to Color(0xFF38BDF8)
         else -> "FOR YOU · AI DJ" to Color(0xFF2DD4BF)
@@ -56,7 +67,7 @@ internal fun resolveMusicSourceBadge(itemSource: String?, fallbackSource: String
 /**
  * Cinema-grade 142.dp dynamic AI Music Hero Spotlight matching Seerr / For You aesthetics.
  * Displays blurred/cropped album artwork backdrop, dark-glass scrim, source badge, mood pill,
- * 1-line "Why this fits" rationale, and CTAs (`Play Mix`, `Open Spotify`, `Generate Mood Mix`).
+ * 1-line "Why this fits" rationale, and 100% native CTAs (`Play Mix`, `Search in Hub`, `Generate Mood Mix`).
  */
 @Composable
 internal fun MusicHeroSpotlight(
@@ -66,7 +77,7 @@ internal fun MusicHeroSpotlight(
     statusNote: String = "",
     isGenerating: Boolean = false,
     onPlayMix: (MusicRecItem) -> Unit,
-    onOpenSpotify: (MusicRecItem) -> Unit,
+    onSearchNative: (MusicRecItem) -> Unit,
     onGenerateMoodMix: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -92,12 +103,26 @@ internal fun MusicHeroSpotlight(
             .border(1.dp, accent.copy(alpha = 0.32f), RoundedCornerShape(22.dp)),
     ) {
         if (!item?.artworkUrl.isNullOrBlank()) {
+            val ctx = LocalContext.current
+            val glassTier = LocalFaserfGlassTier.current
+            val allowBlur = glassTier == FaserfGlassTier.ULTRA_LENS || glassTier == FaserfGlassTier.FROST_BLUR
+            val req = remember(item?.artworkUrl, ctx) {
+                ImageRequest.Builder(ctx)
+                    .data(item?.artworkUrl)
+                    .size(640, 240)
+                    .crossfade(false)
+                    .allowHardware(true)
+                    .allowRgb565(true)
+                    .memoryCachePolicy(CachePolicy.ENABLED)
+                    .diskCachePolicy(CachePolicy.ENABLED)
+                    .build()
+            }
             AsyncImage(
-                model = item?.artworkUrl,
+                model = req,
                 contentDescription = title,
                 contentScale = ContentScale.Crop,
-                alpha = 0.70f,
-                modifier = Modifier.fillMaxSize().blur(12.dp),
+                alpha = if (allowBlur) 0.70f else 0.42f,
+                modifier = if (allowBlur) Modifier.fillMaxSize().blur(12.dp) else Modifier.fillMaxSize(),
             )
         }
         Box(
@@ -143,8 +168,8 @@ internal fun MusicHeroSpotlight(
                 HeroCtaButton("Play Mix", Icons.Default.PlayArrow, accent, Color(0xFF020617)) {
                     if (item != null) onPlayMix(item) else onGenerateMoodMix()
                 }
-                HeroCtaButton("Open Spotify", Icons.Default.OpenInNew, Color(0x88141822), Color.White) {
-                    if (item != null) onOpenSpotify(item) else onGenerateMoodMix()
+                HeroCtaButton("Search in Hub", Icons.Default.Search, Color(0x88141822), Color.White) {
+                    if (item != null) onSearchNative(item) else onGenerateMoodMix()
                 }
                 HeroCtaButton(
                     if (isGenerating) "Mixing…" else "Generate Mood Mix",
