@@ -184,13 +184,13 @@ object FrameAnalyzer {
     }
 
     private fun sampleRegionAverage(pixels: IntArray, width: Int, x0: Int, y0: Int, x1: Int, y1: Int): RgbColor {
-        var rSum = 0L
-        var gSum = 0L
-        var bSum = 0L
+        var rLinSum = 0.0
+        var gLinSum = 0.0
+        var bLinSum = 0.0
         var count = 0L
-        var fallbackR = 0L
-        var fallbackG = 0L
-        var fallbackB = 0L
+        var fallbackRLin = 0.0
+        var fallbackGLin = 0.0
+        var fallbackBLin = 0.0
         var fallbackCount = 0L
         for (y in y0 until y1) {
             val rowStart = y * width
@@ -199,31 +199,45 @@ object FrameAnalyzer {
                 val r = (p shr 16) and 0xFF
                 val g = (p shr 8) and 0xFF
                 val b = p and 0xFF
-                fallbackR += r; fallbackG += g; fallbackB += b; fallbackCount++
+                val rLin = ColorMath.srgbToLinear(r)
+                val gLin = ColorMath.srgbToLinear(g)
+                val bLin = ColorMath.srgbToLinear(b)
+                fallbackRLin += rLin; fallbackGLin += gLin; fallbackBLin += bLin; fallbackCount++
                 val luma = 0.2126f * r + 0.7152f * g + 0.0722f * b
                 if (luma >= LETTERBOX_LUMA_THRESHOLD) {
-                    rSum += r; gSum += g; bSum += b; count++
+                    rLinSum += rLin; gLinSum += gLin; bLinSum += bLin; count++
                 }
             }
         }
         return if (count > 0L) {
-            RgbColor((rSum / count).toInt(), (gSum / count).toInt(), (bSum / count).toInt())
+            RgbColor(
+                r = ColorMath.linearToSrgb((rLinSum / count).toFloat()),
+                g = ColorMath.linearToSrgb((gLinSum / count).toFloat()),
+                b = ColorMath.linearToSrgb((bLinSum / count).toFloat()),
+            )
         } else if (fallbackCount > 0L) {
-            RgbColor((fallbackR / fallbackCount).toInt(), (fallbackG / fallbackCount).toInt(), (fallbackB / fallbackCount).toInt())
+            RgbColor(
+                r = ColorMath.linearToSrgb((fallbackRLin / fallbackCount).toFloat()),
+                g = ColorMath.linearToSrgb((fallbackGLin / fallbackCount).toFloat()),
+                b = ColorMath.linearToSrgb((fallbackBLin / fallbackCount).toFloat()),
+            )
         } else {
             RgbColor(0, 0, 0)
         }
     }
 
     private fun computeDominantColor(pixels: IntArray, width: Int, y0: Int, y1: Int): RgbColor {
-        val weights = FloatArray(HUE_BINS)
+        val rawWeights = FloatArray(HUE_BINS)
+        val cyanWeights = FloatArray(HUE_BINS)
         val rAccum = FloatArray(HUE_BINS)
         val gAccum = FloatArray(HUE_BINS)
         val bAccum = FloatArray(HUE_BINS)
-        var neutralR = 0.0
-        var neutralG = 0.0
-        var neutralB = 0.0
+        var neutralRLin = 0.0
+        var neutralGLin = 0.0
+        var neutralBLin = 0.0
         var neutralCount = 0
+        var chromaticPixels = 0
+        var cyanUiPixels = 0
 
         for (y in y0..y1) {
             val rowStart = y * width
@@ -232,41 +246,52 @@ object FrameAnalyzer {
                 val r = (p shr 16) and 0xFF
                 val g = (p shr 8) and 0xFF
                 val b = p and 0xFF
-                neutralR += r; neutralG += g; neutralB += b; neutralCount++
+                neutralRLin += ColorMath.srgbToLinear(r)
+                neutralGLin += ColorMath.srgbToLinear(g)
+                neutralBLin += ColorMath.srgbToLinear(b)
+                neutralCount++
                 val hsv = ColorMath.rgbToHsv(RgbColor(r, g, b))
                 val h = hsv[0]
                 val s = hsv[1]
                 val v = hsv[2]
                 // Ignore near-black and near-white pixels for dominant hue selection.
                 if (v < 0.08f || (v > 0.94f && s < 0.12f) || s < 0.15f) continue
-                val w = s * s * v
+                chromaticPixels++
+                val isLauncherCyan = h in 190f..215f && s > 0.45f
+                if (isLauncherCyan) cyanUiPixels++
+                val w = s * v
                 val bin = floor(h / (360f / HUE_BINS)).toInt().coerceIn(0, HUE_BINS - 1)
-                weights[bin] += w
-                rAccum[bin] += r * w
-                gAccum[bin] += g * w
-                bAccum[bin] += b * w
+                rawWeights[bin] += w
+                if (isLauncherCyan) cyanWeights[bin] += w
+                rAccum[bin] += ColorMath.srgbToLinear(r) * w
+                gAccum[bin] += ColorMath.srgbToLinear(g) * w
+                bAccum[bin] += ColorMath.srgbToLinear(b) * w
             }
         }
 
+        // Down-weight Launcher UI cyan (#38BDF8) accent buttons unless cyan truly dominates (>40%).
+        val dampCyan = chromaticPixels > 0 && cyanUiPixels.toFloat() / chromaticPixels <= 0.40f
         var bestBin = -1
         var bestWeight = 0f
         for (i in 0 until HUE_BINS) {
-            if (weights[i] > bestWeight) {
-                bestWeight = weights[i]
+            val effective = if (dampCyan) (rawWeights[i] - cyanWeights[i] * 0.75f).coerceAtLeast(0f) else rawWeights[i]
+            if (effective > bestWeight) {
+                bestWeight = effective
                 bestBin = i
             }
         }
-        return if (bestBin >= 0 && bestWeight > 0f) {
+        return if (bestBin >= 0 && rawWeights[bestBin] > 0f) {
+            val totalW = rawWeights[bestBin]
             RgbColor(
-                r = (rAccum[bestBin] / bestWeight).roundToInt().coerceIn(0, 255),
-                g = (gAccum[bestBin] / bestWeight).roundToInt().coerceIn(0, 255),
-                b = (bAccum[bestBin] / bestWeight).roundToInt().coerceIn(0, 255),
+                r = ColorMath.linearToSrgb((rAccum[bestBin] / totalW)),
+                g = ColorMath.linearToSrgb((gAccum[bestBin] / totalW)),
+                b = ColorMath.linearToSrgb((bAccum[bestBin] / totalW)),
             )
         } else if (neutralCount > 0) {
             RgbColor(
-                r = (neutralR / neutralCount).roundToInt().coerceIn(0, 255),
-                g = (neutralG / neutralCount).roundToInt().coerceIn(0, 255),
-                b = (neutralB / neutralCount).roundToInt().coerceIn(0, 255),
+                r = ColorMath.linearToSrgb((neutralRLin / neutralCount).toFloat()),
+                g = ColorMath.linearToSrgb((neutralGLin / neutralCount).toFloat()),
+                b = ColorMath.linearToSrgb((neutralBLin / neutralCount).toFloat()),
             )
         } else {
             RgbColor(0, 0, 0)

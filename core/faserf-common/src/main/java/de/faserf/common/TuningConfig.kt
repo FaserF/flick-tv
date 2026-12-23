@@ -92,18 +92,20 @@ object SettingParser {
  */
 data class TuningConfig(
     val ambilightEnabled: Boolean = false,
-    val ambilightSegmentEntities: String = DEFAULT_SEGMENT_ENTITIES,
+    val ambilightProfile: String = "calm",
+    val ambilightWarmthBias: Float = 0.25f,
+    val ambilightSegmentEntities: String = "",
     val ambilightParentEntity: String = "light.fernseher_leds",
     val ambilightWholeEntities: String = "light.led_stehlampe",
     val ambilightLayout: String = DEFAULT_LAYOUT,
-    val ambilightMinIntervalMs: Int = 4000,
-    val ambilightWholeMinIntervalMs: Int = 1500,
-    val ambilightDeltaE: Float = 12f,
+    val ambilightMinIntervalMs: Int = 5000,
+    val ambilightWholeMinIntervalMs: Int = 4500,
+    val ambilightDeltaE: Float = 16f,
     val ambilightMergeDeltaE: Float = 8f,
     val ambilightDailyBudget: Int = 8000,
     val ambilightCaptureFps: Int = 3,
-    val ambilightSmoothing: Float = 0.45f,
-    val ambilightSaturationBoost: Float = 1.15f,
+    val ambilightSmoothing: Float = 0.72f,
+    val ambilightSaturationBoost: Float = 1.05f,
     val smartFeedRotateSeconds: Int = 30,
     val smartFeedInlineQr: Boolean = true,
     val uiTextScale: Float = 1.2f,
@@ -125,6 +127,8 @@ data class TuningConfig(
 
     fun getValue(key: String): Any? = when (key) {
         "ambilight_enabled" -> ambilightEnabled
+        "ambilight_profile" -> ambilightProfile
+        "ambilight_warmth_bias" -> ambilightWarmthBias
         "ambilight_segment_entities" -> ambilightSegmentEntities
         "ambilight_parent_entity" -> ambilightParentEntity
         "ambilight_whole_entities" -> ambilightWholeEntities
@@ -150,6 +154,8 @@ data class TuningConfig(
 
     fun withParsed(key: String, value: ParsedSettingValue): TuningConfig = when (key) {
         "ambilight_enabled" -> copy(ambilightEnabled = (value as ParsedSettingValue.BoolVal).value)
+        "ambilight_profile" -> copy(ambilightProfile = (value as ParsedSettingValue.StringVal).value)
+        "ambilight_warmth_bias" -> copy(ambilightWarmthBias = (value as ParsedSettingValue.FloatVal).value)
         "ambilight_segment_entities" -> copy(ambilightSegmentEntities = (value as ParsedSettingValue.StringVal).value)
         "ambilight_parent_entity" -> copy(ambilightParentEntity = (value as ParsedSettingValue.StringVal).value)
         "ambilight_whole_entities" -> copy(ambilightWholeEntities = (value as ParsedSettingValue.StringVal).value)
@@ -179,18 +185,20 @@ data class TuningConfig(
 
         val SPECS: List<SettingSpec> = listOf(
             SettingSpec("ambilight_enabled", SettingType.Bool, "false", description = "Enable screen-to-HA ambilight sync"),
-            SettingSpec("ambilight_segment_entities", SettingType.String, DEFAULT_SEGMENT_ENTITIES, description = "Comma-separated HA segment light entities"),
+            SettingSpec("ambilight_profile", SettingType.Enum, "calm", enumValues = listOf("calm", "cinema", "dynamic"), description = "Ambilight pacing profile (calm|cinema|dynamic)"),
+            SettingSpec("ambilight_warmth_bias", SettingType.Float, "0.25", 0.0, 0.5, description = "Warm white-balance correction for RGB LED strips"),
+            SettingSpec("ambilight_segment_entities", SettingType.String, "", description = "Comma-separated HA segment light entities (empty = whole-strip mode)"),
             SettingSpec("ambilight_parent_entity", SettingType.String, "light.fernseher_leds", description = "Fallback whole-strip HA light entity"),
             SettingSpec("ambilight_whole_entities", SettingType.String, "light.led_stehlampe", description = "Comma-separated dominant-color HA lights"),
             SettingSpec("ambilight_layout", SettingType.String, DEFAULT_LAYOUT, description = "Segment edge layout mapping"),
-            SettingSpec("ambilight_min_interval_ms", SettingType.Int, "4000", 1000.0, 60000.0, description = "Minimum interval between segment updates"),
-            SettingSpec("ambilight_whole_min_interval_ms", SettingType.Int, "1500", 500.0, 60000.0, description = "Minimum interval between whole-light updates"),
-            SettingSpec("ambilight_delta_e", SettingType.Float, "12.0", 1.0, 60.0, description = "Delta-E threshold to trigger color update"),
+            SettingSpec("ambilight_min_interval_ms", SettingType.Int, "5000", 1000.0, 60000.0, description = "Minimum interval between segment updates"),
+            SettingSpec("ambilight_whole_min_interval_ms", SettingType.Int, "4500", 500.0, 60000.0, description = "Minimum interval between whole-light updates"),
+            SettingSpec("ambilight_delta_e", SettingType.Float, "16.0", 1.0, 60.0, description = "Delta-E threshold to trigger color update"),
             SettingSpec("ambilight_merge_delta_e", SettingType.Float, "8.0", 0.0, 40.0, description = "Merge adjacent segments closer than Delta-E"),
             SettingSpec("ambilight_daily_budget", SettingType.Int, "8000", 0.0, 100000.0, description = "Daily HA segment command budget"),
             SettingSpec("ambilight_capture_fps", SettingType.Int, "3", 1.0, 15.0, description = "Screen capture analysis rate (fps)"),
-            SettingSpec("ambilight_smoothing", SettingType.Float, "0.45", 0.0, 0.95, description = "EMA smoothing factor (0=instant, 0.95=slow)"),
-            SettingSpec("ambilight_saturation_boost", SettingType.Float, "1.15", 0.5, 2.0, description = "Color saturation multiplier"),
+            SettingSpec("ambilight_smoothing", SettingType.Float, "0.72", 0.0, 0.95, description = "EMA smoothing factor (0=instant, 0.95=slow)"),
+            SettingSpec("ambilight_saturation_boost", SettingType.Float, "1.05", 0.5, 2.0, description = "Color saturation multiplier"),
             SettingSpec("smart_feed_rotate_seconds", SettingType.Int, "30", 0.0, 120.0, description = "Smart Feed hero auto-rotate interval (0=off)"),
             SettingSpec("smart_feed_inline_qr", SettingType.Bool, "true", description = "Show inline QR code inside Smart Feed hero"),
             SettingSpec("ui_text_scale", SettingType.Float, "1.2", 0.8, 1.6, description = "Global UI font scale multiplier"),

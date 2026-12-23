@@ -71,4 +71,39 @@ class FrameAnalyzerTest {
         val analysis = FrameAnalyzer.analyze(px, w, h, spec)
         assertTrue("Expected orange dominant color, got ${analysis.dominantColor}", analysis.dominantColor.r > 220 && analysis.dominantColor.b < 40)
     }
+
+    @Test
+    fun dominantColorDownweightsSmallLauncherCyanAccent() {
+        val w = 64
+        val h = 36
+        // Warm amber scene fills most of the frame.
+        val px = solidFrame(w, h, 195, 130, 75)
+        // Small cyan (#38BDF8) Launcher UI pill/button (~12% of pixels).
+        val cyan = (0xFF shl 24) or (0x38 shl 16) or (0xBD shl 8) or 0xF8
+        for (y in 2 until 8) {
+            for (x in 2 until 28) {
+                px[y * w + x] = cyan
+            }
+        }
+        val spec = AmbilightLayoutSpec.parse("start=bottom_left,dir=cw,left=3,top=5,right=3,bottom=0")
+        val analysis = FrameAnalyzer.analyze(px, w, h, spec)
+        assertTrue(
+            "Expected warm amber to win over small cyan UI button, got ${analysis.dominantColor}",
+            analysis.dominantColor.r > analysis.dominantColor.b,
+        )
+    }
+
+    @Test
+    fun regionAverageUsesLinearRgbNotSrgb() {
+        val w = 32
+        val h = 32
+        val px = IntArray(w * h) { i ->
+            if ((i % 2) == 0) (0xFF shl 24) or (255 shl 16) else (0xFF shl 24)
+        }
+        val spec = AmbilightLayoutSpec.parse("start=bottom_left,dir=cw,left=1,top=0,right=0,bottom=0")
+        val analysis = FrameAnalyzer.analyze(px, w, h, spec)
+        val r = analysis.segmentColors[0].r
+        // Linear average of 0 and 1.0 -> 0.5 linear -> ~188 sRGB (naive sRGB gives ~127).
+        assertTrue("Expected linear RGB red average > 165, got $r", r > 165)
+    }
 }

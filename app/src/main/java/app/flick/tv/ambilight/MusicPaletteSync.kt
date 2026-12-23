@@ -27,9 +27,10 @@ internal class MusicPaletteSync(private val haClient: HaLightClient) {
         val now = SystemClock.elapsedRealtime()
         if (now - lastSentMs < MIN_INTERVAL_MS) return null
         val raw = pickColor(dominantArgb, vibrantArgb)
-        val boosted = ColorMath.boostSaturation(raw, cfg.ambilightSaturationBoost)
+        val softened = ColorMath.boostSaturation(raw, GENTLE_DESATURATION)
+        val calibrated = ColorMath.applyWarmWhiteBalance(softened, cfg.ambilightWarmthBias)
         val prev = lastColor
-        if (prev != null && ColorMath.deltaE76(prev, boosted) < cfg.ambilightDeltaE.coerceAtLeast(MIN_DELTA_E)) {
+        if (prev != null && ColorMath.deltaE76(prev, calibrated) < cfg.ambilightDeltaE.coerceAtLeast(MIN_DELTA_E)) {
             return null
         }
         val candidates = (cfg.wholeEntityList() + cfg.ambilightParentEntity)
@@ -41,12 +42,16 @@ internal class MusicPaletteSync(private val haClient: HaLightClient) {
             haClient.getState(entity, quiet404 = true)?.isOn == true
         }
         if (onTargets.isEmpty()) return null
-        val ok = haClient.setColor(onTargets, boosted, transitionSeconds = 1.4)
+        if (onTargets.contains("light.fernseher_leds")) {
+            haClient.setSwitch(DREAMVIEW_SWITCH, turnOn = false)
+        }
+        val ok = haClient.setColor(onTargets, calibrated, transitionSeconds = TRANSITION_SECONDS)
         if (!ok) {
             FaserfLogger.d("Ambilight", "Cover-Ambilight push skipped: ${haClient.lastError}")
             return null
         }
-        lastColor = boosted
+        haClient.setAdaptiveLightingManualControl(AL_SWITCH_WOHNZIMMER, onTargets, manualControl = true)
+        lastColor = calibrated
         lastSentMs = now
         return System.currentTimeMillis()
     }
@@ -66,7 +71,11 @@ internal class MusicPaletteSync(private val haClient: HaLightClient) {
     )
 
     companion object {
-        private const val MIN_INTERVAL_MS = 1_500L
-        private const val MIN_DELTA_E = 6.0f
+        private const val MIN_INTERVAL_MS = 15_000L
+        private const val MIN_DELTA_E = 14.0f
+        private const val GENTLE_DESATURATION = 0.85f
+        private const val TRANSITION_SECONDS = 4.0
+        private const val AL_SWITCH_WOHNZIMMER = "switch.adaptive_lighting_wohnzimmer"
+        private const val DREAMVIEW_SWITCH = "switch.fernseher_leds_dreamview"
     }
 }

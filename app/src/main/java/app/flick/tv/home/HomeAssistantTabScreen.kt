@@ -59,6 +59,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import app.flick.tv.ambilight.HaLightClient
 import app.flick.tv.homeassistant.HaControl
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.TuningConfig
@@ -116,6 +117,12 @@ fun HomeAssistantTabScreen(
     val snap by repo.state.collectAsStateWithLifecycle()
     val liveEntities = snap.entities
     val loading = snap.isSyncing
+    val lightClient = remember(configStore) { HaLightClient(configStore) }
+    val lightVisualCache = remember(lightClient) { HaLightVisualCache(lightClient) }
+    val lightVisuals by lightVisualCache.visuals.collectAsStateWithLifecycle()
+    androidx.compose.runtime.DisposableEffect(lightClient) {
+        onDispose { lightClient.close() }
+    }
     var filter by remember { mutableStateOf(HaFilter.Pinned) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var optionsTarget by remember { mutableStateOf<HaLiveEntity?>(null) }
@@ -163,6 +170,17 @@ fun HomeAssistantTabScreen(
             ignoreSyncedAllowlist = filter == HaFilter.All || filter == HaFilter.Hidden,
             onlyHidden = filter == HaFilter.Hidden,
         ).take(60)
+    }
+    val visibleLightIds = remember(filtered) {
+        filtered.filter { it.domain == "light" }.map { it.entityId }
+    }
+    val lightStateFingerprint = remember(filtered) {
+        filtered.filter { it.domain == "light" }.joinToString("|") { "${it.entityId}:${it.state}:${it.detail}" }
+    }
+    LaunchedEffect(visibleLightIds, lightStateFingerprint, refreshKey, cfg.haUrl) {
+        if (cfg.haConfigured && visibleLightIds.isNotEmpty()) {
+            lightVisualCache.refreshLights(visibleLightIds)
+        }
     }
 
     Column(
@@ -245,6 +263,12 @@ fun HomeAssistantTabScreen(
             ) {
                 items(filtered, key = { it.entityId }) { entity ->
                     val isOn = entity.state == "on" || entity.state == "playing" || entity.state == "open"
+                    val lightVisual = if (entity.domain == "light") lightVisuals[entity.entityId] else null
+                    val lampColor = if (entity.domain == "light" && isOn) {
+                        lightVisual?.composeColor ?: Color(0xFFFFCE96)
+                    } else {
+                        Color(0xFF38BDF8)
+                    }
                     val icon = when (entity.domain) {
                         "light" -> Icons.Default.Lightbulb
                         "cover" -> Icons.Default.Blinds
@@ -256,31 +280,50 @@ fun HomeAssistantTabScreen(
                         onClick = {
                             scope.launch {
                                 val ok = repo.toggle(entity.entityId)
-                                if (ok && (entity.domain == "scene" || entity.domain == "script")) refreshKey++
+                                if (ok && entity.domain == "light") {
+                                    lightVisualCache.applyOptimistic(entity.entityId, isOn = !isOn)
+                                    lightVisualCache.refreshLights(listOf(entity.entityId))
+                                } else if (ok && (entity.domain == "scene" || entity.domain == "script")) {
+                                    refreshKey++
+                                }
                             }
                         },
                         onLongClick = { optionsTarget = entity },
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(18.dp)),
                         colors = ClickableSurfaceDefaults.colors(
-                            containerColor = if (isOn) Color(0x5238BDF8) else Color(0x5C0F172A),
-                            focusedContainerColor = if (isOn) Color(0x7738BDF8) else Color(0x991E293B),
+                            containerColor = if (isOn) lampColor.copy(alpha = 0.28f) else Color(0x5C0F172A),
+                            focusedContainerColor = if (isOn) lampColor.copy(alpha = 0.42f) else Color(0x991E293B),
                         ),
                         border = ClickableSurfaceDefaults.border(
-                            border = Border(BorderStroke(1.dp, if (isOn) Color(0x9938BDF8) else Color(0x28FFFFFF)), shape = RoundedCornerShape(18.dp)),
+                            border = Border(BorderStroke(1.dp, if (isOn) lampColor.copy(alpha = 0.72f) else Color(0x28FFFFFF)), shape = RoundedCornerShape(18.dp)),
                             focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(18.dp)),
                         ),
                         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
                         modifier = Modifier.height(114.dp),
                     ) {
                         val isPinned = entity.entityId.lowercase() in pinnedSet
+                        val tileDetail = if (entity.domain == "light" && lightVisual != null && isOn) {
+                            lightVisual.detailLabel
+                        } else {
+                            entity.detail
+                        }
                         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Icon(icon, null, tint = if (isOn) Color(0xFF7DD3FC) else Color(0xFF94A3B8), modifier = Modifier.size(22.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Icon(icon, null, tint = if (isOn) lampColor else Color(0xFF94A3B8), modifier = Modifier.size(22.dp))
+                                    if (entity.domain == "light" && isOn) {
+                                        Box(
+                                            Modifier.size(9.dp).clip(CircleShape)
+                                                .background(lampColor)
+                                                .border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape),
+                                        )
+                                    }
+                                }
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                     if (isPinned) {
                                         Icon(Icons.Default.PushPin, "Pinned", tint = Color(0xFF38BDF8), modifier = Modifier.size(13.dp))
                                     }
-                                    Text(entity.detail, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (isOn) Color.White else Color(0xFF94A3B8))
+                                    Text(tileDetail, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (isOn) Color.White else Color(0xFF94A3B8))
                                 }
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -331,40 +374,95 @@ fun HomeAssistantTabScreen(
         }
     }
 
-    // Long-press options modal: Pin to top / Hide from TV / Toggle / Show entity details
+    // Long-press options modal: full Light Control Dialog for light.*, compact modal otherwise.
     optionsTarget?.let { target ->
         val isPinned = target.entityId.lowercase() in pinnedSet
         val isHidden = target.entityId.lowercase() in hiddenSet
-        Box(
-            modifier = Modifier.fillMaxSize().background(Color(0xB8020617)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth(0.46f)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Color(0xEE0F172A))
-                    .border(1.dp, Color(0x4438BDF8), RoundedCornerShape(22.dp))
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(target.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${target.entityId} · ${target.state.uppercase()}", color = Color(0xFF94A3B8), fontSize = 11.sp)
-                HaActionPill(Icons.Default.PowerSettingsNew, if (target.domain == "scene" || target.domain == "script") "Activate" else "Toggle") {
-                    scope.launch { repo.toggle(target.entityId); if (target.domain == "scene" || target.domain == "script") refreshKey++ }
+        if (target.domain == "light") {
+            HaLightControlDialog(
+                target = target,
+                visual = lightVisuals[target.entityId],
+                isPinned = isPinned,
+                isHidden = isHidden,
+                canPinOrHide = tuningStore != null,
+                onToggle = {
+                    scope.launch {
+                        val currentlyOn = lightVisuals[target.entityId]?.isOn ?: (target.state == "on")
+                        if (repo.toggle(target.entityId)) {
+                            lightVisualCache.applyOptimistic(target.entityId, isOn = !currentlyOn)
+                            lightVisualCache.refreshLights(listOf(target.entityId))
+                        }
+                    }
+                },
+                onSetBrightness = { pct ->
+                    scope.launch {
+                        if (lightClient.setLightState(target.entityId, brightnessPct = pct, transitionSeconds = 1.5)) {
+                            lightVisualCache.applyOptimistic(target.entityId, isOn = true, brightnessPct = pct)
+                            val alSwitch = HaLightVisual.adaptiveLightingSwitchFor(target.entityId)
+                            lightClient.setAdaptiveLightingManualControl(alSwitch, listOf(target.entityId), true)
+                        }
+                    }
+                },
+                onSetPreset = { rgb, kelvin ->
+                    scope.launch {
+                        if (target.entityId == "light.fernseher_leds") lightClient.setSwitch("switch.fernseher_leds_dreamview", false)
+                        if (lightClient.setLightState(target.entityId, rgb = rgb, colorTempKelvin = kelvin, transitionSeconds = 2.0)) {
+                            lightVisualCache.applyOptimistic(target.entityId, isOn = true, rgb = rgb, colorTempKelvin = kelvin)
+                            val alSwitch = HaLightVisual.adaptiveLightingSwitchFor(target.entityId)
+                            lightClient.setAdaptiveLightingManualControl(alSwitch, listOf(target.entityId), true)
+                        }
+                    }
+                },
+                onApplyScene = { mode ->
+                    scope.launch {
+                        if (mode == "off") {
+                            listOf("light.stehlampe", "light.led_stehlampe", "light.fernseher_leds").forEach { id ->
+                                lightClient.turnOffLight(id, transitionSeconds = 2.0)
+                                lightVisualCache.applyOptimistic(id, isOn = false)
+                            }
+                        } else {
+                            lightClient.callLightingContext(room = "wohnzimmer", mode = mode, transitionSeconds = 3, forceOverride = true)
+                            lightVisualCache.refreshLights(listOf("light.stehlampe", "light.led_stehlampe", "light.fernseher_leds"))
+                        }
+                        refreshKey++
+                    }
                     optionsTarget = null
-                }
-                if (tuningStore != null) {
-                    HaActionPill(Icons.Default.PushPin, if (isPinned) "Unpin from top" else "Pin to top") {
-                        tuningStore.update { cur -> cur.copy(haPinnedEntities = HaEntityFilter.toggleCsvEntry(cur.haPinnedEntities, target.entityId)) }
+                },
+                onTogglePin = {
+                    tuningStore?.update { cur -> cur.copy(haPinnedEntities = HaEntityFilter.toggleCsvEntry(cur.haPinnedEntities, target.entityId)) }
+                    optionsTarget = null
+                },
+                onToggleHide = {
+                    tuningStore?.update { cur -> cur.copy(haHiddenEntities = HaEntityFilter.toggleCsvEntry(cur.haHiddenEntities, target.entityId)) }
+                    optionsTarget = null
+                },
+                onClose = { optionsTarget = null },
+            )
+        } else {
+            Box(Modifier.fillMaxSize().background(Color(0xB8020617)), contentAlignment = Alignment.Center) {
+                Column(
+                    Modifier.fillMaxWidth(0.46f).clip(RoundedCornerShape(22.dp)).background(Color(0xEE0F172A))
+                        .border(1.dp, Color(0x4438BDF8), RoundedCornerShape(22.dp)).padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(target.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${target.entityId} · ${target.state.uppercase()}", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                    HaActionPill(Icons.Default.PowerSettingsNew, if (target.domain == "scene" || target.domain == "script") "Activate" else "Toggle") {
+                        scope.launch { repo.toggle(target.entityId); if (target.domain == "scene" || target.domain == "script") refreshKey++ }
                         optionsTarget = null
                     }
-                    HaActionPill(Icons.Default.VisibilityOff, if (isHidden) "Show on TV" else "Hide from TV") {
-                        tuningStore.update { cur -> cur.copy(haHiddenEntities = HaEntityFilter.toggleCsvEntry(cur.haHiddenEntities, target.entityId)) }
-                        optionsTarget = null
+                    if (tuningStore != null) {
+                        HaActionPill(Icons.Default.PushPin, if (isPinned) "Unpin from top" else "Pin to top") {
+                            tuningStore.update { cur -> cur.copy(haPinnedEntities = HaEntityFilter.toggleCsvEntry(cur.haPinnedEntities, target.entityId)) }
+                            optionsTarget = null
+                        }
+                        HaActionPill(Icons.Default.VisibilityOff, if (isHidden) "Show on TV" else "Hide from TV") {
+                            tuningStore.update { cur -> cur.copy(haHiddenEntities = HaEntityFilter.toggleCsvEntry(cur.haHiddenEntities, target.entityId)) }
+                            optionsTarget = null
+                        }
                     }
+                    HaActionPill(Icons.Default.Refresh, "Close") { optionsTarget = null }
                 }
-                HaActionPill(Icons.Default.Refresh, "Close") { optionsTarget = null }
             }
         }
     }
