@@ -9,12 +9,9 @@ import app.flick.tv.apps.AppEntry
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
 import de.faserf.common.TuningConfigStore
-import de.faserf.ecosystem.auth.DeepLinkTarget
-import de.faserf.ecosystem.auth.HaAuthPkceAndDeepLinks
 import de.faserf.hamqtt.HaMqttBridgeService
 import de.faserf.launcherux.RemoteBackupSyncClient
 import de.faserf.launcherux.VirtualApps
-import de.faserf.mediahub.controller.FaserfPlaybackController
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,7 +35,6 @@ class FaserfEcosystemHost(private val context: Context) {
     val configStore = EcosystemConfigStore(context)
     val tuning = TuningConfigStore(context)
     val backupSync = RemoteBackupSyncClient(configStore)
-    val playback: FaserfPlaybackController by lazy { FaserfPlaybackController.getOrCreate(context, configStore) }
 
     @Volatile
     var ambilight: app.flick.tv.ambilight.AmbilightController? = null
@@ -120,31 +116,6 @@ class FaserfEcosystemHost(private val context: Context) {
             true
         }
         else -> false
-    }
-
-    fun handleIncomingIntent(intent: Intent?) {
-        if (intent == null) return
-        val data = intent.data
-        if (data != null) {
-            handleAuthCallback(data)
-            when (val target = HaAuthPkceAndDeepLinks.classifyDeepLink(data.toString())) {
-                is DeepLinkTarget.MediaHub, is DeepLinkTarget.OrpheonPass,
-                is DeepLinkTarget.ExtensionBundle, is DeepLinkTarget.ExternalMusicShare -> {
-                    _overlay.value = EcosystemOverlay.MediaHub
-                }
-                is DeepLinkTarget.Hermes -> _overlay.value = EcosystemOverlay.HermesAgent
-                else -> Unit
-            }
-        }
-        val extraText = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
-        if (intent.action == Intent.ACTION_SEND && extraText.isNotBlank()) {
-            when (HaAuthPkceAndDeepLinks.classifyDeepLink(extraText)) {
-                is DeepLinkTarget.ExternalMusicShare, is DeepLinkTarget.MediaHub ->
-                    _overlay.value = EcosystemOverlay.MediaHub
-                is DeepLinkTarget.Hermes -> _overlay.value = EcosystemOverlay.HermesAgent
-                else -> _overlay.value = EcosystemOverlay.MediaHub
-            }
-        }
     }
 
     fun handleAuthCallback(uri: Uri?) {
