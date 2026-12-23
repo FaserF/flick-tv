@@ -37,9 +37,9 @@ internal fun rankSmartWidgets(
 
     val manualIndex = prefs.manualOrder.withIndex().associate { (i, id) -> id to i }
     return visible.sortedWith(
-        compareByDescending<SmartWidgetId> { it == SmartWidgetId.AT_A_GLANCE && it !in prefs.hiddenIds && it !in prefs.pinnedIds }
-            .thenByDescending { it in prefs.pinnedIds }
+        compareByDescending<SmartWidgetId> { it in prefs.pinnedIds }
             .thenBy { manualIndex[it] ?: Int.MAX_VALUE }
+            .thenByDescending { it == SmartWidgetId.AT_A_GLANCE }
             .thenByDescending { contextualPriorityScore(it, ctx) }
             .thenBy { it.ordinal },
     )
