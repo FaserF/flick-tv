@@ -6,6 +6,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.URLEncoder
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 data class SeerrWallpaperItem(
@@ -45,6 +48,94 @@ object SeerrWallpaperEngine {
     private var lastFetchMs: Long = 0L
 
     private const val CACHE_TTL_MS = 10 * 60 * 1000L
+    private const val MAX_TITLE_ARTWORK_CACHE = 200
+    private val titleArtworkCache = ConcurrentHashMap<String, String>()
+    private val episodeSuffixRegex = Regex("""(?i)\s*(?:[-–—:]\s*)?\bS\d{1,2}\s*E\d{1,3}\b.*$""")
+    private val yearSuffixRegex = Regex("""\s*\(\d{4}\)\s*$""")
+
+    fun cleanMediaTitle(raw: String): String = raw
+        .trim()
+        .replace(episodeSuffixRegex, "")
+        .replace(yearSuffixRegex, "")
+        .trim()
+
+    suspend fun resolveArtworkUrl(cfg: FaserfRuntimeConfig, title: String): String? = withContext(Dispatchers.IO) {
+        val clean = cleanMediaTitle(title)
+        if (clean.isBlank()) return@withContext null
+        val key = clean.lowercase(Locale.ROOT)
+        titleArtworkCache[key]?.let { return@withContext it.ifBlank { null } }
+
+        cachedItems.firstOrNull { it.title.equals(clean, ignoreCase = true) && it.backdropUrl.isNotBlank() }?.let { hit ->
+            cacheTitleArtwork(key, hit.backdropUrl)
+            return@withContext hit.backdropUrl
+        }
+
+        val base = cfg.seerrUrl.trimEnd('/')
+        val apiKey = cfg.seerrApiKey.trim()
+        if (base.isBlank() || apiKey.isBlank()) return@withContext null
+
+        val resolved = runCatching {
+            val encoded = URLEncoder.encode(clean, "UTF-8")
+            val req = Request.Builder()
+                .url("$base/api/v1/search?query=$encoded&page=1")
+                .header("X-Api-Key", apiKey)
+                .build()
+            http.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    FaserfLogger.d("SeerrArtwork", "Search HTTP ${resp.code} for '$clean'")
+                    return@use ""
+                }
+                val results = JSONObject(resp.body?.string().orEmpty()).optJSONArray("results") ?: return@use ""
+                pickBestArtworkUrl(results, clean)
+            }
+        }.onFailure {
+            FaserfLogger.d("SeerrArtwork", "Search failed for '$clean': ${it.message}")
+        }.getOrDefault("")
+
+        cacheTitleArtwork(key, resolved)
+        if (resolved.isNotBlank()) {
+            FaserfLogger.i("SeerrArtwork", "Resolved banner for '$clean'")
+        }
+        resolved.ifBlank { null }
+    }
+
+    private fun pickBestArtworkUrl(results: JSONArray, cleanTitle: String): String {
+        var exactBackdrop = ""
+        var firstBackdrop = ""
+        var firstPoster = ""
+        for (i in 0 until results.length()) {
+            val o = results.optJSONObject(i) ?: continue
+            val mediaType = o.optString("mediaType", o.optString("media_type"))
+            if (mediaType == "person") continue
+            val itemTitle = o.optString("title").ifBlank { o.optString("name") }.trim()
+            val backdrop = o.optString("backdropPath").trim()
+            val poster = o.optString("posterPath").trim()
+            if (backdrop.isNotBlank()) {
+                val url = "https://image.tmdb.org/t/p/w780${if (backdrop.startsWith("/")) backdrop else "/$backdrop"}"
+                if (itemTitle.equals(cleanTitle, ignoreCase = true) && exactBackdrop.isBlank()) {
+                    exactBackdrop = url
+                }
+                if (firstBackdrop.isBlank()) firstBackdrop = url
+            }
+            if (poster.isNotBlank() && firstPoster.isBlank()) {
+                firstPoster = "https://image.tmdb.org/t/p/w500${if (poster.startsWith("/")) poster else "/$poster"}"
+            }
+        }
+        return exactBackdrop.ifBlank { firstBackdrop }.ifBlank { firstPoster }
+    }
+
+    private fun cacheTitleArtwork(key: String, url: String) {
+        if (titleArtworkCache.size >= MAX_TITLE_ARTWORK_CACHE) {
+            val iterator = titleArtworkCache.keys.iterator()
+            var removed = 0
+            while (iterator.hasNext() && removed < 40) {
+                iterator.next()
+                iterator.remove()
+                removed++
+            }
+        }
+        titleArtworkCache[key] = url
+    }
 
     private val genreLabels = mapOf(
         28 to "Action", 12 to "Adventure", 16 to "Animation", 35 to "Comedy",

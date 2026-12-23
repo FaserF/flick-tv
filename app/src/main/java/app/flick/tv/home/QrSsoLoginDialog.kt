@@ -269,7 +269,7 @@ fun QrSsoLoginDialog(
                     Surface(
                         onClick = { retryKey++ },
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF38BDF8), contentColor = Color(0xFF020617), focusedContainerColor = Color.White),
+                        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF38BDF8), contentColor = Color(0xFF020617), focusedContainerColor = Color.White, focusedContentColor = Color(0xFF020617)),
                     ) {
                         Row(Modifier.padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Default.Refresh, null, modifier = Modifier.size(16.dp))

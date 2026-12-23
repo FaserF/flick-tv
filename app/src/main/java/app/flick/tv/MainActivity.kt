@@ -439,11 +439,7 @@ class MainActivity : ComponentActivity() {
                                                 configStore = ecosystem.configStore,
                                                 controls = state.homeControls,
                                                 onToggleControl = { ctrl -> model.setHomePower(ctrl, ctrl.state != "on") },
-                                                onOpenDashboard = {
-                                                    val haUrl = ecosystem.configStore.current.haPublicUrl.ifBlank { ecosystem.configStore.current.haUrl }.trimEnd('/')
-                                                    if (haUrl.isNotBlank()) openAndroid(Intent(Intent.ACTION_VIEW, Uri.parse("$haUrl${ecosystem.configStore.current.haDashboardPath}")))
-                                                    else model.message("Configure Home Assistant URL in Settings first")
-                                                },
+                                                onOpenDashboard = startScreensaver,
                                                 onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
                                                 onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
                                                 ambilightEnabled = tuning.ambilightEnabled,

@@ -21,9 +21,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import java.util.concurrent.Executors
 
 /**
@@ -36,9 +34,6 @@ class HermesTvDreamService : DreamService() {
     private val handler = Handler(Looper.getMainLooper())
     private val refreshPool = Executors.newSingleThreadExecutor()
     private val wallpaperPool = Executors.newSingleThreadExecutor()
-    private val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
-    private val secFmt = SimpleDateFormat(":ss", Locale.getDefault())
-    private val dateFmt = SimpleDateFormat("EEEE, d. MMMM yyyy", Locale.getDefault())
 
     private var settings = TvDreamSettings()
     private var intelligence = TvDreamIntelligence(wallpapers = HermesTvDreamConfig.FALLBACK_WALLPAPERS)
@@ -95,10 +90,10 @@ class HermesTvDreamService : DreamService() {
     private val clockTick = object : Runnable {
         override fun run() {
             val now = Date()
-            clockTv.text = timeFmt.format(now)
+            clockTv.text = de.faserf.common.OsDateTimeFormat.formatTime(this@HermesTvDreamService, now)
             secTv.visibility = if (settings.showSeconds) View.VISIBLE else View.GONE
-            if (settings.showSeconds) secTv.text = secFmt.format(now)
-            dateTv.text = dateFmt.format(now)
+            if (settings.showSeconds) secTv.text = de.faserf.common.OsDateTimeFormat.formatSecondsSuffix(now)
+            dateTv.text = de.faserf.common.OsDateTimeFormat.formatFullDate(this@HermesTvDreamService, now)
             if (clockTickCount % 10 == 0) {
                 settings = HermesTvDreamConfig.getSettings(this@HermesTvDreamService)
                 if (settings.oledShiftEnabled) {

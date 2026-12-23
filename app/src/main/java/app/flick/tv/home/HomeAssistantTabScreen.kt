@@ -259,7 +259,7 @@ fun HomeAssistantTabScreen(
                 Surface(
                     onClick = onOpenDashboard,
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                    colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xDD38BDF8), contentColor = Color(0xFF020617), focusedContainerColor = Color.White),
+                    colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xDD38BDF8), contentColor = Color(0xFF020617), focusedContainerColor = Color.White, focusedContentColor = Color(0xFF020617)),
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
                 ) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

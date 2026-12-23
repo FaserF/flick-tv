@@ -81,9 +81,6 @@ import app.flick.tv.homeassistant.HaControl
 import app.flick.tv.profiles.Profile
 import app.flick.tv.profiles.ProfileAvatar
 import de.faserf.common.EcosystemConfigStore
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 enum class LauncherTab(val label: String, val icon: ImageVector) {
     ForYou("For you", Icons.Default.Home),

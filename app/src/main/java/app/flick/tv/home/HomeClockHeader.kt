@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -24,13 +25,13 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import app.flick.tv.weather.WeatherReading
 import app.flick.tv.weather.icon
+import de.faserf.common.OsDateTimeFormat
 import kotlinx.coroutines.delay
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
+import java.util.Date
 
 /**
  * Prominent top-left clock header with subtle drop shadow, minute-aligned ticking,
- * and compact date + optional weather line directly underneath.
+ * and OS-formatted date + optional weather line directly underneath.
  */
 @Composable
 fun HomeClockHeader(
@@ -39,18 +40,19 @@ fun HomeClockHeader(
     weather: WeatherReading? = null,
     modifier: Modifier = Modifier,
 ) {
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
-    val locale = LocalConfiguration.current.locales[0]
-    val timeFormatter = remember(clock24, locale) {
-        DateTimeFormatter.ofPattern(if (clock24) "HH:mm" else "h:mm a", locale)
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    var now by remember { mutableStateOf(Date()) }
+    val timeText = remember(now, configuration, clock24) {
+        OsDateTimeFormat.formatTime(context, now)
     }
-    val dateFormatter = remember(locale) {
-        DateTimeFormatter.ofPattern("EEE, d. MMM", locale)
+    val dateText = remember(now, configuration) {
+        OsDateTimeFormat.formatShortDate(context, now)
     }
 
     LaunchedEffect(Unit) {
         while (true) {
-            now = LocalDateTime.now()
+            now = Date()
             val delayMs = (60_000L - (System.currentTimeMillis() % 60_000L)).coerceAtLeast(1_000L)
             delay(delayMs)
         }
@@ -65,7 +67,7 @@ fun HomeClockHeader(
         verticalArrangement = Arrangement.spacedBy((-2).dp),
     ) {
         Text(
-            text = now.format(timeFormatter),
+            text = timeText,
             style = TextStyle(
                 color = Color.White,
                 fontSize = 34.sp,
@@ -81,7 +83,7 @@ fun HomeClockHeader(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
-                text = now.format(dateFormatter),
+                text = dateText,
                 style = TextStyle(
                     color = Color(0xE0E2E8F0),
                     fontSize = 11.sp,

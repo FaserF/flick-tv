@@ -93,16 +93,28 @@ internal fun ContinueCard(
         )
         var attempt by remember(item.id, candidates) { mutableIntStateOf(0) }
         val activeUrl = candidates.getOrNull(attempt)
-        val appFallbackDrawable = remember(item.packageName, context) {
-            runCatching {
-                val pm = context.packageManager
-                pm.getApplicationBanner(item.packageName) ?: pm.getApplicationIcon(item.packageName)
-            }.getOrNull()
+        val ecoCfg = remember(context) {
+            (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.configStore?.current
         }
-        if (activeUrl != null) {
-            val cardReq = remember(activeUrl, context) {
+        var seerrArtUrl by remember(item.id, item.title) { mutableStateOf<String?>(null) }
+        var seerrArtFailed by remember(item.id, item.title) { mutableStateOf(false) }
+        LaunchedEffect(item.id, item.title, activeUrl == null, ecoCfg) {
+            if (activeUrl == null && ecoCfg != null && seerrArtUrl == null && !seerrArtFailed) {
+                val found = de.faserf.common.SeerrWallpaperEngine.resolveArtworkUrl(ecoCfg, item.title)
+                if (found != null) seerrArtUrl = found else seerrArtFailed = true
+            }
+        }
+        val displayUrl = activeUrl ?: seerrArtUrl?.takeIf { !seerrArtFailed }
+        val appBanner = remember(item.packageName, context) {
+            runCatching { context.packageManager.getApplicationBanner(item.packageName) }.getOrNull()
+        }
+        val appIcon = remember(item.packageName, context) {
+            runCatching { context.packageManager.getApplicationIcon(item.packageName) }.getOrNull()
+        }
+        if (displayUrl != null) {
+            val cardReq = remember(displayUrl, context) {
                 coil.request.ImageRequest.Builder(context)
-                    .data(activeUrl)
+                    .data(displayUrl)
                     .size(392, 220)
                     .allowHardware(false)
                     .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
@@ -113,33 +125,66 @@ internal fun ContinueCard(
                 model = cardReq,
                 contentDescription = item.title,
                 onError = { err ->
-                    FaserfLogger.w("ContinueCard", "Artwork failed title='${item.title}' uri='$activeUrl': ${err.result.throwable.message}")
-                    attempt++
+                    if (activeUrl != null) {
+                        FaserfLogger.w("ContinueCard", "Artwork failed title='${item.title}' uri='$activeUrl': ${err.result.throwable.message}")
+                        attempt++
+                    } else {
+                        seerrArtFailed = true
+                    }
                 },
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
-            val hashColor = remember(item.packageName, item.title) {
-                val h = (item.packageName.hashCode() and 0x7FFFFFFF) % 4
-                when (h) {
-                    0 -> listOf(Color(0xFF0F2942), Color(0xFF1E3A5F))
-                    1 -> listOf(Color(0xFF1F1D3A), Color(0xFF312E81))
-                    2 -> listOf(Color(0xFF0F2F2F), Color(0xFF134E4A))
-                    else -> listOf(Color(0xFF2B1B2E), Color(0xFF4C1D4B))
-                }
+            val style = remember(item.packageName, item.title) {
+                ContinueFallbackStyles.forItem(item.packageName, item.title)
             }
             Box(
-                Modifier.fillMaxSize().background(Brush.linearGradient(hashColor)),
-                contentAlignment = Alignment.Center,
+                Modifier.fillMaxSize().background(Brush.linearGradient(listOf(style.baseStart, style.baseEnd))),
             ) {
-                if (appFallbackDrawable != null) {
-                    AsyncImage(
-                        model = appFallbackDrawable,
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.radialGradient(
+                            colors = listOf(style.glowColor.copy(alpha = 0.48f), Color.Transparent),
+                            center = androidx.compose.ui.geometry.Offset(392f * style.glowCenterX, 220f * style.glowCenterY),
+                            radius = 280f,
+                        ),
+                    ),
+                )
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(if (style.variant % 3 == 0) 2.dp else 1.5.dp)
+                        .align(Alignment.TopStart)
+                        .background(
+                            Brush.horizontalGradient(
+                                if (style.variant % 2 == 0) listOf(style.accentColor.copy(alpha = 0.45f), Color.Transparent)
+                                else listOf(Color.Transparent, style.accentColor.copy(alpha = 0.45f)),
+                            ),
+                        ),
+                )
+                when {
+                    appBanner != null -> AsyncImage(
+                        model = appBanner,
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        alpha = 0.28f,
-                        modifier = Modifier.size(56.dp).align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp),
+                        alpha = 0.82f,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 8.dp, end = 10.dp)
+                            .size(96.dp, 54.dp)
+                            .clip(RoundedCornerShape(8.dp)),
+                    )
+                    appIcon != null -> AsyncImage(
+                        model = appIcon,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        alpha = 0.82f,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 8.dp, end = 12.dp)
+                            .size(62.dp)
+                            .clip(RoundedCornerShape(12.dp)),
                     )
                 }
             }

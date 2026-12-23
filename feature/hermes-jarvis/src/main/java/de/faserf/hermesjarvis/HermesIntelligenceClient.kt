@@ -4,9 +4,7 @@ import de.faserf.common.FaserfRuntimeConfig
 import de.faserf.common.SeerrWallpaperEngine
 import de.faserf.common.SmartFeedEngine
 import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import de.faserf.common.OsDateTimeFormat
 
 data class HermesInsight(
     val id: String,
@@ -23,7 +21,7 @@ data class EcosystemServiceHealth(
     val ok: Boolean,
 )
 
-private fun nowLabel(): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+private fun nowLabel(): String = OsDateTimeFormat.localeShortTime()
 
 /**
  * Aggregates live Home Assistant context, Seerr recommendations, Hermes Hub tips,
