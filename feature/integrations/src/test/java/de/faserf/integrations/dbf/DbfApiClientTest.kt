@@ -43,7 +43,7 @@ class DbfApiClientTest {
         )
         server.start()
         try {
-            val client = DbfApiClient { server.url("/").toString() }
+            val client = DbfApiClient(baseUrlProvider = { server.url("/").toString() })
             val res = client.fetchDepartures("Munich Hbf", limit = 5)
             assertTrue(res.isSuccess)
             val board = res.getOrThrow()
