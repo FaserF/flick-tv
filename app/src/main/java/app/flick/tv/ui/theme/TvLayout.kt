@@ -5,11 +5,11 @@ import androidx.compose.ui.unit.sp
 
 /** TV layout uses the device's real dp viewport, independently of HDMI output resolution. */
 object TvLayout {
-    val SafeHorizontal = 48.dp
-    val SafeVertical = 28.dp
-    val AppDockBottom = 54.dp
-    val HomeRowPadding = 8.dp
-    val TopActionSize = 36.dp
+    val SafeHorizontal = 40.dp
+    val SafeVertical = 22.dp
+    val AppDockBottom = 44.dp
+    val HomeRowPadding = 6.dp
+    val TopActionSize = 34.dp
     val PanelWidth = 320.dp
     val PanelPadding = 24.dp
     val PanelContentPadding = 4.dp
@@ -27,5 +27,5 @@ object TvLayout {
     val RowRadius = 12.dp
     val DialogRadius = 24.dp
 
-    fun appTileWidth(compact: Boolean) = if (compact) 120.dp else 144.dp
+    fun appTileWidth(compact: Boolean) = if (compact) 112.dp else 132.dp
 }

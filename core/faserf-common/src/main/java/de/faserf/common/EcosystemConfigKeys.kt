@@ -1,0 +1,145 @@
+package de.faserf.common
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Typed key registry for [FaserfRuntimeConfig] so ADB commands can validate, inspect,
+ * reset, and redact every ecosystem setting consistently.
+ */
+object EcosystemConfigKeys {
+    val SPECS: List<SettingSpec> = listOf(
+        SettingSpec("device_id", SettingType.String, "", store = "ecosystem"),
+        SettingSpec("device_name", SettingType.String, "Android TV", store = "ecosystem"),
+        SettingSpec("topic_prefix", SettingType.String, "faserf", store = "ecosystem"),
+        SettingSpec("discovery_prefix", SettingType.String, "homeassistant", store = "ecosystem"),
+        SettingSpec("mqtt_host", SettingType.String, "", store = "ecosystem"),
+        SettingSpec("mqtt_port", SettingType.Int, "1883", 1.0, 65535.0, store = "ecosystem"),
+        SettingSpec("mqtt_username", SettingType.String, "", store = "ecosystem"),
+        SettingSpec("mqtt_password", SettingType.String, "", secret = true, store = "ecosystem"),
+        SettingSpec("mqtt_tls", SettingType.Bool, "false", store = "ecosystem"),
+        SettingSpec("ha_url", SettingType.String, "", store = "ecosystem"),
+        SettingSpec("ha_token", SettingType.String, "", secret = true, store = "ecosystem"),
+        SettingSpec("ha_dashboard_path", SettingType.String, "", store = "ecosystem"),
+        SettingSpec("ha_screensaver_path", SettingType.String, "", store = "ecosystem"),
+        SettingSpec("use_ha_webview_dream", SettingType.Bool, "true", store = "ecosystem"),
+        SettingSpec("media_hub_url", SettingType.String, "", store = "ecosystem"),
+        SettingSpec("media_hub_token", SettingType.String, "", secret = true, store = "ecosystem"),
+        SettingSpec("hermes_url", SettingType.String, "", store = "ecosystem"),
+        SettingSpec("hermes_token", SettingType.String, "", secret = true, store = "ecosystem"),
+        SettingSpec("hermes_hub_url", SettingType.String, "", store = "ecosystem"),
+        SettingSpec("hermes_hub_enabled", SettingType.Bool, "false", store = "ecosystem"),
+        SettingSpec("idle_fade_seconds", SettingType.Int, "12", 0.0, 120.0, store = "ecosystem"),
+        SettingSpec("jellyfin_url", SettingType.String, "", store = "ecosystem"),
+        SettingSpec("jellyfin_api_key", SettingType.String, "", secret = true, store = "ecosystem"),
+        SettingSpec("seerr_url", SettingType.String, "", store = "ecosystem"),
+        SettingSpec("seerr_api_key", SettingType.String, "", secret = true, store = "ecosystem"),
+        SettingSpec("seerr_user_override", SettingType.String, "", store = "ecosystem"),
+        SettingSpec("dynamic_color_enabled", SettingType.Bool, "true", store = "ecosystem"),
+        SettingSpec("phone_hotseat_packages", SettingType.String, "", store = "ecosystem"),
+        SettingSpec("phone_home_packages", SettingType.String, "", store = "ecosystem"),
+        SettingSpec("phone_themed_icons", SettingType.Bool, "false", store = "ecosystem"),
+        SettingSpec("paired_tv_device_id", SettingType.String, "", store = "ecosystem"),
+        SettingSpec("forward_phone_notifications", SettingType.Bool, "false", store = "ecosystem"),
+        SettingSpec("forwarded_app_allowlist", SettingType.String, "", store = "ecosystem"),
+        SettingSpec("phone_remote_haptics", SettingType.Bool, "true", store = "ecosystem"),
+        SettingSpec("crossfade_s", SettingType.Int, "4", 0.0, 12.0, store = "ecosystem"),
+        SettingSpec("dj_mix_enabled", SettingType.Bool, "false", store = "ecosystem"),
+        SettingSpec("gapless_preload", SettingType.Bool, "true", store = "ecosystem"),
+        SettingSpec("normalize_volume", SettingType.Bool, "true", store = "ecosystem"),
+        SettingSpec("local_adb_host", SettingType.String, "127.0.0.1", store = "ecosystem"),
+        SettingSpec("local_adb_port", SettingType.Int, "5555", 1.0, 65535.0, store = "ecosystem"),
+        SettingSpec("local_adb_enabled", SettingType.Bool, "true", store = "ecosystem"),
+        SettingSpec("auto_backup_enabled", SettingType.Bool, "true", store = "ecosystem"),
+        SettingSpec("launcher_tile_hidden", SettingType.Bool, "false", store = "ecosystem"),
+        SettingSpec("setup_completed", SettingType.Bool, "false", store = "ecosystem"),
+        SettingSpec("form_factor_override", SettingType.Enum, "auto", enumValues = listOf("auto", "tv", "phone"), store = "ecosystem"),
+        SettingSpec("ai_assistant_provider", SettingType.Enum, "hermes", enumValues = listOf("hermes", "gemini"), store = "ecosystem"),
+        SettingSpec("apps_only_mode", SettingType.Bool, "false", store = "ecosystem"),
+        SettingSpec("omniroute_url", SettingType.String, "", store = "ecosystem"),
+        SettingSpec("omniroute_api_key", SettingType.String, "", secret = true, store = "ecosystem"),
+        SettingSpec("home_row_order", SettingType.String, "smart_feed,your_apps,continue_watching,channels", store = "ecosystem"),
+        SettingSpec("hidden_home_rows", SettingType.String, "", store = "ecosystem"),
+        SettingSpec("home_top_spacer_dp", SettingType.Int, "64", 48.0, 340.0, store = "ecosystem"),
+        SettingSpec("wol_mac", SettingType.String, "", store = "ecosystem"),
+    )
+
+    private val byKey: Map<String, SettingSpec> = SPECS.associateBy { it.key }
+    fun specFor(key: String): SettingSpec? = byKey[key]
+
+    fun getValue(c: FaserfRuntimeConfig, key: String): Any? = when (key) {
+        "device_id" -> c.deviceId
+        "device_name" -> c.deviceName
+        "topic_prefix" -> c.topicPrefix
+        "discovery_prefix" -> c.discoveryPrefix
+        "mqtt_host" -> c.mqttHost
+        "mqtt_port" -> c.mqttPort
+        "mqtt_username" -> c.mqttUsername
+        "mqtt_password" -> c.mqttPassword
+        "mqtt_tls" -> c.mqttTls
+        "ha_url" -> c.haUrl
+        "ha_token" -> c.haToken
+        "ha_dashboard_path" -> c.haDashboardPath
+        "ha_screensaver_path" -> c.haScreensaverPath
+        "use_ha_webview_dream" -> c.useHaWebViewDream
+        "media_hub_url" -> c.mediaHubUrl
+        "media_hub_token" -> c.mediaHubToken
+        "hermes_url" -> c.hermesUrl
+        "hermes_token" -> c.hermesToken
+        "hermes_hub_url" -> c.hermesHubUrl
+        "hermes_hub_enabled" -> c.hermesHubEnabled
+        "idle_fade_seconds" -> c.idleFadeSeconds
+        "jellyfin_url" -> c.jellyfinUrl
+        "jellyfin_api_key" -> c.jellyfinApiKey
+        "seerr_url" -> c.seerrUrl
+        "seerr_api_key" -> c.seerrApiKey
+        "seerr_user_override" -> c.seerrUserOverride
+        "dynamic_color_enabled" -> c.dynamicColorEnabled
+        "phone_hotseat_packages" -> c.phoneHotseatPackages
+        "phone_home_packages" -> c.phoneHomePackages
+        "phone_themed_icons" -> c.phoneThemedIcons
+        "paired_tv_device_id" -> c.pairedTvDeviceId
+        "forward_phone_notifications" -> c.forwardPhoneNotificationsToTv
+        "forwarded_app_allowlist" -> c.forwardedAppAllowlist
+        "phone_remote_haptics" -> c.phoneRemoteHaptics
+        "crossfade_s" -> c.crossfadeSeconds
+        "dj_mix_enabled" -> c.djMixEnabled
+        "gapless_preload" -> c.gaplessPreload
+        "normalize_volume" -> c.normalizeVolume
+        "local_adb_host" -> c.localAdbHost
+        "local_adb_port" -> c.localAdbPort
+        "local_adb_enabled" -> c.localAdbEnabled
+        "auto_backup_enabled" -> c.autoBackupEnabled
+        "launcher_tile_hidden" -> c.launcherTileHidden
+        "setup_completed" -> c.setupCompleted
+        "form_factor_override" -> c.formFactorOverride
+        "ai_assistant_provider" -> c.aiAssistantProvider
+        "apps_only_mode" -> c.appsOnlyMode
+        "omniroute_url" -> c.omniRouteUrl
+        "omniroute_api_key" -> c.omniRouteApiKey
+        "home_row_order" -> c.homeRowOrder
+        "hidden_home_rows" -> c.hiddenHomeRows
+        "home_top_spacer_dp" -> c.homeTopSpacerDp
+        "wol_mac" -> c.wolMac
+        else -> null
+    }
+
+    fun getRedacted(c: FaserfRuntimeConfig, key: String): Any? {
+        val spec = specFor(key) ?: return null
+        val value = getValue(c, key)
+        return if (spec.secret && value?.toString()?.isNotBlank() == true) "[REDACTED]" else value
+    }
+
+    fun toPatchJson(spec: SettingSpec, parsed: ParsedSettingValue): JSONObject = JSONObject().apply {
+        when (parsed) {
+            is ParsedSettingValue.BoolVal -> put(spec.key, parsed.value)
+            is ParsedSettingValue.IntVal -> put(spec.key, parsed.value)
+            is ParsedSettingValue.FloatVal -> put(spec.key, parsed.value.toDouble())
+            is ParsedSettingValue.StringVal -> put(spec.key, parsed.value)
+        }
+    }
+
+    fun listSpecsWithValues(c: FaserfRuntimeConfig): JSONArray = JSONArray().apply {
+        for (spec in SPECS) put(spec.toJson(getValue(c, spec.key)))
+    }
+}

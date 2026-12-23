@@ -101,7 +101,7 @@ fun NativeSettingsPanel(
                     onClick = { actions.updateSettings(settings, settings.copy(removedContinue = emptySet())) })
                 TvSettingRow("Top buttons", icon = Icons.Default.Tune, modifier = rowFocus(SettingsPage.TopControls),
                     onClick = { onPageChange(SettingsPage.TopControls) })
-                TvSettingRow("Navigation sounds", detail = settings.navigationSound.label(), icon = Icons.AutoMirrored.Filled.VolumeUp,
+                TvSettingRow("Navigation sounds (opt-in)", detail = settings.navigationSound.label(), icon = Icons.AutoMirrored.Filled.VolumeUp,
                     onClick = { choice = SettingChoice.Sound })
             }
             SettingsPage.Clock -> {
@@ -169,7 +169,7 @@ fun NativeSettingsPanel(
             { if (it) "Larger" else "Standard" }, { actions.updateSettings(settings, settings.copy(largeText = it)) }, dismiss)
         SettingChoice.Clock -> TvChoiceDialog("Clock", listOf(false, true), settings.clock24,
             { if (it) "24 hour" else "12 hour" }, { actions.updateSettings(settings, settings.copy(clock24 = it)) }, dismiss)
-        SettingChoice.Sound -> TvChoiceDialog("Navigation sounds", NavigationSound.entries, settings.navigationSound,
+        SettingChoice.Sound -> TvChoiceDialog("Navigation sounds (opt-in)", NavigationSound.entries, settings.navigationSound,
             { it.label() }, { actions.updateSettings(settings, settings.copy(navigationSound = it)) }, dismiss)
         SettingChoice.Temperature -> settings.weatherLocation?.let { location ->
             TvChoiceDialog("Temperature units", listOf(false, true), location.fahrenheit,
