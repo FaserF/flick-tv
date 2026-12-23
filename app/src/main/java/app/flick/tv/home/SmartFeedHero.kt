@@ -1,0 +1,431 @@
+package app.flick.tv.home
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.SmartToy
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import app.flick.tv.ui.components.horizontalFadingEdges
+import app.flick.tv.ui.theme.TvLayout
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import de.faserf.common.SmartFeedAction
+import de.faserf.common.SmartFeedCard
+
+/**
+ * Google-TV-inspired interactive Smart Feed row:
+ *  - Featured Hero card with artwork/logo/icon, badge, title, subtitle, quick-action chips,
+ *    optional inline scannable QR code, dot indicator, and progress bar
+ *  - Auto-rotates every [rotateSeconds] with 400ms crossfade while the row is NOT focused
+ *  - Alert cards dwell 2× longer; focusing a mini card immediately previews it in the Hero
+ */
+@Composable
+fun SmartFeedHeroRow(
+    cards: List<SmartFeedCard>,
+    rotateSeconds: Int,
+    inlineQrEnabled: Boolean,
+    enabled: Boolean,
+    rowFocused: Boolean,
+    bodyModifier: (SmartFeedCard) -> Modifier,
+    onPrimaryClick: (SmartFeedCard) -> Unit,
+    onLongPressQr: (SmartFeedCard) -> Unit,
+    onQuickAction: (SmartFeedCard, SmartFeedAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (cards.isEmpty()) return
+    var activeIndex by remember(cards.size) { mutableIntStateOf(0) }
+    val safeIndex = activeIndex.coerceIn(0, cards.lastIndex)
+    val activeCard = cards[safeIndex]
+    val progress = remember { Animatable(0f) }
+    val rowState = rememberLazyListState()
+
+    val shouldRotate = rotateSeconds > 0 && cards.size > 1 && !rowFocused
+    LaunchedEffect(shouldRotate, safeIndex, rotateSeconds, activeCard.id) {
+        progress.snapTo(0f)
+        if (!shouldRotate) return@LaunchedEffect
+        val dwellMultiplier = if (activeCard.id == "ha_alert" || activeCard.iconKey == "alert") 2 else 1
+        val durationMs = rotateSeconds.coerceIn(2, 120) * 1000 * dwellMultiplier
+        progress.animateTo(1f, tween(durationMillis = durationMs, easing = LinearEasing))
+        activeIndex = (safeIndex + 1) % cards.size
+    }
+
+    val startPad = TvLayout.SafeHorizontal + TvLayout.HomeRowPadding
+    LazyRow(
+        state = rowState,
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalFadingEdges(rowState, startFade = 56.dp, endFade = 40.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(start = startPad, end = TvLayout.SafeHorizontal, top = 2.dp, bottom = 4.dp),
+    ) {
+        item(key = "hero-featured") {
+            SmartFeedHeroCard(
+                card = activeCard,
+                allCount = cards.size,
+                activeIndex = safeIndex,
+                progress = if (shouldRotate) progress.value else 0f,
+                inlineQrEnabled = inlineQrEnabled,
+                enabled = enabled,
+                bodyModifier = bodyModifier(activeCard),
+                onPrimaryClick = { onPrimaryClick(activeCard) },
+                onLongPressQr = { onLongPressQr(activeCard) },
+                onQuickAction = { action -> onQuickAction(activeCard, action) },
+            )
+        }
+        itemsIndexed(cards, key = { _, c -> "mini_${c.id}" }) { index, card ->
+            SmartFeedMiniCard(
+                card = card,
+                isActive = index == safeIndex,
+                enabled = enabled,
+                onFocus = { activeIndex = index },
+                onClick = { onPrimaryClick(card) },
+                onLongClick = { onLongPressQr(card) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SmartFeedHeroCard(
+    card: SmartFeedCard,
+    allCount: Int,
+    activeIndex: Int,
+    progress: Float,
+    inlineQrEnabled: Boolean,
+    enabled: Boolean,
+    bodyModifier: Modifier,
+    onPrimaryClick: () -> Unit,
+    onLongPressQr: () -> Unit,
+    onQuickAction: (SmartFeedAction) -> Unit,
+) {
+    val accent = remember(card.accentHex) {
+        runCatching { Color(android.graphics.Color.parseColor(card.accentHex)) }.getOrDefault(Color(0xFF38BDF8))
+    }
+    val qrBitmap = remember(card.qrUrl, inlineQrEnabled) {
+        if (inlineQrEnabled && card.qrUrl.isNotBlank()) QrBitmap.generate(card.qrUrl) else null
+    }
+    Row(
+        modifier = Modifier
+            .width(580.dp)
+            .height(142.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xCC0B1221))
+            .border(1.dp, accent.copy(alpha = 0.42f), RoundedCornerShape(18.dp))
+            .padding(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Surface(
+            onClick = onPrimaryClick,
+            onLongClick = onLongPressQr,
+            enabled = enabled,
+            modifier = bodyModifier.weight(1f).fillMaxHeight(),
+            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
+            colors = ClickableSurfaceDefaults.colors(
+                containerColor = Color(0x440F172A),
+                focusedContainerColor = Color(0x881E293B),
+            ),
+            border = ClickableSurfaceDefaults.border(
+                focusedBorder = Border(BorderStroke(2.dp, accent), shape = RoundedCornerShape(14.dp)),
+            ),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
+        ) {
+            AnimatedContent(
+                targetState = card,
+                transitionSpec = { fadeIn(tween(400)) togetherWith fadeOut(tween(260)) },
+                label = "SmartFeedHeroFade",
+                modifier = Modifier.fillMaxSize(),
+            ) { current ->
+                val curAccent = remember(current.accentHex) {
+                    runCatching { Color(android.graphics.Color.parseColor(current.accentHex)) }.getOrDefault(Color(0xFF38BDF8))
+                }
+                Box(Modifier.fillMaxSize()) {
+                    if (current.imageUrl.isNotBlank()) {
+                        AsyncImage(
+                            model = ImageRequest.Builder(LocalContext.current)
+                                .data(current.imageUrl)
+                                .size(640, 260)
+                                .crossfade(false)
+                                .allowHardware(true)
+                                .build(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            alpha = 0.34f,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        Box(
+                            Modifier.fillMaxSize().background(
+                                Brush.horizontalGradient(listOf(Color(0xE80B1221), Color(0xAA0B1221), Color(0x440B1221))),
+                            ),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FeedVisualBadge(current, curAccent, sizeDp = 56)
+                        Column(
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    current.badge,
+                                    color = curAccent,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    current.title,
+                                    color = Color.White,
+                                    fontSize = 16.sp,
+                                    lineHeight = 20.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    current.subtitle,
+                                    color = Color(0xFFCBD5E1),
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    repeat(allCount.coerceAtMost(8)) { idx ->
+                                        Box(
+                                            Modifier
+                                                .size(if (idx == activeIndex % 8) 10.dp else 5.dp, 5.dp)
+                                                .clip(CircleShape)
+                                                .background(if (idx == activeIndex % 8) curAccent else Color(0x55FFFFFF)),
+                                        )
+                                    }
+                                }
+                                if (progress > 0f) {
+                                    Box(
+                                        Modifier.weight(1f).height(2.dp).clip(CircleShape).background(Color(0x28FFFFFF)),
+                                    ) {
+                                        Box(
+                                            Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(curAccent, CircleShape),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (card.quickActions.isNotEmpty()) {
+            Column(
+                modifier = Modifier.width(86.dp).fillMaxHeight(),
+                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+            ) {
+                card.quickActions.take(2).forEach { action ->
+                    Surface(
+                        onClick = { onQuickAction(action) },
+                        enabled = enabled,
+                        modifier = Modifier.fillMaxWidth().height(34.dp),
+                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+                        colors = ClickableSurfaceDefaults.colors(
+                            containerColor = Color(0x551E293B),
+                            contentColor = Color.White,
+                            focusedContainerColor = accent,
+                            focusedContentColor = Color(0xFF020617),
+                        ),
+                        border = ClickableSurfaceDefaults.border(
+                            border = Border(BorderStroke(1.dp, accent.copy(alpha = 0.3f)), shape = RoundedCornerShape(10.dp)),
+                        ),
+                        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+                    ) {
+                        Box(Modifier.fillMaxSize().padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+                            Text(action.label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (qrBitmap != null) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+                modifier = Modifier.width(90.dp),
+            ) {
+                Image(
+                    bitmap = qrBitmap.asImageBitmap(),
+                    contentDescription = "QR code for ${card.title}",
+                    modifier = Modifier
+                        .size(86.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.White)
+                        .padding(5.dp),
+                )
+                Text("Scan", color = Color(0xFFCBD5E1), fontSize = 9.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmartFeedMiniCard(
+    card: SmartFeedCard,
+    isActive: Boolean,
+    enabled: Boolean,
+    onFocus: () -> Unit,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val accent = remember(card.accentHex) {
+        runCatching { Color(android.graphics.Color.parseColor(card.accentHex)) }.getOrDefault(Color(0xFF38BDF8))
+    }
+    Surface(
+        onClick = onClick,
+        onLongClick = onLongClick,
+        enabled = enabled,
+        modifier = Modifier
+            .size(124.dp, 142.dp)
+            .onFocusChanged { if (it.isFocused) onFocus() },
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (isActive) Color(0x7A1E293B) else Color(0x520F172A),
+            focusedContainerColor = Color(0x991E293B),
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(
+                BorderStroke(if (isActive) 1.5.dp else 1.dp, accent.copy(alpha = if (isActive) 0.75f else 0.25f)),
+                shape = RoundedCornerShape(16.dp),
+            ),
+            focusedBorder = Border(BorderStroke(2.dp, accent), shape = RoundedCornerShape(16.dp)),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(10.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            FeedVisualBadge(card, accent, sizeDp = 40)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(card.badge, color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(card.title, color = Color.White, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeedVisualBadge(card: SmartFeedCard, accent: Color, sizeDp: Int) {
+    val ctx = LocalContext.current
+    val appDrawable = remember(card.iconKey, ctx) {
+        if (card.iconKey.startsWith("app:")) {
+            val pkg = card.iconKey.removePrefix("app:")
+            runCatching {
+                ctx.packageManager.getApplicationBanner(pkg) ?: ctx.packageManager.getApplicationIcon(pkg)
+            }.getOrNull()
+        } else null
+    }
+    Box(
+        modifier = Modifier
+            .size(sizeDp.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(accent.copy(alpha = 0.18f))
+            .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            card.imageUrl.isNotBlank() && sizeDp <= 44 -> AsyncImage(
+                model = ImageRequest.Builder(ctx).data(card.imageUrl).size(128, 128).crossfade(false).build(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            appDrawable != null -> AsyncImage(
+                model = appDrawable,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().padding(4.dp),
+            )
+            else -> Icon(feedIcon(card.iconKey), contentDescription = null, tint = accent, modifier = Modifier.size((sizeDp * 0.56f).dp))
+        }
+    }
+}
+
+private fun feedIcon(key: String): ImageVector = when {
+    key.startsWith("weather:") && key.contains("sun", ignoreCase = true) -> Icons.Default.WbSunny
+    key.startsWith("weather:") -> Icons.Default.Cloud
+    key == "alert" -> Icons.Default.NotificationsActive
+    key == "lights" || key == "ambilight" -> Icons.Default.Lightbulb
+    key == "ha" -> Icons.Default.Hub
+    key == "hermes" -> Icons.Default.SmartToy
+    key == "media" -> Icons.Default.Movie
+    key.startsWith("app:") -> Icons.Default.Apps
+    else -> Icons.Default.AutoAwesome
+}

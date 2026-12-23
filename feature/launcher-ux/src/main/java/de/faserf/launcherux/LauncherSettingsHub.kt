@@ -215,6 +215,10 @@ fun LauncherSettingsHub(
     onRestoreLauncherTile: () -> Unit,
     onTriggerBackup: () -> Unit,
     onTriggerRestore: () -> Unit,
+    tuningStore: de.faserf.common.TuningConfigStore? = null,
+    ambilightStatusText: String = "",
+    onAmbilightCalibrate: () -> Unit = {},
+    onAmbilightRestore: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -389,6 +393,15 @@ fun LauncherSettingsHub(
                                     configStore.update { it.copy(forwardPhoneNotificationsToTv = !it.forwardPhoneNotificationsToTv) }
                                     notice = "Phone mirroring: ${if (!cfg.forwardPhoneNotificationsToTv) "ON" else "OFF"}"
                                 }
+                            }
+                            item {
+                                AmbilightSettingsItems(
+                                    tuningStore = tuningStore,
+                                    statusSummary = ambilightStatusText,
+                                    onCalibrate = onAmbilightCalibrate,
+                                    onRestoreLights = onAmbilightRestore,
+                                    onNotice = { notice = it },
+                                )
                             }
                             item { OsSettingRow("Configure HA & Themes", "Open Home Assistant setup drawer", Icons.Default.Hub, onClick = onOpenCoreSettings) }
                         }

@@ -12,6 +12,11 @@ class FlickApplication : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        ecosystem.ambilight = app.flick.tv.ambilight.AmbilightController(
+            context = this,
+            ecosystemStore = ecosystem.configStore,
+            tuningStore = ecosystem.tuning,
+        )
         ecosystem.startBridge()
     }
 

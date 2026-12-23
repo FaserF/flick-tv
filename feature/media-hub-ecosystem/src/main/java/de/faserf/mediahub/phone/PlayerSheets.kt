@@ -1,0 +1,172 @@
+package de.faserf.mediahub.phone
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Icon
+import androidx.tv.material3.Text
+import de.faserf.mediacore.engine.TransitionStyle
+import de.faserf.mediahub.controller.FaserfPlaybackController
+
+@Composable
+private fun BottomGlassModal(title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0x99020617))
+            .clickable(onClick = onClose),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(Color(0xFF141822))
+                .clickable(enabled = false) {}
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.Default.Close, "Close", tint = Color.White, modifier = Modifier.clickable(onClick = onClose))
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+fun AudioLabSheet(controller: FaserfPlaybackController, onClose: () -> Unit) {
+    val ui by controller.uiState.collectAsState()
+    BottomGlassModal("Audio Lab • Dual-Deck DSP", onClose) {
+        Text("Transition Style (7 DJ + Cut)", color = Color(0xFF94A3B8), fontSize = 12.sp)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(TransitionStyle.entries) { style ->
+                val selected = ui.transitionStyle == style
+                Text(
+                    style.name,
+                    color = if (selected) Color(0xFF020617) else Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (selected) Color(0xFF38BDF8) else Color(0xFF1E293B))
+                        .clickable { controller.setTransitionStyle(style) }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                )
+            }
+        }
+        Text("Speed: ${"%.2f".format(ui.playbackSpeed)}x  •  Sleep: ${ui.sleepTimerMinutes}m", color = Color(0xCCCBD5E1), fontSize = 13.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0.85f, 1.0f, 1.15f, 1.25f).forEach { sp ->
+                Text(
+                    "${sp}x",
+                    color = if (ui.playbackSpeed == sp) Color(0xFF020617) else Color.White,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (ui.playbackSpeed == sp) Color.White else Color(0xFF1E293B))
+                        .clickable { controller.setSpeedAndPitch(sp, ui.playbackPitch) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0, 15, 30, 60).forEach { mins ->
+                Text(
+                    if (mins == 0) "Off" else "${mins}m",
+                    color = if (ui.sleepTimerMinutes == mins) Color(0xFF020617) else Color.White,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (ui.sleepTimerMinutes == mins) Color(0xFF38BDF8) else Color(0xFF1E293B))
+                        .clickable { controller.setSleepTimerMinutes(mins) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+        }
+        Text(
+            if (ui.skipSilence) "Silence Trimmer: ON" else "Silence Trimmer: OFF",
+            color = if (ui.skipSilence) Color(0xFF2DD4BF) else Color(0xFF94A3B8),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0xFF1E293B))
+                .clickable { controller.setSkipSilence(!ui.skipSilence) }
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+        )
+    }
+}
+
+@Composable
+fun PhoneQueueSheet(controller: FaserfPlaybackController, onClose: () -> Unit) {
+    val ui by controller.uiState.collectAsState()
+    BottomGlassModal("Up Next Queue (${ui.queue.size})", onClose) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            itemsIndexed(ui.queue, key = { idx, t -> "${idx}_${t.id}" }) { idx, track ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (track.id == ui.track?.id) Color(0x3338BDF8) else Color(0xFF1E293B))
+                        .clickable { controller.playTrack(track, ui.queue) }
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(track.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(track.artist, color = Color(0xFF94A3B8), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (idx > 0) {
+                        Icon(Icons.Default.ArrowUpward, "Move up", tint = Color.White, modifier = Modifier.clickable { controller.reorderQueue(idx, idx - 1) })
+                    }
+                    if (idx < ui.queue.lastIndex) {
+                        Icon(Icons.Default.ArrowDownward, "Move down", tint = Color.White, modifier = Modifier.clickable { controller.reorderQueue(idx, idx + 1) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun TogetherRoomSheet(controller: FaserfPlaybackController, onClose: () -> Unit) {
+    val ui by controller.uiState.collectAsState()
+    BottomGlassModal("Together Room • <25ms Sync", onClose) {
+        Text(
+            if (ui.togetherRoomCode.isBlank()) "Ready to join or host via orpheon://pass QR code."
+            else "Connected to room ${ui.togetherRoomCode} — rate nudge 0.99..1.01x active.",
+            color = Color(0xCCCBD5E1),
+            fontSize = 13.sp,
+        )
+        Text("Pending offline outbox mutations: ${controller.outbox.size()}", color = Color(0xFF7DD3FC), fontSize = 12.sp)
+    }
+}

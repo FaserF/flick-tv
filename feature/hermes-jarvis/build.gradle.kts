@@ -8,6 +8,11 @@ android {
     namespace = "de.faserf.hermesjarvis"
     compileSdk = 35
     defaultConfig { minSdk = 26 }
+    flavorDimensions += "tier"
+    productFlavors {
+        create("standard") { dimension = "tier" }
+        create("fullFleet") { dimension = "tier" }
+    }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -27,4 +32,5 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.json:json:20240303")
+    testImplementation("junit:junit:4.13.2")
 }

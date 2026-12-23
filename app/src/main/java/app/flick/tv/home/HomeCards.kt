@@ -85,7 +85,7 @@ internal fun ContinueCard(
         onClick = onClick,
         onLongClick = onLongClick,
         enabled = enabled,
-        modifier = modifier.size(196.dp, 110.dp),
+        modifier = modifier.size(184.dp, 103.dp),
     ) {
         val candidates = listOfNotNull(
             item.artwork?.takeIf { it.isNotBlank() },
@@ -172,7 +172,7 @@ internal fun ContinueCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = Color.White,
-                fontSize = 12.5.sp,
+                fontSize = 13.5.sp,
                 fontWeight = FontWeight.Medium,
             )
             val hasProgress = item.progress.isFinite() && item.progress > 0.01f && item.progress < 1f
@@ -186,7 +186,7 @@ internal fun ContinueCard(
                 if (isEmpty() && item.subtitle.isNotBlank()) append(item.subtitle)
                 if (isEmpty()) append("Up next")
             }
-            Text(meta, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (hasProgress) Color(0xFF7DD3FC) else Color(0xFFCBD5E1), fontSize = 10.sp)
+            Text(meta, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (hasProgress) Color(0xFF7DD3FC) else Color(0xFFCBD5E1), fontSize = 10.5.sp)
             if (hasProgress) {
                 Box(
                     Modifier.padding(top = 3.dp).fillMaxWidth().height(3.dp)

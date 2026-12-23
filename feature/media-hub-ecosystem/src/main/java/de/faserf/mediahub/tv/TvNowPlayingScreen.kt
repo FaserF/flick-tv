@@ -1,0 +1,270 @@
+package de.faserf.mediahub.tv
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Brightness2
+import androidx.compose.material.icons.filled.Lyrics
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import coil.compose.AsyncImage
+import de.faserf.designsystem.components.ElasticThinScrubber
+import de.faserf.designsystem.glass.TvAntiBandingBackdrop
+import de.faserf.designsystem.lyrics.SweptKaraokeLyricsView
+import de.faserf.designsystem.tokens.FaserfTvTokens
+import de.faserf.mediahub.controller.FaserfPlaybackController
+import kotlinx.coroutines.delay
+
+/**
+ * 10-foot 2-column `TvNowPlayingScreen`:
+ * - `80.dp` overscan detail margins, `260.dp` artwork, `±10s/±30s` D-Pad scrubber
+ * - Right pane toggles `SweptKaraokeLyricsView` vs `Queue`
+ * - `8_000ms` idle chrome auto-hide + `#000000` OLED Blackout wake-on-any-key
+ * - Exact `BACK` unwind: Blackout -> NowPlaying
+ */
+@Composable
+fun TvNowPlayingScreen(
+    controller: FaserfPlaybackController,
+    onBack: () -> Unit,
+) {
+    val ui by controller.uiState.collectAsState()
+    var oledBlackout by remember { mutableStateOf(false) }
+    var showQueue by remember { mutableStateOf(false) }
+    var chromeVisible by remember { mutableStateOf(true) }
+    var lastActivityMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(lastActivityMs, oledBlackout) {
+        if (oledBlackout) return@LaunchedEffect
+        chromeVisible = true
+        delay(FaserfTvTokens.IdleChromeHideMs)
+        chromeVisible = false
+    }
+
+    BackHandler {
+        if (oledBlackout) {
+            oledBlackout = false
+            lastActivityMs = System.currentTimeMillis()
+        } else {
+            onBack()
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onPreviewKeyEvent { ev ->
+                if (ev.type == KeyEventType.KeyDown) {
+                    lastActivityMs = System.currentTimeMillis()
+                    if (oledBlackout) {
+                        oledBlackout = false
+                        return@onPreviewKeyEvent true
+                    }
+                    chromeVisible = true
+                }
+                false
+            },
+    ) {
+        TvAntiBandingBackdrop(dominant = ui.palette.dominant, accent = ui.palette.vibrant, oledBlackout = oledBlackout)
+
+        if (oledBlackout) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                        oledBlackout = false
+                    },
+            )
+            return@Box
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = FaserfTvTokens.DetailStartDp.dp, vertical = 56.dp),
+            horizontalArrangement = Arrangement.spacedBy(44.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Left Column: Artwork + Metadata + Scrubber + Transport
+            Column(
+                modifier = Modifier.weight(0.45f),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+                horizontalAlignment = Alignment.Start,
+            ) {
+                Box(Modifier.size(260.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF141822))) {
+                    if (!ui.track?.artworkUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = ui.track?.artworkUrl,
+                            contentDescription = ui.track?.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        ui.track?.title?.ifBlank { "Nothing Playing" } ?: "Nothing Playing",
+                        color = Color.White,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "${ui.track?.artist.orEmpty()}  •  ${ui.codecBadge}",
+                        color = Color(0xCCCBD5E1),
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                ElasticThinScrubber(
+                    fraction = controller.progressClock.fraction(),
+                    durationMs = ui.durationMs,
+                    onSeekFraction = controller::seekToFraction,
+                    activeColor = Color(0xFF38BDF8),
+                )
+                AnimatedVisibility(visible = chromeVisible, enter = fadeIn(), exit = fadeOut()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TvTransportBtn(Icons.Default.Shuffle, "Shuffle", onClick = {})
+                        TvTransportBtn(Icons.Default.SkipPrevious, "Previous", controller::skipPrevious)
+                        TvTransportBtn(
+                            if (ui.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            "Play or pause",
+                            controller::togglePlayPause,
+                            primary = true,
+                        )
+                        TvTransportBtn(Icons.Default.SkipNext, "Next", controller::skipNext)
+                        TvTransportBtn(if (showQueue) Icons.Default.Lyrics else Icons.Default.QueueMusic, "Toggle lyrics or queue", onClick = {
+                            showQueue = !showQueue
+                        })
+                        TvTransportBtn(Icons.Default.Brightness2, "OLED Blackout", onClick = { oledBlackout = true })
+                    }
+                }
+            }
+
+            // Right Column: Karaoke Lyrics / Queue
+            Box(
+                modifier = Modifier
+                    .weight(0.55f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0x440B0F19)),
+            ) {
+                if (showQueue) {
+                    LazyColumn(modifier = Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        itemsIndexed(ui.queue) { idx, track ->
+                            Surface(
+                                onClick = { controller.playTrack(track, ui.queue) },
+                                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+                                colors = ClickableSurfaceDefaults.colors(
+                                    containerColor = if (track.id == ui.track?.id) Color(0x4438BDF8) else Color(0x331E293B),
+                                    contentColor = Color.White,
+                                    focusedContainerColor = FaserfTvTokens.FocusFill,
+                                    focusedContentColor = FaserfTvTokens.FocusInverseText,
+                                ),
+                            ) {
+                                Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text("${idx + 1}", fontWeight = FontWeight.Bold)
+                                    Column {
+                                        Text(track.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(track.artist, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    if (ui.lyrics.isEmpty()) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Synchronized lyrics appear automatically when available", color = Color(0x99CBD5E1), fontSize = 15.sp)
+                        }
+                    } else {
+                        SweptKaraokeLyricsView(
+                            lines = ui.lyrics,
+                            positionMs = controller.progressClock.currentPositionMs(),
+                            onSeekMs = controller::seekToMs,
+                            baseFontSize = 26.sp,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TvTransportBtn(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    desc: String,
+    onClick: () -> Unit,
+    primary: Boolean = false,
+) {
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(CircleShape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (primary) Color(0xFF38BDF8) else Color(0x55141822),
+            contentColor = if (primary) Color(0xFF020617) else Color.White,
+            focusedContainerColor = FaserfTvTokens.FocusFill,
+            focusedContentColor = FaserfTvTokens.FocusInverseText,
+        ),
+        border = ClickableSurfaceDefaults.border(
+            focusedBorder = Border(BorderStroke(FaserfTvTokens.FocusBorderDp.dp, Color.White), shape = CircleShape),
+        ),
+        modifier = Modifier.size(if (primary) 54.dp else 44.dp),
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(icon, desc, modifier = Modifier.size(if (primary) 26.dp else 20.dp))
+        }
+    }
+}

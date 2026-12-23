@@ -1,0 +1,250 @@
+package de.faserf.common
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+
+enum class SettingType { Bool, Int, Float, String, Enum }
+
+data class SettingSpec(
+    val key: String,
+    val type: SettingType,
+    val defaultValue: String,
+    val min: Double? = null,
+    val max: Double? = null,
+    val enumValues: List<String> = emptyList(),
+    val secret: Boolean = false,
+    val description: String = "",
+    val store: String = "tuning",
+) {
+    fun toJson(currentValue: Any? = null): JSONObject = JSONObject().apply {
+        put("key", key)
+        put("store", store)
+        put("type", type.name.lowercase())
+        put("default", defaultValue)
+        if (min != null) put("min", min)
+        if (max != null) put("max", max)
+        if (enumValues.isNotEmpty()) put("values", JSONArray(enumValues))
+        if (secret) put("secret", true)
+        if (description.isNotBlank()) put("description", description)
+        if (currentValue != null) {
+            put("value", if (secret && currentValue.toString().isNotBlank()) "[REDACTED]" else currentValue)
+        }
+    }
+}
+
+sealed interface ParsedSettingValue {
+    data class BoolVal(val value: Boolean) : ParsedSettingValue
+    data class IntVal(val value: Int) : ParsedSettingValue
+    data class FloatVal(val value: Float) : ParsedSettingValue
+    data class StringVal(val value: String) : ParsedSettingValue
+}
+
+object SettingParser {
+    fun parse(spec: SettingSpec, raw: String): Result<ParsedSettingValue> = runCatching {
+        val trimmed = raw.trim()
+        when (spec.type) {
+            SettingType.Bool -> when (trimmed.lowercase()) {
+                "true", "1", "on", "yes" -> ParsedSettingValue.BoolVal(true)
+                "false", "0", "off", "no" -> ParsedSettingValue.BoolVal(false)
+                else -> error("Invalid boolean '$raw' for ${spec.key} (expected true|false|1|0|on|off)")
+            }
+            SettingType.Int -> {
+                val parsed = trimmed.toIntOrNull()
+                    ?: error("Invalid int '$raw' for ${spec.key}")
+                if (spec.min != null && parsed < spec.min.toInt()) {
+                    error("Value $parsed below min ${spec.min.toInt()} for ${spec.key}")
+                }
+                if (spec.max != null && parsed > spec.max.toInt()) {
+                    error("Value $parsed above max ${spec.max.toInt()} for ${spec.key}")
+                }
+                ParsedSettingValue.IntVal(parsed)
+            }
+            SettingType.Float -> {
+                val parsed = trimmed.toFloatOrNull()
+                    ?.takeIf { it.isFinite() }
+                    ?: error("Invalid float '$raw' for ${spec.key}")
+                if (spec.min != null && parsed < spec.min.toFloat()) {
+                    error("Value $parsed below min ${spec.min} for ${spec.key}")
+                }
+                if (spec.max != null && parsed > spec.max.toFloat()) {
+                    error("Value $parsed above max ${spec.max} for ${spec.key}")
+                }
+                ParsedSettingValue.FloatVal(parsed)
+            }
+            SettingType.Enum -> {
+                val match = spec.enumValues.firstOrNull { it.equals(trimmed, ignoreCase = true) }
+                    ?: error("Invalid value '$raw' for ${spec.key} (expected one of ${spec.enumValues.joinToString("|")})")
+                ParsedSettingValue.StringVal(match)
+            }
+            SettingType.String -> ParsedSettingValue.StringVal(raw)
+        }
+    }
+}
+
+/**
+ * Non-secret launcher tuning configuration (Ambilight, Smart Feed rotation, UI density/text scale).
+ * Persisted in plain SharedPreferences so it stays fast and readable from background services.
+ */
+data class TuningConfig(
+    val ambilightEnabled: Boolean = false,
+    val ambilightSegmentEntities: String = DEFAULT_SEGMENT_ENTITIES,
+    val ambilightParentEntity: String = "light.fernseher_leds",
+    val ambilightWholeEntities: String = "light.led_stehlampe",
+    val ambilightLayout: String = DEFAULT_LAYOUT,
+    val ambilightMinIntervalMs: Int = 4000,
+    val ambilightWholeMinIntervalMs: Int = 1500,
+    val ambilightDeltaE: Float = 12f,
+    val ambilightMergeDeltaE: Float = 8f,
+    val ambilightDailyBudget: Int = 8000,
+    val ambilightCaptureFps: Int = 4,
+    val ambilightSmoothing: Float = 0.35f,
+    val ambilightSaturationBoost: Float = 1.15f,
+    val smartFeedRotateSeconds: Int = 8,
+    val smartFeedInlineQr: Boolean = true,
+    val uiTextScale: Float = 1.2f,
+    val uiCompact: Boolean = true,
+) {
+    fun segmentEntityList(): List<String> = ambilightSegmentEntities
+        .split(',')
+        .map { it.trim() }
+        .filter { it.isNotBlank() }
+
+    fun wholeEntityList(): List<String> = ambilightWholeEntities
+        .split(',')
+        .map { it.trim() }
+        .filter { it.isNotBlank() }
+
+    fun getValue(key: String): Any? = when (key) {
+        "ambilight_enabled" -> ambilightEnabled
+        "ambilight_segment_entities" -> ambilightSegmentEntities
+        "ambilight_parent_entity" -> ambilightParentEntity
+        "ambilight_whole_entities" -> ambilightWholeEntities
+        "ambilight_layout" -> ambilightLayout
+        "ambilight_min_interval_ms" -> ambilightMinIntervalMs
+        "ambilight_whole_min_interval_ms" -> ambilightWholeMinIntervalMs
+        "ambilight_delta_e" -> ambilightDeltaE
+        "ambilight_merge_delta_e" -> ambilightMergeDeltaE
+        "ambilight_daily_budget" -> ambilightDailyBudget
+        "ambilight_capture_fps" -> ambilightCaptureFps
+        "ambilight_smoothing" -> ambilightSmoothing
+        "ambilight_saturation_boost" -> ambilightSaturationBoost
+        "smart_feed_rotate_seconds" -> smartFeedRotateSeconds
+        "smart_feed_inline_qr" -> smartFeedInlineQr
+        "ui_text_scale" -> uiTextScale
+        "ui_compact" -> uiCompact
+        else -> null
+    }
+
+    fun withParsed(key: String, value: ParsedSettingValue): TuningConfig = when (key) {
+        "ambilight_enabled" -> copy(ambilightEnabled = (value as ParsedSettingValue.BoolVal).value)
+        "ambilight_segment_entities" -> copy(ambilightSegmentEntities = (value as ParsedSettingValue.StringVal).value)
+        "ambilight_parent_entity" -> copy(ambilightParentEntity = (value as ParsedSettingValue.StringVal).value)
+        "ambilight_whole_entities" -> copy(ambilightWholeEntities = (value as ParsedSettingValue.StringVal).value)
+        "ambilight_layout" -> copy(ambilightLayout = (value as ParsedSettingValue.StringVal).value)
+        "ambilight_min_interval_ms" -> copy(ambilightMinIntervalMs = (value as ParsedSettingValue.IntVal).value)
+        "ambilight_whole_min_interval_ms" -> copy(ambilightWholeMinIntervalMs = (value as ParsedSettingValue.IntVal).value)
+        "ambilight_delta_e" -> copy(ambilightDeltaE = (value as ParsedSettingValue.FloatVal).value)
+        "ambilight_merge_delta_e" -> copy(ambilightMergeDeltaE = (value as ParsedSettingValue.FloatVal).value)
+        "ambilight_daily_budget" -> copy(ambilightDailyBudget = (value as ParsedSettingValue.IntVal).value)
+        "ambilight_capture_fps" -> copy(ambilightCaptureFps = (value as ParsedSettingValue.IntVal).value)
+        "ambilight_smoothing" -> copy(ambilightSmoothing = (value as ParsedSettingValue.FloatVal).value)
+        "ambilight_saturation_boost" -> copy(ambilightSaturationBoost = (value as ParsedSettingValue.FloatVal).value)
+        "smart_feed_rotate_seconds" -> copy(smartFeedRotateSeconds = (value as ParsedSettingValue.IntVal).value)
+        "smart_feed_inline_qr" -> copy(smartFeedInlineQr = (value as ParsedSettingValue.BoolVal).value)
+        "ui_text_scale" -> copy(uiTextScale = (value as ParsedSettingValue.FloatVal).value)
+        "ui_compact" -> copy(uiCompact = (value as ParsedSettingValue.BoolVal).value)
+        else -> this
+    }
+
+    companion object {
+        val DEFAULT_SEGMENT_ENTITIES: String = (1..11).joinToString(",") { "light.fernseher_leds_segment_$it" }
+        const val DEFAULT_LAYOUT = "start=bottom_left,dir=cw,left=3,top=5,right=3,bottom=0"
+
+        val SPECS: List<SettingSpec> = listOf(
+            SettingSpec("ambilight_enabled", SettingType.Bool, "false", description = "Enable screen-to-HA ambilight sync"),
+            SettingSpec("ambilight_segment_entities", SettingType.String, DEFAULT_SEGMENT_ENTITIES, description = "Comma-separated HA segment light entities"),
+            SettingSpec("ambilight_parent_entity", SettingType.String, "light.fernseher_leds", description = "Fallback whole-strip HA light entity"),
+            SettingSpec("ambilight_whole_entities", SettingType.String, "light.led_stehlampe", description = "Comma-separated dominant-color HA lights"),
+            SettingSpec("ambilight_layout", SettingType.String, DEFAULT_LAYOUT, description = "Segment edge layout mapping"),
+            SettingSpec("ambilight_min_interval_ms", SettingType.Int, "4000", 1000.0, 60000.0, description = "Minimum interval between segment updates"),
+            SettingSpec("ambilight_whole_min_interval_ms", SettingType.Int, "1500", 500.0, 60000.0, description = "Minimum interval between whole-light updates"),
+            SettingSpec("ambilight_delta_e", SettingType.Float, "12.0", 1.0, 60.0, description = "Delta-E threshold to trigger color update"),
+            SettingSpec("ambilight_merge_delta_e", SettingType.Float, "8.0", 0.0, 40.0, description = "Merge adjacent segments closer than Delta-E"),
+            SettingSpec("ambilight_daily_budget", SettingType.Int, "8000", 0.0, 100000.0, description = "Daily HA segment command budget"),
+            SettingSpec("ambilight_capture_fps", SettingType.Int, "4", 1.0, 15.0, description = "Screen capture analysis rate (fps)"),
+            SettingSpec("ambilight_smoothing", SettingType.Float, "0.35", 0.0, 0.95, description = "EMA smoothing factor (0=instant, 0.95=slow)"),
+            SettingSpec("ambilight_saturation_boost", SettingType.Float, "1.15", 0.5, 2.0, description = "Color saturation multiplier"),
+            SettingSpec("smart_feed_rotate_seconds", SettingType.Int, "8", 0.0, 120.0, description = "Smart Feed hero auto-rotate interval (0=off)"),
+            SettingSpec("smart_feed_inline_qr", SettingType.Bool, "true", description = "Show inline QR code inside Smart Feed hero"),
+            SettingSpec("ui_text_scale", SettingType.Float, "1.2", 0.8, 1.6, description = "Global UI font scale multiplier"),
+            SettingSpec("ui_compact", SettingType.Bool, "true", description = "Use compact TV layout spacing and tiles"),
+        )
+
+        private val byKey: Map<String, SettingSpec> = SPECS.associateBy { it.key }
+        fun specFor(key: String): SettingSpec? = byKey[key]
+    }
+}
+
+class TuningConfigStore(context: Context) {
+    private val prefs: SharedPreferences = context.applicationContext
+        .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val _state = MutableStateFlow(load())
+    val state: StateFlow<TuningConfig> = _state.asStateFlow()
+    val current: TuningConfig get() = _state.value
+
+    private fun load(): TuningConfig {
+        var cfg = TuningConfig()
+        for (spec in TuningConfig.SPECS) {
+            val raw = prefs.getString(spec.key, null) ?: continue
+            val parsed = SettingParser.parse(spec, raw).getOrNull() ?: continue
+            cfg = cfg.withParsed(spec.key, parsed)
+        }
+        return cfg
+    }
+
+    fun update(transform: (TuningConfig) -> TuningConfig) {
+        val next = transform(_state.value)
+        val editor = prefs.edit()
+        for (spec in TuningConfig.SPECS) {
+            val value = next.getValue(spec.key)?.toString() ?: continue
+            editor.putString(spec.key, value)
+        }
+        editor.apply()
+        _state.value = next
+    }
+
+    fun setByKey(key: String, rawValue: String): Result<Any?> {
+        val spec = TuningConfig.specFor(key)
+            ?: return Result.failure(IllegalArgumentException("Unknown tuning setting '$key'"))
+        return SettingParser.parse(spec, rawValue).map { parsed ->
+            val next = _state.value.withParsed(key, parsed)
+            prefs.edit().putString(key, rawValue.trim()).apply()
+            _state.value = next
+            next.getValue(key)
+        }
+    }
+
+    fun resetByKey(key: String): Result<Any?> {
+        val spec = TuningConfig.specFor(key)
+            ?: return Result.failure(IllegalArgumentException("Unknown tuning setting '$key'"))
+        return setByKey(key, spec.defaultValue)
+    }
+
+    fun getRedacted(key: String): Any? = _state.value.getValue(key)
+
+    fun listSpecsWithValues(): JSONArray = JSONArray().apply {
+        val cur = _state.value
+        for (spec in TuningConfig.SPECS) {
+            put(spec.toJson(cur.getValue(spec.key)))
+        }
+    }
+
+    companion object {
+        const val PREFS_NAME = "faserf_tuning"
+    }
+}
