@@ -53,7 +53,7 @@ internal fun rememberSmartFeedCards(
             }
         }
     }
-    val playerUi = playerBadgeFlow?.collectAsState(initial = playbackController?.uiState?.value)?.value
+    val playerUi = playerBadgeFlow?.collectAsState(initial = null)?.value
     var haCards by remember { mutableStateOf(loadCachedHaCards(context)) }
     var aiMusicCard by remember { mutableStateOf(loadCachedAiMusicCard(context)) }
     var hermesHubCard by remember { mutableStateOf<SmartFeedCard?>(null) }
