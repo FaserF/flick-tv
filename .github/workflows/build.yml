@@ -61,9 +61,11 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
         run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEYSTORE_ALIAS" ]; then
+          EFF_ALIAS="${ANDROID_KEY_ALIAS:-$ANDROID_KEYSTORE_ALIAS}"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$EFF_ALIAS" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/smarthome-launcher/app/release.jks"
             echo "HAS_KEYSTORE=true" >> "$GITHUB_ENV"
           else
@@ -75,17 +77,20 @@ jobs:
         working-directory: smarthome-launcher
         env:
           KS_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KS_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
-          KS_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KS_ALIAS_FALLBACK: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+          KS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          EFF_ALIAS="${KS_ALIAS:-$KS_ALIAS_FALLBACK}"
+          EFF_KEY_PASS="${KS_KEY_PASSWORD:-$KS_PASSWORD}"
           SIGN_ENV=()
           if [ "$HAS_KEYSTORE" = "true" ]; then
             SIGN_ENV=(
               FLICK_KEYSTORE_FILE="release.jks"
               FLICK_KEYSTORE_PASSWORD="$KS_PASSWORD"
-              FLICK_KEY_ALIAS="$KS_ALIAS"
-              FLICK_KEY_PASSWORD="$KS_KEY_PASSWORD"
+              FLICK_KEY_ALIAS="$EFF_ALIAS"
+              FLICK_KEY_PASSWORD="$EFF_KEY_PASS"
             )
             APK_SUFFIX=""
           else
@@ -122,12 +127,25 @@ jobs:
           cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" \
             "flick-tv-release.apk"
 
+          # 5. Canonical OTA updater APK name matching UpdatePolicy.kt (must be <= 64 MiB).
+          APP_VER="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
+          if [ -z "$APP_VER" ]; then APP_VER="0.4.0"; fi
+          OTA_APK="Smart-Home-Launcher-${APP_VER}.apk"
+          UNIV_BYTES="$(stat -c%s flick-tv-release.apk)"
+          if [ "$UNIV_BYTES" -le 67108864 ]; then
+            cp flick-tv-release.apk "$OTA_APK"
+          else
+            cp flick-arm64-v8a.apk "$OTA_APK"
+          fi
+          echo "OTA_APK=$OTA_APK" >> "$GITHUB_ENV"
+          ls -lh "$OTA_APK" flick-tv-release.apk flick-arm64-v8a.apk
+
       - name: Verify Signature, 16 KB Alignment & Per-ABI Form-Factor Manifests
         working-directory: smarthome-launcher
         run: |
           set -euo pipefail
           BT="$ANDROID_HOME/build-tools/35.0.0"
-          for apk in flick-tv-armeabi-v7a-tvonly.apk flick-arm64-v8a.apk flick-fullfleet-arm64-v8a.apk flick-tv-release.apk; do
+          for apk in flick-tv-armeabi-v7a-tvonly.apk flick-arm64-v8a.apk flick-fullfleet-arm64-v8a.apk flick-tv-release.apk "$OTA_APK"; do
             if [ "$HAS_KEYSTORE" = "true" ]; then
               "$BT/apksigner" verify --print-certs "$apk"
             fi
@@ -139,7 +157,7 @@ jobs:
           # arm64-v8a must remain optional (TV + Phone).
           ARM64_BADGING="$("$BT/aapt2" dump badging flick-arm64-v8a.apk)"
           printf '%s\n' "$ARM64_BADGING" | grep -E "uses-feature-not-required:( name=)?'android\.software\.leanback'"
-          sha256sum flick-tv-armeabi-v7a-tvonly.apk flick-arm64-v8a.apk flick-fullfleet-arm64-v8a.apk flick-tv-release.apk > SHA256SUMS.txt
+          sha256sum flick-tv-armeabi-v7a-tvonly.apk flick-arm64-v8a.apk flick-fullfleet-arm64-v8a.apk flick-tv-release.apk "$OTA_APK" > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - uses: actions/upload-artifact@v7
@@ -150,6 +168,7 @@ jobs:
             smarthome-launcher/flick-arm64-v8a.apk
             smarthome-launcher/flick-fullfleet-arm64-v8a.apk
             smarthome-launcher/flick-tv-release.apk
+            smarthome-launcher/Smart-Home-Launcher-*.apk
             smarthome-launcher/SHA256SUMS.txt
           if-no-files-found: error
 
@@ -162,7 +181,30 @@ jobs:
             smarthome-launcher/flick-arm64-v8a.apk
             smarthome-launcher/flick-fullfleet-arm64-v8a.apk
             smarthome-launcher/flick-tv-release.apk
+            smarthome-launcher/Smart-Home-Launcher-*.apk
             smarthome-launcher/SHA256SUMS.txt
+
+      - name: Auto-Deploy Release via MCPHub ADB (Pixel & Wohnzimmer TV)
+        if: startsWith(github.ref, 'refs/tags/v') && env.HAS_KEYSTORE == 'true'
+        working-directory: smarthome-launcher
+        env:
+          MCPHUB_URL: ${{ secrets.MCPHUB_URL }}
+          MCPHUB_TOKEN: ${{ secrets.MCPHUB_TOKEN }}
+          HA_WEBHOOK_URL: ${{ secrets.HA_WEBHOOK_URL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          APK_PACKAGE_MAP_JSON: '{"Smart-Home-Launcher":"de.fabiseitz.launcher","flick":"de.fabiseitz.launcher"}'
+        run: |
+          if [ -z "$MCPHUB_URL" ] || [ -z "$MCPHUB_TOKEN" ]; then
+            echo "::notice::MCPHUB_URL/MCPHUB_TOKEN not configured on repository; skipping CI ADB push."
+            exit 0
+          fi
+          mkdir -p ./deploy-pixel ./deploy-tv
+          cp flick-fullfleet-arm64-v8a.apk ./deploy-pixel/
+          cp flick-arm64-v8a.apk ./deploy-tv/
+          APKS_DIR=./deploy-pixel ADB_DEVICE="pixel" python3 ../repo-template/scripts/mcphub_adb_deploy.py || true
+          APKS_DIR=./deploy-tv ADB_DEVICE="wohnzimmer" TELEGRAM_NOTIFY_ENABLED="false" python3 ../repo-template/scripts/mcphub_adb_deploy.py || true
 
   windows-desktop:
     runs-on: windows-latest
