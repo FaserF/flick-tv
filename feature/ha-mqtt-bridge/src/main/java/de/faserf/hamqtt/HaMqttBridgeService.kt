@@ -44,6 +44,8 @@ class HaMqttBridgeService : Service() {
     private lateinit var audio: AudioManager
     lateinit var companionServer: de.faserf.hamqtt.companion.TvCompanionServer
         private set
+    private var networkCallback: android.net.ConnectivityManager.NetworkCallback? = null
+    private var deviceEventReceiver: android.content.BroadcastReceiver? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -72,6 +74,8 @@ class HaMqttBridgeService : Service() {
         companionServer.start()
         discovery.start()
         mqtt.start()
+        AutomationRuntimeBridge.init(this, configStore, adb, mqtt, scope)
+        registerSystemEventObservers()
         startTelemetryLoop()
     }
 
@@ -89,6 +93,7 @@ class HaMqttBridgeService : Service() {
 
     override fun onDestroy() {
         if (instance === this) instance = null
+        unregisterSystemEventObservers()
         if (::companionServer.isInitialized) companionServer.stop()
         dualNotify.dismissOverlay()
         discovery.stop()
@@ -333,6 +338,64 @@ class HaMqttBridgeService : Service() {
                 delay(15_000L)
             }
         }
+    }
+
+    private fun registerSystemEventObservers() {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+        val cb = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) {
+                val caps = cm?.getNetworkCapabilities(network)
+                val transport = when {
+                    caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true -> "wifi"
+                    caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "cellular"
+                    caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) == true -> "ethernet"
+                    else -> "other"
+                }
+                AutomationRuntimeBridge.dispatchNetworkTransport(transport)
+            }
+        }
+        networkCallback = cb
+        runCatching { cm?.registerDefaultNetworkCallback(cb) }
+            .onFailure { de.faserf.common.FaserfLogger.w("BridgeService", "NetworkCallback registration failed", it) }
+
+        val rx = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                when (intent.action) {
+                    Intent.ACTION_SCREEN_ON -> AutomationRuntimeBridge.dispatchScreenState(true)
+                    Intent.ACTION_SCREEN_OFF -> AutomationRuntimeBridge.dispatchScreenState(false)
+                    Intent.ACTION_BATTERY_CHANGED -> {
+                        val level = intent.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
+                        val scale = intent.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+                        val status = intent.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
+                        val charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING ||
+                            status == android.os.BatteryManager.BATTERY_STATUS_FULL
+                        if (level >= 0) AutomationRuntimeBridge.dispatchBatteryState((level * 100) / scale, charging)
+                    }
+                }
+            }
+        }
+        deviceEventReceiver = rx
+        val filter = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_BATTERY_CHANGED)
+        }
+        runCatching { registerReceiver(rx, filter) }
+            .onFailure { de.faserf.common.FaserfLogger.w("BridgeService", "Device event receiver registration failed", it) }
+    }
+
+    private fun unregisterSystemEventObservers() {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+        networkCallback?.let { cb ->
+            runCatching { cm?.unregisterNetworkCallback(cb) }
+                .onFailure { de.faserf.common.FaserfLogger.w("BridgeService", "NetworkCallback unregister warning", it) }
+        }
+        networkCallback = null
+        deviceEventReceiver?.let { rx ->
+            runCatching { unregisterReceiver(rx) }
+                .onFailure { de.faserf.common.FaserfLogger.w("BridgeService", "Device event receiver unregister warning", it) }
+        }
+        deviceEventReceiver = null
     }
 
     companion object {

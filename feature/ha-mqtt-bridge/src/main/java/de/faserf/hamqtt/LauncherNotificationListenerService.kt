@@ -54,6 +54,11 @@ class LauncherNotificationListenerService : NotificationListenerService() {
             }
         }
         refreshMediaSession(this)
+        val notifExtras = sbn.notification?.extras
+        val notifBody = "${notifExtras?.getCharSequence("android.title").orEmpty()} ${notifExtras?.getCharSequence("android.text").orEmpty()}".trim()
+        if (notifBody.isNotBlank()) AutomationRuntimeBridge.dispatchNotification(pkg, notifBody)
+        val curMedia = _media.value
+        if (curMedia.isActive) AutomationRuntimeBridge.dispatchMediaMetadata(curMedia.title, curMedia.artist)
         maybeForwardToTv(sbn)
     }
 

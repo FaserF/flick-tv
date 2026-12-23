@@ -114,7 +114,15 @@ fun HermesSuperAppScreen(
                 },
             )
         }
-        HermesVirtualAppRouter(appId = currentApp, env = env, modifier = Modifier.fillMaxSize())
+        if (currentApp == de.faserf.hermes.apps.HermesVirtualAppId.AUTOMATIONS.id) {
+            de.faserf.hermes.apps.AutomationsApp(
+                env = env,
+                onTvAutoGrantAdb = { de.faserf.hamqtt.AutomationRuntimeBridge.autoGrantTvPermissions() },
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            HermesVirtualAppRouter(appId = currentApp, env = env, modifier = Modifier.fillMaxSize())
+        }
         return
     }
 

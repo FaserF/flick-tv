@@ -45,6 +45,7 @@ if (localPackagesDir.resolve("settings.gradle.kts").exists()) {
             substitute(module("de.faserf:settings-ui")).using(project(":settings-ui"))
             substitute(module("de.faserf:tv-remote-core")).using(project(":tv-remote-core"))
             substitute(module("de.faserf:hermes-virtual-apps")).using(project(":hermes-virtual-apps"))
+            substitute(module("de.faserf:automation-core")).using(project(":automation-core"))
         }
     }
 }

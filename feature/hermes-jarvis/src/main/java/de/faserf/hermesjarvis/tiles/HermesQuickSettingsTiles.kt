@@ -76,3 +76,38 @@ class AodModeTileService : TileService() {
         )
     }
 }
+
+/** Quick Settings tile toggling Tailscale On-Demand via explicit BroadcastReceiver intent (Android 17 QPR2). */
+class TailscaleOnDemandTileService : TileService() {
+    private var vpnRequested: Boolean = false
+
+    override fun onStartListening() {
+        qsTile?.apply {
+            label = "Tailscale Auto"
+            state = if (vpnRequested) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            updateTile()
+        }
+    }
+
+    override fun onClick() {
+        vpnRequested = !vpnRequested
+        val action = if (vpnRequested) {
+            "com.tailscale.ipn.CONNECT_VPN"
+        } else {
+            "com.tailscale.ipn.DISCONNECT_VPN"
+        }
+        val intent = Intent(action).apply {
+            setClassName("com.tailscale.ipn", "com.tailscale.ipn.IPNReceiver")
+        }
+        runCatching {
+            sendBroadcast(intent)
+        }.onFailure { err ->
+            de.faserf.common.FaserfLogger.w("TailscaleTile", "Broadcast failed for $action", err)
+            android.widget.Toast.makeText(this, "Tailscale broadcast unavailable", android.widget.Toast.LENGTH_SHORT).show()
+        }
+        qsTile?.apply {
+            state = if (vpnRequested) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            updateTile()
+        }
+    }
+}

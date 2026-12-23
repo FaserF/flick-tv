@@ -1,0 +1,250 @@
+// SPDX-License-Identifier: MIT
+package de.faserf.hamqtt
+
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.widget.Toast
+import de.faserf.automation.ActionSpec
+import de.faserf.automation.ActionStepResult
+import de.faserf.automation.AudioControlKind
+import de.faserf.automation.AutomationActionExecutor
+import de.faserf.automation.AutomationEngine
+import de.faserf.automation.AutomationEvent
+import de.faserf.automation.AutomationKeyValueStore
+import de.faserf.automation.AutomationRule
+import de.faserf.automation.AutomationRuleStore
+import de.faserf.automation.IntentTargetKind
+import de.faserf.automation.MediaActionKind
+import de.faserf.automation.PermissionsHealthInspector
+import de.faserf.automation.SmartAutomationPresets
+import de.faserf.common.EcosystemConfigStore
+import de.faserf.common.FaserfLogger
+import de.faserf.common.HaMqttDiscovery
+import de.faserf.common.MqttClientManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.util.Calendar
+
+private class PrefsAutomationStore(context: Context) : AutomationKeyValueStore {
+    private val prefs = context.applicationContext.getSharedPreferences("faserf_automation_rules", Context.MODE_PRIVATE)
+    override fun getString(key: String, defaultValue: String): String = prefs.getString(key, defaultValue) ?: defaultValue
+    override fun putString(key: String, value: String) {
+        prefs.edit().putString(key, value).apply()
+    }
+}
+
+/**
+ * Process-wide event-driven bridge connecting Android triggers (`Accessibility`, `NotificationListener`,
+ * `NetworkCallback`, battery/screen, `fullFleet` telephony) to [AutomationEngine] with `0%` idle polling.
+ */
+object AutomationRuntimeBridge {
+    private const val TAG = "AutomationBridge"
+    private val fallbackScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @Volatile private var appContext: Context? = null
+    @Volatile private var activeScope: CoroutineScope = fallbackScope
+    @Volatile private var configStore: EcosystemConfigStore? = null
+    @Volatile private var adbClient: LoopbackAdbClient? = null
+    @Volatile private var mqttClient: MqttClientManager? = null
+    @Volatile private var savedMediaVolume: Int? = null
+
+    @Volatile
+    var engine: AutomationEngine? = null
+        private set
+
+    fun init(
+        context: Context,
+        configStore: EcosystemConfigStore,
+        adb: LoopbackAdbClient,
+        mqtt: MqttClientManager,
+        scope: CoroutineScope,
+    ) {
+        val ctx = context.applicationContext
+        this.appContext = ctx
+        this.configStore = configStore
+        this.adbClient = adb
+        this.mqttClient = mqtt
+        this.activeScope = scope
+        if (engine == null) {
+            val ruleStore = AutomationRuleStore(PrefsAutomationStore(ctx))
+            val eng = AutomationEngine(
+                scope = scope,
+                executor = AutomationActionExecutor(::executeAction),
+                ruleStore = ruleStore,
+            )
+            if (eng.rules.value.isEmpty()) {
+                eng.setRules(SmartAutomationPresets.all())
+            }
+            engine = eng
+        }
+        FaserfLogger.i(TAG, "AutomationRuntimeBridge initialized (${engine?.rules?.value?.size ?: 0} rules)")
+    }
+
+    fun dispatchForegroundApp(packageName: String) {
+        if (packageName.isBlank()) return
+        evaluateAsync(AutomationEvent(foregroundPackage = packageName, hourOfDay = currentHour()))
+    }
+
+    fun dispatchNotification(packageName: String, text: String) {
+        if (text.isBlank()) return
+        evaluateAsync(AutomationEvent(notificationPackage = packageName, notificationText = text, hourOfDay = currentHour()))
+    }
+
+    fun dispatchMediaMetadata(title: String, artist: String) {
+        val combined = "$title $artist".trim()
+        if (combined.isBlank()) return
+        evaluateAsync(AutomationEvent(mediaTitleOrText = combined, hourOfDay = currentHour()))
+    }
+
+    fun dispatchNetworkTransport(transport: String, ssid: String = "", atHome: Boolean = false) {
+        evaluateAsync(AutomationEvent(networkTransport = transport, wifiSsid = ssid, isAtHomeWifi = atHome, hourOfDay = currentHour()))
+    }
+
+    fun dispatchBatteryState(percent: Int, isCharging: Boolean) {
+        evaluateAsync(AutomationEvent(batteryPercent = percent, isCharging = isCharging, hourOfDay = currentHour()))
+    }
+
+    fun dispatchScreenState(screenOn: Boolean) {
+        evaluateAsync(AutomationEvent(screenOn = screenOn, hourOfDay = currentHour()))
+    }
+
+    fun dispatchTelephonyEvent(incomingCall: Boolean, smsText: String = "") {
+        evaluateAsync(AutomationEvent(incomingCall = incomingCall, smsText = smsText, hourOfDay = currentHour()))
+    }
+
+    suspend fun autoGrantTvPermissions(): Map<String, Boolean> {
+        val ctx = appContext ?: return emptyMap()
+        val adb = adbClient ?: return emptyMap()
+        val cfg = configStore?.current ?: return emptyMap()
+        val host = cfg.localAdbHost.ifBlank { "127.0.0.1" }
+        val port = cfg.localAdbPort.takeIf { it > 0 } ?: 5555
+        return PermissionsHealthInspector.autoGrantOnTvViaLoopbackAdb(
+            packageName = ctx.packageName,
+            accessibilityServiceComponent = "${ctx.packageName}/${LauncherAccessibilityService::class.java.name}",
+            notificationListenerComponent = "${ctx.packageName}/${LauncherNotificationListenerService::class.java.name}",
+            shellExecutor = { cmd -> adb.shell(cmd, host, port) },
+        )
+    }
+
+    private fun evaluateAsync(event: AutomationEvent) {
+        val eng = engine ?: return
+        activeScope.launch {
+            runCatching { eng.evaluate(event) }
+                .onFailure { err -> FaserfLogger.w(TAG, "Rule evaluation warning: ${err.message}", err) }
+        }
+    }
+
+    private suspend fun executeAction(rule: AutomationRule, action: ActionSpec): ActionStepResult {
+        val ctx = appContext ?: return ActionStepResult(action::class.java.simpleName, false, "Context not ready")
+        return when (action) {
+            is ActionSpec.ExplicitBroadcastIntent -> executeExplicitIntent(ctx, action)
+            is ActionSpec.AudioVolumeDnd -> executeAudioControl(ctx, action)
+            is ActionSpec.MediaTransportAction -> executeMediaAction(ctx, action)
+            is ActionSpec.LocalOrTvNotice -> {
+                activeScope.launch(Dispatchers.Main) {
+                    Toast.makeText(ctx, action.message, Toast.LENGTH_SHORT).show()
+                }
+                ActionStepResult("notice", true, action.message)
+            }
+            is ActionSpec.LoopbackAdbCommand -> {
+                val cfg = configStore?.current
+                val adb = adbClient
+                if (adb == null || cfg == null) return ActionStepResult("adb", false, "ADB unavailable")
+                val res = adb.shell(action.command, cfg.localAdbHost.ifBlank { "127.0.0.1" }, cfg.localAdbPort.takeIf { it > 0 } ?: 5555)
+                ActionStepResult("adb", res.isSuccess, res.getOrDefault(res.exceptionOrNull()?.message.orEmpty()))
+            }
+            is ActionSpec.HaServiceCall -> executeHaCall(action)
+            else -> ActionStepResult(action::class.java.simpleName, true, "delegated (${rule.id})")
+        }
+    }
+
+    private suspend fun executeExplicitIntent(ctx: Context, spec: ActionSpec.ExplicitBroadcastIntent): ActionStepResult {
+        val intent = Intent(spec.action).apply {
+            setClassName(spec.targetPackage, spec.targetClass)
+            spec.extras.forEach { (k, v) -> putExtra(k, v) }
+        }
+        val ok = runCatching {
+            when (spec.target) {
+                IntentTargetKind.BROADCAST_RECEIVER -> ctx.sendBroadcast(intent)
+                IntentTargetKind.ACTIVITY -> ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                IntentTargetKind.SERVICE -> ctx.startService(intent)
+            }
+            true
+        }.getOrElse { err ->
+            FaserfLogger.w(TAG, "Explicit intent failed for ${spec.targetClass}", err)
+            false
+        }
+        if (ok) return ActionStepResult("intent:${spec.action}", true, spec.targetClass)
+        if (spec.quickTileFallback.isNotBlank()) {
+            val adb = adbClient
+            val cfg = configStore?.current
+            if (adb != null && cfg != null) {
+                val res = adb.shell(spec.quickTileFallback, cfg.localAdbHost.ifBlank { "127.0.0.1" }, cfg.localAdbPort.takeIf { it > 0 } ?: 5555)
+                return ActionStepResult("quick_tile_fallback", res.isSuccess, spec.quickTileFallback)
+            }
+        }
+        return ActionStepResult("intent:${spec.action}", false, "No fallback available")
+    }
+
+    private fun executeAudioControl(ctx: Context, spec: ActionSpec.AudioVolumeDnd): ActionStepResult {
+        val audio = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        return when (spec.control) {
+            AudioControlKind.MUTE_MEDIA -> {
+                if (savedMediaVolume == null) savedMediaVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+                audio.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
+                ActionStepResult("mute_media", true)
+            }
+            AudioControlKind.RESTORE_MEDIA -> {
+                savedMediaVolume?.let { audio.setStreamVolume(AudioManager.STREAM_MUSIC, it, 0) }
+                savedMediaVolume = null
+                ActionStepResult("restore_media", true)
+            }
+            AudioControlKind.SET_MEDIA_VOLUME -> {
+                val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                val target = ((spec.volumePercent ?: 50).coerceIn(0, 100) * max) / 100
+                audio.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+                ActionStepResult("set_volume", true, "${spec.volumePercent}%")
+            }
+            AudioControlKind.ENABLE_DND -> {
+                if (nm.isNotificationPolicyAccessGranted) nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+                ActionStepResult("enable_dnd", nm.isNotificationPolicyAccessGranted)
+            }
+            AudioControlKind.DISABLE_DND -> {
+                if (nm.isNotificationPolicyAccessGranted) nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+                ActionStepResult("disable_dnd", nm.isNotificationPolicyAccessGranted)
+            }
+        }
+    }
+
+    private fun executeMediaAction(ctx: Context, spec: ActionSpec.MediaTransportAction): ActionStepResult {
+        val cmd = when (spec.action) {
+            MediaActionKind.PLAY_PAUSE -> "play_pause"
+            MediaActionKind.PAUSE -> "pause"
+            MediaActionKind.RESUME -> "play"
+            MediaActionKind.NEXT -> "next"
+            MediaActionKind.PREVIOUS -> "prev"
+        }
+        LauncherNotificationListenerService.sendTransportCommand(ctx, cmd)
+        return ActionStepResult("media:$cmd", true)
+    }
+
+    private fun executeHaCall(spec: ActionSpec.HaServiceCall): ActionStepResult {
+        if (spec.telegramApprovalRequired) {
+            return ActionStepResult("ha:${spec.domain}.${spec.service}", false, "Telegram approval required", gatedByTelegram = true)
+        }
+        val cfg = configStore?.current ?: return ActionStepResult("ha", false, "Config missing")
+        val mqtt = mqttClient ?: return ActionStepResult("ha", false, "MQTT missing")
+        val base = HaMqttDiscovery.baseTopic(cfg.topicPrefix, cfg.deviceId)
+        val payload = JSONObject().put("domain", spec.domain).put("service", spec.service).put("target", spec.targetDevice).toString()
+        val published = mqtt.publish("$base/automation/service", payload, qos = 1, retained = false)
+        return ActionStepResult("ha:${spec.domain}.${spec.service}", published, spec.targetDevice)
+    }
+
+    private fun currentHour(): Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+}

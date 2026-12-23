@@ -26,8 +26,8 @@ android {
         applicationId = "de.fabiseitz.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 249
-        versionName = "0.2.49"
+        versionCode = 250
+        versionName = "0.3.0"
     }
     flavorDimensions += "tier"
     productFlavors {
@@ -74,12 +74,13 @@ dependencies {
     implementation(project(":feature:media-hub-ecosystem"))
     implementation(project(":feature:launcher-ux"))
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
-    implementation("de.faserf:updater-core:8.4.0")
-    implementation("de.faserf:updater-ui:8.4.0")
-    implementation("de.faserf:virtual-apps-core:8.4.0")
-    implementation("de.faserf:settings-ui:8.4.0")
-    implementation("de.faserf:tv-remote-core:8.4.0")
-    implementation("de.faserf:hermes-virtual-apps:8.4.0")
+    implementation("de.faserf:updater-core:8.5.0")
+    implementation("de.faserf:updater-ui:8.5.0")
+    implementation("de.faserf:virtual-apps-core:8.5.0")
+    implementation("de.faserf:settings-ui:8.5.0")
+    implementation("de.faserf:tv-remote-core:8.5.0")
+    implementation("de.faserf:hermes-virtual-apps:8.5.0")
+    implementation("de.faserf:automation-core:8.5.0")
     implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.32.0")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.activity:activity-compose:1.9.3")

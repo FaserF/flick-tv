@@ -41,9 +41,14 @@ internal fun FaserfOverlayHost(
         if (standalone) activity.finish()
     }
     val openDocsUrl: (String) -> Unit = { url ->
-        runCatching {
-            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.onFailure { FaserfLogger.w("OverlayHost", "Failed opening docs URL $url", it) }
+        if (url.startsWith("faserf-app://")) {
+            val id = url.removePrefix("faserf-app://").trim('/')
+            ecosystem.openSurfaceById(id, standalone = false)
+        } else {
+            runCatching {
+                activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.onFailure { FaserfLogger.w("OverlayHost", "Failed opening docs URL $url", it) }
+        }
     }
 
     when (ecoOverlay) {

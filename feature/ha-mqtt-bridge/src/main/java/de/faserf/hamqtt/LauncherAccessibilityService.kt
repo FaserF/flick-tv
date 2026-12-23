@@ -23,6 +23,7 @@ class LauncherAccessibilityService : AccessibilityService() {
             event.packageName?.toString()?.let { pkg ->
                 foregroundPackage = pkg
                 onForegroundChanged?.invoke(pkg)
+                AutomationRuntimeBridge.dispatchForegroundApp(pkg)
             }
         }
     }
