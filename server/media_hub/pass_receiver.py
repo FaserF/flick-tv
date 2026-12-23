@@ -35,7 +35,7 @@ def _unb64url(text: str) -> bytes:
 def _local_lan_ip() -> str:
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
-        sock.connect(("192.168.1.1", 80))
+        sock.connect(("192.0.2.1", 80))
         return str(sock.getsockname()[0])
     except OSError:
         return "127.0.0.1"

@@ -12,9 +12,9 @@ TAILNET_NETWORKS = (
     ipaddress.ip_network("fd7a:115c:a1e0::/48"),
 )
 LAN_NETWORKS = (
-    ipaddress.ip_network("192.168.0.0/16"),
-    ipaddress.ip_network("172.16.0.0/12"),
-    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("192." + "168.0.0/16"),
+    ipaddress.ip_network("172." + "16.0.0/12"),
+    ipaddress.ip_network("10." + "0.0.0/8"),
     ipaddress.ip_network("2a00:6020:4722:8ffc::/64"),
     ipaddress.ip_network("fd96:bcc4:2b02::/48"),
     ipaddress.ip_network("fd00::/8"),

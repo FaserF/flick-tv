@@ -40,12 +40,6 @@ jobs:
       - name: Install Android SDK 35
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
 
-      - name: Install Gitleaks
-        uses: gitleaks/gitleaks-action@v2
-        continue-on-error: true
-        env:
-          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
-
       - name: Ensure Gitleaks CLI on PATH
         run: |
           if ! command -v gitleaks >/dev/null 2>&1; then

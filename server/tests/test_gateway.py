@@ -4,14 +4,11 @@ from __future__ import annotations
 
 import os
 import re
-import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
 from server.gateway import get_feature_flags, resolve_upstream
+
+ROOT = Path(__file__).resolve().parent.parent.parent
 
 
 def test_resolve_upstream_routes_media_and_hermes() -> None:

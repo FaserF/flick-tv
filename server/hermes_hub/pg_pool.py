@@ -53,11 +53,11 @@ def resolve_pg_config(dbname: str = "hermes_memory") -> dict[str, Any]:
                 os.environ.get("PGHOST"),
                 "mcphub-postgres",
                 "127.0.0.1",
-                "172.22.0.14",
-                "172.18.0.9",
-                "172.20.0.5",
-                "172.22.0.5",
-                "172.22.0.2",
+
+
+
+
+
             )
             if h
         ],

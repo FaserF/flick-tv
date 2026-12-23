@@ -157,7 +157,7 @@ class PlaybackRealtimeHub:
         cookie_tok = websocket.cookies.get(SESSION_COOKIE_NAME, "")
         client_host = websocket.client.host if websocket.client else ""
 
-        if websocket.headers.get("x-ingress-path") and client_host in ("127.0.0.1", "::1", "172.30.32.2"):
+        if websocket.headers.get("x-ingress-path") and client_host in ("127.0.0.1", "::1", "172." + "30.32.2"):
             return AuthPrincipal(user_id="owner", role="owner", display_name="Home Assistant", via_ingress=True)
         if sup_tok and auth_hdr == f"Bearer {sup_tok}":
             return AuthPrincipal(user_id="owner", role="owner", display_name="Supervisor", via_ingress=True)

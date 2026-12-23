@@ -176,7 +176,7 @@ A2A_NODES: dict[str, dict[str, Any]] = {
                 "tags": ["windows", "desktop", "uia"],
             },
         ],
-        "default_workspace": r"C:\Users\fabian\GitHub\Jarvis",
+        "default_workspace": os.environ.get("DESKTOP_DEFAULT_WORKSPACE", ""),
         "capabilities": ["code", "windows", "mobile", "portable"],
     },
 }

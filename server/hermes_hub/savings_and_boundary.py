@@ -36,7 +36,7 @@ def _redact_path(p: str) -> str:
         return ""
     return (
         p.replace("/opt/docker/stacks/jarvis", "<STACK_ROOT>")
-        .replace("/home/ubuntu", "~")
+        .replace(os.path.expanduser("~"), "~")
         .replace("c:\\Users\\fabia", "~")
         .replace("C:\\Users\\fabia", "~")
     )

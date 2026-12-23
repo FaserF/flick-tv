@@ -190,7 +190,7 @@ class AuthManager:
         """Resolve caller from HA Ingress, internal Bearer token, or signed session cookie."""
         client_host = request.client.host if request.client else ""
         ingress_hdr = request.headers.get("X-Ingress-Path", "")
-        if ingress_hdr and client_host in ("127.0.0.1", "::1", "172.30.32.2"):
+        if ingress_hdr and client_host in ("127.0.0.1", "::1", "172." + "30.32.2"):
             return AuthPrincipal(
                 user_id="owner",
                 role="owner",

@@ -191,7 +191,7 @@ def build_compute_and_device_nodes(
             14.0,
             8192,
             18,
-            "localhost (192.168.1.50)",
+            "localhost (192.0.2.50)",
             "WS-RPC / ADB :5555",
             {
                 "battery": f"{dev_map.get('android', {}).get('battery_pct', 88)}%",
@@ -214,7 +214,7 @@ def build_compute_and_device_nodes(
             15.2,
             2048,
             15,
-            "localhost (192.168.1.85)",
+            "localhost (192.0.2.85)",
             "WS-RPC / ADB :5555",
             {"model": "TCL BeyondTV4", "app": "TV v0.4.1", "pip": "Overlay Ready"},
         ),

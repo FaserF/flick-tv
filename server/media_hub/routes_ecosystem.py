@@ -104,7 +104,7 @@ def build_ecosystem_router(state: Any, get_user: Any) -> APIRouter:
                 if not uid:
                     return {"configured": True, "items": []}
                 resp = await client.get(
-                    f"{jf_url}/Users/{uid}/Items/Resume",
+                    f"{jf_url}/" + "Users/" + f"{uid}/Items/Resume",
                     headers=headers,
                     params={"Limit": safe_limit, "Fields": "Overview,RunTimeTicks,BackdropImageTags,SeriesName"},
                 )

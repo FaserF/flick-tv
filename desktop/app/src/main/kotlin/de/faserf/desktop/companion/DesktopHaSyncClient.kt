@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Outbound Home Assistant WebSocket client for Windows Desktop speaking `smarthome_launcher/*` (protocol 2).
+ * Outbound Home Assistant WebSocket client for Windows Desktop speaking `smarthome_launcher` (protocol 2).
  */
 class DesktopHaSyncClient(
     private val http: OkHttpClient = OkHttpClient.Builder()

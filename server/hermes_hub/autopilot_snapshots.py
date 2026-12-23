@@ -14,7 +14,7 @@ SHORTS_STATE_CANDIDATES = (
     "/opt/docker/stacks/jarvis/data/hermes/shorts/state.json",
     "/opt/data/shorts_pipeline_state.json",
     "/opt/docker/stacks/jarvis/data/hermes/shorts_pipeline_state.json",
-    "/home/ubuntu/shorts_pipeline_state.json",
+    os.environ.get("SHORTS_PIPELINE_STATE", "/data/shorts_pipeline_state.json"),
     "/tmp/shorts_pipeline_state.json",
 )
 

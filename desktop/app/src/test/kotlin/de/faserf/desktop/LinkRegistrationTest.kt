@@ -23,10 +23,10 @@ class LinkRegistrationTest {
 
     @Test
     fun onlyPortableLinuxCopyRegistersItself() {
-        val tarball = Path.of("/home/user/SmartHomeLauncher/bin/SmartHomeLauncher")
+        val tarball = Path.of("/opt/testuser/SmartHomeLauncher/bin/SmartHomeLauncher")
         assertTrue(LinkRegistration.isPortableLinuxCopy(tarball, emptyMap()))
         assertFalse(LinkRegistration.isPortableLinuxCopy(tarball, mapOf("FLATPAK_ID" to "de.faserf.smarthomelauncher")))
-        assertFalse(LinkRegistration.isPortableLinuxCopy(tarball, mapOf("APPIMAGE" to "/home/user/app.AppImage")))
+        assertFalse(LinkRegistration.isPortableLinuxCopy(tarball, mapOf("APPIMAGE" to "/opt/testuser/app.AppImage")))
         assertFalse(LinkRegistration.isPortableLinuxCopy(Path.of("/opt/smarthomelauncher/bin/SmartHomeLauncher"), emptyMap()))
     }
 
@@ -36,8 +36,8 @@ class LinkRegistrationTest {
             "\"C:\\Apps\\SmartHomeLauncher\\SmartHomeLauncher.exe\" \"%1\"",
             LinkRegistration.windowsCommand(Path.of("C:\\Apps\\SmartHomeLauncher\\SmartHomeLauncher.exe")),
         )
-        val desktop = LinkRegistration.linuxDesktopFile(Path.of("/home/user/My Apps/bin/SmartHomeLauncher"))
-        assertTrue("Exec=\"/home/user/My Apps/bin/SmartHomeLauncher\" %u\n" in desktop)
+        val desktop = LinkRegistration.linuxDesktopFile(Path.of("/opt/testuser/My Apps/bin/SmartHomeLauncher"))
+        assertTrue("Exec=\"/opt/testuser/My Apps/bin/SmartHomeLauncher\" %u\n" in desktop)
         assertTrue("MimeType=x-scheme-handler/faserf-app;\n" in desktop)
         assertTrue("NoDisplay=true\n" in desktop)
     }
