@@ -99,31 +99,31 @@ class EcosystemConfigTest {
         assertTrue(MutualDiscoveryClient.isTailnetHost("http://100.100.1.2:8198"))
         assertTrue(MutualDiscoveryClient.isTailnetHost("http://100.127.255.1:8198"))
         assertTrue(MutualDiscoveryClient.isTailnetHost("https://media-box.example.ts.net"))
-        assertFalse(MutualDiscoveryClient.isTailnetHost("http://192.168.1.25:8198"))
+        assertFalse(MutualDiscoveryClient.isTailnetHost("http://203.0.113.25:8198"))
         assertFalse(MutualDiscoveryClient.isTailnetHost("http://100.63.0.1:8198"))
 
-        assertEquals("http://192.168.1.20:8198", MutualDiscoveryClient.formatServiceUrl("192.168.1.20", 8198))
+        assertEquals("http://192.0.2.20:8198", MutualDiscoveryClient.formatServiceUrl("192.0.2.20", 8198))
         assertEquals("http://[fe80::1]:8198", MutualDiscoveryClient.formatServiceUrl("fe80::1%wlan0", 8198))
-        assertNull(MutualDiscoveryClient.formatServiceUrl("192.168.1.20", 0))
-        assertNull(MutualDiscoveryClient.normalizeBaseUrl("ftp://192.168.1.20:8198"))
-        assertNull(MutualDiscoveryClient.normalizeBaseUrl("http://192.168.1.20:8198\r\nbad"))
+        assertNull(MutualDiscoveryClient.formatServiceUrl("192.0.2.20", 0))
+        assertNull(MutualDiscoveryClient.normalizeBaseUrl("ftp://192.0.2.20:8198"))
+        assertNull(MutualDiscoveryClient.normalizeBaseUrl("http://192.0.2.20:8198\r\nbad"))
 
         val raw = """{
             "service":"media_hub",
             "instance_id":"hub-1",
             "version":"2.0.0",
-            "lan_url":"http://192.168.1.50:8198/",
+            "lan_url":"http://198.51.100.50:8198/",
             "tailnet_url":"https://hub.example.ts.net/",
             "capabilities":["media_hub","handoff"],
             "auth_modes":["tv_qr_pairing"]
         }"""
         val parsed = MutualDiscoveryClient.parseAnnouncement(raw)
         assertNotNull(parsed)
-        assertEquals("http://192.168.1.50:8198", parsed!!.baseUrl)
-        assertEquals("http://192.168.1.50:8198", parsed.lanUrl)
+        assertEquals("http://198.51.100.50:8198", parsed!!.baseUrl)
+        assertEquals("http://198.51.100.50:8198", parsed.lanUrl)
         assertEquals("https://hub.example.ts.net", parsed.tailnetUrl)
         assertEquals(
-            "http://192.168.1.50:8198",
+            "http://198.51.100.50:8198",
             MutualDiscoveryClient.pickPreferredUrl(parsed.lanUrl, parsed.tailnetUrl, parsed.baseUrl),
         )
         assertEquals(
