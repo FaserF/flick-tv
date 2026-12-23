@@ -588,6 +588,9 @@ class MainActivity : ComponentActivity() {
                                                     de.faserf.common.HaAlertInterpreter.snooze(eid)
                                                     model.message("Alert snoozed for 2 hours")
                                                 },
+                                                onOpenHermes = { selectedTab = app.flick.tv.home.LauncherTab.Hermes },
+                                                onToggleMedia = { ecosystem.playbackController.togglePlayPause() },
+                                                onNextMedia = { ecosystem.playbackController.skipNext() },
                                             )
                                         }
                                         }

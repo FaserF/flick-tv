@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widgets_title">Smarte Widgets</string>
+    <string name="widgets_subtitle">Live, kontextbezogene Karten für Android TV &amp; Pixel.</string>
+    <string name="widgets_customize">Anpassen</string>
+    <string name="widgets_done">Fertig</string>
+    <string name="widgets_reset_order">Zurücksetzen</string>
+    <string name="widgets_hidden_empty">Alle Widgets sind ausgeblendet. Tippe auf Zurücksetzen.</string>
+
+    <string name="greeting_morning">Guten Morgen</string>
+    <string name="greeting_afternoon">Guten Tag</string>
+    <string name="greeting_evening">Guten Abend</string>
+    <string name="greeting_night">Gute Nacht</string>
+
+    <string name="widget_at_a_glance_badge">AUF EINEN BLICK</string>
+    <string name="widget_weather_badge">WETTER</string>
+    <string name="widget_weather_empty_title">Wetter bereit</string>
+    <string name="widget_weather_empty_subtitle">Live-Vorhersage wird automatisch aktualisiert.</string>
+
+    <string name="widget_calendar_badge">DEMNÄCHST</string>
+    <string name="widget_calendar_empty_title">Freier Kalender</string>
+    <string name="widget_calendar_empty_subtitle">Aktuell stehen keine Termine an.</string>
+
+    <string name="widget_home_badge_calm">ZUHAUSE</string>
+    <string name="widget_home_badge_alert">HINWEIS</string>
+    <string name="widget_home_calm_title">Alles ruhig im Haus</string>
+    <string name="widget_home_calm_subtitle">Keine offenen Sicherheits-, Akku- oder Geräte-Hinweise.</string>
+    <string name="widget_home_snooze">2h Snooze</string>
+    <string name="widget_home_open">Home öffnen</string>
+    <string name="widget_home_lights_on">%1$d Lichter an</string>
+
+    <string name="widget_media_badge">LÄUFT GERADE</string>
+    <string name="widget_media_idle_title">Bereit zur Wiedergabe</string>
+    <string name="widget_media_idle_subtitle">Musik, Podcasts oder IPTV jederzeit fortsetzen.</string>
+    <string name="widget_media_open_hub">Media Hub</string>
+    <string name="widget_media_play_pause">Play / Pause</string>
+    <string name="widget_media_next">Weiter</string>
+
+    <string name="widget_actions_badge">SCHNELLZUGRIFF</string>
+    <string name="widget_action_lights">Lichter</string>
+    <string name="widget_action_media">Medien</string>
+    <string name="widget_action_remote">Remote</string>
+    <string name="widget_action_hermes">Hermes</string>
+
+    <string name="widget_pin">Anheften</string>
+    <string name="widget_unpin">Lösen</string>
+    <string name="widget_hide">Ausblenden</string>
+    <string name="widget_show">Einblenden</string>
+    <string name="widget_move_up">Hoch</string>
+    <string name="widget_move_down">Runter</string>
+</resources>

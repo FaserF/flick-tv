@@ -1,11 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Smart Home Launcher</string>
-    <string name="vapp_settings_short">Settings</string>
-    <string name="vapp_settings_long">Launcher Settings</string>
-    <string name="vapp_remote_short">Remote</string>
-    <string name="vapp_remote_long">Remote Control</string>
-    <string name="vapp_mediahub_short">Media Hub</string>
-    <string name="vapp_mediahub_long">Media Hub (Revera)</string>
-    <string name="vapp_hermes_short">Hermes</string>
-    <string name="vapp_hermes_long">Hermes AI Hub</string>
+    <string name="widgets_title">Smart Widgets</string>
+    <string name="widgets_subtitle">Live, context-aware cards personalized across Android TV &amp; Pixel.</string>
+    <string name="widgets_customize">Customize</string>
+    <string name="widgets_done">Done</string>
+    <string name="widgets_reset_order">Reset</string>
+    <string name="widgets_hidden_empty">All widgets are hidden. Tap Reset to restore them.</string>
+
+    <string name="greeting_morning">Good morning</string>
+    <string name="greeting_afternoon">Good afternoon</string>
+    <string name="greeting_evening">Good evening</string>
+    <string name="greeting_night">Good night</string>
+
+    <string name="widget_at_a_glance_badge">AT A GLANCE</string>
+    <string name="widget_weather_badge">WEATHER</string>
+    <string name="widget_weather_empty_title">Weather ready</string>
+    <string name="widget_weather_empty_subtitle">Live forecast syncs automatically.</string>
+
+    <string name="widget_calendar_badge">UPCOMING</string>
+    <string name="widget_calendar_empty_title">Clear schedule</string>
+    <string name="widget_calendar_empty_subtitle">No upcoming events right now.</string>
+
+    <string name="widget_home_badge_calm">HOME STATUS</string>
+    <string name="widget_home_badge_alert">HOME ALERT</string>
+    <string name="widget_home_calm_title">Everything looks good</string>
+    <string name="widget_home_calm_subtitle">No active security, battery, or device alerts.</string>
+    <string name="widget_home_snooze">2h Snooze</string>
+    <string name="widget_home_open">Open Home</string>
+    <string name="widget_home_lights_on">%1$d lights on</string>
+
+    <string name="widget_media_badge">NOW PLAYING</string>
+    <string name="widget_media_idle_title">Ready to play</string>
+    <string name="widget_media_idle_subtitle">Resume your music, podcasts, or IPTV anytime.</string>
+    <string name="widget_media_open_hub">Media Hub</string>
+    <string name="widget_media_play_pause">Play / Pause</string>
+    <string name="widget_media_next">Next</string>
+
+    <string name="widget_actions_badge">QUICK ACTIONS</string>
+    <string name="widget_action_lights">Lights</string>
+    <string name="widget_action_media">Media</string>
+    <string name="widget_action_remote">Remote</string>
+    <string name="widget_action_hermes">Hermes</string>
+
+    <string name="widget_pin">Pin</string>
+    <string name="widget_unpin">Unpin</string>
+    <string name="widget_hide">Hide</string>
+    <string name="widget_show">Show</string>
+    <string name="widget_move_up">Up</string>
+    <string name="widget_move_down">Down</string>
 </resources>

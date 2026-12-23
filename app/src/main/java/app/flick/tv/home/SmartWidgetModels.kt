@@ -1,0 +1,70 @@
+package app.flick.tv.home
+
+internal enum class SmartWidgetId {
+    AT_A_GLANCE,
+    WEATHER,
+    CALENDAR,
+    HOME_CONTROLS,
+    MEDIA_NOW_PLAYING,
+    QUICK_ACTIONS,
+}
+
+internal data class SmartWidgetContext(
+    val hourOfDay: Int,
+    val hasActiveAlert: Boolean = false,
+    val hasUpcomingEvent: Boolean = false,
+    val isMediaPlaying: Boolean = false,
+    val activeLightsCount: Int = 0,
+)
+
+internal data class SmartWidgetPrefs(
+    val pinnedIds: Set<SmartWidgetId> = emptySet(),
+    val hiddenIds: Set<SmartWidgetId> = emptySet(),
+    val manualOrder: List<SmartWidgetId> = emptyList(),
+)
+
+/**
+ * Context-aware ranking engine for Pixel-style Smart Widgets:
+ * - Honors hidden widgets and explicit user pinning/manual order first.
+ * - Dynamically boosts alerts, live playback, upcoming events, and evening lighting.
+ */
+internal fun rankSmartWidgets(
+    ctx: SmartWidgetContext,
+    prefs: SmartWidgetPrefs = SmartWidgetPrefs(),
+): List<SmartWidgetId> {
+    val visible = SmartWidgetId.entries.filter { it !in prefs.hiddenIds }
+    if (visible.isEmpty()) return emptyList()
+
+    val manualIndex = prefs.manualOrder.withIndex().associate { (i, id) -> id to i }
+    return visible.sortedWith(
+        compareByDescending<SmartWidgetId> { it == SmartWidgetId.AT_A_GLANCE && it !in prefs.hiddenIds && it !in prefs.pinnedIds }
+            .thenByDescending { it in prefs.pinnedIds }
+            .thenBy { manualIndex[it] ?: Int.MAX_VALUE }
+            .thenByDescending { contextualPriorityScore(it, ctx) }
+            .thenBy { it.ordinal },
+    )
+}
+
+internal fun contextualPriorityScore(id: SmartWidgetId, ctx: SmartWidgetContext): Int = when (id) {
+    SmartWidgetId.AT_A_GLANCE -> 100
+    SmartWidgetId.HOME_CONTROLS -> when {
+        ctx.hasActiveAlert -> 90
+        ctx.hourOfDay in 18..23 || ctx.activeLightsCount > 0 -> 55
+        else -> 35
+    }
+    SmartWidgetId.MEDIA_NOW_PLAYING -> if (ctx.isMediaPlaying) 85 else 30
+    SmartWidgetId.CALENDAR -> when {
+        ctx.hasUpcomingEvent -> 75
+        ctx.hourOfDay in 6..11 -> 60
+        else -> 25
+    }
+    SmartWidgetId.WEATHER -> if (ctx.hourOfDay in 6..18) 65 else 20
+    SmartWidgetId.QUICK_ACTIONS -> 15
+}
+
+internal fun greetingResKey(hourOfDay: Int): String = when (hourOfDay.mod(24)) {
+    in 5..11 -> "morning"
+    in 12..17 -> "afternoon"
+    in 18..22 -> "evening"
+    else -> "night"
+}
