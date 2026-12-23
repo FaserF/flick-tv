@@ -1,5 +1,8 @@
 package app.flick.tv.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.*
@@ -36,21 +40,20 @@ internal fun AppCard(
     modifier: Modifier = Modifier,
     moving: Boolean = false,
     enabled: Boolean = true,
+    tileWidth: Dp = TvLayout.appTileWidth(compact),
+    focusedScale: Float = 1.06f,
+    showFocusedLabel: Boolean = false,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
 ) {
-    TvFocusSurface(
-        onClick = onClick,
-        onLongClick = onLongClick,
-        enabled = enabled,
-        modifier = modifier.width(TvLayout.appTileWidth(compact)).aspectRatio(16f / 9f),
-    ) {
+    var focused by remember { mutableStateOf(false) }
+    val surfaceContent: @Composable BoxScope.() -> Unit = {
         if (app.artwork != null) {
             val ctx = androidx.compose.ui.platform.LocalContext.current
             val iconReq = remember(app.packageName, app.artwork, app.artworkIsBanner, ctx) {
                 coil.request.ImageRequest.Builder(ctx)
                     .data(app.artwork)
-                    .size(if (app.artworkIsBanner) 288 else 96, if (app.artworkIsBanner) 162 else 96)
+                    .size(if (app.artworkIsBanner) 360 else 112, if (app.artworkIsBanner) 202 else 112)
                     .crossfade(false)
                     .allowHardware(true)
                     .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
@@ -71,6 +74,60 @@ internal fun AppCard(
         }
         if (moving) Icon(Icons.Default.SwapHoriz, "Moving ${app.name}", Modifier.align(Alignment.BottomCenter).padding(6.dp))
     }
+
+    if (!showFocusedLabel) {
+        TvFocusSurface(
+            onClick = onClick,
+            onLongClick = onLongClick,
+            enabled = enabled,
+            focusedScale = focusedScale,
+            focusedBorderColor = Color.White,
+            focusedBorderWidth = 2.5.dp,
+            focusedGlowColor = Color(0x6638BDF8),
+            focusedGlowElevation = 14.dp,
+            modifier = modifier.width(tileWidth).aspectRatio(16f / 9f),
+            content = surfaceContent,
+        )
+        return
+    }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        TvFocusSurface(
+            onClick = onClick,
+            onLongClick = onLongClick,
+            enabled = enabled,
+            focusedScale = focusedScale,
+            focusedBorderColor = Color.White,
+            focusedBorderWidth = 2.5.dp,
+            focusedGlowColor = Color(0x6638BDF8),
+            focusedGlowElevation = 14.dp,
+            modifier = modifier
+                .width(tileWidth)
+                .aspectRatio(16f / 9f)
+                .onFocusChanged { focused = it.isFocused },
+            content = surfaceContent,
+        )
+        AnimatedVisibility(
+            visible = focused,
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            Text(
+                app.name,
+                color = Color.White,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.width(tileWidth),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        }
+    }
 }
 
 private val deniedArtworkAuthorities: MutableSet<String> =
@@ -81,6 +138,8 @@ internal fun ContinueCard(
     item: ContinueItem,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    cardWidth: Dp = 184.dp,
+    focusedScale: Float = 1.06f,
     onFocused: (de.faserf.common.SeerrWallpaperItem) -> Unit = {},
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -134,8 +193,14 @@ internal fun ContinueCard(
         onClick = onClick,
         onLongClick = onLongClick,
         enabled = enabled,
+        focusedScale = focusedScale,
+        focusedBorderColor = Color.White,
+        focusedBorderWidth = 2.5.dp,
+        focusedGlowColor = Color(0x6638BDF8),
+        focusedGlowElevation = 14.dp,
         modifier = modifier
-            .size(184.dp, 103.dp)
+            .width(cardWidth)
+            .aspectRatio(16f / 9f)
             .onFocusChanged { f ->
                 if (f.isFocused && displayUrl != null && displayUrl.startsWith("http")) {
                     val r = ratings

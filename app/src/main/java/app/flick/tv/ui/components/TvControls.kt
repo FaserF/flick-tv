@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -34,6 +35,10 @@ fun TvFocusSurface(
     interactionSource: MutableInteractionSource? = null,
     containerColor: Color = FlickColors.Surface,
     focusedScale: Float = 1.06f,
+    focusedBorderColor: Color = FlickColors.FocusBackground,
+    focusedBorderWidth: Dp = 2.dp,
+    focusedGlowColor: Color = Color(0x4D38BDF8),
+    focusedGlowElevation: Dp = 10.dp,
     enabled: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -56,9 +61,9 @@ fun TvFocusSurface(
             pressedContentColor = FlickColors.FocusForeground,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = focusedScale, pressedScale = if (focusedScale > 1f) 1.01f else 1f),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(Color(0x4D38BDF8), 10.dp)),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(focusedGlowColor, focusedGlowElevation)),
         border = ClickableSurfaceDefaults.border(
-            focusedBorder = Border(BorderStroke(2.dp, FlickColors.FocusBackground), shape = shape),
+            focusedBorder = Border(BorderStroke(focusedBorderWidth, focusedBorderColor), shape = shape),
         ),
         interactionSource = interactions,
         content = content,

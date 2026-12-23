@@ -7,11 +7,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -50,6 +52,8 @@ internal fun JellyfinRecsRow(
     scrollState: LazyListState,
     startPad: androidx.compose.ui.unit.Dp,
     enabled: Boolean,
+    cardWidth: androidx.compose.ui.unit.Dp = 184.dp,
+    focusedScale: Float = 1.06f,
     itemModifier: (Int, JellyfinRecItem) -> Modifier,
     onFocused: (SeerrWallpaperItem) -> Unit,
     onClick: (JellyfinRecItem) -> Unit,
@@ -58,12 +62,14 @@ internal fun JellyfinRecsRow(
         state = scrollState,
         modifier = Modifier.fillMaxWidth().horizontalFadingEdges(scrollState, startFade = 56.dp, endFade = 40.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(start = startPad, end = TvLayout.SafeHorizontal, top = 4.dp, bottom = 6.dp),
+        contentPadding = PaddingValues(start = startPad, end = TvLayout.SafeHorizontal, top = 6.dp, bottom = 10.dp),
     ) {
         itemsIndexed(items, key = { _, it -> "jf_rec_${it.id}" }) { index, rec ->
             JellyfinRecCard(
                 item = rec,
                 enabled = enabled,
+                cardWidth = cardWidth,
+                focusedScale = focusedScale,
                 modifier = itemModifier(index, rec),
                 onFocused = {
                     if (rec.backdropUrl.startsWith("http")) {
@@ -96,6 +102,8 @@ internal fun JellyfinRecsRow(
 private fun JellyfinRecCard(
     item: JellyfinRecItem,
     enabled: Boolean,
+    cardWidth: androidx.compose.ui.unit.Dp = 184.dp,
+    focusedScale: Float = 1.06f,
     modifier: Modifier = Modifier,
     onFocused: () -> Unit,
     onClick: () -> Unit,
@@ -114,8 +122,14 @@ private fun JellyfinRecCard(
     TvFocusSurface(
         onClick = onClick,
         enabled = enabled,
+        focusedScale = focusedScale,
+        focusedBorderColor = Color.White,
+        focusedBorderWidth = 2.5.dp,
+        focusedGlowColor = Color(0x6638BDF8),
+        focusedGlowElevation = 14.dp,
         modifier = modifier
-            .size(184.dp, 103.dp)
+            .width(cardWidth)
+            .aspectRatio(16f / 9f)
             .onFocusChanged { if (it.isFocused) onFocused() },
     ) {
         AsyncImage(

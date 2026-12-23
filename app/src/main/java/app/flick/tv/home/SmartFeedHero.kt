@@ -1,6 +1,7 @@
 package app.flick.tv.home
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,17 +29,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.Hub
-import androidx.compose.material.icons.filled.Lightbulb
-import androidx.compose.material.icons.filled.LocalOffer
-import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.SmartToy
-import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
@@ -59,7 +49,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -100,7 +89,7 @@ fun SmartFeedHeroRow(
 ) {
     if (cards.isEmpty()) return
     var activeCardId by remember { mutableStateOf(cards.first().id) }
-    val safeIndex = cards.indexOfFirst { it.id == activeCardId }.takeIf { it >= 0 } ?: 0
+    val safeIndex = resolveActiveSmartFeedIndex(cards.map { it.id }, activeCardId)
     val activeCard = cards[safeIndex]
     var progress by remember { mutableFloatStateOf(0f) }
     val rowState = rememberLazyListState()
@@ -132,6 +121,12 @@ fun SmartFeedHeroRow(
         activeCardId = cards[(safeIndex + 1) % cards.size].id
     }
 
+    LaunchedEffect(activeCardId, rowFocused, cards.size) {
+        if (rowFocused && safeIndex >= 0 && cards.size > 1) {
+            rowState.animateScrollToItem(safeIndex)
+        }
+    }
+
     val startPad = TvLayout.SafeHorizontal + TvLayout.HomeRowPadding
     LazyRow(
         state = rowState,
@@ -139,34 +134,40 @@ fun SmartFeedHeroRow(
             .fillMaxWidth()
             .horizontalFadingEdges(rowState, startFade = 56.dp, endFade = 40.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(start = startPad, end = TvLayout.SafeHorizontal, top = 2.dp, bottom = 4.dp),
+        contentPadding = PaddingValues(start = startPad, end = TvLayout.SafeHorizontal, top = 4.dp, bottom = 6.dp),
     ) {
-        item(key = "hero-featured") {
-            SmartFeedHeroCard(
-                card = activeCard,
-                allCount = cards.size,
-                activeIndex = safeIndex,
-                showProgress = shouldRotate,
-                progressProvider = { progress },
-                inlineQrEnabled = inlineQrEnabled,
-                enabled = enabled,
-                bodyModifier = bodyModifier(activeCard),
-                onPrimaryClick = { onPrimaryClick(activeCard) },
-                onLongPressQr = { onLongPressQr(activeCard) },
-                onQuickAction = { action -> onQuickAction(activeCard, action) },
-            )
-        }
-        itemsIndexed(cards, key = { _, c -> "mini_${c.id}" }) { index, card ->
-            SmartFeedMiniCard(
-                card = card,
-                isActive = index == safeIndex,
-                enabled = enabled,
-                onClick = {
-                    if (activeCardId != card.id) activeCardId = card.id
-                    else onPrimaryClick(card)
-                },
-                onLongClick = { onLongPressQr(card) },
-            )
+        itemsIndexed(cards, key = { _, c -> c.id }) { index, card ->
+            val isExpanded = card.id == activeCard.id
+            Box(modifier = Modifier.animateContentSize(animationSpec = tween(260))) {
+                if (isExpanded) {
+                    SmartFeedHeroCard(
+                        card = card,
+                        allCount = cards.size,
+                        activeIndex = index,
+                        showProgress = shouldRotate,
+                        progressProvider = { progress },
+                        inlineQrEnabled = inlineQrEnabled,
+                        enabled = enabled,
+                        bodyModifier = bodyModifier(card),
+                        onPrimaryClick = { onPrimaryClick(card) },
+                        onLongPressQr = { onLongPressQr(card) },
+                        onQuickAction = { action -> onQuickAction(card, action) },
+                    )
+                } else {
+                    SmartFeedMiniCard(
+                        card = card,
+                        isActive = false,
+                        enabled = enabled,
+                        onClick = {
+                            when (val result = resolveSmartFeedClick(activeCard.id, card.id)) {
+                                is SmartFeedClickResult.Expand -> activeCardId = result.cardId
+                                is SmartFeedClickResult.Open -> onPrimaryClick(card)
+                            }
+                        },
+                        onLongClick = { onLongPressQr(card) },
+                    )
+                }
+            }
         }
     }
 }
@@ -475,17 +476,4 @@ private fun FeedVisualBadge(card: SmartFeedCard, accent: Color, sizeDp: Int) {
             else -> Icon(feedIcon(card.iconKey), contentDescription = null, tint = accent, modifier = Modifier.size((sizeDp * 0.56f).dp))
         }
     }
-}
-
-private fun feedIcon(key: String): ImageVector = when {
-    key.startsWith("weather:") && key.contains("sun", ignoreCase = true) -> Icons.Default.WbSunny
-    key.startsWith("weather:") -> Icons.Default.Cloud
-    key == "alert" -> Icons.Default.NotificationsActive
-    key == "deal" -> Icons.Default.LocalOffer
-    key == "lights" || key == "ambilight" -> Icons.Default.Lightbulb
-    key == "ha" -> Icons.Default.Hub
-    key == "hermes" -> Icons.Default.SmartToy
-    key == "media" -> Icons.Default.Movie
-    key.startsWith("app:") -> Icons.Default.Apps
-    else -> Icons.Default.AutoAwesome
 }
