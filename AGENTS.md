@@ -74,3 +74,23 @@ Mandatory operational guidelines and standards for AI coding agents (Antigravity
 * **Diagnostics:** Define `ISSUE_KEYS_TO_REDACT` in `diagnostics.py` whenever the integration creates repair issues containing sensitive placeholders/data (`host`, `ip`, `mac`, `email`, `phone`, `token`, `username`, etc.).
 * **Auth Providers:** Opt-in MFA via `MfaLoginFlow` (`support_mfa` removed in 2026.11).
 * **Ingress (Add-ons/Apps):** Prefer `X-Forwarded-Prefix` with `X-Ingress-Path` fallback (`X-Ingress-Path` removed in 2027.12).
+
+---
+
+## 7. Ecosystem & Private Documentation (Wiki.js SSoT)
+
+`FaserF/smarthome-launcher` is the active default successor repository for the deprecated/archived `FaserF/Jarvis` repository (client/launcher scope).
+
+* **Successor Repositories:**
+  * **Launcher & Voice/Hermes Modules (default):** `FaserF/smarthome-launcher` (`feature/hermes-jarvis`, `feature/media-hub-ecosystem`, `feature/ha-mqtt-bridge`, `feature/launcher-ux`, `core/faserf-common`)
+  * **Private Docs & Personal Info (SSoT):** `FaserF/wiki-docs` (private repo, bidirectionally synced with Wiki.js v3 on PostgreSQL 18 via `scripts/wikijs_bidirectional_sync.py`)
+  * **Hermes Plugins:** `FaserF/hermes-plugins`
+  * **Centralized Android AARs & CI Templates:** `FaserF/repo-template`
+  * **Home Assistant Integration:** `FaserF/ha-hermes-agent`
+* **Where Private/Personal Docs Live in `FaserF/wiki-docs`:**
+  * `docs/` — architecture, audit, deployment, mobile, platform, and reference docs (migrated from `FaserF/Jarvis`)
+  * `personal/` — internal infrastructure (`personal/infrastructure/`), Hermes & agent profiles (`personal/hermes/`), `personal/hermes-sentinel/`, `personal/paseo/`, `personal/tasker/`, and `personal/docs/`
+  * `architecture/` — ecosystem audit & Docker stack architecture
+  * `catalog/` — sanitized script, plugin, and host catalog index
+  * `assets/diagrams/` — architecture diagrams synced to Wiki.js
+* **Guardrail:** Keep this repository free of private domains, internal VPN/Tailscale IPs, and credentials. Store all secrets in Infisical / GitHub Secrets and all internal/personal docs in `FaserF/wiki-docs`.
