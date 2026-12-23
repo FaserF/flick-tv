@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Glow
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import app.flick.tv.ui.theme.FlickColors
@@ -32,7 +33,7 @@ fun TvFocusSurface(
     shape: Shape = RoundedCornerShape(TvLayout.CardRadius),
     interactionSource: MutableInteractionSource? = null,
     containerColor: Color = FlickColors.Surface,
-    focusedScale: Float = 1.04f,
+    focusedScale: Float = 1.06f,
     enabled: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -55,6 +56,7 @@ fun TvFocusSurface(
             pressedContentColor = FlickColors.FocusForeground,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = focusedScale, pressedScale = if (focusedScale > 1f) 1.01f else 1f),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(Color(0x4D38BDF8), 10.dp)),
         border = ClickableSurfaceDefaults.border(
             focusedBorder = Border(BorderStroke(2.dp, FlickColors.FocusBackground), shape = shape),
         ),

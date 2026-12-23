@@ -303,10 +303,11 @@ fun LauncherSettingsHub(
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
                     when (cat) {
                         SettingsCategory.System -> {
+                            val isPhoneUi = de.faserf.common.DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride)
                             item {
                                 OsSettingRow(
                                     "Device Form Factor",
-                                    "Current: ${cfg.formFactorOverride.uppercase()}  •  click to cycle Auto / TV / Phone",
+                                    "Current: ${cfg.formFactorOverride.uppercase()}  •  ${de.faserf.common.DeviceCopy.action(isPhoneUi, "cycle Auto / TV / Phone")}",
                                     Icons.Default.Tv,
                                 ) {
                                     val modes = listOf("auto", "tv", "phone")
@@ -318,7 +319,7 @@ fun LauncherSettingsHub(
                             item {
                                 OsSettingRow(
                                     "AI Assistant Button",
-                                    "Current: ${if (cfg.aiAssistantProvider == "gemini") "Google Gemini" else "Hermes Agent"}  •  click to toggle",
+                                    "Current: ${if (cfg.aiAssistantProvider == "gemini") "Google Gemini" else "Hermes Agent"}  •  ${de.faserf.common.DeviceCopy.action(isPhoneUi, "toggle")}",
                                     Icons.Default.SmartToy,
                                 ) {
                                     val next = if (cfg.aiAssistantProvider == "gemini") "hermes" else "gemini"
@@ -334,10 +335,11 @@ fun LauncherSettingsHub(
                             item { OsSettingRow("Accessibility Service", "Enable remote key & automation bridge", Icons.Default.Settings) { launchSystem(context, Settings.ACTION_ACCESSIBILITY_SETTINGS) } }
                         }
                         SettingsCategory.HomeLayout -> {
+                            val isPhoneUi = de.faserf.common.DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride)
                             item {
                                 OsSettingRow(
                                     "Open Wallpaper Space",
-                                    "${cfg.homeTopSpacerDp}dp top space  •  click to cycle 100 / 160 / 220 / 280dp",
+                                    "${cfg.homeTopSpacerDp}dp top space  •  ${de.faserf.common.DeviceCopy.action(isPhoneUi, "cycle 100 / 160 / 220 / 280dp")}",
                                     Icons.Default.Wallpaper,
                                 ) {
                                     val steps = listOf(100, 160, 220, 280)
@@ -349,7 +351,7 @@ fun LauncherSettingsHub(
                             item {
                                 OsSettingRow(
                                     "Home Row Order",
-                                    "Current: ${cfg.homeRowOrder.replace(",", " → ")}  •  click to cycle presets",
+                                    "Current: ${cfg.homeRowOrder.replace(",", " → ")}  •  ${de.faserf.common.DeviceCopy.action(isPhoneUi, "cycle presets")}",
                                     Icons.Default.Home,
                                 ) {
                                     val presets = listOf(
@@ -376,7 +378,8 @@ fun LauncherSettingsHub(
                             item { OsSettingRow("Core Themes, Clock & Controls", "Open classic launcher drawer options", Icons.Default.Palette, onClick = onOpenCoreSettings) }
                         }
                         SettingsCategory.VirtualApps -> {
-                            item { OsSettingRow("Launcher Virtual App Tile", if (cfg.launcherTileHidden) "Hidden — click to restore to dock" else "Visible in dock (deletable)", Icons.Default.Apps) { onRestoreLauncherTile(); notice = "Launcher tile visible" } }
+                            val isPhoneUi = de.faserf.common.DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride)
+                            item { OsSettingRow("Launcher Virtual App Tile", if (cfg.launcherTileHidden) "Hidden — ${de.faserf.common.DeviceCopy.action(isPhoneUi, "restore to dock")}" else "Visible in dock (deletable)", Icons.Default.Apps) { onRestoreLauncherTile(); notice = "Launcher tile visible" } }
                             item { OsSettingRow("Media Hub Virtual App", "Pinned at slot 13 before All Apps", Icons.Default.GraphicEq, onClick = onOpenMediaHub) }
                             item { OsSettingRow("Google Play Store Virtual App", "Auto-managed fallback tile for Play Store", Icons.Default.Apps) { launchSystem(context, Settings.ACTION_APPLICATION_SETTINGS) } }
                         }
@@ -423,9 +426,10 @@ fun LauncherSettingsHub(
                                 }
                             }
                             item {
+                                val isPhoneUi = de.faserf.common.DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride)
                                 OsSettingRow(
                                     "Unified Wallpaper Source",
-                                    "${wallState.sourceMode.label}  •  click to cycle${if (cfg.seerrConnected) " (Seerr active)" else ""}",
+                                    "${wallState.sourceMode.label}  •  ${de.faserf.common.DeviceCopy.action(isPhoneUi, "cycle")}${if (cfg.seerrConnected) " (Seerr active)" else ""}",
                                     Icons.Default.Wallpaper,
                                 ) {
                                     val modes = WallpaperSourceMode.availableModes(seerrConnected = cfg.seerrConnected)

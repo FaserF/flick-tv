@@ -26,6 +26,7 @@ object SmartContextParser {
         arr: JSONArray,
         haBaseUrl: String,
         haDashboardPath: String,
+        isPhone: Boolean = false,
     ): List<SmartFeedCard> {
         val base = haBaseUrl.trimEnd('/')
         val dashUrl = if (base.isNotBlank()) "$base$haDashboardPath" else ""
@@ -81,7 +82,7 @@ object SmartContextParser {
                         actionType = "tab_ha",
                         accentHex = "#38BDF8",
                         qrUrl = dashUrl,
-                        qrCaption = "Open weather & home dashboard",
+                        qrCaption = DeviceCopy.openTarget(isPhone, "weather & dashboard"),
                         iconKey = "weather:$state",
                     )
                 }
@@ -97,11 +98,11 @@ object SmartContextParser {
                         id = "ha_alert",
                         badge = "HOME ALERT",
                         title = friendly,
-                        subtitle = "Active right now · tap for Home Assistant",
+                        subtitle = "Active right now · ${DeviceCopy.inspectTarget(isPhone, "Home Assistant")}",
                         actionType = "tab_ha",
                         accentHex = "#FB7185",
                         qrUrl = dashUrl,
-                        qrCaption = "Inspect sensor in Home Assistant",
+                        qrCaption = DeviceCopy.inspectTarget(isPhone, "in Home Assistant"),
                         iconKey = "alert",
                     )
                 }
@@ -124,7 +125,7 @@ object SmartContextParser {
                         actionType = "tab_ha",
                         accentHex = "#FBBF24",
                         qrUrl = dashUrl,
-                        qrCaption = "Control lights on your phone",
+                        qrCaption = DeviceCopy.openTarget(isPhone, "light controls"),
                         iconKey = "lights",
                         quickActions = listOf(
                             SmartFeedAction("ha_ctrl", "Lights", "tab_ha"),

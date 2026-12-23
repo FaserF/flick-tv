@@ -386,7 +386,18 @@ class MainActivity : ComponentActivity() {
                                             false
                                         },
                                     ) {
-                                        when (selectedTab) {
+                                        androidx.compose.animation.AnimatedContent(
+                                            targetState = selectedTab,
+                                            transitionSpec = {
+                                                androidx.compose.animation.ContentTransform(
+                                                    targetContentEnter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(190)) +
+                                                        androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(190), initialScale = 0.985f),
+                                                    initialContentExit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)),
+                                                )
+                                            },
+                                            label = "LauncherTabTransition",
+                                        ) { tab ->
+                                        when (tab) {
                                             app.flick.tv.home.LauncherTab.ForYou -> FlickScreen(
                                                 state = if (ecoCfg.appsOnlyMode) state.copy(continueItems = emptyList(), previewChannels = emptyList()) else state,
                                                 actions = actions,
@@ -475,6 +486,7 @@ class MainActivity : ComponentActivity() {
                                                 },
                                                 onBindFocusAction = { fn -> focusTabAction = fn },
                                             )
+                                        }
                                         }
                                     }
                                     app.flick.tv.home.GoogleTvTopTabs(

@@ -230,7 +230,7 @@ fun HomeAssistantTabScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(start = 40.dp, end = 40.dp, top = 72.dp, bottom = 20.dp),
+            .padding(start = 40.dp, end = 40.dp, top = 84.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(

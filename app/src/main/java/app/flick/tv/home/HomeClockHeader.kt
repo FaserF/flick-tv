@@ -59,20 +59,21 @@ fun HomeClockHeader(
     }
 
     val shadow = remember {
-        Shadow(color = Color(0x99000000), offset = Offset(0f, 2f), blurRadius = 8f)
+        Shadow(color = Color(0xBB000000), offset = Offset(0f, 3f), blurRadius = 12f)
     }
 
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy((-2).dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
             text = timeText,
             style = TextStyle(
                 color = Color.White,
-                fontSize = 34.sp,
-                lineHeight = 36.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 46.sp,
+                lineHeight = 46.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-1).sp,
                 fontFeatureSettings = "tnum",
                 shadow = shadow,
             ),
@@ -85,28 +86,28 @@ fun HomeClockHeader(
             Text(
                 text = dateText,
                 style = TextStyle(
-                    color = Color(0xE0E2E8F0),
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
+                    color = Color(0xEBE2E8F0),
+                    fontSize = 13.sp,
+                    lineHeight = 16.sp,
                     fontWeight = FontWeight.Medium,
                     shadow = shadow,
                 ),
                 maxLines = 1,
             )
             if (showWeather && weather != null) {
-                Text("•", color = Color(0xAA94A3B8), fontSize = 11.sp)
+                Text("•", color = Color(0xAA94A3B8), fontSize = 13.sp)
                 Icon(
                     imageVector = weather.icon,
                     contentDescription = weather.condition.label,
-                    tint = Color(0xE0E2E8F0),
-                    modifier = Modifier.size(13.dp),
+                    tint = Color(0xEBE2E8F0),
+                    modifier = Modifier.size(15.dp),
                 )
                 Text(
                     text = "${weather.temperature}°",
                     style = TextStyle(
-                        color = Color(0xE0E2E8F0),
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
+                        color = Color(0xEBE2E8F0),
+                        fontSize = 13.sp,
+                        lineHeight = 16.sp,
                         fontWeight = FontWeight.Medium,
                         shadow = shadow,
                     ),

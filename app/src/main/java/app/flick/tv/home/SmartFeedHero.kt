@@ -336,7 +336,7 @@ private fun SmartFeedHeroCard(
                             .background(Color.White)
                             .padding(5.dp),
                     )
-                    Text("Scan", color = Color(0xFFCBD5E1), fontSize = 9.sp, fontWeight = FontWeight.Medium)
+                    Text(de.faserf.common.DeviceCopy.qrActionLabel(isPhone = false), color = Color(0xFFCBD5E1), fontSize = 8.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 }
             } else {
                 Box(

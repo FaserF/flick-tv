@@ -72,11 +72,11 @@ object SmartFeedEngine {
                 id = "context_now",
                 badge = period,
                 title = heroTitle,
-                subtitle = if (cfg.haConfigured) "Open Home Assistant dashboard & lights" else "Scan QR to connect Home Assistant",
+                subtitle = if (cfg.haConfigured) "Open Home Assistant dashboard & lights" else DeviceCopy.connectPrompt(isPhone, "Home Assistant"),
                 actionType = if (cfg.haConfigured) "tab_ha" else "qr_login",
                 accentHex = "#38BDF8",
                 qrUrl = haQr,
-                qrCaption = "Open Home Assistant dashboard on your phone",
+                qrCaption = DeviceCopy.openTarget(isPhone, "Home Assistant"),
                 iconKey = "ha",
                 quickActions = buildList {
                     if (cfg.haConfigured) add(SmartFeedAction("open_ha", "Lights", "tab_ha"))
@@ -91,7 +91,7 @@ object SmartFeedEngine {
                     id = "ambilight_ctrl",
                     badge = "AMBILIGHT",
                     title = if (ambilightEnabled) "Ambilight Sync Active" else "Ambilight Ready",
-                    subtitle = if (ambilightEnabled) "Syncing screen colors to your active lights" else "Tap to start screen-color light sync",
+                    subtitle = if (ambilightEnabled) "Syncing screen colors to your active lights" else DeviceCopy.action(isPhone, "start screen-color light sync"),
                     actionType = "ambilight_toggle",
                     accentHex = if (ambilightEnabled) "#34D399" else "#94A3B8",
                     iconKey = "ambilight",
@@ -193,7 +193,7 @@ object SmartFeedEngine {
     }
 
     /** Primary live source: pull intelligent weather, active light names, alerts & MyDealz deal details from HA. */
-    suspend fun fetchHaBriefingCards(cfg: FaserfRuntimeConfig): List<SmartFeedCard> = withContext(Dispatchers.IO) {
+    suspend fun fetchHaBriefingCards(cfg: FaserfRuntimeConfig, isPhone: Boolean = false): List<SmartFeedCard> = withContext(Dispatchers.IO) {
         val base = cfg.haUrl.trimEnd('/')
         if (base.isBlank() || cfg.haToken.isBlank()) return@withContext emptyList()
         val qrBase = cfg.haPublicUrl.trimEnd('/').ifBlank { base }
@@ -205,7 +205,7 @@ object SmartFeedEngine {
             http.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@use emptyList()
                 val arr = JSONArray(resp.body?.string().orEmpty())
-                SmartContextParser.parseHaStatesToCards(arr, qrBase, cfg.haDashboardPath)
+                SmartContextParser.parseHaStatesToCards(arr, qrBase, cfg.haDashboardPath, isPhone = isPhone)
             }
         }.onFailure { FaserfLogger.d("SmartFeed", "HA briefing skipped: ${it.message}") }.getOrDefault(emptyList())
     }

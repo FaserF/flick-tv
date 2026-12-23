@@ -284,7 +284,7 @@ class AndroidCatalogue(context: Context) {
         val intent = manager.getLeanbackLaunchIntentForPackage(packageName)
             ?: if (tvOnly) null else manager.getLaunchIntentForPackage(packageName)
         requireNotNull(intent) { "This app cannot be launched" }
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        startWithFade(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     fun open(item: ContinueItem) {
@@ -293,7 +293,20 @@ class AndroidCatalogue(context: Context) {
         intent.component?.takeIf { it.packageName != item.packageName }?.let { intent.component = null }
         intent.setPackage(item.packageName)
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
+        startWithFade(intent)
+    }
+
+    private fun startWithFade(intent: Intent) {
+        runCatching {
+            val opts = android.app.ActivityOptions.makeCustomAnimation(
+                context,
+                android.R.anim.fade_in,
+                android.R.anim.fade_out,
+            ).toBundle()
+            context.startActivity(intent, opts)
+        }.onFailure {
+            context.startActivity(intent)
+        }
     }
 
     fun canUninstall(app: AppEntry): Boolean =
