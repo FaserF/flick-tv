@@ -26,8 +26,8 @@ android {
         applicationId = "de.fabiseitz.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 248
-        versionName = "0.2.48"
+        versionCode = 249
+        versionName = "0.2.49"
     }
     flavorDimensions += "tier"
     productFlavors {
@@ -76,6 +76,10 @@ dependencies {
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("de.faserf:updater-core:8.4.0")
     implementation("de.faserf:updater-ui:8.4.0")
+    implementation("de.faserf:virtual-apps-core:8.4.0")
+    implementation("de.faserf:settings-ui:8.4.0")
+    implementation("de.faserf:tv-remote-core:8.4.0")
+    implementation("de.faserf:hermes-virtual-apps:8.4.0")
     implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.32.0")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.activity:activity-compose:1.9.3")

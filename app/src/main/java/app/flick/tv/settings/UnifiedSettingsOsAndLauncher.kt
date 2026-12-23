@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: MIT
+package app.flick.tv.settings
+
+import android.content.Intent
+import android.provider.Settings
+import de.faserf.common.EcosystemConfigStore
+import de.faserf.common.TuningConfigStore
+import de.faserf.settingsui.SettingsCardGroup
+import de.faserf.settingsui.SettingsChoiceOption
+import de.faserf.settingsui.SettingsEntry
+import de.faserf.settingsui.SettingsOsAction
+import de.faserf.settingsui.SettingsSchema
+import de.faserf.settingsui.SettingsSection
+import de.faserf.settingsui.SettingsTone
+
+/** Section 1 (Android OS Settings w/ TV quick chips) and Section 2 (Launcher). */
+internal fun buildOsAndLauncherSections(
+    configStore: EcosystemConfigStore,
+    tuningStore: TuningConfigStore,
+    openIntent: (Intent) -> Unit,
+    onOpenCoreSettings: () -> Unit,
+    onOpenScreensaverSettings: () -> Unit,
+    onResetDefaultLayout: () -> Unit,
+    onTriggerBackup: () -> Unit,
+    onTriggerRestore: () -> Unit,
+): List<SettingsSection> {
+    val cfg = configStore.current
+    val tuning = tuningStore.current
+
+    val osChips = listOf(
+        SettingsEntry.OsSystemEntry(
+            id = "os_wifi",
+            title = "Wi-Fi",
+            iconKey = "wifi",
+            iconTint = SettingsTone.INFO,
+            osAction = SettingsOsAction.WIFI,
+            keywords = listOf("network", "internet", "lan"),
+            onOpen = { openIntent(Intent(Settings.ACTION_WIFI_SETTINGS)) },
+        ),
+        SettingsEntry.OsSystemEntry(
+            id = "os_display",
+            title = "Display & Sound",
+            iconKey = "display",
+            iconTint = SettingsTone.TEAL,
+            osAction = SettingsOsAction.DISPLAY_AND_SOUND,
+            keywords = listOf("hdr", "resolution", "audio", "hdmi"),
+            onOpen = { openIntent(Intent(Settings.ACTION_DISPLAY_SETTINGS)) },
+        ),
+        SettingsEntry.OsSystemEntry(
+            id = "os_bluetooth",
+            title = "Remotes & Accessories",
+            iconKey = "bluetooth",
+            iconTint = SettingsTone.PRIMARY,
+            osAction = SettingsOsAction.BLUETOOTH_AND_REMOTES,
+            keywords = listOf("bluetooth", "pairing", "controller"),
+            onOpen = { openIntent(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
+        ),
+        SettingsEntry.OsSystemEntry(
+            id = "os_dream",
+            title = "Screensaver",
+            iconKey = "screensaver",
+            iconTint = SettingsTone.PURPLE,
+            osAction = SettingsOsAction.SCREENSAVER,
+            keywords = listOf("dream", "ambient"),
+            onOpen = onOpenScreensaverSettings,
+        ),
+    )
+
+    val osSection = SettingsSection(
+        id = SettingsSchema.SECTION_ANDROID_OS,
+        title = "Android OS Settings",
+        subtitle = "System, Wi-Fi, Display & Sound, Bluetooth, Apps",
+        iconKey = "android_settings",
+        iconTint = SettingsTone.INFO,
+        order = 0,
+        osQuickChips = osChips,
+        keywords = listOf("android", "system", "wifi", "display", "sound", "bluetooth", "apps"),
+        groups = listOf(
+            SettingsCardGroup(
+                id = "os_primary",
+                title = "System",
+                entries = listOf(
+                    SettingsEntry.OsSystemEntry(
+                        id = "os_all",
+                        title = "Open Android Settings",
+                        summary = "Full device settings, accounts, storage & accessibility",
+                        iconKey = "android_settings",
+                        iconTint = SettingsTone.INFO,
+                        onOpen = { openIntent(Intent(Settings.ACTION_SETTINGS)) },
+                    ),
+                    *osChips.toTypedArray(),
+                    SettingsEntry.OsSystemEntry(
+                        id = "os_apps",
+                        title = "Apps & Permissions",
+                        summary = "Installed packages, default HOME & special access",
+                        iconKey = "apps",
+                        iconTint = SettingsTone.AMBER,
+                        osAction = SettingsOsAction.APPS,
+                        onOpen = { openIntent(Intent(Settings.ACTION_APPLICATION_SETTINGS)) },
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    val launcherSection = SettingsSection(
+        id = SettingsSchema.SECTION_LAUNCHER,
+        title = "Launcher",
+        subtitle = "Wallpapers, themes, layout, profiles, sounds & backups",
+        iconKey = "home",
+        iconTint = SettingsTone.PRIMARY,
+        order = 1,
+        keywords = listOf("wallpaper", "seerr", "theme", "material", "layout", "profiles", "pin", "backup", "clock"),
+        groups = listOf(
+            SettingsCardGroup(
+                id = "launcher_appearance",
+                title = "Appearance & Layout",
+                entries = listOf(
+                    SettingsEntry.Toggle(
+                        id = "dynamic_color",
+                        title = "Material You Dynamic Color",
+                        summary = "Tint accents from active wallpaper & artwork",
+                        iconKey = "palette",
+                        iconTint = SettingsTone.PURPLE,
+                        checked = cfg.dynamicColorEnabled,
+                        onCheckedChange = { v -> configStore.update { it.copy(dynamicColorEnabled = v) } },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "apps_only",
+                        title = "Apps-only Home Mode",
+                        summary = "Hide recommendation rows and show your app grid only",
+                        iconKey = "apps",
+                        iconTint = SettingsTone.TEAL,
+                        checked = cfg.appsOnlyMode,
+                        onCheckedChange = { v -> configStore.update { it.copy(appsOnlyMode = v) } },
+                    ),
+                    SettingsEntry.SingleChoice(
+                        id = "form_factor",
+                        title = "Form Factor Override",
+                        iconKey = "devices",
+                        iconTint = SettingsTone.INFO,
+                        selectedId = cfg.formFactorOverride,
+                        options = listOf(
+                            SettingsChoiceOption("auto", "Automatic", "Follow Android TV vs Phone hardware"),
+                            SettingsChoiceOption("tv", "Android TV (10-ft)", "D-Pad focus & leanback layout"),
+                            SettingsChoiceOption("phone", "Phone (M3 Expressive)", "Touch-first adaptive shell"),
+                        ),
+                        onSelect = { v -> configStore.update { it.copy(formFactorOverride = v) } },
+                    ),
+                    SettingsEntry.SliderStep(
+                        id = "ui_text_scale",
+                        title = "Text Scale",
+                        summary = "Global font multiplier across Launcher & overlays",
+                        iconKey = "text",
+                        value = tuning.uiTextScale,
+                        valueRange = 0.8f..1.6f,
+                        steps = 7,
+                        valueFormatter = { "%.1fx".format(it) },
+                        onValueChange = { v -> tuningStore.update { it.copy(uiTextScale = v) } },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "ui_compact",
+                        title = "Compact Spacing",
+                        summary = "Tighter grid density and card margins",
+                        checked = tuning.uiCompact,
+                        onCheckedChange = { v -> tuningStore.update { it.copy(uiCompact = v) } },
+                    ),
+                ),
+            ),
+            SettingsCardGroup(
+                id = "launcher_data",
+                title = "Core Panels & Backup",
+                entries = listOf(
+                    SettingsEntry.Action(
+                        id = "open_core_panels",
+                        title = "Wallpaper, Seerr, Profiles, Clock & Sounds",
+                        summary = "Open classic TV panels for Kids PIN, folders, themes & weather",
+                        iconKey = "tune",
+                        iconTint = SettingsTone.PRIMARY,
+                        onClick = onOpenCoreSettings,
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "auto_backup",
+                        title = "Auto Backup to Media Hub",
+                        summary = "Periodically snapshot layout, themes & profiles",
+                        checked = cfg.autoBackupEnabled,
+                        onCheckedChange = { v -> configStore.update { it.copy(autoBackupEnabled = v) } },
+                    ),
+                    SettingsEntry.Action(
+                        id = "backup_now",
+                        title = "Back Up Now",
+                        summary = "Export settings snapshot to Media Hub / ZIP",
+                        iconKey = "backup",
+                        onClick = onTriggerBackup,
+                    ),
+                    SettingsEntry.Action(
+                        id = "restore_backup",
+                        title = "Restore Backup",
+                        summary = "Fetch latest snapshot from Media Hub",
+                        iconKey = "restore",
+                        onClick = onTriggerRestore,
+                    ),
+                    SettingsEntry.Action(
+                        id = "reset_layout",
+                        title = "Reset Default Home Layout",
+                        summary = "Restore default pinned apps order",
+                        iconKey = "restore",
+                        destructive = true,
+                        onClick = onResetDefaultLayout,
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    return listOf(osSection, launcherSection)
+}

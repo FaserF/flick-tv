@@ -1,0 +1,50 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="faserf_vapp_settings"
+        android:enabled="true"
+        android:icon="@drawable/ic_virtual_settings"
+        android:shortcutShortLabel="@string/vapp_settings_short"
+        android:shortcutLongLabel="@string/vapp_settings_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="faserf-app://settings"
+            android:targetPackage="de.fabiseitz.launcher"
+            android:targetClass="app.flick.tv.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="faserf_vapp_tv_remote"
+        android:enabled="true"
+        android:icon="@drawable/ic_virtual_remote"
+        android:shortcutShortLabel="@string/vapp_remote_short"
+        android:shortcutLongLabel="@string/vapp_remote_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="faserf-app://tv_remote"
+            android:targetPackage="de.fabiseitz.launcher"
+            android:targetClass="app.flick.tv.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="faserf_vapp_media_hub"
+        android:enabled="true"
+        android:icon="@drawable/ic_virtual_mediahub"
+        android:shortcutShortLabel="@string/vapp_mediahub_short"
+        android:shortcutLongLabel="@string/vapp_mediahub_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="faserf-app://media_hub"
+            android:targetPackage="de.fabiseitz.launcher"
+            android:targetClass="app.flick.tv.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="faserf_vapp_hermes"
+        android:enabled="true"
+        android:icon="@drawable/ic_virtual_hermes"
+        android:shortcutShortLabel="@string/vapp_hermes_short"
+        android:shortcutLongLabel="@string/vapp_hermes_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="faserf-app://hermes"
+            android:targetPackage="de.fabiseitz.launcher"
+            android:targetClass="app.flick.tv.MainActivity" />
+    </shortcut>
+</shortcuts>

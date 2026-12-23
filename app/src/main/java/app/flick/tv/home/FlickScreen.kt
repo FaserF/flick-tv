@@ -118,6 +118,7 @@ fun FlickScreen(
     onHeroMetaVisible: (Boolean) -> Unit = {},
     jellyfinRecs: List<de.faserf.common.JellyfinRecItem> = emptyList(),
     onJellyfinRecClick: (de.faserf.common.JellyfinRecItem) -> Unit = {},
+    onOpenUnifiedSettings: (() -> Unit)? = null,
 ) {
     if (state.recoveryRequired) {
         RecoveryScreen(actions.openRecoverySettings)
@@ -246,6 +247,11 @@ fun FlickScreen(
         panel = destination
     }
     fun openSettings() {
+        val unified = onOpenUnifiedSettings
+        if (unified != null) {
+            unified()
+            return
+        }
         settingsPage = SettingsPage.Root
         openPanel(HomePanel.Settings)
         panelVisibility.targetState = true

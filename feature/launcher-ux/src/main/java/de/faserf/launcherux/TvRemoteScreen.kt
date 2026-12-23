@@ -1,80 +1,66 @@
 package de.faserf.launcherux
 
-import android.os.Build
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.displayCutoutPadding
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.automirrored.filled.VolumeDown
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
+import android.app.UiModeManager
+import android.content.Context
+import android.content.res.Configuration
+import android.media.AudioManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Icon
-import androidx.tv.material3.Text
 import de.faserf.common.EcosystemConfigStore
-import de.faserf.common.M3ExpressiveTokens
+import de.faserf.common.FaserfLogger
+import de.faserf.tvremote.apps.HomeLauncherSwitcher
+import de.faserf.tvremote.apps.TvAppsManager
+import de.faserf.tvremote.cast.PhoneAudioMuter
+import de.faserf.tvremote.cast.ScreenAudioCastController
+import de.faserf.tvremote.debloat.DebloatEngine
+import de.faserf.tvremote.debloat.ProtectedPackagesGuard
+import de.faserf.tvremote.debloat.TellyscopeDevicesCatalog
+import de.faserf.tvremote.debloat.TvHistoryAndRestore
+import de.faserf.tvremote.devices.SavedTvDevice
+import de.faserf.tvremote.devices.TvAccessManager
+import de.faserf.tvremote.devices.TvDeviceBook
+import de.faserf.tvremote.devices.TvKeyValueStore
+import de.faserf.tvremote.files.TvFileManager
+import de.faserf.tvremote.input.StreamingQuickDockStore
+import de.faserf.tvremote.monitor.TvAdvancedMonitor
+import de.faserf.tvremote.transport.AdbDirectTransport
+import de.faserf.tvremote.transport.AdbWirelessPairing
+import de.faserf.tvremote.transport.CompanionWsTransport
+import de.faserf.tvremote.transport.ConnectionState
+import de.faserf.tvremote.transport.DiscoveredTvEndpoint
+import de.faserf.tvremote.transport.DualTransportCoordinator
+import de.faserf.tvremote.transport.MqttFallbackBridge
+import de.faserf.tvremote.transport.TvLanScanner
+import de.faserf.tvremote.transport.TvTransport
+import de.faserf.tvremote.tweaks.PrivateDnsPreset
+import de.faserf.tvremote.tweaks.TvTweaksAndShell
+import de.faserf.tvremote.ui.TellyscopeCallbacks
+import de.faserf.tvremote.ui.TellyscopeUiState
+import de.faserf.tvremote.ui.TellyscopeVirtualAppScreen
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import java.io.File
 
-private data class ProcRow(val pkg: String, val label: String, val rssMb: Double)
+private class PrefsTvKeyValueStore(context: Context) : TvKeyValueStore {
+    private val prefs = context.applicationContext.getSharedPreferences("faserf_tellyscope_store", Context.MODE_PRIVATE)
+    override fun getString(key: String, defaultValue: String): String = prefs.getString(key, defaultValue).orEmpty()
+    override fun putString(key: String, value: String) { prefs.edit().putString(key, value).apply() }
+}
 
 /**
- * Built-in Virtual App: Tellyscope-style TV Companion (`virtual.faserf.tvremote`) for Phone -> TV.
- * Primary transport: direct LAN/Tailscale WebSocket (`_faserf-tv._tcp.`, < 5ms).
- * Seamless fallback: MQTT bridge when off-LAN.
+ * Built-in Virtual App: Tellyscope TV Remote (`virtual.faserf.tvremote`).
+ * Hosts `de.faserf.tvremote.ui.TellyscopeVirtualAppScreen` universally on both
+ * Smartphone (touch / LAN / Companion WS fast-path / MQTT fallback) and
+ * Android TV (10-ft D-Pad / `TV_TONAL_GLASS` zero live blur / `127.0.0.1:5555` loopback).
  */
 @Composable
 fun TvRemoteScreen(
@@ -85,300 +71,282 @@ fun TvRemoteScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val cfg = configStore.current
-    val haptics = LocalHapticFeedback.current
-    val client = remember(context) { TvCompanionClient(context) }
-    val tvs by client.discoveredTvs.collectAsState()
-    val wsConnected by client.connected.collectAsState()
-    val vitals by client.vitals.collectAsState()
+    val uiMode = remember(context) { context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager }
+    val isTv = remember(uiMode) { uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION }
+    val keyDir = remember(context) { File(context.filesDir, "adb_keys").apply { mkdirs() } }
+    val store = remember(context) { PrefsTvKeyValueStore(context) }
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0=Remote, 1=Processes, 2=Tweaks
-    var textInput by remember { mutableStateOf("") }
-    var pinInput by remember { mutableStateOf("") }
-    var selectedTv by remember { mutableStateOf<DiscoveredTv?>(null) }
-    var procs by remember { mutableStateOf<List<ProcRow>>(emptyList()) }
-    var status by remember { mutableStateOf("Searching TVs on network…") }
+    val scanner = remember(context) { TvLanScanner(context) }
+    val deviceBook = remember(store) { TvDeviceBook(store) }
+    val accessManager = remember(store) { TvAccessManager(store) }
+    val pairing = remember(keyDir) { AdbWirelessPairing(keyDir) }
+    val catalog = remember(store) { TellyscopeDevicesCatalog(store) }
+    val history = remember(store) { TvHistoryAndRestore(store) }
+    val guard = remember { ProtectedPackagesGuard() }
+    val debloat = remember(guard, history, store) { DebloatEngine(guard, history, store) }
+    val appsMgr = remember(guard) { TvAppsManager(guard) }
+    val launcherSwitcher = remember { HomeLauncherSwitcher() }
+    val fileMgr = remember { TvFileManager() }
+    val monitor = remember { TvAdvancedMonitor() }
+    val tweaks = remember { TvTweaksAndShell() }
+    val quickDock = remember(store) { StreamingQuickDockStore(store) }
+    val castController = remember(context) {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        ScreenAudioCastController(
+            object : PhoneAudioMuter {
+                override fun getCurrentVolume(): Int = audio?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
+                override fun setVolume(value: Int) {
+                    runCatching { audio?.setStreamVolume(AudioManager.STREAM_MUSIC, value, 0) }
+                        .onFailure { err -> FaserfLogger.w("TvRemote", "Volume adjust error: ${err.message}") }
+                }
+            },
+        )
+    }
 
-    DisposableEffect(client) {
-        client.startDiscovery()
+    val mqttBridge = remember(onSendRemote, onSendMedia) {
+        MqttFallbackBridge { topicSuffix, payloadJson ->
+            val obj = runCatching { JSONObject(payloadJson) }.getOrDefault(JSONObject())
+            val ok = if (topicSuffix == "media") onSendMedia(obj) else onSendRemote(obj)
+            if (ok) Result.success(Unit) else Result.failure(IllegalStateException("MQTT fallback offline"))
+        }
+    }
+
+    val endpoints by scanner.endpoints.collectAsState()
+    val scanning by scanner.isScanning.collectAsState()
+    val castState by castController.state.collectAsState()
+    val transferProgress by fileMgr.progress.collectAsState()
+    val vitals by monitor.vitals.collectAsState()
+    val sparkline by monitor.networkSparkline60s.collectAsState()
+
+    var activeTransport by remember { mutableStateOf<TvTransport?>(null) }
+    var uiState by remember {
+        mutableStateOf(
+            TellyscopeUiState(
+                pinnedStreaming = quickDock.pinnedPresets(),
+                savedDevices = deviceBook.list(),
+                launcherPresets = launcherSwitcher.presets,
+                protectedPackages = guard.allProtectedPackages().keys,
+            ),
+        )
+    }
+
+    fun updateState(block: (TellyscopeUiState) -> TellyscopeUiState) {
+        uiState = block(uiState)
+    }
+
+    suspend fun connectTo(ep: DiscoveredTvEndpoint) {
+        activeTransport?.disconnect()
+        val adbPort = ep.adbPort ?: configStore.current.localAdbPort.takeIf { it > 0 } ?: 5555
+        val adb = AdbDirectTransport(host = ep.host, port = adbPort, keyDir = keyDir, isLoopback = ep.isLoopback)
+        val ws = ep.companionPort?.let { CompanionWsTransport(host = ep.host, port = it, mqttFallback = mqttBridge) }
+        val coord = DualTransportCoordinator(adb = adb, companionWs = ws, mqttFallback = mqttBridge)
+        activeTransport = coord
+        val saved = deviceBook.save(
+            SavedTvDevice(
+                id = "${ep.host}:$adbPort",
+                name = ep.name,
+                host = ep.host,
+                adbPort = adbPort,
+                companionPort = ep.companionPort,
+                isLoopback = ep.isLoopback,
+                lastConnectedMs = System.currentTimeMillis(),
+            ),
+        )
+        updateState { it.copy(activeDevice = saved, connectionState = ConnectionState.CONNECTING, statusMessage = "Connecting to ${saved.name}…", savedDevices = deviceBook.list()) }
+        val res = coord.connect()
+        if (res.isSuccess) {
+            val facts = monitor.fetchHardwareFacts(coord).getOrDefault(uiState.hardwareFacts)
+            val apps = appsMgr.listApps(coord).getOrDefault(emptyList())
+            val files = fileMgr.browse(coord, uiState.currentDir).getOrDefault(emptyList())
+            val nowPlaying = coord.readNowPlaying().getOrDefault(uiState.nowPlaying)
+            val ownFp = runCatching { pairing.localKeyFingerprintSha256() }.getOrDefault("")
+            val keys = if (ownFp.isNotBlank()) accessManager.fetchKeys(coord, ownFp).getOrDefault(emptyList()) else emptyList()
+            val catEntries = catalog.fetchIndex(false).getOrDefault(emptyList())
+            val match = debloat.matchModel(catEntries, facts.manufacturer, facts.model, facts.deviceCode)
+            val debloatApps = match.exact?.let { catalog.fetchDeviceList(it, false).getOrDefault(emptyList()) }.orEmpty()
+            monitor.poll(coord)
+            updateState {
+                it.copy(
+                    connectionState = ConnectionState.CONNECTED,
+                    statusMessage = if (ep.isLoopback) "Connected · This TV (Loopback)" else "Connected · ${saved.name}",
+                    hardwareFacts = facts,
+                    installedApps = apps,
+                    files = files,
+                    nowPlaying = nowPlaying,
+                    authorizedKeys = keys,
+                    matchedCatalog = match.exact,
+                    catalogSuggestions = match.suggestions,
+                    debloatApps = debloatApps,
+                    history = history.getHistory(saved.id),
+                )
+            }
+        } else {
+            updateState { it.copy(connectionState = coord.connectionState.value, statusMessage = res.exceptionOrNull()?.message ?: "Connection failed") }
+        }
+    }
+
+    LaunchedEffect(isTv) {
+        if (isTv) {
+            connectTo(
+                DiscoveredTvEndpoint(
+                    name = "This TV (Loopback)",
+                    host = configStore.current.localAdbHost.ifBlank { AdbDirectTransport.LOOPBACK_HOST },
+                    adbPort = configStore.current.localAdbPort.takeIf { it > 0 } ?: 5555,
+                    isLoopback = true,
+                    source = "loopback",
+                ),
+            )
+        } else {
+            scanner.scan(includeLoopback = false, durationMs = 10_000L)
+        }
+    }
+
+    DisposableEffect(Unit) {
         onDispose {
-            client.stopDiscovery()
-            client.disconnect()
+            castController.stopSession()
+            scope.launch { activeTransport?.disconnect() }
         }
     }
 
-    LaunchedEffect(tvs) {
-        if (selectedTv == null && tvs.isNotEmpty()) {
-            val tv = tvs.first()
-            selectedTv = tv
-            val saved = client.savedTokenFor(tv.baseUrl)
-            if (saved.isNotBlank()) {
-                client.connect(tv.baseUrl, saved)
-                status = "Connecting to ${tv.name}…"
-            } else {
-                status = "Found ${tv.name} — enter 6-digit PIN"
-            }
-        }
+    BackHandler(onBack = onBack)
+
+    val callbacks = remember(activeTransport, uiState.activeDevice, uiState.currentDir) {
+        TellyscopeCallbacks(
+            onSendKey = { key -> scope.launch { activeTransport?.sendKey(key) ?: onSendRemote(JSONObject().put("command", key.name)) } },
+            onSendText = { txt -> scope.launch { activeTransport?.sendText(txt) ?: onSendRemote(JSONObject().put("command", "INPUT_TEXT").put("text", txt)) } },
+            onModeChange = { m -> updateState { it.copy(inputMode = m) } },
+            onLaunchStreaming = { preset -> scope.launch { activeTransport?.let { appsMgr.launchApp(it, preset.packageName) } } },
+            onDisableDebloatApp = { app ->
+                val tr = activeTransport ?: return@TellyscopeCallbacks
+                val tvId = uiState.activeDevice?.id ?: return@TellyscopeCallbacks
+                scope.launch {
+                    val res = debloat.disablePackage(tvId, tr, app.packageName, app.label)
+                    updateState { it.copy(history = history.getHistory(tvId), statusMessage = if (res.succeeded) "Disabled ${app.label}" else res.message) }
+                }
+            },
+            onUndoHistory = { entry ->
+                val tr = activeTransport ?: return@TellyscopeCallbacks
+                val tvId = uiState.activeDevice?.id ?: return@TellyscopeCallbacks
+                scope.launch {
+                    history.undoEntry(tvId, tr, entry.id)
+                    updateState { it.copy(history = history.getHistory(tvId)) }
+                }
+            },
+            onRestoreEverything = {
+                val tr = activeTransport ?: return@TellyscopeCallbacks
+                val tvId = uiState.activeDevice?.id ?: return@TellyscopeCallbacks
+                scope.launch {
+                    val count = history.restoreEverything(tvId, tr).getOrDefault(0)
+                    updateState { it.copy(history = history.getHistory(tvId), statusMessage = "Restored $count apps") }
+                }
+            },
+            onReturnToShipped = {
+                val tr = activeTransport ?: return@TellyscopeCallbacks
+                val tvId = uiState.activeDevice?.id ?: return@TellyscopeCallbacks
+                scope.launch {
+                    val count = history.returnToShippedState(tvId, tr).getOrDefault(0)
+                    updateState { it.copy(history = history.getHistory(tvId), statusMessage = "Returned to shipped state ($count changes)") }
+                }
+            },
+            onSelectCatalog = { entry ->
+                scope.launch {
+                    val list = catalog.fetchDeviceList(entry, false).getOrDefault(emptyList())
+                    updateState { it.copy(matchedCatalog = entry, debloatApps = list) }
+                }
+            },
+            onLaunchApp = { app -> scope.launch { activeTransport?.let { appsMgr.launchApp(it, app.packageName) } } },
+            onForceStopApp = { app -> scope.launch { activeTransport?.let { appsMgr.forceStop(it, app.packageName) } } },
+            onUninstallUserApp = { app ->
+                scope.launch {
+                    activeTransport?.let { appsMgr.uninstallUserApp(it, app, confirmedByUser = true) }
+                        ?.onFailure { err -> updateState { s -> s.copy(statusMessage = err.message ?: "Blocked") } }
+                }
+            },
+            onSwitchLauncher = { preset ->
+                scope.launch {
+                    val tr = activeTransport ?: return@launch
+                    val res = launcherSwitcher.switchLauncher(tr, preset)
+                    updateState { it.copy(statusMessage = res.message) }
+                }
+            },
+            onBrowseDir = { dir ->
+                scope.launch {
+                    val tr = activeTransport ?: return@launch
+                    val entries = fileMgr.browse(tr, dir).getOrDefault(emptyList())
+                    updateState { it.copy(currentDir = dir, files = entries) }
+                }
+            },
+            onCancelTransfer = { fileMgr.cancelActiveTransfer() },
+            onUndoTransfer = { scope.launch { activeTransport?.let { fileMgr.undoLastTransfer(it) } } },
+            onApplyDns = { name ->
+                scope.launch {
+                    val preset = runCatching { PrivateDnsPreset.valueOf(name) }.getOrDefault(PrivateDnsPreset.AUTOMATIC)
+                    activeTransport?.let { tweaks.applyPrivateDns(it, preset) }
+                    updateState { it.copy(statusMessage = "DNS set to ${preset.label}") }
+                }
+            },
+            onSetAnimationScale = { scale ->
+                scope.launch { activeTransport?.let { tweaks.setAnimationScale(it, scale) }; updateState { it.copy(statusMessage = "Animation ${scale}x") } }
+            },
+            onTrimCaches = { scope.launch { activeTransport?.let { tweaks.trimCaches(it) }; updateState { it.copy(statusMessage = "Caches trimmed") } } },
+            onScreenOffAudio = { scope.launch { activeTransport?.let { tweaks.screenOffKeepAudio(it) } } },
+            onRestartTv = { scope.launch { activeTransport?.let { tweaks.restartTv(it, confirmedByUser = true) } } },
+            onScreenshot = {
+                scope.launch {
+                    val tr = activeTransport ?: return@launch
+                    val out = File(context.cacheDir, "tv_screenshot_${System.currentTimeMillis()}.png")
+                    val res = tweaks.captureAndSaveScreenshot(tr, out)
+                    updateState { it.copy(statusMessage = if (res.isSuccess) "Saved ${out.name}" else res.exceptionOrNull()?.message ?: "Shot failed") }
+                }
+            },
+            onRunShell = { cmd, confirmed ->
+                scope.launch {
+                    val tr = activeTransport ?: return@launch
+                    val res = tweaks.runInteractiveShell(tr, cmd, mutationConfirmed = confirmed)
+                    updateState { it.copy(shellOutput = res.getOrNull()?.combined ?: res.exceptionOrNull()?.message.orEmpty()) }
+                }
+            },
+            onRescan = { scope.launch { scanner.scan(includeLoopback = isTv, durationMs = 10_000L) } },
+            onConnectEndpoint = { ep -> scope.launch { connectTo(ep) } },
+            onConnectSaved = { d ->
+                scope.launch {
+                    connectTo(DiscoveredTvEndpoint(d.name, d.host, d.adbPort, companionPort = d.companionPort, isLoopback = d.isLoopback, source = "saved"))
+                }
+            },
+            onPairCode = { host, port, code ->
+                scope.launch {
+                    val res = pairing.pairWithCode(host, port, code)
+                    updateState { it.copy(statusMessage = res.getOrNull()?.message ?: res.exceptionOrNull()?.message ?: "Pairing error") }
+                }
+            },
+            onToggleCast = { start, audio ->
+                if (start) castController.startSession(enableVideo = true, enableAudio = audio, autoMutePhone = true)
+                else castController.stopSession()
+            },
+            onMarkKeyMine = { key ->
+                accessManager.markAsMine(key.fingerprintSha256, true)
+                updateState { s -> s.copy(authorizedKeys = s.authorizedKeys.map { if (it.fingerprintSha256 == key.fingerprintSha256) it.copy(isMine = true) else it }) }
+            },
+            onRevokeOthers = {
+                scope.launch {
+                    val tr = activeTransport ?: return@launch
+                    val ownFp = runCatching { pairing.localKeyFingerprintSha256() }.getOrDefault("")
+                    accessManager.revokeOthers(tr, uiState.authorizedKeys, ownFp)
+                }
+            },
+        )
     }
 
-    LaunchedEffect(wsConnected, selectedTv) {
-        if (wsConnected) status = "Direct WS · ${selectedTv?.name ?: "TV"}"
-    }
-
-    fun fireRemote(cmd: String, extra: JSONObject.() -> Unit = {}) {
-        if (cfg.phoneRemoteHaptics) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        if (wsConnected && extra == {} && client.sendKey(cmd)) return
-        val ok = onSendRemote(JSONObject().put("command", cmd).apply(extra))
-        status = if (ok) "MQTT: $cmd" else "Offline — pair TV on LAN"
-    }
-
-    fun fireMedia(action: String) {
-        if (cfg.phoneRemoteHaptics) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        if (wsConnected) {
-            val key = when (action) {
-                "volume_up" -> "VOLUME_UP"
-                "volume_down" -> "VOLUME_DOWN"
-                "mute" -> "MUTE"
-                "play_pause" -> "MEDIA_PLAY_PAUSE"
-                "next" -> "MEDIA_NEXT"
-                "previous" -> "MEDIA_PREVIOUS"
-                else -> ""
-            }
-            if (key.isNotEmpty() && client.sendKey(key)) return
-        }
-        val ok = onSendMedia(JSONObject().put("action", action))
-        status = if (ok) "Media: $action" else "Offline — pair TV on LAN"
-    }
-
-    fun refreshProcs() {
-        scope.launch {
-            val arr = client.fetchProcesses()
-            procs = (0 until arr.length()).mapNotNull { i ->
-                val o = arr.optJSONObject(i) ?: return@mapNotNull null
-                ProcRow(o.optString("package"), o.optString("label"), o.optDouble("rss_mb", 0.0))
-            }
-        }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(M3ExpressiveTokens.SurfaceContainerLow, M3ExpressiveTokens.SurfaceBase)))
-            .statusBarsPadding()
-            .displayCutoutPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            RemoteCircleIcon(Icons.Default.Close, "Close", onBack)
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("TV Companion", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Text(status, color = if (wsConnected) Color(0xFF34D399) else M3ExpressiveTokens.AccentPrimary, fontSize = 11.sp)
-            }
-            RemoteCircleIcon(Icons.Default.PowerSettingsNew, "Power") { fireRemote("POWER") }
-        }
-
-        // Pairing banner when TV discovered but not paired yet
-        if (!wsConnected && selectedTv != null) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(M3ExpressiveTokens.GlassFillStrong)
-                    .border(1.dp, M3ExpressiveTokens.GlassHairline, RoundedCornerShape(14.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(Modifier.weight(1f)) {
-                    if (pinInput.isEmpty()) Text("6-digit PIN from TV", color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
-                    BasicTextField(
-                        value = pinInput,
-                        onValueChange = { if (it.length <= 6) pinInput = it },
-                        singleLine = true,
-                        cursorBrush = SolidColor(M3ExpressiveTokens.AccentPrimary),
-                        textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(M3ExpressiveTokens.AccentPrimary)
-                        .clickable {
-                            val tv = selectedTv ?: return@clickable
-                            scope.launch {
-                                client.pair(tv.baseUrl, pinInput, Build.MODEL)
-                                    .onSuccess { status = "Paired!"; pinInput = "" }
-                                    .onFailure { status = it.message ?: "Pairing failed" }
-                            }
-                        }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                ) {
-                    Text("Pair", color = M3ExpressiveTokens.SurfaceBase, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-
-        // Compact tabs: Remote | Processes | Tweaks
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Remote", "Processes", "Tweaks").forEachIndexed { idx, label ->
-                val active = selectedTab == idx
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (active) M3ExpressiveTokens.AccentPrimary else M3ExpressiveTokens.GlassFillStrong)
-                        .clickable {
-                            selectedTab = idx
-                            if (idx == 1 && wsConnected) refreshProcs()
-                        }
-                        .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(label, color = if (active) M3ExpressiveTokens.SurfaceBase else Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-
-        when (selectedTab) {
-            0 -> {
-                vitals?.let { v ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        Text("CPU ${v.optInt("cpu_percent")}%", color = Color(0xFF94A3B8), fontSize = 11.sp)
-                        Text("RAM ${v.optInt("ram_used_pct")}%", color = Color(0xFF94A3B8), fontSize = 11.sp)
-                        Text("Free ${v.optDouble("storage_free_gb")} GB", color = Color(0xFF94A3B8), fontSize = 11.sp)
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .size(214.dp)
-                        .clip(CircleShape)
-                        .background(M3ExpressiveTokens.GlassFill)
-                        .border(1.dp, M3ExpressiveTokens.GlassHairlineStrong, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(Modifier.align(Alignment.TopCenter).padding(top = 14.dp).clickable { fireRemote("DPAD_UP") }) {
-                        Icon(Icons.Default.KeyboardArrowUp, "Up", tint = Color.White, modifier = Modifier.size(34.dp))
-                    }
-                    Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp).clickable { fireRemote("DPAD_DOWN") }) {
-                        Icon(Icons.Default.KeyboardArrowDown, "Down", tint = Color.White, modifier = Modifier.size(34.dp))
-                    }
-                    Box(Modifier.align(Alignment.CenterStart).padding(start = 14.dp).clickable { fireRemote("DPAD_LEFT") }) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Left", tint = Color.White, modifier = Modifier.size(34.dp))
-                    }
-                    Box(Modifier.align(Alignment.CenterEnd).padding(end = 14.dp).clickable { fireRemote("DPAD_RIGHT") }) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Right", tint = Color.White, modifier = Modifier.size(34.dp))
-                    }
-                    Box(
-                        modifier = Modifier.size(76.dp).clip(CircleShape).background(M3ExpressiveTokens.AccentPrimary).clickable { fireRemote("DPAD_CENTER") },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("OK", color = M3ExpressiveTokens.SurfaceBase, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        RemoteCircleIcon(Icons.AutoMirrored.Filled.ArrowBack, "Back") { fireRemote("BACK") }
-                        RemoteCircleIcon(Icons.Default.Home, "Home") { fireRemote("HOME") }
-                        RemoteCircleIcon(Icons.Default.Menu, "Menu") { fireRemote("MENU") }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        RemoteCircleIcon(Icons.AutoMirrored.Filled.VolumeDown, "Vol -") { fireMedia("volume_down") }
-                        RemoteCircleIcon(Icons.AutoMirrored.Filled.VolumeOff, "Mute") { fireMedia("mute") }
-                        RemoteCircleIcon(Icons.AutoMirrored.Filled.VolumeUp, "Vol +") { fireMedia("volume_up") }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        RemoteCircleIcon(Icons.Default.SkipPrevious, "Prev") { fireMedia("previous") }
-                        RemoteCircleIcon(Icons.Default.PlayArrow, "Play/Pause") { fireMedia("play_pause") }
-                        RemoteCircleIcon(Icons.Default.SkipNext, "Next") { fireMedia("next") }
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(M3ExpressiveTokens.RadiusPill))
-                        .background(M3ExpressiveTokens.GlassFillStrong).border(1.dp, M3ExpressiveTokens.GlassHairline, RoundedCornerShape(M3ExpressiveTokens.RadiusPill))
-                        .padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box(Modifier.weight(1f)) {
-                        if (textInput.isEmpty()) Text("Type text to TV…", color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 13.sp)
-                        BasicTextField(value = textInput, onValueChange = { textInput = it }, singleLine = true, cursorBrush = SolidColor(M3ExpressiveTokens.AccentPrimary), textStyle = TextStyle(color = Color.White, fontSize = 13.sp), modifier = Modifier.fillMaxWidth())
-                    }
-                    Box(
-                        Modifier.size(34.dp).clip(CircleShape).background(M3ExpressiveTokens.AccentPrimary).clickable {
-                            val v = textInput.trim()
-                            if (v.isNotEmpty()) {
-                                if (!(wsConnected && client.sendText(v))) fireRemote("INPUT_TEXT") { put("text", v) }
-                                textInput = ""
-                            }
-                        },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = M3ExpressiveTokens.SurfaceBase, modifier = Modifier.size(16.dp))
-                    }
-                }
-            }
-            1 -> LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(procs, key = { it.pkg }) { p ->
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(M3ExpressiveTokens.GlassFillStrong).padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(p.label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            Text("${p.pkg} · ${p.rssMb} MB", color = Color(0xFF94A3B8), fontSize = 11.sp)
-                        }
-                        Box(
-                            Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0x44FB7185)).clickable {
-                                scope.launch { client.stopProcess(p.pkg); refreshProcs() }
-                            }.padding(horizontal = 10.dp, vertical = 6.dp),
-                        ) { Text("Stop", color = Color(0xFFFECDD3), fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
-                    }
-                }
-            }
-            else -> Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                TweakActionCard("Ad-Block Private DNS", "Enable dns.adguard-dns.com") {
-                    scope.launch { status = if (client.applyTweak("private_dns", "dns.adguard-dns.com")) "Ad-Block DNS enabled" else "Failed" }
-                }
-                TweakActionCard("Faster Animations (0.5×)", "Snappy UI without breaking animations") {
-                    scope.launch { status = if (client.applyTweak("animation_scale", "0.5")) "Animations set to 0.5×" else "Failed" }
-                }
-                TweakActionCard("Trim App Caches", "Free storage space on TV") {
-                    scope.launch { status = if (client.applyTweak("clear_caches", "")) "Caches trimmed" else "Failed" }
-                }
-                selectedTv?.let { tv ->
-                    Text("Browser Web-App: ${tv.baseUrl}", color = Color(0xFF7DD3FC), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TweakActionCard(title: String, sub: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(M3ExpressiveTokens.GlassFillStrong)
-            .border(1.dp, M3ExpressiveTokens.GlassHairline, RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(14.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column {
-            Text(title, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-            Text(sub, color = Color(0xFF94A3B8), fontSize = 11.sp)
-        }
-        Text("Run", color = M3ExpressiveTokens.AccentPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun RemoteCircleIcon(icon: ImageVector, desc: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier.size(48.dp).clip(CircleShape).background(M3ExpressiveTokens.GlassFillStrong)
-            .border(1.dp, M3ExpressiveTokens.GlassHairline, CircleShape).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, desc, tint = Color.White, modifier = Modifier.size(21.dp)) }
+    TellyscopeVirtualAppScreen(
+        state = uiState.copy(
+            discoveredEndpoints = endpoints,
+            isScanning = scanning,
+            castState = castState,
+            transferProgress = transferProgress,
+            vitals = vitals,
+            sparkline = sparkline,
+        ),
+        callbacks = callbacks,
+        isTv = isTv,
+    )
 }

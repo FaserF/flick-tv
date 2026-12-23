@@ -152,17 +152,41 @@ class TvCompanionActions(
     }
 
     suspend fun uninstallApp(pkg: String): JSONObject {
-        if (pkg in TvDebloatCatalog.protectedPackages) return JSONObject().put("ok", false).put("error", "Protected package")
-        val res = adb.shell("pm uninstall --user 0 $pkg", adbHost(), adbPort())
-        if (res.isSuccess && res.getOrDefault("").contains("Success", true)) {
-            return JSONObject().put("ok", true).put("via", "adb").put("package", pkg)
+        val cleanPkg = pkg.trim()
+        val isProtected = cleanPkg == context.packageName || cleanPkg in TvDebloatCatalog.protectedPackages
+        val isSystem = TvCompanionExtendedActions.isSystemPackage(context, cleanPkg)
+        val isSafeDebloat = TvDebloatCatalog.isSafeToDisable(cleanPkg)
+        return when (val decision = CompanionSafetyRules.evaluateUninstall(cleanPkg, isProtected, isSystem, isSafeDebloat)) {
+            is UninstallDecision.Refuse -> JSONObject().put("ok", false).put("error", decision.reason).put("blocked", true)
+            is UninstallDecision.RouteToDisable -> {
+                val disableRes = adb.shell("pm disable-user --user 0 $cleanPkg", adbHost(), adbPort())
+                val ok = disableRes.isSuccess && !disableRes.getOrDefault("").contains("Exception", true)
+                if (ok) TvDebloatCatalog.recordDisabled(context, cleanPkg)
+                JSONObject()
+                    .put("ok", ok)
+                    .put("via", "disable-user")
+                    .put("package", cleanPkg)
+                    .put("message", decision.reason)
+            }
+            UninstallDecision.AllowUserUninstall -> {
+                val res = adb.shell("pm uninstall --user 0 $cleanPkg", adbHost(), adbPort())
+                if (res.isSuccess && res.getOrDefault("").contains("Success", true)) {
+                    return JSONObject().put("ok", true).put("via", "adb").put("package", cleanPkg)
+                }
+                runCatching {
+                    val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:$cleanPkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(intent)
+                    JSONObject().put("ok", true).put("via", "intent").put("package", cleanPkg)
+                }.getOrElse { JSONObject().put("ok", false).put("error", it.message ?: "Uninstall failed") }
+            }
         }
-        return runCatching {
-            val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
-            JSONObject().put("ok", true).put("via", "intent").put("package", pkg)
-        }.getOrElse { JSONObject().put("ok", false).put("error", it.message ?: "Uninstall failed") }
     }
+
+    suspend fun captureScreenshotPng(): Result<ByteArray> =
+        TvCompanionExtendedActions.captureScreenshotPng(adb, adbHost(), adbPort())
+
+    suspend fun listAppStatsJson(): JSONObject =
+        TvCompanionExtendedActions.fetchAppStatsJson(context, adb, adbHost(), adbPort())
 
     suspend fun listProcessesJson(): JSONObject = withContext(Dispatchers.IO) {
         val pm = context.packageManager

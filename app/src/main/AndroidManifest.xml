@@ -41,6 +41,10 @@
             </intent-filter>
         </receiver>
         <service android:name=".ambilight.ScreenCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection" />
+        <service android:name=".cast.PhoneCastService" android:exported="false" android:foregroundServiceType="mediaProjection" />
+        <activity android:name=".cast.TvCastReceiverActivity" android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
         <activity android:name=".ambilight.CapturePermissionActivity" android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" android:noHistory="true"
             android:excludeFromRecents="true" android:launchMode="singleInstance" />
@@ -74,6 +78,7 @@
                 <data android:scheme="orpheon" android:host="pass" />
                 <data android:scheme="hermes" />
                 <data android:scheme="hermeslink" />
+                <data android:scheme="faserf-app" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -96,31 +101,66 @@
                 <data android:mimeType="text/plain" />
                 <data android:mimeType="audio/*" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
+        <activity-alias
+            android:name=".LauncherSettingsAlias"
+            android:targetActivity=".MainActivity"
+            android:label="Launcher Settings"
+            android:icon="@drawable/ic_virtual_settings"
+            android:banner="@drawable/banner_virtual_settings"
+            android:enabled="true"
+            android:exported="true">
+            <meta-data android:name="faserf.start_surface" android:value="settings" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".RemoteControlLauncherAlias"
+            android:targetActivity=".MainActivity"
+            android:label="Remote Control"
+            android:icon="@drawable/ic_virtual_remote"
+            android:banner="@drawable/banner_virtual_remote"
+            android:enabled="true"
+            android:exported="true">
+            <meta-data android:name="faserf.start_surface" android:value="tv_remote" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <activity-alias
             android:name=".MediaHubLauncherAlias"
             android:targetActivity=".MainActivity"
             android:label="Media Hub"
-            android:icon="@mipmap/flick_launcher"
+            android:icon="@drawable/ic_virtual_mediahub"
+            android:banner="@drawable/banner_media_hub"
             android:enabled="true"
             android:exported="true">
             <meta-data android:name="faserf.start_surface" android:value="media_hub" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity-alias>
         <activity-alias
             android:name=".HermesLauncherAlias"
             android:targetActivity=".MainActivity"
             android:label="Hermes"
-            android:icon="@mipmap/flick_launcher"
+            android:icon="@drawable/ic_virtual_hermes"
+            android:banner="@drawable/banner_virtual_hermes"
             android:enabled="true"
             android:exported="true">
             <meta-data android:name="faserf.start_surface" android:value="hermes" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity-alias>
     </application>

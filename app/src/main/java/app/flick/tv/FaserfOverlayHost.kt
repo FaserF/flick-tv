@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: MIT
+package app.flick.tv
+
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import app.flick.tv.home.LauncherTab
+import app.flick.tv.settings.UnifiedFaserfSettingsHost
+import de.faserf.common.FaserfLogger
+import de.faserf.common.FaserfRuntimeConfig
+import de.faserf.common.TuningConfig
+
+/**
+ * Extracted overlay router keeping `MainActivity.kt` compact and routing all Settings,
+ * Virtual Apps, Remote Control, Media Hub, and Hermes surfaces uniformly.
+ */
+@Composable
+internal fun FaserfOverlayHost(
+    activity: Activity,
+    ecoOverlay: EcosystemOverlay,
+    ecosystem: FaserfEcosystemHost,
+    ecoCfg: FaserfRuntimeConfig,
+    tuning: TuningConfig,
+    djHandler: app.flick.tv.home.HermesDjHandler,
+    openAndroid: (Intent) -> Unit,
+    onSelectTab: (LauncherTab) -> Unit,
+    onResetDefaultLayout: () -> Unit,
+    onTriggerBackup: () -> Unit,
+    onTriggerRestore: () -> Unit,
+    onMessage: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val dismissOverlay: () -> Unit = {
+        val standalone = ecosystem.launchedStandalone
+        ecosystem.closeOverlay()
+        if (standalone) activity.finish()
+    }
+    val openDocsUrl: (String) -> Unit = { url ->
+        runCatching {
+            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure { FaserfLogger.w("OverlayHost", "Failed opening docs URL $url", it) }
+    }
+
+    when (ecoOverlay) {
+        EcosystemOverlay.LauncherThreeWay,
+        EcosystemOverlay.LauncherSettings,
+        -> {
+            val ambiStatus = remember(tuning.ambilightEnabled, ecosystem.ambilight) {
+                val st = ecosystem.ambilightStatus()
+                "${st.optString("mode", "off")} · ${st.optInt("budget_used")}/${st.optInt("budget_daily")}"
+            }
+            UnifiedFaserfSettingsHost(
+                configStore = ecosystem.configStore,
+                tuningStore = ecosystem.tuning,
+                ambilightStatusText = ambiStatus,
+                openIntent = openAndroid,
+                onOpenCoreSettings = { ecosystem.closeOverlay(); onSelectTab(LauncherTab.ForYou) },
+                onOpenRemote = { ecosystem.openOverlay(EcosystemOverlay.TvRemote) },
+                onOpenMediaHub = { ecosystem.openOverlay(EcosystemOverlay.MediaHub) },
+                onOpenHermes = { ecosystem.openOverlay(EcosystemOverlay.HermesAgent) },
+                onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
+                onOpenUpdates = { openAndroid(Intent(Settings.ACTION_SETTINGS)) },
+                onOpenScreensaverSettings = { openAndroid(Intent(Settings.ACTION_DREAM_SETTINGS)) },
+                onResetDefaultLayout = onResetDefaultLayout,
+                onTriggerBackup = onTriggerBackup,
+                onTriggerRestore = onTriggerRestore,
+                onAmbilightCalibrate = { ecosystem.triggerAmbilightCalibrate() },
+                onAmbilightRestore = { ecosystem.triggerAmbilightRestore() },
+                onOpenDocsUrl = openDocsUrl,
+                onMessage = onMessage,
+                onExit = dismissOverlay,
+            )
+        }
+        EcosystemOverlay.HermesAgent -> {
+            BackHandler { dismissOverlay() }
+            de.faserf.hermesjarvis.suite.HermesSuperAppScreen(
+                configStore = ecosystem.configStore,
+                onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                onOpenCoreSurface = { id -> ecosystem.openSurfaceById(id, standalone = false) },
+                onExitHost = dismissOverlay,
+            )
+        }
+        is EcosystemOverlay.VirtualApp -> {
+            BackHandler { dismissOverlay() }
+            de.faserf.hermesjarvis.suite.HermesSuperAppScreen(
+                configStore = ecosystem.configStore,
+                onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                initialVirtualAppId = ecoOverlay.appId,
+                onOpenCoreSurface = { id -> ecosystem.openSurfaceById(id, standalone = false) },
+                onExitHost = dismissOverlay,
+            )
+        }
+        EcosystemOverlay.MediaHub -> {
+            if (ecoCfg.mediaHubNativeEnabled) {
+                BackHandler { dismissOverlay() }
+                de.faserf.mediahub.tv.MusicAudioTvScreen(
+                    controller = ecosystem.playbackController,
+                    onBackHome = dismissOverlay,
+                )
+            } else {
+                de.faserf.mediahub.MediaHubEcosystemScreen(
+                    configStore = ecosystem.configStore,
+                    onPlayStream = { _, streamUrl ->
+                        app.flick.tv.home.openExternalVideo(context, ecosystem.configStore, streamUrl, onMessage)
+                    },
+                    onBack = dismissOverlay,
+                    videoPlayerMode = ecoCfg.mediaHubVideoPlayerMode,
+                    onOpenExternalVideo = { _, streamUrl ->
+                        app.flick.tv.home.openExternalVideo(context, ecosystem.configStore, streamUrl, onMessage)
+                    },
+                    controller = ecosystem.playbackController,
+                )
+            }
+        }
+        EcosystemOverlay.QrSsoLogin -> app.flick.tv.home.QrSsoLoginDialog(
+            configStore = ecosystem.configStore,
+            onAuthenticated = { user -> onMessage("Signed in as $user") },
+            onDismiss = dismissOverlay,
+        )
+        EcosystemOverlay.SetupWizard -> app.flick.tv.home.SetupWizardDialog(
+            configStore = ecosystem.configStore,
+            onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
+            onRestoreBackup = { onMessage("Checking latest Media Hub backup...") },
+            onFinish = dismissOverlay,
+        )
+        EcosystemOverlay.TvRemote -> de.faserf.launcherux.TvRemoteScreen(
+            configStore = ecosystem.configStore,
+            onSendRemote = { payload -> de.faserf.hamqtt.HaMqttBridgeService.publishToPairedTv("remote/command", payload.toString()) },
+            onSendMedia = { payload -> de.faserf.hamqtt.HaMqttBridgeService.publishToPairedTv("media_player/command", payload.toString()) },
+            onBack = dismissOverlay,
+        )
+        EcosystemOverlay.None -> Unit
+    }
+}

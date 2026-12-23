@@ -24,8 +24,6 @@ import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URLDecoder
-import java.security.MessageDigest
-import java.util.Base64
 import java.util.concurrent.CopyOnWriteArraySet
 
 /**
@@ -103,7 +101,7 @@ class TvCompanionServer(
             while (isActive) {
                 if (wsClients.isNotEmpty()) {
                     val payload = JSONObject().put("type", "vitals").put("data", actions.getVitalsJson()).toString()
-                    broadcastWsText(payload)
+                    TvCompanionWsHandler.broadcastText(wsClients, payload)
                 }
                 delay(2_000L)
             }
@@ -125,7 +123,7 @@ class TvCompanionServer(
                 return
             }
 
-            if (path == "/ws" && req.headers["upgrade"].equals("websocket", ignoreCase = true)) {
+            if ((path == "/ws" || path == "/ws/cast") && req.headers["upgrade"].equals("websocket", ignoreCase = true)) {
                 val token = query["token"] ?: extractBearer(req.headers)
                 if (auth.authenticate(token, remoteIp) == null) {
                     writeJson(output, 401, """{"ok":false,"error":"Unauthorized"}""")
@@ -133,7 +131,8 @@ class TvCompanionServer(
                 }
                 val wsKey = req.headers["sec-websocket-key"].orEmpty()
                 if (wsKey.isBlank()) return
-                handleWebSocket(sock, input, output, wsKey)
+                if (path == "/ws/cast") TvCompanionWsHandler.handleCastWs(sock, input, output, wsKey)
+                else TvCompanionWsHandler.handleControlWs(sock, input, output, wsKey, actions, wsClients)
                 return
             }
 
@@ -182,6 +181,13 @@ class TvCompanionServer(
         }
         val res: JSONObject = when {
             req.method == "GET" && path == "/api/v1/vitals" -> actions.getVitalsJson().put("ok", true)
+            req.method == "GET" && path == "/api/v1/app_stats" -> actions.listAppStatsJson()
+            req.method == "GET" && path == "/api/v1/screenshot" -> {
+                val shot = actions.captureScreenshotPng()
+                if (shot.isSuccess) writeBinary(output, 200, "image/png", shot.getOrThrow())
+                else writeJson(output, 503, JSONObject().put("ok", false).put("error", shot.exceptionOrNull()?.message ?: "ADB screenshot unavailable").toString())
+                return
+            }
             req.method == "GET" && path == "/api/v1/apps" -> actions.listAppsJson()
             req.method == "POST" && path == "/api/v1/apps/launch" -> actions.launchApp(readJsonBody(input, req.contentLength).optString("package"))
             req.method == "POST" && path == "/api/v1/apps/uninstall" -> actions.uninstallApp(readJsonBody(input, req.contentLength).optString("package"))
@@ -226,7 +232,8 @@ class TvCompanionServer(
                 actions.applyTweak(b.optString("key"), b.optString("value"))
             }
             req.method == "POST" && path == "/api/v1/shell" -> actions.runShell(readJsonBody(input, req.contentLength).optString("command"))
-            req.method == "GET" && path == "/api/v1/access" -> JSONObject().put("ok", true).put("devices", auth.listDevices())
+            req.method == "GET" && path == "/api/v1/access" ->
+                JSONObject().put("ok", true).put("devices", TvCompanionExtendedActions.enrichAccessDevices(auth.listDevices()))
             req.method == "POST" && path == "/api/v1/access/revoke" -> {
                 val id = readJsonBody(input, req.contentLength).optString("id")
                 JSONObject().put("ok", if (id == "all") { auth.revokeAll(); true } else auth.revoke(id))
@@ -248,46 +255,6 @@ class TvCompanionServer(
             actions.installUploadedFile(tmp, safeName)
         } finally {
             tmp.delete()
-        }
-    }
-
-    private suspend fun handleWebSocket(sock: Socket, input: InputStream, output: OutputStream, wsKey: String) {
-        val accept = computeWebSocketAccept(wsKey)
-        val headers = "HTTP/1.1 101 Switching Protocols\r\n" +
-            "Upgrade: websocket\r\nConnection: Upgrade\r\n" +
-            "Sec-WebSocket-Accept: $accept\r\n\r\n"
-        output.write(headers.toByteArray(Charsets.US_ASCII))
-        output.flush()
-        sock.soTimeout = 0
-        wsClients.add(output)
-        try {
-            sendWsText(output, JSONObject().put("type", "vitals").put("data", actions.getVitalsJson()).toString())
-            while (true) {
-                val frame = readWsFrame(input) ?: break
-                if (frame.opcode == 8) break
-                if (frame.opcode == 9) { sendWsFrame(output, 10, frame.payload); continue }
-                if (frame.opcode != 1) continue
-                val msg = runCatching { JSONObject(frame.payload.toString(Charsets.UTF_8)) }.getOrNull() ?: continue
-                val reply = when (msg.optString("type")) {
-                    "key" -> actions.sendKey(msg.optString("key"))
-                    "text" -> actions.sendText(msg.optString("text"))
-                    "pointer" -> actions.sendPointer(msg.optDouble("x", 0.5).toFloat(), msg.optDouble("y", 0.5).toFloat(), msg.optInt("dx", 0), msg.optInt("dy", 0), msg.optBoolean("click", false))
-                    "launch" -> actions.launchApp(msg.optString("package"))
-                    "ping" -> JSONObject().put("ok", true).put("type", "pong")
-                    else -> JSONObject().put("ok", false)
-                }
-                sendWsText(output, JSONObject().put("type", "ack").put("data", reply).toString())
-            }
-        } finally {
-            wsClients.remove(output)
-        }
-    }
-
-    private fun broadcastWsText(text: String) {
-        val bytes = text.toByteArray(Charsets.UTF_8)
-        wsClients.forEach { out ->
-            runCatching { synchronized(out) { sendWsFrame(out, 1, bytes) } }
-                .onFailure { wsClients.remove(out) }
         }
     }
 
@@ -335,9 +302,16 @@ class TvCompanionServer(
         output.flush()
     }
 
+    private fun writeBinary(output: OutputStream, code: Int, contentType: String, bytes: ByteArray) {
+        val hdr = "HTTP/1.1 $code OK\r\nContent-Type: $contentType\r\nContent-Length: ${bytes.size}\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n"
+        output.write(hdr.toByteArray(Charsets.US_ASCII))
+        output.write(bytes)
+        output.flush()
+    }
+
     private fun writeJson(output: OutputStream, code: Int, json: String) {
         val bytes = json.toByteArray(Charsets.UTF_8)
-        val status = when (code) { 200 -> "OK"; 204 -> "No Content"; 400 -> "Bad Request"; 401 -> "Unauthorized"; 404 -> "Not Found"; else -> "Error" }
+        val status = when (code) { 200 -> "OK"; 204 -> "No Content"; 400 -> "Bad Request"; 401 -> "Unauthorized"; 404 -> "Not Found"; 503 -> "Service Unavailable"; else -> "Error" }
         val hdr = "HTTP/1.1 $code $status\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: ${bytes.size}\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: Authorization, Content-Type, X-Filename\r\nAccess-Control-Allow-Methods: GET, POST, DELETE, OPTIONS\r\nConnection: close\r\n\r\n"
         output.write(hdr.toByteArray(Charsets.US_ASCII))
         if (bytes.isNotEmpty()) output.write(bytes)
@@ -353,11 +327,9 @@ class TvCompanionServer(
     }.getOrDefault("")
 
     private data class HttpHead(val method: String, val path: String, val headers: Map<String, String>, val contentLength: Long)
-    private data class WsFrame(val opcode: Int, val payload: ByteArray)
 
     private fun readHttpHead(input: InputStream): HttpHead? {
         val buf = ByteArrayOutputStream()
-        var prev = 0
         var state = 0
         while (buf.size() < 16_384) {
             val b = input.read()
@@ -369,7 +341,6 @@ class TvCompanionServer(
                 else -> 0
             }
             if (state == 4) break
-            prev = b
         }
         val lines = buf.toString("ISO_8859_1").split("\r\n").filter { it.isNotEmpty() }
         val reqParts = lines.firstOrNull()?.split(" ") ?: return null
@@ -392,48 +363,6 @@ class TvCompanionServer(
             read += n
         }
         return runCatching { JSONObject(String(buf, 0, read, Charsets.UTF_8)) }.getOrDefault(JSONObject())
-    }
-
-    private fun readWsFrame(input: InputStream): WsFrame? {
-        val b1 = input.read(); if (b1 == -1) return null
-        val b2 = input.read(); if (b2 == -1) return null
-        val opcode = b1 and 0x0F
-        val masked = (b2 and 0x80) != 0
-        var len = (b2 and 0x7F).toLong()
-        if (len == 126L) len = (((input.read() and 0xFF) shl 8) or (input.read() and 0xFF)).toLong()
-        else if (len == 127L) {
-            len = 0L; repeat(8) { len = (len shl 8) or (input.read().toLong() and 0xFF) }
-        }
-        if (len < 0L || len > 1_048_576L) return null
-        val mask = if (masked) ByteArray(4) { input.read().toByte() } else null
-        val payload = ByteArray(len.toInt())
-        var off = 0
-        while (off < payload.size) {
-            val n = input.read(payload, off, payload.size - off)
-            if (n <= 0) return null
-            off += n
-        }
-        if (mask != null) for (i in payload.indices) payload[i] = (payload[i].toInt() xor mask[i % 4].toInt()).toByte()
-        return WsFrame(opcode, payload)
-    }
-
-    private fun sendWsText(output: OutputStream, text: String) {
-        synchronized(output) { sendWsFrame(output, 1, text.toByteArray(Charsets.UTF_8)) }
-    }
-
-    private fun sendWsFrame(output: OutputStream, opcode: Int, payload: ByteArray) {
-        output.write(0x80 or (opcode and 0x0F))
-        when {
-            payload.size <= 125 -> output.write(payload.size)
-            payload.size <= 65535 -> { output.write(126); output.write((payload.size shr 8) and 0xFF); output.write(payload.size and 0xFF) }
-            else -> {
-                output.write(127)
-                val l = payload.size.toLong()
-                for (shift in 56 downTo 0 step 8) output.write(((l shr shift) and 0xFF).toInt())
-            }
-        }
-        output.write(payload)
-        output.flush()
     }
 
     private fun parseQuery(q: String): Map<String, String> = q.split('&').mapNotNull { part ->
@@ -463,11 +392,8 @@ class TvCompanionServer(
     companion object {
         const val DEFAULT_PORT = 8765
         const val SERVICE_TYPE = "_faserf-tv._tcp."
-        private const val WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
-        fun computeWebSocketAccept(clientKey: String): String {
-            val sha1 = MessageDigest.getInstance("SHA-1").digest((clientKey.trim() + WS_GUID).toByteArray(Charsets.US_ASCII))
-            return Base64.getEncoder().encodeToString(sha1)
-        }
+        fun computeWebSocketAccept(clientKey: String): String =
+            TvCompanionWsHandler.computeAccept(clientKey)
     }
 }

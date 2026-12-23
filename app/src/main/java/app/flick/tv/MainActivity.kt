@@ -176,90 +176,25 @@ class MainActivity : ComponentActivity() {
                     appearance = state.settings.appearance,
                     useDynamicColor = ecosystem.configStore.current.dynamicColorEnabled,
                 ) {
-                    when (ecoOverlay) {
-                        EcosystemOverlay.LauncherThreeWay -> de.faserf.launcherux.LauncherThreeWayPrompt(
-                            onSystemSettings = { ecosystem.closeOverlay(); openAndroid(Intent(Settings.ACTION_SETTINGS)) },
-                            onHermesAgent = { ecosystem.closeOverlay(); selectedTab = app.flick.tv.home.LauncherTab.Hermes },
-                            onLauncherSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
-                            onDismiss = { ecosystem.closeOverlay() },
+                    if (ecoOverlay != EcosystemOverlay.None) {
+                        FaserfOverlayHost(
+                            activity = this@MainActivity,
+                            ecoOverlay = ecoOverlay,
+                            ecosystem = ecosystem,
+                            ecoCfg = ecoCfg,
+                            tuning = tuning,
+                            djHandler = djHandler,
+                            openAndroid = { openAndroid(it) },
+                            onSelectTab = { selectedTab = it },
+                            onResetDefaultLayout = {
+                                model.updateSettings(state.settings, state.settings.copy(favorites = null))
+                                model.message("Home layout reset to default 13 apps")
+                            },
+                            onTriggerBackup = { model.prepareBackup(); model.message("Backup queued for Media Hub sync") },
+                            onTriggerRestore = { model.message("Checking latest Media Hub backup...") },
+                            onMessage = model::message,
                         )
-                        EcosystemOverlay.HermesAgent -> de.faserf.hermesjarvis.HermesAgentScreen(
-                            configStore = ecosystem.configStore,
-                            onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
-                            onBack = { ecosystem.closeOverlay() },
-                            onMediaPlayQuery = { q -> ecosystem.closeOverlay(); djHandler.playQuery(q) },
-                            onMediaNext = djHandler::next,
-                            onMediaPause = djHandler::pause,
-                            onMediaResume = djHandler::resume,
-                            onToggleDjMix = djHandler::toggleDjMix,
-                            onCinemaMode = { f -> ecosystem.closeOverlay(); djHandler.cinemaMode(f) },
-                        )
-                        EcosystemOverlay.MediaHub -> {
-                            if (ecoCfg.mediaHubNativeEnabled) {
-                                androidx.activity.compose.BackHandler { ecosystem.closeOverlay() }
-                                de.faserf.mediahub.tv.MusicAudioTvScreen(
-                                    controller = ecosystem.playbackController,
-                                    onBackHome = { ecosystem.closeOverlay() },
-                                )
-                            } else {
-                                de.faserf.mediahub.MediaHubEcosystemScreen(
-                                    configStore = ecosystem.configStore,
-                                    onPlayStream = { _, streamUrl ->
-                                        app.flick.tv.home.openExternalVideo(this@MainActivity, ecosystem.configStore, streamUrl, model::message)
-                                    },
-                                    onBack = { ecosystem.closeOverlay() },
-                                    videoPlayerMode = ecoCfg.mediaHubVideoPlayerMode,
-                                    onOpenExternalVideo = { _, streamUrl ->
-                                        app.flick.tv.home.openExternalVideo(this@MainActivity, ecosystem.configStore, streamUrl, model::message)
-                                    },
-                                    controller = ecosystem.playbackController,
-                                )
-                            }
-                        }
-                        EcosystemOverlay.LauncherSettings -> {
-                            val ambiStatus = remember(tuning.ambilightEnabled, ecosystem.ambilight) {
-                                val st = ecosystem.ambilightStatus()
-                                "${st.optString("mode", "off")} · ${st.optInt("budget_used")}/${st.optInt("budget_daily")}"
-                            }
-                            de.faserf.launcherux.LauncherSettingsHub(
-                                configStore = ecosystem.configStore,
-                                onOpenCoreSettings = { ecosystem.closeOverlay(); selectedTab = app.flick.tv.home.LauncherTab.ForYou },
-                                onOpenAndroidSettings = { openAndroid(Intent(Settings.ACTION_SETTINGS)) },
-                                onOpenHermes = { ecosystem.closeOverlay(); selectedTab = app.flick.tv.home.LauncherTab.Hermes },
-                                onOpenMediaHub = { ecosystem.closeOverlay(); selectedTab = app.flick.tv.home.LauncherTab.MoviesTv },
-                                onOpenScreensaverSettings = { openAndroid(Intent(Settings.ACTION_DREAM_SETTINGS)) },
-                                onResetDefaultLayout = {
-                                    model.updateSettings(state.settings, state.settings.copy(favorites = null))
-                                    model.message("Home layout reset to default 13 apps")
-                                },
-                                onRestoreLauncherTile = { ecosystem.configStore.update { it.copy(launcherTileHidden = false) } },
-                                onTriggerBackup = { model.prepareBackup(); model.message("Backup queued for Media Hub sync") },
-                                onTriggerRestore = { model.message("Checking latest Media Hub backup...") },
-                                tuningStore = ecosystem.tuning,
-                                ambilightStatusText = ambiStatus,
-                                onAmbilightCalibrate = { ecosystem.triggerAmbilightCalibrate() },
-                                onAmbilightRestore = { ecosystem.triggerAmbilightRestore() },
-                                onBack = { ecosystem.closeOverlay() },
-                            )
-                        }
-                        EcosystemOverlay.QrSsoLogin -> app.flick.tv.home.QrSsoLoginDialog(
-                            configStore = ecosystem.configStore,
-                            onAuthenticated = { user -> model.message("Signed in as $user") },
-                            onDismiss = { ecosystem.closeOverlay() },
-                        )
-                        EcosystemOverlay.SetupWizard -> app.flick.tv.home.SetupWizardDialog(
-                            configStore = ecosystem.configStore,
-                            onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
-                            onRestoreBackup = { model.message("Checking latest Media Hub backup...") },
-                            onFinish = { ecosystem.closeOverlay() },
-                        )
-                        EcosystemOverlay.TvRemote -> de.faserf.launcherux.TvRemoteScreen(
-                            configStore = ecosystem.configStore,
-                            onSendRemote = { payload -> de.faserf.hamqtt.HaMqttBridgeService.publishToPairedTv("remote/command", payload.toString()) },
-                            onSendMedia = { payload -> de.faserf.hamqtt.HaMqttBridgeService.publishToPairedTv("media_player/command", payload.toString()) },
-                            onBack = { ecosystem.closeOverlay() },
-                        )
-                        EcosystemOverlay.None -> {
+                    } else {
                             val activeProf = app.flick.tv.home.HomePolicy.profile(state.settings)
                             val pinnedSet = remember(state.settings, state.apps) {
                                 app.flick.tv.home.HomePolicy.homeAppPackages(state.settings, state.apps).toSet()
@@ -531,6 +466,7 @@ class MainActivity : ComponentActivity() {
                                                 onHeroMetaVisible = { vis -> heroMetaVisible = vis },
                                                 jellyfinRecs = jellyfinRecs,
                                                 onJellyfinRecClick = launchJellyfinClient,
+                                                onOpenUnifiedSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
                                             )
                                         } else androidx.compose.foundation.layout.Box(
                                             androidx.compose.ui.Modifier
@@ -709,14 +645,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        ecosystem.handleAuthCallback(intent?.data)
+        ecosystem.handleIncomingIntent(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        ecosystem.handleAuthCallback(intent.data)
-        if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
+        val handledSurface = ecosystem.handleIncomingIntent(intent)
+        if (!handledSurface && intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             ecosystem.closeOverlay()
             runtime.notifications.closeLauncherCamera()
             homeShortcutVersion.value += 1

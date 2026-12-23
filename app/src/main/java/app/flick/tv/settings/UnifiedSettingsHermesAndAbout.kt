@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: MIT
+package app.flick.tv.settings
+
+import android.content.Context
+import app.flick.tv.AliasIconManager
+import app.flick.tv.BuildConfig
+import de.faserf.common.EcosystemConfigStore
+import de.faserf.settingsui.SettingsBadge
+import de.faserf.settingsui.SettingsCardGroup
+import de.faserf.settingsui.SettingsChoiceOption
+import de.faserf.settingsui.SettingsEntry
+import de.faserf.settingsui.SettingsSchema
+import de.faserf.settingsui.SettingsSection
+import de.faserf.settingsui.SettingsTone
+import de.faserf.virtualapps.VirtualAppRegistry
+
+/** Section 5 (Hermes & Virtual Apps — alias toggles + pin shortcuts) and Section 6 (Updates & About). */
+internal fun buildHermesAndAboutSections(
+    context: Context,
+    configStore: EcosystemConfigStore,
+    onOpenHermes: () -> Unit,
+    onOpenQrLogin: () -> Unit,
+    onOpenUpdates: () -> Unit,
+    onOpenDocsUrl: (String) -> Unit,
+    onMessage: (String) -> Unit,
+): List<SettingsSection> {
+    val cfg = configStore.current
+    val bridge = AliasIconManager.shortcutBridge(context)
+
+    val aliasEntries = VirtualAppRegistry.coreApps.map { manifest ->
+        val resManifest = AliasIconManager.manifestWithResources(manifest)
+        val currentlyEnabled = AliasIconManager.isAliasEnabled(context, manifest.id, true)
+        SettingsEntry.Toggle(
+            id = "alias_${manifest.id}",
+            title = "Standalone Icon: ${manifest.title}",
+            summary = "Show or hide separate launcher icon alias (${manifest.id})",
+            iconKey = manifest.iconKey,
+            iconTint = SettingsTone.INFO,
+            checked = currentlyEnabled,
+            keywords = listOf("alias", "icon", "shortcut", manifest.id),
+            onCheckedChange = { enabled ->
+                AliasIconManager.setAliasEnabled(context, manifest.id, enabled)
+                when (manifest.id) {
+                    VirtualAppRegistry.CORE_SETTINGS -> configStore.update { it.copy(launcherTileHidden = !enabled) }
+                    VirtualAppRegistry.CORE_MEDIA_HUB -> configStore.update { it.copy(mediaHubIconEnabled = enabled) }
+                    VirtualAppRegistry.CORE_HERMES -> configStore.update { it.copy(hermesIconEnabled = enabled) }
+                }
+                onMessage("${manifest.title} standalone icon ${if (enabled) "enabled" else "hidden"}")
+            },
+        )
+    }
+
+    val pinEntries = VirtualAppRegistry.coreApps.map { manifest ->
+        val resManifest = AliasIconManager.manifestWithResources(manifest)
+        SettingsEntry.Action(
+            id = "pin_${manifest.id}",
+            title = "Pin Shortcut: ${manifest.title}",
+            summary = "Add ${manifest.deepLinkUri} shortcut to your active launcher",
+            iconKey = "pin",
+            iconTint = SettingsTone.TEAL,
+            onClick = {
+                val ok = bridge.requestPinShortcut(resManifest)
+                onMessage(
+                    if (ok) "Pinned shortcut requested for ${manifest.title}"
+                    else "Pin shortcuts not supported by current launcher",
+                )
+            },
+        )
+    }
+
+    val hermesSection = SettingsSection(
+        id = SettingsSchema.SECTION_HERMES_VIRTUAL_APPS,
+        title = "Hermes & Virtual Apps",
+        subtitle = "AI provider, 13 virtual apps, standalone icons & shortcuts",
+        iconKey = "hermes",
+        iconTint = SettingsTone.INFO,
+        order = 4,
+        keywords = listOf("hermes", "ai", "gemini", "virtual", "alias", "shortcut", "pin", "pairing", "qr"),
+        groups = listOf(
+            SettingsCardGroup(
+                id = "hermes_hub",
+                title = "Assistant & Pairing",
+                entries = listOf(
+                    SettingsEntry.Action(
+                        id = "open_hermes_hub",
+                        title = "Open Hermes & Virtual Apps Hub",
+                        summary = "Access all 13 interactive Hermes domain apps",
+                        iconKey = "hermes",
+                        iconTint = SettingsTone.INFO,
+                        onClick = onOpenHermes,
+                    ),
+                    SettingsEntry.Action(
+                        id = "open_qr_login",
+                        title = "Pair Hub / QR Sign-In",
+                        summary = if (cfg.hermesConfigured) "Connected to Hermes Hub" else "Scan QR code or configure endpoint",
+                        iconKey = "qr",
+                        onClick = onOpenQrLogin,
+                    ),
+                    SettingsEntry.SingleChoice(
+                        id = "ai_provider",
+                        title = "Default AI Assistant",
+                        selectedId = cfg.aiAssistantProvider,
+                        options = listOf(
+                            SettingsChoiceOption("hermes", "Hermes Agent", "Local fleet & smart home agent"),
+                            SettingsChoiceOption("gemini", "Google Gemini", "Official Gemini app when installed"),
+                        ),
+                        onSelect = { v -> configStore.update { it.copy(aiAssistantProvider = v) } },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "hermes_hub_enabled",
+                        title = "Hermes Super App Mode",
+                        summary = "Enable unified 13-app workspace inside Hermes tab",
+                        checked = cfg.hermesHubEnabled,
+                        onCheckedChange = { v -> configStore.update { it.copy(hermesHubEnabled = v) } },
+                    ),
+                ),
+            ),
+            SettingsCardGroup(id = "virtual_aliases", title = "Standalone App Icons", entries = aliasEntries),
+            SettingsCardGroup(id = "virtual_pins", title = "Pin to Home Screen", entries = pinEntries),
+        ),
+    )
+
+    val aboutSection = SettingsSection(
+        id = SettingsSchema.SECTION_UPDATES_ABOUT,
+        title = "Updates & About",
+        subtitle = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+        iconKey = "info",
+        iconTint = SettingsTone.SUCCESS,
+        order = 5,
+        keywords = listOf("update", "version", "about", "license", "docs", "wiki"),
+        groups = listOf(
+            SettingsCardGroup(
+                id = "updates_meta",
+                title = "Build & Updates",
+                entries = listOf(
+                    SettingsEntry.StatusPill(
+                        id = "app_version",
+                        title = "Smart Home Launcher",
+                        summary = "Package ${BuildConfig.APPLICATION_ID} · MIT License",
+                        statusLabel = "v${BuildConfig.VERSION_NAME}",
+                        tone = SettingsTone.SUCCESS,
+                    ),
+                    SettingsEntry.Action(
+                        id = "check_updates",
+                        title = "Check for Updates",
+                        summary = "Query GitHub Releases (${cfg.launcherRepo})",
+                        iconKey = "update",
+                        iconTint = SettingsTone.INFO,
+                        badge = SettingsBadge("OTA", SettingsTone.INFO),
+                        onClick = onOpenUpdates,
+                    ),
+                    SettingsEntry.Action(
+                        id = "open_docs",
+                        title = "Ecosystem Documentation",
+                        summary = "Open internal architecture & app guides",
+                        iconKey = "docs",
+                        onClick = { onOpenDocsUrl("https://wiki.fabiseitz.de/en/home") },
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    return listOf(hermesSection, aboutSection)
+}

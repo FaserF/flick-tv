@@ -1,147 +1,142 @@
+// SPDX-License-Identifier: MIT
 package de.faserf.hermesjarvis.suite
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.MonitorHeart
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.SettingsRemote
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Icon
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import androidx.compose.ui.platform.LocalContext
+import de.faserf.common.DeviceModeHelper
 import de.faserf.common.EcosystemConfigStore
-import de.faserf.designsystem.tokens.FaserfTvTokens
+import de.faserf.common.FaserfLogger
+import de.faserf.designsystem.glass.FaserfGlassTier
+import de.faserf.ecosystem.hermes.HermesCapabilities
+import de.faserf.ecosystem.hermes.HermesDomainClient
 import de.faserf.ecosystem.hermes.HermesHubClient
-import de.faserf.ecosystem.hermes.HermesMiniAppId
-import kotlinx.coroutines.launch
-
-enum class HermesHubTab(val label: String, val icon: ImageVector) {
-    Chats("Chats", Icons.AutoMirrored.Filled.Chat),
-    Monitor("Monitor", Icons.Default.MonitorHeart),
-    Agy("AGY", Icons.Default.AutoAwesome),
-    Remote("Remote", Icons.Default.SettingsRemote),
-    Automations("Automations", Icons.Default.PlayArrow),
-    Suite("Suite (9)", Icons.Default.Apps),
-    Settings("Settings", Icons.Default.Settings),
-}
+import de.faserf.ecosystem.hermes.HermesOfflineCache
+import de.faserf.hermes.apps.HermesVirtualAppEnv
+import de.faserf.hermes.apps.HermesVirtualAppId
+import de.faserf.hermes.apps.HermesVirtualAppRouter
+import de.faserf.virtualapps.VirtualAppRegistry
+import de.faserf.virtualapps.VirtualAppShortcutBridge
+import de.faserf.virtualapps.VirtualAppsHubGrid
+import java.io.File
 
 /**
- * Adaptive TV + Phone native replacement for Flutter `hermes_super_app` (all 15 mini-apps).
- * Foreground-only `HermesHubClient` keeps background CPU strictly at `0%`.
+ * Adaptive TV + Phone workspace hosting the universal [VirtualAppsHubGrid] and all
+ * 13 interactive native Hermes Virtual Apps via [HermesVirtualAppRouter].
+ * Enforces `0%` idle background drain via [HermesEnergyPolicy].
  */
 @Composable
 fun HermesSuperAppScreen(
     configStore: EcosystemConfigStore,
     onOpenSettings: () -> Unit,
     onBindFocusAction: ((() -> Unit) -> Unit)? = null,
+    initialVirtualAppId: String? = null,
+    onOpenCoreSurface: ((String) -> Unit)? = null,
+    onExitHost: (() -> Unit)? = null,
 ) {
+    val context = LocalContext.current
     val cfg = configStore.current
-    val client = remember(cfg.hermesHubUrl, cfg.hermesToken) {
-        HermesHubClient(
+    val isTv = remember(cfg.formFactorOverride) { !DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride) }
+    val domainClient = remember(cfg.hermesHubUrl, cfg.hermesUrl, cfg.hermesToken) {
+        val hub = HermesHubClient(
             baseUrlProvider = { configStore.current.hermesHubUrl.ifBlank { configStore.current.hermesUrl } },
             tokenProvider = { configStore.current.hermesToken },
         )
+        val cache = HermesOfflineCache(File(context.filesDir, "hermes_domain_cache.json"))
+        HermesDomainClient(hub = hub, cache = cache)
     }
-    val scope = rememberCoroutineScope()
-    val entryFocus = remember { FocusRequester() }
-    var activeTab by remember { mutableStateOf(HermesHubTab.Chats) }
-    var statusText by remember { mutableStateOf("Ready • 15 mini-apps • 0% idle background drain") }
+    val shortcutBridge = remember(context) {
+        VirtualAppShortcutBridge(context = context, hostPackage = context.packageName)
+    }
+
+    var activeAppId by remember(initialVirtualAppId) {
+        mutableStateOf(initialVirtualAppId?.takeIf { HermesVirtualAppId.fromId(it) != null })
+    }
+    var capabilities by remember { mutableStateOf(HermesCapabilities()) }
+    var isOnline by remember { mutableStateOf(cfg.hermesConfigured || cfg.hermesHubUrl.isNotBlank()) }
+    var pendingOutbox by remember { mutableIntStateOf(domainClient.hub.pendingOfflineCount()) }
 
     LaunchedEffect(onBindFocusAction) {
-        onBindFocusAction?.invoke { runCatching { entryFocus.requestFocus() } }
+        onBindFocusAction?.invoke { activeAppId = null }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xCC060A11))
-            .padding(start = 44.dp, end = 44.dp, top = 84.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Hermes Super App", style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
-                Text(statusText, color = Color(0xFF94A3B8), fontSize = 12.sp)
-            }
-            Text("${HermesMiniAppId.entries.size} modules", color = Color(0xFF38BDF8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        }
+    LaunchedEffect(domainClient) {
+        val res = domainClient.getCapabilities()
+        capabilities = res.data
+        isOnline = !res.fromCache
+    }
 
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            itemsIndexed(HermesHubTab.entries) { idx, tab ->
-                val active = tab == activeTab
-                Surface(
-                    onClick = {
-                        if (tab == HermesHubTab.Settings) onOpenSettings() else activeTab = tab
-                    },
-                    modifier = if (idx == 0) Modifier.focusRequester(entryFocus) else Modifier,
-                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                    colors = ClickableSurfaceDefaults.colors(
-                        containerColor = if (active) FaserfTvTokens.FocusFill else Color(0x55141822),
-                        contentColor = if (active) FaserfTvTokens.FocusInverseText else Color.White,
-                        focusedContainerColor = FaserfTvTokens.FocusFill,
-                        focusedContentColor = FaserfTvTokens.FocusInverseText,
-                    ),
-                    border = ClickableSurfaceDefaults.border(
-                        focusedBorder = Border(BorderStroke(FaserfTvTokens.FocusBorderDp.dp, Color.White), shape = RoundedCornerShape(999.dp)),
-                    ),
-                ) {
-                    Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(tab.icon, tab.label)
-                        Text(tab.label, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    val currentApp = activeAppId
+    if (currentApp != null) {
+        BackHandler {
+            if (initialVirtualAppId != null && onExitHost != null) onExitHost()
+            else activeAppId = null
+        }
+        val env = remember(domainClient, capabilities, isTv, isOnline, pendingOutbox) {
+            HermesVirtualAppEnv(
+                client = domainClient,
+                capabilities = capabilities,
+                isTv = isTv,
+                glassTier = if (isTv) FaserfGlassTier.TV_TONAL_GLASS else FaserfGlassTier.FROST_BLUR,
+                isOnline = isOnline,
+                pendingOutboxCount = pendingOutbox,
+                onBack = {
+                    if (initialVirtualAppId != null && onExitHost != null) onExitHost()
+                    else activeAppId = null
+                },
+                onOutboxChanged = { pendingOutbox = it },
+                onPinShortcut = { appId, title, _ ->
+                    val manifest = VirtualAppRegistry.findById(appId)
+                    if (manifest != null) {
+                        shortcutBridge.requestPinShortcut(manifest)
+                    } else {
+                        FaserfLogger.i("HermesSuperApp", "Pin shortcut requested for custom panel '$title'")
                     }
-                }
-            }
-        }
-
-        when (activeTab) {
-            HermesHubTab.Suite -> HermesDomainSuiteGrid(
-                pendingOutbox = client.pendingOfflineCount(),
-                onOpenMiniApp = { id ->
-                    statusText = "Dispatching ${id.title}..."
-                    scope.launch {
-                        val resp = client.sendChat("Open summary for ${id.title}", id)
-                        statusText = resp?.optString("reply")?.takeIf { it.isNotBlank() }
-                            ?: "${id.title}: queued locally (server offline or unconfigured)"
+                },
+                onOpenExternalUrl = { url, _ ->
+                    runCatching {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        context.startActivity(intent)
+                    }.onFailure {
+                        FaserfLogger.w("HermesSuperApp", "Failed opening URL $url", it)
                     }
                 },
             )
-            else -> HermesPrimaryTabContent(
-                tab = activeTab,
-                client = client,
-                onStatus = { statusText = it },
-            )
         }
+        HermesVirtualAppRouter(appId = currentApp, env = env, modifier = Modifier.fillMaxSize())
+        return
     }
+
+    VirtualAppsHubGrid(
+        apps = VirtualAppRegistry.hermesDomainApps,
+        availableCapabilities = capabilities.enabled,
+        isOnline = isOnline,
+        isTv = isTv,
+        title = "Hermes Apps",
+        isAliasEnabled = { false },
+        onOpenApp = { manifest ->
+            when (manifest.id) {
+                VirtualAppRegistry.CORE_SETTINGS -> onOpenSettings()
+                VirtualAppRegistry.CORE_TV_REMOTE,
+                VirtualAppRegistry.CORE_MEDIA_HUB,
+                VirtualAppRegistry.CORE_HERMES,
+                -> onOpenCoreSurface?.invoke(manifest.id)
+                else -> activeAppId = manifest.id
+            }
+        },
+        onPinShortcut = { manifest -> shortcutBridge.requestPinShortcut(manifest) },
+        onToggleAlias = { manifest, enabled -> shortcutBridge.setAliasEnabled(manifest, enabled) },
+        modifier = Modifier.fillMaxSize(),
+    )
 }
