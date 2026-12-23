@@ -19,11 +19,13 @@ object EcosystemConfigKeys {
         SettingSpec("mqtt_password", SettingType.String, "", secret = true, store = "ecosystem"),
         SettingSpec("mqtt_tls", SettingType.Bool, "false", store = "ecosystem"),
         SettingSpec("ha_url", SettingType.String, "", store = "ecosystem"),
+        SettingSpec("ha_public_url", SettingType.String, "", description = "Public or Tailnet URL for Home Assistant QR SSO", store = "ecosystem"),
         SettingSpec("ha_token", SettingType.String, "", secret = true, store = "ecosystem"),
         SettingSpec("ha_dashboard_path", SettingType.String, "", store = "ecosystem"),
         SettingSpec("ha_screensaver_path", SettingType.String, "", store = "ecosystem"),
         SettingSpec("use_ha_webview_dream", SettingType.Bool, "true", store = "ecosystem"),
         SettingSpec("media_hub_url", SettingType.String, "", store = "ecosystem"),
+        SettingSpec("media_hub_public_url", SettingType.String, "", description = "Public or Tailnet URL for Media Hub QR pairing", store = "ecosystem"),
         SettingSpec("media_hub_token", SettingType.String, "", secret = true, store = "ecosystem"),
         SettingSpec("hermes_url", SettingType.String, "", store = "ecosystem"),
         SettingSpec("hermes_token", SettingType.String, "", secret = true, store = "ecosystem"),
@@ -78,11 +80,13 @@ object EcosystemConfigKeys {
         "mqtt_password" -> c.mqttPassword
         "mqtt_tls" -> c.mqttTls
         "ha_url" -> c.haUrl
+        "ha_public_url" -> c.haPublicUrl
         "ha_token" -> c.haToken
         "ha_dashboard_path" -> c.haDashboardPath
         "ha_screensaver_path" -> c.haScreensaverPath
         "use_ha_webview_dream" -> c.useHaWebViewDream
         "media_hub_url" -> c.mediaHubUrl
+        "media_hub_public_url" -> c.mediaHubPublicUrl
         "media_hub_token" -> c.mediaHubToken
         "hermes_url" -> c.hermesUrl
         "hermes_token" -> c.hermesToken

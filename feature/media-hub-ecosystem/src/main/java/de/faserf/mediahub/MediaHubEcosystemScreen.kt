@@ -85,6 +85,9 @@ fun MediaHubEcosystemScreen(
     configStore: EcosystemConfigStore,
     onPlayStream: (title: String, url: String) -> Unit,
     onBack: () -> Unit,
+    nowPlaying: NowPlayingBannerState? = null,
+    onMediaTransport: (String) -> Unit = {},
+    onOpenPlayingApp: () -> Unit = {},
     onBindFocusAction: ((() -> Unit) -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -133,10 +136,19 @@ fun MediaHubEcosystemScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(start = 44.dp, end = 44.dp, top = 76.dp),
-        contentPadding = PaddingValues(bottom = 36.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+            .padding(start = 40.dp, end = 40.dp, top = 72.dp),
+        contentPadding = PaddingValues(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        if (nowPlaying != null) {
+            item(key = "now_playing_studio") {
+                NowPlayingStudioCard(
+                    state = nowPlaying,
+                    onTransport = onMediaTransport,
+                    onOpenApp = onOpenPlayingApp,
+                )
+            }
+        }
         // 1. Dynamic Cinema Hero Spotlight
         item(key = "hero") {
             Box(

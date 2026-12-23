@@ -1,6 +1,5 @@
 package app.flick.tv.home
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,11 +18,13 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,7 +33,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -41,15 +40,18 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
-import app.flick.tv.hometext.HomeTextSetup
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.HaAuthManager
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.net.URI
 
 /**
- * Unified QR Code / Home Assistant SSO Login modal:
- * Pairs Home Assistant, Media Hub, and Hermes in one scan using `HaAuthManager`
- * (TV QR pairing with live polling + HA OAuth authorize fallback QR).
+ * Real TV SSO & QR Code sign-in modal:
+ * - Uses `haPublicUrl` (e.g. Tailnet HTTPS domain) instead of internal LAN IP when configured
+ * - Generates a fresh random 6-char pairing code & OAuth state on every open / "New Code" click
+ * - Starts an ephemeral local [TvSsoCallbackServer] that receives the OAuth code, exchanges it
+ *   for a real Home Assistant token, and offers a mobile fallback form for manual token entry
  */
 @Composable
 fun QrSsoLoginDialog(
@@ -59,35 +61,53 @@ fun QrSsoLoginDialog(
 ) {
     val auth = remember { HaAuthManager(configStore) }
     val cfg = configStore.current
+    val scope = rememberCoroutineScope()
     var retryKey by remember { mutableIntStateOf(0) }
     var statusText by remember { mutableStateOf("Starting secure pairing session…") }
     var userCode by remember { mutableStateOf("") }
-    var approveUrl by remember { mutableStateOf("") }
-    var pairToken by remember { mutableStateOf("") }
+    var targetHost by remember { mutableStateOf("") }
+    var qrUrl by remember { mutableStateOf("") }
+    var fallbackUrl by remember { mutableStateOf("") }
+    var secondsLeft by remember { mutableIntStateOf(300) }
     var connectedUser by remember { mutableStateOf<String?>(null) }
+    var activeServer by remember { mutableStateOf<TvSsoCallbackServer?>(null) }
 
-    val qrBitmap = remember(approveUrl) {
-        if (approveUrl.isBlank()) null
-        else runCatching {
-            val pixels = HomeTextSetup.qrPixels(approveUrl)
-            Bitmap.createBitmap(pixels, HomeTextSetup.QR_SIZE, HomeTextSetup.QR_SIZE, Bitmap.Config.ARGB_8888)
-        }.getOrNull()
+    DisposableEffect(Unit) {
+        onDispose { activeServer?.close() }
     }
 
-    LaunchedEffect(retryKey, cfg.mediaHubUrl, cfg.haUrl) {
+    val qrBitmap = remember(qrUrl) { QrBitmap.generate(qrUrl) }
+
+    LaunchedEffect(retryKey, cfg.haUrl, cfg.haPublicUrl, cfg.mediaHubUrl, cfg.mediaHubPublicUrl) {
+        activeServer?.close()
+        activeServer = null
         connectedUser = null
+        secondsLeft = 300
+
+        val freshCode = auth.generatePairingCode()
+        val pkce = auth.generatePkce()
+        userCode = freshCode
+
+        val haPublic = cfg.haPublicUrl.trimEnd('/').ifBlank { cfg.haUrl.trimEnd('/') }
+        val haExchangeBase = cfg.haUrl.trimEnd('/').ifBlank { haPublic }
         val hubUrl = cfg.mediaHubUrl.trimEnd('/')
+
+        // 1. Optional Media Hub TV pairing endpoint (if supported by backend)
         if (hubUrl.isNotBlank()) {
             val started = auth.startTvQrPairing(hubUrl)
             if (started.isSuccess) {
                 val s = started.getOrThrow()
-                pairToken = s.token
-                userCode = s.userCode
-                approveUrl = s.approveUrl.ifBlank { "$hubUrl/pair?code=${s.userCode}" }
-                statusText = "Scan with your phone to sign in to HA, Media Hub & Hermes"
-                repeat(60) {
+                val hubPublic = cfg.mediaHubPublicUrl.trimEnd('/').ifBlank { hubUrl }
+                val rawApprove = s.approveUrl.ifBlank { "$hubPublic/pair?code=${s.userCode}" }
+                val approveUrl = rewriteOriginIfNeeded(rawApprove, cfg.mediaHubPublicUrl)
+                userCode = s.userCode.ifBlank { freshCode }
+                targetHost = safeHost(approveUrl)
+                qrUrl = approveUrl
+                statusText = "Scan with your phone to sign in to Media Hub & Home Assistant"
+                repeat(100) {
                     delay(3_000L)
-                    val polled = auth.pollTvQrPairing(hubUrl, pairToken).getOrNull()
+                    secondsLeft = (secondsLeft - 3).coerceAtLeast(0)
+                    val polled = auth.pollTvQrPairing(hubUrl, s.token).getOrNull()
                     if (polled != null) {
                         connectedUser = polled.displayName
                         statusText = "Signed in as ${polled.displayName}"
@@ -95,25 +115,81 @@ fun QrSsoLoginDialog(
                         return@LaunchedEffect
                     }
                 }
-                statusText = "Pairing code expired — press Refresh to generate a new one"
+                statusText = "Code expired — press New Code to refresh"
                 return@LaunchedEffect
             }
         }
-        val haBase = cfg.haUrl.trimEnd('/')
-        if (haBase.isNotBlank()) {
-            val pkce = auth.generatePkce()
-            approveUrl = auth.buildAuthorizeUrl(
-                haBaseUrl = haBase,
-                clientId = "$haBase/",
-                redirectUri = auth.callbackUri("de.fabiseitz.launcher"),
-                state = "tv_sso",
+
+        // 2. Direct Home Assistant OAuth2 SSO with ephemeral TV callback server (Tailnet-ready)
+        if (haPublic.isNotBlank()) {
+            targetHost = safeHost(haPublic)
+            lateinit var server: TvSsoCallbackServer
+            var computedAuthorizeUrl = ""
+            server = TvSsoCallbackServer(
+                expectedState = freshCode,
+                pairingCode = freshCode,
+                authorizeUrlProvider = { computedAuthorizeUrl },
+                onCodeReceived = { code ->
+                    scope.launch {
+                        statusText = "Exchanging authorization code…"
+                        val res = auth.exchangeAuthorizationCode(
+                            haBaseUrl = haExchangeBase,
+                            code = code,
+                            clientId = server.baseUrl,
+                            codeVerifier = pkce.verifier,
+                        )
+                        res.fold(
+                            onSuccess = { session ->
+                                connectedUser = session.displayName
+                                statusText = "Signed in as ${session.displayName}"
+                                onAuthenticated(session.displayName)
+                            },
+                            onFailure = { err ->
+                                statusText = "Token exchange failed: ${err.message}"
+                            },
+                        )
+                    }
+                },
+                onTokenSubmitted = { token, optionalUrl ->
+                    scope.launch {
+                        configStore.update { cur ->
+                            cur.copy(
+                                haToken = token,
+                                haUrl = optionalUrl?.trimEnd('/') ?: cur.haUrl,
+                            )
+                        }
+                        connectedUser = "Home Assistant"
+                        statusText = "Token saved — Home Assistant connected"
+                        onAuthenticated("Home Assistant")
+                    }
+                },
+            )
+            server.start()
+            activeServer = server
+            computedAuthorizeUrl = auth.buildAuthorizeUrl(
+                haBaseUrl = haPublic,
+                clientId = server.baseUrl,
+                redirectUri = server.redirectUri,
+                state = freshCode,
                 codeChallenge = pkce.challenge,
             )
-            userCode = "HA-SSO"
-            statusText = "Scan to authenticate via Home Assistant SSO"
+            fallbackUrl = server.baseUrl
+            qrUrl = computedAuthorizeUrl
+            statusText = "Scan with your phone to sign in via $targetHost"
+
+            while (secondsLeft > 0 && connectedUser == null) {
+                delay(1_000L)
+                secondsLeft--
+            }
+            if (connectedUser == null) {
+                statusText = "Session expired — press New Code to generate a fresh code"
+                server.close()
+            }
         } else {
-            approveUrl = ""
-            statusText = "Set your Home Assistant or Media Hub URL in Settings first."
+            qrUrl = ""
+            fallbackUrl = ""
+            targetHost = ""
+            statusText = "Set ha_public_url (or ha_url) in Settings or via ADB first."
         }
     }
 
@@ -125,17 +201,17 @@ fun QrSsoLoginDialog(
     ) {
         Row(
             modifier = Modifier
-                .width(780.dp)
+                .width(800.dp)
                 .clip(RoundedCornerShape(28.dp))
-                .background(Color(0x880F172A))
+                .background(Color(0xCC0F172A))
                 .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(28.dp))
-                .padding(36.dp),
-            horizontalArrangement = Arrangement.spacedBy(32.dp),
+                .padding(32.dp),
+            horizontalArrangement = Arrangement.spacedBy(28.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(240.dp)
+                    .size(236.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(Color.White)
                     .padding(14.dp),
@@ -149,45 +225,81 @@ fun QrSsoLoginDialog(
             }
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(11.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.size(9.dp).background(if (connectedUser != null) Color(0xFF22C55E) else Color(0xFF38BDF8), CircleShape))
-                    Text("UNIFIED SIGN-IN", color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-                Text("Sign in with QR / HA SSO", style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
-                Text(statusText, color = Color(0xFFCBD5E1), fontSize = 13.sp)
-                if (userCode.isNotBlank()) {
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0x3338BDF8))
-                            .border(1.dp, Color(0x5538BDF8), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                    ) {
-                        Text(userCode, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text("HOME ASSISTANT SSO", color = Color(0xFF38BDF8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    if (targetHost.isNotBlank()) {
+                        Text("· $targetHost", color = Color(0xFF7DD3FC), fontSize = 10.sp, fontWeight = FontWeight.Medium)
                     }
+                }
+                Text("Sign in with QR Code", style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(statusText, color = Color(0xFFCBD5E1), fontSize = 12.5.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (userCode.isNotBlank()) {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0x3338BDF8))
+                                .border(1.dp, Color(0x5538BDF8), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                        ) {
+                            Text(userCode, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        }
+                    }
+                    if (connectedUser == null && qrUrl.isNotBlank()) {
+                        val mm = secondsLeft / 60
+                        val ss = secondsLeft % 60
+                        Text(
+                            "Expires in %d:%02d".format(mm, ss),
+                            color = if (secondsLeft < 45) Color(0xFFFB7185) else Color(0xFF94A3B8),
+                            fontSize = 11.sp,
+                        )
+                    }
+                }
+                if (fallbackUrl.isNotBlank() && connectedUser == null) {
+                    Text(
+                        "Manual token fallback: $fallbackUrl",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 10.5.sp,
+                    )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(
                         onClick = { retryKey++ },
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF38BDF8), contentColor = Color(0xFF020617), focusedContainerColor = Color.White),
+                        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF38BDF8), contentColor = Color(0xFF020617), focusedContainerColor = Color.White, focusedContentColor = Color(0xFF020617)),
                     ) {
                         Row(Modifier.padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Default.Refresh, null, modifier = Modifier.size(16.dp))
-                            Text("New Code", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("New Code", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     Surface(
                         onClick = onDismiss,
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x551E293B), contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color(0xFF020617)),
+                        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x551E293B), contentColor = Color.White, focusedContainerColor = Color(0xFF38BDF8), focusedContentColor = Color(0xFF020617)),
                     ) {
-                        Text(if (connectedUser != null) "Done" else "Close", fontSize = 13.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
+                        Text(if (connectedUser != null) "Done" else "Close", fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
                     }
                 }
             }
         }
     }
+}
+
+private fun safeHost(url: String): String = runCatching { URI(url).host.orEmpty() }.getOrDefault("")
+
+private fun rewriteOriginIfNeeded(url: String, publicOrigin: String): String {
+    val cleanPublic = publicOrigin.trimEnd('/')
+    if (cleanPublic.isBlank()) return url
+    return runCatching {
+        val parsed = URI(url)
+        val pathAndQuery = buildString {
+            append(parsed.rawPath.orEmpty())
+            parsed.rawQuery?.let { append('?').append(it) }
+        }
+        "$cleanPublic$pathAndQuery"
+    }.getOrDefault(url)
 }

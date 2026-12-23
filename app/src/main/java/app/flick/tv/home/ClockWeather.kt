@@ -5,6 +5,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
@@ -26,14 +27,19 @@ import kotlinx.coroutines.delay
 internal fun ClockWeather(clock24: Boolean, showWeather: Boolean, weatherLocationSet: Boolean, weather: WeatherReading?, scale: Float,
     modifier: Modifier = Modifier) {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
-    val locale = LocalConfiguration.current.locales[0]
-    val timeFormat = remember(clock24, locale) {
-        DateTimeFormatter.ofPattern(if (clock24) "HH:mm" else "h:mm", locale)
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val locale = configuration.locales[0]
+    val effective24 = remember(configuration, clock24) {
+        android.text.format.DateFormat.is24HourFormat(context)
+    }
+    val timeFormat = remember(effective24, locale) {
+        DateTimeFormatter.ofPattern(de.faserf.common.OsDateTimeFormat.timePattern(effective24, locale), locale)
     }
     val periodFormat = remember(locale) { DateTimeFormatter.ofPattern("a", locale) }
     val dateFormats = remember(locale) { listOf(
-        DateTimeFormatter.ofPattern("EEE d MMM", locale),
-        DateTimeFormatter.ofPattern("d MMM", locale),
+        DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEdMMM"), locale),
+        DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "dMMM"), locale),
         DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "Md"), locale),
     ) }
     val density = LocalDensity.current
@@ -50,12 +56,12 @@ internal fun ClockWeather(clock24: Boolean, showWeather: Boolean, weatherLocatio
     val metadataStyle = homeMetadataStyle(scale)
     fun textWidth(value: String, style: TextStyle) = textMeasurer.measure(value, style, maxLines = 1, softWrap = false).size.width
     val sampleDay = remember { LocalDateTime.of(2000, 1, 1, 0, 0) }
-    val longestTime = sampleDay.withHour(if (clock24) 0 else 10).format(timeFormat)
-    val periodWidths = if (clock24) emptyList() else listOf(0, 12).map { hour ->
+    val longestTime = sampleDay.withHour(if (effective24) 0 else 10).format(timeFormat)
+    val periodWidths = if (effective24) emptyList() else listOf(0, 12).map { hour ->
         textWidth(sampleDay.withHour(hour).format(periodFormat), periodStyle)
     }
     val periodGap = with(density) { (5 * scale).dp.roundToPx() }
-    val clockWidth = textWidth(longestTime, clockStyle) + if (clock24) 0 else periodGap + periodWidths.max()
+    val clockWidth = textWidth(longestTime, clockStyle) + if (effective24) 0 else periodGap + periodWidths.max()
     val blockWidth = with(density) { clockWidth.toDp() }
     val weatherVisible = showWeather && weatherLocationSet
     val temperature = weather?.let { "${it.temperature}°" }
@@ -84,7 +90,7 @@ internal fun ClockWeather(clock24: Boolean, showWeather: Boolean, weatherLocatio
         Row(Modifier.fillMaxWidth().height(clockLineHeight), horizontalArrangement = Arrangement.End) {
             Text(timeLabel, style = clockStyle, maxLines = 1, softWrap = false,
                 modifier = Modifier.clockTextAlignment(clockAlignment).alignByBaseline())
-            if (!clock24) Text(now.format(periodFormat),
+            if (!effective24) Text(now.format(periodFormat),
                 style = periodStyle, color = FlickColors.Secondary,
                 maxLines = 1, softWrap = false,
                 modifier = Modifier.padding(start = (5 * scale).dp).alignByBaseline())

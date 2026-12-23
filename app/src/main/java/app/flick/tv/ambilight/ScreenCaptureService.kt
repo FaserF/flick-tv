@@ -38,6 +38,9 @@ class ScreenCaptureService : Service() {
     private var handlerThread: HandlerThread? = null
     private var handler: Handler? = null
     private var lastFrameMs: Long = 0L
+    private var reusableBuffer: IntArray = IntArray(CAPTURE_WIDTH * CAPTURE_HEIGHT)
+    private var lastLumaSum: Long = 0L
+    private var staticFrames: Int = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -125,8 +128,10 @@ class ScreenCaptureService : Service() {
             val img = runCatching { r.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
             try {
                 val now = SystemClock.elapsedRealtime()
-                val fps = targetFps.coerceIn(1, 15)
-                val minGapMs = 1000L / fps
+                val baseFps = targetFps.coerceIn(1, 15)
+                // Adaptive pacing: drop to 1 fps when screen luma is unchanged to save CPU/battery across all apps.
+                val effectiveFps = if (staticFrames >= 4) 1 else baseFps
+                val minGapMs = 1000L / effectiveFps
                 if (now - lastFrameMs < minGapMs) return@setOnImageAvailableListener
                 lastFrameMs = now
 
@@ -134,7 +139,8 @@ class ScreenCaptureService : Service() {
                 val buffer = plane.buffer
                 val pixelStride = plane.pixelStride
                 val rowStride = plane.rowStride
-                val out = IntArray(CAPTURE_WIDTH * CAPTURE_HEIGHT)
+                var lumaSum = 0L
+                val out = reusableBuffer
                 for (y in 0 until CAPTURE_HEIGHT) {
                     val rowBase = y * rowStride
                     val dstBase = y * CAPTURE_WIDTH
@@ -145,10 +151,14 @@ class ScreenCaptureService : Service() {
                             val green = buffer.get(idx + 1).toInt() and 0xFF
                             val blue = buffer.get(idx + 2).toInt() and 0xFF
                             out[dstBase + x] = (0xFF shl 24) or (red shl 16) or (green shl 8) or blue
+                            lumaSum += (red * 2 + green * 5 + blue) shr 3
                         }
                     }
                 }
-                onFrame?.invoke(CapturedFrame(out, CAPTURE_WIDTH, CAPTURE_HEIGHT, now))
+                val avgDiff = kotlin.math.abs(lumaSum - lastLumaSum) / (CAPTURE_WIDTH * CAPTURE_HEIGHT).toLong()
+                lastLumaSum = lumaSum
+                staticFrames = if (avgDiff <= 1L) (staticFrames + 1).coerceAtMost(20) else 0
+                onFrame?.invoke(CapturedFrame(out.copyOf(), CAPTURE_WIDTH, CAPTURE_HEIGHT, now))
             } finally {
                 img.close()
             }
@@ -187,8 +197,8 @@ class ScreenCaptureService : Service() {
     }
 
     companion object {
-        const val CAPTURE_WIDTH = 64
-        const val CAPTURE_HEIGHT = 36
+        const val CAPTURE_WIDTH = 48
+        const val CAPTURE_HEIGHT = 27
         const val ACTION_STOP = "app.flick.tv.ambilight.STOP"
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_RESULT_DATA = "result_data"
@@ -200,7 +210,7 @@ class ScreenCaptureService : Service() {
             private set
 
         @Volatile
-        var targetFps: Int = 4
+        var targetFps: Int = 3
 
         @Volatile
         var onFrame: ((CapturedFrame) -> Unit)? = null

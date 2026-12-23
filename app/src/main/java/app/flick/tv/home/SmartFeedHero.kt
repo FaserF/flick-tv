@@ -1,12 +1,11 @@
 package app.flick.tv.home
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -35,6 +34,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.SmartToy
@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -96,16 +97,22 @@ fun SmartFeedHeroRow(
     var activeIndex by remember(cards.size) { mutableIntStateOf(0) }
     val safeIndex = activeIndex.coerceIn(0, cards.lastIndex)
     val activeCard = cards[safeIndex]
-    val progress = remember { Animatable(0f) }
+    var progress by remember { mutableFloatStateOf(0f) }
     val rowState = rememberLazyListState()
 
     val shouldRotate = rotateSeconds > 0 && cards.size > 1 && !rowFocused
     LaunchedEffect(shouldRotate, safeIndex, rotateSeconds, activeCard.id) {
-        progress.snapTo(0f)
+        progress = 0f
         if (!shouldRotate) return@LaunchedEffect
         val dwellMultiplier = if (activeCard.id == "ha_alert" || activeCard.iconKey == "alert") 2 else 1
-        val durationMs = rotateSeconds.coerceIn(2, 120) * 1000 * dwellMultiplier
-        progress.animateTo(1f, tween(durationMillis = durationMs, easing = LinearEasing))
+        val durationMs = rotateSeconds.coerceIn(5, 120) * 1000L * dwellMultiplier
+        val startMs = System.currentTimeMillis()
+        while (true) {
+            val elapsed = System.currentTimeMillis() - startMs
+            progress = (elapsed.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+            if (elapsed >= durationMs) break
+            delay(250L)
+        }
         activeIndex = (safeIndex + 1) % cards.size
     }
 
@@ -123,7 +130,7 @@ fun SmartFeedHeroRow(
                 card = activeCard,
                 allCount = cards.size,
                 activeIndex = safeIndex,
-                progress = if (shouldRotate) progress.value else 0f,
+                progress = if (shouldRotate) progress else 0f,
                 inlineQrEnabled = inlineQrEnabled,
                 enabled = enabled,
                 bodyModifier = bodyModifier(activeCard),
@@ -137,8 +144,10 @@ fun SmartFeedHeroRow(
                 card = card,
                 isActive = index == safeIndex,
                 enabled = enabled,
-                onFocus = { activeIndex = index },
-                onClick = { onPrimaryClick(card) },
+                onClick = {
+                    if (activeIndex != index) activeIndex = index
+                    else onPrimaryClick(card)
+                },
                 onLongClick = { onLongPressQr(card) },
             )
         }
@@ -284,11 +293,11 @@ private fun SmartFeedHeroCard(
             }
         }
 
-        if (card.quickActions.isNotEmpty()) {
-            Column(
-                modifier = Modifier.width(86.dp).fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-            ) {
+        Column(
+            modifier = Modifier.width(86.dp).fillMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+        ) {
+            if (card.quickActions.isNotEmpty()) {
                 card.quickActions.take(2).forEach { action ->
                     Surface(
                         onClick = { onQuickAction(action) },
@@ -314,22 +323,38 @@ private fun SmartFeedHeroCard(
             }
         }
 
-        if (qrBitmap != null) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-                modifier = Modifier.width(90.dp),
-            ) {
-                Image(
-                    bitmap = qrBitmap.asImageBitmap(),
-                    contentDescription = "QR code for ${card.title}",
+        // Fixed right QR/visual slot so the Hero card never jumps width when rotating.
+        Box(
+            modifier = Modifier.width(90.dp).fillMaxHeight(),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (qrBitmap != null) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Image(
+                        bitmap = qrBitmap.asImageBitmap(),
+                        contentDescription = "QR code for ${card.title}",
+                        modifier = Modifier
+                            .size(86.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color.White)
+                            .padding(5.dp),
+                    )
+                    Text(de.faserf.common.DeviceCopy.qrActionLabel(isPhone = false), color = Color(0xFFCBD5E1), fontSize = 8.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                }
+            } else {
+                Box(
                     modifier = Modifier
-                        .size(86.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color.White)
-                        .padding(5.dp),
-                )
-                Text("Scan", color = Color(0xFFCBD5E1), fontSize = 9.sp, fontWeight = FontWeight.Medium)
+                        .size(72.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(accent.copy(alpha = 0.14f))
+                        .border(1.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    FeedVisualBadge(card, accent, sizeDp = 44)
+                }
             }
         }
     }
@@ -340,7 +365,6 @@ private fun SmartFeedMiniCard(
     card: SmartFeedCard,
     isActive: Boolean,
     enabled: Boolean,
-    onFocus: () -> Unit,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -351,9 +375,7 @@ private fun SmartFeedMiniCard(
         onClick = onClick,
         onLongClick = onLongClick,
         enabled = enabled,
-        modifier = Modifier
-            .size(124.dp, 142.dp)
-            .onFocusChanged { if (it.isFocused) onFocus() },
+        modifier = Modifier.size(124.dp, 142.dp),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (isActive) Color(0x7A1E293B) else Color(0x520F172A),
@@ -422,6 +444,7 @@ private fun feedIcon(key: String): ImageVector = when {
     key.startsWith("weather:") && key.contains("sun", ignoreCase = true) -> Icons.Default.WbSunny
     key.startsWith("weather:") -> Icons.Default.Cloud
     key == "alert" -> Icons.Default.NotificationsActive
+    key == "deal" -> Icons.Default.LocalOffer
     key == "lights" || key == "ambilight" -> Icons.Default.Lightbulb
     key == "ha" -> Icons.Default.Hub
     key == "hermes" -> Icons.Default.SmartToy

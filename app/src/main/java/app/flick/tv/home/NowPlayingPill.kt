@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,14 +28,20 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -46,13 +54,14 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
-import de.faserf.designsystem.components.BeatReactiveBars
 import de.faserf.hamqtt.LauncherNotificationListenerService
+import kotlinx.coroutines.delay
 
 /**
- * Sleek glassmorphic Now Playing pill integrated inside the Launcher top bar.
- * Universal across Spotify, YouTube Music, SmartTube, Plezy, Jellyfin, and Media Hub.
- * Clicking the body opens the playing app; quick controls handle Play/Pause & Skip Next.
+ * Enhanced universal Now Playing pill (Spotify, YouTube Music, SmartTube, Plezy, Jellyfin, Media Hub):
+ *  - Album artwork + source app badge + subtle accent ring
+ *  - Previous / Play-Pause / Next transport buttons
+ *  - Thin live progress bar ticking every second while playing
  */
 @Composable
 fun NowPlayingPill(
@@ -61,99 +70,130 @@ fun NowPlayingPill(
 ) {
     val context = LocalContext.current
     val media by LauncherNotificationListenerService.media.collectAsState()
+    var livePosMs by remember(media.title, media.positionMs, media.state) { mutableLongStateOf(media.positionMs) }
+
+    LaunchedEffect(media.title, media.positionMs, media.state, media.durationMs) {
+        livePosMs = media.positionMs
+        while (media.state == "playing" && media.durationMs > 0L && livePosMs < media.durationMs) {
+            delay(1_000L)
+            livePosMs = (livePosMs + 1_000L).coerceAtMost(media.durationMs)
+        }
+    }
+
+    val sourceLabel = remember(media.packageName) { friendlyMediaSource(media.packageName) }
+    val progress = if (media.durationMs > 0L) (livePosMs.toFloat() / media.durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+
     AnimatedVisibility(
         visible = media.isActive,
         enter = fadeIn(tween(240)) + expandHorizontally(tween(260)),
         exit = fadeOut(tween(180)) + shrinkHorizontally(tween(220)),
         modifier = modifier,
     ) {
-        Row(
+        val accent = if (media.packageName.contains("spotify", true)) Color(0xFF22C55E) else Color(0xFF38BDF8)
+        Box(
             modifier = Modifier
-                .height(38.dp)
-                .widthIn(min = 180.dp, max = 300.dp)
+                .height(40.dp)
+                .widthIn(min = 190.dp, max = 320.dp)
                 .clip(RoundedCornerShape(999.dp))
-                .background(Color(0xB80F172A))
-                .border(1.dp, Color(0x4438BDF8), RoundedCornerShape(999.dp))
-                .padding(start = 5.dp, end = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                .background(Color(0xC80F172A))
+                .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(999.dp)),
         ) {
-            Surface(
-                onClick = {
-                    if (media.mediaHubActive) onOpenMediaHub()
-                    else LauncherNotificationListenerService.openActiveApp(context)
-                },
-                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                colors = ClickableSurfaceDefaults.colors(
-                    containerColor = Color.Transparent,
-                    contentColor = Color.White,
-                    focusedContainerColor = Color(0x3338BDF8),
-                    focusedContentColor = Color.White,
-                ),
-                modifier = Modifier.weight(1f, fill = false),
+            Row(
+                modifier = Modifier.fillMaxHeight().padding(start = 5.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Row(
-                    modifier = Modifier.padding(end = 6.dp, top = 2.dp, bottom = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                Surface(
+                    onClick = {
+                        if (media.mediaHubActive) onOpenMediaHub()
+                        else LauncherNotificationListenerService.openActiveApp(context)
+                    },
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                    colors = ClickableSurfaceDefaults.colors(
+                        containerColor = Color.Transparent,
+                        contentColor = Color.White,
+                        focusedContainerColor = accent.copy(alpha = 0.22f),
+                        focusedContentColor = Color.White,
+                    ),
+                    modifier = Modifier.weight(1f, fill = false),
                 ) {
-                    Box(
-                        modifier = Modifier.size(28.dp).clip(CircleShape).background(Color(0xFF1E293B)),
-                        contentAlignment = Alignment.Center,
+                    Row(
+                        modifier = Modifier.padding(end = 5.dp, top = 2.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
-                        when {
-                            media.artworkBitmap != null -> Image(
-                                bitmap = media.artworkBitmap!!.asImageBitmap(),
-                                contentDescription = media.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(28.dp),
-                            )
-                            media.artworkUri.isNotBlank() -> AsyncImage(
-                                model = media.artworkUri,
-                                contentDescription = media.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(28.dp),
-                            )
-                            else -> Icon(Icons.Default.MusicNote, null, tint = Color(0xFF38BDF8), modifier = Modifier.size(16.dp))
+                        Box(
+                            modifier = Modifier.size(28.dp).clip(CircleShape).background(Color(0xFF1E293B)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            when {
+                                media.artworkBitmap != null -> Image(
+                                    bitmap = media.artworkBitmap!!.asImageBitmap(),
+                                    contentDescription = media.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(28.dp),
+                                )
+                                media.artworkUri.isNotBlank() -> AsyncImage(
+                                    model = media.artworkUri,
+                                    contentDescription = media.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(28.dp),
+                                )
+                                else -> Icon(Icons.Default.MusicNote, null, tint = accent, modifier = Modifier.size(16.dp))
+                            }
                         }
-                    }
-                    Column(Modifier.widthIn(max = 150.dp)) {
-                        Text(
-                            media.title.ifBlank { "Now Playing" },
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (media.artist.isNotBlank()) {
+                        Column(Modifier.widthIn(max = 136.dp)) {
                             Text(
-                                media.artist,
-                                color = Color(0xFF94A3B8),
-                                fontSize = 9.sp,
+                                media.title.ifBlank { "Now Playing" },
+                                color = Color.White,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                listOf(sourceLabel, media.artist).filter { it.isNotBlank() }.joinToString(" · "),
+                                color = Color(0xFFCBD5E1),
+                                fontSize = 8.5.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
                 }
-            }
-            BeatReactiveBars(
-                isPlaying = media.state == "playing",
-                color = Color(0xFF38BDF8),
-                modifier = Modifier.size(width = 16.dp, height = 12.dp),
-            )
-            MiniTransportButton(
-                icon = if (media.state == "playing") Icons.Default.Pause else Icons.Default.PlayArrow,
-                contentDescription = "Play or pause",
-                onClick = { LauncherNotificationListenerService.sendTransportCommand(context, "play_pause") },
-            )
-            if (media.canSkipNext) {
+                if (media.canSkipPrev) {
+                    MiniTransportButton(
+                        icon = Icons.Default.SkipPrevious,
+                        contentDescription = "Previous track",
+                        accent = accent,
+                        onClick = { LauncherNotificationListenerService.sendTransportCommand(context, "previous") },
+                    )
+                }
                 MiniTransportButton(
-                    icon = Icons.Default.SkipNext,
-                    contentDescription = "Next track",
-                    onClick = { LauncherNotificationListenerService.sendTransportCommand(context, "next") },
+                    icon = if (media.state == "playing") Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = "Play or pause",
+                    accent = accent,
+                    onClick = { LauncherNotificationListenerService.sendTransportCommand(context, "play_pause") },
                 )
+                if (media.canSkipNext) {
+                    MiniTransportButton(
+                        icon = Icons.Default.SkipNext,
+                        contentDescription = "Next track",
+                        accent = accent,
+                        onClick = { LauncherNotificationListenerService.sendTransportCommand(context, "next") },
+                    )
+                }
+            }
+            if (progress > 0f) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .background(Color.White.copy(alpha = 0.12f)),
+                ) {
+                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(accent))
+                }
             }
         }
     }
@@ -161,8 +201,9 @@ fun NowPlayingPill(
 
 @Composable
 private fun MiniTransportButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     contentDescription: String,
+    accent: Color,
     onClick: () -> Unit,
 ) {
     Surface(
@@ -171,16 +212,27 @@ private fun MiniTransportButton(
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color(0x441E293B),
             contentColor = Color.White,
-            focusedContainerColor = Color(0xFF38BDF8),
+            focusedContainerColor = accent,
             focusedContentColor = Color(0xFF020617),
         ),
         border = ClickableSurfaceDefaults.border(
             focusedBorder = Border(BorderStroke(1.5.dp, Color.White), shape = CircleShape),
         ),
-        modifier = Modifier.size(26.dp),
+        modifier = Modifier.size(25.dp),
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(15.dp))
+            Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(14.dp))
         }
     }
+}
+
+internal fun friendlyMediaSource(packageName: String): String = when {
+    packageName.contains("spotify", true) -> "Spotify"
+    packageName.contains("youtube.tvmusic", true) || packageName.contains("music", true) -> "YT Music"
+    packageName.contains("smarttube", true) -> "SmartTube"
+    packageName.contains("plezy", true) -> "Plezy"
+    packageName.contains("jellyfin", true) -> "Jellyfin"
+    packageName.contains("mediahub", true) || packageName.contains("revera", true) -> "Media Hub"
+    packageName.isBlank() -> ""
+    else -> packageName.substringAfterLast('.').replaceFirstChar { it.uppercase() }
 }

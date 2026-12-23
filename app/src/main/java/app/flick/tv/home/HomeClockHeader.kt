@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -24,13 +25,13 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import app.flick.tv.weather.WeatherReading
 import app.flick.tv.weather.icon
+import de.faserf.common.OsDateTimeFormat
 import kotlinx.coroutines.delay
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
+import java.util.Date
 
 /**
  * Prominent top-left clock header with subtle drop shadow, minute-aligned ticking,
- * and compact date + optional weather line directly underneath.
+ * and OS-formatted date + optional weather line directly underneath.
  */
 @Composable
 fun HomeClockHeader(
@@ -39,38 +40,40 @@ fun HomeClockHeader(
     weather: WeatherReading? = null,
     modifier: Modifier = Modifier,
 ) {
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
-    val locale = LocalConfiguration.current.locales[0]
-    val timeFormatter = remember(clock24, locale) {
-        DateTimeFormatter.ofPattern(if (clock24) "HH:mm" else "h:mm a", locale)
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    var now by remember { mutableStateOf(Date()) }
+    val timeText = remember(now, configuration, clock24) {
+        OsDateTimeFormat.formatTime(context, now)
     }
-    val dateFormatter = remember(locale) {
-        DateTimeFormatter.ofPattern("EEE, d. MMM", locale)
+    val dateText = remember(now, configuration) {
+        OsDateTimeFormat.formatShortDate(context, now)
     }
 
     LaunchedEffect(Unit) {
         while (true) {
-            now = LocalDateTime.now()
+            now = Date()
             val delayMs = (60_000L - (System.currentTimeMillis() % 60_000L)).coerceAtLeast(1_000L)
             delay(delayMs)
         }
     }
 
     val shadow = remember {
-        Shadow(color = Color(0x99000000), offset = Offset(0f, 2f), blurRadius = 8f)
+        Shadow(color = Color(0xBB000000), offset = Offset(0f, 3f), blurRadius = 12f)
     }
 
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy((-2).dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
-            text = now.format(timeFormatter),
+            text = timeText,
             style = TextStyle(
                 color = Color.White,
-                fontSize = 34.sp,
-                lineHeight = 36.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 46.sp,
+                lineHeight = 46.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-1).sp,
                 fontFeatureSettings = "tnum",
                 shadow = shadow,
             ),
@@ -81,30 +84,30 @@ fun HomeClockHeader(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
-                text = now.format(dateFormatter),
+                text = dateText,
                 style = TextStyle(
-                    color = Color(0xE0E2E8F0),
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
+                    color = Color(0xEBE2E8F0),
+                    fontSize = 13.sp,
+                    lineHeight = 16.sp,
                     fontWeight = FontWeight.Medium,
                     shadow = shadow,
                 ),
                 maxLines = 1,
             )
             if (showWeather && weather != null) {
-                Text("•", color = Color(0xAA94A3B8), fontSize = 11.sp)
+                Text("•", color = Color(0xAA94A3B8), fontSize = 13.sp)
                 Icon(
                     imageVector = weather.icon,
                     contentDescription = weather.condition.label,
-                    tint = Color(0xE0E2E8F0),
-                    modifier = Modifier.size(13.dp),
+                    tint = Color(0xEBE2E8F0),
+                    modifier = Modifier.size(15.dp),
                 )
                 Text(
                     text = "${weather.temperature}°",
                     style = TextStyle(
-                        color = Color(0xE0E2E8F0),
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
+                        color = Color(0xEBE2E8F0),
+                        fontSize = 13.sp,
+                        lineHeight = 16.sp,
                         fontWeight = FontWeight.Medium,
                         shadow = shadow,
                     ),

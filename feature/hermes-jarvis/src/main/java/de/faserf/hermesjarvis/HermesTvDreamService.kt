@@ -21,9 +21,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import java.util.concurrent.Executors
 
 /**
@@ -36,9 +34,6 @@ class HermesTvDreamService : DreamService() {
     private val handler = Handler(Looper.getMainLooper())
     private val refreshPool = Executors.newSingleThreadExecutor()
     private val wallpaperPool = Executors.newSingleThreadExecutor()
-    private val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
-    private val secFmt = SimpleDateFormat(":ss", Locale.getDefault())
-    private val dateFmt = SimpleDateFormat("EEEE, d. MMMM yyyy", Locale.getDefault())
 
     private var settings = TvDreamSettings()
     private var intelligence = TvDreamIntelligence(wallpapers = HermesTvDreamConfig.FALLBACK_WALLPAPERS)
@@ -95,10 +90,10 @@ class HermesTvDreamService : DreamService() {
     private val clockTick = object : Runnable {
         override fun run() {
             val now = Date()
-            clockTv.text = timeFmt.format(now)
+            clockTv.text = de.faserf.common.OsDateTimeFormat.formatTime(this@HermesTvDreamService, now)
             secTv.visibility = if (settings.showSeconds) View.VISIBLE else View.GONE
-            if (settings.showSeconds) secTv.text = secFmt.format(now)
-            dateTv.text = dateFmt.format(now)
+            if (settings.showSeconds) secTv.text = de.faserf.common.OsDateTimeFormat.formatSecondsSuffix(now)
+            dateTv.text = de.faserf.common.OsDateTimeFormat.formatFullDate(this@HermesTvDreamService, now)
             if (clockTickCount % 10 == 0) {
                 settings = HermesTvDreamConfig.getSettings(this@HermesTvDreamService)
                 if (settings.oledShiftEnabled) {
@@ -199,6 +194,13 @@ class HermesTvDreamService : DreamService() {
             wallpaperCreditTv.visibility = if (credit.isNotBlank()) View.VISIBLE else View.GONE
             UnifiedWallpaperStore.setCurrent(this, meta.url, meta.title, meta.source)
         }
+        val animScale = runCatching {
+            android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        }.getOrDefault(1f)
+        if (animScale <= 0f) {
+            incoming.animate().cancel(); outgoing.animate().cancel()
+            incoming.alpha = 1f; outgoing.alpha = 0f
+        }
         kenBurnsAnim?.cancel()
         if (!settings.energySaver && settings.kenBurnsEnabled) {
             incoming.scaleX = 1.0f; incoming.scaleY = 1.0f
@@ -249,7 +251,7 @@ class HermesTvDreamService : DreamService() {
         warningTv = ui.warningTv; commuteTv = ui.commuteTv; mediaCard = ui.mediaCard; mediaBodyTv = ui.mediaBodyTv
         clockTv = ui.clockTv; secTv = ui.secTv; dateTv = ui.dateTv; insightsRow = ui.insightsRow; kpiStripRow = ui.kpiStripRow; wallpaperCreditTv = ui.wallpaperCreditTv
         if (settings.useHaWebViewDream && settings.haUrl.isNotBlank()) attachHaWebView(ui.root)
-        ui.root.alpha = 0f
+        ui.root.alpha = 1f
         setContentView(ui.root)
     }
 
@@ -302,11 +304,18 @@ class HermesTvDreamService : DreamService() {
         super.onDreamingStarted()
         window?.decorView?.animate()?.cancel()
         window?.decorView?.let { v ->
-            v.alpha = 0f
-            v.animate().alpha(1f).setDuration(420L).setInterpolator(DecelerateInterpolator()).start()
+            val animScale = runCatching {
+                android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+            }.getOrDefault(1f)
+            if (animScale <= 0f) {
+                v.alpha = 1f
+            } else {
+                v.alpha = 0f
+                v.animate().alpha(1f).setDuration(420L).setInterpolator(DecelerateInterpolator()).start()
+            }
         }
         handler.post(dimmingTick)
-        if (webViewModeActive) { handler.postDelayed(webWatchdog, 30_000L); return }
+        if (webViewModeActive) { handler.postDelayed(webWatchdog, 12_000L); return }
         startNativeDreamLoops()
     }
 

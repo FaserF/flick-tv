@@ -101,13 +101,17 @@ data class TuningConfig(
     val ambilightDeltaE: Float = 12f,
     val ambilightMergeDeltaE: Float = 8f,
     val ambilightDailyBudget: Int = 8000,
-    val ambilightCaptureFps: Int = 4,
-    val ambilightSmoothing: Float = 0.35f,
+    val ambilightCaptureFps: Int = 3,
+    val ambilightSmoothing: Float = 0.45f,
     val ambilightSaturationBoost: Float = 1.15f,
-    val smartFeedRotateSeconds: Int = 8,
+    val smartFeedRotateSeconds: Int = 15,
     val smartFeedInlineQr: Boolean = true,
     val uiTextScale: Float = 1.2f,
     val uiCompact: Boolean = true,
+    val haSyncedEntities: String = "",
+    val haPinnedEntities: String = "",
+    val haHiddenEntities: String = "",
+    val haShowHidden: Boolean = false,
 ) {
     fun segmentEntityList(): List<String> = ambilightSegmentEntities
         .split(',')
@@ -137,6 +141,10 @@ data class TuningConfig(
         "smart_feed_inline_qr" -> smartFeedInlineQr
         "ui_text_scale" -> uiTextScale
         "ui_compact" -> uiCompact
+        "ha_synced_entities" -> haSyncedEntities
+        "ha_pinned_entities" -> haPinnedEntities
+        "ha_hidden_entities" -> haHiddenEntities
+        "ha_show_hidden" -> haShowHidden
         else -> null
     }
 
@@ -158,6 +166,10 @@ data class TuningConfig(
         "smart_feed_inline_qr" -> copy(smartFeedInlineQr = (value as ParsedSettingValue.BoolVal).value)
         "ui_text_scale" -> copy(uiTextScale = (value as ParsedSettingValue.FloatVal).value)
         "ui_compact" -> copy(uiCompact = (value as ParsedSettingValue.BoolVal).value)
+        "ha_synced_entities" -> copy(haSyncedEntities = (value as ParsedSettingValue.StringVal).value)
+        "ha_pinned_entities" -> copy(haPinnedEntities = (value as ParsedSettingValue.StringVal).value)
+        "ha_hidden_entities" -> copy(haHiddenEntities = (value as ParsedSettingValue.StringVal).value)
+        "ha_show_hidden" -> copy(haShowHidden = (value as ParsedSettingValue.BoolVal).value)
         else -> this
     }
 
@@ -176,13 +188,17 @@ data class TuningConfig(
             SettingSpec("ambilight_delta_e", SettingType.Float, "12.0", 1.0, 60.0, description = "Delta-E threshold to trigger color update"),
             SettingSpec("ambilight_merge_delta_e", SettingType.Float, "8.0", 0.0, 40.0, description = "Merge adjacent segments closer than Delta-E"),
             SettingSpec("ambilight_daily_budget", SettingType.Int, "8000", 0.0, 100000.0, description = "Daily HA segment command budget"),
-            SettingSpec("ambilight_capture_fps", SettingType.Int, "4", 1.0, 15.0, description = "Screen capture analysis rate (fps)"),
-            SettingSpec("ambilight_smoothing", SettingType.Float, "0.35", 0.0, 0.95, description = "EMA smoothing factor (0=instant, 0.95=slow)"),
+            SettingSpec("ambilight_capture_fps", SettingType.Int, "3", 1.0, 15.0, description = "Screen capture analysis rate (fps)"),
+            SettingSpec("ambilight_smoothing", SettingType.Float, "0.45", 0.0, 0.95, description = "EMA smoothing factor (0=instant, 0.95=slow)"),
             SettingSpec("ambilight_saturation_boost", SettingType.Float, "1.15", 0.5, 2.0, description = "Color saturation multiplier"),
-            SettingSpec("smart_feed_rotate_seconds", SettingType.Int, "8", 0.0, 120.0, description = "Smart Feed hero auto-rotate interval (0=off)"),
+            SettingSpec("smart_feed_rotate_seconds", SettingType.Int, "15", 0.0, 120.0, description = "Smart Feed hero auto-rotate interval (0=off)"),
             SettingSpec("smart_feed_inline_qr", SettingType.Bool, "true", description = "Show inline QR code inside Smart Feed hero"),
             SettingSpec("ui_text_scale", SettingType.Float, "1.2", 0.8, 1.6, description = "Global UI font scale multiplier"),
             SettingSpec("ui_compact", SettingType.Bool, "true", description = "Use compact TV layout spacing and tiles"),
+            SettingSpec("ha_synced_entities", SettingType.String, "", description = "Comma-separated curated HA entity allowlist for TV dashboard"),
+            SettingSpec("ha_pinned_entities", SettingType.String, "", description = "Comma-separated HA entities pinned to top of dashboard"),
+            SettingSpec("ha_hidden_entities", SettingType.String, "", description = "Comma-separated HA entities hidden from TV dashboard"),
+            SettingSpec("ha_show_hidden", SettingType.Bool, "false", description = "Show hidden HA entities and Hidden filter chip"),
         )
 
         private val byKey: Map<String, SettingSpec> = SPECS.associateBy { it.key }

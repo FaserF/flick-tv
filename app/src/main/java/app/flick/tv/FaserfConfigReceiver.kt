@@ -74,6 +74,10 @@ class FaserfConfigReceiver : BroadcastReceiver() {
                 "ambilight_status" -> host.ambilightStatus()
                 "ambilight_calibrate" -> host.triggerAmbilightCalibrate()
                 "ambilight_restore" -> host.triggerAmbilightRestore()
+                "companion_info" -> HaMqttBridgeService.companionPairingJson()
+                    ?: JSONObject().put("ok", false).put("error", "Companion server not started")
+                "companion_rotate_pin" -> HaMqttBridgeService.rotateCompanionPin()
+                    ?: JSONObject().put("ok", false).put("error", "Companion server not started")
                 "open_overlay" -> {
                     val target = intent.getStringExtra("target").orEmpty()
                     when (target) {

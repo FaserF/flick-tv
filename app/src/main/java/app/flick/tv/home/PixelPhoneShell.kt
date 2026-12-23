@@ -63,7 +63,6 @@ import de.faserf.mediahub.controller.FaserfPlaybackController
 import de.faserf.mediahub.phone.ImmersiveMiniPlayer
 import de.faserf.mediahub.phone.ImmersivePlayerOverlay
 import kotlinx.coroutines.delay
-import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
@@ -97,10 +96,10 @@ fun PixelPhoneShell(
     var drawerOpen by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var actionTarget by remember { mutableStateOf<AppEntry?>(null) }
-    var dateLabel by remember { mutableStateOf(SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date())) }
+    var dateLabel by remember { mutableStateOf(de.faserf.common.OsDateTimeFormat.formatShortDate(context, Date())) }
     LaunchedEffect(Unit) {
         while (true) {
-            dateLabel = SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date())
+            dateLabel = de.faserf.common.OsDateTimeFormat.formatShortDate(context, Date())
             delay(30_000L)
         }
     }
