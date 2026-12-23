@@ -24,12 +24,12 @@ object ColorMath {
     private const val REF_Y = 1.00000f
     private const val REF_Z = 1.08883f
 
-    private fun srgbToLinear(channel: Int): Float {
+    internal fun srgbToLinear(channel: Int): Float {
         val c = channel.coerceIn(0, 255) / 255f
         return if (c <= 0.04045f) c / 12.92f else ((c + 0.055f) / 1.055f).pow(2.4f)
     }
 
-    private fun linearToSrgb(value: Float): Int {
+    internal fun linearToSrgb(value: Float): Int {
         val c = value.coerceIn(0f, 1f)
         val s = if (c <= 0.0031308f) c * 12.92f else 1.055f * c.pow(1f / 2.4f) - 0.055f
         return (s * 255f).roundToInt().coerceIn(0, 255)
@@ -145,6 +145,60 @@ object ColorMath {
             r = linearToSrgb(rs / n),
             g = linearToSrgb(gs / n),
             b = linearToSrgb(bs / n),
+        )
+    }
+
+    /**
+     * Applies gamma-aware warm white-balance calibration to counteract cool/greenish casts
+     * common on RGB LED strips (e.g. LocalTuya / Govee). [warmth] in `0f..0.5f`.
+     */
+    fun applyWarmWhiteBalance(rgb: RgbColor, warmth: Float): RgbColor {
+        val w = warmth.coerceIn(0f, 0.5f)
+        if (w <= 0.001f) return rgb.clamped()
+        val rGain = 1f + w * 0.10f
+        val gGain = 1f - w * 0.18f
+        val bGain = 1f - w * 0.55f
+        val rLin = (srgbToLinear(rgb.r) * rGain).coerceIn(0f, 1f)
+        val gLin = (srgbToLinear(rgb.g) * gGain).coerceIn(0f, 1f)
+        val bLin = (srgbToLinear(rgb.b) * bGain).coerceIn(0f, 1f)
+        return RgbColor(
+            r = linearToSrgb(rLin),
+            g = linearToSrgb(gLin),
+            b = linearToSrgb(bLin),
+        )
+    }
+
+    /**
+     * Converts Home Assistant HS color (`hue` 0..360, `saturation` 0..100) to sRGB at full value.
+     */
+    fun hsToRgb(hue: Float, saturation: Float): RgbColor =
+        hsvToRgb(hue, (saturation / 100f).coerceIn(0f, 1f), 1f)
+
+    /**
+     * Converts color temperature in Kelvin (2000K..6500K+) to an accurate sRGB approximation
+     * (Tanner Helland / Planckian locus fit) for rendering true lamp warmth in UI tiles.
+     */
+    fun kelvinToRgb(kelvin: Int): RgbColor {
+        val temp = (kelvin.coerceIn(1500, 10000)) / 100.0
+        val r = if (temp <= 66.0) {
+            255.0
+        } else {
+            329.698727446 * (temp - 60.0).pow(-0.1332047592)
+        }
+        val g = if (temp <= 66.0) {
+            99.4708025861 * kotlin.math.ln(temp) - 161.1195681661
+        } else {
+            288.1221695283 * (temp - 60.0).pow(-0.0755148492)
+        }
+        val b = when {
+            temp >= 66.0 -> 255.0
+            temp <= 19.0 -> 0.0
+            else -> 138.5177312231 * kotlin.math.ln(temp - 10.0) - 305.0447927307
+        }
+        return RgbColor(
+            r = r.roundToInt().coerceIn(0, 255),
+            g = g.roundToInt().coerceIn(0, 255),
+            b = b.roundToInt().coerceIn(0, 255),
         )
     }
 }

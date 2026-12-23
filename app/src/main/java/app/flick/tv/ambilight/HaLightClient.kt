@@ -146,17 +146,88 @@ class HaLightClient(private val configStore: EcosystemConfigStore) {
         postTurnOn(payload)
     }
 
-    private fun postTurnOn(payload: JSONObject): Boolean {
+    private fun postTurnOn(payload: JSONObject): Boolean = postService("light", "turn_on", payload)
+
+    /** Sets Adaptive Lighting manual_control so HA never overwrites Launcher/user colors. */
+    suspend fun setAdaptiveLightingManualControl(
+        switchEntity: String,
+        lights: List<String>,
+        manualControl: Boolean,
+    ): Boolean = withContext(dispatcher) {
+        if (switchEntity.isBlank() || lights.isEmpty()) return@withContext true
+        val payload = JSONObject().apply {
+            put("entity_id", switchEntity)
+            put("lights", JSONArray(lights))
+            put("manual_control", manualControl)
+        }
+        postService("adaptive_lighting", "set_manual_control", payload)
+    }
+
+    /** Sends an explicit `light.turn_on` with optional brightness (%), RGB, or Kelvin color temperature. */
+    suspend fun setLightState(
+        entityId: String,
+        brightnessPct: Int? = null,
+        rgb: RgbColor? = null,
+        colorTempKelvin: Int? = null,
+        transitionSeconds: Double? = null,
+    ): Boolean = withContext(dispatcher) {
+        val payload = JSONObject().apply {
+            put("entity_id", entityId)
+            brightnessPct?.let { put("brightness_pct", it.coerceIn(1, 100)) }
+            when {
+                colorTempKelvin != null -> put("color_temp_kelvin", colorTempKelvin.coerceIn(2000, 6500))
+                rgb != null -> put(
+                    "rgb_color",
+                    JSONArray(listOf(rgb.r.coerceIn(0, 255), rgb.g.coerceIn(0, 255), rgb.b.coerceIn(0, 255))),
+                )
+            }
+            if (transitionSeconds != null && transitionSeconds > 0.0) put("transition", transitionSeconds)
+        }
+        postService("light", "turn_on", payload)
+    }
+
+    /** Turns a HA light off with optional transition. */
+    suspend fun turnOffLight(entityId: String, transitionSeconds: Double? = null): Boolean = withContext(dispatcher) {
+        val payload = JSONObject().apply {
+            put("entity_id", entityId)
+            if (transitionSeconds != null && transitionSeconds > 0.0) put("transition", transitionSeconds)
+        }
+        postService("light", "turn_off", payload)
+    }
+
+    /** Turns a HA switch entity on/off (used to coordinate Govee DreamView). */
+    suspend fun setSwitch(entityId: String, turnOn: Boolean): Boolean = withContext(dispatcher) {
+        val payload = JSONObject().apply { put("entity_id", entityId) }
+        postService("switch", if (turnOn) "turn_on" else "turn_off", payload)
+    }
+
+    /** Invokes `script.apply_smart_lighting_context` on Home Assistant. */
+    suspend fun callLightingContext(
+        room: String,
+        mode: String,
+        transitionSeconds: Int = 3,
+        forceOverride: Boolean = true,
+    ): Boolean = withContext(dispatcher) {
+        val payload = JSONObject().apply {
+            put("room", room)
+            put("mode", mode)
+            put("transition", transitionSeconds)
+            put("force_override", forceOverride)
+        }
+        postService("script", "apply_smart_lighting_context", payload)
+    }
+
+    private fun postService(domain: String, service: String, payload: JSONObject): Boolean {
         val (base, token) = auth() ?: return false
         return runCatching {
             val req = Request.Builder()
-                .url("$base/api/services/light/turn_on")
+                .url("$base/api/services/$domain/$service")
                 .header("Authorization", "Bearer $token")
                 .post(payload.toString().toRequestBody(jsonMedia))
                 .build()
             http.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) {
-                    lastError = "POST turn_on HTTP ${resp.code}"
+                    lastError = "POST $domain.$service HTTP ${resp.code}"
                     FaserfLogger.w("Ambilight", "$lastError body=${resp.body?.string()?.take(160)}")
                     false
                 } else {
@@ -165,7 +236,7 @@ class HaLightClient(private val configStore: EcosystemConfigStore) {
                 }
             }
         }.onFailure { err ->
-            lastError = "POST turn_on error: ${err.message}"
+            lastError = "POST $domain.$service error: ${err.message}"
             logRateLimitedWarn(lastError)
         }.getOrDefault(false)
     }

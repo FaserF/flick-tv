@@ -63,9 +63,10 @@ internal fun FaserfOverlayHost(
         EcosystemOverlay.LauncherThreeWay,
         EcosystemOverlay.LauncherSettings,
         -> {
-            val ambiStatus = remember(tuning.ambilightEnabled, ecosystem.ambilight) {
+            val ambiStatus = remember(tuning.ambilightEnabled, tuning.ambilightProfile, ecosystem.ambilight) {
                 val st = ecosystem.ambilightStatus()
-                "${st.optString("mode", "off")} · ${st.optInt("budget_used")}/${st.optInt("budget_daily")}"
+                val ctrl = st.optString("controller", "Idle / HA Controlled")
+                "$ctrl · ${st.optInt("budget_used")}/${st.optInt("budget_daily")}"
             }
             UnifiedFaserfSettingsHost(
                 configStore = ecosystem.configStore,

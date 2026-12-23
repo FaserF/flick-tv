@@ -10,8 +10,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -43,10 +46,30 @@ fun AmbilightSettingsItems(
 ) {
     if (tuningStore == null) return
     val tuning by tuningStore.state.collectAsState()
+    val hasSegments = tuning.segmentEntityList().isNotEmpty()
+    val profileOrder = listOf("calm", "cinema", "dynamic")
+    val profileLabel = when (tuning.ambilightProfile.lowercase()) {
+        "cinema" -> "Cinema (4s glide, balanced)"
+        "dynamic" -> "Dynamic (1.5s, vivid)"
+        else -> "Calm (5s glide, cozy)"
+    }
+    val warmthSteps = listOf(0.0f, 0.25f, 0.40f)
+    val warmthLabel = when {
+        tuning.ambilightWarmthBias >= 0.35f -> "Cozy (40% warm balance)"
+        tuning.ambilightWarmthBias >= 0.15f -> "Warm (25% balanced)"
+        else -> "Neutral (0% raw RGB)"
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AmbilightRow(
+            title = "Active controller",
+            detail = statusSummary.ifBlank { "Idle / HA Controlled" },
+            icon = Icons.Default.Palette,
+        ) {
+            onNotice("Controller: ${statusSummary.ifBlank { "HA Context Engine" }}")
+        }
+        AmbilightRow(
             title = "Ambilight & light sync (opt-in)",
-            detail = if (tuning.ambilightEnabled) "ON · $statusSummary" else "OFF · Sync screen colors to active HA lights",
+            detail = if (tuning.ambilightEnabled) "ON · Pauses Adaptive Lighting & DreamView" else "OFF · Sync screen colors to active HA lights",
             icon = Icons.Default.Lightbulb,
         ) {
             val next = !tuning.ambilightEnabled
@@ -54,12 +77,34 @@ fun AmbilightSettingsItems(
             onNotice("Ambilight: ${if (next) "ON" else "OFF"}")
         }
         AmbilightRow(
-            title = "Calibrate segments",
-            detail = "Cycle each segment red for 3 s to check placement",
-            icon = Icons.Default.Tune,
+            title = "Ambilight profile",
+            detail = profileLabel,
+            icon = Icons.Default.Speed,
         ) {
-            onCalibrate()
-            onNotice("Ambilight calibration started")
+            val idx = profileOrder.indexOf(tuning.ambilightProfile.lowercase())
+            val next = profileOrder[(idx + 1).mod(profileOrder.size)]
+            tuningStore.update { it.copy(ambilightProfile = next) }
+            onNotice("Ambilight profile: ${next.replaceFirstChar { c -> c.uppercase() }}")
+        }
+        AmbilightRow(
+            title = "LED warm white-balance",
+            detail = warmthLabel,
+            icon = Icons.Default.WbSunny,
+        ) {
+            val idx = warmthSteps.indexOfFirst { kotlin.math.abs(it - tuning.ambilightWarmthBias) < 0.08f }
+            val next = warmthSteps[(idx + 1).mod(warmthSteps.size)]
+            tuningStore.update { it.copy(ambilightWarmthBias = next) }
+            onNotice("Warmth balance: ${(next * 100).toInt()}%")
+        }
+        if (hasSegments) {
+            AmbilightRow(
+                title = "Calibrate segments",
+                detail = "Cycle each segment red for 3 s to check placement",
+                icon = Icons.Default.Tune,
+            ) {
+                onCalibrate()
+                onNotice("Ambilight calibration started")
+            }
         }
         AmbilightRow(
             title = "Restore lights",

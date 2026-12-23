@@ -1,20 +1,12 @@
 package app.flick.tv.ambilight
 
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.media.MediaMetadata
-import android.media.session.MediaSessionManager
-import android.media.session.PlaybackState
-import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
-import androidx.palette.graphics.Palette
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
 import de.faserf.common.TuningConfig
@@ -43,6 +35,7 @@ class AmbilightController(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val haClient = HaLightClient(ecosystemStore)
     private val musicSync = MusicPaletteSync(haClient)
+    private val artworkResolver = MediaArtworkColorResolver(appContext)
     private val budget = BudgetGuard(appContext)
     private val power = appContext.getSystemService(PowerManager::class.java)
     private val frameChannel = Channel<CapturedFrame>(capacity = Channel.CONFLATED)
@@ -59,8 +52,6 @@ class AmbilightController(
     @Volatile private var lastSegmentSendMs = 0L
     @Volatile private var lastWholeSendMs = 0L
     @Volatile private var blackSinceMs = 0L
-    @Volatile private var lastArtworkKey = ""
-    @Volatile private var lastArtworkColor: RgbColor? = null
     @Volatile private var backoffUntilMs = 0L
     @Volatile private var lastStateRefreshMs = 0L
     @Volatile private var lastError = ""
@@ -147,6 +138,11 @@ class AmbilightController(
             mode = "waiting_lights_on"
         } else {
             mode = "capturing"
+            val onLights = snapshots.values.filter { it.isOn }.map { it.entityId }
+            haClient.setAdaptiveLightingManualControl(AL_SWITCH_WOHNZIMMER, onLights, manualControl = true)
+            if (snapshots[cfg.ambilightParentEntity]?.isOn == true && cfg.ambilightParentEntity == "light.fernseher_leds") {
+                haClient.setSwitch(DREAMVIEW_SWITCH, turnOn = false)
+            }
         }
 
         val isPhone = de.faserf.common.DeviceModeHelper.isPhoneMode(appContext, ecosystemStore.current.formFactorOverride)
@@ -183,14 +179,19 @@ class AmbilightController(
                 expectedSegments = segEntities.size.coerceAtLeast(layout.totalSegments),
             )
 
+            val profile = AmbilightProfile.resolve(cfg)
+            val warmth = cfg.ambilightWarmthBias
             if (analysis.isBlackFrame) {
                 if (blackSinceMs == 0L) blackSinceMs = now
                 if (now - blackSinceMs >= 2_000L) {
-                    val artColor = resolveActiveMediaArtworkColor()
+                    val artColor = artworkResolver.resolve()
                     if (artColor != null) {
                         mode = "artwork_fallback"
-                        val boosted = ColorMath.boostSaturation(artColor, cfg.ambilightSaturationBoost)
-                        sendWholeColorFallback(cfg, boosted, now)
+                        val calibrated = ColorMath.applyWarmWhiteBalance(
+                            ColorMath.boostSaturation(artColor, profile.saturationBoost),
+                            warmth,
+                        )
+                        sendWholeColorFallback(cfg, profile, calibrated, now)
                     } else {
                         mode = "drm_hold"
                     }
@@ -199,24 +200,28 @@ class AmbilightController(
             }
             blackSinceMs = 0L
 
-            val boost = cfg.ambilightSaturationBoost
-            val smooth = cfg.ambilightSmoothing
-            val targetSegs = analysis.segmentColors.map { ColorMath.boostSaturation(it, boost) }
+            val boost = profile.saturationBoost
+            val smooth = profile.smoothing
+            val targetSegs = analysis.segmentColors.map {
+                ColorMath.applyWarmWhiteBalance(ColorMath.boostSaturation(it, boost), warmth)
+            }
             smoothedSegments = if (smoothedSegments.size == targetSegs.size) {
                 smoothedSegments.zip(targetSegs) { prev, cur -> ColorMath.ema(prev, cur, smooth) }
             } else {
                 targetSegs
             }
-            val targetDom = ColorMath.boostSaturation(analysis.dominantColor, boost)
+            val targetDom = ColorMath.applyWarmWhiteBalance(
+                ColorMath.boostSaturation(analysis.dominantColor, boost),
+                warmth,
+            )
             smoothedDominant = smoothedDominant?.let { ColorMath.ema(it, targetDom, smooth) } ?: targetDom
 
-            // Drive whole-room lights (e.g. local LED floor lamp) with 2-frame hysteresis & smooth 1.2s glide.
             val wholeEntities = cfg.wholeEntityList().filter { snapshots[it]?.isOn == true }
-            if (wholeEntities.isNotEmpty() && now - lastWholeSendMs >= cfg.ambilightWholeMinIntervalMs) {
+            if (wholeEntities.isNotEmpty() && now - lastWholeSendMs >= profile.wholeIntervalMs) {
                 val dom = smoothedDominant ?: targetDom
                 val changedWhole = wholeEntities.filter { ent ->
                     val prev = lastSent[ent]
-                    prev == null || ColorMath.deltaE76(prev, dom) >= cfg.ambilightDeltaE
+                    prev == null || ColorMath.deltaE76(prev, dom) >= profile.deltaE
                 }
                 if (changedWhole.isNotEmpty()) {
                     consecutiveWholeChanges++
@@ -224,28 +229,21 @@ class AmbilightController(
                     if (isInitial || consecutiveWholeChanges >= 2) {
                         val stillOnWhole = confirmStillOn(changedWhole, isInitial || now - lastWholeSendMs >= STATE_REFRESH_INTERVAL_MS)
                         if (stillOnWhole.isNotEmpty()) {
-                            val ok = haClient.setColor(stillOnWhole, dom, transitionSeconds = 1.2)
+                            val ok = haClient.setColor(stillOnWhole, dom, transitionSeconds = profile.transitionSeconds)
                             if (ok) {
                                 stillOnWhole.forEach { lastSent[it] = dom }
                                 lastWholeSendMs = now
                                 lastUpdateMs = System.currentTimeMillis()
                                 consecutiveWholeChanges = 0
-                            } else {
-                                handleHaFailure()
-                            }
-                        } else {
-                            consecutiveWholeChanges = 0
-                        }
+                            } else handleHaFailure()
+                        } else consecutiveWholeChanges = 0
                     }
-                } else {
-                    consecutiveWholeChanges = 0
-                }
+                } else consecutiveWholeChanges = 0
             }
 
-            // Drive TV strip segments with budget guard & clean whole-strip fallback if segments aren't exposed/on.
             val activeSegs = segEntities.filter { snapshots[it]?.isOn == true }
             val parentOn = snapshots[cfg.ambilightParentEntity]?.isOn == true
-            if ((activeSegs.isNotEmpty() || parentOn) && now - lastSegmentSendMs >= cfg.ambilightMinIntervalMs) {
+            if ((activeSegs.isNotEmpty() || parentOn) && now - lastSegmentSendMs >= profile.segmentIntervalMs) {
                 val useWholeStrip = activeSegs.isEmpty() && parentOn
                 val effectiveMode = if (useWholeStrip) BudgetMode.WholeFallback else budget.mode(cfg.ambilightDailyBudget)
                 when (effectiveMode) {
@@ -255,7 +253,7 @@ class AmbilightController(
                         if (parentOn && budget.canConsume(cfg.ambilightDailyBudget, 1)) {
                             val dom = smoothedDominant ?: targetDom
                             val prev = lastSent[cfg.ambilightParentEntity]
-                            if (prev == null || ColorMath.deltaE76(prev, dom) >= cfg.ambilightDeltaE) {
+                            if (prev == null || ColorMath.deltaE76(prev, dom) >= profile.deltaE) {
                                 consecutiveSegChanges++
                                 if (prev == null || consecutiveSegChanges >= 2) {
                                     val stillOnParent = confirmStillOn(
@@ -263,20 +261,16 @@ class AmbilightController(
                                         prev == null || now - lastSegmentSendMs >= STATE_REFRESH_INTERVAL_MS,
                                     )
                                     if (stillOnParent.isNotEmpty()) {
-                                        if (haClient.setColor(stillOnParent, dom, transitionSeconds = 1.2)) {
+                                        if (haClient.setColor(stillOnParent, dom, transitionSeconds = profile.transitionSeconds)) {
                                             lastSent[cfg.ambilightParentEntity] = dom
                                             budget.record(1)
                                             lastSegmentSendMs = now
                                             lastUpdateMs = System.currentTimeMillis()
                                             consecutiveSegChanges = 0
                                         } else handleHaFailure()
-                                    } else {
-                                        consecutiveSegChanges = 0
-                                    }
+                                    } else consecutiveSegChanges = 0
                                 }
-                            } else {
-                                consecutiveSegChanges = 0
-                            }
+                            } else consecutiveSegChanges = 0
                         }
                     }
                     BudgetMode.FullSegments -> {
@@ -323,20 +317,25 @@ class AmbilightController(
         }
     }
 
-    private suspend fun sendWholeColorFallback(cfg: TuningConfig, color: RgbColor, now: Long) {
+    private suspend fun sendWholeColorFallback(
+        cfg: TuningConfig,
+        profile: ResolvedAmbilightProfile,
+        color: RgbColor,
+        now: Long,
+    ) {
         val targets = buildList {
             if (snapshots[cfg.ambilightParentEntity]?.isOn == true) add(cfg.ambilightParentEntity)
             addAll(cfg.wholeEntityList().filter { snapshots[it]?.isOn == true })
         }.distinct()
-        if (targets.isEmpty() || now - lastWholeSendMs < cfg.ambilightMinIntervalMs) return
+        if (targets.isEmpty() || now - lastWholeSendMs < profile.wholeIntervalMs) return
         val changed = targets.filter { ent ->
             val prev = lastSent[ent]
-            prev == null || ColorMath.deltaE76(prev, color) >= cfg.ambilightDeltaE
+            prev == null || ColorMath.deltaE76(prev, color) >= profile.deltaE
         }
         if (changed.isEmpty()) return
         val stillOn = confirmStillOn(changed, now - lastWholeSendMs >= STATE_REFRESH_INTERVAL_MS)
         if (stillOn.isEmpty()) return
-        if (haClient.setColor(stillOn, color, transitionSeconds = 1.0)) {
+        if (haClient.setColor(stillOn, color, transitionSeconds = profile.transitionSeconds)) {
             stillOn.forEach { lastSent[it] = color }
             lastWholeSendMs = now
             lastUpdateMs = System.currentTimeMillis()
@@ -378,40 +377,6 @@ class AmbilightController(
     private fun handleHaFailure() {
         lastError = haClient.lastError
         backoffUntilMs = SystemClock.elapsedRealtime() + 6_000L
-    }
-
-    private fun resolveActiveMediaArtworkColor(): RgbColor? {
-        return runCatching {
-            val msm = appContext.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager ?: return null
-            val cn = ComponentName(appContext.packageName, "de.faserf.hamqtt.LauncherNotificationListenerService")
-            val controllers = msm.getActiveSessions(cn)
-            val playing = controllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: return null
-            val md = playing.metadata ?: return null
-            val key = "${playing.packageName}:${md.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()}"
-            if (key == lastArtworkKey && lastArtworkColor != null) return lastArtworkColor
-            val bmp: Bitmap = md.getBitmap(MediaMetadata.METADATA_KEY_ART)
-                ?: md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-                ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
-                ?: run {
-                    val uriStr = md.getString(MediaMetadata.METADATA_KEY_ART_URI)
-                        ?: md.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)
-                        ?: return null
-                    val uri = Uri.parse(uriStr)
-                    if (uri.scheme == "content" || uri.scheme == "file") {
-                        appContext.contentResolver.openInputStream(uri)?.use(BitmapFactory::decodeStream)
-                    } else null
-                } ?: return null
-            val swatch = Palette.from(bmp).maximumColorCount(8).generate().let { it.vibrantSwatch ?: it.dominantSwatch }
-                ?: return null
-            val rgb = RgbColor(
-                (swatch.rgb shr 16) and 0xFF,
-                (swatch.rgb shr 8) and 0xFF,
-                swatch.rgb and 0xFF,
-            )
-            lastArtworkKey = key
-            lastArtworkColor = rgb
-            rgb
-        }.getOrNull()
     }
 
     fun setMusicPalette(dominant: Int, vibrant: Int) {
@@ -476,16 +441,23 @@ class AmbilightController(
 
     fun status(): JSONObject {
         val cfg = tuningStore.current
-        val used = budget.used()
-        val remaining = budget.remaining(cfg.ambilightDailyBudget)
+        val profile = AmbilightProfile.resolve(cfg)
+        val controller = when {
+            calibrating -> "Calibration"
+            active -> "Ambilight (${profile.label})"
+            mode == "cover_music" -> "Cover Art (Calm)"
+            else -> "Idle / HA Controlled"
+        }
         return JSONObject()
             .put("ok", true)
             .put("enabled", cfg.ambilightEnabled)
+            .put("profile", profile.id)
+            .put("controller", controller)
             .put("running", ScreenCaptureService.running && active)
             .put("calibrating", calibrating)
             .put("mode", mode)
-            .put("budget_used", used)
-            .put("budget_remaining", remaining)
+            .put("budget_used", budget.used())
+            .put("budget_remaining", budget.remaining(cfg.ambilightDailyBudget))
             .put("budget_daily", cfg.ambilightDailyBudget)
             .put("active_lights", snapshots.values.count { it.isOn })
             .put("last_update_ms", lastUpdateMs)
@@ -494,5 +466,7 @@ class AmbilightController(
 
     companion object {
         internal const val STATE_REFRESH_INTERVAL_MS = 10_000L
+        private const val AL_SWITCH_WOHNZIMMER = "switch.adaptive_lighting_wohnzimmer"
+        private const val DREAMVIEW_SWITCH = "switch.fernseher_leds_dreamview"
     }
 }
