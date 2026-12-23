@@ -279,7 +279,7 @@ fun QrSsoLoginDialog(
                     Surface(
                         onClick = onDismiss,
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x551E293B), contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color(0xFF020617)),
+                        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x551E293B), contentColor = Color.White, focusedContainerColor = Color(0xFF38BDF8), focusedContentColor = Color(0xFF020617)),
                     ) {
                         Text(if (connectedUser != null) "Done" else "Close", fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
                     }

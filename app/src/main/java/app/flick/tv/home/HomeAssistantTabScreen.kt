@@ -25,11 +25,14 @@ import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +58,8 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.flick.tv.homeassistant.HaControl
 import de.faserf.common.EcosystemConfigStore
+import de.faserf.common.TuningConfig
+import de.faserf.common.TuningConfigStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -75,12 +80,14 @@ private data class HaLiveEntity(
 )
 
 private enum class HaFilter(val label: String) {
+    Pinned("Pinned"),
     Active("Active"),
     Wohnzimmer("Wohnzimmer"),
     Lights("Lights"),
     Switches("Switches"),
     Scenes("Scenes"),
     All("All"),
+    Hidden("Hidden"),
 }
 
 private val haHttp = OkHttpClient.Builder()
@@ -161,24 +168,29 @@ fun HomeAssistantTabScreen(
     onOpenQrLogin: () -> Unit = {},
     ambilightEnabled: Boolean = false,
     onToggleAmbilight: () -> Unit = {},
+    tuningStore: TuningConfigStore? = null,
     onBindFocusAction: ((() -> Unit) -> Unit)? = null,
     onBackHome: () -> Unit,
 ) {
     val cfg = configStore.current
+    val tuning = tuningStore?.state?.collectAsState()?.value ?: TuningConfig()
+    val pinnedSet = remember(tuning.haPinnedEntities) { HaEntityFilter.parseCsv(tuning.haPinnedEntities) }
+    val hiddenSet = remember(tuning.haHiddenEntities) { HaEntityFilter.parseCsv(tuning.haHiddenEntities) }
     val scope = rememberCoroutineScope()
     val entryFocus = remember { FocusRequester() }
-    var filter by remember { mutableStateOf(HaFilter.Active) }
+    var filter by remember { mutableStateOf(HaFilter.Pinned) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(false) }
     var liveEntities by remember { mutableStateOf<List<HaLiveEntity>>(emptyList()) }
+    var optionsTarget by remember { mutableStateOf<HaLiveEntity?>(null) }
 
     LaunchedEffect(cfg.haUrl, cfg.haToken, refreshKey) {
         if (cfg.haUrl.isNotBlank() && cfg.haToken.isNotBlank()) {
             loading = true
             liveEntities = fetchHaEntities(cfg.haUrl, cfg.haToken)
             loading = false
-            if (filter == HaFilter.Active && liveEntities.none { it.state == "on" }) {
-                filter = HaFilter.Lights
+            if (filter == HaFilter.Pinned && liveEntities.none { it.entityId.lowercase() in pinnedSet }) {
+                filter = HaFilter.Active
             }
         }
     }
@@ -186,8 +198,13 @@ fun HomeAssistantTabScreen(
         onBindFocusAction?.invoke { runCatching { entryFocus.requestFocus() } }
     }
 
-    val filtered = remember(liveEntities, filter) {
-        when (filter) {
+    val visibleFilters = remember(tuning.haShowHidden) {
+        if (tuning.haShowHidden) HaFilter.entries else HaFilter.entries.filterNot { it == HaFilter.Hidden }
+    }
+
+    val filtered = remember(liveEntities, filter, tuning.haSyncedEntities, tuning.haPinnedEntities, tuning.haHiddenEntities, tuning.haShowHidden) {
+        val domainFiltered = when (filter) {
+            HaFilter.Pinned -> liveEntities.filter { it.entityId.lowercase() in pinnedSet || tuning.haSyncedEntities.isNotBlank() }
             HaFilter.Active -> liveEntities.filter { it.state == "on" || it.state == "playing" || it.state == "open" }
             HaFilter.Wohnzimmer -> liveEntities.filter {
                 it.entityId.contains("wohnzimmer", true) || it.name.contains("wohnzimmer", true) || it.name.contains("living", true)
@@ -195,8 +212,19 @@ fun HomeAssistantTabScreen(
             HaFilter.Lights -> liveEntities.filter { it.domain == "light" }
             HaFilter.Switches -> liveEntities.filter { it.domain == "switch" || it.domain == "cover" }
             HaFilter.Scenes -> liveEntities.filter { it.domain == "scene" || it.domain == "script" }
-            HaFilter.All -> liveEntities
-        }.take(60)
+            HaFilter.All, HaFilter.Hidden -> liveEntities
+        }
+        HaEntityFilter.curate(
+            items = domainFiltered,
+            entityIdOf = { it.entityId },
+            stateOf = { it.state },
+            syncedCsv = tuning.haSyncedEntities,
+            pinnedCsv = tuning.haPinnedEntities,
+            hiddenCsv = tuning.haHiddenEntities,
+            showHidden = tuning.haShowHidden,
+            ignoreSyncedAllowlist = filter == HaFilter.All || filter == HaFilter.Hidden,
+            onlyHidden = filter == HaFilter.Hidden,
+        ).take(60)
     }
 
     Column(
@@ -243,8 +271,8 @@ fun HomeAssistantTabScreen(
         }
 
         // Room / Domain filter bar
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            HaFilter.entries.forEachIndexed { idx, f ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            visibleFilters.forEachIndexed { idx, f ->
                 val active = f == filter
                 Surface(
                     onClick = { filter = f },
@@ -298,6 +326,7 @@ fun HomeAssistantTabScreen(
                                 if (ok && (entity.domain == "scene" || entity.domain == "script")) refreshKey++
                             }
                         },
+                        onLongClick = { optionsTarget = entity },
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(18.dp)),
                         colors = ClickableSurfaceDefaults.colors(
                             containerColor = if (isOn) Color(0x5238BDF8) else Color(0x5C0F172A),
@@ -310,10 +339,16 @@ fun HomeAssistantTabScreen(
                         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
                         modifier = Modifier.height(114.dp),
                     ) {
+                        val isPinned = entity.entityId.lowercase() in pinnedSet
                         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Icon(icon, null, tint = if (isOn) Color(0xFF7DD3FC) else Color(0xFF94A3B8), modifier = Modifier.size(22.dp))
-                                Text(entity.detail, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (isOn) Color.White else Color(0xFF94A3B8))
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    if (isPinned) {
+                                        Icon(Icons.Default.PushPin, "Pinned", tint = Color(0xFF38BDF8), modifier = Modifier.size(13.dp))
+                                    }
+                                    Text(entity.detail, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (isOn) Color.White else Color(0xFF94A3B8))
+                                }
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(entity.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -355,8 +390,46 @@ fun HomeAssistantTabScreen(
                         if (loading) "Loading Home Assistant entities…" else "No matching Home Assistant entities in '${filter.label}'",
                         color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium,
                     )
-                    Text("Use QR Sign-In or Settings → HA & MQTT to pair your server, or switch filter pill above.", color = Color(0xFFCBD5E1), fontSize = 13.sp)
+                    Text("Long-press OK on any tile to pin to top or hide. Use QR Sign-In to pair.", color = Color(0xFFCBD5E1), fontSize = 13.sp)
                 }
+            }
+        }
+    }
+
+    // Long-press options modal: Pin to top / Hide from TV / Toggle / Show entity details
+    optionsTarget?.let { target ->
+        val isPinned = target.entityId.lowercase() in pinnedSet
+        val isHidden = target.entityId.lowercase() in hiddenSet
+        Box(
+            modifier = Modifier.fillMaxSize().background(Color(0xB8020617)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth(0.46f)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Color(0xEE0F172A))
+                    .border(1.dp, Color(0x4438BDF8), RoundedCornerShape(22.dp))
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(target.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${target.entityId} · ${target.state.uppercase()}", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                HaActionPill(Icons.Default.PowerSettingsNew, if (target.domain == "scene" || target.domain == "script") "Activate" else "Toggle") {
+                    scope.launch { toggleHaEntity(cfg.haUrl, cfg.haToken, target); refreshKey++ }
+                    optionsTarget = null
+                }
+                if (tuningStore != null) {
+                    HaActionPill(Icons.Default.PushPin, if (isPinned) "Unpin from top" else "Pin to top") {
+                        tuningStore.update { cur -> cur.copy(haPinnedEntities = HaEntityFilter.toggleCsvEntry(cur.haPinnedEntities, target.entityId)) }
+                        optionsTarget = null
+                    }
+                    HaActionPill(Icons.Default.VisibilityOff, if (isHidden) "Show on TV" else "Hide from TV") {
+                        tuningStore.update { cur -> cur.copy(haHiddenEntities = HaEntityFilter.toggleCsvEntry(cur.haHiddenEntities, target.entityId)) }
+                        optionsTarget = null
+                    }
+                }
+                HaActionPill(Icons.Default.Refresh, "Close") { optionsTarget = null }
             }
         }
     }

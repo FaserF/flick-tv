@@ -192,11 +192,35 @@ object HermesTvDreamConfig {
         if (settings.customUrl.startsWith("http")) walls.add(TvDreamWallpaper(settings.customUrl, "Custom Backdrop", "Custom"))
         if (settings.wallpaperSource in listOf("all", "bing")) walls.addAll(fetchBingDirect())
         if (walls.isEmpty() || settings.wallpaperSource in listOf("all", "unsplash")) walls.addAll(FALLBACK_WALLPAPERS)
+        val haInsights = if (settings.haUrl.startsWith("http") && settings.haToken.isNotBlank()) {
+            runCatching {
+                val req = Request.Builder()
+                    .url("${settings.haUrl}/api/states")
+                    .header("Authorization", "Bearer ${settings.haToken}")
+                    .build()
+                httpClient.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use emptyList()
+                    val arr = org.json.JSONArray(resp.body?.string().orEmpty())
+                    de.faserf.common.SmartContextParser.buildDreamInsights(arr).map { item ->
+                        val icon = when (item.badge) {
+                            "WEATHER" -> "☁️"
+                            "LIGHTS ON" -> "💡"
+                            "HOME ALERT" -> "⚠️"
+                            else -> if (item.badge.contains("MYDEALZ")) "🔥" else "✨"
+                        }
+                        TvDreamInsightCard(item.badge, icon, item.title, item.detail, item.accentHex)
+                    }
+                }
+            }.getOrDefault(emptyList())
+        } else emptyList()
+        val insights = haInsights.ifEmpty {
+            listOf(TvDreamInsightCard("AMBIENT MODE", "✨", "Smart Home Ambient", "${walls.size} 4K wallpapers in rotation.", "#38BDF8"))
+        }
         return TvDreamIntelligence(
-            insights = listOf(TvDreamInsightCard("AMBIENT MODE", "✨", "Smart Home Ambient", "${walls.size} 4K wallpapers in rotation.", "#38BDF8")),
-            kpis = listOf("Wallpapers: ${walls.size}", "Interval: ${settings.intervalSeconds}s"),
+            insights = insights,
+            kpis = listOf("Wallpapers: ${walls.size}", "Insights: ${insights.size}", "Interval: ${settings.intervalSeconds}s"),
             wallpapers = walls.distinctBy { it.url },
-            isFallback = true,
+            isFallback = haInsights.isEmpty(),
         )
     }
 

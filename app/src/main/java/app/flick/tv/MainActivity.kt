@@ -452,6 +452,7 @@ class MainActivity : ComponentActivity() {
                                                     ecosystem.tuning.update { it.copy(ambilightEnabled = next) }
                                                     model.message("Ambilight ${if (next) "enabled" else "disabled"}")
                                                 },
+                                                tuningStore = ecosystem.tuning,
                                                 onBindFocusAction = { fn -> focusTabAction = fn },
                                                 onBackHome = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
                                             )

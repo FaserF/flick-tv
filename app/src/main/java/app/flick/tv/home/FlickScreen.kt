@@ -334,8 +334,7 @@ fun FlickScreen(
             closePanel()
             moving = null
             onUserActivity()
-            val appsRowIdx = rowOrder.filter { it !in hiddenRows }.distinct().indexOf("your_apps").coerceAtLeast(0)
-            runCatching { homeListState.scrollToItem(appsRowIdx) }
+            runCatching { homeListState.scrollToItem(0) }
             runCatching { appsScroll.scrollToItem(0) }
             kotlinx.coroutines.delay(220L)
             withFrameNanos { }
@@ -499,8 +498,8 @@ fun FlickScreen(
                                     inlineQrEnabled = smartFeedInlineQr,
                                     enabled = backgroundEnabled,
                                     rowFocused = isRowActive && !isIdle,
-                                    bodyModifier = { card ->
-                                        homeFocus("feed:" + card.id, startBoundary = true, rowKey = "smart_feed", itemIndex = 0)
+                                    bodyModifier = { _ ->
+                                        homeFocus("feed:hero", startBoundary = true, rowKey = "smart_feed", itemIndex = 0)
                                     },
                                     onPrimaryClick = onSmartFeedClick,
                                     onLongPressQr = onSmartFeedLongPressQr,

@@ -192,10 +192,11 @@ object SmartFeedEngine {
         return list
     }
 
-    /** Primary live source: pull weather, active lights/alerts & summary directly from Home Assistant. */
+    /** Primary live source: pull intelligent weather, active light names, alerts & MyDealz deal details from HA. */
     suspend fun fetchHaBriefingCards(cfg: FaserfRuntimeConfig): List<SmartFeedCard> = withContext(Dispatchers.IO) {
         val base = cfg.haUrl.trimEnd('/')
         if (base.isBlank() || cfg.haToken.isBlank()) return@withContext emptyList()
+        val qrBase = cfg.haPublicUrl.trimEnd('/').ifBlank { base }
         runCatching {
             val req = Request.Builder()
                 .url("$base/api/states")
@@ -204,71 +205,7 @@ object SmartFeedEngine {
             http.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@use emptyList()
                 val arr = JSONArray(resp.body?.string().orEmpty())
-                val out = mutableListOf<SmartFeedCard>()
-                var lightsOn = 0
-                var weatherCard: SmartFeedCard? = null
-                var alertCard: SmartFeedCard? = null
-                for (i in 0 until arr.length()) {
-                    val obj = arr.optJSONObject(i) ?: continue
-                    val eid = obj.optString("entity_id")
-                    val state = obj.optString("state")
-                    val attrs = obj.optJSONObject("attributes") ?: JSONObject()
-                    if (eid.startsWith("light.") && state == "on") {
-                        lightsOn++
-                    } else if (weatherCard == null && eid.startsWith("weather.") && state.isNotBlank() && state != "unavailable") {
-                        val temp = attrs.optString("temperature")
-                        val unit = attrs.optString("temperature_unit", "°C")
-                        val friendly = attrs.optString("friendly_name", "Weather")
-                        weatherCard = SmartFeedCard(
-                            id = "ha_weather",
-                            badge = "HA WEATHER",
-                            title = if (temp.isNotBlank()) "$temp$unit · ${state.replaceFirstChar { it.uppercase() }}" else state.replaceFirstChar { it.uppercase() },
-                            subtitle = friendly,
-                            actionType = "tab_ha",
-                            accentHex = "#38BDF8",
-                            qrUrl = "$base${cfg.haDashboardPath}",
-                            qrCaption = "Open weather & home dashboard",
-                            iconKey = "weather:$state",
-                        )
-                    } else if (alertCard == null && eid.startsWith("binary_sensor.") && state == "on" &&
-                        (eid.contains("door") || eid.contains("window") || eid.contains("alert") || eid.contains("motion"))
-                    ) {
-                        val friendly = attrs.optString("friendly_name", eid)
-                        alertCard = SmartFeedCard(
-                            id = "ha_alert",
-                            badge = "HA ALERT",
-                            title = friendly,
-                            subtitle = "Active right now",
-                            actionType = "tab_ha",
-                            accentHex = "#FB7185",
-                            qrUrl = "$base${cfg.haDashboardPath}",
-                            qrCaption = "Inspect active sensor in Home Assistant",
-                            iconKey = "alert",
-                        )
-                    }
-                }
-                alertCard?.let(out::add)
-                weatherCard?.let(out::add)
-                if (lightsOn > 0) {
-                    out.add(
-                        SmartFeedCard(
-                            id = "ha_lights",
-                            badge = "HOME ASSISTANT",
-                            title = "$lightsOn light${if (lightsOn == 1) "" else "s"} on",
-                            subtitle = "Tap to open room controls",
-                            actionType = "tab_ha",
-                            accentHex = "#FBBF24",
-                            qrUrl = "$base${cfg.haDashboardPath}",
-                            qrCaption = "Control lights on your phone",
-                            iconKey = "lights",
-                            quickActions = listOf(
-                                SmartFeedAction("ha_ctrl", "Lights", "tab_ha"),
-                                SmartFeedAction("ha_ambi", "Ambilight", "ambilight_toggle"),
-                            ),
-                        ),
-                    )
-                }
-                out
+                SmartContextParser.parseHaStatesToCards(arr, qrBase, cfg.haDashboardPath)
             }
         }.onFailure { FaserfLogger.d("SmartFeed", "HA briefing skipped: ${it.message}") }.getOrDefault(emptyList())
     }

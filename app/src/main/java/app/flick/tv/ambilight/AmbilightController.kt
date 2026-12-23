@@ -66,6 +66,8 @@ class AmbilightController(
     @Volatile private var lastArtworkColor: RgbColor? = null
     @Volatile private var backoffUntilMs = 0L
     @Volatile private var lastError = ""
+    private var consecutiveWholeChanges = 0
+    private var consecutiveSegChanges = 0
     private var workerJob: Job? = null
     private var calibrationJob: Job? = null
 
@@ -188,7 +190,7 @@ class AmbilightController(
             val targetDom = ColorMath.boostSaturation(analysis.dominantColor, boost)
             smoothedDominant = smoothedDominant?.let { ColorMath.ema(it, targetDom, smooth) } ?: targetDom
 
-            // Drive whole-room lights (e.g. local LED floor lamp).
+            // Drive whole-room lights (e.g. local LED floor lamp) with 2-frame hysteresis & smooth 1.2s glide.
             val wholeEntities = cfg.wholeEntityList().filter { snapshots[it]?.isOn == true }
             if (wholeEntities.isNotEmpty() && now - lastWholeSendMs >= cfg.ambilightWholeMinIntervalMs) {
                 val dom = smoothedDominant ?: targetDom
@@ -197,35 +199,50 @@ class AmbilightController(
                     prev == null || ColorMath.deltaE76(prev, dom) >= cfg.ambilightDeltaE
                 }
                 if (changedWhole.isNotEmpty()) {
-                    val ok = haClient.setColor(changedWhole, dom, transitionSeconds = 1.0)
-                    if (ok) {
-                        changedWhole.forEach { lastSent[it] = dom }
-                        lastWholeSendMs = now
-                        lastUpdateMs = System.currentTimeMillis()
-                    } else {
-                        handleHaFailure()
+                    consecutiveWholeChanges++
+                    val isInitial = wholeEntities.any { lastSent[it] == null }
+                    if (isInitial || consecutiveWholeChanges >= 2) {
+                        val ok = haClient.setColor(changedWhole, dom, transitionSeconds = 1.2)
+                        if (ok) {
+                            changedWhole.forEach { lastSent[it] = dom }
+                            lastWholeSendMs = now
+                            lastUpdateMs = System.currentTimeMillis()
+                            consecutiveWholeChanges = 0
+                        } else {
+                            handleHaFailure()
+                        }
                     }
+                } else {
+                    consecutiveWholeChanges = 0
                 }
             }
 
-            // Drive TV strip segments with budget guard.
-            val activeSegs = segEntities.filterIndexed { _, ent -> snapshots[ent]?.isOn == true }
+            // Drive TV strip segments with budget guard & clean whole-strip fallback if segments aren't exposed/on.
+            val activeSegs = segEntities.filter { snapshots[it]?.isOn == true }
             val parentOn = snapshots[cfg.ambilightParentEntity]?.isOn == true
             if ((activeSegs.isNotEmpty() || parentOn) && now - lastSegmentSendMs >= cfg.ambilightMinIntervalMs) {
-                when (budget.mode(cfg.ambilightDailyBudget)) {
+                val useWholeStrip = activeSegs.isEmpty() && parentOn
+                val effectiveMode = if (useWholeStrip) BudgetMode.WholeFallback else budget.mode(cfg.ambilightDailyBudget)
+                when (effectiveMode) {
                     BudgetMode.Paused -> mode = "budget_paused"
                     BudgetMode.WholeFallback -> {
-                        mode = "budget_fallback"
+                        mode = if (useWholeStrip) "whole_smooth" else "budget_fallback"
                         if (parentOn && budget.canConsume(cfg.ambilightDailyBudget, 1)) {
                             val dom = smoothedDominant ?: targetDom
                             val prev = lastSent[cfg.ambilightParentEntity]
                             if (prev == null || ColorMath.deltaE76(prev, dom) >= cfg.ambilightDeltaE) {
-                                if (haClient.setColor(listOf(cfg.ambilightParentEntity), dom)) {
-                                    lastSent[cfg.ambilightParentEntity] = dom
-                                    budget.record(1)
-                                    lastSegmentSendMs = now
-                                    lastUpdateMs = System.currentTimeMillis()
-                                } else handleHaFailure()
+                                consecutiveSegChanges++
+                                if (prev == null || consecutiveSegChanges >= 2) {
+                                    if (haClient.setColor(listOf(cfg.ambilightParentEntity), dom, transitionSeconds = 1.2)) {
+                                        lastSent[cfg.ambilightParentEntity] = dom
+                                        budget.record(1)
+                                        lastSegmentSendMs = now
+                                        lastUpdateMs = System.currentTimeMillis()
+                                        consecutiveSegChanges = 0
+                                    } else handleHaFailure()
+                                }
+                            } else {
+                                consecutiveSegChanges = 0
                             }
                         }
                     }
@@ -241,22 +258,31 @@ class AmbilightController(
                             deltaEThreshold = cfg.ambilightDeltaE,
                             mergeDeltaEThreshold = cfg.ambilightMergeDeltaE,
                         )
-                        var sentAny = false
-                        for (group in groups) {
-                            val cost = group.entities.size
-                            if (!budget.canConsume(cfg.ambilightDailyBudget, cost)) break
-                            if (haClient.setColor(group.entities, group.color)) {
-                                group.entities.forEach { lastSent[it] = group.color }
-                                budget.record(cost)
-                                sentAny = true
-                            } else {
-                                handleHaFailure()
-                                break
+                        if (groups.isNotEmpty()) {
+                            consecutiveSegChanges++
+                            val isInitial = activeSegs.any { lastSent[it] == null }
+                            if (isInitial || consecutiveSegChanges >= 2) {
+                                var sentAny = false
+                                for (group in groups) {
+                                    val cost = group.entities.size
+                                    if (!budget.canConsume(cfg.ambilightDailyBudget, cost)) break
+                                    if (haClient.setColor(group.entities, group.color)) {
+                                        group.entities.forEach { lastSent[it] = group.color }
+                                        budget.record(cost)
+                                        sentAny = true
+                                    } else {
+                                        handleHaFailure()
+                                        break
+                                    }
+                                }
+                                if (sentAny) {
+                                    lastSegmentSendMs = now
+                                    lastUpdateMs = System.currentTimeMillis()
+                                    consecutiveSegChanges = 0
+                                }
                             }
-                        }
-                        if (sentAny) {
-                            lastSegmentSendMs = now
-                            lastUpdateMs = System.currentTimeMillis()
+                        } else {
+                            consecutiveSegChanges = 0
                         }
                     }
                 }

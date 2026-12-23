@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.SmartToy
@@ -137,8 +138,10 @@ fun SmartFeedHeroRow(
                 card = card,
                 isActive = index == safeIndex,
                 enabled = enabled,
-                onFocus = { activeIndex = index },
-                onClick = { onPrimaryClick(card) },
+                onClick = {
+                    if (activeIndex != index) activeIndex = index
+                    else onPrimaryClick(card)
+                },
                 onLongClick = { onLongPressQr(card) },
             )
         }
@@ -284,11 +287,11 @@ private fun SmartFeedHeroCard(
             }
         }
 
-        if (card.quickActions.isNotEmpty()) {
-            Column(
-                modifier = Modifier.width(86.dp).fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-            ) {
+        Column(
+            modifier = Modifier.width(86.dp).fillMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+        ) {
+            if (card.quickActions.isNotEmpty()) {
                 card.quickActions.take(2).forEach { action ->
                     Surface(
                         onClick = { onQuickAction(action) },
@@ -314,22 +317,38 @@ private fun SmartFeedHeroCard(
             }
         }
 
-        if (qrBitmap != null) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-                modifier = Modifier.width(90.dp),
-            ) {
-                Image(
-                    bitmap = qrBitmap.asImageBitmap(),
-                    contentDescription = "QR code for ${card.title}",
+        // Fixed right QR/visual slot so the Hero card never jumps width when rotating.
+        Box(
+            modifier = Modifier.width(90.dp).fillMaxHeight(),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (qrBitmap != null) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Image(
+                        bitmap = qrBitmap.asImageBitmap(),
+                        contentDescription = "QR code for ${card.title}",
+                        modifier = Modifier
+                            .size(86.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color.White)
+                            .padding(5.dp),
+                    )
+                    Text("Scan", color = Color(0xFFCBD5E1), fontSize = 9.sp, fontWeight = FontWeight.Medium)
+                }
+            } else {
+                Box(
                     modifier = Modifier
-                        .size(86.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color.White)
-                        .padding(5.dp),
-                )
-                Text("Scan", color = Color(0xFFCBD5E1), fontSize = 9.sp, fontWeight = FontWeight.Medium)
+                        .size(72.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(accent.copy(alpha = 0.14f))
+                        .border(1.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    FeedVisualBadge(card, accent, sizeDp = 44)
+                }
             }
         }
     }
@@ -340,7 +359,6 @@ private fun SmartFeedMiniCard(
     card: SmartFeedCard,
     isActive: Boolean,
     enabled: Boolean,
-    onFocus: () -> Unit,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -351,9 +369,7 @@ private fun SmartFeedMiniCard(
         onClick = onClick,
         onLongClick = onLongClick,
         enabled = enabled,
-        modifier = Modifier
-            .size(124.dp, 142.dp)
-            .onFocusChanged { if (it.isFocused) onFocus() },
+        modifier = Modifier.size(124.dp, 142.dp),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (isActive) Color(0x7A1E293B) else Color(0x520F172A),
@@ -422,6 +438,7 @@ private fun feedIcon(key: String): ImageVector = when {
     key.startsWith("weather:") && key.contains("sun", ignoreCase = true) -> Icons.Default.WbSunny
     key.startsWith("weather:") -> Icons.Default.Cloud
     key == "alert" -> Icons.Default.NotificationsActive
+    key == "deal" -> Icons.Default.LocalOffer
     key == "lights" || key == "ambilight" -> Icons.Default.Lightbulb
     key == "ha" -> Icons.Default.Hub
     key == "hermes" -> Icons.Default.SmartToy
