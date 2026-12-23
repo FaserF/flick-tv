@@ -1,0 +1,112 @@
+package app.flick.tv
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import app.flick.tv.settings.LauncherSettings
+import de.faserf.common.FaserfLogger
+import de.faserf.common.ParsedSettingValue
+import de.faserf.common.SettingSpec
+import de.faserf.hamqtt.HaMqttBridgeService
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Runtime ADB configuration receiver for zero-hardcoding provisioning, live tuning,
+ * ambilight calibration/status, and redacted log dumps.
+ * Protected by android.permission.DUMP so only ADB shell or system callers can invoke it.
+ */
+class FaserfConfigReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != ACTION_CONFIG_CMD) return
+        val app = context.applicationContext as? FlickApplication ?: return
+        val host = app.ecosystem
+        val runtime = app.runtime
+        val adapter = object : ConfigStoreAdapter {
+            override fun tuningGet(key: String) = host.tuning.getRedacted(key)
+            override fun tuningSet(key: String, rawValue: String) = host.tuning.setByKey(key, rawValue)
+            override fun tuningReset(key: String) = host.tuning.resetByKey(key)
+            override fun tuningList(): JSONArray = host.tuning.listSpecsWithValues()
+            override fun launcherCurrent(): LauncherSettings = runtime.store.state.value
+            override fun launcherGet(key: String) = LauncherSettingKeys.getValue(runtime.store.state.value, key)
+            override fun launcherSet(spec: SettingSpec, parsed: ParsedSettingValue): Any? {
+                val preview = LauncherSettingKeys.applyParsed(runtime.store.state.value, spec.key, parsed)
+                runtime.scope.launch {
+                    runCatching {
+                        runtime.store.update { cur -> LauncherSettingKeys.applyParsed(cur, spec.key, parsed) }
+                    }.onFailure { err ->
+                        FaserfLogger.w("ConfigReceiver", "LAUNCHER_SETTING_ERROR=${spec.key}: ${err.message}")
+                    }
+                }
+                return LauncherSettingKeys.getValue(preview, spec.key)
+            }
+
+            override fun ecosystemCurrent() = host.configStore.current
+            override fun ecosystemApplyPatch(patch: JSONObject) {
+                host.configStore.applyJsonPatch(patch)
+                runCatching { HaMqttBridgeService.start(context, patch.toString()) }
+            }
+
+            override fun ecosystemList() = de.faserf.common.EcosystemConfigKeys.listSpecsWithValues(host.configStore.current)
+            override fun ecosystemSummary() = host.configStore.redactedSummaryJson()
+        }
+
+        val cmd = intent.getStringExtra("cmd").orEmpty()
+        val response = runCatching {
+            when (cmd) {
+                "apply_json" -> {
+                    val raw = intent.getStringExtra("json").orEmpty()
+                    ConfigCommandRouter.applyJson(adapter, JSONObject(raw))
+                }
+                "set" -> ConfigCommandRouter.set(
+                    adapter,
+                    intent.getStringExtra("key").orEmpty(),
+                    intent.getStringExtra("value").orEmpty(),
+                )
+                "get" -> ConfigCommandRouter.get(adapter, intent.getStringExtra("key").orEmpty())
+                "reset" -> ConfigCommandRouter.reset(adapter, intent.getStringExtra("key").orEmpty())
+                "list_settings" -> ConfigCommandRouter.listSettings(adapter)
+                "dump_config" -> JSONObject().put("ok", true).put("config", host.configStore.redactedSummaryJson())
+                "dump_logs" -> JSONObject().put("ok", true).put("logs", JSONArray(FaserfLogger.snapshotJson(40)))
+                "dump_log_counts" -> JSONObject().put("ok", true).put("counts", FaserfLogger.countsJson())
+                "dump_errors" -> JSONObject().put("ok", true).put("errors", JSONArray(FaserfLogger.snapshotJson(40, FaserfLogger.Level.WARNING)))
+                "ambilight_status" -> host.ambilightStatus()
+                "ambilight_calibrate" -> host.triggerAmbilightCalibrate()
+                "ambilight_restore" -> host.triggerAmbilightRestore()
+                "open_overlay" -> {
+                    val target = intent.getStringExtra("target").orEmpty()
+                    when (target) {
+                        "launcher" -> host.openOverlay(EcosystemOverlay.LauncherThreeWay)
+                        "hermes" -> host.openOverlay(EcosystemOverlay.HermesAgent)
+                        "media_hub" -> host.openOverlay(EcosystemOverlay.MediaHub)
+                        "settings" -> host.openOverlay(EcosystemOverlay.LauncherSettings)
+                        "qr_login" -> host.openOverlay(EcosystemOverlay.QrSsoLogin)
+                        "wizard" -> host.openOverlay(EcosystemOverlay.SetupWizard)
+                        "tv_remote" -> host.openOverlay(EcosystemOverlay.TvRemote)
+                        else -> host.closeOverlay()
+                    }
+                    JSONObject().put("ok", true).put("overlay", target.ifBlank { "none" })
+                }
+                else -> JSONObject().put("ok", false).put("error", "Unknown cmd '$cmd'")
+            }
+        }.getOrElse { err ->
+            JSONObject().put("ok", false).put("error", err.message ?: "Command failed")
+        }
+
+        val ok = response.optBoolean("ok", false)
+        val payload = response.toString()
+        if (ok) {
+            FaserfLogger.i("ConfigReceiver", "SETTING_OK cmd=$cmd payload=${FaserfLogger.redact(payload)}")
+            resultCode = 1
+        } else {
+            FaserfLogger.w("ConfigReceiver", "SETTING_ERROR cmd=$cmd payload=${FaserfLogger.redact(payload)}")
+            resultCode = 0
+        }
+        resultData = payload
+    }
+
+    companion object {
+        const val ACTION_CONFIG_CMD = "de.fabiseitz.launcher.CONFIG_CMD"
+    }
+}

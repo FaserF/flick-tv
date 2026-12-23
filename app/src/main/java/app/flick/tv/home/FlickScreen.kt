@@ -62,6 +62,7 @@ import app.flick.tv.ui.components.TvAction
 import app.flick.tv.ui.components.TvFocusSurface
 import app.flick.tv.ui.components.TvMessage
 import app.flick.tv.ui.components.RemotePress
+import app.flick.tv.ui.components.horizontalFadingEdges
 import app.flick.tv.ui.components.navigationFeedback
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -102,13 +103,17 @@ fun FlickScreen(
     smartFeed: List<de.faserf.common.SmartFeedCard> = emptyList(),
     rowOrder: List<String> = listOf("smart_feed", "your_apps", "continue_watching", "channels"),
     hiddenRows: Set<String> = emptySet(),
-    topSpacerDp: Int = 76,
+    topSpacerDp: Int = 64,
     isIdle: Boolean = false,
+    smartFeedRotateSeconds: Int = 8,
+    smartFeedInlineQr: Boolean = true,
     onUserActivity: () -> Unit = {},
     onBindFocusAction: ((() -> Unit) -> Unit)? = null,
     homeShortcutVersion: Int = 0,
     onStartScreensaver: () -> Unit = {},
     onSmartFeedClick: (de.faserf.common.SmartFeedCard) -> Unit = {},
+    onSmartFeedLongPressQr: (de.faserf.common.SmartFeedCard) -> Unit = {},
+    onSmartFeedQuickAction: (de.faserf.common.SmartFeedCard, de.faserf.common.SmartFeedAction) -> Unit = { c, _ -> onSmartFeedClick(c) },
 ) {
     if (state.recoveryRequired) {
         RecoveryScreen(actions.openRecoverySettings)
@@ -435,13 +440,14 @@ fun FlickScreen(
         val orderedRows = remember(rowOrder, hiddenRows) {
             rowOrder.filter { it !in hiddenRows }.distinct().ifEmpty { listOf("your_apps") }
         }
+        val rowStartPad = TvLayout.SafeHorizontal + TvLayout.HomeRowPadding
         LazyColumn(
             state = homeListState,
-            modifier = Modifier.fillMaxSize().padding(horizontal = TvLayout.SafeHorizontal)
+            modifier = Modifier.fillMaxSize()
                 .onPlaced { homePlaced = true }
                 .then(homeSemantics),
-            contentPadding = PaddingValues(top = topSpacerDp.coerceIn(48, 340).dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(top = topSpacerDp.coerceIn(48, 340).dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (!homeText.isNullOrBlank()) {
                 item(key = "home-banner-text") {
@@ -449,22 +455,22 @@ fun FlickScreen(
                         homeText,
                         style = messageStyle,
                         color = Color(0xFFE2E8F0),
-                        modifier = Modifier.padding(horizontal = TvLayout.HomeRowPadding),
+                        modifier = Modifier.padding(horizontal = rowStartPad),
                     )
                 }
             }
             if (moving != null) {
                 item(key = "moving-hint") {
-                    Text("Use Left or Right to move. OK saves. Back cancels.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF38BDF8))
+                    Text(
+                        "Use Left or Right to move. OK saves. Back cancels.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF38BDF8),
+                        modifier = Modifier.padding(horizontal = rowStartPad),
+                    )
                 }
             }
             orderedRows.forEach { rowKey ->
                 val isRowActive = activeRowKey == rowKey
-                val rowScaleTarget = when {
-                    isIdle && !isRowActive -> 0.92f
-                    isRowActive -> 1.04f
-                    else -> 0.95f
-                }
                 val rowAlphaTarget = when {
                     isIdle && !isRowActive -> 0.42f
                     isIdle && isRowActive -> 0.85f
@@ -474,64 +480,49 @@ fun FlickScreen(
                 when (rowKey) {
                     "smart_feed" -> if (!child && smartFeed.isNotEmpty()) {
                         item(key = "smart-feed") {
-                            val sc by animateFloatAsState(rowScaleTarget, tween(140), label = "feedScale")
                             val al by animateFloatAsState(rowAlphaTarget, tween(180), label = "feedAlpha")
                             Column(
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                                 modifier = Modifier
-                                    .graphicsLayer {
-                                        scaleX = sc; scaleY = sc; alpha = al
-                                        transformOrigin = TransformOrigin(0f, 0.5f)
-                                    }
+                                    .graphicsLayer { alpha = al }
                                     .onFocusChanged { if (it.hasFocus) activeRowKey = "smart_feed" },
                             ) {
                                 Text(
                                     "Smart feed",
-                                    fontSize = (14 * fontScale).sp,
-                                    color = Color.White.copy(alpha = .88f),
-                                    modifier = Modifier.padding(horizontal = TvLayout.HomeRowPadding),
+                                    fontSize = (15 * fontScale).sp,
+                                    color = Color.White.copy(alpha = .90f),
+                                    modifier = Modifier.padding(horizontal = rowStartPad),
                                 )
-                                LazyRow(
-                                    state = feedScroll,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    contentPadding = PaddingValues(horizontal = TvLayout.HomeRowPadding, vertical = 2.dp),
-                                ) {
-                                    itemsIndexed(smartFeed, key = { _, card -> card.id }) { index, card ->
-                                        SmartFeedCardTile(
-                                            card = card,
-                                            enabled = backgroundEnabled,
-                                            modifier = homeFocus(
-                                                "feed:" + card.id,
-                                                startBoundary = index == 0,
-                                                endBoundary = index == smartFeed.lastIndex,
-                                                rowKey = "smart_feed",
-                                                itemIndex = index,
-                                            ),
-                                            onClick = { onSmartFeedClick(card) },
-                                        )
-                                    }
-                                }
+                                SmartFeedHeroRow(
+                                    cards = smartFeed,
+                                    rotateSeconds = smartFeedRotateSeconds,
+                                    inlineQrEnabled = smartFeedInlineQr,
+                                    enabled = backgroundEnabled,
+                                    rowFocused = isRowActive && !isIdle,
+                                    bodyModifier = { card ->
+                                        homeFocus("feed:" + card.id, startBoundary = true, rowKey = "smart_feed", itemIndex = 0)
+                                    },
+                                    onPrimaryClick = onSmartFeedClick,
+                                    onLongPressQr = onSmartFeedLongPressQr,
+                                    onQuickAction = onSmartFeedQuickAction,
+                                )
                             }
                         }
                     }
                     "your_apps" -> item(key = "apps-dock") {
-                        val sc by animateFloatAsState(rowScaleTarget, tween(140), label = "appsScale")
                         val al by animateFloatAsState(rowAlphaTarget, tween(180), label = "appsAlpha")
                         Column(
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier
-                                .graphicsLayer {
-                                    scaleX = sc; scaleY = sc; alpha = al
-                                    transformOrigin = TransformOrigin(0f, 0.5f)
-                                }
+                                .graphicsLayer { alpha = al }
                                 .onFocusChanged { if (it.hasFocus) activeRowKey = "your_apps" },
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = TvLayout.HomeRowPadding),
+                                modifier = Modifier.fillMaxWidth().padding(start = rowStartPad, end = TvLayout.SafeHorizontal),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text("Your apps", fontSize = (14 * fontScale).sp, color = Color.White.copy(alpha = .88f))
+                                Text("Your apps", fontSize = (15 * fontScale).sp, color = Color.White.copy(alpha = .90f))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     if (!child && state.settings.showHomeAssistant && state.haConfiguration.configured) TvAction(
                                         label = "Home Assistant", icon = FlickIcons.HomeAssistant,
@@ -543,8 +534,9 @@ fun FlickScreen(
                             }
                             LazyRow(
                                 state = appsScroll,
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                contentPadding = PaddingValues(TvLayout.HomeRowPadding),
+                                modifier = Modifier.fillMaxWidth().horizontalFadingEdges(appsScroll, startFade = 56.dp, endFade = 40.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                contentPadding = PaddingValues(start = rowStartPad, end = TvLayout.SafeHorizontal, top = 4.dp, bottom = 6.dp),
                             ) {
                                 itemsIndexed(displayedApps, key = { _, app -> app.packageName }) { index, app ->
                                     AppCard(
@@ -580,39 +572,36 @@ fun FlickScreen(
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.spacedBy(4.dp),
                                         ) {
-                                            Icon(Icons.Default.Apps, "All apps", Modifier.size(30.dp))
+                                            Icon(Icons.Default.Apps, "All apps", Modifier.size(28.dp))
                                             Text("All apps", fontSize = 11.sp, color = Color(0xFFCBD5E1))
                                         }
                                     }
                                 }
                             }
-                            if (state.loading && apps.isEmpty()) Text("Loading apps…", style = MaterialTheme.typography.bodyMedium)
-                            if (!state.loading && child && displayedApps.isEmpty()) Text("No allowed apps are installed.", style = MaterialTheme.typography.bodyMedium)
+                            if (state.loading && apps.isEmpty()) Text("Loading apps…", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = rowStartPad))
+                            if (!state.loading && child && displayedApps.isEmpty()) Text("No allowed apps are installed.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = rowStartPad))
                         }
                     }
                     "continue_watching" -> if (!child && state.settings.showContinue && state.continueItems.isNotEmpty()) {
                         item(key = "continue-watching") {
-                            val sc by animateFloatAsState(rowScaleTarget, tween(140), label = "cwScale")
                             val al by animateFloatAsState(rowAlphaTarget, tween(180), label = "cwAlpha")
                             Column(
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                                 modifier = Modifier
-                                    .graphicsLayer {
-                                        scaleX = sc; scaleY = sc; alpha = al
-                                        transformOrigin = TransformOrigin(0f, 0.5f)
-                                    }
+                                    .graphicsLayer { alpha = al }
                                     .onFocusChanged { if (it.hasFocus) activeRowKey = "continue_watching" },
                             ) {
                                 Text(
                                     "Continue watching",
-                                    fontSize = (14 * fontScale).sp,
-                                    color = Color.White.copy(alpha = .88f),
-                                    modifier = Modifier.padding(horizontal = TvLayout.HomeRowPadding),
+                                    fontSize = (15 * fontScale).sp,
+                                    color = Color.White.copy(alpha = .90f),
+                                    modifier = Modifier.padding(horizontal = rowStartPad),
                                 )
                                 LazyRow(
                                     state = continueScroll,
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                    contentPadding = PaddingValues(TvLayout.HomeRowPadding),
+                                    modifier = Modifier.fillMaxWidth().horizontalFadingEdges(continueScroll, startFade = 56.dp, endFade = 40.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    contentPadding = PaddingValues(start = rowStartPad, end = TvLayout.SafeHorizontal, top = 4.dp, bottom = 6.dp),
                                 ) {
                                     itemsIndexed(state.continueItems, key = { _, item -> item.id }) { index, item ->
                                         ContinueCard(
@@ -636,27 +625,24 @@ fun FlickScreen(
                     "channels" -> if (!child && state.settings.showContinue && state.previewChannels.isNotEmpty()) {
                         item(key = "primary-channel") {
                             val channel = state.previewChannels.first()
-                            val sc by animateFloatAsState(rowScaleTarget, tween(140), label = "chScale")
                             val al by animateFloatAsState(rowAlphaTarget, tween(180), label = "chAlpha")
                             Column(
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                                 modifier = Modifier
-                                    .graphicsLayer {
-                                        scaleX = sc; scaleY = sc; alpha = al
-                                        transformOrigin = TransformOrigin(0f, 0.5f)
-                                    }
+                                    .graphicsLayer { alpha = al }
                                     .onFocusChanged { if (it.hasFocus) activeRowKey = "channels" },
                             ) {
                                 Text(
                                     channel.displayName,
-                                    fontSize = (14 * fontScale).sp,
-                                    color = Color.White.copy(alpha = .85f),
-                                    modifier = Modifier.padding(horizontal = TvLayout.HomeRowPadding),
+                                    fontSize = (15 * fontScale).sp,
+                                    color = Color.White.copy(alpha = .88f),
+                                    modifier = Modifier.padding(horizontal = rowStartPad),
                                 )
                                 LazyRow(
                                     state = channelScroll,
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                    contentPadding = PaddingValues(TvLayout.HomeRowPadding),
+                                    modifier = Modifier.fillMaxWidth().horizontalFadingEdges(channelScroll, startFade = 56.dp, endFade = 40.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    contentPadding = PaddingValues(start = rowStartPad, end = TvLayout.SafeHorizontal, top = 4.dp, bottom = 6.dp),
                                 ) {
                                     itemsIndexed(channel.items, key = { _, item -> "${channel.id}_${item.id}" }) { index, item ->
                                         ContinueCard(

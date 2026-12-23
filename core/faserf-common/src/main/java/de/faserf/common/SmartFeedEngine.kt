@@ -11,22 +11,32 @@ import org.json.JSONObject
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
+data class SmartFeedAction(
+    val id: String,
+    val label: String,
+    val actionType: String, // "tab_ha" | "tab_media" | "tab_hermes" | "app" | "qr_login" | "qr_card" | "ambilight_toggle" | "settings"
+    val target: String = "",
+)
+
 data class SmartFeedCard(
     val id: String,
     val badge: String,
     val title: String,
     val subtitle: String,
-    val actionType: String, // "tab_ha" | "tab_media" | "tab_hermes" | "app" | "qr_login" | "qr_card" | "settings"
+    val actionType: String,
     val target: String = "",
     val accentHex: String = "#38BDF8",
     val qrUrl: String = "",
     val qrCaption: String = "",
+    val imageUrl: String = "",
+    val iconKey: String = "",
+    val quickActions: List<SmartFeedAction> = emptyList(),
 )
 
 /**
  * Screensaver-level dynamic Smart Feed engine.
  * Priority: Home Assistant live context -> optional Hermes Hub -> OmniRoute AI -> local context.
- * Cards may attach dynamic QR payloads so tapping them opens a scannable QR card on TV.
+ * Cards attach artwork/icons, quick actions, and scannable QR payloads for interactive TV hero display.
  */
 object SmartFeedEngine {
     private val http = OkHttpClient.Builder()
@@ -38,6 +48,8 @@ object SmartFeedEngine {
         cfg: FaserfRuntimeConfig,
         isPhone: Boolean,
         installedPackages: Set<String> = emptySet(),
+        ambilightConfigured: Boolean = false,
+        ambilightEnabled: Boolean = false,
     ): List<SmartFeedCard> {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val period = when (hour) {
@@ -65,40 +77,31 @@ object SmartFeedEngine {
                 accentHex = "#38BDF8",
                 qrUrl = haQr,
                 qrCaption = "Open Home Assistant dashboard on your phone",
-            ),
-        )
-
-        val hubUrl = cfg.mediaHubUrl.trimEnd('/')
-        list.add(
-            SmartFeedCard(
-                id = "media_hub_smart",
-                badge = "MEDIA HUB",
-                title = if (period == "EVENING") "Continue Movies & Seerr" else "Music, IPTV & DJ Mix",
-                subtitle = "Crossfade ${cfg.crossfadeSeconds}s · ${if (cfg.djMixEnabled) "DJ AutoMix On" else "Gapless Ready"}",
-                actionType = "tab_media",
-                accentHex = "#818CF8",
-                qrUrl = hubUrl,
-                qrCaption = "Control Media Hub from your phone",
-            ),
-        )
-
-        val hermesQr = cfg.hermesHubUrl.trimEnd('/').ifBlank { cfg.hermesUrl.trimEnd('/') }
-        list.add(
-            SmartFeedCard(
-                id = "hermes_brief",
-                badge = if (cfg.aiAssistantProvider == DeviceModeHelper.AI_GEMINI) "GEMINI AI" else "HERMES AI",
-                title = if (cfg.aiAssistantProvider == DeviceModeHelper.AI_GEMINI) "Ask Google Gemini" else "Fleet status & quick actions",
-                subtitle = when {
-                    cfg.hermesHubEnabled && cfg.hermesHubUrl.isNotBlank() -> "Hermes Hub connected"
-                    cfg.hermesConfigured -> "Oracle, Dell & TV inspector ready"
-                    else -> "Open AI assistant & device vitals"
+                iconKey = "ha",
+                quickActions = buildList {
+                    if (cfg.haConfigured) add(SmartFeedAction("open_ha", "Lights", "tab_ha"))
+                    if (ambilightConfigured) add(SmartFeedAction("ambi", if (ambilightEnabled) "Ambi Off" else "Ambi On", "ambilight_toggle"))
                 },
-                actionType = "tab_hermes",
-                accentHex = "#2DD4BF",
-                qrUrl = hermesQr,
-                qrCaption = "Open Hermes Hub on your phone",
             ),
         )
+
+        if (ambilightConfigured && cfg.haConfigured) {
+            list.add(
+                SmartFeedCard(
+                    id = "ambilight_ctrl",
+                    badge = "AMBILIGHT",
+                    title = if (ambilightEnabled) "Ambilight Sync Active" else "Ambilight Ready",
+                    subtitle = if (ambilightEnabled) "Syncing screen colors to your active lights" else "Tap to start screen-color light sync",
+                    actionType = "ambilight_toggle",
+                    accentHex = if (ambilightEnabled) "#34D399" else "#94A3B8",
+                    iconKey = "ambilight",
+                    quickActions = listOf(
+                        SmartFeedAction("toggle_ambi", if (ambilightEnabled) "Turn Off" else "Turn On", "ambilight_toggle"),
+                        SmartFeedAction("open_lights", "Controls", "tab_ha"),
+                    ),
+                ),
+            )
+        }
 
         val recommendedSeerr = SeerrWallpaperEngine.peekCached().firstOrNull()
         if (recommendedSeerr != null) {
@@ -117,9 +120,53 @@ object SmartFeedEngine {
                     accentHex = "#FBBF24",
                     qrUrl = seerrBase,
                     qrCaption = "Open ${recommendedSeerr.title} in Seerr",
+                    imageUrl = recommendedSeerr.backdropUrl,
+                    iconKey = "media",
+                    quickActions = buildList {
+                        add(SmartFeedAction("open_media", "Media Hub", "tab_media"))
+                        if (seerrBase.isNotBlank()) add(SmartFeedAction("open_qr", "Request QR", "qr_card"))
+                    },
                 ),
             )
         }
+
+        val hubUrl = cfg.mediaHubUrl.trimEnd('/')
+        list.add(
+            SmartFeedCard(
+                id = "media_hub_smart",
+                badge = "MEDIA HUB",
+                title = if (period == "EVENING") "Continue Movies & Seerr" else "Music, IPTV & DJ Mix",
+                subtitle = "Crossfade ${cfg.crossfadeSeconds}s · ${if (cfg.djMixEnabled) "DJ AutoMix On" else "Gapless Ready"}",
+                actionType = "tab_media",
+                accentHex = "#818CF8",
+                qrUrl = hubUrl,
+                qrCaption = "Control Media Hub from your phone",
+                iconKey = "media",
+                quickActions = buildList {
+                    add(SmartFeedAction("open_hub", "Open Hub", "tab_media"))
+                    if (hubUrl.isNotBlank()) add(SmartFeedAction("hub_qr", "Remote QR", "qr_card"))
+                },
+            ),
+        )
+
+        val hermesQr = cfg.hermesHubUrl.trimEnd('/').ifBlank { cfg.hermesUrl.trimEnd('/') }
+        list.add(
+            SmartFeedCard(
+                id = "hermes_brief",
+                badge = if (cfg.aiAssistantProvider == DeviceModeHelper.AI_GEMINI) "GEMINI AI" else "HERMES AI",
+                title = if (cfg.aiAssistantProvider == DeviceModeHelper.AI_GEMINI) "Ask Google Gemini" else "Fleet status & quick actions",
+                subtitle = when {
+                    cfg.hermesHubEnabled && cfg.hermesHubUrl.isNotBlank() -> "Hermes Hub connected"
+                    cfg.hermesConfigured -> "Oracle, Dell & TV inspector ready"
+                    else -> "Open AI assistant & device vitals"
+                },
+                actionType = "tab_hermes",
+                accentHex = "#2DD4BF",
+                qrUrl = hermesQr,
+                qrCaption = "Open Hermes Hub on your phone",
+                iconKey = "hermes",
+            ),
+        )
 
         val recommendedPkg = when {
             period == "EVENING" && "com.edde746.plezy" in installedPackages -> "com.edde746.plezy" to "Plezy"
@@ -138,6 +185,7 @@ object SmartFeedEngine {
                     actionType = "app",
                     target = recommendedPkg.first,
                     accentHex = "#F59E0B",
+                    iconKey = "app:${recommendedPkg.first}",
                 ),
             )
         }
@@ -180,6 +228,7 @@ object SmartFeedEngine {
                             accentHex = "#38BDF8",
                             qrUrl = "$base${cfg.haDashboardPath}",
                             qrCaption = "Open weather & home dashboard",
+                            iconKey = "weather:$state",
                         )
                     } else if (alertCard == null && eid.startsWith("binary_sensor.") && state == "on" &&
                         (eid.contains("door") || eid.contains("window") || eid.contains("alert") || eid.contains("motion"))
@@ -194,11 +243,12 @@ object SmartFeedEngine {
                             accentHex = "#FB7185",
                             qrUrl = "$base${cfg.haDashboardPath}",
                             qrCaption = "Inspect active sensor in Home Assistant",
+                            iconKey = "alert",
                         )
                     }
                 }
-                weatherCard?.let(out::add)
                 alertCard?.let(out::add)
+                weatherCard?.let(out::add)
                 if (lightsOn > 0) {
                     out.add(
                         SmartFeedCard(
@@ -210,6 +260,11 @@ object SmartFeedEngine {
                             accentHex = "#FBBF24",
                             qrUrl = "$base${cfg.haDashboardPath}",
                             qrCaption = "Control lights on your phone",
+                            iconKey = "lights",
+                            quickActions = listOf(
+                                SmartFeedAction("ha_ctrl", "Lights", "tab_ha"),
+                                SmartFeedAction("ha_ambi", "Ambilight", "ambilight_toggle"),
+                            ),
                         ),
                     )
                 }
@@ -241,6 +296,7 @@ object SmartFeedEngine {
                     accentHex = "#2DD4BF",
                     qrUrl = base,
                     qrCaption = "Open Hermes Hub on your phone",
+                    iconKey = "hermes",
                 )
             }
         }.onFailure { FaserfLogger.d("SmartFeed", "Hermes Hub skipped: ${it.message}") }.getOrNull()

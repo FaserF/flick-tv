@@ -175,7 +175,7 @@ fun TvNowPlayingScreen(
                 )
                 AnimatedVisibility(visible = chromeVisible, enter = fadeIn(), exit = fadeOut()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TvTransportBtn(Icons.Default.Shuffle, "Shuffle") {}
+                        TvTransportBtn(Icons.Default.Shuffle, "Shuffle", onClick = {})
                         TvTransportBtn(Icons.Default.SkipPrevious, "Previous", controller::skipPrevious)
                         TvTransportBtn(
                             if (ui.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
@@ -184,10 +184,10 @@ fun TvNowPlayingScreen(
                             primary = true,
                         )
                         TvTransportBtn(Icons.Default.SkipNext, "Next", controller::skipNext)
-                        TvTransportBtn(if (showQueue) Icons.Default.Lyrics else Icons.Default.QueueMusic, "Toggle lyrics or queue") {
+                        TvTransportBtn(if (showQueue) Icons.Default.Lyrics else Icons.Default.QueueMusic, "Toggle lyrics or queue", onClick = {
                             showQueue = !showQueue
-                        }
-                        TvTransportBtn(Icons.Default.Brightness2, "OLED Blackout") { oledBlackout = true }
+                        })
+                        TvTransportBtn(Icons.Default.Brightness2, "OLED Blackout", onClick = { oledBlackout = true })
                     }
                 }
             }

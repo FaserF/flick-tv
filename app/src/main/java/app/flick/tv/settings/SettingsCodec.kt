@@ -102,7 +102,7 @@ object SettingsCodec {
             showHomeAssistant = json.optBoolean("showHomeAssistant", true), showSettings = json.optBoolean("showSettings", true),
             showWallpaper = json.optBoolean("showWallpaper", true), showWeather = json.optBoolean("showWeather", true),
             clock24 = json.optBoolean("clock24", true), showContinue = json.optBoolean("showContinue", true),
-            navigationSound = NavigationSound.entries.firstOrNull { it.name == json.optString("navigationSound") } ?: NavigationSound.Soft,
+            navigationSound = NavigationSound.entries.firstOrNull { it.name == json.optString("navigationSound") } ?: NavigationSound.Off,
             weatherLocation = location,
             favorites = if (json.has("favorites")) packages(json.optJSONArray("favorites"), 100) else null,
             removedContinue = json.optJSONArray("removedContinue").strings(250).filter { it.length <= 512 }.toSet(),

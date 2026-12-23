@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
-import app.flick.tv.hometext.HomeTextSetup
+import app.flick.tv.home.QrBitmap
 import de.faserf.common.SmartFeedCard
 
 /**
@@ -40,13 +40,7 @@ fun SmartFeedQrDialog(
     onOpenPrimary: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val qrBitmap = remember(card.qrUrl) {
-        if (card.qrUrl.isBlank()) null
-        else runCatching {
-            val px = HomeTextSetup.qrPixels(card.qrUrl)
-            Bitmap.createBitmap(px, HomeTextSetup.QR_SIZE, HomeTextSetup.QR_SIZE, Bitmap.Config.ARGB_8888)
-        }.getOrNull()
-    }
+    val qrBitmap = remember(card.qrUrl) { QrBitmap.generate(card.qrUrl) }
     Box(
         modifier = Modifier.fillMaxSize().background(Color(0xC8020617)),
         contentAlignment = Alignment.Center,
