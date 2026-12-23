@@ -150,6 +150,7 @@ fun FlickScreen(
     var activeRowKey by remember { mutableStateOf("smart_feed") }
     var focusedIndexInRow by remember { mutableIntStateOf(0) }
     var lastBackPressMs by remember { mutableStateOf(0L) }
+    var lastHomeShortcutAtMs by remember { mutableStateOf(0L) }
     var resumeToken by remember { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -255,6 +256,7 @@ fun FlickScreen(
     LaunchedEffect(resumeToken, state.homeRequestVersion) {
         if ((resumeToken > 0 || state.homeRequestVersion > 0) && homePlaced && windowFocused && panel == null && backgroundEnabled && !hadPanel) {
             kotlinx.coroutines.delay(180L)
+            if (System.currentTimeMillis() - lastHomeShortcutAtMs < 600L) return@LaunchedEffect
             withFrameNanos { }
             focusEntry()
         }
@@ -322,6 +324,7 @@ fun FlickScreen(
     }
     LaunchedEffect(homeShortcutVersion) {
         if (homeShortcutVersion > 0) {
+            lastHomeShortcutAtMs = System.currentTimeMillis()
             if (panel is HomePanel.Pin) actions.cancelProfileSelection()
             closePanel()
             moving = null
@@ -329,7 +332,7 @@ fun FlickScreen(
             val appsRowIdx = rowOrder.filter { it !in hiddenRows }.distinct().indexOf("your_apps").coerceAtLeast(0)
             runCatching { homeListState.scrollToItem(appsRowIdx) }
             runCatching { appsScroll.scrollToItem(0) }
-            kotlinx.coroutines.delay(90L)
+            kotlinx.coroutines.delay(220L)
             withFrameNanos { }
             val firstAppKey = displayedApps.firstOrNull()?.let { "app:" + it.packageName } ?: "all-apps"
             activeRowKey = "your_apps"
