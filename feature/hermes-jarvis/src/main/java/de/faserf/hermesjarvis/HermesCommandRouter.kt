@@ -33,10 +33,12 @@ data class HermesCommandResult(
  * in < 50ms locally without waiting on any remote LLM round-trip.
  */
 object HermesCommandRouter {
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(4, TimeUnit.SECONDS)
-        .readTimeout(6, TimeUnit.SECONDS)
-        .build()
+    private val http by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(4, TimeUnit.SECONDS)
+            .readTimeout(6, TimeUnit.SECONDS)
+            .build()
+    }
 
     private val openPrefixes = listOf("öffne ", "oeffne ", "offne ", "open ", "starte ", "start ", "launch ", "zeig ", "show ")
     private val playPrefixes = listOf("spiele ", "spiel ", "play ", "schau ", "schauen ", "watch ", "fortsetzen ", "resume ")
@@ -180,10 +182,14 @@ object HermesCommandRouter {
         }
 
         // 1d. Fast AI Music Playlist & Recommendation intents (< 10ms, BEFORE musicPrefixes / async section)
-        val playlistMood = (aiPlaylistDeRegex.find(q) ?: aiPlaylistEnRegex.find(q))
-            ?.groupValues?.getOrNull(1)
-            ?.trim()
-            ?.takeIf { it.isNotBlank() }
+        val playlistMood = if (lower.endsWith("playlist")) {
+            (aiPlaylistDeRegex.find(q) ?: aiPlaylistEnRegex.find(q))
+                ?.groupValues?.getOrNull(1)
+                ?.trim()
+                ?.takeIf { it.isNotBlank() }
+        } else {
+            null
+        }
         if (playlistMood != null) {
             return HermesCommandResult(
                 badge = "AI DJ PLAYLIST",
