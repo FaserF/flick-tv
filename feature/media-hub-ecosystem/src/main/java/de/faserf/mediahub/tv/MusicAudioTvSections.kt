@@ -97,8 +97,8 @@ internal fun MusicRecCard(item: MusicRecItem, onFocused: () -> Unit = {}, onClic
     val shortBadge = when {
         item.source.contains("spotify", ignoreCase = true) -> "SPOTIFY"
         item.source.contains("omniroute", ignoreCase = true) || item.source.equals("ai", ignoreCase = true) -> "AI DJ"
-        item.mood.isNotBlank() -> item.mood.take(12).uppercase()
-        else -> sourceLabel.take(12)
+        item.mood.isNotBlank() -> item.mood.uppercase()
+        else -> sourceLabel
     }
     Surface(
         onClick = onClick,
@@ -112,11 +112,11 @@ internal fun MusicRecCard(item: MusicRecItem, onFocused: () -> Unit = {}, onClic
             focusedBorder = Border(BorderStroke(FaserfTvTokens.FocusBorderDp.dp, accent), shape = RoundedCornerShape(16.dp)),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
-        modifier = Modifier.width(156.dp).height(188.dp).onFocusChanged { if (it.isFocused) onFocused() },
+        modifier = Modifier.width(164.dp).height(212.dp).onFocusChanged { if (it.isFocused) onFocused() },
     ) {
-        Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Box(
-                Modifier.fillMaxWidth().height(106.dp).clip(RoundedCornerShape(10.dp))
+                Modifier.fillMaxWidth().height(108.dp).clip(RoundedCornerShape(10.dp))
                     .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.28f), Color(0xFF1E293B)))),
                 contentAlignment = Alignment.Center,
             ) {
@@ -126,14 +126,15 @@ internal fun MusicRecCard(item: MusicRecItem, onFocused: () -> Unit = {}, onClic
                     Icon(Icons.Default.MusicNote, contentDescription = null, tint = accent, modifier = Modifier.size(34.dp))
                 }
                 Text(
-                    shortBadge, color = Color(0xFF020617), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(accent, RoundedCornerShape(999.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+                    shortBadge, color = Color(0xFF020617), fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(accent, RoundedCornerShape(999.dp)).padding(horizontal = 7.dp, vertical = 2.dp),
                 )
             }
             Text(item.title, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(item.artist, color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (item.reason.isNotBlank()) {
-                Text(item.reason, color = Color(0xFF7DD3FC), fontSize = 9.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(item.reason, color = Color(0xFF7DD3FC), fontSize = 10.sp, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
