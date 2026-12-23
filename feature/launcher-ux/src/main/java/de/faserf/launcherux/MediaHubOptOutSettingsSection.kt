@@ -158,7 +158,7 @@ private fun OmniRouteUrlDialog(initialUrl: String, onDismiss: () -> Unit, onSave
                 },
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
-                MediaHubDialogBtn("Cancel", onDismiss)
+                MediaHubDialogBtn("Cancel", onClick = onDismiss)
                 MediaHubDialogBtn("Save", primary = true) { onSave(draft) }
             }
         }
