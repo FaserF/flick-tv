@@ -53,11 +53,23 @@ object SeerrWallpaperEngine {
     private val episodeSuffixRegex = Regex("""(?i)\s*(?:[-–—:]\s*)?\bS\d{1,2}\s*E\d{1,3}\b.*$""")
     private val yearSuffixRegex = Regex("""\s*\(\d{4}\)\s*$""")
 
-    fun cleanMediaTitle(raw: String): String = raw
-        .trim()
-        .replace(episodeSuffixRegex, "")
-        .replace(yearSuffixRegex, "")
-        .trim()
+    fun cleanMediaTitle(raw: String): String {
+        var s = raw
+            .trim()
+            .replace(episodeSuffixRegex, "")
+            .replace(yearSuffixRegex, "")
+            .trim()
+        // Handle truncated TV launcher titles like "MASHLE: MAGIC A..." or "Teach You a Les..."
+        val wasTruncated = s.endsWith("...") || s.endsWith("…")
+        if (wasTruncated) {
+            s = s.removeSuffix("...").removeSuffix("…").trimEnd()
+            if (s.contains(' ')) {
+                val dropped = s.substringBeforeLast(' ').trimEnd(':', '-', '–', ' ')
+                if (dropped.length >= 4) s = dropped
+            }
+        }
+        return s.trim()
+    }
 
     suspend fun resolveArtworkUrl(cfg: FaserfRuntimeConfig, title: String): String? = withContext(Dispatchers.IO) {
         val clean = cleanMediaTitle(title)

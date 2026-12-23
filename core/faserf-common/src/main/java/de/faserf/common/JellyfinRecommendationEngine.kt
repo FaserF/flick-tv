@@ -142,11 +142,20 @@ object JellyfinRecommendationEngine {
             return@withContext cachedItems
         }
 
-        val userId = resolveUserId(base, key) ?: return@withContext cachedItems
+        val userId = resolveUserId(base, key)
+        if (userId == null) {
+            FaserfLogger.i("JellyfinRecs", "No Jellyfin user resolved from $base")
+            return@withContext cachedItems
+        }
         val latestArr = getJsonArray(
             "$base/Users/$userId/Items/Latest?Limit=15&IncludeItemTypes=Movie,Series&Fields=Genres,CommunityRating,CriticRating,ProductionYear,Overview,MediaStreams",
             key,
-        )
+        ).let { arr ->
+            if (arr.length() > 0) arr else getJsonObjectArray(
+                "$base/Items?Recursive=true&IncludeItemTypes=Movie,Series&SortBy=DateCreated&SortOrder=Descending&Limit=16&Fields=Genres,CommunityRating,CriticRating,ProductionYear,Overview,MediaStreams",
+                key,
+            )
+        }
         val playedArr = getJsonObjectArray(
             "$base/Users/$userId/Items?Filters=IsPlayed&Recursive=true&IncludeItemTypes=Movie,Series&Limit=40&Fields=Genres",
             key,

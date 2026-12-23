@@ -57,8 +57,11 @@ object MediaRatingsEngine {
                 chosen = item
                 break
             }
-            if (chosen == null && name.isNotBlank()) chosen = item
+            if (chosen == null && name.isNotBlank() && (name.startsWith(target) || target.startsWith(name))) {
+                chosen = item
+            }
         }
+        if (chosen == null && items.length() > 0) chosen = items.optJSONObject(0)
         val item = chosen ?: return@runCatching null
         val community = item.optDouble("CommunityRating", 0.0)
         val imdb = if (community > 0.0) String.format(Locale.US, "%.1f", community) else ""
@@ -275,9 +278,14 @@ object MediaRatingsEngine {
                 if (mediaType != "movie" && mediaType != "tv") continue
                 val title = o.optString("title").ifBlank { o.optString("name") }.trim().lowercase(Locale.ROOT)
                 if (title == lower) return@use o
-                if (fallback == null) fallback = o
+                if (fallback == null && (title.startsWith(lower) || lower.startsWith(title) || title.contains(lower))) {
+                    fallback = o
+                }
             }
-            fallback
+            fallback ?: results.optJSONObject(0)?.takeIf {
+                val mt = it.optString("mediaType", it.optString("media_type"))
+                mt == "movie" || mt == "tv"
+            }
         } ?: return@runCatching null
 
         val id = matchedItem.optInt("id", 0)

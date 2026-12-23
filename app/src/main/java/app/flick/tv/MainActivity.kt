@@ -219,6 +219,8 @@ class MainActivity : ComponentActivity() {
                             var seerrItems by remember { mutableStateOf(de.faserf.common.SeerrWallpaperEngine.peekCached()) }
                             var seerrIdx by remember { mutableStateOf(0) }
                             var focusedContinueBackdrop by remember { mutableStateOf<de.faserf.common.SeerrWallpaperItem?>(null) }
+                            var heroMetaVisible by remember { mutableStateOf(true) }
+                            var showNotificationsDrawer by remember { mutableStateOf(false) }
                             LaunchedEffect(unifiedWall.sourceMode, ecoCfg.seerrConnected, ecoCfg.seerrUserOverride) {
                                 if (unifiedWall.sourceMode == de.faserf.common.WallpaperSourceMode.Seerr && ecoCfg.seerrConnected) {
                                     seerrItems = de.faserf.common.SeerrWallpaperEngine.fetchRecommendations(ecoCfg)
@@ -281,6 +283,7 @@ class MainActivity : ComponentActivity() {
                                         item = dynamicBackdrop,
                                         isPhone = isPhoneMode,
                                         isFocusedContinue = focusedContinueBackdrop != null && !isPhoneMode,
+                                        showHeroMeta = selectedTab == app.flick.tv.home.LauncherTab.ForYou && heroMetaVisible,
                                     )
                                 } else {
                                     val bgUrl = if (unifiedWall.sourceMode == de.faserf.common.WallpaperSourceMode.Local) {
@@ -455,6 +458,7 @@ class MainActivity : ComponentActivity() {
                                                 onSmartFeedLongPressQr = { card -> if (card.qrUrl.isNotBlank()) qrCard = card else dispatchFeedAction(card, card.actionType, card.target) },
                                                 onSmartFeedQuickAction = { card, action -> dispatchFeedAction(card, action.actionType, action.target) },
                                                 onContinueFocus = { backdrop -> focusedContinueBackdrop = backdrop },
+                                                onHeroMetaVisible = { vis -> heroMetaVisible = vis },
                                                 jellyfinRecs = jellyfinRecs,
                                                 onJellyfinRecClick = launchJellyfinClient,
                                             )
@@ -567,6 +571,8 @@ class MainActivity : ComponentActivity() {
                                         onOpenProfiles = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
                                         isIdle = isIdle,
                                         showWidgetsTab = ecoCfg.tvWidgetsTabEnabled,
+                                        notificationCount = smartFeed.count { it.id == "ha_alert" || it.id == "ha_calendar" },
+                                        onOpenNotifications = { showNotificationsDrawer = true },
                                         clock24 = state.settings.clock24,
                                         showWeather = state.settings.showWeather,
                                         weather = state.weather,
@@ -585,6 +591,18 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             },
                                             onDismiss = { qrCard = null },
+                                        )
+                                    }
+                                    if (showNotificationsDrawer) {
+                                        app.flick.tv.home.NotificationCenterDrawer(
+                                            smartFeed = smartFeed,
+                                            onOpenHa = { selectedTab = app.flick.tv.home.LauncherTab.HomeAssistant },
+                                            onSnoozeAlert = { eid ->
+                                                de.faserf.common.HaAlertInterpreter.snooze(eid)
+                                                model.message("Alert snoozed for 2 hours")
+                                            },
+                                            onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                                            onDismiss = { showNotificationsDrawer = false },
                                         )
                                     }
                                 }

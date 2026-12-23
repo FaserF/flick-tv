@@ -116,9 +116,15 @@ object SmartContextParser {
                     )
                 }
 
-                // 5. HA Calendar entities fed through SmartCalendarEngine (waste & all-day intelligence)
+                // 5. HA Calendar entities fed through SmartCalendarEngine (filter utility sensors like Workday Sensor)
                 lowerEid.startsWith("calendar.") && (state == "on" || attrs.optString("message").isNotBlank()) -> {
                     val msg = attrs.optString("message").trim()
+                    val msgLower = msg.lowercase(Locale.ROOT)
+                    if (lowerEid.contains("workday") || lowerEid.contains("feiertag") ||
+                        msgLower.contains("workday") || msgLower.contains("sensor")
+                    ) {
+                        continue
+                    }
                     val startRaw = attrs.optString("start_time").trim()
                     val startMs = parseHaDateTime(startRaw) ?: System.currentTimeMillis()
                     val endRaw = attrs.optString("end_time").trim()

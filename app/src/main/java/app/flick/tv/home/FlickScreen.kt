@@ -115,6 +115,7 @@ fun FlickScreen(
     onSmartFeedLongPressQr: (de.faserf.common.SmartFeedCard) -> Unit = {},
     onSmartFeedQuickAction: (de.faserf.common.SmartFeedCard, de.faserf.common.SmartFeedAction) -> Unit = { c, _ -> onSmartFeedClick(c) },
     onContinueFocus: (de.faserf.common.SeerrWallpaperItem?) -> Unit = {},
+    onHeroMetaVisible: (Boolean) -> Unit = {},
     jellyfinRecs: List<de.faserf.common.JellyfinRecItem> = emptyList(),
     onJellyfinRecClick: (de.faserf.common.JellyfinRecItem) -> Unit = {},
 ) {
@@ -156,9 +157,12 @@ fun FlickScreen(
     var hadPanel by remember { mutableStateOf(false) }
     var initialHomeFocusPending by remember { mutableStateOf(true) }
     var homePlaced by remember { mutableStateOf(false) }
-    var activeRowKey by remember { mutableStateOf("smart_feed") }
+    var activeRowKey by remember { mutableStateOf("your_apps") }
     LaunchedEffect(activeRowKey) {
         if (activeRowKey != "continue_watching" && activeRowKey != "jellyfin_recs") onContinueFocus(null)
+    }
+    LaunchedEffect(homeListState.firstVisibleItemIndex, homeListState.firstVisibleItemScrollOffset) {
+        onHeroMetaVisible(homeListState.firstVisibleItemIndex == 0 && homeListState.firstVisibleItemScrollOffset < 40)
     }
     var focusedIndexInRow by remember { mutableIntStateOf(0) }
     var lastBackPressMs by remember { mutableStateOf(0L) }
@@ -486,7 +490,13 @@ fun FlickScreen(
                 when (rowKey) {
                     "smart_feed" -> if (!child && smartFeed.isNotEmpty()) {
                         item(key = "smart-feed") {
-                            val al by animateFloatAsState(rowAlphaTarget, tween(180), label = "feedAlpha")
+                            val feedTargetAlpha = when {
+                                activeRowKey == "your_apps" -> 0.06f
+                                activeRowKey == "smart_feed" && !isIdle -> 1f
+                                isIdle -> 0.25f
+                                else -> 0.65f
+                            }
+                            val al by animateFloatAsState(feedTargetAlpha, tween(220), label = "feedAlpha")
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                                 modifier = Modifier

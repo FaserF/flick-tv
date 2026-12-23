@@ -102,4 +102,11 @@ class MediaRatingsEngineTest {
         assertEquals("8.3", parsed.tmdb)
         assertEquals("2024", parsed.year)
     }
+
+    @Test
+    fun cleansTruncatedPlezyTitlesForLookup() {
+        assertEquals("MASHLE: MAGIC", SeerrWallpaperEngine.cleanMediaTitle("MASHLE: MAGIC A..."))
+        assertEquals("Teach You a", SeerrWallpaperEngine.cleanMediaTitle("Teach You a Les…"))
+        assertEquals("Saga of Tanya the Evil", SeerrWallpaperEngine.cleanMediaTitle("Saga of Tanya the Evil S01E03"))
+    }
 }
