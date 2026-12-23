@@ -56,6 +56,10 @@ sealed interface EcosystemOverlay {
     data object SetupWizard : EcosystemOverlay
     data object TvRemote : EcosystemOverlay
     data object Updates : EcosystemOverlay
+    data object PrivateDns : EcosystemOverlay
+    data object IntegrationsHub : EcosystemOverlay
+    data object Tailscale : EcosystemOverlay
+    data object DbfDepartures : EcosystemOverlay
     data class VirtualApp(val appId: String) : EcosystemOverlay
 }
 
@@ -232,6 +236,10 @@ class FaserfEcosystemHost(private val context: Context) {
             VirtualAppRegistry.CORE_VIDEO -> EcosystemOverlay.Video
             VirtualAppRegistry.CORE_HERMES -> EcosystemOverlay.HermesAgent
             "updates", "fleet_updates" -> EcosystemOverlay.Updates
+            "private_dns", "privatedns", "dns" -> EcosystemOverlay.PrivateDns
+            "integrations", "integrations_hub" -> EcosystemOverlay.IntegrationsHub
+            "tailscale" -> EcosystemOverlay.Tailscale
+            "dbf", "dbf_departures" -> EcosystemOverlay.DbfDepartures
             else -> {
                 val manifest = VirtualAppRegistry.findById(id) ?: return false
                 EcosystemOverlay.VirtualApp(manifest.id)

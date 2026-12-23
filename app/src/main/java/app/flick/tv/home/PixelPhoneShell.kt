@@ -274,6 +274,13 @@ fun PixelPhoneShell(
                         onExpand = { playerExpanded = true },
                     )
                 }
+                PixelPhoneAiStrip(
+                    cfg = cfg,
+                    dateLabel = dateLabel,
+                    excludedPackages = hotseatApps.map { it.packageName }.toSet(),
+                    onOpenSearch = { drawerOpen = true },
+                    onOpenSmartSpace = onOpenHermes,
+                )
                 Row(
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)

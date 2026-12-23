@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: MIT
+package de.faserf.feature.pixelai
+
+import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import de.faserf.pixelai.AppPredictionBridge
+import de.faserf.pixelai.PredictedApp
+
+/**
+ * Dynamic on-device Pixel AI app suggestion strip powered by `AppPredictionManager`
+ * with automatic `UsageStatsManager` fallback for non-Pixel phones and Android TV.
+ */
+@Composable
+fun PixelAppSuggestionsRow(
+    modifier: Modifier = Modifier,
+    uiSurface: String = "home",
+    maxCount: Int = 5,
+    excludedPackages: Set<String> = emptySet(),
+    onLaunchPackage: ((String) -> Unit)? = null,
+) {
+    val context = LocalContext.current
+    val bridge = remember { AppPredictionBridge(context) }
+    var items by remember { mutableStateOf<List<PredictedApp>>(emptyList()) }
+
+    DisposableEffect(bridge) {
+        onDispose { bridge.release() }
+    }
+    LaunchedEffect(uiSurface, maxCount, excludedPackages) {
+        bridge.fetchSuggestions(uiSurface, maxCount, excludedPackages) { next ->
+            items = next
+        }
+    }
+
+    if (items.isEmpty()) return
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xB3151F33))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                Icons.Rounded.AutoAwesome,
+                contentDescription = null,
+                tint = Color(0xFF38BDF8),
+                modifier = Modifier.size(14.dp),
+            )
+            Text(
+                text = stringResource(R.string.pai_suggestions_title),
+                style = MaterialTheme.typography.labelSmall,
+                color = Color(0xFFCBD5E1),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            items.forEach { pred ->
+                val label = remember(pred.packageName) {
+                    runCatching {
+                        val info = context.packageManager.getApplicationInfo(pred.packageName, 0)
+                        context.packageManager.getApplicationLabel(info).toString()
+                    }.getOrDefault(pred.packageName.substringAfterLast('.'))
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            if (onLaunchPackage != null) {
+                                onLaunchPackage(pred.packageName)
+                            } else {
+                                context.packageManager.getLaunchIntentForPackage(pred.packageName)?.apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    runCatching { context.startActivity(this) }
+                                }
+                            }
+                        }
+                        .padding(vertical = 4.dp, horizontal = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF1E293B)),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = label.take(1).uppercase(),
+                            color = Color(0xFF38BDF8),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                    }
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}

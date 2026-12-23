@@ -90,6 +90,54 @@ internal fun buildServersAndCastSection(
                     addAll(peerEntries)
                 },
             ),
+            SettingsCardGroup(
+                id = "integrations_services_group",
+                title = "Integrations & Services",
+                entries = listOf(
+                    SettingsEntry.StatusPill(
+                        id = "int_dbf",
+                        title = "DBF Departures",
+                        summary = cfg.dbfFavoriteStations.ifBlank { "Standalone or self-hosted DBF station board" },
+                        statusLabel = if (cfg.dbfFavoriteStations.isNotBlank()) "Ready" else "Unset",
+                        tone = if (cfg.dbfFavoriteStations.isNotBlank()) SettingsTone.SUCCESS else SettingsTone.INFO,
+                    ),
+                    SettingsEntry.StatusPill(
+                        id = "int_paperless",
+                        title = "Paperless-ngx",
+                        summary = cfg.paperlessUrl.ifBlank { "Share-sheet PDF upload & document scanner" },
+                        statusLabel = if (cfg.paperlessUrl.isNotBlank()) "Direct" else "Unset",
+                        tone = if (cfg.paperlessUrl.isNotBlank()) SettingsTone.SUCCESS else SettingsTone.INFO,
+                    ),
+                    SettingsEntry.StatusPill(
+                        id = "int_shielddns",
+                        title = "ShieldDNS",
+                        summary = cfg.shieldDnsUrl.ifBlank { if (cfg.haConfigured) "Via HA bridge (/shielddns)" else "Not configured" },
+                        statusLabel = if (cfg.shieldDnsUrl.isNotBlank()) "Direct" else if (cfg.haConfigured) "HA" else "Unset",
+                        tone = if (cfg.shieldDnsUrl.isNotBlank() || cfg.haConfigured) SettingsTone.SUCCESS else SettingsTone.INFO,
+                    ),
+                    SettingsEntry.StatusPill(
+                        id = "int_aegisbot",
+                        title = "AegisBot",
+                        summary = cfg.aegisBotUrl.ifBlank { if (cfg.haConfigured) "Via HA bridge (/aegisbot)" else "Not configured" },
+                        statusLabel = if (cfg.aegisBotUrl.isNotBlank()) "Direct" else if (cfg.haConfigured) "HA" else "Unset",
+                        tone = if (cfg.aegisBotUrl.isNotBlank() || cfg.haConfigured) SettingsTone.SUCCESS else SettingsTone.INFO,
+                    ),
+                    SettingsEntry.StatusPill(
+                        id = "int_ha_panels",
+                        title = "Finance Hub & OpenWrt",
+                        summary = if (cfg.haConfigured) "Connected via Home Assistant Custom Panels" else "Connect Home Assistant to enable",
+                        statusLabel = if (cfg.haConfigured) "HA" else "Unset",
+                        tone = if (cfg.haConfigured) SettingsTone.SUCCESS else SettingsTone.INFO,
+                    ),
+                    SettingsEntry.StatusPill(
+                        id = "int_pixel_ai",
+                        title = "Pixel AI & Gemini",
+                        summary = if (cfg.pixelAiPreferLocal) "Local-first (AICore/Nano)" else "Cloud-assisted",
+                        statusLabel = if (cfg.omniRouteFallbackEnabled) "Fallback ON" else "Local Only",
+                        tone = SettingsTone.INFO,
+                    ),
+                ),
+            ),
         ),
     )
 }

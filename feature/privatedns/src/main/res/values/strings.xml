@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pdns_title">Private DNS</string>
+    <string name="pdns_widget_label">Private DNS Toggle</string>
+    <string name="pdns_mode_off">Off</string>
+    <string name="pdns_mode_auto">Automatic</string>
+    <string name="pdns_cycle_next">Cycle Next</string>
+    <string name="pdns_elevation_needed">Grant WRITE_SECURE_SETTINGS via ADB, Shizuku, or Root</string>
+    <string name="pdns_add_provider">Add DoT Provider</string>
+    <string name="pdns_provider_name">Name</string>
+    <string name="pdns_provider_host">DoT Hostname</string>
+    <string name="pdns_save">Save</string>
+    <string name="pdns_auto_rules">Auto-Switch Rules</string>
+    <string name="pdns_copy_adb">Copy ADB Command</string>
+</resources>

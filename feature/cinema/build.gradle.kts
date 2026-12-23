@@ -28,6 +28,7 @@ dependencies {
     api("de.faserf:cinema-protocol-core:8.6.0")
     api("de.faserf:cast-core:8.6.0")
     api("de.faserf:video-bridge-core:8.6.0")
+    api("de.faserf:integration-core:8.7.0")
 
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.foundation:foundation")

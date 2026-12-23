@@ -106,6 +106,19 @@ data class FaserfRuntimeConfig(
     val updateIncludeHaFleet: Boolean = true,
     val updateShowAllHaUpToDate: Boolean = false,
     val customUpdateSourcesJson: String = "",
+    val dbfBaseUrl: String = "",
+    val dbfFavoriteStations: String = "",
+    val paperlessUrl: String = "",
+    val paperlessToken: String = "",
+    val shieldDnsUrl: String = "",
+    val shieldDnsToken: String = "",
+    val shieldDnsDotHost: String = "",
+    val aegisBotUrl: String = "",
+    val aegisBotToken: String = "",
+    val tailscaleApiUrl: String = "",
+    val tailscaleApiKey: String = "",
+    val pixelAiPreferLocal: Boolean = true,
+    val omniRouteFallbackEnabled: Boolean = false,
 ) {
     val mqttConfigured: Boolean get() = mqttHost.isNotBlank()
     val haConfigured: Boolean get() = haUrl.isNotBlank()
@@ -127,106 +140,8 @@ data class FaserfRuntimeConfig(
 
         fun normalizeAppLanguage(raw: String): String = FaserfLocaleManager.normalizeMode(raw)
 
-        fun applyJsonPatch(cur: FaserfRuntimeConfig, obj: JSONObject): FaserfRuntimeConfig = cur.copy(
-            deviceId = obj.optString("device_id", cur.deviceId).ifBlank { cur.deviceId },
-            deviceName = obj.optString("device_name", cur.deviceName).ifBlank { cur.deviceName },
-            topicPrefix = obj.optString("topic_prefix", cur.topicPrefix).ifBlank { cur.topicPrefix },
-            discoveryPrefix = obj.optString("discovery_prefix", cur.discoveryPrefix).ifBlank { cur.discoveryPrefix },
-            mqttHost = obj.optString("mqtt_host", cur.mqttHost),
-            mqttPort = obj.optInt("mqtt_port", cur.mqttPort),
-            mqttUsername = obj.optString("mqtt_username", cur.mqttUsername),
-            mqttPassword = obj.optString("mqtt_password", cur.mqttPassword),
-            mqttTls = obj.optBoolean("mqtt_tls", cur.mqttTls),
-            haUrl = obj.optString("ha_url", cur.haUrl),
-            haPublicUrl = obj.optString("ha_public_url", cur.haPublicUrl),
-            haToken = obj.optString("ha_token", cur.haToken),
-            haDashboardPath = obj.optString("ha_dashboard_path", cur.haDashboardPath),
-            haScreensaverPath = obj.optString("ha_screensaver_path", cur.haScreensaverPath),
-            useHaWebViewDream = obj.optBoolean("use_ha_webview_dream", cur.useHaWebViewDream),
-            mediaHubUrl = obj.optString("media_hub_url", cur.mediaHubUrl),
-            mediaHubPublicUrl = obj.optString("media_hub_public_url", cur.mediaHubPublicUrl),
-            mediaHubToken = obj.optString("media_hub_token", cur.mediaHubToken),
-            hermesUrl = obj.optString("hermes_url", cur.hermesUrl),
-            hermesToken = obj.optString("hermes_token", cur.hermesToken),
-            hermesHubUrl = obj.optString("hermes_hub_url", cur.hermesHubUrl),
-            hermesHubEnabled = obj.optBoolean("hermes_hub_enabled", cur.hermesHubEnabled),
-            idleFadeSeconds = obj.optInt("idle_fade_seconds", cur.idleFadeSeconds).coerceIn(0, 120),
-            jellyfinUrl = obj.optString("jellyfin_url", cur.jellyfinUrl),
-            jellyfinApiKey = obj.optString("jellyfin_api_key", cur.jellyfinApiKey),
-            seerrUrl = obj.optString("seerr_url", cur.seerrUrl),
-            seerrApiKey = obj.optString("seerr_api_key", cur.seerrApiKey),
-            seerrUserOverride = obj.optString("seerr_user_override", cur.seerrUserOverride),
-            dynamicColorEnabled = obj.optBoolean("dynamic_color_enabled", cur.dynamicColorEnabled),
-            phoneHotseatPackages = obj.optString("phone_hotseat_packages", cur.phoneHotseatPackages),
-            phoneHomePackages = obj.optString("phone_home_packages", cur.phoneHomePackages),
-            phoneThemedIcons = obj.optBoolean("phone_themed_icons", cur.phoneThemedIcons),
-            pairedTvDeviceId = obj.optString("paired_tv_device_id", cur.pairedTvDeviceId),
-            forwardPhoneNotificationsToTv = obj.optBoolean("forward_phone_notifications", cur.forwardPhoneNotificationsToTv),
-            forwardedAppAllowlist = obj.optString("forwarded_app_allowlist", cur.forwardedAppAllowlist),
-            phoneRemoteHaptics = obj.optBoolean("phone_remote_haptics", cur.phoneRemoteHaptics),
-            crossfadeSeconds = obj.optInt("crossfade_s", cur.crossfadeSeconds).coerceIn(0, 12),
-            djMixEnabled = obj.optBoolean("dj_mix_enabled", cur.djMixEnabled),
-            gaplessPreload = obj.optBoolean("gapless_preload", cur.gaplessPreload),
-            normalizeVolume = obj.optBoolean("normalize_volume", cur.normalizeVolume),
-            localAdbHost = obj.optString("local_adb_host", cur.localAdbHost),
-            localAdbPort = obj.optInt("local_adb_port", cur.localAdbPort),
-            localAdbEnabled = obj.optBoolean("local_adb_enabled", cur.localAdbEnabled),
-            autoBackupEnabled = obj.optBoolean("auto_backup_enabled", cur.autoBackupEnabled),
-            launcherTileHidden = obj.optBoolean("launcher_tile_hidden", cur.launcherTileHidden),
-            setupCompleted = obj.optBoolean("setup_completed", cur.setupCompleted),
-            formFactorOverride = obj.optString("form_factor_override", cur.formFactorOverride).ifBlank { cur.formFactorOverride },
-            formFactorOverride = obj.optString("form_factor_override", cur.formFactorOverride).ifBlank { cur.formFactorOverride },
-            appLanguage = if (obj.has("app_language")) normalizeAppLanguage(obj.optString("app_language", cur.appLanguage)) else cur.appLanguage,
-            aiAssistantProvider = obj.optString("ai_assistant_provider", cur.aiAssistantProvider).ifBlank { cur.aiAssistantProvider },
-            appsOnlyMode = obj.optBoolean("apps_only_mode", cur.appsOnlyMode),
-            omniRouteUrl = obj.optString("omniroute_url", cur.omniRouteUrl),
-            omniRouteApiKey = obj.optString("omniroute_api_key", cur.omniRouteApiKey),
-            omniRouteModel = obj.optString("omniroute_model", cur.omniRouteModel).trim().ifBlank { cur.omniRouteModel.ifBlank { "auto/fast" } },
-            homeRowOrder = obj.optString("home_row_order", cur.homeRowOrder).ifBlank { cur.homeRowOrder },
-            hiddenHomeRows = obj.optString("hidden_home_rows", cur.hiddenHomeRows),
-            homeTopSpacerDp = obj.optInt("home_top_spacer_dp", cur.homeTopSpacerDp).coerceIn(48, 340),
-            jellyfinClientPackage = obj.optString("jellyfin_client_package", cur.jellyfinClientPackage),
-            tvWidgetsTabEnabled = obj.optBoolean("tv_widgets_tab_enabled", cur.tvWidgetsTabEnabled),
-            wolMac = obj.optString("wol_mac", cur.wolMac),
-            mediaHubNativeEnabled = obj.optBoolean("media_hub_native_enabled", cur.mediaHubNativeEnabled),
-            mediaHubTabEnabled = obj.optBoolean("media_hub_tab_enabled", cur.mediaHubTabEnabled),
-            mediaHubIconEnabled = obj.optBoolean("media_hub_icon_enabled", cur.mediaHubIconEnabled),
-            mediaHubMiniPlayerEnabled = obj.optBoolean("media_hub_mini_player_enabled", cur.mediaHubMiniPlayerEnabled),
-            mediaHubScreensaverLyricsEnabled = obj.optBoolean("media_hub_screensaver_lyrics_enabled", cur.mediaHubScreensaverLyricsEnabled),
-            mediaHubCoverAmbilightEnabled = obj.optBoolean("media_hub_cover_ambilight_enabled", cur.mediaHubCoverAmbilightEnabled),
-            mediaHubVideoPlayerMode = if (obj.has("media_hub_video_player_mode")) {
-                normalizeVideoPlayerMode(obj.optString("media_hub_video_player_mode", cur.mediaHubVideoPlayerMode))
-            } else {
-                cur.mediaHubVideoPlayerMode
-            },
-            hermesIconEnabled = obj.optBoolean("hermes_icon_enabled", cur.hermesIconEnabled),
-            oledBlackoutEnabled = obj.optBoolean("oled_blackout_enabled", cur.oledBlackoutEnabled),
-            audioTransitionStyle = obj.optString("audio_transition_style", cur.audioTransitionStyle).ifBlank { cur.audioTransitionStyle },
-            eqPresetName = obj.optString("eq_preset_name", cur.eqPresetName).ifBlank { cur.eqPresetName },
-            sponsorBlockEnabled = obj.optBoolean("sponsorblock_enabled", cur.sponsorBlockEnabled),
-            playbackSpeed = obj.optDouble("playback_speed", cur.playbackSpeed.toDouble()).toFloat().coerceIn(0.5f, 2.0f),
-            playbackPitch = obj.optDouble("playback_pitch", cur.playbackPitch.toDouble()).toFloat().coerceIn(0.5f, 2.0f),
-            skipSilence = obj.optBoolean("skip_silence", cur.skipSilence),
-            shuffleEnabled = obj.optBoolean("shuffle_enabled", cur.shuffleEnabled),
-            repeatMode = obj.optString("repeat_mode", cur.repeatMode).ifBlank { cur.repeatMode },
-            playbackOutputMode = obj.optString("playback_output_mode", cur.playbackOutputMode).ifBlank { cur.playbackOutputMode },
-            omdbApiKey = obj.optString("omdb_api_key", cur.omdbApiKey),
-            mdblistApiKey = obj.optString("mdblist_api_key", cur.mdblistApiKey),
-            cinemaIconEnabled = obj.optBoolean("cinema_icon_enabled", cur.cinemaIconEnabled),
-            videoIconEnabled = obj.optBoolean("video_icon_enabled", cur.videoIconEnabled),
-            videoBackendPreference = obj.optString("video_backend_preference", cur.videoBackendPreference).ifBlank { "auto" },
-            hideManagedMediaIcons = obj.optBoolean("hide_managed_media_icons", cur.hideManagedMediaIcons),
-            morphePortalUrl = obj.optString("morphe_portal_url", cur.morphePortalUrl),
-            morphePortalToken = obj.optString("morphe_portal_token", cur.morphePortalToken),
-            updateChannel = obj.optString("update_channel", cur.updateChannel).ifBlank { cur.updateChannel },
-            updatePolicy = obj.optString("update_policy", cur.updatePolicy).ifBlank { cur.updatePolicy },
-            updateWifiOnly = obj.optBoolean("update_wifi_only", cur.updateWifiOnly),
-            updateShizukuEnabled = obj.optBoolean("update_shizuku_enabled", cur.updateShizukuEnabled),
-            updateRootEnabled = obj.optBoolean("update_root_enabled", cur.updateRootEnabled),
-            updateIncludeHaFleet = obj.optBoolean("update_include_ha_fleet", cur.updateIncludeHaFleet),
-            updateShowAllHaUpToDate = obj.optBoolean("update_show_all_ha_up_to_date", cur.updateShowAllHaUpToDate),
-            customUpdateSourcesJson = obj.optString("custom_update_sources_json", cur.customUpdateSourcesJson),
-        )
+        fun applyJsonPatch(cur: FaserfRuntimeConfig, obj: JSONObject): FaserfRuntimeConfig =
+            EcosystemConfigPatch.apply(cur, obj)
     }
 }
 
@@ -359,6 +274,19 @@ class EcosystemConfigStore(context: Context) {
         updateIncludeHaFleet = prefs.getBoolean("update_include_ha_fleet", true),
         updateShowAllHaUpToDate = prefs.getBoolean("update_show_all_ha_up_to_date", false),
         customUpdateSourcesJson = prefs.getString("custom_update_sources_json", "").orEmpty(),
+        dbfBaseUrl = prefs.getString("dbf_base_url", "").orEmpty(),
+        dbfFavoriteStations = prefs.getString("dbf_favorite_stations", "").orEmpty(),
+        paperlessUrl = prefs.getString("paperless_url", "").orEmpty(),
+        paperlessToken = prefs.getString("paperless_token", "").orEmpty(),
+        shieldDnsUrl = prefs.getString("shielddns_url", "").orEmpty(),
+        shieldDnsToken = prefs.getString("shielddns_token", "").orEmpty(),
+        shieldDnsDotHost = prefs.getString("shielddns_dot_host", "").orEmpty(),
+        aegisBotUrl = prefs.getString("aegisbot_url", "").orEmpty(),
+        aegisBotToken = prefs.getString("aegisbot_token", "").orEmpty(),
+        tailscaleApiUrl = prefs.getString("tailscale_api_url", "").orEmpty(),
+        tailscaleApiKey = prefs.getString("tailscale_api_key", "").orEmpty(),
+        pixelAiPreferLocal = prefs.getBoolean("pixel_ai_prefer_local", true),
+        omniRouteFallbackEnabled = prefs.getBoolean("omniroute_fallback_enabled", false),
     )
 
     fun update(transform: (FaserfRuntimeConfig) -> FaserfRuntimeConfig) {
@@ -459,6 +387,19 @@ class EcosystemConfigStore(context: Context) {
             .putBoolean("update_include_ha_fleet", next.updateIncludeHaFleet)
             .putBoolean("update_show_all_ha_up_to_date", next.updateShowAllHaUpToDate)
             .putString("custom_update_sources_json", next.customUpdateSourcesJson)
+            .putString("dbf_base_url", next.dbfBaseUrl.trimEnd('/'))
+            .putString("dbf_favorite_stations", next.dbfFavoriteStations)
+            .putString("paperless_url", next.paperlessUrl.trimEnd('/'))
+            .putString("paperless_token", next.paperlessToken)
+            .putString("shielddns_url", next.shieldDnsUrl.trimEnd('/'))
+            .putString("shielddns_token", next.shieldDnsToken)
+            .putString("shielddns_dot_host", next.shieldDnsDotHost.trim().lowercase())
+            .putString("aegisbot_url", next.aegisBotUrl.trimEnd('/'))
+            .putString("aegisbot_token", next.aegisBotToken)
+            .putString("tailscale_api_url", next.tailscaleApiUrl.trimEnd('/'))
+            .putString("tailscale_api_key", next.tailscaleApiKey)
+            .putBoolean("pixel_ai_prefer_local", next.pixelAiPreferLocal)
+            .putBoolean("omniroute_fallback_enabled", next.omniRouteFallbackEnabled)
             .apply()
         FaserfLocaleManager.persistFastMode(appContext, next.appLanguage)
         _state.value = next
