@@ -134,16 +134,17 @@ val fetchMpvWindows = tasks.register("fetchMpvWindows") {
 val packagedResources = tasks.register<Sync>("packagedResources") {
     group = "distribution"
     description = "Stages libmpv DLLs, GLSL shaders, subtitle fonts, and license texts for jpackage."
-    into(layout.buildDirectory.dir("app-resources"))
+    into(layout.buildDirectory.dir("app-resources/common"))
     includeEmptyDirs = false
 
     from(mpvDir) {
         include("**/libmpv-2.dll", "**/vulkan-1.dll", "**/libmpv.so.2", "licenses/**")
         into("mpv")
     }
-    from(layout.projectDirectory.dir("licenses")) {
-        exclude("apps.json")
-        into("licenses")
+    for (group in listOf("common", "compose", "desktop", "windows", "subtitle-font")) {
+        from(layout.projectDirectory.dir("licenses/$group")) {
+            into("licenses")
+        }
     }
     from(rootProject.file("core/cinema-engine/src/main/assets/shaders")) {
         into("shaders")

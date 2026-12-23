@@ -2,6 +2,14 @@
 
 :root {
   color-scheme: dark;
+  --faserf-tap-min: 44px;
+}
+
+button,
+a,
+[role="button"] {
+  min-height: var(--faserf-tap-min);
+  min-width: var(--faserf-tap-min);
 }
 
 body {
@@ -11,4 +19,15 @@ body {
     radial-gradient(circle at bottom right, rgba(168, 85, 247, 0.1), transparent 40%),
     #07070b;
   min-height: 100vh;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

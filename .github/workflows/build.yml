@@ -58,12 +58,14 @@ jobs:
         working-directory: smarthome-launcher
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
         run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEYSTORE_ALIAS" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/smarthome-launcher/app/release.jks"
             echo "HAS_KEYSTORE=true" >> "$GITHUB_ENV"
           else
-            echo "::notice::ANDROID_KEYSTORE_BASE64 not set; building unsigned release APKs."
+            echo "::notice::One or more Android signing secrets are unset (BASE64/PASSWORD/ALIAS); building unsigned release APKs."
             echo "HAS_KEYSTORE=false" >> "$GITHUB_ENV"
           fi
 
