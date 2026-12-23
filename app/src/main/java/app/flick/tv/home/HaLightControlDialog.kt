@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,6 +36,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import app.flick.tv.R
 import app.flick.tv.ambilight.ColorMath
 import app.flick.tv.ambilight.RgbColor
 import de.faserf.ecosystem.ha.HaLiveEntity
@@ -134,7 +136,7 @@ internal fun HaLightControlDialog(
 
             // Brightness quick-steps
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Helligkeit ($bri%)", color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.ui_light_brightness, bri), color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DialogPill(Icons.Default.Remove, "-10%") { onSetBrightness((bri - 10).coerceAtLeast(10)) }
                     BRIGHTNESS_STEPS.forEach { step ->
@@ -148,7 +150,7 @@ internal fun HaLightControlDialog(
 
             // Warm-white & color presets
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Farbe & Farbtemperatur", color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.ui_light_color_temp), color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LIGHT_PRESETS.forEach { preset ->
                         Surface(
@@ -181,7 +183,7 @@ internal fun HaLightControlDialog(
 
             // Wohnzimmer quick scenes
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Wohnzimmer-Szenen (setzt 60 Min. Manual-Override)", color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.ui_light_livingroom_scenes), color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     WOHNZIMMER_SCENES.forEach { (label, mode) ->
                         DialogChip(label, highlighted = false) { onApplyScene(mode) }

@@ -161,4 +161,7 @@
     <string name="ui_loading_apps">Apps werden geladen…</string>
     <string name="ui_loading_tvs">TVs werden geladen…</string>
     <string name="ui_loading_devices">Verfügbare Geräte werden geladen…</string>
+    <string name="ui_light_brightness">Helligkeit (%1$d%%)</string>
+    <string name="ui_light_color_temp">Farbe &amp; Farbtemperatur</string>
+    <string name="ui_light_livingroom_scenes">Wohnzimmer-Szenen (setzt 60 Min. Manual-Override)</string>
 </resources>

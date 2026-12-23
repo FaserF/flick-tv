@@ -162,4 +162,7 @@
     <string name="ui_loading_apps">Loading apps…</string>
     <string name="ui_loading_tvs">Loading TVs…</string>
     <string name="ui_loading_devices">Loading available devices…</string>
+    <string name="ui_light_brightness">Brightness (%1$d%%)</string>
+    <string name="ui_light_color_temp">Color &amp; color temperature</string>
+    <string name="ui_light_livingroom_scenes">Living room scenes (sets 60 min manual override)</string>
 </resources>
