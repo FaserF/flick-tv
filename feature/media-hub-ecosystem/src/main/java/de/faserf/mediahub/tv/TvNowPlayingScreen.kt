@@ -28,6 +28,8 @@ import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -175,7 +177,7 @@ fun TvNowPlayingScreen(
                 )
                 AnimatedVisibility(visible = chromeVisible, enter = fadeIn(), exit = fadeOut()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TvTransportBtn(Icons.Default.Shuffle, "Shuffle", onClick = {})
+                        TvTransportBtn(Icons.Default.Shuffle, if (ui.shuffle) "Shuffle ON" else "Shuffle OFF", onClick = controller::toggleShuffle, primary = ui.shuffle)
                         TvTransportBtn(Icons.Default.SkipPrevious, "Previous", controller::skipPrevious)
                         TvTransportBtn(
                             if (ui.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
@@ -184,6 +186,12 @@ fun TvNowPlayingScreen(
                             primary = true,
                         )
                         TvTransportBtn(Icons.Default.SkipNext, "Next", controller::skipNext)
+                        TvTransportBtn(
+                            if (ui.repeatMode == "one") Icons.Default.RepeatOne else Icons.Default.Repeat,
+                            "Repeat: ${ui.repeatMode}",
+                            onClick = controller::cycleRepeatMode,
+                            primary = ui.repeatMode != "off",
+                        )
                         TvTransportBtn(if (showQueue) Icons.Default.Lyrics else Icons.Default.QueueMusic, "Toggle lyrics or queue", onClick = {
                             showQueue = !showQueue
                         })
