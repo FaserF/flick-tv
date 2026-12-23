@@ -15,17 +15,17 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: smarthome-launcher
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: FaserF/repo-template
           ref: main
           path: repo-template
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
@@ -35,7 +35,7 @@ jobs:
           packages: platform-tools
           log-accepted-android-sdk-licenses: false
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Install Android SDK 35
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
@@ -142,7 +142,7 @@ jobs:
           sha256sum flick-tv-armeabi-v7a-tvonly.apk flick-arm64-v8a.apk flick-fullfleet-arm64-v8a.apk flick-tv-release.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: flick-tv-release-apk
           path: |
@@ -167,22 +167,22 @@ jobs:
   windows-desktop:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: smarthome-launcher
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: FaserF/repo-template
           ref: main
           path: repo-template
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Test & Package Windows Desktop (.exe / .zip)
         working-directory: smarthome-launcher
@@ -216,7 +216,7 @@ jobs:
             Get-Content (Join-Path $distDir "SHA256SUMS.txt")
           }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: smarthome-launcher-windows-x64
           path: |

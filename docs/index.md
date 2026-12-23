@@ -4,7 +4,7 @@ Welcome to **Smart Home Launcher** (`de.fabiseitz.launcher`, `GPL-3.0-only`) —
 
 ## Core-6 Virtual Apps
 
-- **Settings (`faserf-app://settings`):** Unified adaptive settings covering OS, Launcher, ~49 V3 Cinema settings, Subtitles, Video Bridge priority, Servers & Cast paired devices, Music Hub, Hermes, and GPL-3.0 Credits.
+- **Settings (`faserf-app://settings`):** Unified adaptive settings covering OS, Launcher, ~49 V3 Cinema settings, Subtitles, Video Bridge priority, Servers & Cast paired devices, **Store & Plugins** (`faserf-app://store`), Music Hub, Hermes, and GPL-3.0 Credits.
 - **Remote Control (`faserf-app://tv_remote`):** Dual-transport TV companion (`:8765` WebSocket + Wireless ADB / loopback `127.0.0.1:5555`), Safety Rule 1 debloat, files, and tweaks.
 - **Cinema (`faserf-app://cinema`):** Native `libmpv` playback (`:player` process), multi-server Jellyfin & Emby vault, Live TV 2D EPG, Seerr 4K/per-season requests, Trickplay, Skip Intro/Credits, and offline downloads.
 - **Music (`faserf-app://music`):** 100% native multi-provider audio across Spotify, YouTube Music, Jellyfin/Emby, SoundCloud, and Radio with gapless dual-deck playback, synced lyrics, SponsorBlock auto-skip, and Cast Queue.
