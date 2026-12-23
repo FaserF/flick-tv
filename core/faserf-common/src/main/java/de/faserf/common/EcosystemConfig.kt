@@ -75,6 +75,12 @@ data class FaserfRuntimeConfig(
     val audioTransitionStyle: String = "SMART",
     val eqPresetName: String = "Flat",
     val sponsorBlockEnabled: Boolean = true,
+    val playbackSpeed: Float = 1.0f,
+    val playbackPitch: Float = 1.0f,
+    val skipSilence: Boolean = false,
+    val shuffleEnabled: Boolean = false,
+    val repeatMode: String = "off",
+    val playbackOutputMode: String = "local",
 ) {
     val mqttConfigured: Boolean get() = mqttHost.isNotBlank()
     val haConfigured: Boolean get() = haUrl.isNotBlank()
@@ -179,6 +185,12 @@ class EcosystemConfigStore(context: Context) {
         audioTransitionStyle = prefs.getString("audio_transition_style", "SMART").orEmpty().ifBlank { "SMART" },
         eqPresetName = prefs.getString("eq_preset_name", "Flat").orEmpty().ifBlank { "Flat" },
         sponsorBlockEnabled = prefs.getBoolean("sponsorblock_enabled", true),
+        playbackSpeed = prefs.getFloat("playback_speed", 1.0f).coerceIn(0.5f, 2.0f),
+        playbackPitch = prefs.getFloat("playback_pitch", 1.0f).coerceIn(0.5f, 2.0f),
+        skipSilence = prefs.getBoolean("skip_silence", false),
+        shuffleEnabled = prefs.getBoolean("shuffle_enabled", false),
+        repeatMode = prefs.getString("repeat_mode", "off").orEmpty().ifBlank { "off" },
+        playbackOutputMode = prefs.getString("playback_output_mode", "local").orEmpty().ifBlank { "local" },
     )
 
     fun update(transform: (FaserfRuntimeConfig) -> FaserfRuntimeConfig) {
@@ -248,6 +260,12 @@ class EcosystemConfigStore(context: Context) {
             .putString("audio_transition_style", next.audioTransitionStyle)
             .putString("eq_preset_name", next.eqPresetName)
             .putBoolean("sponsorblock_enabled", next.sponsorBlockEnabled)
+            .putFloat("playback_speed", next.playbackSpeed.coerceIn(0.5f, 2.0f))
+            .putFloat("playback_pitch", next.playbackPitch.coerceIn(0.5f, 2.0f))
+            .putBoolean("skip_silence", next.skipSilence)
+            .putBoolean("shuffle_enabled", next.shuffleEnabled)
+            .putString("repeat_mode", next.repeatMode)
+            .putString("playback_output_mode", next.playbackOutputMode)
             .apply()
         _state.value = next
     }
@@ -315,6 +333,12 @@ class EcosystemConfigStore(context: Context) {
             audioTransitionStyle = obj.optString("audio_transition_style", cur.audioTransitionStyle).ifBlank { cur.audioTransitionStyle },
             eqPresetName = obj.optString("eq_preset_name", cur.eqPresetName).ifBlank { cur.eqPresetName },
             sponsorBlockEnabled = obj.optBoolean("sponsorblock_enabled", cur.sponsorBlockEnabled),
+            playbackSpeed = obj.optDouble("playback_speed", cur.playbackSpeed.toDouble()).toFloat().coerceIn(0.5f, 2.0f),
+            playbackPitch = obj.optDouble("playback_pitch", cur.playbackPitch.toDouble()).toFloat().coerceIn(0.5f, 2.0f),
+            skipSilence = obj.optBoolean("skip_silence", cur.skipSilence),
+            shuffleEnabled = obj.optBoolean("shuffle_enabled", cur.shuffleEnabled),
+            repeatMode = obj.optString("repeat_mode", cur.repeatMode).ifBlank { cur.repeatMode },
+            playbackOutputMode = obj.optString("playback_output_mode", cur.playbackOutputMode).ifBlank { cur.playbackOutputMode },
         )
     }
 
@@ -355,5 +379,11 @@ class EcosystemConfigStore(context: Context) {
         put("audio_transition_style", c.audioTransitionStyle)
         put("eq_preset_name", c.eqPresetName)
         put("sponsorblock_enabled", c.sponsorBlockEnabled)
+        put("playback_speed", c.playbackSpeed.toDouble())
+        put("playback_pitch", c.playbackPitch.toDouble())
+        put("skip_silence", c.skipSilence)
+        put("shuffle_enabled", c.shuffleEnabled)
+        put("repeat_mode", c.repeatMode)
+        put("playback_output_mode", c.playbackOutputMode)
     }
 }
