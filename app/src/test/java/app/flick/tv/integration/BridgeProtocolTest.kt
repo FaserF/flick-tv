@@ -41,7 +41,7 @@ class BridgeProtocolTest {
     }
 
     @Test fun rejectsUnknownVersionCommandAndFields() {
-        rejected { BridgeProtocol.event(command(version = 2)) }
+        rejected { BridgeProtocol.event(command(version = 3)) }
         rejected { BridgeProtocol.event(command("execute_shell")) }
         rejected { BridgeProtocol.event(command().put("unexpected", true)) }
         rejected { BridgeProtocol.event(command(data = JSONObject().put("extra", true))) }
@@ -141,8 +141,8 @@ class BridgeProtocolTest {
     }
 
     @Test fun negotiationRequiresAnExplicitSupportedNumericVersion() {
-        BridgeProtocol.validateNegotiation(JSONObject().put("protocol", 1).put("status", "pending"))
-        for (version in listOf<Any>(2, "1", true)) rejected {
+        BridgeProtocol.validateNegotiation(JSONObject().put("protocol", BridgeProtocol.VERSION).put("status", "pending"))
+        for (version in listOf<Any>(1, 3, "2", true)) rejected {
             BridgeProtocol.validateNegotiation(JSONObject().put("protocol", version).put("status", "connected"))
         }
         rejected { BridgeProtocol.validateNegotiation(JSONObject().put("status", "connected")) }
