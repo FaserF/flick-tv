@@ -150,7 +150,8 @@ class AmbilightController(
             mode = "capturing"
         }
 
-        if (!ScreenCaptureService.running) {
+        val isPhone = de.faserf.common.DeviceModeHelper.isPhoneMode(appContext, ecosystemStore.current.formFactorOverride)
+        if (!isPhone && onCount > 0 && !ScreenCaptureService.running) {
             CapturePermissionActivity.launch(appContext)
         }
         workerJob?.cancel()
