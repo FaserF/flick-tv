@@ -19,7 +19,7 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 /**
- * Dual-mode AegisBot connector (`AegisBot` direct `:8077/api/v1/*` or `ha-aegisbot` HA panel).
+ * Dual-mode AegisBot connector (`AegisBot` direct `:8077/api/v1/...` or `ha-aegisbot` HA panel).
  */
 class AegisBotConnector(
     private val directUrlProvider: () -> String,
