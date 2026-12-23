@@ -46,7 +46,7 @@ class TailscaleMonitor(private val context: Context) {
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
             .build()
         runCatching {
-            cm.registerNetworkCallback(req, callback)
+            cm?.registerNetworkCallback(req, callback)
             registered = true
             _isVpnConnected.value = checkVpnNow()
         }.onFailure { err ->
@@ -56,7 +56,7 @@ class TailscaleMonitor(private val context: Context) {
 
     fun stop() {
         if (!registered || cm == null) return
-        runCatching { cm.unregisterNetworkCallback(callback) }
+        runCatching { cm?.unregisterNetworkCallback(callback) }
         registered = false
     }
 
