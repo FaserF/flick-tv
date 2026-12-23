@@ -1,5 +1,6 @@
 package app.flick.tv.settings
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -124,7 +125,7 @@ fun NativeSettingsPanel(
                     onClick = { actions.updateSettings(settings, settings.copy(showSettings = !settings.showSettings)) })
                 TvSettingRow("Wallpaper", checked = settings.showWallpaper, icon = Icons.Default.PhotoLibrary,
                     onClick = { actions.updateSettings(settings, settings.copy(showWallpaper = !settings.showWallpaper)) })
-                Text("Hold the profile button in an adult profile to open Settings, even when its button is hidden. The remote’s Settings key also works.", style = androidx.tv.material3.MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.ui_hold_profile_settings), style = androidx.tv.material3.MaterialTheme.typography.bodySmall)
             }
             SettingsPage.Device -> {
                 TvSettingRow("Screensaver", detail = "Idle videos and photos", icon = Icons.Default.Landscape,

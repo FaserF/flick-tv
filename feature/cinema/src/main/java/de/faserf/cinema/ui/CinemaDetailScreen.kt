@@ -1,0 +1,252 @@
+package de.faserf.cinema.ui
+
+import de.faserf.cinema.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SmartDisplay
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import de.faserf.cinema.player.CinemaDeepLinkDispatcher
+import de.faserf.cinema.state.CinemaDownloadWorker
+import de.faserf.cinema.state.CinemaOfflineStore
+import de.faserf.cinema.state.CinemaSessionCoordinator
+import de.faserf.cinemaproto.api.MediaItem
+import de.faserf.cinemaproto.ratings.AggregatedRatings
+import de.faserf.common.FaserfLogger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+/**
+ * Full Movie / Series Detail overlay: ratings row (MDBList/IMDb/RT/Metacritic/Letterboxd/TMDb),
+ * YouTube Trailers via 4-tier Video bridge (`finish_on_ended=true` returning straight here!),
+ * Cast & Crew, Extras, Seasons/Episodes, Multi-version & stream pickers, File Info sheet,
+ * Download trigger, Inline Seerr 4K/per-season request modal, Share/QR link, and Cast button.
+ */
+@Composable
+fun CinemaDetailScreen(
+    item: MediaItem,
+    coordinator: CinemaSessionCoordinator,
+    offlineStore: CinemaOfflineStore,
+    onPlay: (MediaItem, String?, Long) -> Unit,
+    onOpenCast: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var detail by remember(item.id) { mutableStateOf(item) }
+    var seasons by remember(item.id) { mutableStateOf<List<MediaItem>>(emptyList()) }
+    var episodes by remember(item.id) { mutableStateOf<List<MediaItem>>(emptyList()) }
+    var extras by remember(item.id) { mutableStateOf<List<MediaItem>>(emptyList()) }
+    var ratings by remember(item.id) { mutableStateOf(AggregatedRatings()) }
+    var selectedSourceId by remember(item.id) { mutableStateOf(item.mediaSources.firstOrNull()?.id) }
+    var showFileInfo by remember { mutableStateOf(false) }
+    var showShareDialog by remember { mutableStateOf(false) }
+    var showSeerrModal by remember { mutableStateOf(false) }
+    var statusNotice by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(item.id, item.serverId) {
+        val client = coordinator.vaultManager.clientForServerId(item.serverId) ?: return@LaunchedEffect
+        try {
+            val full = client.browse.getItemDetails(item.id)
+            detail = full
+            selectedSourceId = full.mediaSources.firstOrNull()?.id
+            extras = runCatching { client.browse.getSpecialFeatures(full.id) }.getOrDefault(emptyList())
+            if (full.type.equals("Series", ignoreCase = true)) {
+                seasons = client.browse.getSeasons(full.id)
+                episodes = client.browse.getEpisodes(full.id)
+            }
+            ratings = coordinator.ratingsAggregator().fetchRatings(
+                mediaType = if (full.type.equals("Series", ignoreCase = true)) "tv" else "movie",
+                imdbId = full.externalIds.imdbId,
+                tmdbId = full.externalIds.tmdbId,
+                tvdbId = full.externalIds.tvdbId,
+            )
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            FaserfLogger.w("CinemaDetailScreen", "Failed enriching item ${item.id}", ex)
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize().background(CinemaColors.Bg)) {
+        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 36.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            item {
+                Box(modifier = Modifier.fillMaxWidth().height(260.dp)) {
+                    AsyncImage(model = detail.backdropImageUrl ?: detail.primaryImageUrl, contentDescription = detail.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x660A0D14), Color(0xFF0A0D14)))))
+                    IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(12.dp)) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White)
+                    }
+                    Column(modifier = Modifier.align(Alignment.BottomStart).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(detail.name, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                        CinemaBadgeRow(detail.badges)
+                    }
+                }
+            }
+
+            item {
+                Row(modifier = Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { onPlay(detail, selectedSourceId, detail.playbackPositionMs) }) {
+                        Icon(Icons.Rounded.PlayArrow, null)
+                        Text(if (detail.playbackPositionMs > 0L) "Resume" else "Play")
+                    }
+                    OutlinedButton(onClick = {
+                        val trailerQuery = detail.externalIds.imdbId ?: "${detail.name} ${detail.productionYear ?: ""} trailer"
+                        val result = coordinator.launchTrailer(trailerQuery)
+                        statusNotice = result.fold(
+                            onSuccess = { "Playing trailer via ${it.displayLabel}" },
+                            onFailure = { it.message ?: "No trailer backend available" },
+                        )
+                    }) {
+                        Icon(Icons.Rounded.SmartDisplay, null)
+                        Text(stringResource(R.string.cinema_trailer))
+                    }
+                    IconButton(onClick = {
+                        CinemaDownloadWorker.enqueueDownload(context, detail.serverId, detail.id)
+                        statusNotice = "Queued for offline download"
+                    }) { Icon(Icons.Rounded.Download, "Download", tint = CinemaColors.TextPrimary) }
+                    IconButton(onClick = onOpenCast) { Icon(Icons.Rounded.Cast, "Cast", tint = CinemaColors.TextPrimary) }
+                    IconButton(onClick = {
+                        scope.launch {
+                            val client = coordinator.vaultManager.clientForServerId(detail.serverId) ?: return@launch
+                            runCatching { client.browse.setFavorite(detail.id, !detail.isFavorite) }
+                                .onSuccess { fav -> detail = detail.copy(isFavorite = fav) }
+                        }
+                    }) { Icon(if (detail.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Favorite", tint = CinemaColors.Accent) }
+                    IconButton(onClick = { showFileInfo = true }) { Icon(Icons.Rounded.Info, "File Info", tint = CinemaColors.TextPrimary) }
+                    IconButton(onClick = { showShareDialog = true }) { Icon(Icons.Rounded.Share, "Share", tint = CinemaColors.TextPrimary) }
+                }
+                statusNotice?.let { Text(it, color = CinemaColors.Accent, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
+            }
+
+            if (ratings.ratings.isNotEmpty()) {
+                item {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(ratings.ratings) { r ->
+                            Surface(shape = RoundedCornerShape(10.dp), color = CinemaColors.SurfaceElevated) {
+                                Text("${r.source.displayName}: ${"%.1f".format(r.value)}", color = CinemaColors.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                            }
+                        }
+                    }
+                }
+            }
+
+            detail.overview?.let { overview ->
+                item { Text(overview, color = CinemaColors.TextMuted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 20.dp)) }
+            }
+
+            item {
+                MultiVersionPickerRow(
+                    sources = detail.mediaSources,
+                    selectedSourceId = selectedSourceId,
+                    onSelectSource = { selectedSourceId = it },
+                    onOpenSeerr = { showSeerrModal = true },
+                    hasTmdb = !detail.externalIds.tmdbId.isNullOrBlank(),
+                )
+            }
+
+            if (seasons.isNotEmpty() || episodes.isNotEmpty()) {
+                item {
+                    SeasonEpisodeBrowser(
+                        seasons = seasons,
+                        episodes = episodes,
+                        onPlayEpisode = { ep -> onPlay(ep, null, ep.playbackPositionMs) },
+                    )
+                }
+            }
+
+            if (detail.people.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(stringResource(R.string.cinema_cast_crew), color = CinemaColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
+                        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(detail.people.take(20)) { p ->
+                                Surface(shape = RoundedCornerShape(10.dp), color = CinemaColors.SurfaceElevated) {
+                                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                                        Text(p.name, color = CinemaColors.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(p.role ?: p.type.orEmpty(), color = CinemaColors.TextMuted, fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (extras.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(stringResource(R.string.cinema_extras_trailers), color = CinemaColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
+                        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(extras, key = { it.id }) { extra ->
+                                CinemaPosterCard(item = extra, onClick = { onPlay(extra, null, 0L) })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showFileInfo) {
+            FileInfoTechnicalSheet(detail = detail, selectedSourceId = selectedSourceId, onDismiss = { showFileInfo = false })
+        }
+        if (showShareDialog) {
+            CinemaShareLinkDialog(
+                title = detail.name,
+                deepLinkUri = CinemaDeepLinkDispatcher.buildSharePlayUri(detail.serverId, detail.id, detail.playbackPositionMs),
+                onDismiss = { showShareDialog = false },
+            )
+        }
+        if (showSeerrModal) {
+            SeerrInlineRequestDialog(
+                item = detail,
+                coordinator = coordinator,
+                onDismiss = { showSeerrModal = false },
+                onSubmitted = { msg -> statusNotice = msg; showSeerrModal = false },
+            )
+        }
+    }
+}

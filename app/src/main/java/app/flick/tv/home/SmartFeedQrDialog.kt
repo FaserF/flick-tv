@@ -1,5 +1,7 @@
 package app.flick.tv.home
 
+import app.flick.tv.R
+import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -84,7 +86,7 @@ fun SmartFeedQrDialog(
                         focusedContainerColor = Color.White,
                     ),
                 ) {
-                    Text("Open on TV", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
+                    Text(stringResource(R.string.ui_open_on_tv), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
                 }
                 Surface(
                     onClick = onDismiss,
@@ -96,7 +98,7 @@ fun SmartFeedQrDialog(
                         focusedContentColor = Color(0xFF020617),
                     ),
                 ) {
-                    Text("Close", fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
+                    Text(stringResource(R.string.ui_close), fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
                 }
             }
         }

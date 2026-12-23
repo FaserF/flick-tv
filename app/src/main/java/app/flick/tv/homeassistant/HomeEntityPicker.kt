@@ -1,5 +1,7 @@
 package app.flick.tv.homeassistant
 
+import app.flick.tv.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Checklist
@@ -45,7 +47,7 @@ internal fun HomeEntityPicker(entities: List<HaEntity>, configured: List<HaContr
         val ambiguousIds = remember(rows) { ambiguousControlIds(rows) }
         val discoveredIds = remember(entities) { entities.mapTo(mutableSetOf()) { it.entityId } }
         TvLazyPanel(page.title, onBack = { group = null }) {
-            if (rows.isEmpty()) item { Text("No controls selected.", style = MaterialTheme.typography.bodyMedium) }
+            if (rows.isEmpty()) item { Text(stringResource(R.string.ui_no_controls_selected), style = MaterialTheme.typography.bodyMedium) }
             items(rows, key = { it.entityId }) { control ->
                 val unavailable = loaded && control.entityId !in discoveredIds
                 val detail = when {
@@ -92,8 +94,8 @@ internal fun HomeEntityPicker(entities: List<HaEntity>, configured: List<HaContr
                     group = choice
                 })
         }
-        if (busy && !loaded) Text("Loading available devices…", style = MaterialTheme.typography.bodyMedium)
+        if (busy && !loaded) de.faserf.designsystem.glass.SkeletonListRows(count = 5, rowHeight = 56.dp)
         else if (!loaded) TvSettingRow("Retry device list", icon = Icons.Default.Refresh, onClick = onRetry)
-        else if (groups.isEmpty()) Text("No eligible devices were found.", style = MaterialTheme.typography.bodyMedium)
+        else if (groups.isEmpty()) Text(stringResource(R.string.ui_no_eligible_devices), style = MaterialTheme.typography.bodyMedium)
     }
 }

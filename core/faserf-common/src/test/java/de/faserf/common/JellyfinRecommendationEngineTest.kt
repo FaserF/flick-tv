@@ -42,7 +42,7 @@ class JellyfinRecommendationEngineTest {
         val def = FaserfRuntimeConfig()
         assertEquals("org.jellyfin.androidtv", JellyfinRecommendationEngine.resolveClientPackage(def, isPhone = false))
         assertEquals("org.jellyfin.mobile", JellyfinRecommendationEngine.resolveClientPackage(def, isPhone = true))
-        val plezy = def.copy(jellyfinClientPackage = "com.edde746.plezy")
-        assertEquals("com.edde746.plezy", JellyfinRecommendationEngine.resolveClientPackage(plezy, isPhone = false))
+        val custom = def.copy(jellyfinClientPackage = "tv.emby.embyatv")
+        assertEquals("tv.emby.embyatv", JellyfinRecommendationEngine.resolveClientPackage(custom, isPhone = false))
     }
 }

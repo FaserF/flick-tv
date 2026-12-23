@@ -24,9 +24,9 @@ android {
 dependencies {
     api(project(":core:faserf-common"))
     implementation(project(":feature:ha-mqtt-bridge"))
-    implementation("de.faserf:automation-core:8.5.1")
-    implementation("de.faserf:virtual-apps-core:8.5.1")
-    implementation("de.faserf:hermes-virtual-apps:8.5.1")
+    implementation("de.faserf:automation-core:8.6.0")
+    implementation("de.faserf:virtual-apps-core:8.6.0")
+    implementation("de.faserf:hermes-virtual-apps:8.6.0")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.ui:ui")

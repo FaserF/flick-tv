@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 package app.flick.tv.settings
 
 import android.content.Context
@@ -14,7 +14,7 @@ import de.faserf.settingsui.SettingsSection
 import de.faserf.settingsui.SettingsTone
 import de.faserf.virtualapps.VirtualAppRegistry
 
-/** Section 5 (Hermes & Virtual Apps — alias toggles + pin shortcuts) and Section 6 (Updates & About). */
+/** Section 8 (Hermes & Virtual Apps — Core-6 alias toggles + pin shortcuts) and Section 9 (Updates & About). */
 internal fun buildHermesAndAboutSections(
     context: Context,
     configStore: EcosystemConfigStore,
@@ -22,13 +22,13 @@ internal fun buildHermesAndAboutSections(
     onOpenQrLogin: () -> Unit,
     onOpenUpdates: () -> Unit,
     onOpenDocsUrl: (String) -> Unit,
+    onOpenCredits: () -> Unit,
     onMessage: (String) -> Unit,
 ): List<SettingsSection> {
     val cfg = configStore.current
     val bridge = AliasIconManager.shortcutBridge(context)
 
     val aliasEntries = VirtualAppRegistry.coreApps.map { manifest ->
-        val resManifest = AliasIconManager.manifestWithResources(manifest)
         val currentlyEnabled = AliasIconManager.isAliasEnabled(context, manifest.id, true)
         SettingsEntry.Toggle(
             id = "alias_${manifest.id}",
@@ -42,7 +42,9 @@ internal fun buildHermesAndAboutSections(
                 AliasIconManager.setAliasEnabled(context, manifest.id, enabled)
                 when (manifest.id) {
                     VirtualAppRegistry.CORE_SETTINGS -> configStore.update { it.copy(launcherTileHidden = !enabled) }
-                    VirtualAppRegistry.CORE_MEDIA_HUB -> configStore.update { it.copy(mediaHubIconEnabled = enabled) }
+                    VirtualAppRegistry.CORE_CINEMA -> configStore.update { it.copy(cinemaIconEnabled = enabled) }
+                    VirtualAppRegistry.CORE_MUSIC -> configStore.update { it.copy(mediaHubIconEnabled = enabled) }
+                    VirtualAppRegistry.CORE_VIDEO -> configStore.update { it.copy(videoIconEnabled = enabled) }
                     VirtualAppRegistry.CORE_HERMES -> configStore.update { it.copy(hermesIconEnabled = enabled) }
                 }
                 onMessage("${manifest.title} standalone icon ${if (enabled) "enabled" else "hidden"}")
@@ -71,10 +73,10 @@ internal fun buildHermesAndAboutSections(
     val hermesSection = SettingsSection(
         id = SettingsSchema.SECTION_HERMES_VIRTUAL_APPS,
         title = "Hermes & Virtual Apps",
-        subtitle = "AI provider, 13 virtual apps, standalone icons & shortcuts",
+        subtitle = "AI provider, Core-6 & 13 domain virtual apps, aliases & shortcuts",
         iconKey = "hermes",
         iconTint = SettingsTone.INFO,
-        order = 4,
+        order = 8,
         keywords = listOf("hermes", "ai", "gemini", "virtual", "alias", "shortcut", "pin", "pairing", "qr"),
         groups = listOf(
             SettingsCardGroup(
@@ -90,12 +92,12 @@ internal fun buildHermesAndAboutSections(
                         onClick = onOpenHermes,
                     ),
                     SettingsEntry.Action(
-                        id = "open_automations_tasker",
-                        title = "Automations & Tasker Rules",
-                        summary = "4-tab hub: Device/Tasker, Launcher, Home Assistant, Hermes & Windows",
+                        id = "open_automations_rules",
+                        title = "Automations & Device Rules",
+                        summary = "4-tab hub: Device Rules, Launcher, Home Assistant, Hermes & Windows",
                         iconKey = "bolt",
                         iconTint = SettingsTone.TEAL,
-                        keywords = listOf("tasker", "tailscale", "preset", "automation", "cron"),
+                        keywords = listOf("automation", "rules", "xml", "preset", "cron"),
                         onClick = { onOpenDocsUrl("faserf-app://automations") },
                     ),
                     SettingsEntry.Action(
@@ -141,20 +143,20 @@ internal fun buildHermesAndAboutSections(
     val aboutSection = SettingsSection(
         id = SettingsSchema.SECTION_UPDATES_ABOUT,
         title = "Updates & About",
-        subtitle = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+        subtitle = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · ${BuildConfig.TARGET_ABI}",
         iconKey = "info",
         iconTint = SettingsTone.SUCCESS,
-        order = 5,
-        keywords = listOf("update", "version", "about", "license", "docs", "wiki"),
+        order = 9,
+        keywords = listOf("update", "version", "about", "license", "gpl", "credits", "docs"),
         groups = listOf(
             SettingsCardGroup(
                 id = "updates_meta",
-                title = "Build & Updates",
+                title = "Build, Updates & Credits",
                 entries = listOf(
                     SettingsEntry.StatusPill(
                         id = "app_version",
                         title = "Smart Home Launcher",
-                        summary = "Package ${BuildConfig.APPLICATION_ID} · MIT License",
+                        summary = "Package ${BuildConfig.APPLICATION_ID} · GPL-3.0-only · ABI ${BuildConfig.TARGET_ABI}${if (BuildConfig.TV_ONLY) " (TV-only)" else ""}",
                         statusLabel = "v${BuildConfig.VERSION_NAME}",
                         tone = SettingsTone.SUCCESS,
                     ),
@@ -168,11 +170,18 @@ internal fun buildHermesAndAboutSections(
                         onClick = onOpenUpdates,
                     ),
                     SettingsEntry.Action(
+                        id = "open_credits",
+                        title = "Open-Source Credits & Licenses",
+                        summary = "View GPL-3.0-only, libmpv, FFmpeg, shaders & font notices",
+                        iconKey = "docs",
+                        onClick = onOpenCredits,
+                    ),
+                    SettingsEntry.Action(
                         id = "open_docs",
                         title = "Ecosystem Documentation",
-                        summary = "Open internal architecture & app guides",
+                        summary = "Open repository documentation",
                         iconKey = "docs",
-                        onClick = { onOpenDocsUrl("https://wiki.fabiseitz.de/en/home") },
+                        onClick = { onOpenDocsUrl(ProjectLinks.DOCS) },
                     ),
                 ),
             ),

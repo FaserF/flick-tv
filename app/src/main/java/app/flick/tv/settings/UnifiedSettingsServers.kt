@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package app.flick.tv.settings
+
+import de.faserf.cast.crypto.CastPairedPeer
+import de.faserf.common.EcosystemConfigStore
+import de.faserf.settingsui.SettingsCardGroup
+import de.faserf.settingsui.SettingsEntry
+import de.faserf.settingsui.SettingsSection
+import de.faserf.settingsui.SettingsTone
+
+/** Media servers status & centralized Cast paired-devices manager. */
+internal fun buildServersAndCastSection(
+    configStore: EcosystemConfigStore,
+    castBoundPort: Int,
+    pairedPeers: List<CastPairedPeer>,
+    onUnpairCastPeer: (String) -> Unit,
+    onOpenCinema: () -> Unit,
+    onOpenQrLogin: () -> Unit,
+): SettingsSection {
+    val cfg = configStore.current
+    val castStatus = if (castBoundPort > 0) "Listening on TCP :$castBoundPort" else "Stopped"
+
+    val peerEntries = if (pairedPeers.isEmpty()) {
+        listOf(
+            SettingsEntry.StatusPill(
+                id = "cast_no_peers",
+                title = "No Paired Cast Devices",
+                summary = "Pair from Cinema or Music using 6-digit ECDH verification",
+                statusLabel = "Empty",
+                tone = SettingsTone.INFO,
+            ),
+        )
+    } else {
+        pairedPeers.map { peer ->
+            SettingsEntry.Action(
+                id = "cast_unpair_${peer.peerId}",
+                title = peer.peerName.ifBlank { peer.peerId },
+                summary = "Tap to unpair device (${peer.peerId.take(10)})",
+                iconKey = "devices",
+                iconTint = SettingsTone.TEAL,
+                onClick = { onUnpairCastPeer(peer.peerId) },
+            )
+        }
+    }
+
+    return SettingsSection(
+        id = "section_servers_cast",
+        title = "Servers & Cast Devices",
+        subtitle = "Jellyfin, Emby, Seerr & encrypted _faserf-cast._tcp. pairing",
+        iconKey = "devices",
+        iconTint = SettingsTone.TEAL,
+        order = 6,
+        keywords = listOf("jellyfin", "emby", "seerr", "cast", "pair", "mdns", "nsd", "ecdh"),
+        groups = listOf(
+            SettingsCardGroup(
+                id = "servers_vault",
+                title = "Connected Servers",
+                entries = listOf(
+                    SettingsEntry.StatusPill(
+                        id = "srv_jellyfin",
+                        title = "Jellyfin / Emby Vault",
+                        summary = cfg.jellyfinUrl.ifBlank { "Add multiple servers inside Cinema Server Vault" },
+                        statusLabel = if (cfg.jellyfinUrl.isNotBlank()) "Configured" else "Unset",
+                        tone = if (cfg.jellyfinUrl.isNotBlank()) SettingsTone.SUCCESS else SettingsTone.INFO,
+                    ),
+                    SettingsEntry.StatusPill(
+                        id = "srv_seerr",
+                        title = "Seerr Requests",
+                        summary = cfg.seerrUrl.ifBlank { cfg.mediaHubUrl.ifBlank { "Optional discovery & 4K requests" } },
+                        statusLabel = if (cfg.seerrConnected) "Ready" else "Unset",
+                        tone = if (cfg.seerrConnected) SettingsTone.SUCCESS else SettingsTone.INFO,
+                    ),
+                    SettingsEntry.Action("srv_manage_vault", "Manage Cinema Server Vault", "LAN discovery, Quick Connect, failover URLs & PIN profiles", onClick = onOpenCinema),
+                    SettingsEntry.Action("srv_pair_qr", "Pair Media Hub / Hermes via QR", "Quick SSO credential sync", onClick = onOpenQrLogin),
+                ),
+            ),
+            SettingsCardGroup(
+                id = "cast_receiver_group",
+                title = "Cast Receiver & Paired Devices",
+                entries = buildList {
+                    add(
+                        SettingsEntry.StatusPill(
+                            id = "cast_receiver_status",
+                            title = "Centralized Cast Receiver",
+                            summary = "_faserf-cast._tcp. · AES-256-GCM encrypted control",
+                            statusLabel = castStatus,
+                            tone = if (castBoundPort > 0) SettingsTone.SUCCESS else SettingsTone.AMBER,
+                        ),
+                    )
+                    addAll(peerEntries)
+                },
+            ),
+        ),
+    )
+}

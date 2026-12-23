@@ -44,7 +44,7 @@ import de.faserf.common.SeerrWallpaperItem
 
 /**
  * Personalized Jellyfin Recommendation Rail (40% Latest + 60% Taste-Matched Back-Catalog).
- * Placed directly beneath Continue Watching; launches the configured client app (e.g. Plezy).
+ * Placed directly beneath Continue Watching; opens native Cinema playback or configured client.
  */
 @Composable
 internal fun JellyfinRecsRow(
@@ -169,7 +169,7 @@ private fun JellyfinRecCard(
                     .background(Color(0xC26366F1))
                     .padding(horizontal = 5.dp, vertical = 2.dp),
             ) {
-                Text("PLEZY", color = Color.White, fontSize = 6.8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text("CINEMA", color = Color.White, fontSize = 6.8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
         if (item.imdb.isNotBlank() || item.rottenTomatoes.isNotBlank() || item.year.isNotBlank() || item.qualityTag.isNotBlank()) {

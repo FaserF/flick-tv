@@ -1,5 +1,7 @@
 package de.faserf.hermesjarvis
 
+import de.faserf.hermesjarvis.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,7 +62,7 @@ fun HermesChatAndFleetStrip(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Default.SmartToy, null, tint = Color(0xFF38BDF8), modifier = Modifier.size(18.dp))
-            Text("Hermes Quick Commands & Fleet", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.hermes_quick_commands), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             quickCmds.forEach { cmd ->

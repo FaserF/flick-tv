@@ -214,6 +214,14 @@ fun PixelPhoneShell(
                         )
                     } else {
                         val pageItems = pages[pageIdx - 1]
+                        if (apps.isEmpty()) {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.BottomCenter,
+                            ) {
+                                de.faserf.designsystem.glass.SkeletonAppGrid(columns = 4, rows = 4, itemSize = 56.dp)
+                            }
+                        } else {
                         Column(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.Bottom),
@@ -234,6 +242,7 @@ fun PixelPhoneShell(
                                     repeat(4 - row.size) { Spacer(Modifier.size(74.dp)) }
                                 }
                             }
+                        }
                         }
                     }
                 }

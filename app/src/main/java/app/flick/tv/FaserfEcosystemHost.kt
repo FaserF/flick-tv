@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 package app.flick.tv
 
 import android.content.Context
@@ -7,13 +7,37 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.core.content.ContextCompat
 import app.flick.tv.apps.AppEntry
+import app.flick.tv.cast.NsdCastDiscovery
+import de.faserf.cast.crypto.CastPairedPeer
+import de.faserf.cast.crypto.JsonFileCastPairedPeerStore
+import de.faserf.cast.discovery.CastDiscoverySource
+import de.faserf.cast.discovery.CastServiceAnnouncement
+import de.faserf.cast.model.CastCommand
+import de.faserf.cast.model.CastEvent
+import de.faserf.cast.protocol.CastProtocol
+import de.faserf.cast.transport.CastClientSessionInfo
+import de.faserf.cast.transport.CastPairingRequest
+import de.faserf.cast.transport.CastReceiverHandler
+import de.faserf.cast.transport.CastReceiverServer
+import de.faserf.cinema.state.CinemaOfflineStore
+import de.faserf.cinema.state.CinemaSessionCoordinator
+import de.faserf.cinema.state.CinemaSettingsStore
+import de.faserf.cinema.state.CinemaVaultManager
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
 import de.faserf.common.TuningConfigStore
+import de.faserf.ecosystem.ha.HaLiveStateRepository
+import de.faserf.ecosystem.hermes.HermesDomainClient
+import de.faserf.ecosystem.hermes.HermesHubClient
+import de.faserf.ecosystem.hermes.HermesOfflineCache
 import de.faserf.hamqtt.HaMqttBridgeService
 import de.faserf.launcherux.RemoteBackupSyncClient
 import de.faserf.launcherux.VirtualApps
+import de.faserf.mediahub.MediaTabRepository
+import de.faserf.videohub.VideoHubController
 import de.faserf.virtualapps.VirtualAppRegistry
+import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,24 +47,71 @@ sealed interface EcosystemOverlay {
     data object None : EcosystemOverlay
     data object LauncherThreeWay : EcosystemOverlay
     data object HermesAgent : EcosystemOverlay
+    data object Cinema : EcosystemOverlay
+    data object Music : EcosystemOverlay
+    data object Video : EcosystemOverlay
     data object MediaHub : EcosystemOverlay
     data object LauncherSettings : EcosystemOverlay
     data object QrSsoLogin : EcosystemOverlay
     data object SetupWizard : EcosystemOverlay
     data object TvRemote : EcosystemOverlay
+    data object Updates : EcosystemOverlay
     data class VirtualApp(val appId: String) : EcosystemOverlay
 }
 
 /**
  * Thin glue host isolating all Smart Home Launcher multi-module extensions from upstream `:app`.
+ * Hosts centralized `CastReceiverServer` + `NsdCastDiscovery` alongside `TvCompanionServer`.
  */
 class FaserfEcosystemHost(private val context: Context) {
     val configStore = EcosystemConfigStore(context)
     val tuning = TuningConfigStore(context)
     val backupSync = RemoteBackupSyncClient(configStore)
+    val haLiveRepo: HaLiveStateRepository by lazy {
+        HaLiveStateRepository(cacheFile = File(context.applicationContext.filesDir, "ha_live_cache_v1.json"))
+    }
+    val mediaTabRepo: MediaTabRepository by lazy {
+        MediaTabRepository(context.applicationContext, configStore)
+    }
+    val hermesDomainClient: HermesDomainClient by lazy {
+        val hub = HermesHubClient(
+            baseUrlProvider = { configStore.current.hermesHubUrl.ifBlank { configStore.current.hermesUrl } },
+            tokenProvider = { configStore.current.hermesToken },
+        )
+        val cache = HermesOfflineCache(File(context.applicationContext.filesDir, "hermes_domain_cache.json"))
+        HermesDomainClient(hub = hub, cache = cache)
+    }
+    val prewarmer: LauncherPrewarmer by lazy { LauncherPrewarmer(this) }
     val playbackController: de.faserf.mediahub.controller.FaserfPlaybackController by lazy {
         de.faserf.mediahub.controller.FaserfPlaybackController.getOrCreate(context, configStore)
     }
+    val cinemaSettingsStore: CinemaSettingsStore by lazy { CinemaSettingsStore(context.applicationContext) }
+    val cinemaVaultManager: CinemaVaultManager by lazy { CinemaVaultManager(context.applicationContext) }
+    val cinemaOfflineStore: CinemaOfflineStore by lazy { CinemaOfflineStore(context.applicationContext) }
+    val cinemaCoordinator: CinemaSessionCoordinator by lazy {
+        CinemaSessionCoordinator(context.applicationContext, cinemaVaultManager, cinemaSettingsStore)
+    }
+    val videoHubController: VideoHubController by lazy {
+        VideoHubController(
+            context = context.applicationContext,
+            initialPreferredBackend = configStore.current.videoBackendPreference,
+        )
+    }
+
+    val castPeerStore: JsonFileCastPairedPeerStore by lazy {
+        JsonFileCastPairedPeerStore(File(context.applicationContext.filesDir, "cast_paired_peers.json"))
+    }
+    val castDiscovery: NsdCastDiscovery by lazy { NsdCastDiscovery(context.applicationContext) }
+    private val _pairedCastPeers = MutableStateFlow<List<CastPairedPeer>>(emptyList())
+    val pairedCastPeers: StateFlow<List<CastPairedPeer>> = _pairedCastPeers.asStateFlow()
+    private val _castBoundPort = MutableStateFlow(-1)
+    val castBoundPort: StateFlow<Int> = _castBoundPort.asStateFlow()
+    private val _pendingCastPairing = MutableStateFlow<CastPairingRequest?>(null)
+    val pendingCastPairing: StateFlow<CastPairingRequest?> = _pendingCastPairing.asStateFlow()
+    @Volatile
+    private var pendingPairingDeferred: CompletableDeferred<Boolean>? = null
+    @Volatile
+    private var castReceiverServer: CastReceiverServer? = null
 
     @Volatile
     var ambilight: app.flick.tv.ambilight.AmbilightController? = null
@@ -68,9 +139,79 @@ class FaserfEcosystemHost(private val context: Context) {
     val overlay: StateFlow<EcosystemOverlay> = _overlay.asStateFlow()
 
     fun startBridge() {
-        FaserfLogger.i("EcosystemHost", "Starting HA MQTT bridge service")
+        FaserfLogger.i("EcosystemHost", "Starting HA MQTT bridge & centralized Cast receiver")
         runCatching { HaMqttBridgeService.start(context) }
             .onFailure { FaserfLogger.w("EcosystemHost", "Bridge start skipped: ${it.message}", it) }
+        startCastReceiver()
+    }
+
+    fun startCastReceiver() {
+        if (castReceiverServer?.isRunning == true) return
+        refreshPairedCastPeers()
+        val cfg = configStore.current
+        val receiverName = cfg.deviceName.ifBlank { android.os.Build.MODEL.orEmpty().ifBlank { "Smart Home Launcher" } }
+        val server = CastReceiverServer(
+            receiverId = cfg.deviceId,
+            receiverName = receiverName,
+            peerStore = castPeerStore,
+            handler = object : CastReceiverHandler {
+                override suspend fun onPairingRequest(request: CastPairingRequest): Boolean {
+                    val deferred = CompletableDeferred<Boolean>()
+                    pendingPairingDeferred = deferred
+                    _pendingCastPairing.value = request
+                    val accepted = try { deferred.await() } finally {
+                        pendingPairingDeferred = null
+                        _pendingCastPairing.value = null
+                    }
+                    if (accepted) refreshPairedCastPeers()
+                    return accepted
+                }
+
+                override suspend fun onCommand(session: CastClientSessionInfo, command: CastCommand) {
+                    FaserfLogger.i("CastReceiver", "Received ${command::class.simpleName} from ${session.peerName}")
+                    when (command) {
+                        is CastCommand.Play -> playbackController.togglePlayPause()
+                        is CastCommand.Pause -> if (playbackController.uiState.value.isPlaying) playbackController.togglePlayPause()
+                        is CastCommand.QueueNext -> playbackController.skipNext()
+                        is CastCommand.Disconnect -> Unit
+                        else -> {
+                            castReceiverServer?.sendEvent(session.sessionId, CastEvent.Error("unsupported_or_routed", "Routed command ${command::class.simpleName}"))
+                        }
+                    }
+                }
+            },
+        )
+        runCatching {
+            val port = server.start()
+            castReceiverServer = server
+            _castBoundPort.value = port
+            castDiscovery.start()
+            castDiscovery.advertise(
+                CastServiceAnnouncement(
+                    receiverId = cfg.deviceId,
+                    name = receiverName,
+                    host = "127.0.0.1",
+                    port = port,
+                    wsPath = CastProtocol.DEFAULT_WS_PATH,
+                    capabilities = setOf("video", "live_tv", "music_queue"),
+                    source = CastDiscoverySource.DNS_SD,
+                ),
+            )
+            FaserfLogger.i("EcosystemHost", "CastReceiverServer listening on :$port")
+        }.onFailure { FaserfLogger.w("EcosystemHost", "CastReceiverServer start failed: ${it.message}", it) }
+    }
+
+    fun answerCastPairing(accepted: Boolean) {
+        pendingPairingDeferred?.complete(accepted)
+    }
+
+    fun unpairCastPeer(peerId: String) {
+        castReceiverServer?.unpairPeer(peerId) ?: castPeerStore.remove(peerId)
+        refreshPairedCastPeers()
+    }
+
+    private fun refreshPairedCastPeers() {
+        _pairedCastPeers.value = runCatching { castPeerStore.getAll() }.getOrDefault(emptyList())
     }
 
     fun openOverlay(target: EcosystemOverlay) {
@@ -85,9 +226,12 @@ class FaserfEcosystemHost(private val context: Context) {
         val id = rawId.trim().lowercase()
         val target = when (id) {
             VirtualAppRegistry.CORE_SETTINGS, "central_settings", "launcher_settings" -> EcosystemOverlay.LauncherSettings
-            VirtualAppRegistry.CORE_TV_REMOTE, "remote", "tellyscope" -> EcosystemOverlay.TvRemote
-            VirtualAppRegistry.CORE_MEDIA_HUB, "revera", "mediahub" -> EcosystemOverlay.MediaHub
+            VirtualAppRegistry.CORE_TV_REMOTE, "remote" -> EcosystemOverlay.TvRemote
+            VirtualAppRegistry.CORE_CINEMA, "media_hub", "mediahub" -> EcosystemOverlay.Cinema
+            VirtualAppRegistry.CORE_MUSIC -> EcosystemOverlay.Music
+            VirtualAppRegistry.CORE_VIDEO -> EcosystemOverlay.Video
             VirtualAppRegistry.CORE_HERMES -> EcosystemOverlay.HermesAgent
+            "updates", "fleet_updates" -> EcosystemOverlay.Updates
             else -> {
                 val manifest = VirtualAppRegistry.findById(id) ?: return false
                 EcosystemOverlay.VirtualApp(manifest.id)
@@ -106,9 +250,7 @@ class FaserfEcosystemHost(private val context: Context) {
             if (id.isNotBlank()) return openSurfaceById(id, standalone = true)
         }
         val extraSurface = intent.getStringExtra(AliasIconManager.EXTRA_START_SURFACE)
-        if (!extraSurface.isNullOrBlank()) {
-            return openSurfaceById(extraSurface, standalone = true)
-        }
+        if (!extraSurface.isNullOrBlank()) return openSurfaceById(extraSurface, standalone = true)
         val componentSurface = intent.component?.let { cmp ->
             runCatching {
                 val info = context.packageManager.getActivityInfo(cmp, PackageManager.GET_META_DATA)
@@ -117,9 +259,7 @@ class FaserfEcosystemHost(private val context: Context) {
                 FaserfLogger.w("EcosystemHost", "Unable to read activity metadata for ${cmp.className}", it)
             }.getOrNull()
         }
-        if (!componentSurface.isNullOrBlank()) {
-            return openSurfaceById(componentSurface, standalone = true)
-        }
+        if (!componentSurface.isNullOrBlank()) return openSurfaceById(componentSurface, standalone = true)
         launchedStandalone = false
         handleAuthCallback(data)
         return false
@@ -131,14 +271,18 @@ class FaserfEcosystemHost(private val context: Context) {
         return VirtualApps.buildVisibleSpecs(
             launcherTileHidden = cfg.launcherTileHidden,
             installedPackages = pkgSet,
-            includeTvRemote = de.faserf.common.DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride),
+            includeTvRemote = !BuildConfig.TV_ONLY && de.faserf.common.DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride),
             mediaHubNativeEnabled = cfg.mediaHubNativeEnabled,
             mediaHubIconEnabled = cfg.mediaHubIconEnabled,
             hermesIconEnabled = cfg.hermesIconEnabled,
+            cinemaIconEnabled = cfg.cinemaIconEnabled,
+            videoIconEnabled = cfg.videoIconEnabled,
         ).map { spec ->
             val iconRes = when (spec.packageName) {
                 VirtualApps.LAUNCHER_PKG, VirtualApps.SETTINGS_PKG -> R.drawable.banner_virtual_settings
-                VirtualApps.MEDIA_HUB_PKG -> R.drawable.banner_media_hub
+                VirtualApps.CINEMA_PKG -> R.drawable.banner_virtual_cinema
+                VirtualApps.MUSIC_PKG, VirtualApps.MEDIA_HUB_PKG -> R.drawable.banner_virtual_music
+                VirtualApps.VIDEO_PKG -> R.drawable.banner_virtual_video
                 VirtualApps.HERMES_PKG -> R.drawable.banner_virtual_hermes
                 VirtualApps.TV_REMOTE_PKG -> R.drawable.banner_virtual_remote
                 else -> R.drawable.banner_play_store
@@ -156,24 +300,22 @@ class FaserfEcosystemHost(private val context: Context) {
 
     fun interceptLaunch(packageName: String): Boolean = when (packageName) {
         VirtualApps.LAUNCHER_PKG, VirtualApps.SETTINGS_PKG -> {
-            launchedStandalone = false
-            _overlay.value = EcosystemOverlay.LauncherSettings
-            true
+            launchedStandalone = false; _overlay.value = EcosystemOverlay.LauncherSettings; true
         }
-        VirtualApps.MEDIA_HUB_PKG -> {
-            launchedStandalone = false
-            _overlay.value = EcosystemOverlay.MediaHub
-            true
+        VirtualApps.CINEMA_PKG -> {
+            launchedStandalone = false; _overlay.value = EcosystemOverlay.Cinema; true
+        }
+        VirtualApps.MUSIC_PKG, VirtualApps.MEDIA_HUB_PKG -> {
+            launchedStandalone = false; _overlay.value = EcosystemOverlay.Music; true
+        }
+        VirtualApps.VIDEO_PKG -> {
+            launchedStandalone = false; _overlay.value = EcosystemOverlay.Video; true
         }
         VirtualApps.HERMES_PKG -> {
-            launchedStandalone = false
-            _overlay.value = EcosystemOverlay.HermesAgent
-            true
+            launchedStandalone = false; _overlay.value = EcosystemOverlay.HermesAgent; true
         }
         VirtualApps.TV_REMOTE_PKG -> {
-            launchedStandalone = false
-            _overlay.value = EcosystemOverlay.TvRemote
-            true
+            launchedStandalone = false; _overlay.value = EcosystemOverlay.TvRemote; true
         }
         VirtualApps.PLAY_STORE_PKG -> {
             val intent = context.packageManager.getLeanbackLaunchIntentForPackage(VirtualApps.REAL_PLAY_STORE_PKG)
@@ -190,7 +332,7 @@ class FaserfEcosystemHost(private val context: Context) {
         if (uri == null) return
         val token = uri.getQueryParameter("token") ?: uri.getQueryParameter("code") ?: return
         val scheme = uri.scheme.orEmpty()
-        if (scheme == "revera") {
+        if (scheme == "mediahub") {
             configStore.update { it.copy(mediaHubToken = token) }
         } else {
             configStore.update { it.copy(haToken = token) }

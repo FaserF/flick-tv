@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: MIT
 package app.flick.tv.settings
 
+import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import app.flick.tv.R
 import de.faserf.common.EcosystemConfigStore
+import de.faserf.common.FaserfLocaleManager
 import de.faserf.common.TuningConfigStore
 import de.faserf.settingsui.SettingsCardGroup
 import de.faserf.settingsui.SettingsChoiceOption
@@ -15,6 +18,7 @@ import de.faserf.settingsui.SettingsTone
 
 /** Section 1 (Android OS Settings w/ TV quick chips) and Section 2 (Launcher). */
 internal fun buildOsAndLauncherSections(
+    context: Context,
     configStore: EcosystemConfigStore,
     tuningStore: TuningConfigStore,
     openIntent: (Intent) -> Unit,
@@ -98,6 +102,49 @@ internal fun buildOsAndLauncherSections(
                         osAction = SettingsOsAction.APPS,
                         onOpen = { openIntent(Intent(Settings.ACTION_APPLICATION_SETTINGS)) },
                     ),
+                    SettingsEntry.OsSystemEntry(
+                        id = "os_system_update",
+                        title = "System Update (OS OTA)",
+                        summary = "Open Android system updater",
+                        iconKey = "update",
+                        iconTint = SettingsTone.INFO,
+                        osAction = SettingsOsAction.SYSTEM,
+                        keywords = listOf("ota", "os", "update", "firmware"),
+                        onOpen = { openIntent(Intent("android.settings.SYSTEM_UPDATE_SETTINGS")) },
+                    ),
+                    SettingsEntry.OsSystemEntry(
+                        id = "os_play_system_update",
+                        title = "Google Play System Update",
+                        summary = "Project Mainline security modules",
+                        iconKey = "shield",
+                        iconTint = SettingsTone.SUCCESS,
+                        osAction = SettingsOsAction.SYSTEM,
+                        keywords = listOf("mainline", "play system", "module"),
+                        onOpen = { openIntent(Intent("android.settings.MODULE_UPDATE_SETTINGS")) },
+                    ),
+                    SettingsEntry.OsSystemEntry(
+                        id = "os_accessibility",
+                        title = "Accessibility Services",
+                        summary = "Needed for OS / Play Store auto-update tapping",
+                        iconKey = "shield",
+                        iconTint = SettingsTone.TEAL,
+                        keywords = listOf("accessibility", "automation"),
+                        onOpen = { openIntent(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                    ),
+                    SettingsEntry.OsSystemEntry(
+                        id = "os_storage",
+                        title = "Storage",
+                        summary = "Available space for APKs and media cache",
+                        iconKey = "storage",
+                        onOpen = { openIntent(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)) },
+                    ),
+                    SettingsEntry.OsSystemEntry(
+                        id = "os_dev",
+                        title = "Developer Options & Wireless ADB",
+                        summary = "Configure loopback / wireless debugging",
+                        iconKey = "code",
+                        onOpen = { openIntent(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) },
+                    ),
                 ),
             ),
         ),
@@ -116,6 +163,36 @@ internal fun buildOsAndLauncherSections(
                 id = "launcher_appearance",
                 title = "Appearance & Layout",
                 entries = listOf(
+                    SettingsEntry.SingleChoice(
+                        id = "launcher_language",
+                        title = context.getString(R.string.settings_language_title),
+                        summary = context.getString(R.string.settings_language_summary),
+                        iconKey = "language",
+                        iconTint = SettingsTone.PRIMARY,
+                        selectedId = FaserfLocaleManager.normalizeMode(cfg.appLanguage),
+                        keywords = listOf("language", "locale", "sprache", "english", "deutsch", "german", "i18n"),
+                        options = listOf(
+                            SettingsChoiceOption(
+                                FaserfLocaleManager.MODE_SYSTEM,
+                                context.getString(R.string.settings_language_system),
+                                context.getString(R.string.settings_language_system_sub),
+                            ),
+                            SettingsChoiceOption(
+                                FaserfLocaleManager.MODE_EN,
+                                context.getString(R.string.settings_language_en),
+                                context.getString(R.string.settings_language_en_sub),
+                            ),
+                            SettingsChoiceOption(
+                                FaserfLocaleManager.MODE_DE,
+                                context.getString(R.string.settings_language_de),
+                                context.getString(R.string.settings_language_de_sub),
+                            ),
+                        ),
+                        onSelect = { mode ->
+                            configStore.update { it.copy(appLanguage = mode) }
+                            FaserfLocaleManager.syncPlatformPerAppLocale(context, mode)
+                        },
+                    ),
                     SettingsEntry.Toggle(
                         id = "dynamic_color",
                         title = "Material You Dynamic Color",

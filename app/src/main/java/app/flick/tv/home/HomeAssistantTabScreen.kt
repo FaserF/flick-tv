@@ -1,5 +1,7 @@
 package app.flick.tv.home
 
+import app.flick.tv.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -60,24 +63,11 @@ import app.flick.tv.homeassistant.HaControl
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.TuningConfig
 import de.faserf.common.TuningConfigStore
-import kotlinx.coroutines.Dispatchers
+import de.faserf.designsystem.glass.SkeletonEntityGrid
+import de.faserf.designsystem.glass.SkeletonSyncBadge
+import de.faserf.ecosystem.ha.HaLiveEntity
+import de.faserf.ecosystem.ha.HaLiveStateRepository
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONArray
-import org.json.JSONObject
-import java.util.concurrent.TimeUnit
-
-private data class HaLiveEntity(
-    val entityId: String,
-    val domain: String,
-    val name: String,
-    val state: String,
-    val detail: String,
-)
 
 private enum class HaFilter(val label: String) {
     Pinned("Pinned"),
@@ -90,73 +80,11 @@ private enum class HaFilter(val label: String) {
     Hidden("Hidden"),
 }
 
-private val haHttp = OkHttpClient.Builder()
-    .connectTimeout(5, TimeUnit.SECONDS)
-    .readTimeout(8, TimeUnit.SECONDS)
-    .build()
-
-private val HA_DOMAINS = setOf("light", "switch", "scene", "script", "cover", "climate", "media_player")
-
-private suspend fun fetchHaEntities(baseUrl: String, token: String): List<HaLiveEntity> = withContext(Dispatchers.IO) {
-    val clean = baseUrl.trimEnd('/')
-    if (clean.isBlank() || token.isBlank()) return@withContext emptyList()
-    runCatching {
-        val req = Request.Builder()
-            .url("$clean/api/states")
-            .header("Authorization", "Bearer $token")
-            .build()
-        haHttp.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) return@use emptyList()
-            val arr = JSONArray(resp.body?.string().orEmpty())
-            buildList {
-                for (i in 0 until arr.length()) {
-                    val o = arr.optJSONObject(i) ?: continue
-                    val eid = o.optString("entity_id")
-                    val domain = eid.substringBefore('.')
-                    if (domain !in HA_DOMAINS) continue
-                    val state = o.optString("state")
-                    if (state == "unavailable" || state == "unknown") continue
-                    val attrs = o.optJSONObject("attributes") ?: JSONObject()
-                    val name = attrs.optString("friendly_name", eid).ifBlank { eid }
-                    val detail = when (domain) {
-                        "light" -> {
-                            val b = attrs.optInt("brightness", -1)
-                            if (state == "on" && b >= 0) "${(b * 100 / 255)}%" else state.uppercase()
-                        }
-                        "climate" -> {
-                            val cur = attrs.optString("current_temperature")
-                            if (cur.isNotBlank()) "${cur}°C · ${state.uppercase()}" else state.uppercase()
-                        }
-                        else -> state.uppercase()
-                    }
-                    add(HaLiveEntity(eid, domain, name, state, detail))
-                }
-            }.sortedWith(compareByDescending<HaLiveEntity> { it.state == "on" }.thenBy { it.name.lowercase() })
-        }
-    }.getOrDefault(emptyList())
-}
-
-private suspend fun toggleHaEntity(baseUrl: String, token: String, entity: HaLiveEntity): Boolean = withContext(Dispatchers.IO) {
-    val clean = baseUrl.trimEnd('/')
-    if (clean.isBlank() || token.isBlank()) return@withContext false
-    val service = when (entity.domain) {
-        "scene", "script" -> "turn_on"
-        else -> "toggle"
-    }
-    val payload = JSONObject().put("entity_id", entity.entityId).toString().toRequestBody("application/json".toMediaType())
-    runCatching {
-        val req = Request.Builder()
-            .url("$clean/api/services/${entity.domain}/$service")
-            .header("Authorization", "Bearer $token")
-            .post(payload)
-            .build()
-        haHttp.newCall(req).execute().use { it.isSuccessful }
-    }.getOrDefault(false)
-}
-
 /**
- * TV-optimized Home Assistant control center:
- * Auto-loads live entities directly from HA REST API with room/domain filters and 1-click D-Pad toggles.
+ * TV-optimized Home Assistant control center backed by shared [HaLiveStateRepository]:
+ * - Instant 0 ms cached/WebSocket entity display (zero full `/api/states` reloads on tab click)
+ * - Optimistic D-Pad toggles with rollback on failure
+ * - Shared-clock [SkeletonEntityGrid] on cold empty state + [SkeletonSyncBadge] during refresh
  */
 @Composable
 fun HomeAssistantTabScreen(
@@ -172,6 +100,7 @@ fun HomeAssistantTabScreen(
     onBindFocusAction: ((() -> Unit) -> Unit)? = null,
     onBackHome: () -> Unit,
     topContentInset: androidx.compose.ui.unit.Dp = 0.dp,
+    haLiveRepo: HaLiveStateRepository? = null,
 ) {
     val cfg = configStore.current
     val tuning = tuningStore?.state?.collectAsState()?.value ?: TuningConfig()
@@ -179,20 +108,28 @@ fun HomeAssistantTabScreen(
     val hiddenSet = remember(tuning.haHiddenEntities) { HaEntityFilter.parseCsv(tuning.haHiddenEntities) }
     val scope = rememberCoroutineScope()
     val entryFocus = remember { FocusRequester() }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val repo = haLiveRepo ?: remember(context) {
+        (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.haLiveRepo
+            ?: HaLiveStateRepository()
+    }
+    val snap by repo.state.collectAsStateWithLifecycle()
+    val liveEntities = snap.entities
+    val loading = snap.isSyncing
     var filter by remember { mutableStateOf(HaFilter.Pinned) }
     var refreshKey by remember { mutableIntStateOf(0) }
-    var loading by remember { mutableStateOf(false) }
-    var liveEntities by remember { mutableStateOf<List<HaLiveEntity>>(emptyList()) }
     var optionsTarget by remember { mutableStateOf<HaLiveEntity?>(null) }
 
-    LaunchedEffect(cfg.haUrl, cfg.haToken, refreshKey) {
-        if (cfg.haUrl.isNotBlank() && cfg.haToken.isNotBlank()) {
-            loading = true
-            liveEntities = fetchHaEntities(cfg.haUrl, cfg.haToken)
-            loading = false
-            if (filter == HaFilter.Pinned && liveEntities.none { it.entityId.lowercase() in pinnedSet }) {
-                filter = HaFilter.Active
-            }
+    LaunchedEffect(cfg.haUrl, cfg.haToken) {
+        repo.configure(cfg.haUrl, cfg.haToken)
+        repo.setForeground(true)
+    }
+    LaunchedEffect(refreshKey) {
+        if (refreshKey > 0) repo.refreshNow()
+    }
+    LaunchedEffect(liveEntities.isNotEmpty()) {
+        if (liveEntities.isNotEmpty() && filter == HaFilter.Pinned && liveEntities.none { it.entityId.lowercase() in pinnedSet }) {
+            filter = HaFilter.Active
         }
     }
     LaunchedEffect(onBindFocusAction) {
@@ -249,7 +186,8 @@ fun HomeAssistantTabScreen(
                     fontSize = 13.sp,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                SkeletonSyncBadge(syncing = loading && liveEntities.isNotEmpty(), label = if (snap.isConnected) "Live" else "Syncing")
                 HaActionPill(
                     Icons.Default.Lightbulb,
                     if (ambilightEnabled) "Ambilight ON" else "Ambilight OFF",
@@ -265,7 +203,7 @@ fun HomeAssistantTabScreen(
                 ) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(Icons.Default.Dashboard, null, modifier = Modifier.size(16.dp))
-                        Text("Kiosk Dashboard", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.ui_kiosk_dashboard), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -316,14 +254,8 @@ fun HomeAssistantTabScreen(
                     }
                     Surface(
                         onClick = {
-                            if (entity.domain != "scene" && entity.domain != "script") {
-                                val nextState = if (isOn) "off" else "on"
-                                liveEntities = liveEntities.map {
-                                    if (it.entityId == entity.entityId) it.copy(state = nextState, detail = nextState.uppercase()) else it
-                                }
-                            }
                             scope.launch {
-                                val ok = toggleHaEntity(cfg.haUrl, cfg.haToken, entity)
+                                val ok = repo.toggle(entity.entityId)
                                 if (ok && (entity.domain == "scene" || entity.domain == "script")) refreshKey++
                             }
                         },
@@ -382,16 +314,18 @@ fun HomeAssistantTabScreen(
                     }
                 }
             }
+        } else if (loading && liveEntities.isEmpty()) {
+            SkeletonEntityGrid(columns = 4, count = 8, tileHeight = 114.dp, modifier = Modifier.weight(1f))
         } else {
             Box(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0x520F172A)).border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(18.dp)).padding(28.dp),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        if (loading) "Loading Home Assistant entities…" else "No matching Home Assistant entities in '${filter.label}'",
+                        "No matching Home Assistant entities in '${filter.label}'",
                         color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium,
                     )
-                    Text("Long-press OK on any tile to pin to top or hide. Use QR Sign-In to pair.", color = Color(0xFFCBD5E1), fontSize = 13.sp)
+                    Text(stringResource(R.string.ui_tile_long_press_hint), color = Color(0xFFCBD5E1), fontSize = 13.sp)
                 }
             }
         }
@@ -417,7 +351,7 @@ fun HomeAssistantTabScreen(
                 Text(target.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${target.entityId} · ${target.state.uppercase()}", color = Color(0xFF94A3B8), fontSize = 11.sp)
                 HaActionPill(Icons.Default.PowerSettingsNew, if (target.domain == "scene" || target.domain == "script") "Activate" else "Toggle") {
-                    scope.launch { toggleHaEntity(cfg.haUrl, cfg.haToken, target); refreshKey++ }
+                    scope.launch { repo.toggle(target.entityId); if (target.domain == "scene" || target.domain == "script") refreshKey++ }
                     optionsTarget = null
                 }
                 if (tuningStore != null) {

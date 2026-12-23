@@ -59,18 +59,18 @@ import java.util.Locale
 
 /**
  * Google TV-style full-screen Detail Overlay for Movies, Series & Live TV.
- * Supports Jellyfin/Plezy direct play priority, native Media3 fallback, and 1-click Seerr requests.
+ * Supports native Cinema & Media3 playback and 1-click Seerr requests.
  */
 @Composable
 fun MediaDetailOverlay(
     item: MediaDetailItem,
     configStore: EcosystemConfigStore,
     onDismiss: () -> Unit,
-    onPlayPlezy: () -> Unit,
-    onPlayJellyfin: () -> Unit,
+    onPlayJellyfin: () -> Unit = {},
     onPlayNative: () -> Unit,
     onRequestSeerr: () -> Unit,
     requestStatusText: String = "",
+    onPlayPrimary: () -> Unit = onPlayNative,
 ) {
     BackHandler(onBack = onDismiss)
     val isDe = Locale.getDefault().language.equals("de", ignoreCase = true)
@@ -219,11 +219,11 @@ fun MediaDetailOverlay(
                         )
                     } else if (item.isAvailableInJellyfin) {
                         DetailActionButton(
-                            label = if (isDe) "In Plezy starten" else "Play in Plezy",
+                            label = if (isDe) "In Cinema starten" else "Play in Cinema",
                             icon = Icons.Default.PlayArrow,
                             primary = true,
                             modifier = Modifier.focusRequester(primaryFocus),
-                            onClick = onPlayPlezy,
+                            onClick = onPlayPrimary,
                         )
                         DetailActionButton(
                             label = if (isDe) "Jellyfin öffnen" else "Open Jellyfin",
@@ -250,9 +250,9 @@ fun MediaDetailOverlay(
                             onClick = onRequestSeerr,
                         )
                         DetailActionButton(
-                            label = if (isDe) "In Plezy öffnen" else "Open Plezy",
+                            label = if (isDe) "In Cinema öffnen" else "Open Cinema",
                             icon = Icons.Default.Tv,
-                            onClick = onPlayPlezy,
+                            onClick = onPlayPrimary,
                         )
                     }
                     DetailActionButton(

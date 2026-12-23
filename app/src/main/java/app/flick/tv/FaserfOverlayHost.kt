@@ -1,23 +1,38 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 package app.flick.tv
 
+import app.flick.tv.R
+import androidx.compose.ui.res.stringResource
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import app.flick.tv.home.LauncherTab
 import app.flick.tv.settings.UnifiedFaserfSettingsHost
+import de.faserf.cinema.ui.CinemaHubScreen
+import de.faserf.common.DeviceModeHelper
 import de.faserf.common.FaserfLogger
 import de.faserf.common.FaserfRuntimeConfig
 import de.faserf.common.TuningConfig
+import de.faserf.videohub.VideoHubPhoneScreen
+import de.faserf.videohub.VideoHubTvScreen
+import kotlinx.coroutines.launch
 
 /**
  * Extracted overlay router keeping `MainActivity.kt` compact and routing all Settings,
- * Virtual Apps, Remote Control, Media Hub, and Hermes surfaces uniformly.
+ * Core-6 Virtual Apps (Settings, Remote, Cinema, Music, Video, Hermes), and Cast pairing prompts.
  */
 @Composable
 internal fun FaserfOverlayHost(
@@ -37,6 +52,13 @@ internal fun FaserfOverlayHost(
     onMusicAiMoodConsumed: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val cinemaSettings by ecosystem.cinemaSettingsStore.settings.collectAsState()
+    val castBoundPort by ecosystem.castBoundPort.collectAsState()
+    val pairedCastPeers by ecosystem.pairedCastPeers.collectAsState()
+    val pendingPairing by ecosystem.pendingCastPairing.collectAsState()
+    val isTv = BuildConfig.TV_ONLY || !DeviceModeHelper.isPhoneMode(context, ecoCfg.formFactorOverride)
+
     val dismissOverlay: () -> Unit = {
         val standalone = ecosystem.launchedStandalone
         ecosystem.closeOverlay()
@@ -65,13 +87,20 @@ internal fun FaserfOverlayHost(
                 configStore = ecosystem.configStore,
                 tuningStore = ecosystem.tuning,
                 ambilightStatusText = ambiStatus,
+                cinemaSettings = cinemaSettings,
+                onUpdateCinemaSettings = { transform -> ecosystem.cinemaSettingsStore.update(transform) },
+                castBoundPort = castBoundPort,
+                pairedCastPeers = pairedCastPeers,
+                onUnpairCastPeer = { peerId -> ecosystem.unpairCastPeer(peerId) },
                 openIntent = openAndroid,
                 onOpenCoreSettings = { ecosystem.closeOverlay(); onSelectTab(LauncherTab.ForYou) },
                 onOpenRemote = { ecosystem.openOverlay(EcosystemOverlay.TvRemote) },
-                onOpenMediaHub = { ecosystem.openOverlay(EcosystemOverlay.MediaHub) },
+                onOpenMediaHub = { ecosystem.openOverlay(EcosystemOverlay.Music) },
+                onOpenCinema = { ecosystem.openOverlay(EcosystemOverlay.Cinema) },
+                onOpenVideo = { ecosystem.openOverlay(EcosystemOverlay.Video) },
                 onOpenHermes = { ecosystem.openOverlay(EcosystemOverlay.HermesAgent) },
                 onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
-                onOpenUpdates = { openAndroid(Intent(Settings.ACTION_SETTINGS)) },
+                onOpenUpdates = { ecosystem.openOverlay(EcosystemOverlay.Updates) },
                 onOpenScreensaverSettings = { openAndroid(Intent(Settings.ACTION_DREAM_SETTINGS)) },
                 onResetDefaultLayout = onResetDefaultLayout,
                 onTriggerBackup = onTriggerBackup,
@@ -83,6 +112,71 @@ internal fun FaserfOverlayHost(
                 onExit = dismissOverlay,
             )
         }
+        EcosystemOverlay.Cinema,
+        EcosystemOverlay.MediaHub,
+        -> {
+            BackHandler { dismissOverlay() }
+            CinemaHubScreen(
+                coordinator = ecosystem.cinemaCoordinator,
+                offlineStore = ecosystem.cinemaOfflineStore,
+                onBackToLauncher = dismissOverlay,
+            )
+        }
+        EcosystemOverlay.Music -> {
+            BackHandler { dismissOverlay() }
+            if (isTv || BuildConfig.TV_ONLY) {
+                de.faserf.mediahub.tv.MusicAudioTvScreen(
+                    controller = ecosystem.playbackController,
+                    onBackHome = dismissOverlay,
+                    onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
+                    configStore = ecosystem.configStore,
+                    initialAiMood = pendingMusicAiMood,
+                    onAiMoodConsumed = onMusicAiMoodConsumed,
+                )
+            } else {
+                de.faserf.mediahub.phone.MusicPhoneScreen(controller = ecosystem.playbackController)
+            }
+        }
+        EcosystemOverlay.Video -> {
+            BackHandler { dismissOverlay() }
+            val videoState by ecosystem.videoHubController.uiState.collectAsState()
+            LaunchedEffect(ecoCfg.videoBackendPreference) {
+                ecosystem.videoHubController.setPreferredBackend(ecoCfg.videoBackendPreference)
+                ecosystem.videoHubController.loadFeeds()
+            }
+            if (isTv || BuildConfig.TV_ONLY) {
+                VideoHubTvScreen(
+                    state = videoState,
+                    onSelectSection = { ecosystem.videoHubController.selectSection(it) },
+                    onSearchQueryChange = { q -> ecosystem.videoHubController.updateSearchQuery(q) },
+                    onSubmitSearch = { q -> scope.launch { ecosystem.videoHubController.search(q) } },
+                    onPlayItem = { item -> scope.launch { ecosystem.videoHubController.playVideo(item) } },
+                    onRefreshFeeds = { scope.launch { ecosystem.videoHubController.refreshFeedsSilently() } },
+                    onToggleIncognito = { ecosystem.videoHubController.toggleIncognito() },
+                    onOpenShortcut = { kind -> scope.launch { ecosystem.videoHubController.openSection(kind) } },
+                    onOpenSetup = { ecosystem.videoHubController.openBackendSetup() },
+                    onBackHome = dismissOverlay,
+                    onTransportPlayPause = { ecosystem.videoHubController.togglePlayPause() },
+                    onTransportNext = { ecosystem.videoHubController.skipNext() },
+                    onTransportPrevious = { ecosystem.videoHubController.skipPrevious() },
+                )
+            } else {
+                VideoHubPhoneScreen(
+                    state = videoState,
+                    onSelectSection = { ecosystem.videoHubController.selectSection(it) },
+                    onSearchQueryChange = { q -> ecosystem.videoHubController.updateSearchQuery(q) },
+                    onSubmitSearch = { q -> scope.launch { ecosystem.videoHubController.search(q) } },
+                    onPlayItem = { item -> scope.launch { ecosystem.videoHubController.playVideo(item) } },
+                    onRefreshFeeds = { scope.launch { ecosystem.videoHubController.refreshFeedsSilently() } },
+                    onToggleIncognito = { ecosystem.videoHubController.toggleIncognito() },
+                    onOpenShortcut = { kind -> scope.launch { ecosystem.videoHubController.openSection(kind) } },
+                    onOpenSetup = { ecosystem.videoHubController.openBackendSetup() },
+                    onBackHome = dismissOverlay,
+                    onTransportPlayPause = { ecosystem.videoHubController.togglePlayPause() },
+                    onTransportNext = { ecosystem.videoHubController.skipNext() },
+                )
+            }
+        }
         EcosystemOverlay.HermesAgent -> {
             BackHandler { dismissOverlay() }
             de.faserf.hermesjarvis.suite.HermesSuperAppScreen(
@@ -91,6 +185,7 @@ internal fun FaserfOverlayHost(
                 isFullFleet = BuildConfig.FULL_FLEET,
                 onOpenCoreSurface = { id -> ecosystem.openSurfaceById(id, standalone = false) },
                 onExitHost = dismissOverlay,
+                sharedDomainClient = ecosystem.hermesDomainClient,
             )
         }
         is EcosystemOverlay.VirtualApp -> {
@@ -102,52 +197,81 @@ internal fun FaserfOverlayHost(
                 isFullFleet = BuildConfig.FULL_FLEET,
                 onOpenCoreSurface = { id -> ecosystem.openSurfaceById(id, standalone = false) },
                 onExitHost = dismissOverlay,
+                sharedDomainClient = ecosystem.hermesDomainClient,
             )
-        }
-        EcosystemOverlay.MediaHub -> {
-            if (ecoCfg.mediaHubNativeEnabled) {
-                BackHandler { dismissOverlay() }
-                de.faserf.mediahub.tv.MusicAudioTvScreen(
-                    controller = ecosystem.playbackController,
-                    onBackHome = dismissOverlay,
-                    onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
-                    configStore = ecosystem.configStore,
-                    onOpenSpotify = { q -> app.flick.tv.home.openSpotifyQuery(context, q) },
-                    initialAiMood = pendingMusicAiMood,
-                    onAiMoodConsumed = onMusicAiMoodConsumed,
-                )
-            } else {
-                de.faserf.mediahub.MediaHubEcosystemScreen(
-                    configStore = ecosystem.configStore,
-                    onPlayStream = { _, streamUrl ->
-                        app.flick.tv.home.openExternalVideo(context, ecosystem.configStore, streamUrl, onMessage)
-                    },
-                    onBack = dismissOverlay,
-                    videoPlayerMode = ecoCfg.mediaHubVideoPlayerMode,
-                    onOpenExternalVideo = { _, streamUrl ->
-                        app.flick.tv.home.openExternalVideo(context, ecosystem.configStore, streamUrl, onMessage)
-                    },
-                    controller = ecosystem.playbackController,
-                )
-            }
         }
         EcosystemOverlay.QrSsoLogin -> app.flick.tv.home.QrSsoLoginDialog(
             configStore = ecosystem.configStore,
             onAuthenticated = { user -> onMessage("Signed in as $user") },
             onDismiss = dismissOverlay,
         )
-        EcosystemOverlay.SetupWizard -> app.flick.tv.home.SetupWizardDialog(
-            configStore = ecosystem.configStore,
-            onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
-            onRestoreBackup = { onMessage("Checking latest Media Hub backup...") },
-            onFinish = dismissOverlay,
-        )
+        EcosystemOverlay.SetupWizard -> {
+            val showQrState = remember { androidx.compose.runtime.mutableStateOf(false) }
+            if (showQrState.value) {
+                app.flick.tv.home.QrSsoLoginDialog(
+                    configStore = ecosystem.configStore,
+                    onAuthenticated = { user ->
+                        onMessage("Signed in as $user")
+                        showQrState.value = false
+                    },
+                    onDismiss = { showQrState.value = false },
+                )
+            } else {
+                app.flick.tv.home.SetupWizardDialog(
+                    configStore = ecosystem.configStore,
+                    onOpenQrLogin = { showQrState.value = true },
+                    onRestoreBackup = { onMessage("Checking latest Media Hub backup...") },
+                    onFinish = dismissOverlay,
+                )
+            }
+        }
         EcosystemOverlay.TvRemote -> de.faserf.launcherux.TvRemoteScreen(
             configStore = ecosystem.configStore,
             onSendRemote = { payload -> de.faserf.hamqtt.HaMqttBridgeService.publishToPairedTv("remote/command", payload.toString()) },
             onSendMedia = { payload -> de.faserf.hamqtt.HaMqttBridgeService.publishToPairedTv("media_player/command", payload.toString()) },
             onBack = dismissOverlay,
         )
+        EcosystemOverlay.Updates -> {
+            val fleet = de.faserf.hamqtt.HaMqttBridgeService.fleetUpdaterOrNull()
+            val items by (fleet?.allItems ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList()) }).collectAsState()
+            val checking by (fleet?.isChecking ?: remember { kotlinx.coroutines.flow.MutableStateFlow(false) }).collectAsState()
+            val morpheRun by (fleet?.morpheLastRun ?: remember { kotlinx.coroutines.flow.MutableStateFlow(null) }).collectAsState()
+            val installedApps = remember(fleet) { fleet?.installedAppSummaries().orEmpty() }
+            LaunchedEffect(fleet) {
+                if (fleet != null && items.isEmpty()) fleet.checkAll()
+            }
+            de.faserf.updater.ui.CentralizedUpdateScreen(
+                items = items,
+                localDeviceId = ecoCfg.deviceId,
+                isChecking = checking,
+                morpheConfigured = ecoCfg.morpheConfigured,
+                morpheLastRun = morpheRun,
+                installedApps = installedApps,
+                onBack = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                onCheckAll = { scope.launch { fleet?.checkAll() } },
+                onUpdateItem = { item -> scope.launch { fleet?.runUpdate(item) } },
+                onCancelItem = { onMessage("Cancellation requested") },
+                onSkipItem = { item -> scope.launch { fleet?.haClient?.callUpdateService("skip", item.id) } },
+                onUpdateAll = { pending -> scope.launch { pending.forEach { fleet?.runUpdate(it) } } },
+                onTriggerMorpheRebuild = { scope.launch { fleet?.triggerMorpheRebuild(); onMessage("Morphe rebuild triggered") } },
+                onAddCustomSource = { src ->
+                    fleet?.addAndSyncCustomSource(src)
+                    scope.launch { fleet?.checkAll() }
+                    onMessage("Added ${src.name} and synced across fleet")
+                },
+                onOpenUrl = openDocsUrl,
+            )
+        }
         EcosystemOverlay.None -> Unit
+    }
+
+    pendingPairing?.let { req ->
+        AlertDialog(
+            onDismissRequest = { ecosystem.answerCastPairing(false) },
+            title = { Text(stringResource(R.string.ui_cast_pairing_request)) },
+            text = { Text("${req.peerName} wants to cast to this device.\n\nConfirmation code: ${req.verificationCode}") },
+            confirmButton = { Button(onClick = { ecosystem.answerCastPairing(true) }) { Text(stringResource(R.string.ui_approve)) } },
+            dismissButton = { TextButton(onClick = { ecosystem.answerCastPairing(false) }) { Text(stringResource(R.string.ui_reject)) } },
+        )
     }
 }

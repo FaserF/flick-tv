@@ -1,5 +1,7 @@
 package app.flick.tv.wallpaper
 
+import app.flick.tv.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -94,7 +96,7 @@ internal fun WallpaperSettingsPanel(settings: WallpaperSettings, onSave: (Wallpa
                 page = WallpaperPage.Sources
             })
         WallpaperPage.Slideshow -> TvPanel("Slideshow", onBack = { page = WallpaperPage.Sources }) {
-            Text("Selected photos and the photo folder rotate together.", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.ui_photos_rotate_together), style = MaterialTheme.typography.bodySmall)
             TvSettingRow("Next photo", icon = Icons.Default.PhotoLibrary, onClick = onNext)
             TvSettingRow("Shuffle", checked = settings.shuffle, icon = Icons.Default.Shuffle,
                 onClick = { save(settings.copy(shuffle = !settings.shuffle)) })
@@ -110,7 +112,7 @@ internal fun WallpaperSettingsPanel(settings: WallpaperSettings, onSave: (Wallpa
                 photoSaveRequest++
                 page = WallpaperPage.AddPhoto
             })
-            Text("For a collection, choose photos or a folder on the Wallpapers screen. No web server is needed.", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.ui_wallpaper_collection_hint), style = MaterialTheme.typography.bodySmall)
             if (settings.folderUri != null || settings.photos.isNotEmpty()) TvSettingRow("Clear photo selection", icon = Icons.Default.Remove,
                 onClick = { confirmClear = true })
         }
@@ -119,7 +121,7 @@ internal fun WallpaperSettingsPanel(settings: WallpaperSettings, onSave: (Wallpa
                 TvSettingRow("Choose more photos", icon = Icons.Default.AddPhotoAlternate, onClick = onChoosePhotos)
             }
             if (settings.photos.isEmpty()) item(key = "empty") {
-                Text("No individual photos selected. Your photo folder is configured separately.", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.ui_no_individual_photos), style = MaterialTheme.typography.bodyMedium)
             }
             itemsIndexed(settings.photos.take(MAX_CONFIGURED_PHOTOS), key = { _, photo -> photo.uri }) { index, photo ->
                 TvFocusSurface(onClick = { page = WallpaperPage.Photo(photo.uri) }, modifier = Modifier.fillMaxWidth(),
@@ -140,7 +142,7 @@ internal fun WallpaperSettingsPanel(settings: WallpaperSettings, onSave: (Wallpa
             page = WallpaperPage.Advanced
         }) {
             NativeTextField("Photo URL", url, { url = it.take(4096); error = null }, keyboardType = KeyboardType.Uri)
-            Text("Use a direct HTTP or HTTPS image address. The link is stored privately on this TV.", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.ui_direct_img_url_hint), style = MaterialTheme.typography.bodySmall)
             error?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             TvSettingRow(if (savingPhoto) "Saving…" else "Add photo", icon = Icons.Default.Add, onClick = {
                 val candidate = url.trim()
@@ -163,7 +165,7 @@ internal fun WallpaperSettingsPanel(settings: WallpaperSettings, onSave: (Wallpa
         is WallpaperPage.Photo -> TvPanel("Photo", onBack = { page = WallpaperPage.Photos }) {
             var previewFailed by remember(current.uri) { mutableStateOf(false) }
             Text(photoSourceLabel(current.uri), style = MaterialTheme.typography.bodyMedium)
-            if (previewFailed) Text("This photo could not be loaded.", style = MaterialTheme.typography.bodyMedium)
+            if (previewFailed) Text(stringResource(R.string.ui_photo_load_failed), style = MaterialTheme.typography.bodyMedium)
             else AsyncImage(model = current.uri, contentDescription = "Photo preview", contentScale = ContentScale.Fit,
                 onError = { previewFailed = true }, modifier = Modifier.fillMaxWidth().height(150.dp))
             TvSettingRow("Remove photo", icon = Icons.Default.Remove, onClick = {
@@ -180,7 +182,7 @@ internal fun WallpaperSettingsPanel(settings: WallpaperSettings, onSave: (Wallpa
         null -> Unit
     }
     if (confirmClear) TvDialog("Clear photo selection?", onDismiss = { confirmClear = false }) {
-        Text("Remove the selected photos and folder from Flick. The original files stay where they are.", style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.ui_remove_photos_hint), style = MaterialTheme.typography.bodyMedium)
         TvSettingRow("Cancel", onClick = { confirmClear = false })
         TvSettingRow("Clear selection", icon = Icons.Default.Remove, onClick = {
             save(settings.copy(folderUri = null, photos = emptyList()))

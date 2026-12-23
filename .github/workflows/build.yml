@@ -1,4 +1,4 @@
-name: Android CI & Signed APK
+name: Android CI, Per-ABI APKs & Windows Desktop
 
 on:
   push:
@@ -40,18 +40,11 @@ jobs:
       - name: Install Android SDK 35
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
 
-      - name: Install Gitleaks
-        run: |
-          set -euo pipefail
-          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.24.2/gitleaks_8.24.2_linux_x64.tar.gz -o /tmp/gitleaks.tar.gz
-          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
-          sudo mv /tmp/gitleaks /usr/local/bin/gitleaks
-          rm -f /tmp/gitleaks.tar.gz
-          gitleaks version
-
-      - name: Privacy Check
+      - name: Privacy & Zero-Brand Gates
         working-directory: smarthome-launcher
-        run: python3 scripts/check-privacy.py
+        run: |
+          python3 scripts/check-privacy.py
+          python3 scripts/check-branding.py
 
       - name: Decode Release Keystore (if configured)
         working-directory: smarthome-launcher
@@ -62,56 +55,139 @@ jobs:
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/smarthome-launcher/app/release.jks"
             echo "HAS_KEYSTORE=true" >> "$GITHUB_ENV"
           else
-            echo "::notice::ANDROID_KEYSTORE_BASE64 not set; building unsigned/debug APK."
+            echo "::notice::ANDROID_KEYSTORE_BASE64 not set; building unsigned release APKs."
             echo "HAS_KEYSTORE=false" >> "$GITHUB_ENV"
           fi
 
-      - name: Run Unit Tests & Build Release APKs (standard + fullFleet)
+      - name: Run Unit Tests, Lint & Build Per-ABI Release APKs
         working-directory: smarthome-launcher
         env:
           KS_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+          KS_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
+          SIGN_ENV=()
           if [ "$HAS_KEYSTORE" = "true" ]; then
-            FLICK_KEYSTORE_FILE="release.jks" \
-            FLICK_KEYSTORE_PASSWORD="$KS_PASSWORD" \
-            FLICK_KEY_ALIAS="$KS_ALIAS" \
-            FLICK_KEY_PASSWORD="$KS_KEY_PASSWORD" \
-            sh ./gradlew --no-daemon testStandardDebugUnitTest testFullFleetDebugUnitTest lintStandardRelease assembleStandardRelease assembleFullFleetRelease
-            cp app/build/outputs/apk/standard/release/app-standard-release.apk flick-tv-release.apk
-            cp app/build/outputs/apk/fullFleet/release/app-fullFleet-release.apk flick-tv-fullfleet-release.apk
+            SIGN_ENV=(
+              FLICK_KEYSTORE_FILE="release.jks"
+              FLICK_KEYSTORE_PASSWORD="$KS_PASSWORD"
+              FLICK_KEY_ALIAS="$KS_ALIAS"
+              FLICK_KEY_PASSWORD="$KS_KEY_PASSWORD"
+            )
+            APK_SUFFIX=""
           else
-            sh ./gradlew --no-daemon testStandardDebugUnitTest testFullFleetDebugUnitTest lintStandardRelease assembleStandardRelease assembleFullFleetRelease
-            cp app/build/outputs/apk/standard/release/app-standard-release-unsigned.apk flick-tv-release.apk
-            cp app/build/outputs/apk/fullFleet/release/app-fullFleet-release-unsigned.apk flick-tv-fullfleet-release.apk
+            APK_SUFFIX="-unsigned"
           fi
 
-      - name: Verify Signature & 16 KB Alignment
+          # 1. Unit tests & lint across standard + fullFleet + feature modules.
+          env "${SIGN_ENV[@]}" sh ./gradlew --no-daemon \
+            testStandardDebugUnitTest testFullFleetDebugUnitTest \
+            :core:cinema-engine:testDebugUnitTest \
+            :feature:cinema:testDebugUnitTest \
+            :feature:video-hub:testDebugUnitTest \
+            :feature:media-hub-ecosystem:testDebugUnitTest \
+            :feature:launcher-ux:testDebugUnitTest \
+            lintStandardRelease
+
+          # 2. armeabi-v7a: strictly TV-only optimized APK (`leanback required="true"`).
+          env "${SIGN_ENV[@]}" sh ./gradlew --no-daemon \
+            -PtvOnly=true -PtargetAbi=armeabi-v7a assembleStandardRelease
+          cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" \
+            "flick-tv-armeabi-v7a-tvonly.apk"
+
+          # 3. arm64-v8a: dual Android TV + Phone/Tablet APK.
+          env "${SIGN_ENV[@]}" sh ./gradlew --no-daemon \
+            -PtvOnly=false -PtargetAbi=arm64-v8a assembleStandardRelease assembleFullFleetRelease
+          cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" \
+            "flick-arm64-v8a.apk"
+          cp "app/build/outputs/apk/fullFleet/release/app-fullFleet-release${APK_SUFFIX}.apk" \
+            "flick-fullfleet-arm64-v8a.apk"
+
+          # 4. Universal fallback APK (all ABIs, TV + Phone).
+          env "${SIGN_ENV[@]}" sh ./gradlew --no-daemon \
+            -PtvOnly=false assembleStandardRelease
+          cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" \
+            "flick-tv-release.apk"
+
+      - name: Verify Signature, 16 KB Alignment & Per-ABI Form-Factor Manifests
         working-directory: smarthome-launcher
         run: |
+          set -euo pipefail
           BT="$ANDROID_HOME/build-tools/35.0.0"
-          if [ "$HAS_KEYSTORE" = "true" ]; then
-            "$BT/apksigner" verify --print-certs flick-tv-release.apk
-          fi
-          "$BT/zipalign" -c -P 16 -v 4 flick-tv-release.apk | tail -n 15 || echo "::warning::16 KB alignment check returned warnings."
+          for apk in flick-tv-armeabi-v7a-tvonly.apk flick-arm64-v8a.apk flick-fullfleet-arm64-v8a.apk flick-tv-release.apk; do
+            if [ "$HAS_KEYSTORE" = "true" ]; then
+              "$BT/apksigner" verify --print-certs "$apk"
+            fi
+            "$BT/zipalign" -c -P 16 -v 4 "$apk" | tail -n 10
+          done
+          # armeabi-v7a must declare android.software.leanback required='true'.
+          "$BT/aapt2" dump badging flick-tv-armeabi-v7a-tvonly.apk | grep -q "uses-feature:'android.software.leanback'"
+          # arm64-v8a must remain optional (TV + Phone).
+          "$BT/aapt2" dump badging flick-arm64-v8a.apk | grep -q "uses-feature-not-required:'android.software.leanback'"
+          sha256sum flick-tv-armeabi-v7a-tvonly.apk flick-arm64-v8a.apk flick-fullfleet-arm64-v8a.apk flick-tv-release.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - uses: actions/upload-artifact@v4
         with:
           name: flick-tv-release-apk
           path: |
+            smarthome-launcher/flick-tv-armeabi-v7a-tvonly.apk
+            smarthome-launcher/flick-arm64-v8a.apk
+            smarthome-launcher/flick-fullfleet-arm64-v8a.apk
             smarthome-launcher/flick-tv-release.apk
-            smarthome-launcher/flick-tv-fullfleet-release.apk
+            smarthome-launcher/SHA256SUMS.txt
           if-no-files-found: error
 
-      - name: Publish Release Asset
+      - name: Publish Release Assets
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: |
+            smarthome-launcher/flick-tv-armeabi-v7a-tvonly.apk
+            smarthome-launcher/flick-arm64-v8a.apk
+            smarthome-launcher/flick-fullfleet-arm64-v8a.apk
             smarthome-launcher/flick-tv-release.apk
-            smarthome-launcher/flick-tv-fullfleet-release.apk
+            smarthome-launcher/SHA256SUMS.txt
+
+  windows-desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: smarthome-launcher
+
+      - uses: actions/checkout@v4
+        with:
+          repository: FaserF/repo-template
+          ref: main
+          path: repo-template
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Test & Package Windows Desktop (.exe / .zip)
+        working-directory: smarthome-launcher
+        shell: pwsh
+        run: |
+          ./gradlew.bat --no-daemon :app-desktop:test :app-desktop:fetchMpvWindows :app-desktop:createAppImage
+          Compress-Archive -Path "desktop/app/build/app-image/*" -DestinationPath "SmartHomeLauncher-windows-x64.zip" -Force
+          if (Test-Path "desktop/app/packaging/windows/build-installer.ps1") {
+            pwsh -File desktop/app/packaging/windows/build-installer.ps1
+          }
+          Get-FileHash SmartHomeLauncher-windows-x64.* -Algorithm SHA256 | Format-Table -AutoSize
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smarthome-launcher-windows-x64
+          path: |
+            smarthome-launcher/SmartHomeLauncher-windows-x64.zip
+            smarthome-launcher/desktop/app/build/dist/*.exe
+          if-no-files-found: warn
 
   virtual-android-e2e:
     needs: verify
@@ -119,7 +195,7 @@ jobs:
     uses: FaserF/repo-template/.github/workflows/reusable-android-e2e.yml@main
     with:
       apk_artifact_name: flick-tv-release-apk
-      apk_path: .e2e-apk/flick-tv-release.apk
+      apk_path: .e2e-apk/flick-arm64-v8a.apk
       package_name: de.fabiseitz.launcher
       main_activity: de.fabiseitz.launcher/app.flick.tv.MainActivity
       dpad_smoke_keys: "22 20 19 4"

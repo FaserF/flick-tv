@@ -1,5 +1,7 @@
 package de.faserf.mediahub
 
+import de.faserf.mediahub.R
+import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -67,7 +69,7 @@ data class NowPlayingBannerState(
 
 /**
  * Full-width glassmorphic Now Playing Studio card displayed at the top of Movies & TV
- * whenever Spotify, YouTube Music, SmartTube, Plezy, Jellyfin, or Media Hub is active.
+ * whenever Media Hub, Spotify, YouTube Music, Cinema, or Jellyfin is active.
  */
 @Composable
 fun NowPlayingStudioCard(
@@ -172,7 +174,7 @@ fun NowPlayingStudioCard(
             ) {
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Icon(Icons.AutoMirrored.Filled.OpenInNew, null, modifier = Modifier.size(15.dp))
-                    Text("Open", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.media_open), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_eq_preset">10-Band-EQ-Profil</string>
+    <string name="media_albums">Alben</string>
+    <string name="media_artists">Künstler</string>
+    <string name="media_audio_dj_automix">Audio &amp; DJ-AutoMix</string>
+    <string name="media_cast_music_queue">Musikwarteschlange streamen</string>
+    <string name="media_continue_phone">Auf dem Handy fortsetzen</string>
+    <string name="media_dj_transition">DJ-Übergangsstil</string>
+    <string name="media_instant_mix">Sofort-Mix</string>
+    <string name="media_music_title">Musik</string>
+    <string name="media_music_audio">Musik &amp; Audio</string>
+    <string name="media_no_cast_receivers">Noch keine Cast-Empfänger gefunden. Gib oben einen Host oder eine IP ein.</string>
+    <string name="media_no_music_shelves">Noch keine Musikregale geladen.</string>
+    <string name="media_open">Öffnen</string>
+    <string name="media_output_target">Ausgabeziel</string>
+    <string name="media_refresh">Aktualisieren</string>
+    <string name="media_stream_error">Stream-Fehler</string>
+    <string name="media_synced_lyrics_hint">Synchronisierte Songtexte erscheinen automatisch, sobald verfügbar</string>
+    <string name="media_tracks">Titel</string>
+    <string name="media_transition_style_full">Übergangsstil (7 DJ + Schnitt)</string>
+</resources>

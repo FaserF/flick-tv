@@ -1,5 +1,7 @@
 package app.flick.tv.homeassistant
 
+import app.flick.tv.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
@@ -44,13 +46,13 @@ internal fun HomeDisplayPowerPicker(selected: HaControlSpec?, discover: suspend 
     }
     TvLazyPanel("TV standby detection", onBack = onBack, focusKey = loading) {
         item(key = "explanation") {
-            Text("Android normally detects screen-off itself. Choose a Home Assistant TV only if the box stays awake when the screen turns off. With Ask on startup, TV standby ends the current profile session.",
+            Text(stringResource(R.string.ui_tv_screen_off_help),
                 style = MaterialTheme.typography.bodyMedium)
         }
         item(key = "none") {
             TvChoiceRow("Android screen-off", selected = selected == null, onClick = { choose(null) })
         }
-        if (loading) item(key = "loading") { Text("Loading TVs…", style = MaterialTheme.typography.bodySmall) }
+        if (loading) item(key = "loading") { de.faserf.designsystem.glass.SkeletonListRows(count = 4, rowHeight = 54.dp) }
         error?.let { message -> item(key = "error") { Text(message, style = MaterialTheme.typography.bodySmall) } }
         if (!loading && error != null) item(key = "retry") {
             TvSettingRow("Retry", icon = Icons.Default.Refresh, onClick = { if (!saving) attempt++ })
@@ -63,10 +65,10 @@ internal fun HomeDisplayPowerPicker(selected: HaControlSpec?, discover: suspend 
             TvChoiceRow("${selected.name} (saved)", selected = true, onClick = { choose(selected) })
         }
         if (!loading && entities?.isEmpty() == true) item(key = "empty") {
-            Text("No TVs were found. The source must be a media player classified as a TV in Home Assistant.", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.ui_no_tvs_found), style = MaterialTheme.typography.bodySmall)
         }
         item(key = "offline") {
-            Text("TV off ends the session. An unavailable state or lost connection also ends it once. Local profiles and PINs still work offline; exact physical-TV wake detection needs a connected source.",
+            Text(stringResource(R.string.ui_tv_off_ends_session),
                 style = MaterialTheme.typography.bodySmall, color = FlickColors.Secondary)
         }
     }

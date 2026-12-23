@@ -24,7 +24,7 @@ data class PairedDeviceInfo(
 
 /**
  * Pairing PIN, one-scan QR secret, and hashed Bearer-token store for the
- * Tellyscope-style TV Companion Server ("Who has access").
+ * TV Companion Server access control ("Who has access").
  */
 class CompanionAuthStore(
     context: Context,

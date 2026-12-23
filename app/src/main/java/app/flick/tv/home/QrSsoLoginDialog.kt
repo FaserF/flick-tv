@@ -1,5 +1,7 @@
 package app.flick.tv.home
 
+import app.flick.tv.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -229,12 +231,12 @@ fun QrSsoLoginDialog(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.size(9.dp).background(if (connectedUser != null) Color(0xFF22C55E) else Color(0xFF38BDF8), CircleShape))
-                    Text("HOME ASSISTANT SSO", color = Color(0xFF38BDF8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.ui_ha_sso_badge), color = Color(0xFF38BDF8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     if (targetHost.isNotBlank()) {
                         Text("· $targetHost", color = Color(0xFF7DD3FC), fontSize = 10.sp, fontWeight = FontWeight.Medium)
                     }
                 }
-                Text("Sign in with QR Code", style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.ui_sign_in_qr), style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
                 Text(statusText, color = Color(0xFFCBD5E1), fontSize = 12.5.sp)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (userCode.isNotBlank()) {
@@ -273,7 +275,7 @@ fun QrSsoLoginDialog(
                     ) {
                         Row(Modifier.padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Default.Refresh, null, modifier = Modifier.size(16.dp))
-                            Text("New Code", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.ui_new_code), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     Surface(

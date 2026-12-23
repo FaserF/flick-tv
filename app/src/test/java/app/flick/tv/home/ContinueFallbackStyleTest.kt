@@ -7,8 +7,8 @@ import org.junit.Test
 class ContinueFallbackStyleTest {
     @Test
     fun selectionIsDeterministicForSameItem() {
-        val first = ContinueFallbackStyles.selectVariantIndex("com.edde746.plezy", "Wednesday")
-        val second = ContinueFallbackStyles.selectVariantIndex("com.edde746.plezy", "wednesday")
+        val first = ContinueFallbackStyles.selectVariantIndex("virtual.faserf.cinema", "Wednesday")
+        val second = ContinueFallbackStyles.selectVariantIndex("virtual.faserf.cinema", "wednesday")
         assertEquals(first, second)
         assertTrue(first in ContinueFallbackStyles.palettes.indices)
     }
@@ -22,7 +22,7 @@ class ContinueFallbackStyleTest {
             "Magical Explorer",
             "Kaguya-sama: Love Is War",
         )
-        val variants = titles.map { ContinueFallbackStyles.selectVariantIndex("com.edde746.plezy", it) }.toSet()
+        val variants = titles.map { ContinueFallbackStyles.selectVariantIndex("virtual.faserf.cinema", it) }.toSet()
         assertTrue("Expected at least 3 distinct fallback palettes, got $variants", variants.size >= 3)
     }
 }

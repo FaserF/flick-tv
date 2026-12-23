@@ -1,5 +1,7 @@
 package app.flick.tv.home
 
+import app.flick.tv.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -131,7 +133,7 @@ fun PixelPhoneDrawer(
             ) {
                 Icon(Icons.Default.Search, null, tint = Color(0xFFCBD5E1), modifier = Modifier.size(20.dp))
                 Box(Modifier.weight(1f)) {
-                    if (searchQuery.isEmpty()) Text("Search apps & smart home", color = Color(0xFF94A3B8), fontSize = 15.sp)
+                    if (searchQuery.isEmpty()) Text(stringResource(R.string.ui_search_apps_home), color = Color(0xFF94A3B8), fontSize = 15.sp)
                     BasicTextField(
                         value = searchQuery,
                         onValueChange = onSearchChange,

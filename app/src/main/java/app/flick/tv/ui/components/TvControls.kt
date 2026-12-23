@@ -24,6 +24,8 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import app.flick.tv.ui.theme.FlickColors
 import app.flick.tv.ui.theme.TvLayout
+import de.faserf.designsystem.glass.FaserfGlassTier
+import de.faserf.designsystem.glass.LocalFaserfGlassTier
 
 /** Material owns focus and accessibility; remote gestures finish on the control that began them. */
 @Composable
@@ -43,6 +45,8 @@ fun TvFocusSurface(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interactions = interactionSource ?: remember { MutableInteractionSource() }
+    val glassTier = LocalFaserfGlassTier.current
+    val useGlow = glassTier == FaserfGlassTier.ULTRA_LENS || glassTier == FaserfGlassTier.FROST_BLUR
     Surface(
         // These remain available to accessibility actions. Hardware activation is handled below.
         onClick = onClick,
@@ -61,7 +65,9 @@ fun TvFocusSurface(
             pressedContentColor = FlickColors.FocusForeground,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = focusedScale, pressedScale = if (focusedScale > 1f) 1.01f else 1f),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(focusedGlowColor, focusedGlowElevation)),
+        glow = ClickableSurfaceDefaults.glow(
+            focusedGlow = if (useGlow) Glow(focusedGlowColor, focusedGlowElevation) else Glow.None,
+        ),
         border = ClickableSurfaceDefaults.border(
             focusedBorder = Border(BorderStroke(focusedBorderWidth, focusedBorderColor), shape = shape),
         ),

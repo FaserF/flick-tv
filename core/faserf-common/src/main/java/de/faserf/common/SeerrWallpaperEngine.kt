@@ -1,15 +1,14 @@
 package de.faserf.common
 
+import de.faserf.ecosystem.http.FaserfHttpPool
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 
 data class SeerrWallpaperItem(
     val id: String,
@@ -33,10 +32,7 @@ data class SeerrWallpaperItem(
 object SeerrWallpaperEngine {
     private const val TMDB_BACKDROP_BASE = "https://image.tmdb.org/t/p/w1280"
 
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(6, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
-        .build()
+    private val http = FaserfHttpPool.client(connectTimeoutMs = 6_000, readTimeoutMs = 10_000)
 
     @Volatile
     private var cachedUser: String? = null

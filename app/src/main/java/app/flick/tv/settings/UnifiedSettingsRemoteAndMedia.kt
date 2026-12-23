@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 package app.flick.tv.settings
 
 import de.faserf.common.EcosystemConfigStore
@@ -10,7 +10,7 @@ import de.faserf.settingsui.SettingsSchema
 import de.faserf.settingsui.SettingsSection
 import de.faserf.settingsui.SettingsTone
 
-/** Section 3 (Remote Control / Tellyscope) and Section 4 (Media Hub / Revera). */
+/** Section 3 (Remote Control) and Section 4 (Native Music Hub). */
 internal fun buildRemoteAndMediaSections(
     configStore: EcosystemConfigStore,
     tuningStore: TuningConfigStore,
@@ -25,19 +25,19 @@ internal fun buildRemoteAndMediaSections(
 
     val remoteSection = SettingsSection(
         id = SettingsSchema.SECTION_TV_REMOTE,
-        title = "Remote Control (Tellyscope)",
+        title = "Remote Control",
         subtitle = "Companion server, loopback ADB, haptics & Ambilight",
         iconKey = "tv_remote",
         iconTint = SettingsTone.TEAL,
         order = 2,
-        keywords = listOf("remote", "tellyscope", "adb", "debloat", "haptics", "ambilight", "wol"),
+        keywords = listOf("remote", "adb", "debloat", "haptics", "ambilight", "wol"),
         groups = listOf(
             SettingsCardGroup(
                 id = "remote_controls",
                 title = "Companion & ADB",
                 entries = listOf(
                     SettingsEntry.Action(
-                        id = "open_tellyscope",
+                        id = "open_tv_remote",
                         title = "Open Remote Control Suite",
                         summary = "D-Pad, Touchpad, Apps, APK Installer, Files, Debloat & Shell",
                         iconKey = "tv_remote",
@@ -99,12 +99,12 @@ internal fun buildRemoteAndMediaSections(
 
     val mediaSection = SettingsSection(
         id = SettingsSchema.SECTION_MEDIA_HUB,
-        title = "Media Hub (Revera)",
-        subtitle = "Native player, video engine, crossfade, SponsorBlock & lyrics",
-        iconKey = "media_hub",
+        title = "Music Hub",
+        subtitle = "Native multi-provider audio (Spotify, YT Music, SoundCloud, Jellyfin/Emby, Radio)",
+        iconKey = "music",
         iconTint = SettingsTone.PURPLE,
-        order = 3,
-        keywords = listOf("media", "revera", "music", "jellyfin", "seerr", "crossfade", "sponsorblock", "lyrics"),
+        order = 7,
+        keywords = listOf("media", "music", "spotify", "youtube", "soundcloud", "jellyfin", "emby", "crossfade", "sponsorblock", "lyrics"),
         groups = listOf(
             SettingsCardGroup(
                 id = "media_core",
@@ -112,16 +112,16 @@ internal fun buildRemoteAndMediaSections(
                 entries = listOf(
                     SettingsEntry.Action(
                         id = "open_media_hub",
-                        title = "Open Media Hub",
-                        summary = "Movies, shows, music library, radio & requests",
-                        iconKey = "media_hub",
+                        title = "Open Music Hub",
+                        summary = "All providers, instant mix, queue, cast & synced lyrics",
+                        iconKey = "music",
                         iconTint = SettingsTone.PURPLE,
                         onClick = onOpenMediaHub,
                     ),
                     SettingsEntry.Toggle(
                         id = "media_native",
-                        title = "Native Media Hub Engine",
-                        summary = "Use built-in Media3 player & audio queue",
+                        title = "Native Media Engine",
+                        summary = "Use built-in Media3 dual-deck gapless audio queue",
                         checked = cfg.mediaHubNativeEnabled,
                         onCheckedChange = { v -> configStore.update { it.copy(mediaHubNativeEnabled = v) } },
                     ),
@@ -151,12 +151,12 @@ internal fun buildRemoteAndMediaSections(
                     ),
                     SettingsEntry.SingleChoice(
                         id = "video_player_mode",
-                        title = "Video Player Mode",
+                        title = "Cinema Routing Preference",
                         selectedId = cfg.mediaHubVideoPlayerMode,
                         options = listOf(
-                            SettingsChoiceOption("auto", "Automatic"),
+                            SettingsChoiceOption("auto", "Automatic (Native mpv)"),
                             SettingsChoiceOption("native_media3", "Built-in Media3"),
-                            SettingsChoiceOption("jellyfin_client", "External Jellyfin Client"),
+                            SettingsChoiceOption("jellyfin_client", "External Client Override"),
                         ),
                         onSelect = { v -> configStore.update { it.copy(mediaHubVideoPlayerMode = v) } },
                     ),

@@ -138,7 +138,7 @@ fun SmartFeedHeroRow(
     ) {
         itemsIndexed(cards, key = { _, c -> c.id }) { index, card ->
             val isExpanded = card.id == activeCard.id
-            Box(modifier = Modifier.animateContentSize(animationSpec = tween(260))) {
+            Box(modifier = Modifier) {
                 if (isExpanded) {
                     SmartFeedHeroCard(
                         card = card,

@@ -41,6 +41,10 @@ class HaMqttBridgeService : Service() {
     private lateinit var adb: LoopbackAdbClient
     private lateinit var dualNotify: DualNotificationEngine
     private lateinit var updater: MultiTargetUpdateOrchestrator
+    lateinit var fleetUpdater: FleetUpdateOrchestrator
+        private set
+    lateinit var remoteSettings: RemoteSettingsSyncBridge
+        private set
     private lateinit var audio: AudioManager
     lateinit var companionServer: de.faserf.hamqtt.companion.TvCompanionServer
         private set
@@ -66,6 +70,8 @@ class HaMqttBridgeService : Service() {
             val base = HaMqttDiscovery.baseTopic(cfg.topicPrefix, cfg.deviceId)
             mqtt.publish("$base/update/${st.target}/state", st.toJson().toString(), retained = true)
         }
+        fleetUpdater = FleetUpdateOrchestrator(this, configStore, adb, mqtt, scope)
+        remoteSettings = RemoteSettingsSyncBridge(configStore, mqtt)
 
         registerMqttHandlers()
         val companionAuth = de.faserf.hamqtt.companion.CompanionAuthStore(this)
@@ -130,6 +136,9 @@ class HaMqttBridgeService : Service() {
         }
         publishDiscoveryPayloads()
         updater.checkAll()
+        scope.launch { fleetUpdater.checkAll() }
+        val platform = if (packageManager.hasSystemFeature("android.software.leanback")) "android-tv" else "android"
+        remoteSettings.publishLocalSnapshot(platform)
         publishTelemetry()
     }
 
@@ -164,6 +173,8 @@ class HaMqttBridgeService : Service() {
             sendBroadcast(Intent(ACTION_SET_BANNER).setPackage(packageName).putExtra("text", payload))
             mqtt.publish("$base/text/home_banner/state", payload, retained = true)
         }
+        if (::fleetUpdater.isInitialized) fleetUpdater.registerMqttSync()
+        if (::remoteSettings.isInitialized) remoteSettings.registerMqttHandlers()
     }
 
     private fun publishDiscoveryPayloads() {
@@ -423,6 +434,12 @@ class HaMqttBridgeService : Service() {
             svc.companionServer.auth.rotatePairingSession()
             return svc.companionServer.pairingSummaryJson()
         }
+
+        fun fleetUpdaterOrNull(): FleetUpdateOrchestrator? =
+            instance?.takeIf { it::fleetUpdater.isInitialized }?.fleetUpdater
+
+        fun remoteSettingsOrNull(): RemoteSettingsSyncBridge? =
+            instance?.takeIf { it::remoteSettings.isInitialized }?.remoteSettings
 
         private const val CH_BRIDGE = "faserf_mqtt_bridge"
         private const val NOTIF_ID = 4201

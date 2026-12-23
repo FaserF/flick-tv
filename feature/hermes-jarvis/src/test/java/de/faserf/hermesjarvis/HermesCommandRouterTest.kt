@@ -9,7 +9,7 @@ import org.junit.Test
 class HermesCommandRouterTest {
     private val apps = listOf(
         "YouTube Music" to "com.google.android.youtube.tvmusic",
-        "Plezy" to "com.edde746.plezy",
+        "Cinema" to "virtual.faserf.cinema",
         "Spotify" to "com.spotify.tv.android",
     )
     private val continues = listOf(
@@ -28,9 +28,9 @@ class HermesCommandRouterTest {
         assertNotNull(deAscii)
         assertEquals("com.spotify.tv.android", deAscii!!.actions.first().target)
 
-        val en = HermesCommandRouter.routeLocalCommand("open plezy", apps, continues, false)
+        val en = HermesCommandRouter.routeLocalCommand("open cinema", apps, continues, false)
         assertNotNull(en)
-        assertEquals("com.edde746.plezy", en!!.actions.first().target)
+        assertEquals("virtual.faserf.cinema", en!!.actions.first().target)
     }
 
     @Test

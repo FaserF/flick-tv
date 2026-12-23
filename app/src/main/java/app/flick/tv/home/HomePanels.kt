@@ -1,5 +1,7 @@
 package app.flick.tv.home
 
+import app.flick.tv.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
 import app.flick.tv.profiles.Profile
 import app.flick.tv.profiles.ProfileSession
@@ -39,7 +41,7 @@ internal fun HomePanels(panel: HomePanel?, state: HomeState, actions: HomeAction
             state.haConfiguration.displayPowerEntity, actions.discoverDisplayPlayers, actions.saveDisplayPowerEntity,
             onBack = { onPanel(HomePanel.ProfileStartup) })
         else TvPanel("TV standby detection", onBack = { onPanel(HomePanel.ProfileStartup) }) {
-            Text("Connect Home Assistant before changing the optional TV source. Android screen-off detection still works.")
+            Text(stringResource(R.string.ui_connect_ha_before_tv))
         }
         is HomePanel.EditProfile -> ProfileEditor(panel.profile, state.settings.profiles, state.apps, ProfileSession.startup(state.settings),
             actions.saveProfile, actions.deleteProfile, actions.setProfileApp, actions.chooseProfilePhoto, actions.removeProfilePhoto,

@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -52,20 +53,40 @@ fun SeerrWallpaperBackdrop(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val metaAlpha by animateFloatAsState(if (showHeroMeta && !isPhone) 1f else 0f, tween(220), label = "heroMetaAlpha")
+    val glassTier = de.faserf.designsystem.glass.LocalFaserfGlassTier.current
+    val isOledZeroBlur = glassTier == de.faserf.designsystem.glass.FaserfGlassTier.OLED_ZERO_BLUR
+    val metaAlpha by animateFloatAsState(if (showHeroMeta && !isPhone) 1f else 0f, tween(if (isOledZeroBlur) 0 else 180), label = "heroMetaAlpha")
     val shadow = remember { Shadow(Color(0xD9000000), Offset(0f, 2f), 10f) }
+    val verticalScrim = remember {
+        Brush.verticalGradient(
+            0.0f to Color(0xB0020617),
+            0.18f to Color(0x22020617),
+            0.38f to Color(0x28020617),
+            0.58f to Color(0xD4020617),
+            1.0f to Color(0xFA020617),
+        )
+    }
+    val horizontalScrim = remember {
+        Brush.horizontalGradient(
+            0.0f to Color(0xCC020617),
+            0.45f to Color(0x44020617),
+            1.0f to Color(0x55020617),
+        )
+    }
+    val targetW = if (isPhone) 1280 else 960
+    val targetH = if (isPhone) 720 else 540
 
     Box(modifier = modifier.fillMaxSize()) {
         Crossfade(
             targetState = item,
-            animationSpec = tween(550),
+            animationSpec = tween(if (isOledZeroBlur) 0 else if (isPhone) 380 else 180),
             label = "SeerrBackdropCrossfade",
             modifier = Modifier.fillMaxSize(),
         ) { current ->
-            val req = remember(current.backdropUrl, context) {
+            val req = remember(current.backdropUrl, targetW, targetH, context) {
                 ImageRequest.Builder(context)
                     .data(current.backdropUrl)
-                    .size(1280, 720)
+                    .size(targetW, targetH)
                     .crossfade(false)
                     .allowHardware(true)
                     .allowRgb565(true)
@@ -80,26 +101,12 @@ fun SeerrWallpaperBackdrop(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
-                // Clean cinematic scrim: light top header protection, rich dark bottom half for crisp rows
+                // Single-pass merged scrim (cuts TV GPU overdraw in half)
                 Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(
-                            0.0f to Color(0xB0020617),
-                            0.18f to Color(0x22020617),
-                            0.38f to Color(0x28020617),
-                            0.58f to Color(0xD4020617),
-                            1.0f to Color(0xFA020617),
-                        ),
-                    ),
-                )
-                Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.horizontalGradient(
-                            0.0f to Color(0xCC020617),
-                            0.45f to Color(0x44020617),
-                            1.0f to Color(0x55020617),
-                        ),
-                    ),
+                    Modifier.fillMaxSize().drawBehind {
+                        drawRect(brush = verticalScrim)
+                        drawRect(brush = horizontalScrim)
+                    },
                 )
                 if (!isPhone && current.title.isNotBlank()) {
                     Column(

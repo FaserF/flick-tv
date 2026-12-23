@@ -1,14 +1,22 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 package app.flick.tv.settings
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import app.flick.tv.BuildConfig
+import app.flick.tv.R
+import de.faserf.cast.crypto.CastPairedPeer
+import de.faserf.cinemaproto.settings.CinemaSettings
 import de.faserf.common.DeviceModeHelper
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.TuningConfigStore
@@ -19,19 +27,26 @@ import de.faserf.settingsui.SettingsSchema
 import de.faserf.settingsui.SettingsTone
 
 /**
- * Single unified adaptive Settings entrypoint:
- * - Phone: Pixel 11 Pro Android 16/17 M3 Expressive segmented UI
- * - Android TV: Google TV Streamer 420.dp quick-settings -> 2-pane split view
+ * Single unified adaptive Settings entrypoint exposing OS, Launcher, Remote,
+ * Cinema (~49 V3 settings + Subtitles), Video Bridge (4-tier backend),
+ * Servers & Cast paired devices, Music Hub, Hermes Core-6, and GPL-3.0 Credits.
  */
 @Composable
 fun UnifiedFaserfSettingsHost(
     configStore: EcosystemConfigStore,
     tuningStore: TuningConfigStore,
     ambilightStatusText: String,
+    cinemaSettings: CinemaSettings = CinemaSettings(),
+    onUpdateCinemaSettings: ((CinemaSettings) -> CinemaSettings) -> Unit = {},
+    castBoundPort: Int = -1,
+    pairedCastPeers: List<CastPairedPeer> = emptyList(),
+    onUnpairCastPeer: (String) -> Unit = {},
     openIntent: (Intent) -> Unit,
     onOpenCoreSettings: () -> Unit,
     onOpenRemote: () -> Unit,
     onOpenMediaHub: () -> Unit,
+    onOpenCinema: () -> Unit = onOpenMediaHub,
+    onOpenVideo: () -> Unit = {},
     onOpenHermes: () -> Unit,
     onOpenQrLogin: () -> Unit,
     onOpenUpdates: () -> Unit,
@@ -49,10 +64,32 @@ fun UnifiedFaserfSettingsHost(
     val context = LocalContext.current
     val cfg by configStore.state.collectAsState()
     val tuning by tuningStore.state.collectAsState()
-    val isTv = !DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride)
+    val isTv = BuildConfig.TV_ONLY || !DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride)
+    var showCredits by remember { mutableStateOf(false) }
 
-    val schema = remember(cfg, tuning, ambilightStatusText, isTv) {
+    val clipboard = remember(context) { context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager }
+    val exportCinemaJson: () -> Unit = {
+        val json = cinemaSettings.exportJson()
+        clipboard?.setPrimaryClip(ClipData.newPlainText("CinemaSettings", json))
+        onMessage(context.getString(R.string.msg_cinema_json_copied))
+    }
+    val importCinemaJson: () -> Unit = {
+        val raw = clipboard?.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+        if (raw.isBlank()) {
+            onMessage(context.getString(R.string.msg_clipboard_empty))
+        } else {
+            runCatching { CinemaSettings.importJson(raw) }
+                .onSuccess { imported ->
+                    onUpdateCinemaSettings { imported }
+                    onMessage(context.getString(R.string.msg_cinema_json_imported))
+                }
+                .onFailure { onMessage(context.getString(R.string.msg_cinema_json_invalid)) }
+        }
+    }
+
+    val schema = remember(context, cfg, tuning, ambilightStatusText, isTv, cinemaSettings, castBoundPort, pairedCastPeers) {
         val osAndLauncher = buildOsAndLauncherSections(
+            context = context,
             configStore = configStore,
             tuningStore = tuningStore,
             openIntent = openIntent,
@@ -62,6 +99,10 @@ fun UnifiedFaserfSettingsHost(
             onTriggerBackup = onTriggerBackup,
             onTriggerRestore = onTriggerRestore,
         )
+        val cinemaSection = buildCinemaSection(cinemaSettings, onUpdateCinemaSettings, onOpenCinema, exportCinemaJson, importCinemaJson)
+        val subtitlesSection = buildCinemaSubtitlesSection(cinemaSettings, onUpdateCinemaSettings)
+        val videoSection = buildVideoBackendSection(context, configStore, onOpenVideo, onMessage)
+        val serversSection = buildServersAndCastSection(configStore, castBoundPort, pairedCastPeers, onUnpairCastPeer, onOpenCinema, onOpenQrLogin)
         val remoteAndMedia = buildRemoteAndMediaSections(
             configStore = configStore,
             tuningStore = tuningStore,
@@ -78,6 +119,7 @@ fun UnifiedFaserfSettingsHost(
             onOpenQrLogin = onOpenQrLogin,
             onOpenUpdates = onOpenUpdates,
             onOpenDocsUrl = onOpenDocsUrl,
+            onOpenCredits = { showCredits = true },
             onMessage = onMessage,
         )
         val displayDevice = if (!isTv && cfg.deviceName.equals("Android TV", ignoreCase = true)) {
@@ -86,7 +128,8 @@ fun UnifiedFaserfSettingsHost(
             cfg.deviceName
         }
         SettingsSchema(
-            sections = osAndLauncher + remoteAndMedia + hermesAndAbout,
+            sections = (osAndLauncher + cinemaSection + subtitlesSection + videoSection + serversSection + remoteAndMedia + hermesAndAbout)
+                .sortedBy { it.order },
             accountHeader = SettingsAccountHeader(
                 displayName = displayDevice,
                 subtitle = if (cfg.hermesConfigured) "Connected to Hermes Hub" else "Offline / Local Mode",
@@ -106,4 +149,8 @@ fun UnifiedFaserfSettingsHost(
         onExit = onExit,
         modifier = modifier,
     )
+
+    if (showCredits) {
+        OpenSourceCreditsDialog(onDismiss = { showCredits = false })
+    }
 }

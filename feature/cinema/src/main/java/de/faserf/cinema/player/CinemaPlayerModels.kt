@@ -1,0 +1,227 @@
+package de.faserf.cinema.player
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import de.faserf.cinema.engine.mpv.TrackInfo
+import de.faserf.cinema.engine.mpv.VideoLayout
+import de.faserf.cinemaproto.api.MediaChapter
+import de.faserf.cinemaproto.api.MediaItem
+import de.faserf.cinemaproto.api.MediaSegment
+import de.faserf.cinemaproto.api.MediaSegmentType
+import de.faserf.cinemaproto.api.TrickplayManifest
+import de.faserf.cinemaproto.settings.DeepLinkPlayMode
+import de.faserf.cinemaproto.settings.FaserfDeepLink
+import de.faserf.cinemaproto.settings.FaserfDeepLinks
+import de.faserf.cinemaproto.settings.ShaderPreset
+
+/** Aspect / zoom mode exposed in Cinema OSD and touch gesture overlays. */
+enum class CinemaZoomPreset(val label: String, val layoutMode: VideoLayout.Mode) {
+    FIT("Fit", VideoLayout.Mode.FIT),
+    FILL("Fill", VideoLayout.Mode.FILL),
+    STRETCH("Stretch", VideoLayout.Mode.STRETCH),
+    ORIGINAL("Original", VideoLayout.Mode.ORIGINAL),
+}
+
+/** Active interactive skip prompt (Intro / Credits / Recap). */
+data class SkipPromptState(
+    val segment: MediaSegment,
+    val autoSkipRemainingSeconds: Int? = null,
+) {
+    val label: String
+        get() = when (segment.type) {
+            MediaSegmentType.INTRO -> "Skip Intro"
+            MediaSegmentType.OUTRO -> "Skip Credits"
+            MediaSegmentType.RECAP -> "Skip Recap"
+            MediaSegmentType.PREVIEW -> "Skip Preview"
+            MediaSegmentType.COMMERCIAL -> "Skip Ad"
+            MediaSegmentType.UNKNOWN -> "Skip"
+        }
+}
+
+/** Next-episode prompt state displayed near the end of an episode. */
+data class NextEpisodePrompt(
+    val episode: MediaItem,
+    val countdownSeconds: Int,
+)
+
+/** Live UI snapshot rendered by [TvPlayerOsdOverlay] and [PhonePlayerGestureOverlay]. */
+data class CinemaPlayerUiState(
+    val title: String = "",
+    val subtitle: String = "",
+    val isLive: Boolean = false,
+    val isLoading: Boolean = true,
+    val isPaused: Boolean = false,
+    val isBuffering: Boolean = false,
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val speed: Double = 1.0,
+    val zoomPercent: Int = 100,
+    val zoomPreset: CinemaZoomPreset = CinemaZoomPreset.FIT,
+    val audioOffsetMs: Int = 0,
+    val subtitleOffsetMs: Int = 0,
+    val sleepTimerRemainingMin: Int? = null,
+    val activeShader: ShaderPreset = ShaderPreset.NONE,
+    val ambientGlowEnabled: Boolean = false,
+    val tracks: List<TrackInfo> = emptyList(),
+    val chapters: List<MediaChapter> = emptyList(),
+    val segments: List<MediaSegment> = emptyList(),
+    val activeSkip: SkipPromptState? = null,
+    val nextEpisodePrompt: NextEpisodePrompt? = null,
+    val trickplayUrl: String? = null,
+    val scrubPreviewMs: Long? = null,
+    val fileInfoSummary: String = "",
+    val isOsdVisible: Boolean = true,
+    val isDisplaySwitching: Boolean = false,
+    val isInPip: Boolean = false,
+    val error: String? = null,
+) {
+    val audioTracks: List<TrackInfo> get() = tracks.filter { it.type == "audio" }
+    val subtitleTracks: List<TrackInfo> get() = tracks.filter { it.type == "sub" }
+
+    val progressFraction: Float
+        get() = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+}
+
+/** Typed launch request decoded from explicit Intent extras or `faserf-app://cinema/play|live` deep links. */
+data class CinemaPlayerLaunchRequest(
+    val serverId: String? = null,
+    val profile: String? = null,
+    val itemId: String? = null,
+    val mediaSourceId: String? = null,
+    val channelId: String? = null,
+    val channelNumber: String? = null,
+    val localFilePath: String? = null,
+    val title: String? = null,
+    val startMs: Long = 0L,
+    val isLive: Boolean = false,
+    val playMode: DeepLinkPlayMode = DeepLinkPlayMode.DEFAULT,
+    val tmdbId: String? = null,
+    val tvdbId: String? = null,
+    val imdbId: String? = null,
+)
+
+/** Pure deep-link dispatcher testable on JVM without Android framework classes. */
+object CinemaDeepLinkDispatcher {
+    fun parseUri(rawUri: String?): CinemaPlayerLaunchRequest? {
+        val link = FaserfDeepLinks.parse(rawUri) ?: return null
+        return when (link) {
+            is FaserfDeepLink.CinemaPlay -> CinemaPlayerLaunchRequest(
+                serverId = link.serverId,
+                profile = link.profile,
+                itemId = link.itemId,
+                startMs = link.startMs ?: 0L,
+                isLive = false,
+                playMode = link.mode,
+                tmdbId = link.tmdbId,
+                tvdbId = link.tvdbId,
+                imdbId = link.imdbId,
+            )
+            is FaserfDeepLink.CinemaLive -> CinemaPlayerLaunchRequest(
+                serverId = link.serverId,
+                profile = link.profile,
+                channelId = link.channelId,
+                channelNumber = link.channelNumber,
+                isLive = true,
+            )
+            else -> null
+        }
+    }
+
+    fun buildSharePlayUri(serverId: String?, itemId: String, startMs: Long = 0L): String =
+        FaserfDeepLinks.build(
+            FaserfDeepLink.CinemaPlay(
+                itemId = itemId,
+                serverId = serverId,
+                startMs = startMs.takeIf { it > 0L },
+            ),
+        )
+}
+
+/** Builds Intents targeting [CinemaPlayerActivity] in the isolated `:player` process. */
+object CinemaPlayerIntentBuilder {
+    const val EXTRA_SERVER_ID = "extra_server_id"
+    const val EXTRA_ITEM_ID = "extra_item_id"
+    const val EXTRA_MEDIA_SOURCE_ID = "extra_media_source_id"
+    const val EXTRA_CHANNEL_ID = "extra_channel_id"
+    const val EXTRA_LOCAL_PATH = "extra_local_path"
+    const val EXTRA_TITLE = "extra_title"
+    const val EXTRA_START_MS = "extra_start_ms"
+    const val EXTRA_IS_LIVE = "extra_is_live"
+
+    fun playItem(
+        context: Context,
+        serverId: String,
+        itemId: String,
+        title: String? = null,
+        mediaSourceId: String? = null,
+        startMs: Long = 0L,
+    ): Intent = Intent(context, CinemaPlayerActivity::class.java).apply {
+        putExtra(EXTRA_SERVER_ID, serverId)
+        putExtra(EXTRA_ITEM_ID, itemId)
+        putExtra(EXTRA_MEDIA_SOURCE_ID, mediaSourceId)
+        putExtra(EXTRA_TITLE, title)
+        putExtra(EXTRA_START_MS, startMs.coerceAtLeast(0L))
+        putExtra(EXTRA_IS_LIVE, false)
+    }
+
+    fun playLiveChannel(
+        context: Context,
+        serverId: String,
+        channelId: String,
+        title: String? = null,
+    ): Intent = Intent(context, CinemaPlayerActivity::class.java).apply {
+        putExtra(EXTRA_SERVER_ID, serverId)
+        putExtra(EXTRA_CHANNEL_ID, channelId)
+        putExtra(EXTRA_TITLE, title)
+        putExtra(EXTRA_IS_LIVE, true)
+    }
+
+    fun playOfflineFile(
+        context: Context,
+        localPath: String,
+        title: String,
+        serverId: String? = null,
+        itemId: String? = null,
+        startMs: Long = 0L,
+    ): Intent = Intent(context, CinemaPlayerActivity::class.java).apply {
+        putExtra(EXTRA_LOCAL_PATH, localPath)
+        putExtra(EXTRA_TITLE, title)
+        putExtra(EXTRA_SERVER_ID, serverId)
+        putExtra(EXTRA_ITEM_ID, itemId)
+        putExtra(EXTRA_START_MS, startMs.coerceAtLeast(0L))
+    }
+
+    fun fromIntent(intent: Intent?): CinemaPlayerLaunchRequest? {
+        if (intent == null) return null
+        intent.dataString?.let { raw ->
+            CinemaDeepLinkDispatcher.parseUri(raw)?.let { return it }
+        }
+        val itemId = intent.getStringExtra(EXTRA_ITEM_ID)
+        val channelId = intent.getStringExtra(EXTRA_CHANNEL_ID)
+        val localPath = intent.getStringExtra(EXTRA_LOCAL_PATH)
+        if (itemId.isNullOrBlank() && channelId.isNullOrBlank() && localPath.isNullOrBlank()) return null
+        return CinemaPlayerLaunchRequest(
+            serverId = intent.getStringExtra(EXTRA_SERVER_ID),
+            itemId = itemId,
+            mediaSourceId = intent.getStringExtra(EXTRA_MEDIA_SOURCE_ID),
+            channelId = channelId,
+            localFilePath = localPath,
+            title = intent.getStringExtra(EXTRA_TITLE),
+            startMs = intent.getLongExtra(EXTRA_START_MS, 0L),
+            isLive = intent.getBooleanExtra(EXTRA_IS_LIVE, false),
+        )
+    }
+
+    fun buildTrickplayUrl(baseUrl: String?, manifest: TrickplayManifest?, positionMs: Long): String? {
+        if (baseUrl.isNullOrBlank() || manifest == null) return null
+        return manifest.tileUrl(baseUrl, manifest.tileIndexForPositionMs(positionMs))
+    }
+
+    fun openExternalPlayer(url: String, title: String, packageName: String? = null): Intent =
+        Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(Uri.parse(url), "video/*")
+            putExtra("title", title)
+            if (!packageName.isNullOrBlank()) setPackage(packageName)
+        }
+}

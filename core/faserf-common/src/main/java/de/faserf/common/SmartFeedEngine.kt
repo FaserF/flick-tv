@@ -39,10 +39,7 @@ data class SmartFeedCard(
  * Cards attach artwork/icons, quick actions, and scannable QR payloads for interactive TV hero display.
  */
 object SmartFeedEngine {
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(4, TimeUnit.SECONDS)
-        .readTimeout(6, TimeUnit.SECONDS)
-        .build()
+    private val http = de.faserf.ecosystem.http.FaserfHttpPool.client(connectTimeoutMs = 4_000, readTimeoutMs = 6_000)
 
     fun buildLocalFeed(
         cfg: FaserfRuntimeConfig,
@@ -169,10 +166,8 @@ object SmartFeedEngine {
         )
 
         val recommendedPkg = when {
-            period == "EVENING" && "com.edde746.plezy" in installedPackages -> "com.edde746.plezy" to "Plezy"
             period == "EVENING" && "org.jellyfin.androidtv" in installedPackages -> "org.jellyfin.androidtv" to "Jellyfin"
             "org.smarttube.stable" in installedPackages -> "org.smarttube.stable" to "SmartTube"
-            "com.spotify.tv.android" in installedPackages -> "com.spotify.tv.android" to "Spotify"
             else -> null
         }
         if (recommendedPkg != null) {

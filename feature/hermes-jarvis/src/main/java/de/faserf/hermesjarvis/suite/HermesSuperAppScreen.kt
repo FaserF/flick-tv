@@ -44,11 +44,12 @@ fun HermesSuperAppScreen(
     isFullFleet: Boolean = false,
     onOpenCoreSurface: ((String) -> Unit)? = null,
     onExitHost: (() -> Unit)? = null,
+    sharedDomainClient: HermesDomainClient? = null,
 ) {
     val context = LocalContext.current
     val cfg = configStore.current
     val isTv = remember(cfg.formFactorOverride) { !DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride) }
-    val domainClient = remember(cfg.hermesHubUrl, cfg.hermesUrl, cfg.hermesToken) {
+    val domainClient = sharedDomainClient ?: remember(cfg.hermesHubUrl, cfg.hermesUrl, cfg.hermesToken) {
         val hub = HermesHubClient(
             baseUrlProvider = { configStore.current.hermesHubUrl.ifBlank { configStore.current.hermesUrl } },
             tokenProvider = { configStore.current.hermesToken },
@@ -63,7 +64,8 @@ fun HermesSuperAppScreen(
     var activeAppId by remember(initialVirtualAppId) {
         mutableStateOf(initialVirtualAppId?.takeIf { HermesVirtualAppId.fromId(it) != null })
     }
-    var capabilities by remember { mutableStateOf(HermesCapabilities()) }
+    var capabilities by remember { mutableStateOf(domainClient.peekCapabilities() ?: HermesCapabilities()) }
+    var isSyncing by remember { mutableStateOf(false) }
     var isOnline by remember { mutableStateOf(cfg.hermesConfigured || cfg.hermesHubUrl.isNotBlank()) }
     var pendingOutbox by remember { mutableIntStateOf(domainClient.hub.pendingOfflineCount()) }
 
@@ -72,9 +74,11 @@ fun HermesSuperAppScreen(
     }
 
     LaunchedEffect(domainClient) {
+        isSyncing = true
         val res = domainClient.getCapabilities()
         capabilities = res.data
         isOnline = !res.fromCache
+        isSyncing = false
     }
 
     val currentApp = activeAppId
@@ -134,12 +138,15 @@ fun HermesSuperAppScreen(
         isOnline = isOnline,
         isTv = isTv,
         title = "Hermes Apps",
+        isSyncing = isSyncing,
         isAliasEnabled = { false },
         onOpenApp = { manifest ->
             when (manifest.id) {
                 VirtualAppRegistry.CORE_SETTINGS -> onOpenSettings()
                 VirtualAppRegistry.CORE_TV_REMOTE,
-                VirtualAppRegistry.CORE_MEDIA_HUB,
+                VirtualAppRegistry.CORE_CINEMA,
+                VirtualAppRegistry.CORE_MUSIC,
+                VirtualAppRegistry.CORE_VIDEO,
                 VirtualAppRegistry.CORE_HERMES,
                 -> onOpenCoreSurface?.invoke(manifest.id)
                 else -> activeAppId = manifest.id

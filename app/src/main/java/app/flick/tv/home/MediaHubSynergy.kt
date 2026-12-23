@@ -1,10 +1,8 @@
 package app.flick.tv.home
 
-import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.provider.MediaStore
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,13 +21,13 @@ import de.faserf.mediacore.engine.TransitionStyle
 import de.faserf.mediahub.controller.FaserfPlaybackController
 import de.faserf.mediahub.controller.MediaHubCatalogParser
 import de.faserf.mediahub.controller.NativePlayerUiState
+import de.faserf.mediahub.controller.searchCatalog
 import de.faserf.mediahub.tv.TvNowPlayingScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.net.URLEncoder
 
 /**
  * Gently pushes the active music track palette to [AmbilightController] when enabled.
@@ -113,7 +111,7 @@ internal fun openExternalVideo(
     onMessage: (String) -> Unit,
 ) {
     val cfg = configStore.current
-    val preferredPkg = cfg.jellyfinClientPackage.trim().ifBlank { cfg.plezyPackage.trim() }
+    val preferredPkg = cfg.jellyfinClientPackage.trim()
     val uri = url.trim().takeIf { it.isNotBlank() }?.let(Uri::parse)
 
     if (uri != null && preferredPkg.isNotBlank()) {
@@ -204,8 +202,6 @@ internal class HermesDjHandler(
     }
 }
 
-private val SPOTIFY_PACKAGES = listOf("com.spotify.tv.android", "com.spotify.music")
-
 /**
  * Syncs OmniRoute AI configuration to the paired Media Hub whenever both endpoints are configured.
  * Graceful no-op on failure or while offline.
@@ -225,33 +221,18 @@ internal fun OmniRouteSyncEffect(ecoCfg: FaserfRuntimeConfig) {
 }
 
 /**
- * Opens Spotify (preferring Android TV client, falling back to mobile client) for [query].
- * Tries `ACTION_MEDIA_PLAY_FROM_SEARCH`, then `spotify:search:<encoded>`, then app launch.
+ * Routes all music/Spotify/YT Music/mood searches natively into [FaserfPlaybackController]
+ * (zero external Spotify or YouTube Music app launches).
  */
-internal fun openSpotifyQuery(context: Context, query: String) {
+internal fun routeMusicQueryNatively(
+    controller: FaserfPlaybackController,
+    query: String,
+    onOpenMusicSurface: () -> Unit,
+) {
     val clean = query.trim()
-    val pm = context.packageManager
+    controller.connect()
     if (clean.isNotBlank()) {
-        for (pkg in SPOTIFY_PACKAGES) {
-            val searchIntent = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
-                .setPackage(pkg)
-                .putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
-                .putExtra(SearchManager.QUERY, clean)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (runCatching { context.startActivity(searchIntent) }.isSuccess) return
-        }
-        val encoded = runCatching { URLEncoder.encode(clean, "UTF-8") }.getOrDefault(clean)
-        val uriIntent = Intent(Intent.ACTION_VIEW, Uri.parse("spotify:search:$encoded"))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (runCatching { context.startActivity(uriIntent) }.isSuccess) return
+        controller.searchCatalog(clean)
     }
-    for (pkg in SPOTIFY_PACKAGES) {
-        val launch = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)
-        if (launch != null && runCatching {
-                context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }.isSuccess
-        ) {
-            return
-        }
-    }
+    onOpenMusicSurface()
 }

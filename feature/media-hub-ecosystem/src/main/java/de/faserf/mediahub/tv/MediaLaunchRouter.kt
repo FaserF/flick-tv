@@ -1,54 +1,41 @@
 package de.faserf.mediahub.tv
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import de.faserf.common.EcosystemConfigStore
 
+/**
+ * 100% native playback targets for the Core-6 Music & Media Hub module.
+ * External third-party media client launches are intentionally disabled.
+ */
 enum class MediaPlaybackTarget {
-    PLEZY,
-    JELLYFIN_APP,
     NATIVE_MEDIA3,
-    EXTERNAL,
+    NATIVE_MUSIC,
+    NATIVE_CINEMA,
+    CAST_RECEIVER,
 }
 
-const val DEFAULT_PLEZY_PKG = "com.edde746.plezy"
-const val DEFAULT_JELLYFIN_TV_PKG = "org.jellyfin.androidtv"
-
 /**
- * Pure priority resolver for Jellyfin-available items:
- * Plezy first (configured override or default package) -> Jellyfin Android TV -> Native Media3 -> External.
+ * Pure priority resolver enforcing 100% native playback across Music, Media Hub, and Cinema.
+ * Never routes to external Spotify, YouTube Music, or third-party media client packages.
  */
 fun resolvePreferredMediaTarget(
     isLive: Boolean,
-    plezyInstalled: Boolean,
-    jellyfinInstalled: Boolean,
     hasStreamUrl: Boolean,
     hasNativeController: Boolean,
     videoPlayerMode: String = "auto",
+    isAudioTrack: Boolean = false,
+    preferCast: Boolean = false,
 ): MediaPlaybackTarget {
-    if (isLive) {
-        return if (hasStreamUrl && (hasNativeController || isDirectMediaUrl("http://live.m3u8"))) {
-            MediaPlaybackTarget.NATIVE_MEDIA3
-        } else {
-            MediaPlaybackTarget.EXTERNAL
-        }
-    }
+    if (preferCast) return MediaPlaybackTarget.CAST_RECEIVER
+    if (isAudioTrack) return MediaPlaybackTarget.NATIVE_MUSIC
     val mode = videoPlayerMode.trim().lowercase()
-    if (mode == "native_media3" && hasStreamUrl) return MediaPlaybackTarget.NATIVE_MEDIA3
-    if (mode == "jellyfin_client" && jellyfinInstalled) return MediaPlaybackTarget.JELLYFIN_APP
     return when {
-        plezyInstalled -> MediaPlaybackTarget.PLEZY
-        jellyfinInstalled -> MediaPlaybackTarget.JELLYFIN_APP
-        hasStreamUrl && (hasNativeController || true) -> MediaPlaybackTarget.NATIVE_MEDIA3
-        else -> MediaPlaybackTarget.EXTERNAL
-    }
-}
-
-fun resolvePlezyPackage(configStore: EcosystemConfigStore): String {
-    val cfg = configStore.current
-    return cfg.jellyfinClientPackage.trim().ifBlank {
-        cfg.plezyPackage.trim().ifBlank { DEFAULT_PLEZY_PKG }
+        isLive && hasStreamUrl -> MediaPlaybackTarget.NATIVE_MEDIA3
+        mode == "native_music" -> MediaPlaybackTarget.NATIVE_MUSIC
+        mode == "native_cinema" -> MediaPlaybackTarget.NATIVE_CINEMA
+        hasStreamUrl && hasNativeController -> MediaPlaybackTarget.NATIVE_MEDIA3
+        hasStreamUrl -> MediaPlaybackTarget.NATIVE_MEDIA3
+        else -> MediaPlaybackTarget.NATIVE_CINEMA
     }
 }
 
@@ -58,46 +45,27 @@ fun isAppInstalled(context: Context, pkg: String): Boolean {
         context.packageManager.getLaunchIntentForPackage(pkg) != null
 }
 
+/**
+ * Routes playback strictly inside native surfaces (Music, Media3, Cinema, or Cast receiver).
+ * External app callbacks are kept only as no-stream fallbacks to internal players.
+ */
 fun launchMediaTarget(
-    context: Context,
+    @Suppress("UNUSED_PARAMETER") context: Context,
     target: MediaPlaybackTarget,
-    configStore: EcosystemConfigStore,
+    @Suppress("UNUSED_PARAMETER") configStore: EcosystemConfigStore,
     streamUrl: String,
     title: String,
     onNativePlay: () -> Unit,
-    onExternalPlay: (String, String) -> Unit,
+    onExternalPlay: (String, String) -> Unit = { _, _ -> },
+    onCastPlay: () -> Unit = onNativePlay,
 ) {
-    val plezyPkg = resolvePlezyPackage(configStore)
     when (target) {
-        MediaPlaybackTarget.PLEZY -> {
-            if (!launchPackageWithOptionalStream(context, plezyPkg, streamUrl)) {
-                if (!launchPackageWithOptionalStream(context, DEFAULT_JELLYFIN_TV_PKG, streamUrl)) {
-                    if (streamUrl.isNotBlank()) onNativePlay() else onExternalPlay(title, streamUrl)
-                }
-            }
+        MediaPlaybackTarget.NATIVE_MEDIA3,
+        MediaPlaybackTarget.NATIVE_MUSIC,
+        -> onNativePlay()
+        MediaPlaybackTarget.NATIVE_CINEMA -> {
+            if (streamUrl.isNotBlank()) onNativePlay() else onExternalPlay(title, streamUrl)
         }
-        MediaPlaybackTarget.JELLYFIN_APP -> {
-            if (!launchPackageWithOptionalStream(context, DEFAULT_JELLYFIN_TV_PKG, streamUrl)) {
-                if (streamUrl.isNotBlank()) onNativePlay() else onExternalPlay(title, streamUrl)
-            }
-        }
-        MediaPlaybackTarget.NATIVE_MEDIA3 -> onNativePlay()
-        MediaPlaybackTarget.EXTERNAL -> onExternalPlay(title, streamUrl)
+        MediaPlaybackTarget.CAST_RECEIVER -> onCastPlay()
     }
-}
-
-private fun launchPackageWithOptionalStream(context: Context, pkg: String, streamUrl: String): Boolean {
-    if (pkg.isBlank()) return false
-    if (streamUrl.isNotBlank()) {
-        val viewIntent = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(Uri.parse(streamUrl), "video/*")
-            .setPackage(pkg)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (runCatching { context.startActivity(viewIntent) }.isSuccess) return true
-    }
-    val launch = context.packageManager.getLeanbackLaunchIntentForPackage(pkg)
-        ?: context.packageManager.getLaunchIntentForPackage(pkg)
-        ?: return false
-    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    return runCatching { context.startActivity(launch) }.isSuccess
 }

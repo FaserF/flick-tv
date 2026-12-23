@@ -1,5 +1,7 @@
 package app.flick.tv.home
 
+import app.flick.tv.R
+import androidx.compose.ui.res.stringResource
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
@@ -134,8 +136,7 @@ internal fun AllAppsDrawer(
                 verticalAlignment = Alignment.Bottom,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        "All apps",
+                    Text(stringResource(R.string.ui_all_apps),
                         style = MaterialTheme.typography.headlineMedium,
                         color = Color.White,
                         fontWeight = FontWeight.SemiBold,
@@ -187,11 +188,15 @@ internal fun AllAppsDrawer(
                 }
             }
             if (filteredApps.isEmpty()) {
-                Text(
-                    if (state.loading) "Loading apps…" else "No apps match this filter",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = FlickColors.Secondary,
-                )
+                if (state.loading) {
+                    de.faserf.designsystem.glass.SkeletonAppGrid(columns = 5, rows = 2, itemSize = 72.dp)
+                } else {
+                    Text(
+                        "No apps match this filter",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = FlickColors.Secondary,
+                    )
+                }
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(168.dp),
