@@ -23,8 +23,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Widgets
@@ -48,8 +51,10 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.widthIn
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -61,6 +66,7 @@ import app.flick.tv.weather.WeatherReading
 enum class LauncherTab(val label: String, val icon: ImageVector) {
     ForYou("For you", Icons.Default.Home),
     MoviesTv("Movies", Icons.Default.Movie),
+    Music("Music", Icons.Default.LibraryMusic),
     HomeAssistant("Home", Icons.Default.Hub),
     Hermes("Hermes", Icons.Default.SmartToy),
     Widgets("Widgets", Icons.Default.Widgets),
@@ -85,7 +91,12 @@ fun GoogleTvTopTabs(
     onOpenProfiles: () -> Unit = {},
     isIdle: Boolean = false,
     isScrolled: Boolean = false,
+    showMusicTab: Boolean = true,
     showWidgetsTab: Boolean = false,
+    showMiniPlayer: Boolean = false,
+    nowPlayingTitle: String = "",
+    nowPlayingPlaying: Boolean = false,
+    onOpenNowPlaying: () -> Unit = {},
     notificationCount: Int = 0,
     onOpenNotifications: () -> Unit = {},
     clock24: Boolean = true,
@@ -95,8 +106,14 @@ fun GoogleTvTopTabs(
     modifier: Modifier = Modifier,
 ) {
     val navAlpha by animateFloatAsState(if (isIdle) 0.55f else 1f, tween(if (isIdle) 420 else 120), label = "navAlpha")
-    val visibleTabs = remember(showWidgetsTab) {
-        if (showWidgetsTab) LauncherTab.entries else LauncherTab.entries.filter { it != LauncherTab.Widgets }
+    val visibleTabs = remember(showMusicTab, showWidgetsTab) {
+        LauncherTab.entries.filter { tab ->
+            when (tab) {
+                LauncherTab.Music -> showMusicTab
+                LauncherTab.Widgets -> showWidgetsTab
+                else -> true
+            }
+        }
     }
     val tabRequesters = remember { LauncherTab.entries.associateWith { FocusRequester() } }
     val activeRequester = tabRequesters[selected] ?: FocusRequester.Default
@@ -178,6 +195,13 @@ fun GoogleTvTopTabs(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (showMiniPlayer && nowPlayingTitle.isNotBlank()) {
+                HeaderNowPlayingPill(
+                    title = nowPlayingTitle,
+                    isPlaying = nowPlayingPlaying,
+                    onClick = onOpenNowPlaying,
+                )
+            }
             Box {
                 MinimalIconButton(
                     icon = Icons.Default.Notifications,
@@ -217,6 +241,46 @@ fun GoogleTvTopTabs(
             weather = weather,
             horizontalAlignment = Alignment.End,
         )
+    }
+}
+
+@Composable
+private fun HeaderNowPlayingPill(title: String, isPlaying: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(CircleShape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color(0x40FFFFFF),
+            contentColor = Color.White,
+            focusedContainerColor = Color(0x66FFFFFF),
+            focusedContentColor = Color.White,
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(0.8.dp, Color(0x33FFFFFF)), shape = CircleShape),
+            focusedBorder = Border(BorderStroke(1.2.dp, Color.White), shape = CircleShape),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        modifier = Modifier.height(34.dp).widthIn(max = 176.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                if (isPlaying) Icons.Default.MusicNote else Icons.Default.Pause,
+                contentDescription = "Open Now Playing",
+                tint = if (isPlaying) Color(0xFF7DD3FC) else Color(0xDCE2E8F0),
+                modifier = Modifier.size(15.dp),
+            )
+            Text(
+                title,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

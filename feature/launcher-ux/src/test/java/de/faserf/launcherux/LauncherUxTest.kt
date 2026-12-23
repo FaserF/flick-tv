@@ -20,6 +20,41 @@ class LauncherUxTest {
     }
 
     @Test
+    fun mediaHubTileHonorsNativeAndIconOptOutFlags() {
+        val defaultVisible = VirtualApps.buildVisibleSpecs(
+            launcherTileHidden = true,
+            installedPackages = setOf("com.android.vending"),
+        )
+        assertTrue(defaultVisible.any { it.packageName == VirtualApps.MEDIA_HUB_PKG })
+
+        val nativeOff = VirtualApps.buildVisibleSpecs(
+            launcherTileHidden = true,
+            installedPackages = setOf("com.android.vending"),
+            mediaHubNativeEnabled = false,
+            mediaHubIconEnabled = true,
+        )
+        assertFalse(nativeOff.any { it.packageName == VirtualApps.MEDIA_HUB_PKG })
+
+        val iconOff = VirtualApps.buildVisibleSpecs(
+            launcherTileHidden = true,
+            installedPackages = setOf("com.android.vending"),
+            mediaHubNativeEnabled = true,
+            mediaHubIconEnabled = false,
+        )
+        assertFalse(iconOff.any { it.packageName == VirtualApps.MEDIA_HUB_PKG })
+
+        val bothOff = VirtualApps.buildVisibleSpecs(
+            launcherTileHidden = false,
+            installedPackages = emptySet(),
+            mediaHubNativeEnabled = false,
+            mediaHubIconEnabled = false,
+        )
+        assertFalse(bothOff.any { it.packageName == VirtualApps.MEDIA_HUB_PKG })
+        assertTrue(bothOff.any { it.packageName == VirtualApps.LAUNCHER_PKG })
+        assertTrue(bothOff.any { it.packageName == VirtualApps.PLAY_STORE_PKG })
+    }
+
+    @Test
     fun defaultLayoutFollowsFallbackOrderAndSkipsMissing() {
         val installed = setOf(
             VirtualApps.LAUNCHER_PKG,

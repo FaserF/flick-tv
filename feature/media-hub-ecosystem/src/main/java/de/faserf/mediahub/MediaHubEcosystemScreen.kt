@@ -61,7 +61,13 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import de.faserf.common.EcosystemConfigStore
+import de.faserf.mediahub.controller.FaserfPlaybackController
+import de.faserf.mediahub.tv.TvVideoPlayerOverlay
+import de.faserf.mediahub.tv.VideoRouteTarget
+import de.faserf.mediahub.tv.resolveVideoRoute
 import kotlinx.coroutines.launch
+
+private data class ActiveVideoPlayback(val title: String, val url: String, val subtitle: String, val isLive: Boolean)
 
 private data class HeroSpotlight(
     val badge: String,
@@ -89,6 +95,9 @@ fun MediaHubEcosystemScreen(
     onMediaTransport: (String) -> Unit = {},
     onOpenPlayingApp: () -> Unit = {},
     onBindFocusAction: ((() -> Unit) -> Unit)? = null,
+    videoPlayerMode: String = "auto",
+    onOpenExternalVideo: ((title: String, url: String) -> Unit)? = null,
+    controller: FaserfPlaybackController? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -98,6 +107,20 @@ fun MediaHubEcosystemScreen(
     var iptv by remember { mutableStateOf<List<IptvChannelItem>>(emptyList()) }
     var seerr by remember { mutableStateOf<List<SeerrDiscoverItem>>(emptyList()) }
     var statusMsg by remember { mutableStateOf("") }
+    var activeVideo by remember { mutableStateOf<ActiveVideoPlayback?>(null) }
+
+    fun routeStream(title: String, url: String, subtitle: String, source: String, isLive: Boolean) {
+        val jfInstalled = context.packageManager.getLeanbackLaunchIntentForPackage("org.jellyfin.androidtv") != null ||
+            context.packageManager.getLaunchIntentForPackage("org.jellyfin.androidtv") != null
+        when (resolveVideoRoute(source, url, videoPlayerMode, controller != null, jfInstalled)) {
+            VideoRouteTarget.NATIVE_MEDIA3 -> {
+                if (controller?.uiState?.value?.isPlaying == true) controller.togglePlayPause()
+                activeVideo = ActiveVideoPlayback(title, url, subtitle, isLive)
+            }
+            VideoRouteTarget.JELLYFIN_CLIENT -> launchTvApp(context, "org.jellyfin.androidtv")
+            VideoRouteTarget.EXTERNAL_FALLBACK -> (onOpenExternalVideo ?: onPlayStream).invoke(title, url)
+        }
+    }
     var hero by remember {
         mutableStateOf(
             HeroSpotlight(
@@ -129,8 +152,18 @@ fun MediaHubEcosystemScreen(
             hero = HeroSpotlight("SEERR TRENDING", first.title, first.overview.take(120), first.posterUrl, Color(0xFFFBBF24))
         }
     }
-    LaunchedEffect(onBindFocusAction) {
-        onBindFocusAction?.invoke { runCatching { entryFocus.requestFocus() } }
+    LaunchedEffect(onBindFocusAction, activeVideo) {
+        if (activeVideo == null) onBindFocusAction?.invoke { runCatching { entryFocus.requestFocus() } }
+    }
+
+    activeVideo?.let { vid ->
+        val hubBase = configStore.current.mediaHubUrl.trimEnd('/')
+        val token = configStore.current.mediaHubToken
+        val auth = if (token.isNotBlank() && hubBase.isNotBlank() && vid.url.startsWith(hubBase)) {
+            mapOf("Authorization" to "Bearer $token")
+        } else emptyMap()
+        TvVideoPlayerOverlay(vid.title, vid.url, onDismiss = { activeVideo = null }, vid.subtitle, vid.isLive, auth, onOpenExternalVideo ?: onPlayStream)
+        return
     }
 
     LazyColumn(
@@ -218,7 +251,7 @@ fun MediaHubEcosystemScreen(
                                             hero = HeroSpotlight("JELLYFIN", itm.title, itm.subtitle.ifBlank { "Press OK to resume" }, itm.imageUrl, Color(0xFF38BDF8))
                                         }
                                     },
-                                onClick = { onPlayStream(itm.title, itm.streamUrl) },
+                                onClick = { routeStream(itm.title, itm.streamUrl, itm.subtitle, itm.source, isLive = false) },
                             )
                         }
                     }
@@ -270,7 +303,7 @@ fun MediaHubEcosystemScreen(
                                         hero = HeroSpotlight("LIVE TV · CH ${ch.number}", ch.name, ch.currentProgram.ifBlank { "Press OK to watch live" }, ch.logoUrl, Color(0xFF2DD4BF))
                                     }
                                 },
-                                onClick = { onPlayStream(ch.name, ch.streamUrl) },
+                                onClick = { routeStream(ch.name, ch.streamUrl, ch.currentProgram, "iptv", isLive = true) },
                             )
                         }
                     }

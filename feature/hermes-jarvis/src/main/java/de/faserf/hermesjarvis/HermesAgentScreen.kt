@@ -98,6 +98,12 @@ fun HermesAgentScreen(
     onOpenHaTab: () -> Unit = {},
     onOpenMediaTab: () -> Unit = {},
     onBindFocusAction: ((() -> Unit) -> Unit)? = null,
+    onMediaPlayQuery: (String) -> Unit = {},
+    onMediaNext: () -> Unit = {},
+    onMediaPause: () -> Unit = {},
+    onMediaResume: () -> Unit = {},
+    onToggleDjMix: (Boolean?) -> Unit = {},
+    onCinemaMode: (Boolean?) -> Unit = {},
 ) {
     val context = LocalContext.current
     val cfg = configStore.current
@@ -118,6 +124,12 @@ fun HermesAgentScreen(
             "toggle_ambilight" -> onToggleAmbilight()
             "open_ha" -> onOpenHaTab()
             "open_media" -> onOpenMediaTab()
+            "media_play_query" -> onMediaPlayQuery(chip.target)
+            "media_next" -> onMediaNext()
+            "media_pause" -> onMediaPause()
+            "media_resume" -> onMediaResume()
+            "toggle_dj_mix" -> onToggleDjMix(when (chip.target) { "on" -> true; "off" -> false; else -> null })
+            "cinema_mode" -> onCinemaMode(when (chip.target) { "on" -> true; "off" -> false; else -> null })
             "screensaver" -> runCatching {
                 context.startActivity(
                     Intent(Intent.ACTION_MAIN)

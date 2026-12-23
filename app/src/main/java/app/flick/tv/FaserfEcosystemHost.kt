@@ -35,6 +35,9 @@ class FaserfEcosystemHost(private val context: Context) {
     val configStore = EcosystemConfigStore(context)
     val tuning = TuningConfigStore(context)
     val backupSync = RemoteBackupSyncClient(configStore)
+    val playbackController: de.faserf.mediahub.controller.FaserfPlaybackController by lazy {
+        de.faserf.mediahub.controller.FaserfPlaybackController.getOrCreate(context, configStore)
+    }
 
     @Volatile
     var ambilight: app.flick.tv.ambilight.AmbilightController? = null
@@ -73,10 +76,13 @@ class FaserfEcosystemHost(private val context: Context) {
 
     fun virtualEntries(installed: List<AppEntry>): List<AppEntry> {
         val pkgSet = installed.map { it.packageName }.toSet()
+        val cfg = configStore.current
         return VirtualApps.buildVisibleSpecs(
-            launcherTileHidden = configStore.current.launcherTileHidden,
+            launcherTileHidden = cfg.launcherTileHidden,
             installedPackages = pkgSet,
-            includeTvRemote = de.faserf.common.DeviceModeHelper.isPhoneMode(context, configStore.current.formFactorOverride),
+            includeTvRemote = de.faserf.common.DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride),
+            mediaHubNativeEnabled = cfg.mediaHubNativeEnabled,
+            mediaHubIconEnabled = cfg.mediaHubIconEnabled,
         ).map { spec ->
             val iconRes = when (spec.packageName) {
                 VirtualApps.LAUNCHER_PKG -> R.drawable.flick_banner

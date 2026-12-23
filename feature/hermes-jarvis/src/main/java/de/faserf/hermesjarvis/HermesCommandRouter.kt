@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
 
 data class HermesActionChip(
     val label: String,
-    val type: String, // "launch_app" | "open_continue" | "toggle_ambilight" | "screensaver" | "open_ha" | "open_media"
+    val type: String, // "launch_app" | "open_continue" | "toggle_ambilight" | "screensaver" | "open_ha" | "open_media" | "media_play_query" | "media_next" | "media_pause" | "media_resume" | "toggle_dj_mix" | "cinema_mode"
     val target: String = "",
 )
 
@@ -40,6 +40,12 @@ object HermesCommandRouter {
 
     private val openPrefixes = listOf("öffne ", "oeffne ", "offne ", "open ", "starte ", "start ", "launch ", "zeig ", "show ")
     private val playPrefixes = listOf("spiele ", "spiel ", "play ", "schau ", "schauen ", "watch ", "fortsetzen ", "resume ")
+    private val musicPrefixes = listOf("musik ", "music ")
+    private val pausePhrases = setOf("pause", "pausieren", "stop musik", "musik stop", "musik pause", "stop music", "pause music", "halt")
+    private val resumePhrases = setOf("weiter spielen", "weiterspielen", "resume", "fortsetzen", "weiter abspielen", "play again")
+    private val nextPhrases = setOf("nächster track", "naechster track", "nächster song", "naechster song", "nächstes lied", "naechstes lied", "next song", "next track", "skip", "weiter", "überspringen", "ueberspringen")
+    private val offRegex = Regex("\\b(aus|off|stop|deaktivier\\w*|disable)\\b")
+    private val onRegex = Regex("\\b(an|ein|on|start|aktivier\\w*|enable)\\b")
 
     fun routeLocalCommand(
         rawQuery: String,
@@ -91,10 +97,77 @@ object HermesCommandRouter {
             )
         }
 
-        // 2. Continue Watching / Movie resume (check before app launch when play prefix matches)
+        // 1b. Fast DJ AutoMix & Cinema Mode toggles (< 10ms local)
+        if (lower.contains("dj automix") || lower.contains("dj mix") || lower.contains("dj-mix")) {
+            val state = parseOnOff(lower)
+            val title = when (state) {
+                "on" -> "DJ AutoMix aktiviert"
+                "off" -> "DJ AutoMix deaktiviert"
+                else -> "DJ AutoMix umgeschaltet"
+            }
+            return HermesCommandResult(
+                badge = "AI DJ",
+                title = title,
+                body = "Nahtlose Beat- & Crossfade-Übergänge im Media Hub.",
+                accentHex = "#2DD4BF",
+                actions = listOf(HermesActionChip(if (state == "off") "DJ Mix OFF" else "DJ Mix ON", "toggle_dj_mix", state)),
+                autoExecuted = true,
+            )
+        }
+        if (lower.contains("kino modus") || lower.contains("kinomodus") || lower.contains("cinema mode")) {
+            val state = parseOnOff(lower)
+            val title = when (state) {
+                "on" -> "Kino-Modus aktiviert"
+                "off" -> "Kino-Modus deaktiviert"
+                else -> "Kino-Modus umgeschaltet"
+            }
+            return HermesCommandResult(
+                badge = "CINEMA MODE",
+                title = title,
+                body = "Licht dimmen & Ambilight für Filmabend anpassen.",
+                accentHex = "#F59E0B",
+                actions = listOf(HermesActionChip(if (state == "off") "Cinema OFF" else "Cinema ON", "cinema_mode", state)),
+                autoExecuted = true,
+            )
+        }
+
+        // 1c. Fast Media transport intents (check pause/resume BEFORE next/skip so "weiter spielen" != "weiter")
+        if (pausePhrases.contains(lower)) {
+            return HermesCommandResult(
+                badge = "MEDIA",
+                title = "Wiedergabe pausiert",
+                body = "Aktuelle Musik- oder Stream-Wiedergabe pausiert.",
+                accentHex = "#94A3B8",
+                actions = listOf(HermesActionChip("Pause", "media_pause", "")),
+                autoExecuted = true,
+            )
+        }
+        if (resumePhrases.contains(lower)) {
+            return HermesCommandResult(
+                badge = "MEDIA",
+                title = "Wiedergabe fortgesetzt",
+                body = "Setze die zuletzt aktive Wiedergabe sofort fort.",
+                accentHex = "#34D399",
+                actions = listOf(HermesActionChip("Resume", "media_resume", "")),
+                autoExecuted = true,
+            )
+        }
+        if (nextPhrases.contains(lower)) {
+            return HermesCommandResult(
+                badge = "AI DJ",
+                title = "Nächster Track",
+                body = "Springe direkt zum nächsten Titel in der Queue.",
+                accentHex = "#38BDF8",
+                actions = listOf(HermesActionChip("Next Track", "media_next", "")),
+                autoExecuted = true,
+            )
+        }
+
+        // 2. Continue Watching / Movie resume OR DJ Music Play Query
         playPrefixes.firstOrNull { lower.startsWith(it) }?.let { prefix ->
-            val target = lower.removePrefix(prefix).trim()
-            val match = bestMatch(target, continueItems)
+            val targetRaw = q.substring(prefix.length).trim()
+            val targetLower = targetRaw.lowercase(Locale.ROOT)
+            val match = bestMatch(targetLower, continueItems)
             if (match != null) {
                 return HermesCommandResult(
                     badge = "NOW PLAYING",
@@ -102,6 +175,29 @@ object HermesCommandRouter {
                     body = "Setze die Wiedergabe direkt über Continue Watching fort.",
                     accentHex = "#818CF8",
                     actions = listOf(HermesActionChip("Resume ${match.first}", "open_continue", match.second)),
+                    autoExecuted = true,
+                )
+            }
+            if (targetRaw.isNotBlank() && (prefix == "spiel " || prefix == "spiele " || prefix == "play ")) {
+                return HermesCommandResult(
+                    badge = "AI DJ",
+                    title = "Spiele \"$targetRaw\"",
+                    body = "Suche und starte den Track sofort im Media Hub.",
+                    accentHex = "#2DD4BF",
+                    actions = listOf(HermesActionChip("Play $targetRaw", "media_play_query", targetRaw)),
+                    autoExecuted = true,
+                )
+            }
+        }
+        musicPrefixes.firstOrNull { lower.startsWith(it) }?.let { prefix ->
+            val targetRaw = q.substring(prefix.length).trim()
+            if (targetRaw.isNotBlank()) {
+                return HermesCommandResult(
+                    badge = "AI DJ",
+                    title = "Musik: \"$targetRaw\"",
+                    body = "Starte Suche & Wiedergabe im Media Hub.",
+                    accentHex = "#2DD4BF",
+                    actions = listOf(HermesActionChip("Play $targetRaw", "media_play_query", targetRaw)),
                     autoExecuted = true,
                 )
             }
@@ -145,6 +241,12 @@ object HermesCommandRouter {
         }
 
         return null
+    }
+
+    private fun parseOnOff(lower: String): String = when {
+        offRegex.containsMatchIn(lower) -> "off"
+        onRegex.containsMatchIn(lower) -> "on"
+        else -> ""
     }
 
     private fun bestMatch(needle: String, candidates: List<Pair<String, String>>): Pair<String, String>? {

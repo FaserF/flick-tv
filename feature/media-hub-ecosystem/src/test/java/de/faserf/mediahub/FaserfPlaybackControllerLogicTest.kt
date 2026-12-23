@@ -1,7 +1,12 @@
 package de.faserf.mediahub
 
+import de.faserf.mediacore.sync.PlaybackTrack
 import de.faserf.mediahub.controller.MediaHubCatalogParser
+import de.faserf.mediahub.controller.MediaHubHandoffClient
 import de.faserf.mediahub.controller.PlaybackOutputMode
+import de.faserf.mediahub.tv.VideoRouteTarget
+import de.faserf.mediahub.tv.isDirectMediaUrl
+import de.faserf.mediahub.tv.resolveVideoRoute
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -51,5 +56,44 @@ class FaserfPlaybackControllerLogicTest {
         val cast = MediaHubCatalogParser.parseCastDevices("""{"devices":[{"id":"c1","name":"TV"}]}""")
         assertEquals(1, cast.size)
         assertEquals("TV", cast[0].name)
+    }
+
+    @Test
+    fun resolvesDualEngineVideoAndIptvRoutes() {
+        assertTrue(isDirectMediaUrl("https://example.org/stream/master.m3u8"))
+        assertTrue(isDirectMediaUrl("http://example.local/live/ch1"))
+        assertFalse(isDirectMediaUrl("https://example.org/details/123"))
+
+        assertEquals(
+            VideoRouteTarget.NATIVE_MEDIA3,
+            resolveVideoRoute("iptv", "http://example.local/live/ch1", "jellyfin_client", false, true),
+        )
+        assertEquals(
+            VideoRouteTarget.JELLYFIN_CLIENT,
+            resolveVideoRoute("jellyfin", "https://example.org/Videos/1/master.m3u8", "jellyfin_client", true, true),
+        )
+        assertEquals(
+            VideoRouteTarget.NATIVE_MEDIA3,
+            resolveVideoRoute("jellyfin", "https://example.org/Videos/1/master.m3u8", "native_media3", false, true),
+        )
+        assertEquals(
+            VideoRouteTarget.NATIVE_MEDIA3,
+            resolveVideoRoute("jellyfin", "https://example.org/Videos/1/master.m3u8", "auto", true, true),
+        )
+        assertEquals(
+            VideoRouteTarget.EXTERNAL_FALLBACK,
+            resolveVideoRoute("other", "", "auto", true, false),
+        )
+    }
+
+    @Test
+    fun buildsHandoffPayloadSafely() {
+        val track = PlaybackTrack(id = "t42", title = "Nightcall", artist = "Kavinsky", durationMs = 258_000L)
+        val payload = MediaHubHandoffClient.buildPayload("Phone", track, 12_500L, 258_000L, true)
+        assertEquals("phone", payload.getString("target_device"))
+        assertEquals("t42", payload.getString("track_id"))
+        assertEquals("Nightcall", payload.getString("title"))
+        assertEquals(12_500L, payload.getLong("position_ms"))
+        assertTrue(payload.getBoolean("is_playing"))
     }
 }

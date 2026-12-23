@@ -26,7 +26,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Brightness2
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
@@ -196,6 +198,52 @@ fun TvNowPlayingScreen(
                             showQueue = !showQueue
                         })
                         TvTransportBtn(Icons.Default.Brightness2, "OLED Blackout", onClick = { oledBlackout = true })
+                    }
+                }
+                AnimatedVisibility(visible = chromeVisible, enter = fadeIn(), exit = fadeOut()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(
+                            onClick = { controller.sendHandoff("phone") },
+                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                            colors = ClickableSurfaceDefaults.colors(
+                                containerColor = Color(0x55141822),
+                                contentColor = Color.White,
+                                focusedContainerColor = FaserfTvTokens.FocusFill,
+                                focusedContentColor = FaserfTvTokens.FocusInverseText,
+                            ),
+                            border = ClickableSurfaceDefaults.border(
+                                border = Border(BorderStroke(1.dp, Color(0x3338BDF8)), shape = RoundedCornerShape(999.dp)),
+                                focusedBorder = Border(BorderStroke(FaserfTvTokens.FocusBorderDp.dp, Color.White), shape = RoundedCornerShape(999.dp)),
+                            ),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Default.PhoneAndroid, "Continue on Phone", modifier = Modifier.size(16.dp))
+                                Text("Continue on Phone", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0x330F172A))
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                        ) {
+                            Icon(Icons.Default.QrCode2, "Together Room", tint = Color(0xFF38BDF8), modifier = Modifier.size(14.dp))
+                            val hint = if (ui.togetherRoomCode.isNotBlank()) {
+                                "Together Room ${ui.togetherRoomCode} — scan QR on phone to join"
+                            } else {
+                                "Together Room — scan QR in Media Hub to join"
+                            }
+                            Text(hint, color = Color(0xFFCBD5E1), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (ui.statusMessage.isNotBlank()) {
+                            Text(ui.statusMessage, color = Color(0xFF7DD3FC), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }

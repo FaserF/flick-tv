@@ -3,6 +3,7 @@ package app.flick.tv.home
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -13,6 +14,8 @@ import de.faserf.common.SmartFeedAction
 import de.faserf.common.SmartFeedCard
 import de.faserf.common.SmartFeedEngine
 import de.faserf.common.TuningConfig
+import de.faserf.mediahub.controller.FaserfPlaybackController
+import de.faserf.mediahub.controller.NativePlayerUiState
 import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
@@ -30,8 +33,14 @@ internal fun rememberSmartFeedCards(
     tuning: TuningConfig,
     isPhoneMode: Boolean,
     installedPackages: Set<String>,
+    playbackController: FaserfPlaybackController? = null,
 ): List<SmartFeedCard> {
     val context = LocalContext.current
+    val playerUi = if (playbackController != null) {
+        playbackController.uiState.collectAsState().value
+    } else {
+        null
+    }
     var haCards by remember { mutableStateOf(loadCachedHaCards(context)) }
     var hermesHubCard by remember { mutableStateOf<SmartFeedCard?>(null) }
     var omniTip by remember { mutableStateOf<String?>(null) }
@@ -58,7 +67,8 @@ internal fun rememberSmartFeedCards(
         }
     }
 
-    return remember(ecoCfg, tuning.ambilightEnabled, tuning.ambilightSegmentEntities, tuning.ambilightWholeEntities, isPhoneMode, installedPackages, haCards, hermesHubCard, omniTip) {
+    return remember(ecoCfg, tuning.ambilightEnabled, tuning.ambilightSegmentEntities, tuning.ambilightWholeEntities, isPhoneMode, installedPackages, haCards, hermesHubCard, omniTip, playerUi?.track?.id, playerUi?.track?.title, playerUi?.track?.artist, playerUi?.track?.artworkUrl, playerUi?.isPlaying, playerUi?.codecBadge) {
+        val nowPlayingCard = buildNowPlayingFeedCard(ecoCfg, playerUi)
         val base = SmartFeedEngine.buildLocalFeed(
             cfg = ecoCfg,
             isPhone = isPhoneMode,
@@ -67,6 +77,7 @@ internal fun rememberSmartFeedCards(
             ambilightEnabled = tuning.ambilightEnabled,
         )
         val extras = buildList {
+            nowPlayingCard?.let(::add)
             addAll(haCards)
             hermesHubCard?.let(::add)
             if (!omniTip.isNullOrBlank()) {
@@ -85,6 +96,32 @@ internal fun rememberSmartFeedCards(
         }
         extras + base
     }
+}
+
+private fun buildNowPlayingFeedCard(
+    ecoCfg: FaserfRuntimeConfig,
+    playerUi: NativePlayerUiState?,
+): SmartFeedCard? {
+    if (!ecoCfg.mediaHubNativeEnabled || !ecoCfg.mediaHubMiniPlayerEnabled) return null
+    val track = playerUi?.track ?: return null
+    val subtitle = listOf(track.artist, track.album)
+        .filter { it.isNotBlank() }
+        .joinToString(" • ")
+        .ifBlank { playerUi.codecBadge }
+    return SmartFeedCard(
+        id = "media_now_playing",
+        badge = if (playerUi.isPlaying) "NOW PLAYING" else "PAUSED",
+        title = track.title.ifBlank { "Now Playing" },
+        subtitle = subtitle,
+        actionType = "media_open_player",
+        accentHex = "#38BDF8",
+        imageUrl = track.artworkUrl,
+        iconKey = "media",
+        quickActions = listOf(
+            SmartFeedAction("np_toggle", if (playerUi.isPlaying) "Pause" else "Play", "media_toggle_play"),
+            SmartFeedAction("np_next", "Next", "media_next"),
+        ),
+    )
 }
 
 private fun saveCachedHaCards(context: Context, cards: List<SmartFeedCard>) {

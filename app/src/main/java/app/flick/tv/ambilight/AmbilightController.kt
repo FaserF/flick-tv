@@ -31,12 +31,8 @@ import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Orchestrates opt-in screen-to-Home-Assistant Ambilight sync:
- * - Captures only when enabled AND screen is interactive
- * - Snapshots configured lights on start and drives ONLY lights already turned ON (never turns lights on)
- * - Smooths colors via EMA + perceptual ΔE gate, merges adjacent segments, enforces daily budget
- * - Holds last color (or falls back to active MediaSession artwork Palette) during black/DRM frames
- * - Restores pre-sync states on standby, disable, or explicit `ambilight_restore`
+ * Opt-in screen-to-HA Ambilight sync: snapshots ON lights only, EMA + ΔE gate, budget guard,
+ * media artwork fallback on black/DRM frames, and lossless restore on standby/disable.
  */
 class AmbilightController(
     private val context: Context,
@@ -46,6 +42,7 @@ class AmbilightController(
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val haClient = HaLightClient(ecosystemStore)
+    private val musicSync = MusicPaletteSync(haClient)
     private val budget = BudgetGuard(appContext)
     private val power = appContext.getSystemService(PowerManager::class.java)
     private val frameChannel = Channel<CapturedFrame>(capacity = Channel.CONFLATED)
@@ -415,6 +412,14 @@ class AmbilightController(
             lastArtworkColor = rgb
             rgb
         }.getOrNull()
+    }
+
+    fun setMusicPalette(dominant: Int, vibrant: Int) {
+        if (active || calibrating || ScreenCaptureService.running || SystemClock.elapsedRealtime() < backoffUntilMs) return
+        scope.launch {
+            musicSync.push(dominant, vibrant, tuningStore.current) { active || calibrating || ScreenCaptureService.running }
+                ?.let { ts -> lastUpdateMs = ts; mode = "cover_music" }
+        }
     }
 
     fun restoreAndPause() {

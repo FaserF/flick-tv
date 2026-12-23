@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -222,7 +223,7 @@ fun LauncherSettingsHub(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    val cfg = configStore.current
+    val cfg by configStore.state.collectAsState()
     var wallState by remember { mutableStateOf(UnifiedWallpaperStore.get(context)) }
     var selected by remember { mutableStateOf(SettingsCategory.System) }
     var notice by remember { mutableStateOf("") }
@@ -412,6 +413,7 @@ fun LauncherSettingsHub(
                         SettingsCategory.MediaHub -> {
                             item { OsStatusPill("Media Hub Broker", if (cfg.mediaHubConfigured) cfg.mediaHubUrl else "Auto-discovering via MQTT/mDNS", cfg.mediaHubConfigured) }
                             item { OsSettingRow("Open Media Hub", "Jellyfin, IPTV Live TV, Seerr & DJ Mix", Icons.Default.GraphicEq, onClick = onOpenMediaHub) }
+                            item { MediaHubOptOutSettingsItems(configStore = configStore, onNotice = { notice = it }) }
                             item { OsSettingRow("Backup Config to Media Hub Now", "Uploads profile, layout & wallpaper ZIP", Icons.Default.Backup) { onTriggerBackup(); notice = "Backup queued" } }
                             item { OsSettingRow("Restore Latest Backup", "Checks Media Hub for newest backup archive", Icons.Default.Backup) { onTriggerRestore(); notice = "Checking Media Hub…" } }
                         }

@@ -71,7 +71,13 @@ data class FaserfRuntimeConfig(
     val jellyfinClientPackage: String = "",
     val tvWidgetsTabEnabled: Boolean = false,
     val wolMac: String = "",
+    val mediaHubNativeEnabled: Boolean = true,
+    val mediaHubTabEnabled: Boolean = true,
     val mediaHubIconEnabled: Boolean = true,
+    val mediaHubMiniPlayerEnabled: Boolean = true,
+    val mediaHubScreensaverLyricsEnabled: Boolean = true,
+    val mediaHubCoverAmbilightEnabled: Boolean = true,
+    val mediaHubVideoPlayerMode: String = "auto",
     val hermesIconEnabled: Boolean = true,
     val oledBlackoutEnabled: Boolean = false,
     val audioTransitionStyle: String = "SMART",
@@ -91,6 +97,97 @@ data class FaserfRuntimeConfig(
     val mediaHubConfigured: Boolean get() = mediaHubUrl.isNotBlank()
     val hermesConfigured: Boolean get() = hermesUrl.isNotBlank()
     val seerrConnected: Boolean get() = seerrUrl.isNotBlank() || mediaHubUrl.isNotBlank()
+
+    companion object {
+        val VALID_VIDEO_PLAYER_MODES: List<String> = listOf("auto", "native_media3", "jellyfin_client")
+
+        fun normalizeVideoPlayerMode(raw: String): String =
+            VALID_VIDEO_PLAYER_MODES.firstOrNull { it.equals(raw.trim(), ignoreCase = true) } ?: "auto"
+
+        fun applyJsonPatch(cur: FaserfRuntimeConfig, obj: JSONObject): FaserfRuntimeConfig = cur.copy(
+            deviceId = obj.optString("device_id", cur.deviceId).ifBlank { cur.deviceId },
+            deviceName = obj.optString("device_name", cur.deviceName).ifBlank { cur.deviceName },
+            topicPrefix = obj.optString("topic_prefix", cur.topicPrefix).ifBlank { cur.topicPrefix },
+            discoveryPrefix = obj.optString("discovery_prefix", cur.discoveryPrefix).ifBlank { cur.discoveryPrefix },
+            mqttHost = obj.optString("mqtt_host", cur.mqttHost),
+            mqttPort = obj.optInt("mqtt_port", cur.mqttPort),
+            mqttUsername = obj.optString("mqtt_username", cur.mqttUsername),
+            mqttPassword = obj.optString("mqtt_password", cur.mqttPassword),
+            mqttTls = obj.optBoolean("mqtt_tls", cur.mqttTls),
+            haUrl = obj.optString("ha_url", cur.haUrl),
+            haPublicUrl = obj.optString("ha_public_url", cur.haPublicUrl),
+            haToken = obj.optString("ha_token", cur.haToken),
+            haDashboardPath = obj.optString("ha_dashboard_path", cur.haDashboardPath),
+            haScreensaverPath = obj.optString("ha_screensaver_path", cur.haScreensaverPath),
+            useHaWebViewDream = obj.optBoolean("use_ha_webview_dream", cur.useHaWebViewDream),
+            mediaHubUrl = obj.optString("media_hub_url", cur.mediaHubUrl),
+            mediaHubPublicUrl = obj.optString("media_hub_public_url", cur.mediaHubPublicUrl),
+            mediaHubToken = obj.optString("media_hub_token", cur.mediaHubToken),
+            hermesUrl = obj.optString("hermes_url", cur.hermesUrl),
+            hermesToken = obj.optString("hermes_token", cur.hermesToken),
+            hermesHubUrl = obj.optString("hermes_hub_url", cur.hermesHubUrl),
+            hermesHubEnabled = obj.optBoolean("hermes_hub_enabled", cur.hermesHubEnabled),
+            idleFadeSeconds = obj.optInt("idle_fade_seconds", cur.idleFadeSeconds).coerceIn(0, 120),
+            jellyfinUrl = obj.optString("jellyfin_url", cur.jellyfinUrl),
+            jellyfinApiKey = obj.optString("jellyfin_api_key", cur.jellyfinApiKey),
+            seerrUrl = obj.optString("seerr_url", cur.seerrUrl),
+            seerrApiKey = obj.optString("seerr_api_key", cur.seerrApiKey),
+            seerrUserOverride = obj.optString("seerr_user_override", cur.seerrUserOverride),
+            dynamicColorEnabled = obj.optBoolean("dynamic_color_enabled", cur.dynamicColorEnabled),
+            phoneHotseatPackages = obj.optString("phone_hotseat_packages", cur.phoneHotseatPackages),
+            phoneHomePackages = obj.optString("phone_home_packages", cur.phoneHomePackages),
+            phoneThemedIcons = obj.optBoolean("phone_themed_icons", cur.phoneThemedIcons),
+            pairedTvDeviceId = obj.optString("paired_tv_device_id", cur.pairedTvDeviceId),
+            forwardPhoneNotificationsToTv = obj.optBoolean("forward_phone_notifications", cur.forwardPhoneNotificationsToTv),
+            forwardedAppAllowlist = obj.optString("forwarded_app_allowlist", cur.forwardedAppAllowlist),
+            phoneRemoteHaptics = obj.optBoolean("phone_remote_haptics", cur.phoneRemoteHaptics),
+            crossfadeSeconds = obj.optInt("crossfade_s", cur.crossfadeSeconds).coerceIn(0, 12),
+            djMixEnabled = obj.optBoolean("dj_mix_enabled", cur.djMixEnabled),
+            gaplessPreload = obj.optBoolean("gapless_preload", cur.gaplessPreload),
+            normalizeVolume = obj.optBoolean("normalize_volume", cur.normalizeVolume),
+            localAdbHost = obj.optString("local_adb_host", cur.localAdbHost),
+            localAdbPort = obj.optInt("local_adb_port", cur.localAdbPort),
+            localAdbEnabled = obj.optBoolean("local_adb_enabled", cur.localAdbEnabled),
+            autoBackupEnabled = obj.optBoolean("auto_backup_enabled", cur.autoBackupEnabled),
+            launcherTileHidden = obj.optBoolean("launcher_tile_hidden", cur.launcherTileHidden),
+            setupCompleted = obj.optBoolean("setup_completed", cur.setupCompleted),
+            formFactorOverride = obj.optString("form_factor_override", cur.formFactorOverride).ifBlank { cur.formFactorOverride },
+            aiAssistantProvider = obj.optString("ai_assistant_provider", cur.aiAssistantProvider).ifBlank { cur.aiAssistantProvider },
+            appsOnlyMode = obj.optBoolean("apps_only_mode", cur.appsOnlyMode),
+            omniRouteUrl = obj.optString("omniroute_url", cur.omniRouteUrl),
+            omniRouteApiKey = obj.optString("omniroute_api_key", cur.omniRouteApiKey),
+            homeRowOrder = obj.optString("home_row_order", cur.homeRowOrder).ifBlank { cur.homeRowOrder },
+            hiddenHomeRows = obj.optString("hidden_home_rows", cur.hiddenHomeRows),
+            homeTopSpacerDp = obj.optInt("home_top_spacer_dp", cur.homeTopSpacerDp).coerceIn(48, 340),
+            jellyfinClientPackage = obj.optString("jellyfin_client_package", cur.jellyfinClientPackage),
+            tvWidgetsTabEnabled = obj.optBoolean("tv_widgets_tab_enabled", cur.tvWidgetsTabEnabled),
+            wolMac = obj.optString("wol_mac", cur.wolMac),
+            mediaHubNativeEnabled = obj.optBoolean("media_hub_native_enabled", cur.mediaHubNativeEnabled),
+            mediaHubTabEnabled = obj.optBoolean("media_hub_tab_enabled", cur.mediaHubTabEnabled),
+            mediaHubIconEnabled = obj.optBoolean("media_hub_icon_enabled", cur.mediaHubIconEnabled),
+            mediaHubMiniPlayerEnabled = obj.optBoolean("media_hub_mini_player_enabled", cur.mediaHubMiniPlayerEnabled),
+            mediaHubScreensaverLyricsEnabled = obj.optBoolean("media_hub_screensaver_lyrics_enabled", cur.mediaHubScreensaverLyricsEnabled),
+            mediaHubCoverAmbilightEnabled = obj.optBoolean("media_hub_cover_ambilight_enabled", cur.mediaHubCoverAmbilightEnabled),
+            mediaHubVideoPlayerMode = if (obj.has("media_hub_video_player_mode")) {
+                normalizeVideoPlayerMode(obj.optString("media_hub_video_player_mode", cur.mediaHubVideoPlayerMode))
+            } else {
+                cur.mediaHubVideoPlayerMode
+            },
+            hermesIconEnabled = obj.optBoolean("hermes_icon_enabled", cur.hermesIconEnabled),
+            oledBlackoutEnabled = obj.optBoolean("oled_blackout_enabled", cur.oledBlackoutEnabled),
+            audioTransitionStyle = obj.optString("audio_transition_style", cur.audioTransitionStyle).ifBlank { cur.audioTransitionStyle },
+            eqPresetName = obj.optString("eq_preset_name", cur.eqPresetName).ifBlank { cur.eqPresetName },
+            sponsorBlockEnabled = obj.optBoolean("sponsorblock_enabled", cur.sponsorBlockEnabled),
+            playbackSpeed = obj.optDouble("playback_speed", cur.playbackSpeed.toDouble()).toFloat().coerceIn(0.5f, 2.0f),
+            playbackPitch = obj.optDouble("playback_pitch", cur.playbackPitch.toDouble()).toFloat().coerceIn(0.5f, 2.0f),
+            skipSilence = obj.optBoolean("skip_silence", cur.skipSilence),
+            shuffleEnabled = obj.optBoolean("shuffle_enabled", cur.shuffleEnabled),
+            repeatMode = obj.optString("repeat_mode", cur.repeatMode).ifBlank { cur.repeatMode },
+            playbackOutputMode = obj.optString("playback_output_mode", cur.playbackOutputMode).ifBlank { cur.playbackOutputMode },
+            omdbApiKey = obj.optString("omdb_api_key", cur.omdbApiKey),
+            mdblistApiKey = obj.optString("mdblist_api_key", cur.mdblistApiKey),
+        )
+    }
 }
 
 class EcosystemConfigStore(context: Context) {
@@ -185,7 +282,15 @@ class EcosystemConfigStore(context: Context) {
         jellyfinClientPackage = prefs.getString("jellyfin_client_package", "").orEmpty(),
         tvWidgetsTabEnabled = prefs.getBoolean("tv_widgets_tab_enabled", false),
         wolMac = prefs.getString("wol_mac", "") ?: "",
+        mediaHubNativeEnabled = prefs.getBoolean("media_hub_native_enabled", true),
+        mediaHubTabEnabled = prefs.getBoolean("media_hub_tab_enabled", true),
         mediaHubIconEnabled = prefs.getBoolean("media_hub_icon_enabled", true),
+        mediaHubMiniPlayerEnabled = prefs.getBoolean("media_hub_mini_player_enabled", true),
+        mediaHubScreensaverLyricsEnabled = prefs.getBoolean("media_hub_screensaver_lyrics_enabled", true),
+        mediaHubCoverAmbilightEnabled = prefs.getBoolean("media_hub_cover_ambilight_enabled", true),
+        mediaHubVideoPlayerMode = FaserfRuntimeConfig.normalizeVideoPlayerMode(
+            prefs.getString("media_hub_video_player_mode", "auto").orEmpty(),
+        ),
         hermesIconEnabled = prefs.getBoolean("hermes_icon_enabled", true),
         oledBlackoutEnabled = prefs.getBoolean("oled_blackout_enabled", false),
         audioTransitionStyle = prefs.getString("audio_transition_style", "SMART").orEmpty().ifBlank { "SMART" },
@@ -264,7 +369,13 @@ class EcosystemConfigStore(context: Context) {
             .putString("jellyfin_client_package", next.jellyfinClientPackage)
             .putBoolean("tv_widgets_tab_enabled", next.tvWidgetsTabEnabled)
             .putString("wol_mac", next.wolMac)
+            .putBoolean("media_hub_native_enabled", next.mediaHubNativeEnabled)
+            .putBoolean("media_hub_tab_enabled", next.mediaHubTabEnabled)
             .putBoolean("media_hub_icon_enabled", next.mediaHubIconEnabled)
+            .putBoolean("media_hub_mini_player_enabled", next.mediaHubMiniPlayerEnabled)
+            .putBoolean("media_hub_screensaver_lyrics_enabled", next.mediaHubScreensaverLyricsEnabled)
+            .putBoolean("media_hub_cover_ambilight_enabled", next.mediaHubCoverAmbilightEnabled)
+            .putString("media_hub_video_player_mode", FaserfRuntimeConfig.normalizeVideoPlayerMode(next.mediaHubVideoPlayerMode))
             .putBoolean("hermes_icon_enabled", next.hermesIconEnabled)
             .putBoolean("oled_blackout_enabled", next.oledBlackoutEnabled)
             .putString("audio_transition_style", next.audioTransitionStyle)
@@ -282,81 +393,7 @@ class EcosystemConfigStore(context: Context) {
         _state.value = next
     }
 
-    fun applyJsonPatch(obj: JSONObject) = update { cur ->
-        cur.copy(
-            deviceId = obj.optString("device_id", cur.deviceId).ifBlank { cur.deviceId },
-            deviceName = obj.optString("device_name", cur.deviceName).ifBlank { cur.deviceName },
-            topicPrefix = obj.optString("topic_prefix", cur.topicPrefix).ifBlank { cur.topicPrefix },
-            discoveryPrefix = obj.optString("discovery_prefix", cur.discoveryPrefix).ifBlank { cur.discoveryPrefix },
-            mqttHost = obj.optString("mqtt_host", cur.mqttHost),
-            mqttPort = obj.optInt("mqtt_port", cur.mqttPort),
-            mqttUsername = obj.optString("mqtt_username", cur.mqttUsername),
-            mqttPassword = obj.optString("mqtt_password", cur.mqttPassword),
-            mqttTls = obj.optBoolean("mqtt_tls", cur.mqttTls),
-            haUrl = obj.optString("ha_url", cur.haUrl),
-            haPublicUrl = obj.optString("ha_public_url", cur.haPublicUrl),
-            haToken = obj.optString("ha_token", cur.haToken),
-            haDashboardPath = obj.optString("ha_dashboard_path", cur.haDashboardPath),
-            haScreensaverPath = obj.optString("ha_screensaver_path", cur.haScreensaverPath),
-            useHaWebViewDream = obj.optBoolean("use_ha_webview_dream", cur.useHaWebViewDream),
-            mediaHubUrl = obj.optString("media_hub_url", cur.mediaHubUrl),
-            mediaHubPublicUrl = obj.optString("media_hub_public_url", cur.mediaHubPublicUrl),
-            mediaHubToken = obj.optString("media_hub_token", cur.mediaHubToken),
-            hermesUrl = obj.optString("hermes_url", cur.hermesUrl),
-            hermesToken = obj.optString("hermes_token", cur.hermesToken),
-            hermesHubUrl = obj.optString("hermes_hub_url", cur.hermesHubUrl),
-            hermesHubEnabled = obj.optBoolean("hermes_hub_enabled", cur.hermesHubEnabled),
-            idleFadeSeconds = obj.optInt("idle_fade_seconds", cur.idleFadeSeconds).coerceIn(0, 120),
-            jellyfinUrl = obj.optString("jellyfin_url", cur.jellyfinUrl),
-            jellyfinApiKey = obj.optString("jellyfin_api_key", cur.jellyfinApiKey),
-            seerrUrl = obj.optString("seerr_url", cur.seerrUrl),
-            seerrApiKey = obj.optString("seerr_api_key", cur.seerrApiKey),
-            seerrUserOverride = obj.optString("seerr_user_override", cur.seerrUserOverride),
-            dynamicColorEnabled = obj.optBoolean("dynamic_color_enabled", cur.dynamicColorEnabled),
-            phoneHotseatPackages = obj.optString("phone_hotseat_packages", cur.phoneHotseatPackages),
-            phoneHomePackages = obj.optString("phone_home_packages", cur.phoneHomePackages),
-            phoneThemedIcons = obj.optBoolean("phone_themed_icons", cur.phoneThemedIcons),
-            pairedTvDeviceId = obj.optString("paired_tv_device_id", cur.pairedTvDeviceId),
-            forwardPhoneNotificationsToTv = obj.optBoolean("forward_phone_notifications", cur.forwardPhoneNotificationsToTv),
-            forwardedAppAllowlist = obj.optString("forwarded_app_allowlist", cur.forwardedAppAllowlist),
-            phoneRemoteHaptics = obj.optBoolean("phone_remote_haptics", cur.phoneRemoteHaptics),
-            crossfadeSeconds = obj.optInt("crossfade_s", cur.crossfadeSeconds).coerceIn(0, 12),
-            djMixEnabled = obj.optBoolean("dj_mix_enabled", cur.djMixEnabled),
-            gaplessPreload = obj.optBoolean("gapless_preload", cur.gaplessPreload),
-            normalizeVolume = obj.optBoolean("normalize_volume", cur.normalizeVolume),
-            localAdbHost = obj.optString("local_adb_host", cur.localAdbHost),
-            localAdbPort = obj.optInt("local_adb_port", cur.localAdbPort),
-            localAdbEnabled = obj.optBoolean("local_adb_enabled", cur.localAdbEnabled),
-            autoBackupEnabled = obj.optBoolean("auto_backup_enabled", cur.autoBackupEnabled),
-            launcherTileHidden = obj.optBoolean("launcher_tile_hidden", cur.launcherTileHidden),
-            setupCompleted = obj.optBoolean("setup_completed", cur.setupCompleted),
-            formFactorOverride = obj.optString("form_factor_override", cur.formFactorOverride).ifBlank { cur.formFactorOverride },
-            aiAssistantProvider = obj.optString("ai_assistant_provider", cur.aiAssistantProvider).ifBlank { cur.aiAssistantProvider },
-            appsOnlyMode = obj.optBoolean("apps_only_mode", cur.appsOnlyMode),
-            omniRouteUrl = obj.optString("omniroute_url", cur.omniRouteUrl),
-            omniRouteApiKey = obj.optString("omniroute_api_key", cur.omniRouteApiKey),
-            homeRowOrder = obj.optString("home_row_order", cur.homeRowOrder).ifBlank { cur.homeRowOrder },
-            hiddenHomeRows = obj.optString("hidden_home_rows", cur.hiddenHomeRows),
-            homeTopSpacerDp = obj.optInt("home_top_spacer_dp", cur.homeTopSpacerDp).coerceIn(48, 340),
-            jellyfinClientPackage = obj.optString("jellyfin_client_package", cur.jellyfinClientPackage),
-            tvWidgetsTabEnabled = obj.optBoolean("tv_widgets_tab_enabled", cur.tvWidgetsTabEnabled),
-            wolMac = obj.optString("wol_mac", cur.wolMac),
-            mediaHubIconEnabled = obj.optBoolean("media_hub_icon_enabled", cur.mediaHubIconEnabled),
-            hermesIconEnabled = obj.optBoolean("hermes_icon_enabled", cur.hermesIconEnabled),
-            oledBlackoutEnabled = obj.optBoolean("oled_blackout_enabled", cur.oledBlackoutEnabled),
-            audioTransitionStyle = obj.optString("audio_transition_style", cur.audioTransitionStyle).ifBlank { cur.audioTransitionStyle },
-            eqPresetName = obj.optString("eq_preset_name", cur.eqPresetName).ifBlank { cur.eqPresetName },
-            sponsorBlockEnabled = obj.optBoolean("sponsorblock_enabled", cur.sponsorBlockEnabled),
-            playbackSpeed = obj.optDouble("playback_speed", cur.playbackSpeed.toDouble()).toFloat().coerceIn(0.5f, 2.0f),
-            playbackPitch = obj.optDouble("playback_pitch", cur.playbackPitch.toDouble()).toFloat().coerceIn(0.5f, 2.0f),
-            skipSilence = obj.optBoolean("skip_silence", cur.skipSilence),
-            shuffleEnabled = obj.optBoolean("shuffle_enabled", cur.shuffleEnabled),
-            repeatMode = obj.optString("repeat_mode", cur.repeatMode).ifBlank { cur.repeatMode },
-            playbackOutputMode = obj.optString("playback_output_mode", cur.playbackOutputMode).ifBlank { cur.playbackOutputMode },
-            omdbApiKey = obj.optString("omdb_api_key", cur.omdbApiKey),
-            mdblistApiKey = obj.optString("mdblist_api_key", cur.mdblistApiKey),
-        )
-    }
+    fun applyJsonPatch(obj: JSONObject) = update { cur -> FaserfRuntimeConfig.applyJsonPatch(cur, obj) }
 
     /** Redacted diagnostics snapshot (never exposes secrets). */
     fun redactedSummaryJson(): JSONObject = JSONObject().apply {
@@ -391,7 +428,13 @@ class EcosystemConfigStore(context: Context) {
         put("jellyfin_client_package", c.jellyfinClientPackage)
         put("tv_widgets_tab_enabled", c.tvWidgetsTabEnabled)
         put("wol_mac", c.wolMac)
+        put("media_hub_native_enabled", c.mediaHubNativeEnabled)
+        put("media_hub_tab_enabled", c.mediaHubTabEnabled)
         put("media_hub_icon_enabled", c.mediaHubIconEnabled)
+        put("media_hub_mini_player_enabled", c.mediaHubMiniPlayerEnabled)
+        put("media_hub_screensaver_lyrics_enabled", c.mediaHubScreensaverLyricsEnabled)
+        put("media_hub_cover_ambilight_enabled", c.mediaHubCoverAmbilightEnabled)
+        put("media_hub_video_player_mode", c.mediaHubVideoPlayerMode)
         put("hermes_icon_enabled", c.hermesIconEnabled)
         put("oled_blackout_enabled", c.oledBlackoutEnabled)
         put("audio_transition_style", c.audioTransitionStyle)

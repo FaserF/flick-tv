@@ -429,6 +429,24 @@ class FaserfPlaybackController(
         }
     }
 
+    fun sendHandoff(targetDevice: String, onResult: ((Boolean) -> Unit)? = null) {
+        val snap = _uiState.value
+        val pos = progressClock.currentPositionMs().coerceAtLeast(snap.positionMs)
+        scope.launch {
+            val res = MediaHubHandoffClient.postHandoff(
+                configStore.current.mediaHubUrl,
+                configStore.current.mediaHubToken,
+                targetDevice,
+                snap.track,
+                pos,
+                snap.durationMs,
+                snap.isPlaying,
+            )
+            _uiState.value = _uiState.value.copy(statusMessage = res.message)
+            onResult?.invoke(res.ok)
+        }
+    }
+
     fun applyTogetherSync(roomTargetMs: Long): DriftCorrection {
         val correction = TogetherAndPassSync.correctDrift(progressClock.currentPositionMs(), roomTargetMs)
         if (correction is DriftCorrection.HardSeek) seekToMs(correction.targetPositionMs)

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -208,6 +209,19 @@ fun ImmersivePlayerOverlay(
                     DockSheetBtn(Icons.Default.Groups, "Together", activeSheet == ActivePlayerSheet.TOGETHER) {
                         activeSheet = ActivePlayerSheet.TOGETHER
                     }
+                    DockSheetBtn(Icons.Default.Tv, "Play on TV", false) {
+                        controller.sendHandoff("tv")
+                    }
+                }
+                if (ui.statusMessage.isNotBlank()) {
+                    Text(
+                        ui.statusMessage,
+                        color = Color(0xFF7DD3FC),
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    )
                 }
             }
         }

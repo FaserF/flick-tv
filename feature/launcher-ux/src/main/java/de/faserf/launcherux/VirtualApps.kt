@@ -17,11 +17,15 @@ object VirtualApps {
         installedPackages: Set<String>,
         alwaysShowPlayStore: Boolean = false,
         includeTvRemote: Boolean = false,
+        mediaHubNativeEnabled: Boolean = true,
+        mediaHubIconEnabled: Boolean = true,
     ): List<Spec> = buildList {
         if (!launcherTileHidden) {
             add(Spec(LAUNCHER_PKG, "Launcher", deletable = true))
         }
-        add(Spec(MEDIA_HUB_PKG, "Media Hub"))
+        if (mediaHubNativeEnabled && mediaHubIconEnabled) {
+            add(Spec(MEDIA_HUB_PKG, "Media Hub"))
+        }
         if (includeTvRemote) {
             add(Spec(TV_REMOTE_PKG, "TV Remote"))
         }

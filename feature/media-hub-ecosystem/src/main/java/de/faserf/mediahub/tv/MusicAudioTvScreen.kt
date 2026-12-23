@@ -99,7 +99,7 @@ fun MusicAudioTvScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = FaserfTvTokens.ShelfStartDp.dp, end = FaserfTvTokens.ShelfStartDp.dp, top = 86.dp, bottom = 28.dp),
+                .padding(start = 44.dp, end = 44.dp, top = 12.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {

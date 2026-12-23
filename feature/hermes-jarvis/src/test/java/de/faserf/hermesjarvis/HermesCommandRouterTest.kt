@@ -49,4 +49,65 @@ class HermesCommandRouterTest {
     fun delegatesRecommendationsToAsyncRecommender() {
         assertNull(HermesCommandRouter.routeLocalCommand("Was soll ich heute schauen? Empfehlung", apps, continues, false))
     }
+
+    @Test
+    fun routesDjPlayQueriesAndPreservesCase() {
+        val de = HermesCommandRouter.routeLocalCommand("Spiel Daft Punk", apps, continues, false)
+        assertNotNull(de)
+        assertTrue(de!!.autoExecuted)
+        assertEquals("media_play_query", de.actions.first().type)
+        assertEquals("Daft Punk", de.actions.first().target)
+
+        val en = HermesCommandRouter.routeLocalCommand("play synthwave", apps, continues, false)
+        assertNotNull(en)
+        assertEquals("media_play_query", en!!.actions.first().type)
+        assertEquals("synthwave", en.actions.first().target)
+
+        val music = HermesCommandRouter.routeLocalCommand("Musik Lo-Fi Beats", apps, continues, false)
+        assertNotNull(music)
+        assertEquals("media_play_query", music!!.actions.first().type)
+        assertEquals("Lo-Fi Beats", music.actions.first().target)
+    }
+
+    @Test
+    fun routesNextPauseResumeWithoutAmbiguity() {
+        listOf("nächster track", "next song", "skip", "weiter").forEach { cmd ->
+            val res = HermesCommandRouter.routeLocalCommand(cmd, apps, continues, false)
+            assertNotNull("Expected match for $cmd", res)
+            assertEquals(cmd, "media_next", res!!.actions.first().type)
+        }
+        listOf("pause", "stop musik", "Stop music").forEach { cmd ->
+            val res = HermesCommandRouter.routeLocalCommand(cmd, apps, continues, false)
+            assertNotNull("Expected match for $cmd", res)
+            assertEquals(cmd, "media_pause", res!!.actions.first().type)
+        }
+        listOf("weiter spielen", "resume").forEach { cmd ->
+            val res = HermesCommandRouter.routeLocalCommand(cmd, apps, continues, false)
+            assertNotNull("Expected match for $cmd", res)
+            assertEquals(cmd, "media_resume", res!!.actions.first().type)
+        }
+    }
+
+    @Test
+    fun routesDjAutoMixAndCinemaModeUnderTenMs() {
+        val startNs = System.nanoTime()
+        val mixOn = HermesCommandRouter.routeLocalCommand("DJ AutoMix an", apps, continues, false)
+        val mixOff = HermesCommandRouter.routeLocalCommand("dj mix aus", apps, continues, false)
+        val mixToggle = HermesCommandRouter.routeLocalCommand("dj automix", apps, continues, false)
+        val cinemaDe = HermesCommandRouter.routeLocalCommand("Kino Modus", apps, continues, false)
+        val cinemaEn = HermesCommandRouter.routeLocalCommand("cinema mode on", apps, continues, false)
+        val elapsedMs = (System.nanoTime() - startNs) / 1_000_000.0
+
+        assertEquals("toggle_dj_mix", mixOn!!.actions.first().type)
+        assertEquals("on", mixOn.actions.first().target)
+        assertEquals("toggle_dj_mix", mixOff!!.actions.first().type)
+        assertEquals("off", mixOff.actions.first().target)
+        assertEquals("toggle_dj_mix", mixToggle!!.actions.first().type)
+        assertEquals("", mixToggle.actions.first().target)
+        assertEquals("cinema_mode", cinemaDe!!.actions.first().type)
+        assertEquals("", cinemaDe.actions.first().target)
+        assertEquals("cinema_mode", cinemaEn!!.actions.first().type)
+        assertEquals("on", cinemaEn.actions.first().target)
+        assertTrue("Expected < 10ms routing, took ${elapsedMs}ms", elapsedMs < 10.0)
+    }
 }

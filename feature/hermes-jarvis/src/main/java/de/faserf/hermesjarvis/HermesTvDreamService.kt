@@ -15,7 +15,14 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
+import de.faserf.common.NowPlayingDreamBus
 import de.faserf.common.UnifiedWallpaperStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import android.webkit.WebView
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -32,8 +39,11 @@ import java.util.concurrent.Executors
  */
 class HermesTvDreamService : DreamService() {
     private val handler = Handler(Looper.getMainLooper())
+    private val dreamScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val refreshPool = Executors.newSingleThreadExecutor()
     private val wallpaperPool = Executors.newSingleThreadExecutor()
+    private var nowPlayingBar: DreamNowPlayingBar? = null
+    private var nowPlayingJob: Job? = null
 
     private var settings = TvDreamSettings()
     private var intelligence = TvDreamIntelligence(wallpapers = HermesTvDreamConfig.FALLBACK_WALLPAPERS)
@@ -253,6 +263,8 @@ class HermesTvDreamService : DreamService() {
         warningTv = ui.warningTv; commuteTv = ui.commuteTv; mediaCard = ui.mediaCard; mediaBodyTv = ui.mediaBodyTv
         clockTv = ui.clockTv; secTv = ui.secTv; dateTv = ui.dateTv; insightsRow = ui.insightsRow; kpiStripRow = ui.kpiStripRow; wallpaperCreditTv = ui.wallpaperCreditTv
         if (settings.useHaWebViewDream && settings.haUrl.isNotBlank()) attachHaWebView(ui.root)
+        val npBar = DreamNowPlayingBar(this).also { nowPlayingBar = it }
+        ui.root.addView(npBar.view, ui.root.indexOfChild(powerSaveView).coerceAtLeast(0), npBar.layoutParams())
         ui.root.alpha = 1f
         setContentView(ui.root)
     }
@@ -341,17 +353,40 @@ class HermesTvDreamService : DreamService() {
         }
         handler.post(dimmingTick)
         startNativeDreamLoops()
+        nowPlayingJob?.cancel()
+        nowPlayingBar?.let { npBar ->
+            nowPlayingJob = dreamScope.launch {
+                NowPlayingDreamBus.state.collect { snap ->
+                    val fetchArtUrl = npBar.bind(snap, settings.showDreamLyrics)
+                    if (fetchArtUrl != null) {
+                        runCatching {
+                            wallpaperPool.execute {
+                                val bmp = HermesTvDreamConfig.loadBitmapCached(this@HermesTvDreamService, fetchArtUrl)
+                                handler.post { npBar.setArtworkBitmap(fetchArtUrl, bmp) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         if (webViewModeActive) handler.postDelayed(webWatchdog, 16_000L)
     }
 
     override fun onDreamingStopped() {
+        nowPlayingJob?.cancel(); nowPlayingJob = null
         kenBurnsAnim?.cancel()
         window?.decorView?.animate()?.alpha(0f)?.setDuration(220L)?.start()
         handler.removeCallbacksAndMessages(null)
         super.onDreamingStopped()
     }
 
+    override fun onDetachedFromWindow() {
+        nowPlayingJob?.cancel(); nowPlayingJob = null
+        super.onDetachedFromWindow()
+    }
+
     override fun onDestroy() {
+        dreamScope.cancel()
         runCatching { haWebView?.destroy() }; haWebView = null
         refreshPool.shutdownNow(); wallpaperPool.shutdownNow(); super.onDestroy()
     }

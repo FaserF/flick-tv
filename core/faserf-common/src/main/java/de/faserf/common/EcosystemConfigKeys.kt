@@ -66,6 +66,13 @@ object EcosystemConfigKeys {
         SettingSpec("jellyfin_client_package", SettingType.String, "", description = "Override Jellyfin client app package (e.g. com.edde746.plezy)", store = "ecosystem"),
         SettingSpec("tv_widgets_tab_enabled", SettingType.Bool, "false", description = "Enable opt-in universal Widgets tab on TV", store = "ecosystem"),
         SettingSpec("wol_mac", SettingType.String, "", store = "ecosystem"),
+        SettingSpec("media_hub_native_enabled", SettingType.Bool, "true", description = "Enable native Media Hub integration", store = "ecosystem"),
+        SettingSpec("media_hub_tab_enabled", SettingType.Bool, "true", description = "Show Media Hub tab in launcher navigation", store = "ecosystem"),
+        SettingSpec("media_hub_icon_enabled", SettingType.Bool, "true", description = "Show Media Hub launcher icon and virtual tile", store = "ecosystem"),
+        SettingSpec("media_hub_mini_player_enabled", SettingType.Bool, "true", description = "Show persistent Media Hub mini player", store = "ecosystem"),
+        SettingSpec("media_hub_screensaver_lyrics_enabled", SettingType.Bool, "true", description = "Show synced lyrics on screensaver", store = "ecosystem"),
+        SettingSpec("media_hub_cover_ambilight_enabled", SettingType.Bool, "true", description = "Drive ambilight palette from album cover art", store = "ecosystem"),
+        SettingSpec("media_hub_video_player_mode", SettingType.Enum, "auto", enumValues = FaserfRuntimeConfig.VALID_VIDEO_PLAYER_MODES, description = "Video playback engine preference", store = "ecosystem"),
         SettingSpec("omdb_api_key", SettingType.String, "", secret = true, description = "Optional OMDb API key for IMDb/Rotten Tomatoes badges", store = "ecosystem"),
         SettingSpec("mdblist_api_key", SettingType.String, "", secret = true, description = "Optional MDBList API key for IMDb/Rotten Tomatoes badges", store = "ecosystem"),
     )
@@ -131,6 +138,13 @@ object EcosystemConfigKeys {
         "jellyfin_client_package" -> c.jellyfinClientPackage
         "tv_widgets_tab_enabled" -> c.tvWidgetsTabEnabled
         "wol_mac" -> c.wolMac
+        "media_hub_native_enabled" -> c.mediaHubNativeEnabled
+        "media_hub_tab_enabled" -> c.mediaHubTabEnabled
+        "media_hub_icon_enabled" -> c.mediaHubIconEnabled
+        "media_hub_mini_player_enabled" -> c.mediaHubMiniPlayerEnabled
+        "media_hub_screensaver_lyrics_enabled" -> c.mediaHubScreensaverLyricsEnabled
+        "media_hub_cover_ambilight_enabled" -> c.mediaHubCoverAmbilightEnabled
+        "media_hub_video_player_mode" -> c.mediaHubVideoPlayerMode
         "omdb_api_key" -> c.omdbApiKey
         "mdblist_api_key" -> c.mdblistApiKey
         else -> null
