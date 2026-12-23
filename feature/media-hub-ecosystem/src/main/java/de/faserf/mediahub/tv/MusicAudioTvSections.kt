@@ -2,11 +2,15 @@ package de.faserf.mediahub.tv
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -15,6 +19,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
@@ -33,9 +43,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
+import de.faserf.common.MusicRecItem
+import de.faserf.common.MusicRecShelf
+import de.faserf.common.SmartMusicDiscovery
 import de.faserf.designsystem.tokens.FaserfTvTokens
 import de.faserf.mediacore.engine.TransitionStyle
 import de.faserf.mediacore.sync.PlaybackTrack
@@ -43,16 +57,16 @@ import de.faserf.mediahub.controller.FaserfPlaybackController
 import de.faserf.mediahub.controller.NativePlayerUiState
 import de.faserf.mediahub.controller.PlaybackOutputMode
 
+internal val AI_MUSIC_MOODS: List<String> = listOf("Focus", "Chill", "Workout", "Synthwave", "Party")
+
 @Composable
 internal fun TrackCard(track: PlaybackTrack, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color(0x77141822),
-            contentColor = Color.White,
-            focusedContainerColor = Color(0xDD1E293B),
-            focusedContentColor = Color.White,
+            containerColor = Color(0x77141822), contentColor = Color.White,
+            focusedContainerColor = Color(0xDD1E293B), focusedContentColor = Color.White,
         ),
         border = ClickableSurfaceDefaults.border(
             focusedBorder = Border(BorderStroke(FaserfTvTokens.FocusBorderDp.dp, FaserfTvTokens.FocusFill), shape = RoundedCornerShape(16.dp)),
@@ -60,13 +74,61 @@ internal fun TrackCard(track: PlaybackTrack, onClick: () -> Unit) {
         modifier = Modifier.width(204.dp),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.fillMaxWidth().size(116.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF1E293B))) {
+            Box(Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF1E293B))) {
                 if (track.artworkUrl.isNotBlank()) {
-                    AsyncImage(model = track.artworkUrl, contentDescription = track.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().size(116.dp))
+                    AsyncImage(model = track.artworkUrl, contentDescription = track.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
             }
             Text(track.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track.artist.ifBlank { "Media Hub" }, color = Color(0xFF94A3B8), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+internal fun MusicRecCard(item: MusicRecItem, onFocused: () -> Unit = {}, onClick: () -> Unit) {
+    val (sourceLabel, accent) = resolveMusicSourceBadge(item.source, "")
+    val shortBadge = when {
+        item.source.contains("spotify", ignoreCase = true) -> "SPOTIFY"
+        item.source.contains("omniroute", ignoreCase = true) || item.source.equals("ai", ignoreCase = true) -> "AI DJ"
+        item.mood.isNotBlank() -> item.mood.take(12).uppercase()
+        else -> sourceLabel.take(12)
+    }
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color(0x88141822), contentColor = Color.White,
+            focusedContainerColor = Color(0xDD1E293B), focusedContentColor = Color.White,
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, Color(0x22FFFFFF)), shape = RoundedCornerShape(16.dp)),
+            focusedBorder = Border(BorderStroke(FaserfTvTokens.FocusBorderDp.dp, accent), shape = RoundedCornerShape(16.dp)),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        modifier = Modifier.width(156.dp).height(188.dp).onFocusChanged { if (it.isFocused) onFocused() },
+    ) {
+        Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(
+                Modifier.fillMaxWidth().height(106.dp).clip(RoundedCornerShape(10.dp))
+                    .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.28f), Color(0xFF1E293B)))),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (item.artworkUrl.isNotBlank()) {
+                    AsyncImage(model = item.artworkUrl, contentDescription = item.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                } else {
+                    Icon(Icons.Default.MusicNote, contentDescription = null, tint = accent, modifier = Modifier.size(34.dp))
+                }
+                Text(
+                    shortBadge, color = Color(0xFF020617), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(accent, RoundedCornerShape(999.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+            Text(item.title, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.artist, color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (item.reason.isNotBlank()) {
+                Text(item.reason, color = Color(0xFF7DD3FC), fontSize = 9.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
@@ -79,11 +141,73 @@ internal fun ActionChip(label: String, selected: Boolean = false, onClick: () ->
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (selected) Color(0xFF38BDF8) else Color(0x661C1C22),
             contentColor = if (selected) Color(0xFF020617) else Color.White,
-            focusedContainerColor = FaserfTvTokens.FocusFill,
-            focusedContentColor = FaserfTvTokens.FocusInverseText,
+            focusedContainerColor = FaserfTvTokens.FocusFill, focusedContentColor = FaserfTvTokens.FocusInverseText,
         ),
     ) {
-        Text(label, Modifier.padding(horizontal = 16.dp, vertical = 10.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, Modifier.padding(horizontal = 14.dp, vertical = 8.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+internal fun MoodChipRow(activeMood: String, isGenerating: Boolean, onSelectMood: (String) -> Unit) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
+        items(AI_MUSIC_MOODS, key = { it }) { mood ->
+            val selected = activeMood.equals(mood, ignoreCase = true)
+            Surface(
+                onClick = { onSelectMood(mood) },
+                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                colors = ClickableSurfaceDefaults.colors(
+                    containerColor = if (selected) Color(0xFF818CF8) else Color(0x66141822),
+                    contentColor = if (selected) Color(0xFF020617) else Color(0xFFE2E8F0),
+                    focusedContainerColor = FaserfTvTokens.FocusFill, focusedContentColor = FaserfTvTokens.FocusInverseText,
+                ),
+                border = ClickableSurfaceDefaults.border(
+                    border = Border(BorderStroke(1.dp, if (selected) Color(0xFFC4B5FD) else Color(0x28FFFFFF)), shape = RoundedCornerShape(999.dp)),
+                    focusedBorder = Border(BorderStroke(FaserfTvTokens.FocusBorderDp.dp, Color.White), shape = RoundedCornerShape(999.dp)),
+                ),
+            ) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(13.dp))
+                    Text(if (selected && isGenerating) "$mood…" else mood, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PairMediaHubBanner(catalogError: String, onOpenQrLogin: () -> Unit, onRetry: () -> Unit) {
+    val isAuthError = catalogError.contains("401")
+    val tint = if (isAuthError) Color(0xFFFCD34D) else Color(0xFFFCA5A5)
+    val bg = if (isAuthError) Color(0x26F59E0B) else Color(0x26EF4444)
+    val msg = if (isAuthError) "Pair Media Hub — AI picks remain active below" else catalogError
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bg)
+            .border(1.dp, tint.copy(alpha = 0.42f), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (isAuthError) Icon(Icons.Default.QrCode2, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+            Text(msg, color = tint, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (isAuthError) ActionChip("Pair QR", selected = true, onClick = onOpenQrLogin)
+            ActionChip("Retry", onClick = onRetry)
+        }
+    }
+}
+
+@Composable
+private fun RecShelfHeader(title: String, badge: String, count: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        if (badge.isNotBlank()) {
+            Text(
+                badge.uppercase(), color = Color(0xFF7DD3FC), fontSize = 9.5.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.background(Color(0x3338BDF8), RoundedCornerShape(999.dp)).padding(horizontal = 7.dp, vertical = 2.dp),
+            )
+        }
+        Text("$count", color = Color(0xFF94A3B8), fontSize = 11.sp)
     }
 }
 
@@ -94,37 +218,68 @@ internal fun ShelvesAndLibrarySection(
     onRetry: () -> Unit,
     onOpenQrLogin: () -> Unit = {},
     onPlay: (PlaybackTrack, List<PlaybackTrack>) -> Unit,
+    discovery: SmartMusicDiscovery? = null,
+    aiPlaylistShelf: MusicRecShelf? = null,
+    activeMood: String = "",
+    isGeneratingMood: Boolean = false,
+    onSelectMood: (String) -> Unit = {},
+    onRecFocused: (MusicRecItem) -> Unit = {},
+    onPlayRec: (MusicRecItem) -> Unit = {},
+    heroContent: (@Composable () -> Unit)? = null,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (ui.catalogError.isNotBlank()) {
-            val isAuthError = ui.catalogError.contains("401")
-            val msg = if (isAuthError) "Media Hub sign-in required — pair via QR." else ui.catalogError
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(msg, color = if (isAuthError) Color(0xFFFCD34D) else Color(0xFFFCA5A5), fontSize = 13.sp)
-                if (isAuthError) ActionChip("Pair QR", selected = true, onClick = onOpenQrLogin)
-                ActionChip("Retry", onClick = onRetry)
-            }
-        }
-        val tracks = if (isLibrary) ui.libraryTracks else ui.homeShelves.flatMap { it.items }.ifEmpty { ui.queue }
-        if (isLibrary || ui.homeShelves.isEmpty()) {
-            Text(if (isLibrary) "Library" else "Home Shelves", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            if (tracks.isEmpty()) {
+    if (isLibrary) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (ui.catalogError.isNotBlank()) PairMediaHubBanner(ui.catalogError, onOpenQrLogin, onRetry)
+            Text("Library", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            if (ui.libraryTracks.isEmpty()) {
                 Text(if (ui.isLoadingCatalog) "Loading from Media Hub..." else "No tracks loaded yet.", color = Color(0xFF94A3B8), fontSize = 13.sp)
             } else {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(tracks, key = { it.id }) { t -> TrackCard(t) { onPlay(t, tracks) } }
+                    items(ui.libraryTracks, key = { it.id }) { t -> TrackCard(t) { onPlay(t, ui.libraryTracks) } }
                 }
             }
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                items(ui.homeShelves, key = { it.id }) { shelf ->
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(shelf.title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            items(shelf.items, key = { "${shelf.id}_${it.id}" }) { t -> TrackCard(t) { onPlay(t, shelf.items) } }
+        }
+        return
+    }
+
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+        if (heroContent != null) item(key = "music_hero") { heroContent() }
+        if (ui.catalogError.isNotBlank()) item(key = "pair_banner") { PairMediaHubBanner(ui.catalogError, onOpenQrLogin, onRetry) }
+        item(key = "mood_chips") { MoodChipRow(activeMood, isGeneratingMood, onSelectMood) }
+        if (aiPlaylistShelf != null && aiPlaylistShelf.items.isNotEmpty()) {
+            item(key = "ai_mix_${aiPlaylistShelf.id}") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RecShelfHeader(aiPlaylistShelf.title, aiPlaylistShelf.badge, aiPlaylistShelf.items.size)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(aiPlaylistShelf.items, key = { "${aiPlaylistShelf.id}_${it.id}" }) { rec ->
+                            MusicRecCard(rec, onFocused = { onRecFocused(rec) }, onClick = { onPlayRec(rec) })
                         }
                     }
                 }
+            }
+        }
+        val recShelves = discovery?.shelves.orEmpty().filter { it.items.isNotEmpty() }
+        items(recShelves, key = { "rec_${it.id}" }) { shelf ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                RecShelfHeader(shelf.title, shelf.badge, shelf.items.size)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(shelf.items, key = { "${shelf.id}_${it.id}" }) { rec ->
+                        MusicRecCard(rec, onFocused = { onRecFocused(rec) }, onClick = { onPlayRec(rec) })
+                    }
+                }
+            }
+        }
+        items(ui.homeShelves, key = { "hub_${it.id}" }) { shelf ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                RecShelfHeader(shelf.title, "Media Hub", shelf.items.size)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    items(shelf.items, key = { "${shelf.id}_${it.id}" }) { t -> TrackCard(t) { onPlay(t, shelf.items) } }
+                }
+            }
+        }
+        if (recShelves.isEmpty() && aiPlaylistShelf == null && ui.homeShelves.isEmpty()) {
+            item(key = "empty_state") {
+                Text(if (ui.isLoadingCatalog) "Loading recommendations..." else "No music shelves loaded yet.", color = Color(0xFF94A3B8), fontSize = 13.sp)
             }
         }
     }
@@ -139,16 +294,11 @@ internal fun SearchSection(
     var query by remember { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.width(340.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x991E293B)).padding(horizontal = 14.dp, vertical = 10.dp),
-            ) {
+            Box(Modifier.width(340.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x991E293B)).padding(horizontal = 14.dp, vertical = 10.dp)) {
                 BasicTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    singleLine = true,
+                    value = query, onValueChange = { query = it }, singleLine = true,
                     textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
-                    cursorBrush = SolidColor(Color(0xFF38BDF8)),
-                    modifier = Modifier.fillMaxWidth(),
+                    cursorBrush = SolidColor(Color(0xFF38BDF8)), modifier = Modifier.fillMaxWidth(),
                 )
             }
             ActionChip("Search") { controller.searchCatalog(query) }
@@ -176,16 +326,13 @@ internal fun ExtensionsSection(ui: NativePlayerUiState, controller: FaserfPlayba
                 items(ui.extensions, key = { it.id }) { ext ->
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x66141822)).padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column {
                             Text("${ext.name}  v${ext.version}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             Text(if (ext.updateAvailable) "Update available" else ext.id, color = Color(0xFF94A3B8), fontSize = 12.sp)
                         }
-                        ActionChip(if (ext.enabled) "Enabled" else "Disabled", selected = ext.enabled) {
-                            controller.toggleExtension(ext.id, !ext.enabled)
-                        }
+                        ActionChip(if (ext.enabled) "Enabled" else "Disabled", selected = ext.enabled) { controller.toggleExtension(ext.id, !ext.enabled) }
                     }
                 }
             }
@@ -213,9 +360,7 @@ internal fun AudioLabSection(ui: NativePlayerUiState, controller: FaserfPlayback
             listOf(0.75f, 1.0f, 1.25f, 1.5f).forEach { spd ->
                 ActionChip("${spd}x", selected = ui.playbackSpeed == spd) { controller.setSpeedAndPitch(spd, ui.playbackPitch) }
             }
-            ActionChip(if (ui.skipSilence) "Skip Silence: ON" else "Skip Silence: OFF", selected = ui.skipSilence) {
-                controller.setSkipSilence(!ui.skipSilence)
-            }
+            ActionChip(if (ui.skipSilence) "Skip Silence: ON" else "Skip Silence: OFF", selected = ui.skipSilence) { controller.setSkipSilence(!ui.skipSilence) }
         }
     }
 }
@@ -229,9 +374,7 @@ internal fun TogetherSection(ui: NativePlayerUiState, controller: FaserfPlayback
             if (ui.togetherRoomCode.isNotBlank()) Text("Active: ${ui.togetherRoomCode}", color = Color(0xFF38BDF8), fontSize = 13.sp)
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(ui.togetherRooms, key = { it.id }) { room ->
-                ActionChip("${room.name} (${room.members})") { controller.joinTogetherRoom(room.id) }
-            }
+            items(ui.togetherRooms, key = { it.id }) { room -> ActionChip("${room.name} (${room.members})") { controller.joinTogetherRoom(room.id) } }
         }
     }
 }

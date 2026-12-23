@@ -33,6 +33,8 @@ internal fun FaserfOverlayHost(
     onTriggerBackup: () -> Unit,
     onTriggerRestore: () -> Unit,
     onMessage: (String) -> Unit,
+    pendingMusicAiMood: String = "",
+    onMusicAiMoodConsumed: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val dismissOverlay: () -> Unit = {
@@ -107,6 +109,10 @@ internal fun FaserfOverlayHost(
                     controller = ecosystem.playbackController,
                     onBackHome = dismissOverlay,
                     onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
+                    configStore = ecosystem.configStore,
+                    onOpenSpotify = { q -> app.flick.tv.home.openSpotifyQuery(context, q) },
+                    initialAiMood = pendingMusicAiMood,
+                    onAiMoodConsumed = onMusicAiMoodConsumed,
                 )
             } else {
                 de.faserf.mediahub.MediaHubEcosystemScreen(

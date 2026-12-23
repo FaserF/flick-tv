@@ -60,6 +60,7 @@ object EcosystemConfigKeys {
         SettingSpec("apps_only_mode", SettingType.Bool, "false", store = "ecosystem"),
         SettingSpec("omniroute_url", SettingType.String, "", store = "ecosystem"),
         SettingSpec("omniroute_api_key", SettingType.String, "", secret = true, store = "ecosystem"),
+        SettingSpec("omniroute_model", SettingType.String, "auto/fast", description = "OmniRoute AI model for smart music & recommendations", store = "ecosystem"),
         SettingSpec("home_row_order", SettingType.String, "your_apps,continue_watching,jellyfin_recs,smart_feed,channels", store = "ecosystem"),
         SettingSpec("hidden_home_rows", SettingType.String, "", store = "ecosystem"),
         SettingSpec("home_top_spacer_dp", SettingType.Int, "220", 48.0, 340.0, store = "ecosystem"),
@@ -132,6 +133,7 @@ object EcosystemConfigKeys {
         "apps_only_mode" -> c.appsOnlyMode
         "omniroute_url" -> c.omniRouteUrl
         "omniroute_api_key" -> c.omniRouteApiKey
+        "omniroute_model" -> c.omniRouteModel
         "home_row_order" -> c.homeRowOrder
         "hidden_home_rows" -> c.hiddenHomeRows
         "home_top_spacer_dp" -> c.homeTopSpacerDp

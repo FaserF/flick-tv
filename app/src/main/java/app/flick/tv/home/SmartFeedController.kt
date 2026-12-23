@@ -10,9 +10,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import de.faserf.common.FaserfRuntimeConfig
+import de.faserf.common.MusicRecItem
 import de.faserf.common.SmartFeedAction
 import de.faserf.common.SmartFeedCard
 import de.faserf.common.SmartFeedEngine
+import de.faserf.common.SmartMusicRecommendationEngine
 import de.faserf.common.TuningConfig
 import de.faserf.mediahub.controller.FaserfPlaybackController
 import de.faserf.mediahub.controller.NativePlayerUiState
@@ -22,6 +24,7 @@ import org.json.JSONObject
 
 private const val FEED_CACHE_PREFS = "faserf_smart_feed_cache"
 private const val KEY_HA_CARDS_JSON = "ha_cards_json_v2"
+private const val KEY_AI_MUSIC_CARD_JSON = "ai_music_card_json_v1"
 
 /**
  * Remembers the live Smart Feed list with instant warm-start from SharedPreferences
@@ -42,6 +45,7 @@ internal fun rememberSmartFeedCards(
         null
     }
     var haCards by remember { mutableStateOf(loadCachedHaCards(context)) }
+    var aiMusicCard by remember { mutableStateOf(loadCachedAiMusicCard(context)) }
     var hermesHubCard by remember { mutableStateOf<SmartFeedCard?>(null) }
     var omniTip by remember { mutableStateOf<String?>(null) }
 
@@ -51,6 +55,12 @@ internal fun rememberSmartFeedCards(
         ecoCfg.hermesHubEnabled,
         ecoCfg.hermesHubUrl,
         ecoCfg.omniRouteUrl,
+        ecoCfg.omniRouteApiKey,
+        ecoCfg.omniRouteModel,
+        ecoCfg.mediaHubUrl,
+        ecoCfg.mediaHubToken,
+        ecoCfg.mediaHubNativeEnabled,
+        ecoCfg.mediaHubTabEnabled,
         isPhoneMode,
     ) {
         while (true) {
@@ -58,6 +68,18 @@ internal fun rememberSmartFeedCards(
             if (freshHa != haCards && (freshHa.isNotEmpty() || !ecoCfg.haConfigured)) {
                 haCards = freshHa
                 saveCachedHaCards(context, freshHa)
+            }
+            val musicEnabled = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubTabEnabled
+            val freshMusic = if (musicEnabled) {
+                runCatching { SmartMusicRecommendationEngine.fetchRecommendations(ecoCfg) }
+                    .getOrNull()
+                    ?.let { buildAiMusicPickCard(ecoCfg, it.hero) }
+            } else {
+                null
+            }
+            if (freshMusic != aiMusicCard && (freshMusic != null || !musicEnabled)) {
+                aiMusicCard = freshMusic
+                saveCachedAiMusicCard(context, freshMusic)
             }
             val freshHub = SmartFeedEngine.fetchHermesHubTip(ecoCfg, isPhoneMode)
             if (freshHub != hermesHubCard) hermesHubCard = freshHub
@@ -67,7 +89,7 @@ internal fun rememberSmartFeedCards(
         }
     }
 
-    return remember(ecoCfg, tuning.ambilightEnabled, tuning.ambilightSegmentEntities, tuning.ambilightWholeEntities, isPhoneMode, installedPackages, haCards, hermesHubCard, omniTip, playerUi?.track?.id, playerUi?.track?.title, playerUi?.track?.artist, playerUi?.track?.artworkUrl, playerUi?.isPlaying, playerUi?.codecBadge) {
+    return remember(ecoCfg, tuning.ambilightEnabled, tuning.ambilightSegmentEntities, tuning.ambilightWholeEntities, isPhoneMode, installedPackages, haCards, aiMusicCard, hermesHubCard, omniTip, playerUi?.track?.id, playerUi?.track?.title, playerUi?.track?.artist, playerUi?.track?.artworkUrl, playerUi?.isPlaying, playerUi?.codecBadge) {
         val nowPlayingCard = buildNowPlayingFeedCard(ecoCfg, playerUi)
         val base = SmartFeedEngine.buildLocalFeed(
             cfg = ecoCfg,
@@ -79,6 +101,7 @@ internal fun rememberSmartFeedCards(
         val extras = buildList {
             nowPlayingCard?.let(::add)
             addAll(haCards)
+            aiMusicCard?.takeIf { ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubTabEnabled }?.let(::add)
             hermesHubCard?.let(::add)
             if (!omniTip.isNullOrBlank()) {
                 add(
@@ -124,30 +147,49 @@ private fun buildNowPlayingFeedCard(
     )
 }
 
+private fun buildAiMusicPickCard(
+    ecoCfg: FaserfRuntimeConfig,
+    hero: MusicRecItem?,
+): SmartFeedCard? {
+    if (!ecoCfg.mediaHubNativeEnabled || !ecoCfg.mediaHubTabEnabled) return null
+    val item = hero ?: return null
+    val title = item.title.trim().ifBlank { return null }
+    val subtitle = listOf(item.artist.trim(), item.reason.trim())
+        .filter { it.isNotBlank() }
+        .joinToString(" • ")
+        .ifBlank { item.mood.trim().ifBlank { "Curated for right now" } }
+    return SmartFeedCard(
+        id = "ai_music_pick",
+        badge = "AI MUSIC PICK",
+        title = title,
+        subtitle = subtitle,
+        actionType = "tab_music",
+        target = item.mood,
+        accentHex = "#22D3EE",
+        imageUrl = item.artworkUrl,
+        iconKey = "music",
+    )
+}
+
+private fun saveCachedAiMusicCard(context: Context, card: SmartFeedCard?) {
+    runCatching {
+        val editor = context.getSharedPreferences(FEED_CACHE_PREFS, Context.MODE_PRIVATE).edit()
+        if (card == null) editor.remove(KEY_AI_MUSIC_CARD_JSON)
+        else editor.putString(KEY_AI_MUSIC_CARD_JSON, cardToJson(card).toString())
+        editor.apply()
+    }
+}
+
+private fun loadCachedAiMusicCard(context: Context): SmartFeedCard? = runCatching {
+    val raw = context.getSharedPreferences(FEED_CACHE_PREFS, Context.MODE_PRIVATE)
+        .getString(KEY_AI_MUSIC_CARD_JSON, null) ?: return null
+    jsonToCard(JSONObject(raw))
+}.getOrNull()
+
 private fun saveCachedHaCards(context: Context, cards: List<SmartFeedCard>) {
     runCatching {
         val arr = JSONArray()
-        cards.forEach { c ->
-            val qa = JSONArray()
-            c.quickActions.forEach { a ->
-                qa.put(JSONObject().put("id", a.id).put("label", a.label).put("actionType", a.actionType).put("target", a.target))
-            }
-            arr.put(
-                JSONObject()
-                    .put("id", c.id)
-                    .put("badge", c.badge)
-                    .put("title", c.title)
-                    .put("subtitle", c.subtitle)
-                    .put("actionType", c.actionType)
-                    .put("target", c.target)
-                    .put("accentHex", c.accentHex)
-                    .put("qrUrl", c.qrUrl)
-                    .put("qrCaption", c.qrCaption)
-                    .put("imageUrl", c.imageUrl)
-                    .put("iconKey", c.iconKey)
-                    .put("quickActions", qa),
-            )
-        }
+        cards.forEach { arr.put(cardToJson(it)) }
         context.getSharedPreferences(FEED_CACHE_PREFS, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_HA_CARDS_JSON, arr.toString())
@@ -162,29 +204,51 @@ private fun loadCachedHaCards(context: Context): List<SmartFeedCard> = runCatchi
     buildList {
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
-            val qaArr = o.optJSONArray("quickActions") ?: JSONArray()
-            val qa = buildList {
-                for (j in 0 until qaArr.length()) {
-                    val a = qaArr.optJSONObject(j) ?: continue
-                    add(SmartFeedAction(a.optString("id"), a.optString("label"), a.optString("actionType"), a.optString("target")))
-                }
-            }
-            add(
-                SmartFeedCard(
-                    id = o.optString("id"),
-                    badge = o.optString("badge"),
-                    title = o.optString("title"),
-                    subtitle = o.optString("subtitle"),
-                    actionType = o.optString("actionType"),
-                    target = o.optString("target"),
-                    accentHex = o.optString("accentHex", "#38BDF8"),
-                    qrUrl = o.optString("qrUrl"),
-                    qrCaption = o.optString("qrCaption"),
-                    imageUrl = o.optString("imageUrl"),
-                    iconKey = o.optString("iconKey"),
-                    quickActions = qa,
-                ),
-            )
+            add(jsonToCard(o))
         }
     }
 }.getOrDefault(emptyList())
+
+private fun cardToJson(c: SmartFeedCard): JSONObject {
+    val qa = JSONArray()
+    c.quickActions.forEach { a ->
+        qa.put(JSONObject().put("id", a.id).put("label", a.label).put("actionType", a.actionType).put("target", a.target))
+    }
+    return JSONObject()
+        .put("id", c.id)
+        .put("badge", c.badge)
+        .put("title", c.title)
+        .put("subtitle", c.subtitle)
+        .put("actionType", c.actionType)
+        .put("target", c.target)
+        .put("accentHex", c.accentHex)
+        .put("qrUrl", c.qrUrl)
+        .put("qrCaption", c.qrCaption)
+        .put("imageUrl", c.imageUrl)
+        .put("iconKey", c.iconKey)
+        .put("quickActions", qa)
+}
+
+private fun jsonToCard(o: JSONObject): SmartFeedCard {
+    val qaArr = o.optJSONArray("quickActions") ?: JSONArray()
+    val qa = buildList {
+        for (j in 0 until qaArr.length()) {
+            val a = qaArr.optJSONObject(j) ?: continue
+            add(SmartFeedAction(a.optString("id"), a.optString("label"), a.optString("actionType"), a.optString("target")))
+        }
+    }
+    return SmartFeedCard(
+        id = o.optString("id"),
+        badge = o.optString("badge"),
+        title = o.optString("title"),
+        subtitle = o.optString("subtitle"),
+        actionType = o.optString("actionType"),
+        target = o.optString("target"),
+        accentHex = o.optString("accentHex", "#38BDF8"),
+        qrUrl = o.optString("qrUrl"),
+        qrCaption = o.optString("qrCaption"),
+        imageUrl = o.optString("imageUrl"),
+        iconKey = o.optString("iconKey"),
+        quickActions = qa,
+    )
+}

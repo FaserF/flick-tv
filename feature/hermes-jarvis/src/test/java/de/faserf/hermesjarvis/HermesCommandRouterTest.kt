@@ -110,4 +110,38 @@ class HermesCommandRouterTest {
         assertEquals("on", cinemaEn.actions.first().target)
         assertTrue("Expected < 10ms routing, took ${elapsedMs}ms", elapsedMs < 10.0)
     }
+
+    @Test
+    fun routesAiPlaylistAndMusicRecommendationsUnderTenMs() {
+        val startNs = System.nanoTime()
+        val deMake = HermesCommandRouter.routeLocalCommand("mach mir eine Chill playlist", apps, continues, false)
+        val deCreate = HermesCommandRouter.routeLocalCommand("erstelle Workout Playlist", apps, continues, false)
+        val enGen = HermesCommandRouter.routeLocalCommand("generate Synthwave playlist", apps, continues, false)
+        val spotifyDe = HermesCommandRouter.routeLocalCommand("spotify empfehlungen", apps, continues, false)
+        val musicSuggest = HermesCommandRouter.routeLocalCommand("musik vorschläge", apps, continues, false)
+        val musicRecDe = HermesCommandRouter.routeLocalCommand("musik empfehlungen", apps, continues, false)
+        val musicRecEn = HermesCommandRouter.routeLocalCommand("music recommendations", apps, continues, false)
+        val elapsedMs = (System.nanoTime() - startNs) / 1_000_000.0
+
+        assertNotNull(deMake)
+        assertTrue(deMake!!.autoExecuted)
+        assertEquals("media_ai_playlist", deMake.actions.first().type)
+        assertEquals("Chill", deMake.actions.first().target)
+
+        assertNotNull(deCreate)
+        assertEquals("media_ai_playlist", deCreate!!.actions.first().type)
+        assertEquals("Workout", deCreate.actions.first().target)
+
+        assertNotNull(enGen)
+        assertEquals("media_ai_playlist", enGen!!.actions.first().type)
+        assertEquals("Synthwave", enGen.actions.first().target)
+
+        listOf(spotifyDe, musicSuggest, musicRecDe, musicRecEn).forEach { res ->
+            assertNotNull(res)
+            assertTrue(res!!.autoExecuted)
+            assertEquals("open_music", res.actions.first().type)
+            assertEquals("", res.actions.first().target)
+        }
+        assertTrue("Expected < 10ms routing, took ${elapsedMs}ms", elapsedMs < 10.0)
+    }
 }

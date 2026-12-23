@@ -104,6 +104,8 @@ fun HermesAgentScreen(
     onMediaResume: () -> Unit = {},
     onToggleDjMix: (Boolean?) -> Unit = {},
     onCinemaMode: (Boolean?) -> Unit = {},
+    onMediaAiPlaylist: (String) -> Unit = {},
+    onOpenMusicTab: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val cfg = configStore.current
@@ -124,6 +126,8 @@ fun HermesAgentScreen(
             "toggle_ambilight" -> onToggleAmbilight()
             "open_ha" -> onOpenHaTab()
             "open_media" -> onOpenMediaTab()
+            "open_music" -> onOpenMusicTab()
+            "media_ai_playlist" -> onMediaAiPlaylist(chip.target)
             "media_play_query" -> onMediaPlayQuery(chip.target)
             "media_next" -> onMediaNext()
             "media_pause" -> onMediaPause()

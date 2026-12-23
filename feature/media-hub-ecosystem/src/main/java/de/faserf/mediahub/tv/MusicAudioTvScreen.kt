@@ -28,6 +28,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,8 +47,17 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import de.faserf.common.EcosystemConfigStore
+import de.faserf.common.FaserfRuntimeConfig
+import de.faserf.common.MusicRecItem
+import de.faserf.common.MusicRecShelf
+import de.faserf.common.SmartMusicDiscovery
+import de.faserf.common.SmartMusicRecommendationEngine
 import de.faserf.designsystem.tokens.FaserfTvTokens
+import de.faserf.mediacore.sync.PlaybackTrack
 import de.faserf.mediahub.controller.FaserfPlaybackController
+import kotlinx.coroutines.launch
+import java.util.Calendar
 
 private enum class MusicTvSection(val label: String, val icon: ImageVector) {
     Shelves("Shelves", Icons.Default.Home),
@@ -60,7 +70,8 @@ private enum class MusicTvSection(val label: String, val icon: ImageVector) {
 }
 
 /**
- * 6th Google TV Tab (`Music & Audio`) backed by real Media3 + Media Hub v1 APIs.
+ * 6th Google TV Tab (`Music & Audio`) featuring AI DJ Hero Spotlight, instant OmniRoute /
+ * Spotify Discovery shelves (even before Media Hub QR pairing), and full Media Hub controls.
  */
 @Composable
 fun MusicAudioTvScreen(
@@ -69,16 +80,88 @@ fun MusicAudioTvScreen(
     onBindFocusAction: ((() -> Unit) -> Unit)? = null,
     onOpenAdminWeb: () -> Unit = onBackHome,
     onOpenQrLogin: () -> Unit = {},
+    configStore: EcosystemConfigStore? = null,
+    onOpenSpotify: (String) -> Unit = {},
+    initialAiMood: String = "",
+    onAiMoodConsumed: () -> Unit = {},
 ) {
     val ui by controller.uiState.collectAsState()
+    val scope = rememberCoroutineScope()
+    val cfg = configStore?.current ?: remember { FaserfRuntimeConfig() }
+
     var section by remember { mutableStateOf(MusicTvSection.Shelves) }
     var showFullNowPlaying by remember { mutableStateOf(false) }
     val entryFocus = remember { FocusRequester() }
 
+    var discovery by remember { mutableStateOf<SmartMusicDiscovery?>(null) }
+    var aiPlaylistShelf by remember { mutableStateOf<MusicRecShelf?>(null) }
+    var focusedRec by remember { mutableStateOf<MusicRecItem?>(null) }
+    var activeMood by remember {
+        mutableStateOf(SmartMusicRecommendationEngine.moodForHour(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)))
+    }
+    var isGeneratingMood by remember { mutableStateOf(false) }
+    var heroStatus by remember { mutableStateOf("") }
+
+    fun triggerMoodMix(mood: String) {
+        val clean = mood.trim().ifBlank { activeMood }
+        activeMood = clean
+        isGeneratingMood = true
+        heroStatus = "Mixing $clean…"
+        scope.launch {
+            val shelf = SmartMusicRecommendationEngine.generateAiPlaylist(cfg, clean)
+            aiPlaylistShelf = shelf
+            shelf.items.firstOrNull()?.let { focusedRec = it }
+            heroStatus = "${shelf.items.size} tracks ready"
+            isGeneratingMood = false
+        }
+    }
+
+    fun playRecItem(item: MusicRecItem) {
+        val spotifyQuery = item.spotifyQuery.ifBlank { "${item.artist} ${item.title}" }
+        when {
+            item.streamUrl.isNotBlank() -> {
+                val track = PlaybackTrack(
+                    id = item.id,
+                    title = item.title,
+                    artist = item.artist,
+                    album = item.album,
+                    artworkUrl = item.artworkUrl,
+                    durationMs = 0L,
+                )
+                controller.playTrack(track, listOf(track))
+                showFullNowPlaying = true
+            }
+            cfg.mediaHubConfigured && !ui.catalogError.contains("401") -> {
+                controller.searchCatalog("${item.artist} ${item.title}")
+                section = MusicTvSection.Search
+                heroStatus = "Searching Media Hub: ${item.title}"
+            }
+            else -> onOpenSpotify(spotifyQuery)
+        }
+    }
+
+    fun openSpotifyItem(item: MusicRecItem) {
+        onOpenSpotify(item.spotifyQuery.ifBlank { "${item.artist} ${item.title}" })
+    }
+
     LaunchedEffect(Unit) {
+        launch {
+            val rec = SmartMusicRecommendationEngine.fetchRecommendations(cfg, mood = initialAiMood)
+            discovery = rec
+            if (focusedRec == null) {
+                focusedRec = rec.hero ?: rec.shelves.firstOrNull()?.items?.firstOrNull()
+            }
+        }
         controller.connect()
         controller.refreshHomeAndLibrary()
         controller.refreshCastDevices()
+    }
+    LaunchedEffect(initialAiMood) {
+        if (initialAiMood.isNotBlank()) {
+            section = MusicTvSection.Shelves
+            triggerMoodMix(initialAiMood)
+            onAiMoodConsumed()
+        }
     }
     LaunchedEffect(section) {
         when (section) {
@@ -116,14 +199,14 @@ fun MusicAudioTvScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 44.dp, end = 44.dp, top = 12.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+                .padding(start = 44.dp, end = 44.dp, top = 12.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Music & Audio", style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
                     val subtitle = ui.statusMessage.ifBlank { "${ui.outputMode.label} • ${ui.codecBadge} • ${ui.transitionStyle.name} • EQ ${ui.eqPreset.name}" }
-                    Text(subtitle, color = Color(0xCCCBD5E1), fontSize = 13.sp)
+                    Text(subtitle, color = Color(0xCCCBD5E1), fontSize = 12.sp)
                 }
                 ActionChip("Now Playing", selected = true) { showFullNowPlaying = true }
             }
@@ -160,6 +243,25 @@ fun MusicAudioTvScreen(
                     onRetry = controller::refreshHomeAndLibrary,
                     onOpenQrLogin = onOpenQrLogin,
                     onPlay = { t, q -> controller.playTrack(t, q); showFullNowPlaying = true },
+                    discovery = discovery,
+                    aiPlaylistShelf = aiPlaylistShelf,
+                    activeMood = activeMood,
+                    isGeneratingMood = isGeneratingMood,
+                    onSelectMood = ::triggerMoodMix,
+                    onRecFocused = { focusedRec = it },
+                    onPlayRec = ::playRecItem,
+                    heroContent = {
+                        MusicHeroSpotlight(
+                            item = focusedRec ?: discovery?.hero,
+                            activeMood = activeMood,
+                            sourceLabel = discovery?.source.orEmpty(),
+                            statusNote = heroStatus,
+                            isGenerating = isGeneratingMood,
+                            onPlayMix = ::playRecItem,
+                            onOpenSpotify = ::openSpotifyItem,
+                            onGenerateMoodMix = { triggerMoodMix(activeMood) },
+                        )
+                    },
                 )
                 MusicTvSection.Search -> SearchSection(ui, controller) { t, q -> controller.playTrack(t, q); showFullNowPlaying = true }
                 MusicTvSection.Extensions -> ExtensionsSection(ui, controller, onOpenAdminWeb)

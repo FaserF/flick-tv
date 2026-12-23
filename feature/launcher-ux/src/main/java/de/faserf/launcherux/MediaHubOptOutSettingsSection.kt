@@ -1,41 +1,57 @@
 package de.faserf.launcherux
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tab
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfRuntimeConfig
+import de.faserf.common.SmartMusicRecommendationEngine
+import kotlinx.coroutines.launch
 
 /**
- * Granular Media Hub opt-out toggles (all enabled / auto by default).
+ * Granular Media Hub opt-out toggles & OmniRoute AI music controls.
  */
 @Composable
 fun MediaHubOptOutSettingsItems(
@@ -43,74 +59,128 @@ fun MediaHubOptOutSettingsItems(
     onNotice: (String) -> Unit,
 ) {
     val cfg by configStore.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    var showOmniUrlDialog by remember { mutableStateOf(false) }
+    var syncStatus by remember { mutableStateOf("Idle") }
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MediaHubToggleRow(
-            title = "Native Media Hub Integration",
-            detail = if (cfg.mediaHubNativeEnabled) "ON · Native hub experience enabled" else "OFF · Hide native Media Hub features",
-            icon = Icons.Default.GraphicEq,
-        ) {
+        MediaHubToggleRow("Native Media Hub Integration", toggleDetail(cfg.mediaHubNativeEnabled, "Native hub experience enabled", "Hide native Media Hub features"), Icons.Default.GraphicEq) {
             val next = !cfg.mediaHubNativeEnabled
             configStore.update { it.copy(mediaHubNativeEnabled = next) }
-            onNotice("Native Media Hub: ${if (next) "ON" else "OFF"}")
+            onNotice("Native Media Hub: ${onOff(next)}")
         }
-        MediaHubToggleRow(
-            title = "Media Hub Tab",
-            detail = if (cfg.mediaHubTabEnabled) "ON · Shown in top navigation" else "OFF · Hidden from navigation",
-            icon = Icons.Default.Tab,
-        ) {
+        MediaHubToggleRow("Media Hub Tab", toggleDetail(cfg.mediaHubTabEnabled, "Shown in top navigation", "Hidden from navigation"), Icons.Default.Tab) {
             val next = !cfg.mediaHubTabEnabled
             configStore.update { it.copy(mediaHubTabEnabled = next) }
-            onNotice("Media Hub Tab: ${if (next) "ON" else "OFF"}")
+            onNotice("Media Hub Tab: ${onOff(next)}")
         }
-        MediaHubToggleRow(
-            title = "Media Hub App Icon",
-            detail = if (cfg.mediaHubIconEnabled) "ON · Visible in dock & launcher drawer" else "OFF · Hidden from dock & drawer",
-            icon = Icons.Default.Apps,
-        ) {
+        MediaHubToggleRow("Media Hub App Icon", toggleDetail(cfg.mediaHubIconEnabled, "Visible in dock & launcher drawer", "Hidden from dock & drawer"), Icons.Default.Apps) {
             val next = !cfg.mediaHubIconEnabled
             configStore.update { it.copy(mediaHubIconEnabled = next) }
-            onNotice("Media Hub Icon: ${if (next) "ON" else "OFF"}")
+            onNotice("Media Hub Icon: ${onOff(next)}")
         }
-        MediaHubToggleRow(
-            title = "Persistent Mini Player",
-            detail = if (cfg.mediaHubMiniPlayerEnabled) "ON · Show now-playing bar across launcher" else "OFF · Hidden",
-            icon = Icons.Default.PlayCircle,
-        ) {
+        MediaHubToggleRow("Persistent Mini Player", toggleDetail(cfg.mediaHubMiniPlayerEnabled, "Show now-playing bar across launcher", "Hidden"), Icons.Default.PlayCircle) {
             val next = !cfg.mediaHubMiniPlayerEnabled
             configStore.update { it.copy(mediaHubMiniPlayerEnabled = next) }
-            onNotice("Mini Player: ${if (next) "ON" else "OFF"}")
+            onNotice("Mini Player: ${onOff(next)}")
         }
-        MediaHubToggleRow(
-            title = "Screensaver Lyrics",
-            detail = if (cfg.mediaHubScreensaverLyricsEnabled) "ON · Synced lyrics during playback dream" else "OFF · Artwork only",
-            icon = Icons.Default.Lyrics,
-        ) {
+        MediaHubToggleRow("Screensaver Lyrics", toggleDetail(cfg.mediaHubScreensaverLyricsEnabled, "Synced lyrics during playback dream", "Artwork only"), Icons.Default.Lyrics) {
             val next = !cfg.mediaHubScreensaverLyricsEnabled
             configStore.update { it.copy(mediaHubScreensaverLyricsEnabled = next) }
-            onNotice("Screensaver Lyrics: ${if (next) "ON" else "OFF"}")
+            onNotice("Screensaver Lyrics: ${onOff(next)}")
         }
-        MediaHubToggleRow(
-            title = "Cover Art Ambilight",
-            detail = if (cfg.mediaHubCoverAmbilightEnabled) "ON · Drive lights from album cover palette" else "OFF · Disabled",
-            icon = Icons.Default.Lightbulb,
-        ) {
+        MediaHubToggleRow("Cover Art Ambilight", toggleDetail(cfg.mediaHubCoverAmbilightEnabled, "Drive lights from album cover palette", "Disabled"), Icons.Default.Lightbulb) {
             val next = !cfg.mediaHubCoverAmbilightEnabled
             configStore.update { it.copy(mediaHubCoverAmbilightEnabled = next) }
-            onNotice("Cover Ambilight: ${if (next) "ON" else "OFF"}")
+            onNotice("Cover Ambilight: ${onOff(next)}")
         }
-        MediaHubToggleRow(
-            title = "Video Player Mode",
-            detail = "Current: ${videoModeLabel(cfg.mediaHubVideoPlayerMode)}  •  click to cycle",
-            icon = Icons.Default.Tune,
-        ) {
+        MediaHubToggleRow("Video Player Mode", "Current: ${videoModeLabel(cfg.mediaHubVideoPlayerMode)}  •  click to cycle", Icons.Default.Tune) {
             val modes = FaserfRuntimeConfig.VALID_VIDEO_PLAYER_MODES
-            val idx = modes.indexOf(cfg.mediaHubVideoPlayerMode).takeIf { it >= 0 } ?: 0
-            val next = modes[(idx + 1) % modes.size]
+            val next = modes[((modes.indexOf(cfg.mediaHubVideoPlayerMode).coerceAtLeast(0)) + 1) % modes.size]
             configStore.update { it.copy(mediaHubVideoPlayerMode = next) }
             onNotice("Video Player Mode: ${videoModeLabel(next)}")
         }
+        MediaHubToggleRow("OmniRoute URL", cfg.omniRouteUrl.ifBlank { "Not configured · click to set" }, Icons.Default.AutoAwesome) {
+            showOmniUrlDialog = true
+        }
+        MediaHubToggleRow("Model", "${cfg.omniRouteModel}  •  click to cycle", Icons.Default.Tune) {
+            val presets = SmartMusicRecommendationEngine.MODEL_PRESETS
+            val idx = presets.indexOf(cfg.omniRouteModel).takeIf { it >= 0 } ?: -1
+            val next = presets[(idx + 1) % presets.size]
+            configStore.update { it.copy(omniRouteModel = next) }
+            onNotice("OmniRoute Model: $next")
+        }
+        MediaHubToggleRow("Sync OmniRoute to Media Hub", "Status: $syncStatus", Icons.Default.Sync) {
+            syncStatus = "Syncing…"
+            scope.launch {
+                val ok = SmartMusicRecommendationEngine.syncOmniRouteToMediaHub(cfg)
+                syncStatus = if (ok) "Synced" else "Unavailable (check URLs)"
+                onNotice(if (ok) "OmniRoute synced to Media Hub" else "Sync skipped — check Media Hub & OmniRoute URLs")
+            }
+        }
+    }
+
+    if (showOmniUrlDialog) {
+        OmniRouteUrlDialog(
+            initialUrl = cfg.omniRouteUrl,
+            onDismiss = { showOmniUrlDialog = false },
+            onSave = { url ->
+                configStore.update { it.copy(omniRouteUrl = url.trim().trimEnd('/')) }
+                showOmniUrlDialog = false
+                onNotice(if (url.isBlank()) "OmniRoute URL cleared" else "OmniRoute URL saved")
+            },
+        )
     }
 }
+
+@Composable
+private fun OmniRouteUrlDialog(initialUrl: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var draft by remember { mutableStateOf(initialUrl) }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier.fillMaxWidth().background(Color(0xFF0F172A), RoundedCornerShape(16.dp))
+                .border(1.dp, Color(0x5538BDF8), RoundedCornerShape(16.dp)).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("OmniRoute URL", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            BasicTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                singleLine = true,
+                textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
+                cursorBrush = SolidColor(Color(0xFF38BDF8)),
+                modifier = Modifier.fillMaxWidth().background(Color(0xFF1E293B), RoundedCornerShape(10.dp)).padding(12.dp),
+                decorationBox = { inner ->
+                    Box {
+                        if (draft.isEmpty()) Text("https://omniroute.example/v1", color = Color(0x8894A3B8), fontSize = 14.sp)
+                        inner()
+                    }
+                },
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                MediaHubDialogBtn("Cancel", onDismiss)
+                MediaHubDialogBtn("Save", primary = true) { onSave(draft) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MediaHubDialogBtn(label: String, primary: Boolean = false, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (primary) Color(0xFF38BDF8) else Color(0xFF1E293B),
+            contentColor = if (primary) Color(0xFF020617) else Color.White,
+            focusedContainerColor = Color.White,
+            focusedContentColor = Color(0xFF020617),
+        ),
+    ) { Text(label, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium) }
+}
+
+private fun onOff(enabled: Boolean): String = if (enabled) "ON" else "OFF"
+private fun toggleDetail(enabled: Boolean, onText: String, offText: String): String = if (enabled) "ON · $onText" else "OFF · $offText"
 
 private fun videoModeLabel(mode: String): String = when (mode) {
     "native_media3" -> "Native Media3"
@@ -119,12 +189,7 @@ private fun videoModeLabel(mode: String): String = when (mode) {
 }
 
 @Composable
-private fun MediaHubToggleRow(
-    title: String,
-    detail: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-) {
+private fun MediaHubToggleRow(title: String, detail: String, icon: ImageVector, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -145,7 +210,7 @@ private fun MediaHubToggleRow(
             Icon(icon, null, modifier = Modifier.size(20.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                Text(detail, fontSize = 12.sp, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(detail, fontSize = 12.sp, color = LocalContentColor.current.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Icon(Icons.Default.ChevronRight, null, modifier = Modifier.size(18.dp))
         }

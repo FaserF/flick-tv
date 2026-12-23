@@ -65,6 +65,7 @@ data class FaserfRuntimeConfig(
     val appsOnlyMode: Boolean = false,
     val omniRouteUrl: String = "",
     val omniRouteApiKey: String = "",
+    val omniRouteModel: String = "auto/fast",
     val homeRowOrder: String = "your_apps,continue_watching,jellyfin_recs,smart_feed,channels",
     val hiddenHomeRows: String = "",
     val homeTopSpacerDp: Int = 220,
@@ -156,6 +157,7 @@ data class FaserfRuntimeConfig(
             appsOnlyMode = obj.optBoolean("apps_only_mode", cur.appsOnlyMode),
             omniRouteUrl = obj.optString("omniroute_url", cur.omniRouteUrl),
             omniRouteApiKey = obj.optString("omniroute_api_key", cur.omniRouteApiKey),
+            omniRouteModel = obj.optString("omniroute_model", cur.omniRouteModel).trim().ifBlank { cur.omniRouteModel.ifBlank { "auto/fast" } },
             homeRowOrder = obj.optString("home_row_order", cur.homeRowOrder).ifBlank { cur.homeRowOrder },
             hiddenHomeRows = obj.optString("hidden_home_rows", cur.hiddenHomeRows),
             homeTopSpacerDp = obj.optInt("home_top_spacer_dp", cur.homeTopSpacerDp).coerceIn(48, 340),
@@ -276,6 +278,7 @@ class EcosystemConfigStore(context: Context) {
         appsOnlyMode = prefs.getBoolean("apps_only_mode", false),
         omniRouteUrl = prefs.getString("omniroute_url", "").orEmpty(),
         omniRouteApiKey = prefs.getString("omniroute_api_key", "").orEmpty(),
+        omniRouteModel = prefs.getString("omniroute_model", "auto/fast").orEmpty().trim().ifBlank { "auto/fast" },
         homeRowOrder = prefs.getString("home_row_order", "your_apps,continue_watching,jellyfin_recs,smart_feed,channels").orEmpty().ifBlank { "your_apps,continue_watching,jellyfin_recs,smart_feed,channels" },
         hiddenHomeRows = prefs.getString("hidden_home_rows", "").orEmpty(),
         homeTopSpacerDp = prefs.getInt("home_top_spacer_dp", 220).coerceIn(48, 340),
@@ -363,6 +366,7 @@ class EcosystemConfigStore(context: Context) {
             .putBoolean("apps_only_mode", next.appsOnlyMode)
             .putString("omniroute_url", next.omniRouteUrl.trimEnd('/'))
             .putString("omniroute_api_key", next.omniRouteApiKey)
+            .putString("omniroute_model", next.omniRouteModel.trim().ifBlank { "auto/fast" })
             .putString("home_row_order", next.homeRowOrder)
             .putString("hidden_home_rows", next.hiddenHomeRows)
             .putInt("home_top_spacer_dp", next.homeTopSpacerDp.coerceIn(48, 340))
@@ -423,6 +427,7 @@ class EcosystemConfigStore(context: Context) {
         put("ai_assistant_provider", c.aiAssistantProvider)
         put("apps_only_mode", c.appsOnlyMode)
         put("omniroute_configured", c.omniRouteUrl.isNotBlank())
+        put("omniroute_model", c.omniRouteModel)
         put("home_row_order", c.homeRowOrder)
         put("home_top_spacer_dp", c.homeTopSpacerDp)
         put("jellyfin_client_package", c.jellyfinClientPackage)

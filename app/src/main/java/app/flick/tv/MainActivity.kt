@@ -124,6 +124,7 @@ class MainActivity : ComponentActivity() {
             val djScope = androidx.compose.runtime.rememberCoroutineScope()
             var selectedTab by remember { mutableStateOf(app.flick.tv.home.LauncherTab.ForYou) }
             var showNowPlaying by remember { mutableStateOf(false) }
+            var pendingMusicAiMood by remember { mutableStateOf("") }
             val musicEnabled = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubTabEnabled
             LaunchedEffect(musicEnabled) {
                 if (!musicEnabled && selectedTab == app.flick.tv.home.LauncherTab.Music) {
@@ -150,6 +151,7 @@ class MainActivity : ComponentActivity() {
                 playerUi = playerUi,
                 controller = ecosystem.playbackController,
             )
+            app.flick.tv.home.OmniRouteSyncEffect(ecoCfg = ecoCfg)
             val actions = remember(model, sounds) { createActions() }
             val feedback = remember(model, sounds) { { sounds.play(model.state.value.settings.navigationSound) } }
             var previousSound by remember { mutableStateOf(state.settings.navigationSound) }
@@ -193,6 +195,8 @@ class MainActivity : ComponentActivity() {
                             onTriggerBackup = { model.prepareBackup(); model.message("Backup queued for Media Hub sync") },
                             onTriggerRestore = { model.message("Checking latest Media Hub backup...") },
                             onMessage = model::message,
+                            pendingMusicAiMood = pendingMusicAiMood,
+                            onMusicAiMoodConsumed = { pendingMusicAiMood = "" },
                         )
                     } else {
                             val activeProf = app.flick.tv.home.HomePolicy.profile(state.settings)
@@ -391,6 +395,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                             "tab_ha" -> selectedTab = app.flick.tv.home.LauncherTab.HomeAssistant
                                             "tab_media" -> selectedTab = app.flick.tv.home.LauncherTab.MoviesTv
+                                            "tab_music" -> selectedTab = app.flick.tv.home.LauncherTab.Music
                                             "tab_hermes" -> selectedTab = app.flick.tv.home.LauncherTab.Hermes
                                             "media_open_player" -> showNowPlaying = true
                                             "media_toggle_play" -> ecosystem.playbackController.togglePlayPause()
@@ -518,6 +523,10 @@ class MainActivity : ComponentActivity() {
                                                 onBackHome = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
                                                 onBindFocusAction = { fn -> focusTabAction = fn },
                                                 onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
+                                                configStore = ecosystem.configStore,
+                                                onOpenSpotify = { q -> app.flick.tv.home.openSpotifyQuery(context, q) },
+                                                initialAiMood = pendingMusicAiMood,
+                                                onAiMoodConsumed = { pendingMusicAiMood = "" },
                                             )
                                             app.flick.tv.home.LauncherTab.HomeAssistant -> app.flick.tv.home.HomeAssistantTabScreen(
                                                 configStore = ecosystem.configStore,
@@ -563,6 +572,11 @@ class MainActivity : ComponentActivity() {
                                                 onMediaResume = djHandler::resume,
                                                 onToggleDjMix = djHandler::toggleDjMix,
                                                 onCinemaMode = djHandler::cinemaMode,
+                                                onMediaAiPlaylist = { mood ->
+                                                    pendingMusicAiMood = mood
+                                                    selectedTab = app.flick.tv.home.LauncherTab.Music
+                                                },
+                                                onOpenMusicTab = { selectedTab = app.flick.tv.home.LauncherTab.Music },
                                             )
                                             app.flick.tv.home.LauncherTab.Widgets -> app.flick.tv.home.UniversalWidgetsGrid(
                                                 cards = smartFeed,
@@ -617,6 +631,7 @@ class MainActivity : ComponentActivity() {
                                                     activeCard.id == "media_now_playing" -> showNowPlaying = true
                                                     activeCard.id.startsWith("ha_") -> selectedTab = app.flick.tv.home.LauncherTab.HomeAssistant
                                                     activeCard.id == "seerr_pick" || activeCard.id == "media_hub_smart" -> selectedTab = app.flick.tv.home.LauncherTab.MoviesTv
+                                                    activeCard.id == "ai_music_pick" -> selectedTab = app.flick.tv.home.LauncherTab.Music
                                                     else -> selectedTab = app.flick.tv.home.LauncherTab.Hermes
                                                 }
                                             },

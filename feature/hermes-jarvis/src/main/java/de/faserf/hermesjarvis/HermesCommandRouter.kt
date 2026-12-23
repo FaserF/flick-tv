@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
 
 data class HermesActionChip(
     val label: String,
-    val type: String, // "launch_app" | "open_continue" | "toggle_ambilight" | "screensaver" | "open_ha" | "open_media" | "media_play_query" | "media_next" | "media_pause" | "media_resume" | "toggle_dj_mix" | "cinema_mode"
+    val type: String, // "launch_app" | "open_continue" | "toggle_ambilight" | "screensaver" | "open_ha" | "open_media" | "open_music" | "media_ai_playlist" | "media_play_query" | "media_next" | "media_pause" | "media_resume" | "toggle_dj_mix" | "cinema_mode"
     val target: String = "",
 )
 
@@ -46,6 +46,22 @@ object HermesCommandRouter {
     private val nextPhrases = setOf("nächster track", "naechster track", "nächster song", "naechster song", "nächstes lied", "naechstes lied", "next song", "next track", "skip", "weiter", "überspringen", "ueberspringen")
     private val offRegex = Regex("\\b(aus|off|stop|deaktivier\\w*|disable)\\b")
     private val onRegex = Regex("\\b(an|ein|on|start|aktivier\\w*|enable)\\b")
+    private val aiPlaylistDeRegex = Regex(
+        "^(?:mach(?:e)?(?:\\s+mir)?(?:\\s+(?:eine|ein|ne))?|erstell(?:e)?(?:\\s+mir)?(?:\\s+(?:eine|ein|ne))?)\\s+(.+?)\\s+playlist$",
+        RegexOption.IGNORE_CASE,
+    )
+    private val aiPlaylistEnRegex = Regex(
+        "^(?:generate|create|make(?:\\s+me)?(?:\\s+(?:a|an|the))?)\\s+(.+?)\\s+playlist$",
+        RegexOption.IGNORE_CASE,
+    )
+    private val musicRecPhrases = setOf(
+        "spotify empfehlungen",
+        "musik vorschläge",
+        "musik vorschlaege",
+        "musik empfehlungen",
+        "musikempfehlungen",
+        "music recommendations",
+    )
 
     fun routeLocalCommand(
         rawQuery: String,
@@ -159,6 +175,32 @@ object HermesCommandRouter {
                 body = "Springe direkt zum nächsten Titel in der Queue.",
                 accentHex = "#38BDF8",
                 actions = listOf(HermesActionChip("Next Track", "media_next", "")),
+                autoExecuted = true,
+            )
+        }
+
+        // 1d. Fast AI Music Playlist & Recommendation intents (< 10ms, BEFORE musicPrefixes / async section)
+        val playlistMood = (aiPlaylistDeRegex.find(q) ?: aiPlaylistEnRegex.find(q))
+            ?.groupValues?.getOrNull(1)
+            ?.trim()
+            ?.takeIf { it.isNotBlank() }
+        if (playlistMood != null) {
+            return HermesCommandResult(
+                badge = "AI DJ PLAYLIST",
+                title = "AI Mix · $playlistMood",
+                body = "Erstelle eine personalisierte $playlistMood-Playlist im Music-Tab.",
+                accentHex = "#A78BFA",
+                actions = listOf(HermesActionChip("Play $playlistMood Mix", "media_ai_playlist", playlistMood)),
+                autoExecuted = true,
+            )
+        }
+        if (musicRecPhrases.contains(lower)) {
+            return HermesCommandResult(
+                badge = "MUSIC DISCOVERY",
+                title = "Musik-Empfehlungen",
+                body = "Öffne AI Smart Picks & Spotify Discovery im Music-Tab.",
+                accentHex = "#22C55E",
+                actions = listOf(HermesActionChip("Open Music", "open_music", "")),
                 autoExecuted = true,
             )
         }
