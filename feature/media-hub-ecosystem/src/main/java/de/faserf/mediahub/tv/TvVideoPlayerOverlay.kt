@@ -181,7 +181,7 @@ fun TvVideoPlayerOverlay(
                         Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (subtitle.isNotBlank()) Text(subtitle, color = Color(0xCCCBD5E1), fontSize = 12.sp, maxLines = 1)
                     }
-                    OverlayActionBtn(Icons.Default.Close, "Close", onDismiss)
+                    OverlayActionBtn(Icons.Default.Close, "Close", onClick = onDismiss)
                 }
                 if (errorMsg == null) {
                     Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 44.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -210,7 +210,7 @@ fun TvVideoPlayerOverlay(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OverlayActionBtn(Icons.Default.Refresh, "Retry", primary = true) { errorMsg = null; retryKey += 1 }
                     if (onFallbackExternal != null) OverlayActionBtn(Icons.Default.OpenInNew, "External") { onDismiss(); onFallbackExternal(title, url) }
-                    OverlayActionBtn(Icons.Default.Close, "Back", onDismiss)
+                    OverlayActionBtn(Icons.Default.Close, "Back", onClick = onDismiss)
                 }
             }
         }
