@@ -128,7 +128,7 @@ fun GoogleTvTopTabs(
             .fillMaxWidth()
             .graphicsLayer { alpha = barAlpha }
             .background(Brush.verticalGradient(listOf(Color(0xB8020617), Color(0x55020617), Color.Transparent)))
-            .padding(horizontal = 40.dp, vertical = 10.dp)
+            .padding(horizontal = 40.dp, vertical = 8.dp)
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown && onMoveDown != null) {
                     onMoveDown()
@@ -136,15 +136,9 @@ fun GoogleTvTopTabs(
                 } else false
             }
             .focusRestorer { activeRequester },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        HomeClockHeader(
-            clock24 = clock24,
-            showWeather = showWeather,
-            weather = weather,
-        )
-        Spacer(Modifier.width(18.dp))
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(999.dp))
@@ -231,6 +225,13 @@ fun GoogleTvTopTabs(
             }
             GlassCircleButton(icon = Icons.Default.Settings, desc = "Settings", onClick = onOpenSettings)
         }
+        Spacer(Modifier.width(4.dp))
+        HomeClockHeader(
+            clock24 = clock24,
+            showWeather = showWeather,
+            weather = weather,
+            horizontalAlignment = Alignment.End,
+        )
     }
 }
 
@@ -294,7 +295,7 @@ fun AppsTabScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(start = 40.dp, end = 40.dp, top = 84.dp, bottom = 20.dp),
+            .padding(start = 40.dp, end = 40.dp, top = 76.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {

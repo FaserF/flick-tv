@@ -352,13 +352,14 @@ private fun SmartFeedHeroCard(
             modifier = Modifier.width(90.dp).fillMaxHeight(),
             contentAlignment = Alignment.Center,
         ) {
-            if (qrBitmap != null) {
+            val activeQr = qrBitmap
+            if (activeQr != null) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Image(
-                        bitmap = qrBitmap.asImageBitmap(),
+                        bitmap = activeQr.asImageBitmap(),
                         contentDescription = "QR code for ${card.title}",
                         modifier = Modifier
                             .size(86.dp)

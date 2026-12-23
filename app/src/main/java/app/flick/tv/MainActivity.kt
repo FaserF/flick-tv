@@ -473,6 +473,16 @@ class MainActivity : ComponentActivity() {
                                                     ecosystem.tuning.update { it.copy(ambilightEnabled = next) }
                                                     model.message("Ambilight ${if (next) "enabled" else "disabled"}")
                                                 },
+                                                installedApps = state.apps.map { it.name to it.packageName },
+                                                continueItems = state.continueItems.map { it.title to it.intentUri },
+                                                onLaunchApp = { pkg ->
+                                                    state.apps.firstOrNull { it.packageName == pkg }?.let(actions.launchApp)
+                                                },
+                                                onOpenContinueUri = { uri ->
+                                                    state.continueItems.firstOrNull { it.intentUri == uri }?.let(actions.openContinue)
+                                                },
+                                                onOpenHaTab = { selectedTab = app.flick.tv.home.LauncherTab.HomeAssistant },
+                                                onOpenMediaTab = { selectedTab = app.flick.tv.home.LauncherTab.MoviesTv },
                                                 onBindFocusAction = { fn -> focusTabAction = fn },
                                             )
                                             app.flick.tv.home.LauncherTab.Apps -> app.flick.tv.home.AppsTabScreen(

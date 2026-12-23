@@ -64,6 +64,8 @@ object EcosystemConfigKeys {
         SettingSpec("hidden_home_rows", SettingType.String, "", store = "ecosystem"),
         SettingSpec("home_top_spacer_dp", SettingType.Int, "64", 48.0, 340.0, store = "ecosystem"),
         SettingSpec("wol_mac", SettingType.String, "", store = "ecosystem"),
+        SettingSpec("omdb_api_key", SettingType.String, "", secret = true, description = "Optional OMDb API key for IMDb/Rotten Tomatoes badges", store = "ecosystem"),
+        SettingSpec("mdblist_api_key", SettingType.String, "", secret = true, description = "Optional MDBList API key for IMDb/Rotten Tomatoes badges", store = "ecosystem"),
     )
 
     private val byKey: Map<String, SettingSpec> = SPECS.associateBy { it.key }
@@ -125,6 +127,8 @@ object EcosystemConfigKeys {
         "hidden_home_rows" -> c.hiddenHomeRows
         "home_top_spacer_dp" -> c.homeTopSpacerDp
         "wol_mac" -> c.wolMac
+        "omdb_api_key" -> c.omdbApiKey
+        "mdblist_api_key" -> c.mdblistApiKey
         else -> null
     }
 
