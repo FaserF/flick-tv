@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Movie
@@ -64,7 +63,6 @@ enum class LauncherTab(val label: String, val icon: ImageVector) {
     HomeAssistant("Home", Icons.Default.Hub),
     Hermes("Hermes", Icons.Default.SmartToy),
     Widgets("Widgets", Icons.Default.Widgets),
-    Apps("Apps", Icons.Default.Apps),
 }
 
 /**

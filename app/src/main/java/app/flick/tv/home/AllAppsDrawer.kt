@@ -1,6 +1,7 @@
 package app.flick.tv.home
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -9,27 +10,48 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.flick.tv.ui.theme.FlickColors
 import app.flick.tv.ui.theme.TvLayout
 import app.flick.tv.ui.theme.TvOverlayTheme
 
-/** This page stays mounted underneath app menus, retaining the grid and its focus target. */
+private enum class AllAppsFilter(val label: String) {
+    All("All"),
+    Pinned("Pinned on Home"),
+    Virtual("Virtual Apps"),
+    Other("In All Apps"),
+}
+
+/**
+ * Unified modern Android TV app drawer with filter chips, pinned badges & full long-press options.
+ * Stays mounted underneath app menus, retaining the grid and its focus target.
+ */
 @Composable
 internal fun AllAppsDrawer(
     state: HomeState,
@@ -43,80 +65,194 @@ internal fun AllAppsDrawer(
 ) {
     val interactive = isInteractive()
     val windowFocused = LocalWindowInfo.current.isWindowFocused
-    val packages = remember(state.apps) { state.apps.map { it.packageName } }
+    val pinnedPackages = remember(state.settings, state.apps) {
+        HomePolicy.homeAppPackages(state.settings, state.apps).toSet()
+    }
+    var filter by remember { mutableStateOf(AllAppsFilter.All) }
+    val filteredApps = remember(state.apps, pinnedPackages, filter) {
+        when (filter) {
+            AllAppsFilter.All -> state.apps
+            AllAppsFilter.Pinned -> state.apps.filter { it.packageName in pinnedPackages }
+            AllAppsFilter.Virtual -> state.apps.filter { it.packageName.startsWith("virtual.") }
+            AllAppsFilter.Other -> state.apps.filter { it.packageName !in pinnedPackages }
+        }
+    }
+    val packages = remember(filteredApps) { filteredApps.map { it.packageName } }
     var lastFocusedIndex by remember { mutableIntStateOf(scroll.firstVisibleItemIndex) }
-    val focusTarget = remember(packages) {
+    val focusTarget = remember(packages, focusedApp, lastFocusedIndex) {
         drawerFocusTarget(packages, focusedApp, lastFocusedIndex)
     }
-    var focusPending by remember(packages) { mutableStateOf(true) }
+    var focusPending by remember { mutableStateOf(true) }
+    var chipFocused by remember { mutableStateOf(false) }
 
     BackHandler(enabled = interactive, onBack = onClose)
+    LaunchedEffect(interactive) {
+        if (interactive && !chipFocused) focusPending = true
+    }
     LaunchedEffect(packages) {
-        val index = packages.indexOf(focusTarget)
-        if (index >= 0 && scroll.layoutInfo.visibleItemsInfo.none { it.index == index }) {
-            scroll.scrollToItem(index)
+        if (!chipFocused) {
+            val index = packages.indexOf(focusTarget)
+            if (index >= 0 && scroll.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+                scroll.scrollToItem(index)
+            }
         }
     }
 
     TvOverlayTheme {
-        val tileWidth = TvLayout.appTileWidth(compact = true)
-        val captionStyle = MaterialTheme.typography.bodyMedium
-        val captionHeight = with(LocalDensity.current) { captionStyle.lineHeight.toDp() }
         Column(
-            Modifier.fillMaxSize().background(FlickColors.Background)
+            Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(listOf(Color(0xF5020617), Color(0xFA0B1221))))
                 // Pointer remotes must not click Home through the empty parts of this page.
                 .pointerInput(Unit) { detectTapGestures(onTap = {}) }
                 .padding(horizontal = TvLayout.SafeHorizontal, vertical = TvLayout.SafeVertical)
                 .focusGroup(),
-            verticalArrangement = Arrangement.spacedBy(TvLayout.SectionGap),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("All apps", style = MaterialTheme.typography.titleLarge)
-            if (state.apps.isEmpty()) {
-                Text(if (state.loading) "Loading apps…" else "No apps available",
-                    style = MaterialTheme.typography.bodyMedium, color = FlickColors.Secondary)
-            } else LazyVerticalGrid(
-                columns = GridCells.Adaptive(tileWidth), state = scroll,
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(6.dp),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
             ) {
-                itemsIndexed(state.apps, key = { _, app -> app.packageName }) { index, app ->
-                    val focus = remember { FocusRequester() }
-                    var placed by remember { mutableStateOf(false) }
-                    LaunchedEffect(focusTarget, placed, focusPending, interactive, windowFocused) {
-                        if (placed && focusPending && interactive && windowFocused && focusTarget == app.packageName) {
-                            focus.requestFocus()
-                            focusPending = false
-                        }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        "All apps",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "All installed & virtual TV apps. Long-press OK on any tile for options (Pin, Move, App info, Uninstall).",
+                        color = Color(0xCCCBD5E1),
+                        fontSize = 12.5.sp,
+                    )
+                }
+                Text("${filteredApps.size} shown", color = Color(0xFF7DD3FC), fontSize = 12.sp)
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AllAppsFilter.entries.forEach { f ->
+                    val active = f == filter
+                    val count = when (f) {
+                        AllAppsFilter.All -> state.apps.size
+                        AllAppsFilter.Pinned -> state.apps.count { it.packageName in pinnedPackages }
+                        AllAppsFilter.Virtual -> state.apps.count { it.packageName.startsWith("virtual.") }
+                        AllAppsFilter.Other -> state.apps.count { it.packageName !in pinnedPackages }
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AppCard(app, compact = true,
-                            modifier = Modifier.focusRequester(focus).onPlaced { placed = true }.onFocusChanged {
-                                if (it.isFocused && interactive && windowFocused &&
-                                    (!focusPending || focusTarget == app.packageName)) {
-                                    lastFocusedIndex = index
-                                    onFocusedApp(app.packageName)
+                    Surface(
+                        onClick = {
+                            filter = f
+                            focusPending = false
+                        },
+                        modifier = Modifier.onFocusChanged { chipFocused = it.isFocused },
+                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                        colors = ClickableSurfaceDefaults.colors(
+                            containerColor = if (active) Color(0xCC38BDF8) else Color(0x440F172A),
+                            contentColor = if (active) Color(0xFF020617) else Color(0xFFE2E8F0),
+                            focusedContainerColor = Color.White,
+                            focusedContentColor = Color(0xFF020617),
+                        ),
+                        border = ClickableSurfaceDefaults.border(
+                            border = Border(BorderStroke(1.dp, Color(0x28FFFFFF)), shape = RoundedCornerShape(999.dp)),
+                        ),
+                    ) {
+                        Text(
+                            "${f.label} ($count)",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        )
+                    }
+                }
+            }
+            if (filteredApps.isEmpty()) {
+                Text(
+                    if (state.loading) "Loading apps…" else "No apps match this filter",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = FlickColors.Secondary,
+                )
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(168.dp),
+                    state = scroll,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp, start = 4.dp, end = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
+                    itemsIndexed(filteredApps, key = { _, app -> app.packageName }) { index, app ->
+                        val isPinned = app.packageName in pinnedPackages
+                        val focus = remember { FocusRequester() }
+                        var placed by remember { mutableStateOf(false) }
+                        LaunchedEffect(focusTarget, placed, focusPending, interactive, windowFocused) {
+                            if (placed && focusPending && interactive && windowFocused && focusTarget == app.packageName) {
+                                focus.requestFocus()
+                                focusPending = false
+                            }
+                        }
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box {
+                                AppCard(
+                                    app = app,
+                                    compact = false,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio(16f / 9f)
+                                        .focusRequester(focus)
+                                        .onPlaced { placed = true }
+                                        .onFocusChanged {
+                                            if (it.isFocused && interactive && windowFocused &&
+                                                (!focusPending || focusTarget == app.packageName)
+                                            ) {
+                                                chipFocused = false
+                                                lastFocusedIndex = index
+                                                onFocusedApp(app.packageName)
+                                            }
+                                        },
+                                    onClick = {
+                                        if (isInteractive()) {
+                                            lastFocusedIndex = index
+                                            onFocusedApp(app.packageName)
+                                            actions.launchApp(app)
+                                        }
+                                    },
+                                    onLongClick = if (!HomePolicy.canManage(state.settings)) null else ({
+                                        if (isInteractive()) {
+                                            lastFocusedIndex = index
+                                            onFocusedApp(app.packageName)
+                                            onPanel(HomePanel.AppOptions(app, fromAllApps = true))
+                                        }
+                                    }),
+                                )
+                                if (isPinned) {
+                                    Box(
+                                        Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(6.dp)
+                                            .size(20.dp)
+                                            .background(Color(0xDD38BDF8), CircleShape),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(Icons.Default.PushPin, "Pinned", tint = Color(0xFF020617), modifier = Modifier.size(12.dp))
+                                    }
                                 }
-                            },
-                            onClick = {
-                                if (isInteractive()) {
-                                    lastFocusedIndex = index
-                                    onFocusedApp(app.packageName)
-                                    actions.launchApp(app)
-                                }
-                            },
-                            onLongClick = if (!HomePolicy.canManage(state.settings)) null else ({
-                                if (isInteractive()) {
-                                    lastFocusedIndex = index
-                                    onFocusedApp(app.packageName)
-                                    onPanel(HomePanel.AppOptions(app, fromAllApps = true))
-                                }
-                            }))
-                        Text(app.name, style = captionStyle, maxLines = 1, softWrap = false,
-                            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                            modifier = Modifier.width(tileWidth).heightIn(min = captionHeight).clearAndSetSemantics {})
+                            }
+                            Text(
+                                app.name,
+                                color = Color(0xFFE2E8F0),
+                                fontSize = 12.5.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+                            )
+                        }
                     }
                 }
             }

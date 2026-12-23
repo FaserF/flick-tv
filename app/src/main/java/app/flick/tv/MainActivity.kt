@@ -542,17 +542,6 @@ class MainActivity : ComponentActivity() {
                                                     model.message("Alert snoozed for 2 hours")
                                                 },
                                             )
-                                            app.flick.tv.home.LauncherTab.Apps -> app.flick.tv.home.AppsTabScreen(
-                                                apps = state.apps,
-                                                pinnedPackages = pinnedSet,
-                                                onLaunch = actions.launchApp,
-                                                onTogglePin = { entry, isPinned ->
-                                                    val cur = state.settings.favorites ?: pinnedSet.toList()
-                                                    val next = if (isPinned) cur - entry.packageName else (app.flick.tv.home.HomePolicy.addFavorite(cur, entry.packageName) ?: cur)
-                                                    model.updateSettings(state.settings, state.settings.copy(favorites = next))
-                                                },
-                                                onBindFocusAction = { fn -> focusTabAction = fn },
-                                            )
                                         }
                                         }
                                     }
