@@ -3,6 +3,7 @@ package app.flick.tv.updates
 import java.net.URI
 import org.json.JSONObject
 
+@ConsistentCopyVisibility
 data class UpdateRelease internal constructor(
     val version: String,
     val tag: String,

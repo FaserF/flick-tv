@@ -44,7 +44,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.TransformOrigin
@@ -184,12 +183,11 @@ private fun SmartFeedHeroCard(
     val accent = remember(card.accentHex) {
         runCatching { Color(android.graphics.Color.parseColor(card.accentHex)) }.getOrDefault(Color(0xFF38BDF8))
     }
-    val qrBitmap by produceState(
-        initialValue = if (inlineQrEnabled) QrBitmap.peek(card.qrUrl) else null,
-        card.qrUrl,
-        inlineQrEnabled,
-    ) {
-        value = if (inlineQrEnabled && card.qrUrl.isNotBlank()) QrBitmap.generateAsync(card.qrUrl) else null
+    var qrBitmap by remember(card.qrUrl, inlineQrEnabled) {
+        mutableStateOf(if (inlineQrEnabled) QrBitmap.peek(card.qrUrl) else null)
+    }
+    LaunchedEffect(card.qrUrl, inlineQrEnabled) {
+        qrBitmap = if (inlineQrEnabled && card.qrUrl.isNotBlank()) QrBitmap.generateAsync(card.qrUrl) else null
     }
     Row(
         modifier = Modifier

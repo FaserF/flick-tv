@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
@@ -153,7 +154,7 @@ fun NativeSettingsPanel(
                     onClick = { actions.openProjectLink(ProjectLinks.DEVELOPER) })
                 TvSettingRow("Source code", detail = "FaserF/smarthome-launcher", icon = Icons.Default.Code,
                     onClick = { actions.openProjectLink(ProjectLinks.SOURCE) })
-                TvSettingRow("Documentation", detail = "GitHub Pages", icon = Icons.Default.MenuBook,
+                TvSettingRow("Documentation", detail = "GitHub Pages", icon = Icons.AutoMirrored.Filled.MenuBook,
                     onClick = { actions.openProjectLink(ProjectLinks.DOCS) })
                 TvSettingRow("Credits & licences", detail = "MIT · Flick TV upstream", icon = Icons.Default.Description,
                     onClick = { actions.openProjectLink(ProjectLinks.LICENCES) })

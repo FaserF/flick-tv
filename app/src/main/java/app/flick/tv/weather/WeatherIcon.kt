@@ -1,6 +1,7 @@
 package app.flick.tv.weather
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -13,5 +14,5 @@ internal val WeatherReading.icon: ImageVector
         WeatherCondition.Drizzle, WeatherCondition.Rain -> Icons.Default.Grain
         WeatherCondition.Snow -> Icons.Default.AcUnit
         WeatherCondition.Thunderstorm -> Icons.Default.Thunderstorm
-        WeatherCondition.Unknown -> Icons.Default.HelpOutline
+        WeatherCondition.Unknown -> Icons.AutoMirrored.Filled.HelpOutline
     }
