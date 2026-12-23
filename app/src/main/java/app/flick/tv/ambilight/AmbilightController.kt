@@ -123,12 +123,24 @@ class AmbilightController(
         smoothedDominant = null
         blackSinceMs = 0L
 
-        val allEntities = (cfg.segmentEntityList() + cfg.wholeEntityList() + cfg.ambilightParentEntity)
+        val primaryEntities = (cfg.wholeEntityList() + cfg.ambilightParentEntity)
             .map { it.trim() }
             .filter { it.isNotBlank() }
             .distinct()
-        for (entity in allEntities) {
+        for (entity in primaryEntities) {
             haClient.getState(entity)?.let { snap -> snapshots[entity] = snap }
+        }
+        val segmentEntities = cfg.segmentEntityList().map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        if (segmentEntities.isNotEmpty()) {
+            val probe = haClient.getState(segmentEntities.first(), quiet404 = true)
+            if (probe != null) {
+                snapshots[segmentEntities.first()] = probe
+                for (entity in segmentEntities.drop(1)) {
+                    haClient.getState(entity, quiet404 = true)?.let { snap -> snapshots[entity] = snap }
+                }
+            } else {
+                FaserfLogger.i("Ambilight", "Segment entities unavailable — using smooth whole-strip mode")
+            }
         }
         val onCount = snapshots.values.count { it.isOn }
         FaserfLogger.i("Ambilight", "Snapshot captured: ${snapshots.size} entities, $onCount currently ON")

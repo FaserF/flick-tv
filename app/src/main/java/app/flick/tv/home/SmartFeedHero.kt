@@ -43,10 +43,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -94,14 +96,24 @@ fun SmartFeedHeroRow(
     modifier: Modifier = Modifier,
 ) {
     if (cards.isEmpty()) return
-    var activeIndex by remember(cards.size) { mutableIntStateOf(0) }
-    val safeIndex = activeIndex.coerceIn(0, cards.lastIndex)
+    var activeCardId by remember { mutableStateOf(cards.first().id) }
+    val safeIndex = cards.indexOfFirst { it.id == activeCardId }.takeIf { it >= 0 } ?: 0
     val activeCard = cards[safeIndex]
     var progress by remember { mutableFloatStateOf(0f) }
     val rowState = rememberLazyListState()
 
+    // Pre-warm upcoming inline QR bitmaps off the UI thread so card switches feel instantaneous.
+    LaunchedEffect(cards, inlineQrEnabled) {
+        if (!inlineQrEnabled) return@LaunchedEffect
+        cards.take(5).forEach { c ->
+            if (c.qrUrl.isNotBlank() && QrBitmap.peek(c.qrUrl) == null) {
+                QrBitmap.generateAsync(c.qrUrl)
+            }
+        }
+    }
+
     val shouldRotate = rotateSeconds > 0 && cards.size > 1 && !rowFocused
-    LaunchedEffect(shouldRotate, safeIndex, rotateSeconds, activeCard.id) {
+    LaunchedEffect(shouldRotate, activeCard.id, rotateSeconds, cards.size) {
         progress = 0f
         if (!shouldRotate) return@LaunchedEffect
         val dwellMultiplier = if (activeCard.id == "ha_alert" || activeCard.iconKey == "alert") 2 else 1
@@ -111,9 +123,9 @@ fun SmartFeedHeroRow(
             val elapsed = System.currentTimeMillis() - startMs
             progress = (elapsed.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
             if (elapsed >= durationMs) break
-            delay(250L)
+            delay(50L)
         }
-        activeIndex = (safeIndex + 1) % cards.size
+        activeCardId = cards[(safeIndex + 1) % cards.size].id
     }
 
     val startPad = TvLayout.SafeHorizontal + TvLayout.HomeRowPadding
@@ -130,7 +142,8 @@ fun SmartFeedHeroRow(
                 card = activeCard,
                 allCount = cards.size,
                 activeIndex = safeIndex,
-                progress = if (shouldRotate) progress else 0f,
+                showProgress = shouldRotate,
+                progressProvider = { progress },
                 inlineQrEnabled = inlineQrEnabled,
                 enabled = enabled,
                 bodyModifier = bodyModifier(activeCard),
@@ -145,7 +158,7 @@ fun SmartFeedHeroRow(
                 isActive = index == safeIndex,
                 enabled = enabled,
                 onClick = {
-                    if (activeIndex != index) activeIndex = index
+                    if (activeCardId != card.id) activeCardId = card.id
                     else onPrimaryClick(card)
                 },
                 onLongClick = { onLongPressQr(card) },
@@ -159,7 +172,8 @@ private fun SmartFeedHeroCard(
     card: SmartFeedCard,
     allCount: Int,
     activeIndex: Int,
-    progress: Float,
+    showProgress: Boolean,
+    progressProvider: () -> Float,
     inlineQrEnabled: Boolean,
     enabled: Boolean,
     bodyModifier: Modifier,
@@ -170,8 +184,12 @@ private fun SmartFeedHeroCard(
     val accent = remember(card.accentHex) {
         runCatching { Color(android.graphics.Color.parseColor(card.accentHex)) }.getOrDefault(Color(0xFF38BDF8))
     }
-    val qrBitmap = remember(card.qrUrl, inlineQrEnabled) {
-        if (inlineQrEnabled && card.qrUrl.isNotBlank()) QrBitmap.generate(card.qrUrl) else null
+    val qrBitmap by produceState(
+        initialValue = if (inlineQrEnabled) QrBitmap.peek(card.qrUrl) else null,
+        card.qrUrl,
+        inlineQrEnabled,
+    ) {
+        value = if (inlineQrEnabled && card.qrUrl.isNotBlank()) QrBitmap.generateAsync(card.qrUrl) else null
     }
     Row(
         modifier = Modifier
@@ -277,12 +295,18 @@ private fun SmartFeedHeroCard(
                                         )
                                     }
                                 }
-                                if (progress > 0f) {
+                                if (showProgress) {
                                     Box(
                                         Modifier.weight(1f).height(2.dp).clip(CircleShape).background(Color(0x28FFFFFF)),
                                     ) {
                                         Box(
-                                            Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(curAccent, CircleShape),
+                                            Modifier
+                                                .fillMaxSize()
+                                                .graphicsLayer {
+                                                    transformOrigin = TransformOrigin(0f, 0.5f)
+                                                    scaleX = progressProvider().coerceIn(0f, 1f)
+                                                }
+                                                .background(curAccent, CircleShape),
                                         )
                                     }
                                 }

@@ -1,20 +1,28 @@
 package app.flick.tv.home
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import de.faserf.common.FaserfRuntimeConfig
+import de.faserf.common.SmartFeedAction
 import de.faserf.common.SmartFeedCard
 import de.faserf.common.SmartFeedEngine
 import de.faserf.common.TuningConfig
 import kotlinx.coroutines.delay
+import org.json.JSONArray
+import org.json.JSONObject
+
+private const val FEED_CACHE_PREFS = "faserf_smart_feed_cache"
+private const val KEY_HA_CARDS_JSON = "ha_cards_json"
 
 /**
- * Remembers the live Smart Feed list and refreshes HA/Hermes/OmniRoute cards every 5 minutes.
- * Extracted from MainActivity to keep the activity concise.
+ * Remembers the live Smart Feed list with instant warm-start from SharedPreferences
+ * and refreshes HA/Hermes/OmniRoute cards every 5 minutes without UI pop-in.
  */
 @Composable
 internal fun rememberSmartFeedCards(
@@ -23,7 +31,8 @@ internal fun rememberSmartFeedCards(
     isPhoneMode: Boolean,
     installedPackages: Set<String>,
 ): List<SmartFeedCard> {
-    var haCards by remember { mutableStateOf<List<SmartFeedCard>>(emptyList()) }
+    val context = LocalContext.current
+    var haCards by remember { mutableStateOf(loadCachedHaCards(context)) }
     var hermesHubCard by remember { mutableStateOf<SmartFeedCard?>(null) }
     var omniTip by remember { mutableStateOf<String?>(null) }
 
@@ -36,9 +45,15 @@ internal fun rememberSmartFeedCards(
         isPhoneMode,
     ) {
         while (true) {
-            haCards = SmartFeedEngine.fetchHaBriefingCards(ecoCfg)
-            hermesHubCard = SmartFeedEngine.fetchHermesHubTip(ecoCfg, isPhoneMode)
-            omniTip = SmartFeedEngine.fetchOmniRouteTip(ecoCfg, isPhoneMode)
+            val freshHa = SmartFeedEngine.fetchHaBriefingCards(ecoCfg, isPhone = isPhoneMode)
+            if (freshHa != haCards && (freshHa.isNotEmpty() || !ecoCfg.haConfigured)) {
+                haCards = freshHa
+                saveCachedHaCards(context, freshHa)
+            }
+            val freshHub = SmartFeedEngine.fetchHermesHubTip(ecoCfg, isPhoneMode)
+            if (freshHub != hermesHubCard) hermesHubCard = freshHub
+            val freshOmni = SmartFeedEngine.fetchOmniRouteTip(ecoCfg, isPhoneMode)
+            if (freshOmni != omniTip) omniTip = freshOmni
             delay(5 * 60 * 1000L)
         }
     }
@@ -71,3 +86,68 @@ internal fun rememberSmartFeedCards(
         extras + base
     }
 }
+
+private fun saveCachedHaCards(context: Context, cards: List<SmartFeedCard>) {
+    runCatching {
+        val arr = JSONArray()
+        cards.forEach { c ->
+            val qa = JSONArray()
+            c.quickActions.forEach { a ->
+                qa.put(JSONObject().put("id", a.id).put("label", a.label).put("actionType", a.actionType).put("target", a.target))
+            }
+            arr.put(
+                JSONObject()
+                    .put("id", c.id)
+                    .put("badge", c.badge)
+                    .put("title", c.title)
+                    .put("subtitle", c.subtitle)
+                    .put("actionType", c.actionType)
+                    .put("target", c.target)
+                    .put("accentHex", c.accentHex)
+                    .put("qrUrl", c.qrUrl)
+                    .put("qrCaption", c.qrCaption)
+                    .put("imageUrl", c.imageUrl)
+                    .put("iconKey", c.iconKey)
+                    .put("quickActions", qa),
+            )
+        }
+        context.getSharedPreferences(FEED_CACHE_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_HA_CARDS_JSON, arr.toString())
+            .apply()
+    }
+}
+
+private fun loadCachedHaCards(context: Context): List<SmartFeedCard> = runCatching {
+    val raw = context.getSharedPreferences(FEED_CACHE_PREFS, Context.MODE_PRIVATE)
+        .getString(KEY_HA_CARDS_JSON, null) ?: return emptyList()
+    val arr = JSONArray(raw)
+    buildList {
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val qaArr = o.optJSONArray("quickActions") ?: JSONArray()
+            val qa = buildList {
+                for (j in 0 until qaArr.length()) {
+                    val a = qaArr.optJSONObject(j) ?: continue
+                    add(SmartFeedAction(a.optString("id"), a.optString("label"), a.optString("actionType"), a.optString("target")))
+                }
+            }
+            add(
+                SmartFeedCard(
+                    id = o.optString("id"),
+                    badge = o.optString("badge"),
+                    title = o.optString("title"),
+                    subtitle = o.optString("subtitle"),
+                    actionType = o.optString("actionType"),
+                    target = o.optString("target"),
+                    accentHex = o.optString("accentHex", "#38BDF8"),
+                    qrUrl = o.optString("qrUrl"),
+                    qrCaption = o.optString("qrCaption"),
+                    imageUrl = o.optString("imageUrl"),
+                    iconKey = o.optString("iconKey"),
+                    quickActions = qa,
+                ),
+            )
+        }
+    }
+}.getOrDefault(emptyList())

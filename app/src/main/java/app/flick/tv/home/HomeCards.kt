@@ -72,6 +72,9 @@ internal fun AppCard(
     }
 }
 
+private val deniedArtworkAuthorities: MutableSet<String> =
+    java.util.concurrent.ConcurrentHashMap.newKeySet()
+
 @Composable
 internal fun ContinueCard(
     item: ContinueItem,
@@ -90,7 +93,13 @@ internal fun ContinueCard(
         val candidates = listOfNotNull(
             item.artwork?.takeIf { it.isNotBlank() },
             item.fallbackArtwork?.takeIf { it.isNotBlank() && it != item.artwork },
-        )
+        ).filter { raw ->
+            if (!raw.startsWith("content://")) true
+            else {
+                val auth = runCatching { android.net.Uri.parse(raw).authority }.getOrNull()
+                auth == null || auth !in deniedArtworkAuthorities
+            }
+        }
         var attempt by remember(item.id, candidates) { mutableIntStateOf(0) }
         val activeUrl = candidates.getOrNull(attempt)
         val ecoCfg = remember(context) {
@@ -126,7 +135,19 @@ internal fun ContinueCard(
                 contentDescription = item.title,
                 onError = { err ->
                     if (activeUrl != null) {
-                        FaserfLogger.w("ContinueCard", "Artwork failed title='${item.title}' uri='$activeUrl': ${err.result.throwable.message}")
+                        val t = err.result.throwable
+                        val isPerm = t is SecurityException || t.message?.contains("Permission Denial", ignoreCase = true) == true
+                        if (isPerm && activeUrl.startsWith("content://")) {
+                            runCatching { android.net.Uri.parse(activeUrl).authority }
+                                .getOrNull()
+                                ?.let { auth ->
+                                    if (deniedArtworkAuthorities.add(auth)) {
+                                        FaserfLogger.d("ContinueCard", "Skipped non-exported artwork provider '$auth'")
+                                    }
+                                }
+                        } else {
+                            FaserfLogger.d("ContinueCard", "Artwork failed title='${item.title}': ${t.message}")
+                        }
                         attempt++
                     } else {
                         seerrArtFailed = true

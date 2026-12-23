@@ -1,10 +1,30 @@
 package de.faserf.hermesjarvis.tiles
 
+import android.app.PendingIntent
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+
+private fun TileService.launchAndCollapseCompat(intent: Intent) {
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching {
+        if (Build.VERSION.SDK_INT >= 34) {
+            val pi = PendingIntent.getActivity(
+                this,
+                0,
+                intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            startActivityAndCollapse(pi)
+        } else {
+            @Suppress("DEPRECATION")
+            startActivityAndCollapse(intent)
+        }
+    }
+}
 
 /**
  * Quick Settings Tiles ported from standalone `hermes_super_app`:
@@ -22,8 +42,7 @@ class PrivateDnsTileService : TileService() {
     }
 
     override fun onClick() {
-        val intent = Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { startActivityAndCollapse(intent) }
+        launchAndCollapseCompat(Intent(Settings.ACTION_WIRELESS_SETTINGS))
     }
 }
 
@@ -37,9 +56,7 @@ class MusicRecognitionTileService : TileService() {
     }
 
     override fun onClick() {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("mediahub://recognize"))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { startActivityAndCollapse(intent) }
+        launchAndCollapseCompat(Intent(Intent.ACTION_VIEW, Uri.parse("mediahub://recognize")))
     }
 }
 
@@ -53,9 +70,9 @@ class AodModeTileService : TileService() {
     }
 
     override fun onClick() {
-        val dream = Intent(Intent.ACTION_MAIN)
-            .setClassName("com.android.systemui", "com.android.systemui.Somnambulator")
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { startActivityAndCollapse(dream) }
+        launchAndCollapseCompat(
+            Intent(Intent.ACTION_MAIN)
+                .setClassName("com.android.systemui", "com.android.systemui.Somnambulator"),
+        )
     }
 }

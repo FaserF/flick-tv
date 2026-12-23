@@ -35,6 +35,7 @@ class MqttClientManager(
 
     private var client: MqttClient? = null
     private var connectJob: Job? = null
+    private var lastAuthFailSig: String = ""
     private val handlers = ConcurrentHashMap<String, (topic: String, payload: String) -> Unit>()
 
     fun registerHandler(topicFilter: String, handler: (topic: String, payload: String) -> Unit) {
@@ -60,10 +61,26 @@ class MqttClientManager(
                     delay(10_000L)
                     continue
                 }
+                val sig = "${cfg.mqttHost}:${cfg.mqttPort}:${cfg.mqttUsername}:${cfg.mqttPassword.hashCode()}"
+                if (lastAuthFailSig.isNotEmpty() && lastAuthFailSig != sig) {
+                    lastAuthFailSig = ""
+                    backoffMs = 2_000L
+                }
                 val ok = connectOnce(cfg)
                 if (ok) {
+                    lastAuthFailSig = ""
                     backoffMs = 2_000L
                     delay(10_000L)
+                } else if (lastAuthFailSig == sig) {
+                    // Wait 15 minutes on rejected credentials (or until config changes).
+                    var waited = 0L
+                    while (waited < 15 * 60_000L) {
+                        delay(5_000L)
+                        waited += 5_000L
+                        val cur = configStore.current
+                        val curSig = "${cur.mqttHost}:${cur.mqttPort}:${cur.mqttUsername}:${cur.mqttPassword.hashCode()}"
+                        if (curSig != sig || !cur.mqttConfigured) break
+                    }
                 } else {
                     delay(backoffMs)
                     backoffMs = (backoffMs * 2).coerceAtMost(60_000L)
@@ -125,7 +142,17 @@ class MqttClientManager(
             _state.value = MqttLinkState.Error
             val msg = err.message ?: "MQTT connect error"
             _lastError.value = msg
-            FaserfLogger.w("Mqtt", "Connect failed for $uri: $msg", err)
+            val isAuthError = err.javaClass.simpleName == "MqttSecurityException" ||
+                msg.contains("Not authorized", ignoreCase = true)
+            if (isAuthError) {
+                val sig = "${cfg.mqttHost}:${cfg.mqttPort}:${cfg.mqttUsername}:${cfg.mqttPassword.hashCode()}"
+                if (lastAuthFailSig != sig) {
+                    lastAuthFailSig = sig
+                    FaserfLogger.i("Mqtt", "Broker requires credentials for $uri — pausing retries until MQTT credentials are configured")
+                }
+            } else {
+                FaserfLogger.w("Mqtt", "Connect failed for $uri: $msg", err)
+            }
             false
         }
     }

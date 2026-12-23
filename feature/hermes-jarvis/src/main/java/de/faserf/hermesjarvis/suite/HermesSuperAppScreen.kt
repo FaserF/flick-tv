@@ -12,9 +12,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
@@ -48,7 +48,7 @@ import de.faserf.ecosystem.hermes.HermesMiniAppId
 import kotlinx.coroutines.launch
 
 enum class HermesHubTab(val label: String, val icon: ImageVector) {
-    Chats("Chats", Icons.Default.Chat),
+    Chats("Chats", Icons.AutoMirrored.Filled.Chat),
     Monitor("Monitor", Icons.Default.MonitorHeart),
     Agy("AGY", Icons.Default.AutoAwesome),
     Remote("Remote", Icons.Default.SettingsRemote),

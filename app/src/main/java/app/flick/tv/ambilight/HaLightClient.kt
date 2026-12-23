@@ -37,9 +37,12 @@ class HaLightClient(private val configStore: EcosystemConfigStore) {
     private val dispatcher = singleThread.asCoroutineDispatcher()
     private val http = OkHttpClient.Builder()
         .connectTimeout(4, TimeUnit.SECONDS)
-        .readTimeout(4, TimeUnit.SECONDS)
-        .writeTimeout(4, TimeUnit.SECONDS)
+        .readTimeout(6, TimeUnit.SECONDS)
+        .writeTimeout(6, TimeUnit.SECONDS)
         .build()
+
+    @Volatile
+    private var lastTimeoutWarnMs: Long = 0L
 
     @Volatile
     var lastError: String = ""
@@ -56,7 +59,7 @@ class HaLightClient(private val configStore: EcosystemConfigStore) {
         return base to token
     }
 
-    suspend fun getState(entityId: String): LightSnapshot? = withContext(dispatcher) {
+    suspend fun getState(entityId: String, quiet404: Boolean = false): LightSnapshot? = withContext(dispatcher) {
         val (base, token) = auth() ?: return@withContext null
         runCatching {
             val req = Request.Builder()
@@ -66,7 +69,11 @@ class HaLightClient(private val configStore: EcosystemConfigStore) {
             http.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) {
                     lastError = "GET $entityId HTTP ${resp.code}"
-                    FaserfLogger.w("Ambilight", lastError)
+                    if (resp.code == 404 && (quiet404 || entityId.contains("_segment_"))) {
+                        FaserfLogger.d("Ambilight", lastError)
+                    } else {
+                        FaserfLogger.w("Ambilight", lastError)
+                    }
                     return@use null
                 }
                 val obj = JSONObject(resp.body?.string().orEmpty())
@@ -93,7 +100,11 @@ class HaLightClient(private val configStore: EcosystemConfigStore) {
             }
         }.onFailure { err ->
             lastError = "GET $entityId error: ${err.message}"
-            FaserfLogger.w("Ambilight", lastError)
+            if (quiet404 || entityId.contains("_segment_")) {
+                FaserfLogger.d("Ambilight", lastError)
+            } else {
+                logRateLimitedWarn(lastError)
+            }
         }.getOrNull()
     }
 
@@ -155,8 +166,18 @@ class HaLightClient(private val configStore: EcosystemConfigStore) {
             }
         }.onFailure { err ->
             lastError = "POST turn_on error: ${err.message}"
-            FaserfLogger.w("Ambilight", lastError)
+            logRateLimitedWarn(lastError)
         }.getOrDefault(false)
+    }
+
+    private fun logRateLimitedWarn(msg: String) {
+        val now = System.currentTimeMillis()
+        if (now - lastTimeoutWarnMs >= 5 * 60_000L) {
+            lastTimeoutWarnMs = now
+            FaserfLogger.w("Ambilight", msg)
+        } else {
+            FaserfLogger.d("Ambilight", msg)
+        }
     }
 
     fun close() {

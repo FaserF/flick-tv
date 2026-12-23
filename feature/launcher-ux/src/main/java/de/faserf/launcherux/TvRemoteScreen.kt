@@ -23,19 +23,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.runtime.Composable
@@ -267,10 +267,10 @@ fun TvRemoteScreen(
                         Icon(Icons.Default.KeyboardArrowDown, "Down", tint = Color.White, modifier = Modifier.size(34.dp))
                     }
                     Box(Modifier.align(Alignment.CenterStart).padding(start = 14.dp).clickable { fireRemote("DPAD_LEFT") }) {
-                        Icon(Icons.Default.KeyboardArrowLeft, "Left", tint = Color.White, modifier = Modifier.size(34.dp))
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Left", tint = Color.White, modifier = Modifier.size(34.dp))
                     }
                     Box(Modifier.align(Alignment.CenterEnd).padding(end = 14.dp).clickable { fireRemote("DPAD_RIGHT") }) {
-                        Icon(Icons.Default.KeyboardArrowRight, "Right", tint = Color.White, modifier = Modifier.size(34.dp))
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Right", tint = Color.White, modifier = Modifier.size(34.dp))
                     }
                     Box(
                         modifier = Modifier.size(76.dp).clip(CircleShape).background(M3ExpressiveTokens.AccentPrimary).clickable { fireRemote("DPAD_CENTER") },
@@ -317,7 +317,7 @@ fun TvRemoteScreen(
                         },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Default.Send, "Send", tint = M3ExpressiveTokens.SurfaceBase, modifier = Modifier.size(16.dp))
+                        Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = M3ExpressiveTokens.SurfaceBase, modifier = Modifier.size(16.dp))
                     }
                 }
             }

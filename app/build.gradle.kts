@@ -26,8 +26,8 @@ android {
         applicationId = "de.fabiseitz.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 246
-        versionName = "0.2.46"
+        versionCode = 247
+        versionName = "0.2.47"
     }
     flavorDimensions += "tier"
     productFlavors {
