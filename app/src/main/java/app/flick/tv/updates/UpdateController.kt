@@ -7,7 +7,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import app.flick.tv.BuildConfig
-import app.flick.tv.settings.ProjectLinks
 import de.faserf.updater.AppUpdateCheck
 import de.faserf.updater.UpdateCacheStore
 import de.faserf.updater.UpdateChannel
@@ -31,7 +30,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import org.json.JSONObject
 
 enum class UpdatePhase { Idle, Checking, Current, Available, Downloading, Verifying, Ready, Installing }
 
@@ -87,7 +85,8 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
                     if (asset != null && sha != null && VersionPrecedence.isNewer(checked.target.tagName, BuildConfig.VERSION_NAME)) {
                         val rel = UpdateRelease(
                             version = checked.target.tagName.removePrefix("v"),
-                            url = asset.browserDownloadUrl,
+                            tag = checked.target.tagName,
+                            assetUrl = asset.browserDownloadUrl,
                             sha256 = sha,
                             size = asset.size,
                         )

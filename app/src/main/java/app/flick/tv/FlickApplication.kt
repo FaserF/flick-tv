@@ -27,6 +27,7 @@ class FlickApplication : Application(), ImageLoaderFactory {
             channel = UpdateChannel.STABLE,
             policy = AutoUpdatePolicy.AUTO_INSTALL,
             wifiOnly = true,
+            flavor = if (BuildConfig.FULL_FLEET) "fullfleet" else null,
         )
     }
 
