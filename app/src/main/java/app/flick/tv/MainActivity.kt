@@ -644,7 +644,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-        }
         ecosystem.handleIncomingIntent(intent)
     }
 
