@@ -18,7 +18,7 @@ The WebRTC BSD licence is bundled in `app/src/main/assets/licenses/webrtc-bsd.tx
 ## ZXing
 
 The setup QR code uses ZXing Core 3.5.4, distributed under the Apache License 2.0.
-Source: https://github.com/zxing/zxing/tree/zxing-3.5.4.
+Source: <https://github.com/zxing/zxing/tree/zxing-3.5.4.>
 The Apache licence is bundled with the app.
 
 ## Home Assistant logo
@@ -28,6 +28,6 @@ It is a trademark of the Open Home Foundation. The asset is distributed under th
 Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International licence,
 bundled in `app/src/main/assets/licenses/home-assistant-logo-license.txt`.
 The app source licence does not replace the logo's licence or trademark conditions.
-Source: https://github.com/home-assistant/assets/tree/master/logo.
+Source: <https://github.com/home-assistant/assets/tree/master/logo.>
 
 Apache 2.0 is also bundled for dependencies that use it.
