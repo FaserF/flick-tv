@@ -8,9 +8,13 @@ import androidx.core.content.ContextCompat
 import app.flick.tv.apps.AppEntry
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
+import de.faserf.common.TuningConfigStore
+import de.faserf.ecosystem.auth.DeepLinkTarget
+import de.faserf.ecosystem.auth.HaAuthPkceAndDeepLinks
 import de.faserf.hamqtt.HaMqttBridgeService
 import de.faserf.launcherux.RemoteBackupSyncClient
 import de.faserf.launcherux.VirtualApps
+import de.faserf.mediahub.controller.FaserfPlaybackController
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,7 +36,27 @@ sealed interface EcosystemOverlay {
  */
 class FaserfEcosystemHost(private val context: Context) {
     val configStore = EcosystemConfigStore(context)
+    val tuning = TuningConfigStore(context)
     val backupSync = RemoteBackupSyncClient(configStore)
+    val playback: FaserfPlaybackController by lazy { FaserfPlaybackController.getOrCreate(context, configStore) }
+
+    @Volatile
+    var ambilight: app.flick.tv.ambilight.AmbilightController? = null
+
+    fun ambilightStatus(): JSONObject = ambilight?.status()
+        ?: JSONObject().put("ok", true).put("running", false).put("mode", "uninitialized")
+
+    fun triggerAmbilightCalibrate(): JSONObject {
+        val ctrl = ambilight ?: return JSONObject().put("ok", false).put("error", "Ambilight not initialized")
+        ctrl.startCalibration()
+        return JSONObject().put("ok", true).put("action", "calibrate_started")
+    }
+
+    fun triggerAmbilightRestore(): JSONObject {
+        val ctrl = ambilight ?: return JSONObject().put("ok", false).put("error", "Ambilight not initialized")
+        ctrl.restoreAndPause()
+        return JSONObject().put("ok", true).put("action", "restore_queued")
+    }
 
     private val _overlay = MutableStateFlow<EcosystemOverlay>(EcosystemOverlay.None)
     val overlay: StateFlow<EcosystemOverlay> = _overlay.asStateFlow()
@@ -98,6 +122,31 @@ class FaserfEcosystemHost(private val context: Context) {
         else -> false
     }
 
+    fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        val data = intent.data
+        if (data != null) {
+            handleAuthCallback(data)
+            when (val target = HaAuthPkceAndDeepLinks.classifyDeepLink(data.toString())) {
+                is DeepLinkTarget.MediaHub, is DeepLinkTarget.OrpheonPass,
+                is DeepLinkTarget.ExtensionBundle, is DeepLinkTarget.ExternalMusicShare -> {
+                    _overlay.value = EcosystemOverlay.MediaHub
+                }
+                is DeepLinkTarget.Hermes -> _overlay.value = EcosystemOverlay.HermesAgent
+                else -> Unit
+            }
+        }
+        val extraText = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+        if (intent.action == Intent.ACTION_SEND && extraText.isNotBlank()) {
+            when (HaAuthPkceAndDeepLinks.classifyDeepLink(extraText)) {
+                is DeepLinkTarget.ExternalMusicShare, is DeepLinkTarget.MediaHub ->
+                    _overlay.value = EcosystemOverlay.MediaHub
+                is DeepLinkTarget.Hermes -> _overlay.value = EcosystemOverlay.HermesAgent
+                else -> _overlay.value = EcosystemOverlay.MediaHub
+            }
+        }
+    }
+
     fun handleAuthCallback(uri: Uri?) {
         if (uri == null) return
         val token = uri.getQueryParameter("token") ?: uri.getQueryParameter("code") ?: return
@@ -108,48 +157,5 @@ class FaserfEcosystemHost(private val context: Context) {
             configStore.update { it.copy(haToken = token) }
         }
         FaserfLogger.i("AuthCallback", "Stored auth token for scheme=$scheme")
-    }
-}
-
-/**
- * Runtime ADB configuration receiver for zero-hardcoding provisioning & redacted log dumps.
- */
-class FaserfConfigReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != ACTION_CONFIG_CMD) return
-        val host = (context.applicationContext as? FlickApplication)?.ecosystem ?: return
-        when (val cmd = intent.getStringExtra("cmd").orEmpty()) {
-            "apply_json" -> {
-                val raw = intent.getStringExtra("json").orEmpty()
-                runCatching {
-                    host.configStore.applyJsonPatch(JSONObject(raw))
-                    HaMqttBridgeService.start(context, raw)
-                    FaserfLogger.i("ConfigReceiver", "CONFIG_APPLIED=${host.configStore.redactedSummaryJson()}")
-                }.onFailure { err ->
-                    FaserfLogger.w("ConfigReceiver", "CONFIG_ERROR=${err.message}", err)
-                }
-            }
-            "dump_config" -> FaserfLogger.i("ConfigReceiver", "CONFIG_STATE=${host.configStore.redactedSummaryJson()}")
-            "dump_logs" -> FaserfLogger.i("ConfigReceiver", "LOGS_JSON=${FaserfLogger.snapshotJson(40)}")
-            "dump_log_counts" -> FaserfLogger.i("ConfigReceiver", "LOG_COUNTS=${FaserfLogger.countsJson()}")
-            "dump_errors" -> FaserfLogger.i("ConfigReceiver", "ERRORS_JSON=${FaserfLogger.snapshotJson(40, FaserfLogger.Level.WARNING)}")
-            "open_overlay" -> {
-                when (intent.getStringExtra("target")) {
-                    "launcher" -> host.openOverlay(EcosystemOverlay.LauncherThreeWay)
-                    "hermes" -> host.openOverlay(EcosystemOverlay.HermesAgent)
-                    "media_hub" -> host.openOverlay(EcosystemOverlay.MediaHub)
-                    "settings" -> host.openOverlay(EcosystemOverlay.LauncherSettings)
-                    "qr_login" -> host.openOverlay(EcosystemOverlay.QrSsoLogin)
-                    "wizard" -> host.openOverlay(EcosystemOverlay.SetupWizard)
-                    "tv_remote" -> host.openOverlay(EcosystemOverlay.TvRemote)
-                    else -> host.closeOverlay()
-                }
-            }
-            else -> FaserfLogger.w("ConfigReceiver", "UNKNOWN_CONFIG_CMD=$cmd")
-        }
-    }
-
-    companion object {
-        const val ACTION_CONFIG_CMD = "de.fabiseitz.launcher.CONFIG_CMD"
     }
 }

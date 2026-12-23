@@ -46,6 +46,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
+import de.faserf.designsystem.components.BeatReactiveBars
 import de.faserf.hamqtt.LauncherNotificationListenerService
 
 /**
@@ -137,6 +138,11 @@ fun NowPlayingPill(
                     }
                 }
             }
+            BeatReactiveBars(
+                isPlaying = media.state == "playing",
+                color = Color(0xFF38BDF8),
+                modifier = Modifier.size(width = 16.dp, height = 12.dp),
+            )
             MiniTransportButton(
                 icon = if (media.state == "playing") Icons.Default.Pause else Icons.Default.PlayArrow,
                 contentDescription = "Play or pause",

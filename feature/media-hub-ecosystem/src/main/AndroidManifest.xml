@@ -1,8 +1,62 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+
+        <provider
+            android:name="de.faserf.mediahub.service.ArtworkContentProvider"
+            android:authorities="${applicationId}.artwork"
+            android:exported="true"
+            android:grantUriPermissions="true" />
+
         <service
             android:name="de.faserf.mediahub.PlaybackKeepAliveService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <service
+            android:name="de.faserf.mediahub.service.FaserfMediaLibraryService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name="de.faserf.mediahub.auto.FaserfCarAppService"
+            android:exported="true"
+            android:label="FaserF Media Hub">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.MEDIA_TEMPLATES" />
+            </intent-filter>
+        </service>
+
+        <receiver
+            android:name="de.faserf.mediahub.widgets.FaserfMediaGlanceWidgetReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/faserf_media_widget_info" />
+        </receiver>
+
+        <service
+            android:name="de.faserf.mediahub.wallpaper.LyricsLiveWallpaperService"
+            android:exported="true"
+            android:label="FaserF Live Lyrics Wallpaper"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/lyrics_wallpaper" />
+        </service>
     </application>
 </manifest>

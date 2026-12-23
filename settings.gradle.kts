@@ -3,7 +3,24 @@ pluginManagement {
 }
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories { google(); mavenCentral() }
+    repositories {
+        mavenLocal()
+        google()
+        mavenCentral()
+        maven {
+            name = "GitHubPackages"
+            url = uri("https://maven.pkg.github.com/FaserF/repo-template")
+            credentials {
+                username = providers.gradleProperty("gpr.user")
+                    .orElse(providers.environmentVariable("GITHUB_ACTOR"))
+                    .getOrElse("")
+                password = providers.gradleProperty("gpr.key")
+                    .orElse(providers.environmentVariable("PACKAGES_READ_TOKEN"))
+                    .orElse(providers.environmentVariable("GITHUB_TOKEN"))
+                    .getOrElse("")
+            }
+        }
+    }
 }
 rootProject.name = "Smart Home Launcher"
 include(
@@ -14,3 +31,14 @@ include(
     ":feature:media-hub-ecosystem",
     ":feature:launcher-ux",
 )
+
+val localPackagesDir = file("../repo-template/android-packages")
+if (localPackagesDir.resolve("settings.gradle.kts").exists()) {
+    includeBuild(localPackagesDir) {
+        dependencySubstitution {
+            substitute(module("de.faserf:compose-designsystem")).using(project(":compose-designsystem"))
+            substitute(module("de.faserf:media-core")).using(project(":media-core"))
+            substitute(module("de.faserf:ecosystem-core")).using(project(":ecosystem-core"))
+        }
+    }
+}

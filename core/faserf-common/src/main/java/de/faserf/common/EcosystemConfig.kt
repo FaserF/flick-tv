@@ -65,8 +65,14 @@ data class FaserfRuntimeConfig(
     val omniRouteApiKey: String = "",
     val homeRowOrder: String = "smart_feed,your_apps,continue_watching,channels",
     val hiddenHomeRows: String = "",
-    val homeTopSpacerDp: Int = 76,
+    val homeTopSpacerDp: Int = 64,
     val wolMac: String = "",
+    val mediaHubIconEnabled: Boolean = true,
+    val hermesIconEnabled: Boolean = true,
+    val oledBlackoutEnabled: Boolean = false,
+    val audioTransitionStyle: String = "SMART",
+    val eqPresetName: String = "Flat",
+    val sponsorBlockEnabled: Boolean = true,
 ) {
     val mqttConfigured: Boolean get() = mqttHost.isNotBlank()
     val haConfigured: Boolean get() = haUrl.isNotBlank()
@@ -161,8 +167,14 @@ class EcosystemConfigStore(context: Context) {
         omniRouteApiKey = prefs.getString("omniroute_api_key", "").orEmpty(),
         homeRowOrder = prefs.getString("home_row_order", "smart_feed,your_apps,continue_watching,channels").orEmpty().ifBlank { "smart_feed,your_apps,continue_watching,channels" },
         hiddenHomeRows = prefs.getString("hidden_home_rows", "").orEmpty(),
-        homeTopSpacerDp = prefs.getInt("home_top_spacer_dp", 76).coerceIn(48, 340),
+        homeTopSpacerDp = prefs.getInt("home_top_spacer_dp", 64).coerceIn(48, 340),
         wolMac = prefs.getString("wol_mac", "") ?: "",
+        mediaHubIconEnabled = prefs.getBoolean("media_hub_icon_enabled", true),
+        hermesIconEnabled = prefs.getBoolean("hermes_icon_enabled", true),
+        oledBlackoutEnabled = prefs.getBoolean("oled_blackout_enabled", false),
+        audioTransitionStyle = prefs.getString("audio_transition_style", "SMART").orEmpty().ifBlank { "SMART" },
+        eqPresetName = prefs.getString("eq_preset_name", "Flat").orEmpty().ifBlank { "Flat" },
+        sponsorBlockEnabled = prefs.getBoolean("sponsorblock_enabled", true),
     )
 
     fun update(transform: (FaserfRuntimeConfig) -> FaserfRuntimeConfig) {
@@ -224,6 +236,12 @@ class EcosystemConfigStore(context: Context) {
             .putString("hidden_home_rows", next.hiddenHomeRows)
             .putInt("home_top_spacer_dp", next.homeTopSpacerDp.coerceIn(48, 340))
             .putString("wol_mac", next.wolMac)
+            .putBoolean("media_hub_icon_enabled", next.mediaHubIconEnabled)
+            .putBoolean("hermes_icon_enabled", next.hermesIconEnabled)
+            .putBoolean("oled_blackout_enabled", next.oledBlackoutEnabled)
+            .putString("audio_transition_style", next.audioTransitionStyle)
+            .putString("eq_preset_name", next.eqPresetName)
+            .putBoolean("sponsorblock_enabled", next.sponsorBlockEnabled)
             .apply()
         _state.value = next
     }
@@ -272,6 +290,7 @@ class EcosystemConfigStore(context: Context) {
             localAdbPort = obj.optInt("local_adb_port", cur.localAdbPort),
             localAdbEnabled = obj.optBoolean("local_adb_enabled", cur.localAdbEnabled),
             autoBackupEnabled = obj.optBoolean("auto_backup_enabled", cur.autoBackupEnabled),
+            launcherTileHidden = obj.optBoolean("launcher_tile_hidden", cur.launcherTileHidden),
             setupCompleted = obj.optBoolean("setup_completed", cur.setupCompleted),
             formFactorOverride = obj.optString("form_factor_override", cur.formFactorOverride).ifBlank { cur.formFactorOverride },
             aiAssistantProvider = obj.optString("ai_assistant_provider", cur.aiAssistantProvider).ifBlank { cur.aiAssistantProvider },
@@ -282,6 +301,12 @@ class EcosystemConfigStore(context: Context) {
             hiddenHomeRows = obj.optString("hidden_home_rows", cur.hiddenHomeRows),
             homeTopSpacerDp = obj.optInt("home_top_spacer_dp", cur.homeTopSpacerDp).coerceIn(48, 340),
             wolMac = obj.optString("wol_mac", cur.wolMac),
+            mediaHubIconEnabled = obj.optBoolean("media_hub_icon_enabled", cur.mediaHubIconEnabled),
+            hermesIconEnabled = obj.optBoolean("hermes_icon_enabled", cur.hermesIconEnabled),
+            oledBlackoutEnabled = obj.optBoolean("oled_blackout_enabled", cur.oledBlackoutEnabled),
+            audioTransitionStyle = obj.optString("audio_transition_style", cur.audioTransitionStyle).ifBlank { cur.audioTransitionStyle },
+            eqPresetName = obj.optString("eq_preset_name", cur.eqPresetName).ifBlank { cur.eqPresetName },
+            sponsorBlockEnabled = obj.optBoolean("sponsorblock_enabled", cur.sponsorBlockEnabled),
         )
     }
 
@@ -314,5 +339,11 @@ class EcosystemConfigStore(context: Context) {
         put("home_row_order", c.homeRowOrder)
         put("home_top_spacer_dp", c.homeTopSpacerDp)
         put("wol_mac", c.wolMac)
+        put("media_hub_icon_enabled", c.mediaHubIconEnabled)
+        put("hermes_icon_enabled", c.hermesIconEnabled)
+        put("oled_blackout_enabled", c.oledBlackoutEnabled)
+        put("audio_transition_style", c.audioTransitionStyle)
+        put("eq_preset_name", c.eqPresetName)
+        put("sponsorblock_enabled", c.sponsorBlockEnabled)
     }
 }

@@ -1,0 +1,238 @@
+package de.faserf.mediahub.phone
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Lyrics
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Icon
+import androidx.tv.material3.Text
+import coil.compose.AsyncImage
+import de.faserf.designsystem.components.ElasticThinScrubber
+import de.faserf.designsystem.glass.FaserfGlassTier
+import de.faserf.designsystem.lyrics.SweptKaraokeLyricsView
+import de.faserf.designsystem.motion.GlyphSwap
+import de.faserf.designsystem.motion.pauseShrink
+import de.faserf.designsystem.palette.AmbientMeshBackdrop
+import de.faserf.mediahub.controller.FaserfPlaybackController
+import de.faserf.mediahub.controller.PlayerVisualMode
+
+private enum class ActivePlayerSheet { NONE, LYRICS, QUEUE, AUDIO_LAB, TOGETHER }
+
+/**
+ * Fullscreen morphing Pixel 17 phone player hosted inside `MorphingPlayerSheetHost`.
+ */
+@Composable
+fun ImmersivePlayerOverlay(
+    controller: FaserfPlaybackController,
+    tier: FaserfGlassTier,
+    onCollapse: () -> Unit,
+) {
+    val ui by controller.uiState.collectAsState()
+    var activeSheet by remember { mutableStateOf(ActivePlayerSheet.NONE) }
+
+    BackHandler {
+        if (activeSheet != ActivePlayerSheet.NONE) activeSheet = ActivePlayerSheet.NONE
+        else onCollapse()
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        AmbientMeshBackdrop(
+            colors = ui.palette.meshStops,
+            trackKey = ui.track?.id,
+            tier = tier,
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 22.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            // Top bar: Collapse + Audio/Video/Canvas toggle
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape).background(Color(0x33FFFFFF)).clickable(onClick = onCollapse),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Default.KeyboardArrowDown, "Collapse", tint = Color.White)
+                }
+                Row(
+                    Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0x330F172A)).padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    PlayerVisualMode.entries.forEach { mode ->
+                        val active = ui.visualMode == mode
+                        Text(
+                            mode.name.lowercase().replaceFirstChar { it.uppercase() },
+                            color = if (active) Color(0xFF020617) else Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(if (active) Color.White else Color.Transparent)
+                                .clickable { controller.setVisualMode(mode) }
+                                .padding(horizontal = 12.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.size(40.dp))
+            }
+
+            // Center hero: Artwork OR Karaoke Lyrics
+            if (activeSheet == ActivePlayerSheet.LYRICS) {
+                Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 14.dp)) {
+                    SweptKaraokeLyricsView(
+                        lines = ui.lyrics,
+                        positionMs = controller.progressClock.currentPositionMs(),
+                        onSeekMs = controller::seekToMs,
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(vertical = 20.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.90f)
+                            .aspectRatio(1f)
+                            .pauseShrink(ui.isPlaying)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(Color(0xFF141822)),
+                    ) {
+                        if (!ui.track?.artworkUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = ui.track?.artworkUrl,
+                                contentDescription = ui.track?.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Track Info + Scrubber + Transport + Sheet Dock
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        ui.track?.title?.ifBlank { "Nothing Playing" } ?: "Nothing Playing",
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "${ui.track?.artist.orEmpty()}  •  ${ui.codecBadge}",
+                        color = Color(0xCCCBD5E1),
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                ElasticThinScrubber(
+                    fraction = controller.progressClock.fraction(),
+                    durationMs = ui.durationMs,
+                    onSeekFraction = controller::seekToFraction,
+                    activeColor = Color.White,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Default.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(36.dp).clickable { controller.skipPrevious() })
+                    Box(
+                        modifier = Modifier.size(66.dp).clip(CircleShape).background(Color.White).clickable { controller.togglePlayPause() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        GlyphSwap(ui.isPlaying) { playing ->
+                            Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", tint = Color(0xFF020617), modifier = Modifier.size(34.dp))
+                        }
+                    }
+                    Icon(Icons.Default.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(36.dp).clickable { controller.skipNext() })
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                    DockSheetBtn(Icons.Default.Lyrics, "Lyrics", activeSheet == ActivePlayerSheet.LYRICS) {
+                        activeSheet = if (activeSheet == ActivePlayerSheet.LYRICS) ActivePlayerSheet.NONE else ActivePlayerSheet.LYRICS
+                    }
+                    DockSheetBtn(Icons.Default.QueueMusic, "Queue", activeSheet == ActivePlayerSheet.QUEUE) {
+                        activeSheet = ActivePlayerSheet.QUEUE
+                    }
+                    DockSheetBtn(Icons.Default.Equalizer, "Audio Lab", activeSheet == ActivePlayerSheet.AUDIO_LAB) {
+                        activeSheet = ActivePlayerSheet.AUDIO_LAB
+                    }
+                    DockSheetBtn(Icons.Default.Groups, "Together", activeSheet == ActivePlayerSheet.TOGETHER) {
+                        activeSheet = ActivePlayerSheet.TOGETHER
+                    }
+                }
+            }
+        }
+
+        when (activeSheet) {
+            ActivePlayerSheet.QUEUE -> PhoneQueueSheet(controller) { activeSheet = ActivePlayerSheet.NONE }
+            ActivePlayerSheet.AUDIO_LAB -> AudioLabSheet(controller) { activeSheet = ActivePlayerSheet.NONE }
+            ActivePlayerSheet.TOGETHER -> TogetherRoomSheet(controller) { activeSheet = ActivePlayerSheet.NONE }
+            else -> Unit
+        }
+    }
+}
+
+@Composable
+private fun DockSheetBtn(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.clickable(onClick = onClick).padding(8.dp),
+    ) {
+        Icon(icon, label, tint = if (active) Color(0xFF38BDF8) else Color(0xCCCBD5E1), modifier = Modifier.size(22.dp))
+        Text(label, color = if (active) Color(0xFF38BDF8) else Color(0xCCCBD5E1), fontSize = 11.sp)
+    }
+}

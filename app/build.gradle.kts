@@ -26,8 +26,19 @@ android {
         applicationId = "de.fabiseitz.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 240
-        versionName = "0.2.40"
+        versionCode = 241
+        versionName = "0.2.41"
+    }
+    flavorDimensions += "tier"
+    productFlavors {
+        create("standard") {
+            dimension = "tier"
+            buildConfigField("Boolean", "FULL_FLEET", "false")
+        }
+        create("fullFleet") {
+            dimension = "tier"
+            buildConfigField("Boolean", "FULL_FLEET", "true")
+        }
     }
     packaging {
         jniLibs { useLegacyPackaging = false }
@@ -77,7 +88,9 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.media3:media3-exoplayer:1.6.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.6.1")
+    implementation("androidx.media3:media3-session:1.6.1")
     implementation("androidx.media3:media3-datasource-okhttp:1.6.1")
+    implementation("androidx.palette:palette-ktx:1.0.0")
     implementation("io.github.webrtc-sdk:android:150.7871.04")
     implementation("com.google.zxing:core:3.5.4")
     testImplementation("junit:junit:4.13.2")

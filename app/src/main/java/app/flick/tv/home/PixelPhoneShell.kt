@@ -57,6 +57,11 @@ import app.flick.tv.apps.AppEntry
 import de.faserf.common.DeviceModeHelper
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.components.MorphingPlayerSheetHost
+import de.faserf.designsystem.glass.FaserfGlassTier
+import de.faserf.mediahub.controller.FaserfPlaybackController
+import de.faserf.mediahub.phone.ImmersiveMiniPlayer
+import de.faserf.mediahub.phone.ImmersivePlayerOverlay
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -77,6 +82,7 @@ import java.util.Locale
 fun PixelPhoneShell(
     apps: List<AppEntry>,
     configStore: EcosystemConfigStore,
+    playbackController: FaserfPlaybackController? = null,
     onLaunchApp: (AppEntry) -> Unit,
     onOpenHermes: () -> Unit,
     onOpenMediaHub: () -> Unit,
@@ -86,6 +92,8 @@ fun PixelPhoneShell(
 ) {
     val context = LocalContext.current
     val cfg = configStore.current
+    val glassTier = remember(context) { FaserfGlassTier.detect(context) }
+    var playerExpanded by remember { mutableStateOf(false) }
     var drawerOpen by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var actionTarget by remember { mutableStateOf<AppEntry?>(null) }
@@ -109,8 +117,13 @@ fun PixelPhoneShell(
     val aiLabel = if (cfg.aiAssistantProvider == DeviceModeHelper.AI_GEMINI) "Gemini" else "Hermes"
     var dragAccum by remember { mutableFloatStateOf(0f) }
 
+    MorphingPlayerSheetHost(
+        expanded = playerExpanded && playbackController != null,
+        onExpandedChange = { playerExpanded = it },
+        modifier = modifier,
+        backdrop = {
     Box(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .pointerInput(drawerOpen) {
                 if (!drawerOpen) {
@@ -220,8 +233,15 @@ fun PixelPhoneShell(
                 }
             }
 
-            // 3. Persistent 5-slot Hotseat + Floating Pixel QSB Search Pill
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            // 3. Conditional ImmersiveMiniPlayer + Persistent 5-slot Hotseat + Floating Pixel QSB Search Pill
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (playbackController != null) {
+                    ImmersiveMiniPlayer(
+                        controller = playbackController,
+                        tier = glassTier,
+                        onExpand = { playerExpanded = true },
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
@@ -344,6 +364,17 @@ fun PixelPhoneShell(
             )
         }
     }
+        },
+        sheet = {
+            if (playbackController != null) {
+                ImmersivePlayerOverlay(
+                    controller = playbackController,
+                    tier = glassTier,
+                    onCollapse = { playerExpanded = false },
+                )
+            }
+        },
+    )
 }
 
 @Composable

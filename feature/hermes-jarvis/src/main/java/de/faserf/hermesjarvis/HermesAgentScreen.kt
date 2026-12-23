@@ -88,6 +88,7 @@ fun HermesAgentScreen(
     val entryFocus = remember { FocusRequester() }
     var vitals by remember { mutableStateOf(JSONObject()) }
     var activeTitle by remember { mutableStateOf("Ready") }
+    var showFullSuite by remember { mutableStateOf(false) }
     var responseText by remember {
         mutableStateOf("Select a quick command above to get a live Home Assistant briefing, fleet status, or AI suggestion right on your TV.")
     }
@@ -177,6 +178,15 @@ fun HermesAgentScreen(
     val storageUsedPct = (((storageTotal - storageFree) / storageTotal) * 100.0).toInt().coerceIn(0, 100)
     val netKbps = vitals.optDouble("net_kbps", 0.0)
 
+    if (showFullSuite) {
+        de.faserf.hermesjarvis.suite.HermesSuperAppScreen(
+            configStore = configStore,
+            onOpenSettings = onOpenSettings,
+            onBindFocusAction = onBindFocusAction,
+        )
+        return
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -196,15 +206,24 @@ fun HermesAgentScreen(
                 }
                 Text("Live Home Assistant briefing, fleet diagnostics & TV assistant.", color = Color(0xCCCBD5E1), fontSize = 13.sp)
             }
-            Surface(
-                onClick = onOpenSettings,
-                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x440F172A), contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color(0xFF020617)),
-                border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(1.dp, Color(0x33FFFFFF)), shape = RoundedCornerShape(999.dp))),
-            ) {
-                Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Default.Settings, null, modifier = Modifier.size(16.dp))
-                    Text("Configure", fontSize = 13.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    onClick = { showFullSuite = true },
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                    colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF38BDF8), contentColor = Color(0xFF020617), focusedContainerColor = Color.White, focusedContentColor = Color(0xFF020617)),
+                ) {
+                    Text("Suite (15)", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+                }
+                Surface(
+                    onClick = onOpenSettings,
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                    colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x440F172A), contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color(0xFF020617)),
+                    border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(1.dp, Color(0x33FFFFFF)), shape = RoundedCornerShape(999.dp))),
+                ) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Default.Settings, null, modifier = Modifier.size(16.dp))
+                        Text("Configure", fontSize = 13.sp)
+                    }
                 }
             }
         }

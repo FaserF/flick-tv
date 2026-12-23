@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.QrCode2
@@ -87,6 +88,7 @@ import java.util.Locale
 enum class LauncherTab(val label: String, val icon: ImageVector) {
     ForYou("For you", Icons.Default.Home),
     MoviesTv("Movies & TV", Icons.Default.Movie),
+    MusicAudio("Music & Audio", Icons.Default.MusicNote),
     HomeAssistant("Home Assistant", Icons.Default.Hub),
     Hermes("Hermes", Icons.Default.SmartToy),
     Apps("Apps", Icons.Default.Apps),
@@ -111,17 +113,13 @@ fun GoogleTvTopTabs(
     activeProfile: Profile? = null,
     onOpenProfiles: () -> Unit = {},
     isIdle: Boolean = false,
+    clock24: Boolean = true,
+    showWeather: Boolean = true,
+    weather: app.flick.tv.weather.WeatherReading? = null,
     onMoveDown: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val barAlpha by animateFloatAsState(if (isIdle) 0.38f else 1f, tween(if (isIdle) 420 else 120), label = "topBarAlpha")
-    var timeText by remember { mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            timeText = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-            delay(15_000L)
-        }
-    }
     val tabRequesters = remember { LauncherTab.entries.associateWith { FocusRequester() } }
     val activeRequester = tabRequesters[selected] ?: FocusRequester.Default
 
@@ -130,7 +128,7 @@ fun GoogleTvTopTabs(
             .fillMaxWidth()
             .graphicsLayer { alpha = barAlpha }
             .background(Brush.verticalGradient(listOf(Color(0x99020617), Color(0x44020617), Color.Transparent)))
-            .padding(horizontal = 44.dp, vertical = 18.dp)
+            .padding(horizontal = 40.dp, vertical = 10.dp)
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown && onMoveDown != null) {
                     onMoveDown()
@@ -141,6 +139,12 @@ fun GoogleTvTopTabs(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        HomeClockHeader(
+            clock24 = clock24,
+            showWeather = showWeather,
+            weather = weather,
+        )
+        Spacer(Modifier.width(12.dp))
         LauncherTab.entries.forEach { tab ->
             val isActive = tab == selected
             Surface(
@@ -189,7 +193,6 @@ fun GoogleTvTopTabs(
                 ProfileAvatar(activeProfile, 34.dp)
             }
         }
-        Text(timeText, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 4.dp))
         GlassCircleButton(icon = Icons.Default.Settings, desc = "Settings", onClick = onOpenSettings)
     }
 }
