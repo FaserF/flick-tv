@@ -35,7 +35,7 @@ fun DbfDeparturesScreen(
     station: String,
     modifier: Modifier = Modifier,
 ) {
-    val client = remember(baseUrl) { DbfApiClient { baseUrl } }
+    val client = remember(baseUrl) { DbfApiClient(baseUrlProvider = { baseUrl }) }
     var board by remember { mutableStateOf<DbfStationBoard?>(null) }
 
     LaunchedEffect(baseUrl, station) {
