@@ -8,9 +8,9 @@ import org.junit.Test
 
 class BuiltInWallpapersTest {
     @Test fun includedWallpapersHaveDistinctStableNamesAndResourceUris() {
-        assertEquals(9, BuiltInWallpapers.items.size)
-        assertEquals(9, BuiltInWallpapers.items.map { it.id }.distinct().size)
-        assertEquals(9, BuiltInWallpapers.items.map { it.uri }.distinct().size)
+        assertEquals(10, BuiltInWallpapers.items.size)
+        assertEquals(10, BuiltInWallpapers.items.map { it.id }.distinct().size)
+        assertEquals(10, BuiltInWallpapers.items.map { it.uri }.distinct().size)
         assertTrue(BuiltInWallpapers.items.all { it.title.isNotBlank() && it.drawable != 0 })
         assertEquals("android.resource://${app.flick.tv.BuildConfig.APPLICATION_ID}/drawable/flick_petal_nocturne",
             BuiltInWallpapers.items.first { it.id == "petal-nocturne" }.uri)
@@ -55,6 +55,6 @@ class BuiltInWallpapersTest {
         val initial = BuiltInWallpapers.initialSettings()
         assertNull(initial.folderUri)
         assertEquals(1, initial.photos.size)
-        assertEquals("midnight-ribbon", BuiltInWallpapers.find(initial.photos.single().uri)?.id)
+        assertEquals("alpine-dusk", BuiltInWallpapers.find(initial.photos.single().uri)?.id)
     }
 }

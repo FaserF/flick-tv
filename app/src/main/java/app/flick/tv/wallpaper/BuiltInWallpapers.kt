@@ -10,6 +10,7 @@ internal data class BuiltInWallpaper(val id: String, val title: String, val draw
 
 internal object BuiltInWallpapers {
     val items = listOf(
+        BuiltInWallpaper("alpine-dusk", "Alpine Dusk", R.drawable.flick_alpine_dusk),
         BuiltInWallpaper("ivory-fold", "Ivory Fold", R.drawable.flick_ivory_fold),
         BuiltInWallpaper("midnight-ribbon", "Midnight Ribbon", R.drawable.flick_midnight_ribbon),
         BuiltInWallpaper("ember-arc", "Ember Arc", R.drawable.flick_ember_arc),
@@ -30,5 +31,5 @@ internal object BuiltInWallpapers {
 
     private const val legacyResourcePrefix = "android.resource://app.flick/"
 
-    fun initialSettings() = WallpaperSettings(photos = listOf(WallpaperPhoto(items.first { it.id == "midnight-ribbon" }.uri)))
+    fun initialSettings() = WallpaperSettings(photos = listOf(WallpaperPhoto(items.first { it.id == "alpine-dusk" }.uri)))
 }
