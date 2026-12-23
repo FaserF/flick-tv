@@ -88,7 +88,6 @@ import java.util.Locale
 enum class LauncherTab(val label: String, val icon: ImageVector) {
     ForYou("For you", Icons.Default.Home),
     MoviesTv("Movies & TV", Icons.Default.Movie),
-    MusicAudio("Music & Audio", Icons.Default.MusicNote),
     HomeAssistant("Home Assistant", Icons.Default.Hub),
     Hermes("Hermes", Icons.Default.SmartToy),
     Apps("Apps", Icons.Default.Apps),
