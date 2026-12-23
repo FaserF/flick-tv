@@ -188,6 +188,33 @@ internal fun FaserfOverlayHost(
                 onOpenUrl = openDocsUrl,
             )
         }
+        EcosystemOverlay.PrivateDns -> {
+            BackHandler { dismissOverlay() }
+            de.faserf.feature.privatedns.PrivateDnsScreen(
+                defaultCustomHostname = ecoCfg.shieldDnsDotHost,
+            )
+        }
+        EcosystemOverlay.IntegrationsHub -> {
+            BackHandler { dismissOverlay() }
+            de.faserf.integrations.IntegrationsHubScreen(
+                configStore = ecosystem.configStore,
+            )
+        }
+        EcosystemOverlay.Tailscale -> {
+            BackHandler { dismissOverlay() }
+            de.faserf.integrations.tailscale.TailscaleScreen(
+                apiBaseUrl = ecoCfg.tailscaleApiUrl,
+                apiKey = ecoCfg.tailscaleApiKey,
+            )
+        }
+        EcosystemOverlay.DbfDepartures -> {
+            BackHandler { dismissOverlay() }
+            val firstStation = ecoCfg.dbfFavoriteStations.split(",").map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+            de.faserf.integrations.dbf.DbfDeparturesScreen(
+                baseUrl = ecoCfg.dbfBaseUrl,
+                station = firstStation,
+            )
+        }
         EcosystemOverlay.None -> Unit
     }
 }
