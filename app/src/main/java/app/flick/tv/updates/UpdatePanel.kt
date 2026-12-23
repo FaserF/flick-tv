@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import com.mikepenz.markdown.m3.Markdown
 import app.flick.tv.ui.components.TvPanel
 import app.flick.tv.ui.components.TvSettingRow
 import app.flick.tv.ui.theme.TvLayout
@@ -35,8 +36,12 @@ fun UpdatePanel(state: UpdateState, onCheck: () -> Unit, onDownload: () -> Unit,
     }
     TvPanel("Updates", onBack = onClose, focusKey = state.phase) {
         Column(Modifier.padding(start = TvLayout.RowTextInset, end = TvLayout.RowHorizontalPadding)) {
-            Text("Installed ${state.currentVersion}", style = MaterialTheme.typography.bodySmall)
+            val cacheTag = if (state.stale) " (cached)" else ""
+            Text("Installed ${state.currentVersion}$cacheTag", style = MaterialTheme.typography.bodySmall)
             status?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            state.changelog?.takeIf { it.isNotBlank() }?.let { md ->
+                Markdown(content = md)
+            }
         }
         when (state.phase) {
             UpdatePhase.Idle, UpdatePhase.Current -> TvSettingRow("Check again", icon = Icons.Default.Refresh, onClick = onCheck)

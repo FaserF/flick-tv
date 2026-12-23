@@ -8,6 +8,11 @@ import android.os.Build
 import android.provider.Settings
 import app.flick.tv.BuildConfig
 import app.flick.tv.settings.ProjectLinks
+import de.faserf.updater.AppUpdateCheck
+import de.faserf.updater.UpdateCacheStore
+import de.faserf.updater.UpdateChannel
+import de.faserf.updater.UpdateRepository
+import de.faserf.updater.VersionPrecedence
 import java.io.File
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
@@ -36,6 +41,9 @@ data class UpdateState(
     val release: UpdateRelease? = null,
     val progress: Int = 0,
     val message: String? = null,
+    val changelog: String? = null,
+    val source: String? = null,
+    val stale: Boolean = false,
 )
 
 /** User-initiated updates. The caller supplies the same foreground/adult guard used by Settings. */
@@ -43,6 +51,7 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
     private val app = context.applicationContext
     private val download by lazy { UpdateDownload() }
     private val installer by lazy { UpdateInstaller(app) }
+    private val repository by lazy { UpdateRepository(UpdateCacheStore(app), appName = app.packageName, appVersion = BuildConfig.VERSION_NAME) }
     private val folder = File(app.cacheDir, "updates")
     private val generation = AtomicLong()
     private val mutableState = MutableStateFlow(UpdateState())
@@ -58,16 +67,48 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
         start(epoch) {
             deleteReadyFile()
             mutableState.value = UpdateState(phase = UpdatePhase.Checking)
-            val release = withTimeout(30_000) {
-                val bytes = download.metadata(UpdatePolicy.metadataUrl(ProjectLinks.REPOSITORY_ID))
-                withContext(Dispatchers.Default) {
-                    try { UpdatePolicy.release(JSONObject(bytes.toString(Charsets.UTF_8)), ProjectLinks.releaseRepositories) }
-                    catch (_: Exception) { throw UpdateException("This release is missing valid update information. Check the project page.") }
+            val checked = withTimeout(30_000) {
+                repository.check(
+                    ownerRepo = "FaserF/smarthome-launcher",
+                    installedVersion = BuildConfig.VERSION_NAME,
+                    channel = UpdateChannel.STABLE,
+                    force = true,
+                    flavor = if (BuildConfig.FULL_FLEET) "fullfleet" else null,
+                    requireAsset = true,
+                )
+            }
+            when (checked) {
+                is AppUpdateCheck.Available -> {
+                    val asset = checked.asset
+                    val sha = checked.sha256
+                    val betweenMd = checked.between.joinToString("\n\n---\n\n") { rel ->
+                        "## ${rel.tagName}\n\n${rel.body.trim()}"
+                    }
+                    if (asset != null && sha != null && VersionPrecedence.isNewer(checked.target.tagName, BuildConfig.VERSION_NAME)) {
+                        val rel = UpdateRelease(
+                            version = checked.target.tagName.removePrefix("v"),
+                            url = asset.browserDownloadUrl,
+                            sha256 = sha,
+                            size = asset.size,
+                        )
+                        mutableState.value = UpdateState(
+                            phase = UpdatePhase.Available,
+                            release = rel,
+                            changelog = betweenMd.ifBlank { null },
+                            source = checked.source.wire,
+                            stale = checked.stale,
+                        )
+                    } else {
+                        mutableState.value = UpdateState(phase = UpdatePhase.Current, source = checked.source.wire, stale = checked.stale)
+                    }
+                }
+                is AppUpdateCheck.UpToDate -> {
+                    mutableState.value = UpdateState(phase = UpdatePhase.Current, source = checked.source.wire, stale = checked.stale)
+                }
+                is AppUpdateCheck.Failed -> {
+                    throw UpdateException("Update check failed (${checked.reason}). Check your connection and try again.")
                 }
             }
-            if (UpdatePolicy.newer(release.version, BuildConfig.VERSION_NAME)) {
-                mutableState.value = UpdateState(phase = UpdatePhase.Available, release = release)
-            } else mutableState.value = UpdateState(phase = UpdatePhase.Current)
         }
     }
 

@@ -39,6 +39,8 @@ if (localPackagesDir.resolve("settings.gradle.kts").exists()) {
             substitute(module("de.faserf:compose-designsystem")).using(project(":compose-designsystem"))
             substitute(module("de.faserf:media-core")).using(project(":media-core"))
             substitute(module("de.faserf:ecosystem-core")).using(project(":ecosystem-core"))
+            substitute(module("de.faserf:updater-core")).using(project(":updater-core"))
+            substitute(module("de.faserf:updater-ui")).using(project(":updater-ui"))
         }
     }
 }

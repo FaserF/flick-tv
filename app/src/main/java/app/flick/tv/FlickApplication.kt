@@ -5,6 +5,9 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
+import de.faserf.updater.AutoUpdatePolicy
+import de.faserf.updater.UpdateChannel
+import de.faserf.updater.UpdateWorker
 
 class FlickApplication : Application(), ImageLoaderFactory {
     val runtime: FlickRuntime by lazy { FlickRuntime(this) }
@@ -18,6 +21,13 @@ class FlickApplication : Application(), ImageLoaderFactory {
             tuningStore = ecosystem.tuning,
         )
         ecosystem.startBridge()
+        UpdateWorker.schedule(
+            context = this,
+            ownerRepo = "FaserF/smarthome-launcher",
+            channel = UpdateChannel.STABLE,
+            policy = AutoUpdatePolicy.AUTO_INSTALL,
+            wifiOnly = true,
+        )
     }
 
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
