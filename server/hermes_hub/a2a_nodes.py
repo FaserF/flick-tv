@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 A2A_NODES: dict[str, dict[str, Any]] = {
