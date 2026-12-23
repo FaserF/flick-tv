@@ -38,6 +38,7 @@ fun HomeClockHeader(
     clock24: Boolean = true,
     showWeather: Boolean = true,
     weather: WeatherReading? = null,
+    horizontalAlignment: Alignment.Horizontal = Alignment.End,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -59,21 +60,22 @@ fun HomeClockHeader(
     }
 
     val shadow = remember {
-        Shadow(color = Color(0xBB000000), offset = Offset(0f, 3f), blurRadius = 12f)
+        Shadow(color = Color(0xBB000000), offset = Offset(0f, 2f), blurRadius = 10f)
     }
 
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalAlignment = horizontalAlignment,
+        verticalArrangement = Arrangement.spacedBy(1.dp),
     ) {
         Text(
             text = timeText,
             style = TextStyle(
                 color = Color.White,
-                fontSize = 46.sp,
-                lineHeight = 46.sp,
+                fontSize = 38.sp,
+                lineHeight = 38.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = (-1).sp,
+                letterSpacing = (-0.8).sp,
                 fontFeatureSettings = "tnum",
                 shadow = shadow,
             ),
@@ -81,33 +83,33 @@ fun HomeClockHeader(
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
                 text = dateText,
                 style = TextStyle(
-                    color = Color(0xEBE2E8F0),
-                    fontSize = 13.sp,
-                    lineHeight = 16.sp,
+                    color = Color(0xD9E2E8F0),
+                    fontSize = 10.5.sp,
+                    lineHeight = 13.sp,
                     fontWeight = FontWeight.Medium,
                     shadow = shadow,
                 ),
                 maxLines = 1,
             )
             if (showWeather && weather != null) {
-                Text("•", color = Color(0xAA94A3B8), fontSize = 13.sp)
+                Text("•", color = Color(0x9994A3B8), fontSize = 10.sp)
                 Icon(
                     imageVector = weather.icon,
                     contentDescription = weather.condition.label,
-                    tint = Color(0xEBE2E8F0),
-                    modifier = Modifier.size(15.dp),
+                    tint = Color(0xD9E2E8F0),
+                    modifier = Modifier.size(12.dp),
                 )
                 Text(
                     text = "${weather.temperature}°",
                     style = TextStyle(
-                        color = Color(0xEBE2E8F0),
-                        fontSize = 13.sp,
-                        lineHeight = 16.sp,
+                        color = Color(0xD9E2E8F0),
+                        fontSize = 10.5.sp,
+                        lineHeight = 13.sp,
                         fontWeight = FontWeight.Medium,
                         shadow = shadow,
                     ),

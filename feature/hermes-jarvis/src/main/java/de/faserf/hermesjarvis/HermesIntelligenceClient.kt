@@ -13,6 +13,7 @@ data class HermesInsight(
     val body: String,
     val accentHex: String = "#38BDF8",
     val timestamp: String = nowLabel(),
+    val actions: List<HermesActionChip> = emptyList(),
 )
 
 data class EcosystemServiceHealth(

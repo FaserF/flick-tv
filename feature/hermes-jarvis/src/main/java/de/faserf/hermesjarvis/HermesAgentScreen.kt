@@ -1,6 +1,12 @@
 package de.faserf.hermesjarvis
 
+import android.app.Activity
 import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.filled.Mic
+import java.util.Locale
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -85,6 +91,12 @@ fun HermesAgentScreen(
     onBack: () -> Unit,
     ambilightEnabled: Boolean = false,
     onToggleAmbilight: () -> Unit = {},
+    installedApps: List<Pair<String, String>> = emptyList(),
+    continueItems: List<Pair<String, String>> = emptyList(),
+    onLaunchApp: (String) -> Unit = {},
+    onOpenContinueUri: (String) -> Unit = {},
+    onOpenHaTab: () -> Unit = {},
+    onOpenMediaTab: () -> Unit = {},
     onBindFocusAction: ((() -> Unit) -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -97,6 +109,50 @@ fun HermesAgentScreen(
 
     fun pushInsight(insight: HermesInsight) {
         history = (listOf(insight) + history.filterNot { it.id == insight.id }).take(4)
+    }
+
+    fun executeAction(chip: HermesActionChip) {
+        when (chip.type) {
+            "launch_app" -> onLaunchApp(chip.target)
+            "open_continue" -> onOpenContinueUri(chip.target)
+            "toggle_ambilight" -> onToggleAmbilight()
+            "open_ha" -> onOpenHaTab()
+            "open_media" -> onOpenMediaTab()
+            "screensaver" -> runCatching {
+                context.startActivity(
+                    Intent(Intent.ACTION_MAIN)
+                        .setClassName("com.android.systemui", "com.android.systemui.Somnambulator")
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        }
+    }
+
+    fun handleUserQuery(rawQuery: String) {
+        val clean = rawQuery.trim()
+        if (clean.isEmpty()) return
+        val local = HermesCommandRouter.routeLocalCommand(clean, installedApps, continueItems, ambilightEnabled)
+        if (local != null) {
+            pushInsight(HermesInsight("cmd_${System.currentTimeMillis()}", local.badge, local.title, local.body, local.accentHex, actions = local.actions))
+            if (local.autoExecuted && local.actions.isNotEmpty()) executeAction(local.actions.first())
+            return
+        }
+        busy = true
+        scope.launch {
+            val movie = HermesIntelligenceClient.fetchMovieInsight(cfg)
+            val ai = HermesCommandRouter.askAiFast(cfg, clean, movie.body)
+            val actions = continueItems.take(2).map { (t, u) -> HermesActionChip("Resume $t", "open_continue", u) } +
+                listOf(HermesActionChip("Movies & TV", "open_media", ""))
+            pushInsight(HermesInsight("ai_${System.currentTimeMillis()}", "HERMES AI", clean, ai ?: movie.body, "#A78BFA", actions = actions))
+            busy = false
+        }
+    }
+
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            val spoken = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+            if (spoken.isNotBlank()) handleUserQuery(spoken)
+        }
     }
 
     LaunchedEffect(cfg.haUrl, cfg.haToken, cfg.hermesHubUrl, ambilightEnabled) {
@@ -119,7 +175,8 @@ fun HermesAgentScreen(
 
     val commands = remember(ambilightEnabled) {
         listOf(
-            HermesQuickCommand("briefing", "Refresh Briefing", Icons.Default.Refresh, Color(0xFF38BDF8)),
+            HermesQuickCommand("voice", "Speak", Icons.Default.Mic, Color(0xFF38BDF8)),
+            HermesQuickCommand("briefing", "Refresh Briefing", Icons.Default.Refresh, Color(0xFF7DD3FC)),
             HermesQuickCommand("lights", "Lights & Rooms", Icons.Default.Lightbulb, Color(0xFFFBBF24)),
             HermesQuickCommand(
                 "ambilight",
@@ -135,6 +192,15 @@ fun HermesAgentScreen(
 
     fun runCommand(cmd: HermesQuickCommand) {
         when (cmd.id) {
+            "voice" -> runCatching {
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                    .putExtra(RecognizerIntent.EXTRA_PROMPT, "Ask Hermes AI…")
+                voiceLauncher.launch(intent)
+            }.onFailure {
+                pushInsight(HermesInsight("voice_err", "VOICE", "Speech input unavailable", "No speech recognizer installed on this TV.", "#F59E0B"))
+            }
             "dream" -> runCatching {
                 context.startActivity(
                     Intent(Intent.ACTION_MAIN)
@@ -184,7 +250,7 @@ fun HermesAgentScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(start = 40.dp, end = 40.dp, top = 72.dp, bottom = 18.dp),
+            .padding(start = 40.dp, end = 40.dp, top = 76.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // Header + live status
@@ -287,6 +353,19 @@ fun HermesAgentScreen(
                         Text(insight.timestamp, color = Color(0xFF94A3B8), fontSize = 10.5.sp)
                     }
                     Text(insight.body, color = Color(0xFFE2E8F0), fontSize = 13.sp, lineHeight = 20.sp)
+                    if (insight.actions.isNotEmpty()) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                            items(insight.actions, key = { "${insight.id}_${it.label}" }) { chip ->
+                                Surface(
+                                    onClick = { executeAction(chip) },
+                                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                                    colors = ClickableSurfaceDefaults.colors(containerColor = accent.copy(alpha = 0.22f), contentColor = Color.White, focusedContainerColor = accent, focusedContentColor = Color(0xFF020617)),
+                                ) {
+                                    Text(chip.label, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

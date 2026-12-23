@@ -78,6 +78,34 @@ class FaserfConfigReceiver : BroadcastReceiver() {
                     ?: JSONObject().put("ok", false).put("error", "Companion server not started")
                 "companion_rotate_pin" -> HaMqttBridgeService.rotateCompanionPin()
                     ?: JSONObject().put("ok", false).put("error", "Companion server not started")
+                "hermes_query" -> {
+                    val q = intent.getStringExtra("query").orEmpty()
+                    val t0 = System.currentTimeMillis()
+                    val apps = runtime.catalogue.let { emptyList<Pair<String, String>>() }
+                    val cont = runtime.store.state.value.let { emptyList<Pair<String, String>>() }
+                    val appPairs = context.packageManager.queryIntentActivities(
+                        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER),
+                        0,
+                    ).map { it.loadLabel(context.packageManager).toString() to it.activityInfo.packageName }.distinctBy { it.second }
+                    val res = de.faserf.hermesjarvis.HermesCommandRouter.routeLocalCommand(
+                        rawQuery = q,
+                        installedApps = appPairs.ifEmpty { apps },
+                        continueItems = cont,
+                        ambilightEnabled = host.tuning.current.ambilightEnabled,
+                    )
+                    val latencyMs = System.currentTimeMillis() - t0
+                    if (res != null) {
+                        JSONObject()
+                            .put("ok", true)
+                            .put("badge", res.badge)
+                            .put("title", res.title)
+                            .put("auto_executed", res.autoExecuted)
+                            .put("actions", res.actions.size)
+                            .put("latency_ms", latencyMs)
+                    } else {
+                        JSONObject().put("ok", true).put("badge", "LLM_FALLBACK").put("title", "No local match").put("latency_ms", latencyMs)
+                    }
+                }
                 "open_overlay" -> {
                     val target = intent.getStringExtra("target").orEmpty()
                     when (target) {

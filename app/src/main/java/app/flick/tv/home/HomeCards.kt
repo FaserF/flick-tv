@@ -218,6 +218,17 @@ internal fun ContinueCard(
                 Brush.verticalGradient(listOf(Color.Transparent, Color(0xEC020617))),
             ),
         )
+        val ratings by produceState<de.faserf.common.MediaRatings?>(
+            initialValue = null,
+            item.id,
+            item.title,
+            ecoCfg?.omdbApiKey,
+            ecoCfg?.mdblistApiKey,
+        ) {
+            value = if (ecoCfg != null && (ecoCfg.omdbApiKey.isNotBlank() || ecoCfg.mdblistApiKey.isNotBlank())) {
+                de.faserf.common.MediaRatingsEngine.resolveRatings(ecoCfg, item.title)
+            } else null
+        }
         Box(
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -228,6 +239,29 @@ internal fun ContinueCard(
                 .padding(horizontal = 7.dp, vertical = 2.dp),
         ) {
             Text(sourceLabel, color = Color(0xFFF1F5F9), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+        ratings?.takeIf { it.hasAny }?.let { r ->
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0xC2020617))
+                    .border(0.5.dp, Color(0x38FFFFFF), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (r.imdb.isNotBlank()) {
+                    Text("★ ${r.imdb}", color = Color(0xFFF5C518), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+                if (r.rottenTomatoes.isNotBlank()) {
+                    Text("🍅 ${r.rottenTomatoes}", color = Color(0xFFFB7185), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+                if (r.year.isNotBlank()) {
+                    Text(r.year, color = Color(0xFFE2E8F0), fontSize = 8.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                }
+            }
         }
         Column(
             modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),

@@ -81,6 +81,8 @@ data class FaserfRuntimeConfig(
     val shuffleEnabled: Boolean = false,
     val repeatMode: String = "off",
     val playbackOutputMode: String = "local",
+    val omdbApiKey: String = "",
+    val mdblistApiKey: String = "",
 ) {
     val mqttConfigured: Boolean get() = mqttHost.isNotBlank()
     val haConfigured: Boolean get() = haUrl.isNotBlank()
@@ -191,6 +193,8 @@ class EcosystemConfigStore(context: Context) {
         shuffleEnabled = prefs.getBoolean("shuffle_enabled", false),
         repeatMode = prefs.getString("repeat_mode", "off").orEmpty().ifBlank { "off" },
         playbackOutputMode = prefs.getString("playback_output_mode", "local").orEmpty().ifBlank { "local" },
+        omdbApiKey = prefs.getString("omdb_api_key", "").orEmpty(),
+        mdblistApiKey = prefs.getString("mdblist_api_key", "").orEmpty(),
     )
 
     fun update(transform: (FaserfRuntimeConfig) -> FaserfRuntimeConfig) {
@@ -266,6 +270,8 @@ class EcosystemConfigStore(context: Context) {
             .putBoolean("shuffle_enabled", next.shuffleEnabled)
             .putString("repeat_mode", next.repeatMode)
             .putString("playback_output_mode", next.playbackOutputMode)
+            .putString("omdb_api_key", next.omdbApiKey)
+            .putString("mdblist_api_key", next.mdblistApiKey)
             .apply()
         _state.value = next
     }
@@ -339,6 +345,8 @@ class EcosystemConfigStore(context: Context) {
             shuffleEnabled = obj.optBoolean("shuffle_enabled", cur.shuffleEnabled),
             repeatMode = obj.optString("repeat_mode", cur.repeatMode).ifBlank { cur.repeatMode },
             playbackOutputMode = obj.optString("playback_output_mode", cur.playbackOutputMode).ifBlank { cur.playbackOutputMode },
+            omdbApiKey = obj.optString("omdb_api_key", cur.omdbApiKey),
+            mdblistApiKey = obj.optString("mdblist_api_key", cur.mdblistApiKey),
         )
     }
 
@@ -385,5 +393,7 @@ class EcosystemConfigStore(context: Context) {
         put("shuffle_enabled", c.shuffleEnabled)
         put("repeat_mode", c.repeatMode)
         put("playback_output_mode", c.playbackOutputMode)
+        put("omdb_configured", c.omdbApiKey.isNotBlank())
+        put("mdblist_configured", c.mdblistApiKey.isNotBlank())
     }
 }
