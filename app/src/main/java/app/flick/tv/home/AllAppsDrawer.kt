@@ -1,6 +1,9 @@
 package app.flick.tv.home
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -17,13 +20,18 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -37,9 +45,12 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import app.flick.tv.apps.AppEntry
 import app.flick.tv.ui.theme.FlickColors
-import app.flick.tv.ui.theme.TvLayout
 import app.flick.tv.ui.theme.TvOverlayTheme
+import coil.compose.AsyncImage
+import coil.request.CachePolicy
+import coil.request.ImageRequest
 
 private enum class AllAppsFilter(val label: String) {
     All("All"),
@@ -98,17 +109,25 @@ internal fun AllAppsDrawer(
         }
     }
 
+    val focusedEntry = remember(filteredApps, focusTarget) {
+        resolveFocusedDrawerApp(filteredApps, focusTarget)
+    }
+
     TvOverlayTheme {
-        Column(
+        Box(
             Modifier
                 .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Color(0xF5020617), Color(0xFA0B1221))))
                 // Pointer remotes must not click Home through the empty parts of this page.
-                .pointerInput(Unit) { detectTapGestures(onTap = {}) }
-                .padding(start = 44.dp, end = 44.dp, top = 96.dp, bottom = 24.dp)
-                .focusGroup(),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .pointerInput(Unit) { detectTapGestures(onTap = {}) },
         ) {
+            AllAppsCoverBackdrop(app = focusedEntry)
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(start = 44.dp, end = 44.dp, top = 96.dp, bottom = 24.dp)
+                    .focusGroup(),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -256,7 +275,72 @@ internal fun AllAppsDrawer(
                     }
                 }
             }
+            }
         }
+    }
+}
+
+@Composable
+private fun AllAppsCoverBackdrop(app: AppEntry?) {
+    val context = LocalContext.current
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color(0xB3020617)),
+    ) {
+        Crossfade(
+            targetState = app,
+            animationSpec = tween(380),
+            label = "AllAppsCoverCrossfade",
+            modifier = Modifier.fillMaxSize(),
+        ) { current ->
+            val artwork = current?.artwork
+            val targetAlpha = allAppsBackdropAlpha(hasArtwork = artwork != null, isBanner = current?.artworkIsBanner == true)
+            if (artwork != null && targetAlpha > 0f) {
+                val blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                val req = remember(current.packageName, artwork, current.artworkIsBanner, context) {
+                    ImageRequest.Builder(context)
+                        .data(artwork)
+                        .size(640, 360)
+                        .crossfade(false)
+                        .allowHardware(!blurSupported)
+                        .memoryCachePolicy(CachePolicy.ENABLED)
+                        .build()
+                }
+                val artworkModifier = Modifier
+                    .fillMaxSize()
+                    .then(if (blurSupported) Modifier.blur(26.dp) else Modifier)
+                    .alpha(targetAlpha)
+                AsyncImage(
+                    model = req,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = artworkModifier,
+                )
+            }
+        }
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0.0f to Color(0x99020617),
+                    0.45f to Color(0x660B1221),
+                    1.0f to Color(0xD9020617),
+                ),
+            ),
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.radialGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color.Transparent,
+                        0.68f to Color(0x40020617),
+                        1.0f to Color(0x99020617),
+                    ),
+                    center = Offset(0f, 0f),
+                    radius = 1800f,
+                ),
+            ),
+        )
     }
 }
 
@@ -264,4 +348,14 @@ internal fun AllAppsDrawer(
 internal fun drawerFocusTarget(packages: List<String>, focusedPackage: String?, lastIndex: Int): String? {
     if (packages.isEmpty()) return null
     return focusedPackage?.takeIf { it in packages } ?: packages[lastIndex.coerceIn(0, packages.lastIndex)]
+}
+
+internal fun resolveFocusedDrawerApp(apps: List<AppEntry>, focusTarget: String?): AppEntry? {
+    if (apps.isEmpty() || focusTarget == null) return null
+    return apps.firstOrNull { it.packageName == focusTarget }
+}
+
+internal fun allAppsBackdropAlpha(hasArtwork: Boolean, isBanner: Boolean): Float {
+    if (!hasArtwork) return 0f
+    return if (isBanner) 0.28f else 0.20f
 }

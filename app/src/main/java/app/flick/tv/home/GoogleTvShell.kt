@@ -72,6 +72,25 @@ enum class LauncherTab(val label: String, val icon: ImageVector) {
     Widgets("Widgets", Icons.Default.Widgets),
 }
 
+internal const val SUB_TAB_SCRIM_ALPHA = 0.52f
+
+internal fun subTabScrimAlpha(isSubTab: Boolean): Float = if (isSubTab) SUB_TAB_SCRIM_ALPHA else 0f
+
+internal fun topBarGradientStops(isScrolled: Boolean): Array<Pair<Float, Color>> =
+    if (isScrolled) {
+        arrayOf(
+            0.0f to Color(0x99020617),
+            0.55f to Color(0x4D020617),
+            1.0f to Color.Transparent,
+        )
+    } else {
+        arrayOf(
+            0.0f to Color(0x70020617),
+            0.60f to Color(0x28020617),
+            1.0f to Color.Transparent,
+        )
+    }
+
 /**
  * Ultra-minimal Apple-TV / Projectivy top header:
  * - Left: plain text tabs with a subtle bottom underline indicator (zero bloated pill boxes).
@@ -123,11 +142,7 @@ fun GoogleTvTopTabs(
             .fillMaxWidth()
             .heightIn(min = 84.dp)
             .background(
-                Brush.verticalGradient(
-                    0.0f to (if (isScrolled) Color(0xFF020617) else Color(0xB8020617)),
-                    0.82f to (if (isScrolled) Color(0xFA020617) else Color(0x44020617)),
-                    1.0f to Color.Transparent,
-                ),
+                Brush.verticalGradient(colorStops = topBarGradientStops(isScrolled)),
             )
             .padding(horizontal = 44.dp, vertical = 14.dp)
             .onPreviewKeyEvent { event ->

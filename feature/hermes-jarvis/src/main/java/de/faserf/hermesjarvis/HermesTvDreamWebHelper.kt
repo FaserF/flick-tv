@@ -42,7 +42,10 @@ internal fun createConfiguredHaWebView(
             "var ha=document.querySelector('home-assistant');" +
             "var main=ha&&ha.shadowRoot&&ha.shadowRoot.querySelector('home-assistant-main');" +
             "var panel=main&&main.shadowRoot&&main.shadowRoot.querySelector('ha-panel-lovelace');" +
-            "return (!lsVisible&&!!panel)?'READY':'WAIT';})()"
+            "var pr=panel&&panel.shadowRoot;" +
+            "var view=pr&&pr.querySelector('hui-root,hui-view,hui-sections-view');" +
+            "var rendered=!!(view&&view.offsetHeight>0);" +
+            "return (!lsVisible&&!!panel&&rendered)?'READY':'WAIT';})()"
     var readyEmitted = false
     var pollToken = 0
 
@@ -53,7 +56,8 @@ internal fun createConfiguredHaWebView(
             if (readyEmitted || token != pollToken) return@evaluateJavascript
             if (raw != null && raw.contains("READY")) {
                 readyEmitted = true
-                onLoaded()
+                // Brief settle delay so the first hardware WebView frame finishes compositing before fade-in.
+                view.postDelayed({ if (token == pollToken) onLoaded() }, 220L)
             } else {
                 view.postDelayed({ pollUntilReady(view, token, attempt + 1) }, 350L)
             }

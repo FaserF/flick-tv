@@ -1,6 +1,8 @@
 package app.flick.tv.home
 
+import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HomeHeaderTest {
@@ -23,5 +25,23 @@ class HomeHeaderTest {
     @Test fun doublingThePixelViewportPreservesTheLayout() {
         assertEquals(2 * homeMessageWidth(864, 180, 128, 12),
             homeMessageWidth(1728, 360, 256, 24))
+    }
+
+    @Test fun subTabScrimKeepsWallpaperVisible() {
+        assertEquals(0f, subTabScrimAlpha(false), 0.001f)
+        val subAlpha = subTabScrimAlpha(true)
+        assertEquals(0.52f, subAlpha, 0.001f)
+        assertTrue(subAlpha in 0.40f..0.60f)
+    }
+
+    @Test fun topBarGradientFadesSeamlesslyWithoutOpaqueBar() {
+        listOf(false, true).forEach { scrolled ->
+            val stops = topBarGradientStops(scrolled)
+            assertEquals(3, stops.size)
+            assertEquals(0.0f, stops.first().first, 0.001f)
+            assertEquals(1.0f, stops.last().first, 0.001f)
+            assertEquals(Color.Transparent, stops.last().second)
+            assertTrue(stops.first().second.alpha < 0.75f)
+        }
     }
 }

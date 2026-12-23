@@ -56,7 +56,11 @@ internal fun parseDreamColorSafe(hex: String, fallback: Int = Color.parseColor("
 
 internal fun Context.buildTvDreamViews(settings: TvDreamSettings): TvDreamViews {
     val root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#020617")) }
-    val bgImageA = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
+    val bgImageA = ImageView(this).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        alpha = 1f
+        setImageResource(R.drawable.dream_default_backdrop)
+    }
     val bgImageB = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
     root.addView(bgImageA, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     root.addView(bgImageB, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -66,9 +70,9 @@ internal fun Context.buildTvDreamViews(settings: TvDreamSettings): TvDreamViews 
         background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(
-                Color.argb(((dimAlpha + 0.16f).coerceAtMost(0.85f) * 255).toInt(), 0, 0, 0),
-                Color.argb(((dimAlpha * 0.40f).coerceAtMost(0.55f) * 255).toInt(), 0, 0, 0),
-                Color.argb(((dimAlpha + 0.42f).coerceAtMost(0.93f) * 255).toInt(), 0, 0, 0),
+                Color.argb(((dimAlpha + 0.16f).coerceAtMost(0.85f) * 255).toInt(), 2, 6, 23),
+                Color.argb(((dimAlpha * 0.40f).coerceAtMost(0.55f) * 255).toInt(), 2, 6, 23),
+                Color.argb(((dimAlpha + 0.42f).coerceAtMost(0.93f) * 255).toInt(), 2, 6, 23),
             ),
         )
     }
@@ -90,7 +94,7 @@ internal fun Context.buildTvDreamViews(settings: TvDreamSettings): TvDreamViews 
     wHead.addView(weatherMainTv); wHead.addView(weatherLocTv); weatherSection.addView(wHead)
 
     val weatherSubTv = TextView(this).apply { textSize = 12f; setTextColor(Color.parseColor("#CBD5E1")); setPadding(0, dreamDp(2), 0, dreamDp(6)) }
-    val hourlyRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dreamDp(6)) }
+    val hourlyRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dreamDp(6)); visibility = View.GONE }
     val warningTv = TextView(this).apply { textSize = 11f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#FBBF24")); visibility = View.GONE }
     val commuteTv = TextView(this).apply { textSize = 12f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#34D399")); setPadding(0, dreamDp(2), 0, 0); visibility = View.GONE }
     weatherSection.addView(weatherSubTv); weatherSection.addView(hourlyRow); weatherSection.addView(warningTv); weatherSection.addView(commuteTv)
@@ -121,8 +125,8 @@ internal fun Context.buildTvDreamViews(settings: TvDreamSettings): TvDreamViews 
     contentColumn.addView(clockRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
     val dateTv = TextView(this).apply { textSize = 16f; setTextColor(Color.parseColor("#E2E8F0")); setPadding(0, 0, 0, dreamDp(10)) }
-    val insightsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dreamDp(10)) }
-    val kpiStripRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+    val insightsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dreamDp(10)); visibility = View.GONE }
+    val kpiStripRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; visibility = View.GONE }
     contentColumn.addView(dateTv)
     contentColumn.addView(Space(this), LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
     contentColumn.addView(insightsRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))

@@ -1,6 +1,7 @@
 package de.faserf.mediahub.tv
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -43,7 +46,6 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
-import de.faserf.designsystem.glass.TvAntiBandingBackdrop
 import de.faserf.designsystem.tokens.FaserfTvTokens
 import de.faserf.mediahub.controller.FaserfPlaybackController
 
@@ -96,7 +98,21 @@ fun MusicAudioTvScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        TvAntiBandingBackdrop(dominant = ui.palette.dominant, accent = ui.palette.vibrant)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0.0f to ui.palette.vibrant.copy(alpha = 0.22f),
+                            0.50f to ui.palette.dominant.copy(alpha = 0.10f),
+                            1.0f to Color.Transparent,
+                        ),
+                        center = Offset(1400f, 120f),
+                        radius = 1200f,
+                    ),
+                ),
+        )
         Column(
             modifier = Modifier
                 .fillMaxSize()

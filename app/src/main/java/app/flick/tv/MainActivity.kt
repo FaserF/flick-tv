@@ -414,7 +414,9 @@ class MainActivity : ComponentActivity() {
                                         ecoCfg.hiddenHomeRows.split(',').map { it.trim() }.filter { it.isNotBlank() }.toSet()
                                     }
                                     val subScrimAlpha by androidx.compose.animation.core.animateFloatAsState(
-                                        targetValue = if (selectedTab != app.flick.tv.home.LauncherTab.ForYou) 0.84f else 0f,
+                                        targetValue = app.flick.tv.home.subTabScrimAlpha(
+                                            selectedTab != app.flick.tv.home.LauncherTab.ForYou,
+                                        ),
                                         animationSpec = androidx.compose.animation.core.tween(200),
                                         label = "subViewScrim",
                                     )

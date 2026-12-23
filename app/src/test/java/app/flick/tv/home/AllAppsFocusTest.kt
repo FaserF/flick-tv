@@ -1,5 +1,6 @@
 package app.flick.tv.home
 
+import app.flick.tv.apps.AppEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -28,5 +29,22 @@ class AllAppsFocusTest {
     @Test fun aSingleAppAndAnInvalidIndexRemainSafe() {
         assertEquals("a", drawerFocusTarget(listOf("a"), "removed", 20))
         assertEquals("a", drawerFocusTarget(listOf("a", "b"), null, -1))
+    }
+
+    @Test fun resolveFocusedDrawerAppMatchesPackageOrReturnsNull() {
+        val apps = listOf(
+            AppEntry(packageName = "com.example.a", name = "A", artwork = null),
+            AppEntry(packageName = "com.example.b", name = "B", artwork = null, artworkIsBanner = true),
+        )
+        assertEquals("B", resolveFocusedDrawerApp(apps, "com.example.b")?.name)
+        assertNull(resolveFocusedDrawerApp(apps, "com.example.missing"))
+        assertNull(resolveFocusedDrawerApp(apps, null))
+        assertNull(resolveFocusedDrawerApp(emptyList(), "com.example.a"))
+    }
+
+    @Test fun backdropAlphaReflectsArtworkType() {
+        assertEquals(0f, allAppsBackdropAlpha(hasArtwork = false, isBanner = true), 0.001f)
+        assertEquals(0.28f, allAppsBackdropAlpha(hasArtwork = true, isBanner = true), 0.001f)
+        assertEquals(0.20f, allAppsBackdropAlpha(hasArtwork = true, isBanner = false), 0.001f)
     }
 }

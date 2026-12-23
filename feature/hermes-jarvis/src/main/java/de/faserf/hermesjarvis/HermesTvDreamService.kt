@@ -61,6 +61,11 @@ class HermesTvDreamService : DreamService() {
     private var webViewLoaded = false
     private var webViewFallbackTried = false
     private var webViewAuthInjected = false
+    private var visualPhase = DreamVisualPhase.HA_LOADING_SHELL
+
+    private fun animatorScale(): Float = runCatching {
+        android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+    }.getOrDefault(1f)
 
     private val kioskCssJs = "(function(){var s=document.getElementById('faserf-tv-kiosk-css');if(!s){s=document.createElement('style');s.id='faserf-tv-kiosk-css';s.textContent='app-header,ha-top-app-bar-fixed,.header,#ha-launch-screen,.launch-screen{display:none!important;height:0!important;opacity:0!important;visibility:hidden!important;}html,body,home-assistant{background:#020617!important;color-scheme:dark!important;}';document.head&&document.head.appendChild(s);}})();"
     private val webWatchdog = Runnable { if (webViewModeActive && !webViewLoaded) switchToNativeFallback() }
@@ -94,6 +99,7 @@ class HermesTvDreamService : DreamService() {
     private lateinit var wallpaperCreditTv: TextView
 
     private var wallpaperIdx = 0
+    private var hasRemoteWallpaper = false
     private var deckIdx = 0
     private var kpiPage = 0
     private var clockTickCount = 0
@@ -141,7 +147,7 @@ class HermesTvDreamService : DreamService() {
                 handler.post {
                     val hasLive = !intelligence.isFallback && (intelligence.weatherFormatted.isNotBlank() || intelligence.insights.size > 1)
                     if (!fresh.isFallback || !hasLive) { intelligence = fresh; renderIntelligence() }
-                    if (bgImageA.drawable == null && bgImageB.drawable == null) loadAndSwapWallpaper(0)
+                    if (!hasRemoteWallpaper) loadAndSwapWallpaper(0)
                 }
             }
             handler.postDelayed(this, 60_000L)
@@ -200,10 +206,12 @@ class HermesTvDreamService : DreamService() {
         incoming.animate().alpha(1f).setDuration(1600L).start()
         outgoing.animate().alpha(0f).setDuration(1600L).start()
         showingA = !showingA
+        hasRemoteWallpaper = true
         if (meta != null) {
             val credit = listOf(meta.title, meta.source).filter { it.isNotBlank() }.joinToString(" • ")
             wallpaperCreditTv.text = credit
-            wallpaperCreditTv.visibility = if (credit.isNotBlank()) View.VISIBLE else View.GONE
+            val showCredit = dreamLayerVisibility(visualPhase, animatorScale()).showAmbientExtras && credit.isNotBlank()
+            wallpaperCreditTv.visibility = if (showCredit) View.VISIBLE else View.GONE
             UnifiedWallpaperStore.setCurrent(this, meta.url, meta.title, meta.source)
         }
         val animScale = runCatching {
@@ -225,31 +233,40 @@ class HermesTvDreamService : DreamService() {
     }
 
     private fun renderIntelligence() {
+        val vis = dreamLayerVisibility(visualPhase, animatorScale())
         weatherSection.visibility = if (settings.showWeather && intelligence.weatherFormatted.isNotBlank()) View.VISIBLE else View.GONE
         weatherMainTv.text = intelligence.weatherFormatted
         weatherLocTv.text = if (intelligence.location.isNotBlank()) "  •  ${intelligence.location}" else ""
-        weatherSubTv.text = intelligence.weatherSubtitle
-        weatherSubTv.visibility = if (intelligence.weatherSubtitle.isNotBlank()) View.VISIBLE else View.GONE
+        weatherSubTv.text = if (vis.showAmbientExtras) intelligence.weatherSubtitle else ""
+        weatherSubTv.visibility = if (vis.showAmbientExtras && intelligence.weatherSubtitle.isNotBlank()) View.VISIBLE else View.GONE
         hourlyRow.removeAllViews()
-        intelligence.hourlyForecast.take(4).forEach { slot ->
-            val chip = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                background = dreamRoundedBg(Color.argb(102, 30, 41, 59), 8)
-                setPadding(dreamDp(7), dreamDp(3), dreamDp(7), dreamDp(3))
+        if (vis.showHourlyForecast) {
+            intelligence.hourlyForecast.take(4).forEach { slot ->
+                val chip = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    background = dreamRoundedBg(Color.argb(102, 30, 41, 59), 8)
+                    setPadding(dreamDp(7), dreamDp(3), dreamDp(7), dreamDp(3))
+                }
+                chip.addView(TextView(this).apply { text = "${slot.time} ${slot.icon} "; textSize = 10f; setTextColor(Color.parseColor("#CBD5E1")) })
+                chip.addView(TextView(this).apply { text = slot.temp; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE) })
+                hourlyRow.addView(chip, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dreamDp(8) })
             }
-            chip.addView(TextView(this).apply { text = "${slot.time} ${slot.icon} "; textSize = 10f; setTextColor(Color.parseColor("#CBD5E1")) })
-            chip.addView(TextView(this).apply { text = slot.temp; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE) })
-            hourlyRow.addView(chip, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dreamDp(8) })
         }
-        hourlyRow.visibility = if (hourlyRow.childCount > 0) View.VISIBLE else View.GONE
+        hourlyRow.visibility = if (vis.showHourlyForecast && hourlyRow.childCount > 0) View.VISIBLE else View.GONE
         warningTv.text = intelligence.warning
-        warningTv.visibility = if (intelligence.warning.isNotBlank()) View.VISIBLE else View.GONE
+        warningTv.visibility = if (vis.showAmbientExtras && intelligence.warning.isNotBlank()) View.VISIBLE else View.GONE
         commuteTv.text = intelligence.commuteStatus
-        commuteTv.visibility = if (intelligence.commuteStatus.isNotBlank()) View.VISIBLE else View.GONE
-        mediaCard.visibility = if (settings.showMedia && intelligence.mediaPlaying.isNotEmpty()) View.VISIBLE else View.GONE
+        commuteTv.visibility = if (vis.showAmbientExtras && intelligence.commuteStatus.isNotBlank()) View.VISIBLE else View.GONE
+        mediaCard.visibility = if (vis.showAmbientExtras && settings.showMedia && intelligence.mediaPlaying.isNotEmpty()) View.VISIBLE else View.GONE
         mediaBodyTv.text = intelligence.mediaPlaying.firstOrNull().orEmpty()
-        renderDreamInsights(insightsRow, intelligence.insights, deckIdx)
-        renderDreamKpis(kpiStripRow, intelligence.kpis, kpiPage)
+        if (vis.showAmbientExtras) {
+            renderDreamInsights(insightsRow, intelligence.insights, deckIdx)
+            renderDreamKpis(kpiStripRow, intelligence.kpis, kpiPage)
+        } else {
+            insightsRow.visibility = View.GONE
+            kpiStripRow.visibility = View.GONE
+            wallpaperCreditTv.visibility = View.GONE
+        }
     }
 
     override fun onAttachedToWindow() {
@@ -262,7 +279,12 @@ class HermesTvDreamService : DreamService() {
         weatherSection = ui.weatherSection; weatherMainTv = ui.weatherMainTv; weatherLocTv = ui.weatherLocTv; weatherSubTv = ui.weatherSubTv; hourlyRow = ui.hourlyRow
         warningTv = ui.warningTv; commuteTv = ui.commuteTv; mediaCard = ui.mediaCard; mediaBodyTv = ui.mediaBodyTv
         clockTv = ui.clockTv; secTv = ui.secTv; dateTv = ui.dateTv; insightsRow = ui.insightsRow; kpiStripRow = ui.kpiStripRow; wallpaperCreditTv = ui.wallpaperCreditTv
-        if (settings.useHaWebViewDream && settings.haUrl.isNotBlank()) attachHaWebView(ui.root)
+        visualPhase = if (settings.useHaWebViewDream && settings.haUrl.isNotBlank()) {
+            DreamVisualPhase.HA_LOADING_SHELL
+        } else {
+            DreamVisualPhase.NATIVE_AMBIENT_FALLBACK
+        }
+        if (visualPhase == DreamVisualPhase.HA_LOADING_SHELL) attachHaWebView(ui.root)
         val npBar = DreamNowPlayingBar(this).also { nowPlayingBar = it }
         ui.root.addView(npBar.view, ui.root.indexOfChild(powerSaveView).coerceAtLeast(0), npBar.layoutParams())
         ui.root.alpha = 1f
@@ -278,19 +300,27 @@ class HermesTvDreamService : DreamService() {
             isAuthInjected = { webViewAuthInjected }, markAuthInjected = { webViewAuthInjected = it },
             onLoaded = {
                 webViewLoaded = true
+                visualPhase = DreamVisualPhase.HA_WEBVIEW_ACTIVE
                 handler.removeCallbacks(webWatchdog); handler.removeCallbacks(webRetryTick)
                 haWebView?.let { activeWv ->
-                    val animScale = runCatching {
-                        android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
-                    }.getOrDefault(1f)
+                    val vis = dreamLayerVisibility(visualPhase, animatorScale())
+                    activeWv.animate().cancel()
+                    bgImageA.animate().cancel(); bgImageB.animate().cancel()
+                    vignetteView.animate().cancel(); contentColumn.animate().cancel()
                     activeWv.visibility = View.VISIBLE
-                    if (animScale <= 0f) {
+                    if (vis.crossfadeDurationMs <= 0L) {
                         activeWv.alpha = 1f
                         bgImageA.visibility = View.GONE; bgImageB.visibility = View.GONE
                         vignetteView.visibility = View.GONE; contentColumn.visibility = View.GONE
                     } else {
+                        val interp = DecelerateInterpolator()
+                        val dur = vis.crossfadeDurationMs
                         activeWv.alpha = 0f
-                        activeWv.animate().alpha(1f).setDuration(350L).withEndAction {
+                        activeWv.animate().alpha(1f).setDuration(dur).setInterpolator(interp).start()
+                        bgImageA.animate().alpha(0f).setDuration(dur).setInterpolator(interp).start()
+                        bgImageB.animate().alpha(0f).setDuration(dur).setInterpolator(interp).start()
+                        vignetteView.animate().alpha(0f).setDuration(dur).setInterpolator(interp).start()
+                        contentColumn.animate().alpha(0f).setDuration(dur).setInterpolator(interp).withEndAction {
                             bgImageA.visibility = View.GONE; bgImageB.visibility = View.GONE
                             vignetteView.visibility = View.GONE; contentColumn.visibility = View.GONE
                         }.start()
@@ -315,7 +345,7 @@ class HermesTvDreamService : DreamService() {
         wallpaperPool.execute {
             val cached = HermesTvDreamConfig.getAnyCachedWallpaperBitmap(this@HermesTvDreamService)
             if (cached != null) {
-                handler.post { if (bgImageA.drawable == null && bgImageB.drawable == null) swapWallpaper(cached, intelligence.wallpapers.firstOrNull()) }
+                handler.post { if (!hasRemoteWallpaper) swapWallpaper(cached, intelligence.wallpapers.firstOrNull()) }
             } else {
                 loadAndSwapWallpaper(0)
             }
@@ -326,8 +356,19 @@ class HermesTvDreamService : DreamService() {
     }
 
     private fun switchToNativeFallback() {
-        webViewModeActive = false; haWebView?.visibility = View.INVISIBLE; haWebView?.alpha = 0f
-        bgImageA.visibility = View.VISIBLE; bgImageB.visibility = View.VISIBLE; vignetteView.visibility = View.VISIBLE; contentColumn.visibility = View.VISIBLE
+        webViewModeActive = false
+        visualPhase = DreamVisualPhase.NATIVE_AMBIENT_FALLBACK
+        val vis = dreamLayerVisibility(visualPhase, animatorScale())
+        haWebView?.visibility = View.INVISIBLE; haWebView?.alpha = 0f
+        bgImageA.visibility = View.VISIBLE; bgImageB.visibility = View.VISIBLE
+        vignetteView.visibility = View.VISIBLE; contentColumn.visibility = View.VISIBLE
+        if (vis.crossfadeDurationMs > 0L) {
+            vignetteView.alpha = 1f
+            contentColumn.alpha = 0f
+            contentColumn.animate().alpha(1f).setDuration(vis.crossfadeDurationMs).setInterpolator(DecelerateInterpolator()).start()
+        } else {
+            vignetteView.alpha = 1f; contentColumn.alpha = 1f
+        }
         startNativeDreamLoops()
         handler.postDelayed(webRetryTick, 60_000L)
     }
