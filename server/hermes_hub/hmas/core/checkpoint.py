@@ -77,7 +77,13 @@ class CheckpointStore:
         log.debug("Saved checkpoint for task %s [Status: %s]", checkpoint.task_id, checkpoint.status)
 
     def _from_dict(self, data: dict) -> TaskCheckpoint:
-        from .types import AgentMessage, AgentTier, StructuredHandoff, TaskImpact, TaskStatus
+        from .types import (
+            AgentMessage,
+            AgentTier,
+            StructuredHandoff,
+            TaskImpact,
+            TaskStatus,
+        )
 
         if "status" in data:
             data["status"] = TaskStatus(data["status"])

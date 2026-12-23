@@ -13,7 +13,12 @@ from aiohttp import web
 
 from . import mobile_link_events
 from .cloud_storage import get_cloud_storage_status
-from .devices import _DEVICES, ensure_device_record, get_all_registered_devices, normalize_device_id
+from .devices import (
+    _DEVICES,
+    ensure_device_record,
+    get_all_registered_devices,
+    normalize_device_id,
+)
 from .mobile_link_events import classify_mobile_action
 from .mobile_link_helpers import (  # noqa: F401
     apply_rpc_result_to_state,

@@ -14,7 +14,11 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from .auth import SESSION_COOKIE_NAME, AuthPrincipal, is_account_allowed
 from .cdp_stream import handle_provider_login_stream
-from .oidc import build_authorize_url, exchange_callback_code_with_redirect, oidc_config_summary
+from .oidc import (
+    build_authorize_url,
+    exchange_callback_code_with_redirect,
+    oidc_config_summary,
+)
 from .routes_auth_helpers import (
     NO_CACHE_HEADERS,
     LoginRequest,

@@ -1,6 +1,10 @@
 """Shared FastAPI foundation for FaserF Home Assistant Add-ons."""
 
-from .addon_auth import AddonAuthConfig, AddonAuthManager, SupervisorOidcAutoConfigurator
+from .addon_auth import (
+    AddonAuthConfig,
+    AddonAuthManager,
+    SupervisorOidcAutoConfigurator,
+)
 from .app_factory import create_addon_app
 from .config import configure_logging, get_supervisor_token, load_addon_options
 from .events import WebSocketBus

@@ -24,10 +24,10 @@ log = logging.getLogger("hub.gameseerr")
 gameseerr_routes = web.RouteTableDef()
 
 PROWLARR_URL = os.getenv("PROWLARR_INTERNAL_URL", "http://prowlarr:9696").rstrip("/")
-PROWLARR_API_KEY = os.getenv("PROWLARR_API_KEY", "6fa07a5ae1c146b6a60cf579c8365ca7").strip()
+PROWLARR_API_KEY = os.getenv("PROWLARR_API_KEY", "").strip()
 
 SABNZBD_URL = os.getenv("SABNZBD_INTERNAL_URL", "http://sabnzbd:8080").rstrip("/")
-SABNZBD_API_KEY = os.getenv("SABNZBD_API_KEY", "027a406bca9347cc9ae96dd96fde92d7").strip()
+SABNZBD_API_KEY = os.getenv("SABNZBD_API_KEY", "").strip()
 
 GAMEVAULT_URL = os.getenv("GAMEVAULT_INTERNAL_URL", "http://gamevault-backend:8080").rstrip("/")
 GAMEVAULT_API_KEY = os.getenv("GAMEVAULT_API_KEY", "").strip()

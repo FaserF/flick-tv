@@ -8,7 +8,13 @@ from typing import Any
 from aiohttp import web
 
 from .auth import request_user
-from .kanban import create_kanban_task, delete_kanban_task, get_kanban_board, get_kanban_stats, update_kanban_task
+from .kanban import (
+    create_kanban_task,
+    delete_kanban_task,
+    get_kanban_board,
+    get_kanban_stats,
+    update_kanban_task,
+)
 from .users import has_perm
 
 log = logging.getLogger("hub.kanban_routes")

@@ -15,7 +15,11 @@ from typing import Any
 
 from aiohttp import web
 
-from .mobile_link import _check_mobile_auth, dispatch_mobile_command, normalize_device_id
+from .mobile_link import (
+    _check_mobile_auth,
+    dispatch_mobile_command,
+    normalize_device_id,
+)
 from .notifications import dispatch_push_notification
 from .timers_helpers import (  # noqa: F401
     fetch_power_reply,

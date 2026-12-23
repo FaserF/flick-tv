@@ -11,7 +11,12 @@ from pathlib import Path
 from typing import Any
 
 from . import config as cfg
-from .hermes_profiles import PROFILE_TO_TOPIC, STAFF_TOPIC_CONFIG, get_specialist_messages, resolve_session_alias
+from .hermes_profiles import (
+    PROFILE_TO_TOPIC,
+    STAFF_TOPIC_CONFIG,
+    get_specialist_messages,
+    resolve_session_alias,
+)
 from .pg_state import get_pg_pool
 from .telegram_sync_db import open_sync_db
 from .upstream import UpstreamError, upstream

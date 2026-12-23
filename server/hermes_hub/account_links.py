@@ -18,7 +18,13 @@ from aiohttp import web
 from .auth import request_user
 from .config import DATA_DIR, PUBLIC_URL
 from .live_sync import publish_sync_event
-from .pg_state import decrypt_secret, encrypt_secret, read_namespace_map, register_state_file, write_namespace_map
+from .pg_state import (
+    decrypt_secret,
+    encrypt_secret,
+    read_namespace_map,
+    register_state_file,
+    write_namespace_map,
+)
 
 SPOTIFY_API_BASE = "https://api.spotify.com/v1"
 SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token"
@@ -484,14 +490,5 @@ async def api_soundcloud_verify(request: web.Request) -> web.Response:
                         {"ok": False, "error": f"SoundCloud profile HTTP {resp.status}"}, status=404
                     )
 
-    accounts = await link_user_account(
-        uid,
-        "soundcloud",
-        {
-            "display_name": resolved_name,
-            "auth_mode": "token" if token else "username",
-            "access_token": token,
-            "username": username,
-        },
-    )
+    accounts = await link_user_account(uid, "soundcloud", {"display_name": resolved_name, "auth_mode": "token" if token else "username", "access_token": token, "username": username})
     return web.json_response({"ok": True, "accounts": accounts})

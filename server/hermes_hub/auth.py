@@ -16,7 +16,15 @@ from .auth_pages import (  # noqa: F401
     render_native_linked_html,
     render_telegram_widget_html,
 )
-from .config import ALLOWED_USER_ID, BOT_TOKEN, HERMES_KEY, PASEO_KEY, PUBLIC_URL, SESSION_SECRET, SESSION_TTL
+from .config import (
+    ALLOWED_USER_ID,
+    BOT_TOKEN,
+    HERMES_KEY,
+    PASEO_KEY,
+    PUBLIC_URL,
+    SESSION_SECRET,
+    SESSION_TTL,
+)
 
 log = logging.getLogger("hub.auth")
 
@@ -394,7 +402,12 @@ async def login_init_data(request: web.Request) -> web.Response:
 
 async def login_agent(request: web.Request) -> web.Response:
     """Self-authentication endpoint for Hermes, Paseo coding agents, and Playwright E2E browsers."""
-    from .users import PRIMARY_OWNER_ID, ROLE_PERMISSIONS, record_user_login, set_user_role
+    from .users import (
+        PRIMARY_OWNER_ID,
+        ROLE_PERMISSIONS,
+        record_user_login,
+        set_user_role,
+    )
 
     body: dict = {}
     if request.method == "POST" and request.can_read_body:

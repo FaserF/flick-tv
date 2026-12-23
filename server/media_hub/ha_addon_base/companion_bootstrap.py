@@ -14,7 +14,11 @@ import aiohttp
 
 from .addon_auth import SupervisorOidcAutoConfigurator
 from .addon_auth_config import is_android_native
-from .ha_addon_discovery import SupervisorDiscoveryClient, build_mcp_config, default_addon_hostname
+from .ha_addon_discovery import (
+    SupervisorDiscoveryClient,
+    build_mcp_config,
+    default_addon_hostname,
+)
 from .terminal_bridge import TerminalBridge
 
 MIN_COMPANION_PROTOCOL_VERSION = 1

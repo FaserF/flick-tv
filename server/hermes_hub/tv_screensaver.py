@@ -42,7 +42,11 @@ from .tv_screensaver_insights import (  # noqa: F401
     build_screensaver_insights_and_kpis,
 )
 from .tv_screensaver_news import fetch_personalized_google_news
-from .tv_screensaver_wallpapers import CURATED_WALLPAPERS, DEFAULT_SUBREDDITS, harvest_wallpapers
+from .tv_screensaver_wallpapers import (
+    CURATED_WALLPAPERS,
+    DEFAULT_SUBREDDITS,
+    harvest_wallpapers,
+)
 
 log = logging.getLogger("hub.tv_screensaver")
 tv_screensaver_routes = web.RouteTableDef()

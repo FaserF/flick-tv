@@ -11,7 +11,14 @@ from urllib.parse import urlparse
 
 import httpx
 import websockets
-from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Request,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.responses import Response
 
 from .auth import AuthPrincipal, require_principal

@@ -13,7 +13,6 @@ import subprocess
 import time
 
 from aiohttp import web
-
 from app.security import is_safe_url, webhook_rate_limiter
 from app.telegram_notify import send_telegram as _send_telegram
 from app.webhooks_processors import (  # noqa: F401

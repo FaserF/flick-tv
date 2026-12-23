@@ -9,9 +9,8 @@ import json
 import logging
 import os
 
-from aiohttp import web
-
 import app.webhooks as _webhooks_mod
+from aiohttp import web
 from app.security import webhook_rate_limiter
 from app.webhooks import TOPIC_FINANCE, TOPIC_OFFICE  # noqa: F401
 

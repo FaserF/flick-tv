@@ -7,7 +7,11 @@ import time
 import aiohttp
 
 from . import config as cfg
-from .endpoints import report_endpoint_failure, report_endpoint_success, resolve_endpoint_url
+from .endpoints import (
+    report_endpoint_failure,
+    report_endpoint_success,
+    resolve_endpoint_url,
+)
 from .telemetry import record_upstream_call
 from .upstream_cloudflare import CloudflareMemoryMixin
 from .upstream_omniroute import (  # noqa: F401

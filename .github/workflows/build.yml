@@ -183,23 +183,41 @@ jobs:
         shell: pwsh
         run: |
           ./gradlew.bat --no-daemon :app-desktop:test :app-desktop:fetchMpvWindows :app-desktop:createDistributable
+          $appVersion = "8.6.0"
+          $gradleText = Get-Content -Raw "desktop/app/build.gradle.kts"
+          if ($gradleText -match 'smarthomelauncher\.version[\s\S]*?getOrElse\("([^"]+)"\)') {
+            $appVersion = $Matches[1]
+          }
           $appDir = "desktop/app/build/compose/binaries/main/app"
-          if (Test-Path $appDir) {
-            Compress-Archive -Path "$appDir/*" -DestinationPath "SmartHomeLauncher-windows-x64.zip" -Force
+          $appImage = Join-Path $appDir "SmartHomeLauncher"
+          if (-not (Test-Path -LiteralPath $appImage -PathType Container)) {
+            $appImage = $appDir
           }
-          if (Test-Path "desktop/app/packaging/windows/build-installer.ps1") {
-            pwsh -File desktop/app/packaging/windows/build-installer.ps1
+          $distDir = "desktop/app/build/dist"
+          New-Item -ItemType Directory -Path $distDir -Force | Out-Null
+          if (Test-Path -LiteralPath "desktop/app/packaging/windows/build-installer.ps1") {
+            pwsh -File desktop/app/packaging/windows/build-installer.ps1 -X64AppDir $appImage -Version $appVersion -OutputDir $distDir
+          } else {
+            Compress-Archive -Path "$appImage/*" -DestinationPath (Join-Path $distDir "SmartHomeLauncher-windows-x64-portable.zip") -Force
           }
-          if (Test-Path "SmartHomeLauncher-windows-x64.zip") {
-            Get-FileHash SmartHomeLauncher-windows-x64.* -Algorithm SHA256 | Format-Table -AutoSize
+          $artifacts = Get-ChildItem -LiteralPath $distDir -File | Where-Object { $_.Extension -in @(".zip", ".exe", ".msi") }
+          if ($artifacts) {
+            $sums = foreach ($f in $artifacts) {
+              $h = Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256
+              "$($h.Hash.ToLower())  $($f.Name)"
+            }
+            $sums | Set-Content -Path (Join-Path $distDir "SHA256SUMS.txt") -Encoding utf8
+            Get-Content (Join-Path $distDir "SHA256SUMS.txt")
           }
 
       - uses: actions/upload-artifact@v4
         with:
           name: smarthome-launcher-windows-x64
           path: |
-            smarthome-launcher/SmartHomeLauncher-windows-x64.zip
+            smarthome-launcher/desktop/app/build/dist/*.zip
             smarthome-launcher/desktop/app/build/dist/*.exe
+            smarthome-launcher/desktop/app/build/dist/*.msi
+            smarthome-launcher/desktop/app/build/dist/SHA256SUMS.txt
           if-no-files-found: warn
 
       - name: Publish Windows Release Assets
@@ -207,9 +225,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            smarthome-launcher/SmartHomeLauncher-windows-x64.zip
+            smarthome-launcher/desktop/app/build/dist/*.zip
             smarthome-launcher/desktop/app/build/dist/*.exe
             smarthome-launcher/desktop/app/build/dist/*.msi
+            smarthome-launcher/desktop/app/build/dist/SHA256SUMS.txt
 
   virtual-android-e2e:
     needs: verify

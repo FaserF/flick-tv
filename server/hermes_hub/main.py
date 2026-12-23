@@ -23,7 +23,14 @@ from .bot_templates import template_routes
 from .calls import voice_routes
 from .company import company_routes
 from .conductor import conductor_events, conductor_routes
-from .config import ALLOWED_USER_ID, BOT_TOKEN, PORT, PUBLIC_URL, get_bot_username, set_bot_username
+from .config import (
+    ALLOWED_USER_ID,
+    BOT_TOKEN,
+    PORT,
+    PUBLIC_URL,
+    get_bot_username,
+    set_bot_username,
+)
 from .device_settings import device_settings_routes
 from .devices import update_routes
 from .endpoints import endpoints_routes

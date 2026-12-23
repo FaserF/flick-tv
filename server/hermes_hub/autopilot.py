@@ -250,7 +250,9 @@ async def affiliate_shortlink_redirect(request: web.Request) -> web.StreamRespon
 @autopilot_routes.get("/api/autopilot/media/{token}")
 async def autopilot_signed_media(request: web.Request) -> web.StreamResponse:
     """Serve HMAC-signed temporary MP4 video files for Instagram Graph API & TikTok PULL_FROM_URL syndication."""
-    from personal.hermes.scripts.passive_income_orchestrator import verify_signed_media_token
+    from personal.hermes.scripts.passive_income_orchestrator import (
+        verify_signed_media_token,
+    )
 
     token = request.match_info.get("token", "")
     vid = verify_signed_media_token(token)

@@ -1,0 +1,2 @@
+# Vendored SQLite license URLs (often rate-limited/blocked on CI runners)
+^https?://sqlite\.org/

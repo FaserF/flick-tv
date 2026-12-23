@@ -1,8 +1,8 @@
 """Static verification tests for Smart Home Launcher Windows packaging scripts."""
 
-from pathlib import Path
 import re
 import unittest
+from pathlib import Path
 
 PACKAGING_DIR = Path(__file__).resolve().parent
 APP_IMAGE = PACKAGING_DIR / "app-image.ps1"

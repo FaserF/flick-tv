@@ -12,10 +12,15 @@ import time
 
 import aiohttp
 from aiohttp import web
-
 from app.security import sanitize_prompt_input
 from app.telegram_notify import send_telegram as _send_telegram
-from app.webhooks import TOPIC_CODE, TOPIC_INFRA, TOPIC_MEDIA, _check_webhook_guard, _read_json_dict
+from app.webhooks import (
+    TOPIC_CODE,
+    TOPIC_INFRA,
+    TOPIC_MEDIA,
+    _check_webhook_guard,
+    _read_json_dict,
+)
 from app.webhooks_extra_helpers import (  # noqa: F401
     _ACTIVE_PR_REVIEWS,
     _komodo_call,

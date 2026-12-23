@@ -15,7 +15,11 @@ from aiohttp import web
 from . import config as cfg
 from . import timers
 from .a2a_bridge import _TASK_STORE, A2A_NODES, _a2a_task_response
-from .assistant_context import fetch_ha_areas, get_assistant_context, update_assistant_context
+from .assistant_context import (
+    fetch_ha_areas,
+    get_assistant_context,
+    update_assistant_context,
+)
 from .auth import request_user, verify_agent_token
 from .chat_router import cancel_or_list_timers_for_chat
 from .hermes_mcp_helpers import (
@@ -26,7 +30,12 @@ from .hermes_mcp_helpers import (
     read_telegram_history,
     resolve_topic_meta,
 )
-from .hermes_mcp_memory import memory_forget, memory_list, memory_remember, rag_hybrid_search
+from .hermes_mcp_memory import (
+    memory_forget,
+    memory_list,
+    memory_remember,
+    rag_hybrid_search,
+)
 from .hermes_profiles import PROFILE_TO_TOPIC, resolve_session_alias
 from .notifications import dispatch_push_notification
 from .smart_home import try_execute_instant_smarthome
@@ -460,16 +469,8 @@ async def internal_quick(request: web.Request) -> web.Response:
         return web.json_response({"ok": True, "command": "logs", "logs": get_recent_logs(limit=limit)})
     if cmd == "health":
         servers = await upstream.mcphub_servers()
-        return web.json_response(
-            {
-                "ok": True,
-                "command": "health",
-                "diagnostics": get_diagnostics_report(),
-                "mcphub_servers_count": len(servers),
-                "mcphub_disconnected": [s["name"] for s in servers if s.get("status") != "connected"],
-                "env_port": os.getenv("HUB_PORT", "8090"),
-            }
-        )
+        disconnected = [s["name"] for s in servers if s.get("status") != "connected"]
+        return web.json_response({"ok": True, "command": "health", "diagnostics": get_diagnostics_report(), "mcphub_servers_count": len(servers), "mcphub_disconnected": disconnected, "env_port": os.getenv("HUB_PORT", "8090")})
     return web.json_response({"error": f"Unknown quick command '{cmd}'"}, status=400)
 
 

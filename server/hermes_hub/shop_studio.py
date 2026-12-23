@@ -11,6 +11,7 @@ import hashlib
 import hmac
 import logging
 import os
+import secrets
 import sys
 import time
 from pathlib import Path
@@ -32,7 +33,7 @@ from shop_vector_memory import record_feedback  # noqa: E402
 
 log = logging.getLogger("hub.shop_studio")
 shop_studio_routes = web.RouteTableDef()
-ASSET_SECRET = os.getenv("SESSION_SECRET", "hermes_shop_asset_secret").encode()
+ASSET_SECRET = (os.getenv("SESSION_SECRET") or secrets.token_hex(32)).encode()
 
 
 def sign_asset_path(rel_path: str, ttl_seconds: int = 86400) -> str:

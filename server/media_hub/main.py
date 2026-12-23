@@ -22,13 +22,21 @@ from .cdp_host import CdpBridge, MdnsAdvertiser
 from .db import DatabaseManager
 from .extensions import normalize_home_shelves
 from .group_sessions import GroupSessionManager
-from .ha_addon_base import SupervisorClient, WebSocketBus, configure_logging, create_addon_app, load_addon_options
+from .ha_addon_base import (
+    SupervisorClient,
+    WebSocketBus,
+    configure_logging,
+    create_addon_app,
+    load_addon_options,
+)
 from .integration_installer import ensure_ha_mediahub_integration
 from .lyrics_aggregator import LyricsOffsetStore
 from .mqtt_companion import MediaHubMqttCompanion
 from .pass_receiver import PassReceiver
 from .routes import build_router
-from .routes_auth_helpers import has_public_streaming_plugin as _has_public_streaming_plugin
+from .routes_auth_helpers import (
+    has_public_streaming_plugin as _has_public_streaming_plugin,
+)
 from .routes_ha_bridge import build_ha_bridge_router
 from .routes_public import build_public_router
 from .routes_settings import apply_runtime_settings, load_runtime_settings

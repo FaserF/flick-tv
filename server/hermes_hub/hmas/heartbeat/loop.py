@@ -75,7 +75,9 @@ class CompanyHeartbeatLoop:
 
         revenue_cycle: dict[str, Any] = {}
         try:
-            from personal.hermes.scripts.passive_income_orchestrator import run_autonomous_revenue_cycle
+            from personal.hermes.scripts.passive_income_orchestrator import (
+                run_autonomous_revenue_cycle,
+            )
 
             revenue_cycle = run_autonomous_revenue_cycle()
         except Exception as exc:

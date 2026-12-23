@@ -22,7 +22,12 @@ from .intent_router import (
     execute_web_search,
 )
 from .smart_home import try_execute_instant_smarthome
-from .timers import _ACTIVE_TIMERS, _TIMER_TASKS, format_duration, try_intercept_native_assistant_command
+from .timers import (
+    _ACTIVE_TIMERS,
+    _TIMER_TASKS,
+    format_duration,
+    try_intercept_native_assistant_command,
+)
 
 log = logging.getLogger("hub.chat_router")
 

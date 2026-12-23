@@ -89,7 +89,10 @@ async def paseo_agent(request: web.Request):
                     )
         except Exception as exc:
             log.warning("OmniRoute cloud agent detail fetch failed: %s", exc)
-        from .agents_unified import get_omniroute_cloud_agents, get_omniroute_cloud_tasks
+        from .agents_unified import (
+            get_omniroute_cloud_agents,
+            get_omniroute_cloud_tasks,
+        )
 
         providers = await get_omniroute_cloud_agents()
         tasks = await get_omniroute_cloud_tasks(limit=10)
