@@ -134,9 +134,11 @@ jobs:
             "$BT/zipalign" -c -P 16 -v 4 "$apk" | tail -n 10
           done
           # armeabi-v7a must declare android.software.leanback required='true'.
-          "$BT/aapt2" dump badging flick-tv-armeabi-v7a-tvonly.apk | grep -q "uses-feature:'android.software.leanback'"
+          TV_BADGING="$("$BT/aapt2" dump badging flick-tv-armeabi-v7a-tvonly.apk)"
+          printf '%s\n' "$TV_BADGING" | grep -E "uses-feature:( name=)?'android\.software\.leanback'"
           # arm64-v8a must remain optional (TV + Phone).
-          "$BT/aapt2" dump badging flick-arm64-v8a.apk | grep -q "uses-feature-not-required:'android.software.leanback'"
+          ARM64_BADGING="$("$BT/aapt2" dump badging flick-arm64-v8a.apk)"
+          printf '%s\n' "$ARM64_BADGING" | grep -E "uses-feature-not-required:( name=)?'android\.software\.leanback'"
           sha256sum flick-tv-armeabi-v7a-tvonly.apk flick-arm64-v8a.apk flick-fullfleet-arm64-v8a.apk flick-tv-release.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
