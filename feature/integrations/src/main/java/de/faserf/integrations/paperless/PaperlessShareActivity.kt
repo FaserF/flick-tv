@@ -27,7 +27,7 @@ class PaperlessShareActivity : ComponentActivity() {
             finish()
             return
         }
-        val cfg = EcosystemConfigStore(this).load()
+        val cfg = EcosystemConfigStore(this).current
         val client = PaperlessClient({ cfg.paperlessUrl }, { cfg.paperlessToken })
         if (!client.isConfigured()) {
             Toast.makeText(this, "Configure Paperless-ngx in Launcher Settings first", Toast.LENGTH_LONG).show()
