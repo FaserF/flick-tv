@@ -24,10 +24,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -75,12 +75,15 @@ fun rememberCachedPhoneIcon(
     val key = remember(entry.packageName, shape, themed, bgTint, fgTint) {
         PhoneIconKey(entry.packageName, shape, themed, bgTint, fgTint)
     }
-    return produceState(initialValue = PhoneIconCache.peek(key), key) {
-        val current = value
-        value = current ?: withContext(Dispatchers.Default) {
-            PhoneIconCache.getOrRender(context, entry, shape, themed, bgTint, fgTint)
+    var bitmap by remember(key) { mutableStateOf(PhoneIconCache.peek(key)) }
+    LaunchedEffect(key) {
+        if (bitmap == null) {
+            bitmap = withContext(Dispatchers.Default) {
+                PhoneIconCache.getOrRender(context, entry, shape, themed, bgTint, fgTint)
+            }
         }
-    }.value
+    }
+    return bitmap
 }
 
 @Composable
