@@ -55,15 +55,15 @@ class JellyfinExtendedClient(
     }
 
     suspend fun fetchCollections(limit: Int = 30): Result<List<JellyfinCollectionSummary>> = withContext(Dispatchers.IO) {
-        getItems("/Users/${userId()}/Items?Recursive=true&IncludeItemTypes=BoxSet&Limit=$limit").map { mapSummaries(it) }
+        getItems("/Items?UserId=${userId()}&Recursive=true&IncludeItemTypes=BoxSet&Limit=$limit").map { mapSummaries(it) }
     }
 
     suspend fun fetchPlaylists(limit: Int = 30): Result<List<JellyfinCollectionSummary>> = withContext(Dispatchers.IO) {
-        getItems("/Users/${userId()}/Items?Recursive=true&IncludeItemTypes=Playlist&Limit=$limit").map { mapSummaries(it) }
+        getItems("/Items?UserId=${userId()}&Recursive=true&IncludeItemTypes=Playlist&Limit=$limit").map { mapSummaries(it) }
     }
 
     suspend fun fetchFavorites(limit: Int = 30): Result<List<JellyfinCollectionSummary>> = withContext(Dispatchers.IO) {
-        getItems("/Users/${userId()}/Items?Recursive=true&Filters=IsFavorite&Limit=$limit").map { mapSummaries(it) }
+        getItems("/Items?UserId=${userId()}&Recursive=true&Filters=IsFavorite&Limit=$limit").map { mapSummaries(it) }
     }
 
     suspend fun fetchSyncPlayGroups(): Result<List<String>> = withContext(Dispatchers.IO) {
