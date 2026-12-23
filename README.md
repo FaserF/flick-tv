@@ -8,7 +8,7 @@
 # smarthome-launcher
 
 <!-- ha-marketplace:exclude-start -->
-[![CI](https://github.com/FaserF/smarthome-launcher/actions/workflows/build.yml/badge.svg)](https://github.com/FaserF/smarthome-launcher/actions/workflows/build.yml)
+[![CI](https://github.com/FaserF/smarthome-launcher/actions/workflows/ci.yml/badge.svg)](https://github.com/FaserF/smarthome-launcher/actions/workflows/ci.yml)
 [![GitHub Release](https://img.shields.io/github/v/release/FaserF/smarthome-launcher?style=flat-square)](https://github.com/FaserF/smarthome-launcher/releases)
 [![License](https://img.shields.io/github/license/FaserF/smarthome-launcher.svg?style=flat-square)](LICENSE)
 [![Hermes Agent](https://img.shields.io/badge/managed_by-Hermes_Fleet_AI-blue.svg)](https://github.com/apps/faserf-hermes-agent)
@@ -39,7 +39,7 @@ Standardized FaserF `generic` repository.
 
 ```bash
 git clone https://github.com/FaserF/smarthome-launcher.git
-cd flick-tv
+cd smarthome-launcher
 ```
 
 ## ⚙️ Configuration
@@ -65,7 +65,7 @@ No extra runtime configuration keys detected — uses repository defaults.
 
 ```bash
 git clone https://github.com/FaserF/smarthome-launcher.git
-cd flick-tv
+cd smarthome-launcher
 ```
 <!-- readme:install-end -->
 
