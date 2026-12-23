@@ -45,6 +45,8 @@ object HaAlertInterpreter {
         snoozedUntil.clear()
     }
 
+    private val smokeCoRegex = Regex("""(?:^|[^a-z0-9])(smoke|rauch|carbon_monoxide|kohlenmonoxid|co_alarm|co_sensor)(?:$|[^a-z0-9])""")
+
     fun interpret(entityId: String, friendlyName: String, state: String): ActionableHaAlert {
         val rawName = friendlyName.ifBlank { entityId.substringAfter('.') }.trim()
         val combined = "$entityId $rawName $state".lowercase(Locale.ROOT)
@@ -68,7 +70,7 @@ object HaAlertInterpreter {
                 severity = "warning",
                 accentHex = "#F59E0B",
             )
-            combined.contains("smoke") || combined.contains("rauch") || combined.contains("co_") -> ActionableHaAlert(
+            smokeCoRegex.containsMatchIn(combined) -> ActionableHaAlert(
                 entityId = entityId,
                 whatHappened = "Alarm: Rauch/CO erkannt ($rawName)",
                 whatItMeans = "Potenziell kritischer Sicherheitsalarm im Haus!",

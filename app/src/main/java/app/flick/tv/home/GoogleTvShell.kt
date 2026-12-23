@@ -83,6 +83,7 @@ fun GoogleTvTopTabs(
     activeProfile: Profile? = null,
     onOpenProfiles: () -> Unit = {},
     isIdle: Boolean = false,
+    isScrolled: Boolean = false,
     showWidgetsTab: Boolean = false,
     notificationCount: Int = 0,
     onOpenNotifications: () -> Unit = {},
@@ -102,7 +103,12 @@ fun GoogleTvTopTabs(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color(0xB8020617), Color(0x44020617), Color.Transparent)))
+            .background(
+                Brush.verticalGradient(
+                    if (isScrolled) listOf(Color(0xF5020617), Color(0xE8020617), Color(0x00020617))
+                    else listOf(Color(0xB8020617), Color(0x44020617), Color.Transparent),
+                ),
+            )
             .padding(horizontal = 44.dp, vertical = 14.dp)
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown && onMoveDown != null) {

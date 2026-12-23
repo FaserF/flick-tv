@@ -559,6 +559,7 @@ class MainActivity : ComponentActivity() {
                                         activeProfile = activeProf,
                                         onOpenProfiles = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
                                         isIdle = isIdle,
+                                        isScrolled = selectedTab == app.flick.tv.home.LauncherTab.ForYou && !heroMetaVisible,
                                         showWidgetsTab = ecoCfg.tvWidgetsTabEnabled,
                                         notificationCount = smartFeed.count { it.id == "ha_alert" || it.id == "ha_calendar" },
                                         onOpenNotifications = { showNotificationsDrawer = true },

@@ -256,8 +256,8 @@ fun FlickScreen(
     }
     fun focusEntry(): Boolean {
         val preferred = returnFocus.takeIf { it.isNotBlank() && it in requesters }
-        val fallback = smartFeed.firstOrNull()?.let { "feed:" + it.id }
-            ?: displayedApps.firstOrNull()?.let { "app:" + it.packageName }
+        val fallback = displayedApps.firstOrNull()?.let { "app:" + it.packageName }
+            ?: "feed:hero".takeIf { smartFeed.isNotEmpty() }
             ?: state.continueItems.firstOrNull()?.let { "show:" + it.id }
             ?: "all-apps"
         return runCatching {
@@ -382,7 +382,7 @@ fun FlickScreen(
             lastBackPressMs = 0L
             if (focusedIndexInRow > 0) {
                 val targetKey = when (activeRowKey) {
-                    "smart_feed" -> smartFeed.firstOrNull()?.let { "feed:" + it.id }
+                    "smart_feed" -> "feed:hero".takeIf { smartFeed.isNotEmpty() }
                     "your_apps" -> displayedApps.firstOrNull()?.let { "app:" + it.packageName }
                     "continue_watching" -> state.continueItems.firstOrNull()?.let { "show:" + it.id }
                     "channels" -> state.previewChannels.firstOrNull()?.let { ch ->
