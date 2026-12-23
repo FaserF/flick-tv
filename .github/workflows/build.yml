@@ -40,6 +40,20 @@ jobs:
       - name: Install Android SDK 35
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
 
+      - name: Install Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        continue-on-error: true
+        env:
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
+
+      - name: Ensure Gitleaks CLI on PATH
+        run: |
+          if ! command -v gitleaks >/dev/null 2>&1; then
+            GL_VER="8.24.2"
+            curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GL_VER}/gitleaks_${GL_VER}_linux_x64.tar.gz" | tar -xz -C /usr/local/bin gitleaks
+          fi
+          gitleaks version
+
       - name: Privacy & Zero-Brand Gates
         working-directory: smarthome-launcher
         run: |
@@ -174,12 +188,17 @@ jobs:
         working-directory: smarthome-launcher
         shell: pwsh
         run: |
-          ./gradlew.bat --no-daemon :app-desktop:test :app-desktop:fetchMpvWindows :app-desktop:createAppImage
-          Compress-Archive -Path "desktop/app/build/app-image/*" -DestinationPath "SmartHomeLauncher-windows-x64.zip" -Force
+          ./gradlew.bat --no-daemon :app-desktop:test :app-desktop:fetchMpvWindows :app-desktop:createDistributable
+          $appDir = "desktop/app/build/compose/binaries/main/app"
+          if (Test-Path $appDir) {
+            Compress-Archive -Path "$appDir/*" -DestinationPath "SmartHomeLauncher-windows-x64.zip" -Force
+          }
           if (Test-Path "desktop/app/packaging/windows/build-installer.ps1") {
             pwsh -File desktop/app/packaging/windows/build-installer.ps1
           }
-          Get-FileHash SmartHomeLauncher-windows-x64.* -Algorithm SHA256 | Format-Table -AutoSize
+          if (Test-Path "SmartHomeLauncher-windows-x64.zip") {
+            Get-FileHash SmartHomeLauncher-windows-x64.* -Algorithm SHA256 | Format-Table -AutoSize
+          }
 
       - uses: actions/upload-artifact@v4
         with:

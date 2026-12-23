@@ -20,6 +20,8 @@
   },
   "ignores": [
     "CHANGELOG.md",
+    "THIRD_PARTY_NOTICES.md",
+    "**/licenses/**",
     "node_modules/**",
     "**/node_modules/**",
     ".venv/**",

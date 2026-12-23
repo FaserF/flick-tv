@@ -31,6 +31,7 @@ Cinema is built on the native V3 `libmpv` stack (`edde746/mpv-build`, pinned in
 (`CinemaPlayerActivity`) so native crashes or low-memory kills never tear down the launcher UI.
 
 ### Playback Engine & Video Pipeline
+
 - **Pinned native artifacts:** `mpv-android-10c39b0c58d9.aar` (SHA-256 verified, 16 KB ELF LOAD
   alignment preserved on extraction) and `mpv-subtitle-fonts-1.0.0.aar` (Go Noto Current & Hangul,
   `OFL-1.1`). Bundled `assets/licenses/` entries are validated via CRC-32 by `checkLicenseTexts`.
@@ -56,6 +57,7 @@ Cinema is built on the native V3 `libmpv` stack (`edde746/mpv-build`, pinned in
   scaling, ASS style override toggle, and configurable size/color/border/position/margins.
 
 ### Library, Discovery, Live TV & Offline
+
 - **Multi-server Vault:** Encrypted **Jellyfin + Emby** multi-server vault with LAN UDP discovery
   (`7359`), Quick Connect, PIN-protected profile switching, and concurrent failover health probing.
 - **Browse & Detail:** Deduplicated Continue Watching / Next Up with multi-copy picker, collections,
