@@ -254,19 +254,25 @@ fun AppsTabScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(start = 44.dp, end = 44.dp, top = 84.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(start = 40.dp, end = 40.dp, top = 72.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("Apps", style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
-                Text("All installed & virtual TV apps. Long-press OK on any tile to pin or move to All Apps.", color = Color(0xCCCBD5E1), fontSize = 13.sp)
+                Text("All installed & virtual TV apps. Long-press OK on any tile to pin or move to All Apps.", color = Color(0xCCCBD5E1), fontSize = 12.5.sp)
             }
             Text("${filtered.size} shown", color = Color(0xFF7DD3FC), fontSize = 12.sp)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             AppFilter.entries.forEachIndexed { idx, f ->
                 val active = f == filter
+                val count = when (f) {
+                    AppFilter.All -> apps.size
+                    AppFilter.Pinned -> apps.count { it.packageName in pinnedPackages }
+                    AppFilter.Virtual -> apps.count { it.packageName.startsWith("virtual.") }
+                    AppFilter.Other -> apps.count { it.packageName !in pinnedPackages }
+                }
                 Surface(
                     onClick = { filter = f },
                     modifier = if (idx == 0) Modifier.focusRequester(entryFocus) else Modifier,
@@ -279,7 +285,7 @@ fun AppsTabScreen(
                     ),
                     border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(1.dp, Color(0x28FFFFFF)), shape = RoundedCornerShape(999.dp))),
                 ) {
-                    Text(f.label, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
+                    Text("${f.label} ($count)", fontSize = 12.5.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
                 }
             }
         }
@@ -301,7 +307,7 @@ fun AppsTabScreen(
                             }
                         }
                     }
-                    Text(app.name, color = Color(0xFFE2E8F0), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(app.name, color = Color(0xFFE2E8F0), fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

@@ -121,6 +121,7 @@ class MainActivity : ComponentActivity() {
             val feedback = remember(model, sounds) { { sounds.play(model.state.value.settings.navigationSound) } }
             var previousSound by remember { mutableStateOf(state.settings.navigationSound) }
             LaunchedEffect(state.settings.navigationSound) {
+                window.decorView.isSoundEffectsEnabled = state.settings.navigationSound != app.flick.tv.settings.NavigationSound.Off
                 if (previousSound != state.settings.navigationSound) {
                     previousSound = state.settings.navigationSound
                     sounds.play(state.settings.navigationSound, preview = true)
@@ -404,25 +405,53 @@ class MainActivity : ComponentActivity() {
                                                 onSmartFeedLongPressQr = { card -> if (card.qrUrl.isNotBlank()) qrCard = card else dispatchFeedAction(card, card.actionType, card.target) },
                                                 onSmartFeedQuickAction = { card, action -> dispatchFeedAction(card, action.actionType, action.target) },
                                             )
-                                            app.flick.tv.home.LauncherTab.MoviesTv -> de.faserf.mediahub.MediaHubEcosystemScreen(
-                                                configStore = ecosystem.configStore,
-                                                onPlayStream = { _, streamUrl ->
-                                                    if (streamUrl.isNotBlank()) openAndroid(Intent(Intent.ACTION_VIEW, Uri.parse(streamUrl)).setType("video/*"))
-                                                },
-                                                onBack = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
-                                                onBindFocusAction = { fn -> focusTabAction = fn },
-                                            )
+                                            app.flick.tv.home.LauncherTab.MoviesTv -> {
+                                                val mediaSnap by de.faserf.hamqtt.LauncherNotificationListenerService.media.collectAsStateWithLifecycle()
+                                                val banner = if (mediaSnap.isActive) {
+                                                    de.faserf.mediahub.NowPlayingBannerState(
+                                                        isPlaying = mediaSnap.state == "playing",
+                                                        title = mediaSnap.title,
+                                                        artist = mediaSnap.artist,
+                                                        album = mediaSnap.album,
+                                                        sourceLabel = app.flick.tv.home.friendlyMediaSource(mediaSnap.packageName),
+                                                        artworkUri = mediaSnap.artworkUri,
+                                                        artworkBitmap = mediaSnap.artworkBitmap,
+                                                        durationMs = mediaSnap.durationMs,
+                                                        positionMs = mediaSnap.positionMs,
+                                                        canSkipPrev = mediaSnap.canSkipPrev,
+                                                        canSkipNext = mediaSnap.canSkipNext,
+                                                        isSpotify = mediaSnap.packageName.contains("spotify", true),
+                                                    )
+                                                } else null
+                                                de.faserf.mediahub.MediaHubEcosystemScreen(
+                                                    configStore = ecosystem.configStore,
+                                                    onPlayStream = { _, streamUrl ->
+                                                        if (streamUrl.isNotBlank()) openAndroid(Intent(Intent.ACTION_VIEW, Uri.parse(streamUrl)).setType("video/*"))
+                                                    },
+                                                    onBack = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
+                                                    nowPlaying = banner,
+                                                    onMediaTransport = { cmd -> de.faserf.hamqtt.LauncherNotificationListenerService.sendTransportCommand(context, cmd) },
+                                                    onOpenPlayingApp = { de.faserf.hamqtt.LauncherNotificationListenerService.openActiveApp(context) },
+                                                    onBindFocusAction = { fn -> focusTabAction = fn },
+                                                )
+                                            }
                                             app.flick.tv.home.LauncherTab.HomeAssistant -> app.flick.tv.home.HomeAssistantTabScreen(
                                                 configStore = ecosystem.configStore,
                                                 controls = state.homeControls,
                                                 onToggleControl = { ctrl -> model.setHomePower(ctrl, ctrl.state != "on") },
                                                 onOpenDashboard = {
-                                                    val haUrl = ecosystem.configStore.current.haUrl.trimEnd('/')
+                                                    val haUrl = ecosystem.configStore.current.haPublicUrl.ifBlank { ecosystem.configStore.current.haUrl }.trimEnd('/')
                                                     if (haUrl.isNotBlank()) openAndroid(Intent(Intent.ACTION_VIEW, Uri.parse("$haUrl${ecosystem.configStore.current.haDashboardPath}")))
                                                     else model.message("Configure Home Assistant URL in Settings first")
                                                 },
                                                 onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
                                                 onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
+                                                ambilightEnabled = tuning.ambilightEnabled,
+                                                onToggleAmbilight = {
+                                                    val next = !ecosystem.tuning.current.ambilightEnabled
+                                                    ecosystem.tuning.update { it.copy(ambilightEnabled = next) }
+                                                    model.message("Ambilight ${if (next) "enabled" else "disabled"}")
+                                                },
                                                 onBindFocusAction = { fn -> focusTabAction = fn },
                                                 onBackHome = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
                                             )
@@ -430,6 +459,12 @@ class MainActivity : ComponentActivity() {
                                                 configStore = ecosystem.configStore,
                                                 onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
                                                 onBack = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
+                                                ambilightEnabled = tuning.ambilightEnabled,
+                                                onToggleAmbilight = {
+                                                    val next = !ecosystem.tuning.current.ambilightEnabled
+                                                    ecosystem.tuning.update { it.copy(ambilightEnabled = next) }
+                                                    model.message("Ambilight ${if (next) "enabled" else "disabled"}")
+                                                },
                                                 onBindFocusAction = { fn -> focusTabAction = fn },
                                             )
                                             app.flick.tv.home.LauncherTab.Apps -> app.flick.tv.home.AppsTabScreen(

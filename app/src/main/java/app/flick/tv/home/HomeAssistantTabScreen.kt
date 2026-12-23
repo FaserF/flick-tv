@@ -159,6 +159,8 @@ fun HomeAssistantTabScreen(
     onOpenDashboard: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenQrLogin: () -> Unit = {},
+    ambilightEnabled: Boolean = false,
+    onToggleAmbilight: () -> Unit = {},
     onBindFocusAction: ((() -> Unit) -> Unit)? = null,
     onBackHome: () -> Unit,
 ) {
@@ -200,7 +202,7 @@ fun HomeAssistantTabScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(start = 44.dp, end = 44.dp, top = 80.dp, bottom = 22.dp),
+            .padding(start = 40.dp, end = 40.dp, top = 72.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(
@@ -219,6 +221,11 @@ fun HomeAssistantTabScreen(
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                HaActionPill(
+                    Icons.Default.Lightbulb,
+                    if (ambilightEnabled) "Ambilight ON" else "Ambilight OFF",
+                    onClick = onToggleAmbilight,
+                )
                 HaActionPill(Icons.Default.Refresh, "Refresh") { refreshKey++ }
                 HaActionPill(Icons.Default.QrCode2, "QR Sign-In", onClick = onOpenQrLogin)
                 Surface(
@@ -301,7 +308,7 @@ fun HomeAssistantTabScreen(
                             focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(18.dp)),
                         ),
                         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
-                        modifier = Modifier.height(106.dp),
+                        modifier = Modifier.height(114.dp),
                     ) {
                         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -330,7 +337,7 @@ fun HomeAssistantTabScreen(
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(18.dp)),
                         colors = ClickableSurfaceDefaults.colors(containerColor = if (isOn) Color(0x4438BDF8) else Color(0x520F172A)),
                         border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(18.dp))),
-                        modifier = Modifier.height(106.dp),
+                        modifier = Modifier.height(114.dp),
                     ) {
                         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
                             Icon(if (ctrl.kind == "light") Icons.Default.Lightbulb else Icons.Default.PowerSettingsNew, null, tint = if (isOn) Color(0xFF38BDF8) else Color(0xFF94A3B8))

@@ -5,7 +5,7 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
@@ -26,18 +26,21 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/backup_media_paths" />
         </provider>
         <receiver android:name=".updates.UpdateResultReceiver" android:exported="false" />
-        <receiver android:name=".FaserfConfigReceiver" android:exported="true">
+        <receiver android:name=".FaserfConfigReceiver" android:exported="true" android:permission="android.permission.DUMP">
             <intent-filter>
                 <action android:name="de.fabiseitz.launcher.CONFIG_CMD" />
             </intent-filter>
         </receiver>
+        <service android:name=".ambilight.ScreenCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection" />
+        <activity android:name=".ambilight.CapturePermissionActivity" android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" android:noHistory="true"
+            android:excludeFromRecents="true" android:launchMode="singleInstance" />
         <service android:name=".notifications.NotificationService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-enabled Home Assistant connection for TV notifications over other apps." />
         </service>
         <activity android:name=".MainActivity" android:label="@string/app_name" android:exported="true"
-            android:launchMode="singleTask" android:supportsPictureInPicture="true"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:excludeFromRecents="true">
+            android:launchMode="singleTask" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" android:excludeFromRecents="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
@@ -55,60 +58,9 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="de.fabiseitz.launcher" />
-                <data android:scheme="revera" />
-                <data android:scheme="mediahub" />
-                <data android:scheme="orpheon" android:host="pass" />
-                <data android:scheme="hermes" />
-                <data android:scheme="hermeslink" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="open.spotify.com" />
-                <data android:scheme="https" android:host="music.youtube.com" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="file" />
-                <data android:scheme="content" />
-                <data android:mimeType="application/octet-stream" />
-                <data android:pathSuffix=".sxt" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
-                <data android:mimeType="audio/*" />
+                <data android:scheme="de.fabiseitz.launcher" android:host="auth-callback" />
+                <data android:scheme="revera" android:host="auth-callback" />
             </intent-filter>
         </activity>
-        <activity-alias
-            android:name=".MediaHubLauncherAlias"
-            android:targetActivity=".MainActivity"
-            android:label="Media Hub"
-            android:icon="@mipmap/flick_launcher"
-            android:enabled="true"
-            android:exported="true">
-            <meta-data android:name="faserf.start_surface" android:value="media_hub" />
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name=".HermesLauncherAlias"
-            android:targetActivity=".MainActivity"
-            android:label="Hermes"
-            android:icon="@mipmap/flick_launcher"
-            android:enabled="true"
-            android:exported="true">
-            <meta-data android:name="faserf.start_surface" android:value="hermes" />
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
     </application>
 </manifest>

@@ -21,11 +21,13 @@ data class FaserfRuntimeConfig(
     val mqttPassword: String = "",
     val mqttTls: Boolean = false,
     val haUrl: String = "",
+    val haPublicUrl: String = "",
     val haToken: String = "",
     val haDashboardPath: String = "",
     val haScreensaverPath: String = "",
     val useHaWebViewDream: Boolean = true,
     val mediaHubUrl: String = "",
+    val mediaHubPublicUrl: String = "",
     val mediaHubToken: String = "",
     val hermesUrl: String = "",
     val hermesToken: String = "",
@@ -123,11 +125,13 @@ class EcosystemConfigStore(context: Context) {
         mqttPassword = prefs.getString("mqtt_password", "") ?: "",
         mqttTls = prefs.getBoolean("mqtt_tls", false),
         haUrl = prefs.getString("ha_url", "") ?: "",
+        haPublicUrl = prefs.getString("ha_public_url", "") ?: "",
         haToken = prefs.getString("ha_token", "") ?: "",
         haDashboardPath = prefs.getString("ha_dashboard_path", "") ?: "",
         haScreensaverPath = prefs.getString("ha_screensaver_path", "") ?: "",
         useHaWebViewDream = prefs.getBoolean("use_ha_webview_dream", true),
         mediaHubUrl = prefs.getString("media_hub_url", "") ?: "",
+        mediaHubPublicUrl = prefs.getString("media_hub_public_url", "") ?: "",
         mediaHubToken = prefs.getString("media_hub_token", "") ?: "",
         hermesUrl = prefs.getString("hermes_url", "") ?: "",
         hermesToken = prefs.getString("hermes_token", "") ?: "",
@@ -190,11 +194,13 @@ class EcosystemConfigStore(context: Context) {
             .putString("mqtt_password", next.mqttPassword)
             .putBoolean("mqtt_tls", next.mqttTls)
             .putString("ha_url", next.haUrl.trimEnd('/'))
+            .putString("ha_public_url", next.haPublicUrl.trimEnd('/'))
             .putString("ha_token", next.haToken)
             .putString("ha_dashboard_path", next.haDashboardPath)
             .putString("ha_screensaver_path", next.haScreensaverPath)
             .putBoolean("use_ha_webview_dream", next.useHaWebViewDream)
             .putString("media_hub_url", next.mediaHubUrl.trimEnd('/'))
+            .putString("media_hub_public_url", next.mediaHubPublicUrl.trimEnd('/'))
             .putString("media_hub_token", next.mediaHubToken)
             .putString("hermes_url", next.hermesUrl.trimEnd('/'))
             .putString("hermes_token", next.hermesToken)
@@ -258,11 +264,13 @@ class EcosystemConfigStore(context: Context) {
             mqttPassword = obj.optString("mqtt_password", cur.mqttPassword),
             mqttTls = obj.optBoolean("mqtt_tls", cur.mqttTls),
             haUrl = obj.optString("ha_url", cur.haUrl),
+            haPublicUrl = obj.optString("ha_public_url", cur.haPublicUrl),
             haToken = obj.optString("ha_token", cur.haToken),
             haDashboardPath = obj.optString("ha_dashboard_path", cur.haDashboardPath),
             haScreensaverPath = obj.optString("ha_screensaver_path", cur.haScreensaverPath),
             useHaWebViewDream = obj.optBoolean("use_ha_webview_dream", cur.useHaWebViewDream),
             mediaHubUrl = obj.optString("media_hub_url", cur.mediaHubUrl),
+            mediaHubPublicUrl = obj.optString("media_hub_public_url", cur.mediaHubPublicUrl),
             mediaHubToken = obj.optString("media_hub_token", cur.mediaHubToken),
             hermesUrl = obj.optString("hermes_url", cur.hermesUrl),
             hermesToken = obj.optString("hermes_token", cur.hermesToken),
@@ -320,8 +328,10 @@ class EcosystemConfigStore(context: Context) {
         put("mqtt_port", c.mqttPort)
         put("ha_configured", c.haConfigured)
         put("ha_url", c.haUrl)
+        put("ha_public_url", c.haPublicUrl)
         put("media_hub_configured", c.mediaHubConfigured)
         put("media_hub_url", c.mediaHubUrl)
+        put("media_hub_public_url", c.mediaHubPublicUrl)
         put("hermes_configured", c.hermesConfigured)
         put("jellyfin_configured", c.jellyfinUrl.isNotBlank())
         put("seerr_configured", c.seerrConnected)
