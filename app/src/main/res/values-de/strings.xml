@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name">Smart Home Launcher</string>
+    <string name="vapp_settings_short">Einstellungen</string>
+    <string name="vapp_settings_long">Launcher-Einstellungen</string>
+    <string name="vapp_remote_short">Fernbedienung</string>
+    <string name="vapp_remote_long">Fernbedienung</string>
+    <string name="vapp_mediahub_short">Media Hub</string>
+    <string name="vapp_mediahub_long">Media Hub (Revera)</string>
+    <string name="vapp_hermes_short">Hermes</string>
+    <string name="vapp_hermes_long">Hermes AI Hub</string>
+
     <string name="widgets_title">Smarte Widgets</string>
     <string name="widgets_subtitle">Live, kontextbezogene Karten für Android TV &amp; Pixel.</string>
     <string name="widgets_customize">Anpassen</string>
