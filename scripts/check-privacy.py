@@ -1,10 +1,10 @@
 """Check publishable source files without printing private values."""
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
