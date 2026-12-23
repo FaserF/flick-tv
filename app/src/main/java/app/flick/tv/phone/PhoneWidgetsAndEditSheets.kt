@@ -33,6 +33,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import app.flick.tv.R
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -135,7 +137,7 @@ fun PhoneWidgetPickerSheet(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Widgets", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+            Text(stringResource(R.string.phone_widgets_title), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -148,7 +150,7 @@ fun PhoneWidgetPickerSheet(
             ) {
                 Icon(Icons.Rounded.Search, null, tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp))
                 Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) Text("Filter widgets...", color = Color(0xFF94A3B8), fontSize = 14.sp)
+                    if (query.isEmpty()) Text(stringResource(R.string.phone_widgets_filter_hint), color = Color(0xFF94A3B8), fontSize = 14.sp)
                     BasicTextField(
                         value = query,
                         onValueChange = { query = it },
@@ -202,7 +204,7 @@ fun PhoneWidgetPickerSheet(
                         }
                         Column(Modifier.weight(1f)) {
                             Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("$appName · ${spanX}×${spanY}", color = Color(0xFF94A3B8), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("$appName · ${spanX}×${spanY}", color = Color(0xFF94A3B8), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) // i18n-ignore
                         }
                         Icon(Icons.Rounded.Add, null, tint = MaterialTheme.colorScheme.primary)
                     }

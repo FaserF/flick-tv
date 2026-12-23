@@ -169,4 +169,17 @@
     <string name="ui_light_brightness">Brightness (%1$d%%)</string>
     <string name="ui_light_color_temp">Color &amp; color temperature</string>
     <string name="ui_light_livingroom_scenes">Living room scenes (sets 60 min manual override)</string>
+    <string name="phone_folder_swipe_first">Swipe up launches first app</string>
+    <string name="phone_settings_title">Home &amp; Gestures</string>
+    <string name="phone_settings_all">All Settings</string>
+    <string name="phone_settings_swipe_down">Swipe Down</string>
+    <string name="phone_settings_double_tap">Double Tap Empty Space</string>
+    <string name="phone_settings_unhide">Unhide</string>
+    <string name="phone_lock_title">Enable System Gestures</string>
+    <string name="phone_lock_open_accessibility">Open Accessibility Settings</string>
+    <string name="phone_lock_use_ai">Use Hermes / Gemini instead</string>
+    <string name="phone_search_hint">Search apps, math, home…</string>
+    <string name="phone_search_tap_copy">Tap to copy</string>
+    <string name="phone_widgets_title">Widgets</string>
+    <string name="phone_widgets_filter_hint">Filter widgets…</string>
 </resources>

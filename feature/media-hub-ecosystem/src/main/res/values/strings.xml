@@ -20,4 +20,6 @@
     <string name="media_tracks">Tracks</string>
     <string name="media_transition_style_full">Transition Style (7 DJ + Cut)</string>
     <string name="media_library">Library</string>
+    <string name="media_configure">Configure</string>
+    <string name="media_retry">Retry</string>
 </resources>

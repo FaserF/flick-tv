@@ -317,7 +317,7 @@ private fun PinPromptDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = CinemaColors.SurfaceElevated,
-        title = { Text("Enter PIN for $serverName", color = CinemaColors.TextPrimary) },
+        title = { Text(stringResource(R.string.cinema_enter_pin_for, serverName), color = CinemaColors.TextPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(

@@ -33,6 +33,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import app.flick.tv.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
@@ -177,7 +179,7 @@ fun PhoneFolderSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(Icons.Rounded.SwipeUp, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                    Text("Swipe up launches first app", color = Color(0xE6FFFFFF), fontSize = 12.5.sp, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.phone_folder_swipe_first), color = Color(0xE6FFFFFF), fontSize = 12.5.sp, modifier = Modifier.weight(1f))
                     Switch(checked = swipeFirstApp, onCheckedChange = onToggleSwipeFirst)
                 }
             }

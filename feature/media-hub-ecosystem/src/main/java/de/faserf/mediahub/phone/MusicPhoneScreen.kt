@@ -328,7 +328,7 @@ fun MusicPhoneScreen(
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text(track.title, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("${track.artist} · ${providerBadgeLabel(track.source)}", color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1)
+                                    Text("${track.artist} · ${providerBadgeLabel(track.source)}", color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1) // i18n-ignore
                                 }
                                 if (idx > 0) IconButton(onClick = { controller.reorderQueue(idx, idx - 1) }) {
                                     Icon(Icons.Default.ArrowUpward, "Move up", tint = Color.White, modifier = Modifier.size(18.dp))
@@ -410,12 +410,12 @@ private fun DiscoverList(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (needsSetup && onOpenSettings != null) {
                     Button(onClick = onOpenSettings) {
-                        Text("Configure", maxLines = 1, softWrap = false)
+                        Text(stringResource(R.string.media_configure), maxLines = 1, softWrap = false)
                     }
                 }
                 if (onRetry != null) {
                     OutlinedButton(onClick = onRetry) {
-                        Text("Retry", maxLines = 1, softWrap = false)
+                        Text(stringResource(R.string.media_retry), maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -440,7 +440,7 @@ private fun DiscoverList(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(track.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${track.artist} · ${providerBadgeLabel(track.source)}", color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${track.artist} · ${providerBadgeLabel(track.source)}", color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) // i18n-ignore
                 }
                 IconButton(onClick = { onPlayNext(track) }) {
                     Icon(Icons.Default.QueuePlayNext, "Play next", tint = Color(0xFFCBD5E1), modifier = Modifier.size(20.dp))

@@ -323,10 +323,10 @@ private fun WidgetResizeOverlay(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ResizeChip(Icons.Rounded.Remove, onShrinkX)
-        Text("W$spanX", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text("W$spanX", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold) // i18n-ignore
         ResizeChip(Icons.Rounded.Add, onGrowX)
         ResizeChip(Icons.Rounded.Remove, onShrinkY)
-        Text("H$spanY", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text("H$spanY", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold) // i18n-ignore
         ResizeChip(Icons.Rounded.Add, onGrowY)
         ResizeChip(Icons.Rounded.Close, onRemove, tint = Color(0xFFFB7185))
     }

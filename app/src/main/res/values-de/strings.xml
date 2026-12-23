@@ -168,4 +168,17 @@
     <string name="ui_light_brightness">Helligkeit (%1$d%%)</string>
     <string name="ui_light_color_temp">Farbe &amp; Farbtemperatur</string>
     <string name="ui_light_livingroom_scenes">Wohnzimmer-Szenen (setzt 60 Min. Manual-Override)</string>
+    <string name="phone_folder_swipe_first">Nach oben wischen startet erste App</string>
+    <string name="phone_settings_title">Startbildschirm &amp; Gesten</string>
+    <string name="phone_settings_all">Alle Einstellungen</string>
+    <string name="phone_settings_swipe_down">Nach unten wischen</string>
+    <string name="phone_settings_double_tap">Doppeltippen auf freie Fläche</string>
+    <string name="phone_settings_unhide">Einblenden</string>
+    <string name="phone_lock_title">Systemgesten aktivieren</string>
+    <string name="phone_lock_open_accessibility">Bedienungshilfen öffnen</string>
+    <string name="phone_lock_use_ai">Stattdessen Hermes / Gemini nutzen</string>
+    <string name="phone_search_hint">Apps, Rechnungen, Zuhause suchen…</string>
+    <string name="phone_search_tap_copy">Zum Kopieren tippen</string>
+    <string name="phone_widgets_title">Widgets</string>
+    <string name="phone_widgets_filter_hint">Widgets filtern…</string>
 </resources>

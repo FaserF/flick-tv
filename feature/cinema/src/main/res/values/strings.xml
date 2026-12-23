@@ -58,4 +58,5 @@
     <string name="cinema_unplayed">Unplayed</string>
     <string name="cinema_username">Username</string>
     <string name="cinema_watched">Watched</string>
+    <string name="cinema_enter_pin_for">Enter PIN for %1$s</string>
 </resources>

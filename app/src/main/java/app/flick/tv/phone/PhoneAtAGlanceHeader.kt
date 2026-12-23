@@ -120,7 +120,7 @@ fun PhoneAtAGlanceHeader(
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Medium,
                     )
-                    Text("•", color = Color(0x88FFFFFF), fontSize = 12.sp)
+                    Text("•", color = Color(0x88FFFFFF), fontSize = 12.sp) // i18n-ignore
                 }
                 Text(
                     text = if (haConfigured) "● Home connected · $aiLabel" else aiLabel,

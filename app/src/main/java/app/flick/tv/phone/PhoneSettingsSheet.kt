@@ -22,6 +22,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import app.flick.tv.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -57,8 +59,8 @@ fun PhoneSettingsSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Home & Gestures", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                TextButton(onClick = { onDismiss(); onOpenFullSettings() }) { Text("All Settings") }
+                Text(stringResource(R.string.phone_settings_title), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                TextButton(onClick = { onDismiss(); onOpenFullSettings() }) { Text(stringResource(R.string.phone_settings_all)) }
             }
 
             SectionLabel("Grid & Adaptive Icons")
@@ -82,7 +84,7 @@ fun PhoneSettingsSheet(
             ToggleRow("Hybrid AI Hotseat Dock", config.hybridHotseatEnabled) { v -> onUpdate { it.copy(hybridHotseatEnabled = v) } }
 
             SectionLabel("Gestures")
-            Text("Swipe Down", color = Color(0xFF94A3B8), fontSize = 12.sp)
+            Text(stringResource(R.string.phone_settings_swipe_down), color = Color(0xFF94A3B8), fontSize = 12.sp)
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PhoneSwipeDownAction.entries.forEach { act ->
                     ChoicePill(act.label, config.swipeDownAction == act) {
@@ -90,7 +92,7 @@ fun PhoneSettingsSheet(
                     }
                 }
             }
-            Text("Double Tap Empty Space", color = Color(0xFF94A3B8), fontSize = 12.sp)
+            Text(stringResource(R.string.phone_settings_double_tap), color = Color(0xFF94A3B8), fontSize = 12.sp)
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PhoneDoubleTapAction.entries.forEach { act ->
                     ChoicePill(act.label, config.doubleTapAction == act) {
@@ -117,7 +119,7 @@ fun PhoneSettingsSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(byPkg[pkg]?.name ?: pkg, color = Color.White, fontSize = 13.sp)
-                        TextButton(onClick = { onUpdate { it.copy(hiddenPackages = it.hiddenPackages - pkg) } }) { Text("Unhide") }
+                        TextButton(onClick = { onUpdate { it.copy(hiddenPackages = it.hiddenPackages - pkg) } }) { Text(stringResource(R.string.phone_settings_unhide)) }
                     }
                 }
             }
@@ -141,17 +143,17 @@ fun PhoneLockOptInSheet(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Enable System Gestures", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+            Text(stringResource(R.string.phone_lock_title), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
             Text(
                 "Enables Home-Screen Swipe-Up-&-Hold Recent Apps and Double-Tap Screen Lock (keeping fingerprint/face unlock intact) via the SmartHome Launcher Accessibility Service.",
                 color = Color(0xFFCBD5E1),
                 fontSize = 13.5.sp,
             )
             Button(onClick = { onEnableAccessibility(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
-                Text("Open Accessibility Settings")
+                Text(stringResource(R.string.phone_lock_open_accessibility))
             }
             TextButton(onClick = { onUseAiInstead(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
-                Text("Use Hermes / Gemini instead")
+                Text(stringResource(R.string.phone_lock_use_ai))
             }
         }
     }

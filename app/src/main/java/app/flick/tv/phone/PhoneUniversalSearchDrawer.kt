@@ -66,7 +66,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import app.flick.tv.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -180,7 +182,7 @@ fun PhoneUniversalSearchDrawer(
             ) {
                 Icon(Icons.Rounded.Search, null, tint = Color(0xFFCBD5E1), modifier = Modifier.size(20.dp))
                 Box(Modifier.weight(1f)) {
-                    if (searchQuery.isEmpty()) Text("Search apps, math, home...", color = Color(0xFF94A3B8), fontSize = 15.sp)
+                    if (searchQuery.isEmpty()) Text(stringResource(R.string.phone_search_hint), color = Color(0xFF94A3B8), fontSize = 15.sp)
                     BasicTextField(
                         value = searchQuery,
                         onValueChange = onSearchChange,
@@ -245,8 +247,8 @@ fun PhoneUniversalSearchDrawer(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(Icons.Rounded.Calculate, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                        Text("= $res", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Text("Tap to copy", color = Color(0xB3FFFFFF), fontSize = 11.sp)
+                        Text("= $res", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)) // i18n-ignore
+                        Text(stringResource(R.string.phone_search_tap_copy), color = Color(0xB3FFFFFF), fontSize = 11.sp)
                     }
                 }
                 searchResults.haControls.forEach { ctrl ->
