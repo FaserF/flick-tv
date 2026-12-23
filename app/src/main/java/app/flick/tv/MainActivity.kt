@@ -361,6 +361,32 @@ class MainActivity : ComponentActivity() {
                                         isPhoneMode = isPhoneMode,
                                         installedPackages = pkgSet,
                                     )
+                                    var jellyfinRecs by remember { mutableStateOf(de.faserf.common.JellyfinRecommendationEngine.peekCached()) }
+                                    val jellyfinClientPkg = remember(ecoCfg.jellyfinClientPackage, isPhoneMode) {
+                                        de.faserf.common.JellyfinRecommendationEngine.resolveClientPackage(ecoCfg, isPhoneMode)
+                                    }
+                                    LaunchedEffect(ecoCfg.jellyfinUrl, ecoCfg.jellyfinApiKey, jellyfinClientPkg) {
+                                        if (ecoCfg.jellyfinUrl.isNotBlank() && ecoCfg.jellyfinApiKey.isNotBlank()) {
+                                            val fresh = de.faserf.common.JellyfinRecommendationEngine.fetchRecommendations(ecoCfg)
+                                            if (fresh.isNotEmpty()) {
+                                                jellyfinRecs = fresh
+                                                app.flick.tv.apps.LauncherChannelPublisher.syncJellyfinRecommendations(
+                                                    context = context,
+                                                    items = fresh,
+                                                    clientPackage = jellyfinClientPkg,
+                                                )
+                                            }
+                                        }
+                                    }
+                                    val launchJellyfinClient: (de.faserf.common.JellyfinRecItem) -> Unit = { _ ->
+                                        val intent = packageManager.getLeanbackLaunchIntentForPackage(jellyfinClientPkg)
+                                            ?: packageManager.getLaunchIntentForPackage(jellyfinClientPkg)
+                                        if (intent != null) {
+                                            runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                        } else {
+                                            model.message("Client '$jellyfinClientPkg' not installed")
+                                        }
+                                    }
                                     val dispatchFeedAction: (de.faserf.common.SmartFeedCard, String, String) -> Unit = { card, actionType, target ->
                                         lastActivityMs = System.currentTimeMillis()
                                         when (actionType) {
@@ -374,6 +400,10 @@ class MainActivity : ComponentActivity() {
                                             "tab_media" -> selectedTab = app.flick.tv.home.LauncherTab.MoviesTv
                                             "tab_hermes" -> selectedTab = app.flick.tv.home.LauncherTab.Hermes
                                             "qr_login" -> ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin)
+                                            "snooze_alert" -> {
+                                                de.faserf.common.HaAlertInterpreter.snooze(target)
+                                                model.message("Alert snoozed for 2 hours")
+                                            }
                                             "settings" -> ecosystem.openOverlay(EcosystemOverlay.LauncherSettings)
                                             "app" -> state.apps.firstOrNull { it.packageName == target }?.let(actions.launchApp)
                                         }
@@ -425,6 +455,8 @@ class MainActivity : ComponentActivity() {
                                                 onSmartFeedLongPressQr = { card -> if (card.qrUrl.isNotBlank()) qrCard = card else dispatchFeedAction(card, card.actionType, card.target) },
                                                 onSmartFeedQuickAction = { card, action -> dispatchFeedAction(card, action.actionType, action.target) },
                                                 onContinueFocus = { backdrop -> focusedContinueBackdrop = backdrop },
+                                                jellyfinRecs = jellyfinRecs,
+                                                onJellyfinRecClick = launchJellyfinClient,
                                             )
                                             app.flick.tv.home.LauncherTab.MoviesTv -> {
                                                 val mediaSnap by de.faserf.hamqtt.LauncherNotificationListenerService.media.collectAsStateWithLifecycle()
@@ -495,6 +527,17 @@ class MainActivity : ComponentActivity() {
                                                 onOpenMediaTab = { selectedTab = app.flick.tv.home.LauncherTab.MoviesTv },
                                                 onBindFocusAction = { fn -> focusTabAction = fn },
                                             )
+                                            app.flick.tv.home.LauncherTab.Widgets -> app.flick.tv.home.UniversalWidgetsGrid(
+                                                cards = smartFeed,
+                                                isPhone = false,
+                                                onOpenHa = { selectedTab = app.flick.tv.home.LauncherTab.HomeAssistant },
+                                                onOpenMedia = { selectedTab = app.flick.tv.home.LauncherTab.MoviesTv },
+                                                onOpenRemote = { ecosystem.openOverlay(EcosystemOverlay.TvRemote) },
+                                                onSnoozeAlert = { eid ->
+                                                    de.faserf.common.HaAlertInterpreter.snooze(eid)
+                                                    model.message("Alert snoozed for 2 hours")
+                                                },
+                                            )
                                             app.flick.tv.home.LauncherTab.Apps -> app.flick.tv.home.AppsTabScreen(
                                                 apps = state.apps,
                                                 pinnedPackages = pinnedSet,
@@ -523,6 +566,7 @@ class MainActivity : ComponentActivity() {
                                         activeProfile = activeProf,
                                         onOpenProfiles = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
                                         isIdle = isIdle,
+                                        showWidgetsTab = ecoCfg.tvWidgetsTabEnabled,
                                         clock24 = state.settings.clock24,
                                         showWeather = state.settings.showWeather,
                                         weather = state.weather,

@@ -73,6 +73,11 @@ private fun saveWidgetIds(context: Context, ids: List<Int>) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PixelPhoneWidgetsPage(
+    cards: List<de.faserf.common.SmartFeedCard> = emptyList(),
+    onOpenHa: () -> Unit = {},
+    onOpenMedia: () -> Unit = {},
+    onOpenRemote: () -> Unit = {},
+    onSnoozeAlert: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -150,19 +155,32 @@ fun PixelPhoneWidgetsPage(
             }
 
             if (widgetIds.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(M3ExpressiveTokens.RadiusXl))
-                        .background(M3ExpressiveTokens.GlassFill)
-                        .border(1.dp, M3ExpressiveTokens.GlassHairline, RoundedCornerShape(M3ExpressiveTokens.RadiusXl))
-                        .clickable { pickerOpen = true }
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Tap to add live Android widgets", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        Text("Home Assistant, Weather, Calendar, Battery & Gemini", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                if (cards.isNotEmpty()) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        UniversalWidgetsGrid(
+                            cards = cards,
+                            isPhone = true,
+                            onOpenHa = onOpenHa,
+                            onOpenMedia = onOpenMedia,
+                            onOpenRemote = onOpenRemote,
+                            onSnoozeAlert = onSnoozeAlert,
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(M3ExpressiveTokens.RadiusXl))
+                            .background(M3ExpressiveTokens.GlassFill)
+                            .border(1.dp, M3ExpressiveTokens.GlassHairline, RoundedCornerShape(M3ExpressiveTokens.RadiusXl))
+                            .clickable { pickerOpen = true }
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Tap to add live Android widgets", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Text("Home Assistant, Weather, Calendar, Battery & Gemini", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                        }
                     }
                 }
             } else {

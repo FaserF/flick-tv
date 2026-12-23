@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SmartToy
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -93,6 +94,7 @@ enum class LauncherTab(val label: String, val icon: ImageVector) {
     MoviesTv("Movies & TV", Icons.Default.Movie),
     HomeAssistant("Home Assistant", Icons.Default.Hub),
     Hermes("Hermes", Icons.Default.SmartToy),
+    Widgets("Widgets", Icons.Default.Widgets),
     Apps("Apps", Icons.Default.Apps),
 }
 
@@ -115,20 +117,23 @@ fun GoogleTvTopTabs(
     activeProfile: Profile? = null,
     onOpenProfiles: () -> Unit = {},
     isIdle: Boolean = false,
+    showWidgetsTab: Boolean = false,
     clock24: Boolean = true,
     showWeather: Boolean = true,
     weather: app.flick.tv.weather.WeatherReading? = null,
     onMoveDown: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val barAlpha by animateFloatAsState(if (isIdle) 0.38f else 1f, tween(if (isIdle) 420 else 120), label = "topBarAlpha")
+    val barAlpha by animateFloatAsState(if (isIdle) 0.45f else 1f, tween(if (isIdle) 420 else 120), label = "topBarAlpha")
+    val visibleTabs = remember(showWidgetsTab) {
+        if (showWidgetsTab) LauncherTab.entries else LauncherTab.entries.filter { it != LauncherTab.Widgets }
+    }
     val tabRequesters = remember { LauncherTab.entries.associateWith { FocusRequester() } }
     val activeRequester = tabRequesters[selected] ?: FocusRequester.Default
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .graphicsLayer { alpha = barAlpha }
             .background(Brush.verticalGradient(listOf(Color(0xB8020617), Color(0x55020617), Color.Transparent)))
             .padding(horizontal = 40.dp, vertical = 8.dp)
             .onPreviewKeyEvent { event ->
@@ -143,6 +148,7 @@ fun GoogleTvTopTabs(
     ) {
         Row(
             modifier = Modifier
+                .graphicsLayer { alpha = barAlpha }
                 .clip(RoundedCornerShape(999.dp))
                 .background(Color(0x520B1221))
                 .border(1.dp, Color(0x2AFFFFFF), RoundedCornerShape(999.dp))
@@ -156,7 +162,7 @@ fun GoogleTvTopTabs(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LauncherTab.entries.forEach { tab ->
+            visibleTabs.forEach { tab ->
                 val isActive = tab == selected
                 val tabBg by animateColorAsState(
                     targetValue = if (isActive) Color(0xE8FFFFFF) else Color.Transparent,
@@ -209,6 +215,7 @@ fun GoogleTvTopTabs(
         Spacer(Modifier.weight(1f))
         Row(
             modifier = Modifier
+                .graphicsLayer { alpha = barAlpha }
                 .clip(RoundedCornerShape(999.dp))
                 .background(Color(0x440B1221))
                 .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(999.dp))

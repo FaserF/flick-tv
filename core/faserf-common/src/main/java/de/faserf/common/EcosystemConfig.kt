@@ -65,9 +65,11 @@ data class FaserfRuntimeConfig(
     val appsOnlyMode: Boolean = false,
     val omniRouteUrl: String = "",
     val omniRouteApiKey: String = "",
-    val homeRowOrder: String = "smart_feed,your_apps,continue_watching,channels",
+    val homeRowOrder: String = "smart_feed,your_apps,continue_watching,jellyfin_recs,channels",
     val hiddenHomeRows: String = "",
     val homeTopSpacerDp: Int = 64,
+    val jellyfinClientPackage: String = "",
+    val tvWidgetsTabEnabled: Boolean = false,
     val wolMac: String = "",
     val mediaHubIconEnabled: Boolean = true,
     val hermesIconEnabled: Boolean = true,
@@ -177,9 +179,11 @@ class EcosystemConfigStore(context: Context) {
         appsOnlyMode = prefs.getBoolean("apps_only_mode", false),
         omniRouteUrl = prefs.getString("omniroute_url", "").orEmpty(),
         omniRouteApiKey = prefs.getString("omniroute_api_key", "").orEmpty(),
-        homeRowOrder = prefs.getString("home_row_order", "smart_feed,your_apps,continue_watching,channels").orEmpty().ifBlank { "smart_feed,your_apps,continue_watching,channels" },
+        homeRowOrder = prefs.getString("home_row_order", "smart_feed,your_apps,continue_watching,jellyfin_recs,channels").orEmpty().ifBlank { "smart_feed,your_apps,continue_watching,jellyfin_recs,channels" },
         hiddenHomeRows = prefs.getString("hidden_home_rows", "").orEmpty(),
         homeTopSpacerDp = prefs.getInt("home_top_spacer_dp", 64).coerceIn(48, 340),
+        jellyfinClientPackage = prefs.getString("jellyfin_client_package", "").orEmpty(),
+        tvWidgetsTabEnabled = prefs.getBoolean("tv_widgets_tab_enabled", false),
         wolMac = prefs.getString("wol_mac", "") ?: "",
         mediaHubIconEnabled = prefs.getBoolean("media_hub_icon_enabled", true),
         hermesIconEnabled = prefs.getBoolean("hermes_icon_enabled", true),
@@ -257,6 +261,8 @@ class EcosystemConfigStore(context: Context) {
             .putString("home_row_order", next.homeRowOrder)
             .putString("hidden_home_rows", next.hiddenHomeRows)
             .putInt("home_top_spacer_dp", next.homeTopSpacerDp.coerceIn(48, 340))
+            .putString("jellyfin_client_package", next.jellyfinClientPackage)
+            .putBoolean("tv_widgets_tab_enabled", next.tvWidgetsTabEnabled)
             .putString("wol_mac", next.wolMac)
             .putBoolean("media_hub_icon_enabled", next.mediaHubIconEnabled)
             .putBoolean("hermes_icon_enabled", next.hermesIconEnabled)
@@ -332,6 +338,8 @@ class EcosystemConfigStore(context: Context) {
             homeRowOrder = obj.optString("home_row_order", cur.homeRowOrder).ifBlank { cur.homeRowOrder },
             hiddenHomeRows = obj.optString("hidden_home_rows", cur.hiddenHomeRows),
             homeTopSpacerDp = obj.optInt("home_top_spacer_dp", cur.homeTopSpacerDp).coerceIn(48, 340),
+            jellyfinClientPackage = obj.optString("jellyfin_client_package", cur.jellyfinClientPackage),
+            tvWidgetsTabEnabled = obj.optBoolean("tv_widgets_tab_enabled", cur.tvWidgetsTabEnabled),
             wolMac = obj.optString("wol_mac", cur.wolMac),
             mediaHubIconEnabled = obj.optBoolean("media_hub_icon_enabled", cur.mediaHubIconEnabled),
             hermesIconEnabled = obj.optBoolean("hermes_icon_enabled", cur.hermesIconEnabled),
@@ -380,6 +388,8 @@ class EcosystemConfigStore(context: Context) {
         put("omniroute_configured", c.omniRouteUrl.isNotBlank())
         put("home_row_order", c.homeRowOrder)
         put("home_top_spacer_dp", c.homeTopSpacerDp)
+        put("jellyfin_client_package", c.jellyfinClientPackage)
+        put("tv_widgets_tab_enabled", c.tvWidgetsTabEnabled)
         put("wol_mac", c.wolMac)
         put("media_hub_icon_enabled", c.mediaHubIconEnabled)
         put("hermes_icon_enabled", c.hermesIconEnabled)

@@ -190,7 +190,28 @@ fun PixelPhoneShell(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                 ) { pageIdx ->
                     if (pageIdx == 0) {
-                        PixelPhoneWidgetsPage()
+                        val phoneCards = remember(apps, cfg) {
+                            de.faserf.common.SmartFeedEngine.buildLocalFeed(
+                                cfg = cfg,
+                                isPhone = true,
+                                installedPackages = apps.map { it.packageName }.toSet(),
+                            )
+                        }
+                        PixelPhoneWidgetsPage(
+                            cards = phoneCards,
+                            onOpenHa = {
+                                (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
+                                    app.flick.tv.EcosystemOverlay.LauncherThreeWay,
+                                )
+                            },
+                            onOpenMedia = onOpenMediaHub,
+                            onOpenRemote = {
+                                (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
+                                    app.flick.tv.EcosystemOverlay.TvRemote,
+                                )
+                            },
+                            onSnoozeAlert = { eid -> de.faserf.common.HaAlertInterpreter.snooze(eid) },
+                        )
                     } else {
                         val pageItems = pages[pageIdx - 1]
                         Column(

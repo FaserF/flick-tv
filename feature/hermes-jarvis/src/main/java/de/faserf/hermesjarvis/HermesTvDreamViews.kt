@@ -120,10 +120,13 @@ internal fun Context.buildTvDreamViews(settings: TvDreamSettings): TvDreamViews 
     clockRow.addView(clockTv); clockRow.addView(secTv); clockRow.addView(Space(this), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)); clockRow.addView(wallpaperCreditTv)
     contentColumn.addView(clockRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
-    val dateTv = TextView(this).apply { textSize = 16f; setTextColor(Color.parseColor("#E2E8F0")); setPadding(0, 0, 0, dreamDp(14)) }
-    val insightsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dreamDp(12)) }
+    val dateTv = TextView(this).apply { textSize = 16f; setTextColor(Color.parseColor("#E2E8F0")); setPadding(0, 0, 0, dreamDp(10)) }
+    val insightsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dreamDp(10)) }
     val kpiStripRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-    contentColumn.addView(dateTv); contentColumn.addView(insightsRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)); contentColumn.addView(kpiStripRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+    contentColumn.addView(dateTv)
+    contentColumn.addView(Space(this), LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+    contentColumn.addView(insightsRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+    contentColumn.addView(kpiStripRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     root.addView(contentColumn, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
     return TvDreamViews(root, bgImageA, bgImageB, vignetteView, powerSaveView, contentColumn, weatherSection, weatherMainTv, weatherLocTv, weatherSubTv, hourlyRow, warningTv, commuteTv, mediaCard, mediaBodyTv, clockTv, secTv, dateTv, insightsRow, kpiStripRow, wallpaperCreditTv)

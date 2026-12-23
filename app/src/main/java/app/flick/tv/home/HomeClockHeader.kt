@@ -1,9 +1,16 @@
 package app.flick.tv.home
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -30,8 +38,8 @@ import kotlinx.coroutines.delay
 import java.util.Date
 
 /**
- * Prominent top-left clock header with subtle drop shadow, minute-aligned ticking,
- * and OS-formatted date + optional weather line directly underneath.
+ * Flush, high-contrast Google TV Glass Clock Pill aligned vertically with the top tab bar.
+ * Always stays bright & legible from across the room (never dimmed when idle).
  */
 @Composable
 fun HomeClockHeader(
@@ -60,62 +68,77 @@ fun HomeClockHeader(
     }
 
     val shadow = remember {
-        Shadow(color = Color(0xBB000000), offset = Offset(0f, 2f), blurRadius = 10f)
+        Shadow(color = Color(0xCC000000), offset = Offset(0f, 1.5f), blurRadius = 8f)
     }
 
-    Column(
-        modifier = modifier,
-        horizontalAlignment = horizontalAlignment,
-        verticalArrangement = Arrangement.spacedBy(1.dp),
+    Row(
+        modifier = modifier
+            .height(44.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(Color(0x700B1221))
+            .border(1.dp, Color(0x30FFFFFF), RoundedCornerShape(999.dp))
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(
-            text = timeText,
-            style = TextStyle(
-                color = Color.White,
-                fontSize = 38.sp,
-                lineHeight = 38.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.8).sp,
-                fontFeatureSettings = "tnum",
-                shadow = shadow,
-            ),
-            maxLines = 1,
-        )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        Column(
+            horizontalAlignment = horizontalAlignment,
+            verticalArrangement = Arrangement.Center,
         ) {
             Text(
                 text = dateText,
                 style = TextStyle(
-                    color = Color(0xD9E2E8F0),
-                    fontSize = 10.5.sp,
+                    color = Color(0xFFE2E8F0),
+                    fontSize = 11.sp,
                     lineHeight = 13.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                     shadow = shadow,
                 ),
                 maxLines = 1,
             )
             if (showWeather && weather != null) {
-                Text("•", color = Color(0x9994A3B8), fontSize = 10.sp)
-                Icon(
-                    imageVector = weather.icon,
-                    contentDescription = weather.condition.label,
-                    tint = Color(0xD9E2E8F0),
-                    modifier = Modifier.size(12.dp),
-                )
-                Text(
-                    text = "${weather.temperature}°",
-                    style = TextStyle(
-                        color = Color(0xD9E2E8F0),
-                        fontSize = 10.5.sp,
-                        lineHeight = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        shadow = shadow,
-                    ),
-                    maxLines = 1,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Icon(
+                        imageVector = weather.icon,
+                        contentDescription = weather.condition.label,
+                        tint = Color(0xFF93C5FD),
+                        modifier = Modifier.size(11.dp),
+                    )
+                    Text(
+                        text = "${weather.temperature}°C",
+                        style = TextStyle(
+                            color = Color(0xFF93C5FD),
+                            fontSize = 10.5.sp,
+                            lineHeight = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            shadow = shadow,
+                        ),
+                        maxLines = 1,
+                    )
+                }
             }
         }
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .height(24.dp)
+                .background(Color(0x33FFFFFF)),
+        )
+        Text(
+            text = timeText,
+            style = TextStyle(
+                color = Color.White,
+                fontSize = 28.sp,
+                lineHeight = 28.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.5).sp,
+                fontFeatureSettings = "tnum",
+                shadow = shadow,
+            ),
+            maxLines = 1,
+        )
     }
 }

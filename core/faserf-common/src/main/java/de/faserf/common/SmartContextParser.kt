@@ -33,6 +33,7 @@ object SmartContextParser {
         val activeLightNames = mutableListOf<String>()
         var weatherCard: SmartFeedCard? = null
         var alertCard: SmartFeedCard? = null
+        val calendarEvents = mutableListOf<CalendarEventItem>()
         val dealCards = mutableListOf<Pair<Double, SmartFeedCard>>()
 
         for (i in 0 until arr.length()) {
@@ -87,30 +88,78 @@ object SmartContextParser {
                     )
                 }
 
-                // 4. Genuine home alerts only (doors, windows, smoke, leak, motion — never MyDealz or routers)
+                // 4. Genuine home alerts interpreted into What happened / Meaning / Action
                 alertCard == null && lowerEid.startsWith("binary_sensor.") && state == "on" &&
                     !lowerEid.contains("mydealz") &&
+                    !HaAlertInterpreter.isSnoozed(eid) &&
                     noisyKeywords.none { it in lowerEid } &&
                     (lowerEid.contains("door") || lowerEid.contains("window") || lowerEid.contains("fenster") ||
                         lowerEid.contains("tur") || lowerEid.contains("smoke") || lowerEid.contains("leak") ||
-                        lowerEid.contains("water") || lowerEid.contains("rauch")) -> {
+                        lowerEid.contains("water") || lowerEid.contains("rauch") || lowerEid.contains("problem") ||
+                        lowerEid.contains("tank") || lowerEid.contains("attachment")) -> {
+                    val interpreted = HaAlertInterpreter.interpret(eid, friendly, state)
                     alertCard = SmartFeedCard(
                         id = "ha_alert",
-                        badge = "HOME ALERT",
-                        title = friendly,
-                        subtitle = "Active right now · ${DeviceCopy.inspectTarget(isPhone, "Home Assistant")}",
-                        actionType = "tab_ha",
-                        accentHex = "#FB7185",
+                        badge = "HOME ALERT · ${interpreted.severity.uppercase(Locale.ROOT)}",
+                        title = interpreted.whatHappened,
+                        subtitle = "${interpreted.whatItMeans} → ${interpreted.whatToDo}",
+                        actionType = interpreted.quickActionType,
+                        target = eid,
+                        accentHex = interpreted.accentHex,
                         qrUrl = dashUrl,
                         qrCaption = DeviceCopy.inspectTarget(isPhone, "in Home Assistant"),
-                        iconKey = "alert",
+                        iconKey = interpreted.iconKey,
+                        quickActions = listOf(
+                            SmartFeedAction("ha_open_alert", "In HA", "tab_ha", eid),
+                            SmartFeedAction("ha_snooze_alert", "2h Snooze", "snooze_alert", eid),
+                        ),
                     )
+                }
+
+                // 5. HA Calendar entities fed through SmartCalendarEngine (waste & all-day intelligence)
+                lowerEid.startsWith("calendar.") && (state == "on" || attrs.optString("message").isNotBlank()) -> {
+                    val msg = attrs.optString("message").trim()
+                    val startRaw = attrs.optString("start_time").trim()
+                    val startMs = parseHaDateTime(startRaw) ?: System.currentTimeMillis()
+                    val endRaw = attrs.optString("end_time").trim()
+                    val endMs = parseHaDateTime(endRaw) ?: startMs
+                    val allDay = attrs.optBoolean("all_day", startRaw.length <= 10)
+                    if (msg.isNotBlank()) {
+                        calendarEvents.add(
+                            CalendarEventItem(
+                                title = msg,
+                                description = attrs.optString("description").trim(),
+                                location = attrs.optString("location").trim(),
+                                startEpochMs = startMs,
+                                endEpochMs = endMs,
+                                isAllDay = allDay,
+                            ),
+                        )
+                    }
                 }
             }
         }
 
+        val calSummary = SmartCalendarEngine.summarize(calendarEvents)
         return buildList {
             alertCard?.let(::add)
+            if (calSummary != null) {
+                val upcoming = calSummary.upcomingLines.take(2).joinToString(" · ")
+                val detail = listOf(calSummary.primaryDetail, upcoming).filter { it.isNotBlank() }.joinToString("  •  ")
+                add(
+                    SmartFeedCard(
+                        id = "ha_calendar",
+                        badge = calSummary.badge,
+                        title = calSummary.primaryTitle,
+                        subtitle = detail,
+                        actionType = "tab_ha",
+                        accentHex = calSummary.accentHex,
+                        qrUrl = dashUrl,
+                        qrCaption = DeviceCopy.openTarget(isPhone, "calendar & dashboard"),
+                        iconKey = "calendar",
+                    ),
+                )
+            }
             weatherCard?.let(::add)
             if (activeLightNames.isNotEmpty()) {
                 val count = activeLightNames.size
@@ -136,6 +185,18 @@ object SmartContextParser {
             }
             dealCards.sortedByDescending { it.first }.take(1).forEach { add(it.second) }
         }
+    }
+
+    private fun parseHaDateTime(raw: String): Long? {
+        if (raw.isBlank()) return null
+        val patterns = listOf("yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd")
+        for (p in patterns) {
+            val parsed = runCatching {
+                java.text.SimpleDateFormat(p, Locale.ROOT).parse(raw.take(p.length))?.time
+            }.getOrNull()
+            if (parsed != null) return parsed
+        }
+        return null
     }
 
     fun buildDreamInsights(arr: JSONArray): List<DreamInsightItem> {

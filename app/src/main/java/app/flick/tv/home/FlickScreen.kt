@@ -115,6 +115,8 @@ fun FlickScreen(
     onSmartFeedLongPressQr: (de.faserf.common.SmartFeedCard) -> Unit = {},
     onSmartFeedQuickAction: (de.faserf.common.SmartFeedCard, de.faserf.common.SmartFeedAction) -> Unit = { c, _ -> onSmartFeedClick(c) },
     onContinueFocus: (de.faserf.common.SeerrWallpaperItem?) -> Unit = {},
+    jellyfinRecs: List<de.faserf.common.JellyfinRecItem> = emptyList(),
+    onJellyfinRecClick: (de.faserf.common.JellyfinRecItem) -> Unit = {},
 ) {
     if (state.recoveryRequired) {
         RecoveryScreen(actions.openRecoverySettings)
@@ -145,6 +147,7 @@ fun FlickScreen(
     val feedScroll = rememberLazyListState()
     val appsScroll = rememberLazyListState()
     val continueScroll = rememberLazyListState()
+    val jellyfinRecsScroll = rememberLazyListState()
     val channelScroll = rememberLazyListState()
     val homeListState = rememberLazyListState()
     val shortcutScope = rememberCoroutineScope()
@@ -155,7 +158,7 @@ fun FlickScreen(
     var homePlaced by remember { mutableStateOf(false) }
     var activeRowKey by remember { mutableStateOf("smart_feed") }
     LaunchedEffect(activeRowKey) {
-        if (activeRowKey != "continue_watching") onContinueFocus(null)
+        if (activeRowKey != "continue_watching" && activeRowKey != "jellyfin_recs") onContinueFocus(null)
     }
     var focusedIndexInRow by remember { mutableIntStateOf(0) }
     var lastBackPressMs by remember { mutableStateOf(0L) }
@@ -623,6 +626,41 @@ fun FlickScreen(
                                         )
                                     }
                                 }
+                            }
+                        }
+                    }
+                    "jellyfin_recs" -> if (!child && jellyfinRecs.isNotEmpty()) {
+                        item(key = "jellyfin-recs") {
+                            val al by animateFloatAsState(rowAlphaTarget, tween(180), label = "jfRecAlpha")
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier
+                                    .graphicsLayer { alpha = al }
+                                    .onFocusChanged { if (it.hasFocus) activeRowKey = "jellyfin_recs" },
+                            ) {
+                                Text(
+                                    "For You · Jellyfin",
+                                    fontSize = (15 * fontScale).sp,
+                                    color = Color.White.copy(alpha = .90f),
+                                    modifier = Modifier.padding(horizontal = rowStartPad),
+                                )
+                                JellyfinRecsRow(
+                                    items = jellyfinRecs,
+                                    scrollState = jellyfinRecsScroll,
+                                    startPad = rowStartPad,
+                                    enabled = backgroundEnabled,
+                                    itemModifier = { index, rec ->
+                                        homeFocus(
+                                            "jfrec:" + rec.id,
+                                            startBoundary = index == 0,
+                                            endBoundary = index == jellyfinRecs.lastIndex,
+                                            rowKey = "jellyfin_recs",
+                                            itemIndex = index,
+                                        )
+                                    },
+                                    onFocused = { backdrop -> onContinueFocus(backdrop) },
+                                    onClick = onJellyfinRecClick,
+                                )
                             }
                         }
                     }

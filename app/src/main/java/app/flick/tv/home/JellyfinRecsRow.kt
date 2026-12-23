@@ -1,0 +1,174 @@
+package app.flick.tv.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Text
+import app.flick.tv.ui.components.TvFocusSurface
+import app.flick.tv.ui.theme.TvLayout
+import coil.compose.AsyncImage
+import coil.request.CachePolicy
+import coil.request.ImageRequest
+import de.faserf.common.JellyfinRecItem
+import de.faserf.common.SeerrWallpaperItem
+
+/**
+ * Personalized Jellyfin Recommendation Rail (40% Latest + 60% Taste-Matched Back-Catalog).
+ * Placed directly beneath Continue Watching; launches the configured client app (e.g. Plezy).
+ */
+@Composable
+internal fun JellyfinRecsRow(
+    items: List<JellyfinRecItem>,
+    scrollState: LazyListState,
+    startPad: androidx.compose.ui.unit.Dp,
+    enabled: Boolean,
+    itemModifier: (Int, JellyfinRecItem) -> Modifier,
+    onFocused: (SeerrWallpaperItem) -> Unit,
+    onClick: (JellyfinRecItem) -> Unit,
+) {
+    LazyRow(
+        state = scrollState,
+        modifier = Modifier.fillMaxWidth().horizontalFadingEdges(scrollState, startFade = 56.dp, endFade = 40.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = startPad, end = TvLayout.SafeHorizontal, top = 4.dp, bottom = 6.dp),
+    ) {
+        itemsIndexed(items, key = { _, it -> "jf_rec_${it.id}" }) { index, rec ->
+            JellyfinRecCard(
+                item = rec,
+                enabled = enabled,
+                modifier = itemModifier(index, rec),
+                onFocused = {
+                    if (rec.backdropUrl.startsWith("http")) {
+                        onFocused(
+                            SeerrWallpaperItem(
+                                id = "jf_${rec.id}",
+                                title = rec.title,
+                                year = rec.year,
+                                rating = rec.imdb,
+                                genres = listOfNotNull(
+                                    rec.rottenTomatoes.takeIf { it.isNotBlank() }?.let { "🍅 $it" },
+                                    rec.qualityTag.takeIf { it.isNotBlank() },
+                                    rec.reasonTag.takeIf { it.isNotBlank() },
+                                ),
+                                overview = rec.subtitle,
+                                backdropUrl = rec.backdropUrl,
+                                recommendedFor = "YOU",
+                                mediaType = rec.mediaType,
+                            ),
+                        )
+                    }
+                },
+                onClick = { onClick(rec) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun JellyfinRecCard(
+    item: JellyfinRecItem,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onFocused: () -> Unit,
+    onClick: () -> Unit,
+) {
+    val context = LocalContext.current
+    val req = remember(item.backdropUrl, context) {
+        ImageRequest.Builder(context)
+            .data(item.backdropUrl)
+            .size(392, 220)
+            .crossfade(false)
+            .allowHardware(true)
+            .memoryCachePolicy(CachePolicy.ENABLED)
+            .diskCachePolicy(CachePolicy.ENABLED)
+            .build()
+    }
+    TvFocusSurface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier
+            .size(184.dp, 103.dp)
+            .onFocusChanged { if (it.isFocused) onFocused() },
+    ) {
+        AsyncImage(
+            model = req,
+            contentDescription = item.title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.62f).background(
+                Brush.verticalGradient(listOf(Color.Transparent, Color(0xEA020617))),
+            ),
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(6.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(if (item.isNew) Color(0xDD10B981) else Color(0xB8020617))
+                .border(0.5.dp, Color(0x40FFFFFF), RoundedCornerShape(999.dp))
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+        ) {
+            Text(
+                item.reasonTag.ifBlank { if (item.isNew) "NEW" else "FOR YOU" },
+                color = if (item.isNew) Color(0xFF022C22) else Color(0xFFE2E8F0),
+                fontSize = 7.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+        }
+        if (item.imdb.isNotBlank() || item.rottenTomatoes.isNotBlank() || item.year.isNotBlank() || item.qualityTag.isNotBlank()) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0xC2020617))
+                    .border(0.5.dp, Color(0x38FFFFFF), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                if (item.imdb.isNotBlank()) Text("★ ${item.imdb}", color = Color(0xFFF5C518), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                if (item.rottenTomatoes.isNotBlank()) Text("🍅 ${item.rottenTomatoes}", color = Color(0xFFFB7185), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                if (item.year.isNotBlank()) Text(item.year, color = Color(0xFFE2E8F0), fontSize = 7.5.sp, maxLines = 1)
+                if (item.qualityTag.isNotBlank()) Text(item.qualityTag, color = Color(0xFF7DD3FC), fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+        }
+        Column(
+            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
+        ) {
+            Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+            Text(item.genres.take(2).joinToString(" · ").ifBlank { item.mediaType }, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color(0xFFCBD5E1), fontSize = 9.5.sp)
+        }
+    }
+}

@@ -60,9 +60,11 @@ object EcosystemConfigKeys {
         SettingSpec("apps_only_mode", SettingType.Bool, "false", store = "ecosystem"),
         SettingSpec("omniroute_url", SettingType.String, "", store = "ecosystem"),
         SettingSpec("omniroute_api_key", SettingType.String, "", secret = true, store = "ecosystem"),
-        SettingSpec("home_row_order", SettingType.String, "smart_feed,your_apps,continue_watching,channels", store = "ecosystem"),
+        SettingSpec("home_row_order", SettingType.String, "smart_feed,your_apps,continue_watching,jellyfin_recs,channels", store = "ecosystem"),
         SettingSpec("hidden_home_rows", SettingType.String, "", store = "ecosystem"),
         SettingSpec("home_top_spacer_dp", SettingType.Int, "64", 48.0, 340.0, store = "ecosystem"),
+        SettingSpec("jellyfin_client_package", SettingType.String, "", description = "Override Jellyfin client app package (e.g. com.edde746.plezy)", store = "ecosystem"),
+        SettingSpec("tv_widgets_tab_enabled", SettingType.Bool, "false", description = "Enable opt-in universal Widgets tab on TV", store = "ecosystem"),
         SettingSpec("wol_mac", SettingType.String, "", store = "ecosystem"),
         SettingSpec("omdb_api_key", SettingType.String, "", secret = true, description = "Optional OMDb API key for IMDb/Rotten Tomatoes badges", store = "ecosystem"),
         SettingSpec("mdblist_api_key", SettingType.String, "", secret = true, description = "Optional MDBList API key for IMDb/Rotten Tomatoes badges", store = "ecosystem"),
@@ -126,6 +128,8 @@ object EcosystemConfigKeys {
         "home_row_order" -> c.homeRowOrder
         "hidden_home_rows" -> c.hiddenHomeRows
         "home_top_spacer_dp" -> c.homeTopSpacerDp
+        "jellyfin_client_package" -> c.jellyfinClientPackage
+        "tv_widgets_tab_enabled" -> c.tvWidgetsTabEnabled
         "wol_mac" -> c.wolMac
         "omdb_api_key" -> c.omdbApiKey
         "mdblist_api_key" -> c.mdblistApiKey
