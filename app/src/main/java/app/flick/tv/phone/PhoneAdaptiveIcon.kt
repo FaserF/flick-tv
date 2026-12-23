@@ -76,10 +76,9 @@ fun rememberCachedPhoneIcon(
         PhoneIconKey(entry.packageName, shape, themed, bgTint, fgTint)
     }
     return produceState(initialValue = PhoneIconCache.peek(key), key) {
-        if (value == null) {
-            value = withContext(Dispatchers.Default) {
-                PhoneIconCache.getOrRender(context, entry, shape, themed, bgTint, fgTint)
-            }
+        val current = value
+        value = current ?: withContext(Dispatchers.Default) {
+            PhoneIconCache.getOrRender(context, entry, shape, themed, bgTint, fgTint)
         }
     }.value
 }
