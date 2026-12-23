@@ -71,13 +71,13 @@ class NsdCastDiscovery(
                                 ?: setOf("video", "live_tv", "music_queue")
                             registry.upsert(
                                 CastServiceAnnouncement(
-                                    receiverId = id,
+                                    id = id,
                                     name = name,
                                     host = host,
                                     port = info.port,
                                     wsPath = path,
                                     capabilities = caps,
-                                    source = CastDiscoverySource.DNS_SD,
+                                    source = CastDiscoverySource.MDNS,
                                 ),
                             )
                         }
@@ -136,10 +136,10 @@ class NsdCastDiscovery(
         val manager = nsd ?: return
         if (registered.get()) withdraw()
         val info = NsdServiceInfo().apply {
-            serviceName = announcement.name.ifBlank { announcement.receiverId }
+            serviceName = announcement.name.ifBlank { announcement.id }
             this.serviceType = this@NsdCastDiscovery.serviceType
             port = announcement.port
-            setAttribute("id", announcement.receiverId)
+            setAttribute("id", announcement.id)
             setAttribute("name", announcement.name)
             setAttribute("path", announcement.wsPath)
             setAttribute("caps", announcement.capabilities.joinToString(","))

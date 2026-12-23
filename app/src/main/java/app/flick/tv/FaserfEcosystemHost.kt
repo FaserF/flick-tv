@@ -192,13 +192,13 @@ class FaserfEcosystemHost(private val context: Context) {
             castDiscovery.start()
             castDiscovery.advertise(
                 CastServiceAnnouncement(
-                    receiverId = cfg.deviceId,
+                    id = cfg.deviceId,
                     name = receiverName,
                     host = "127.0.0.1",
                     port = port,
                     wsPath = CastProtocol.DEFAULT_WS_PATH,
                     capabilities = setOf("video", "live_tv", "music_queue"),
-                    source = CastDiscoverySource.DNS_SD,
+                    source = CastDiscoverySource.MDNS,
                 ),
             )
             FaserfLogger.i("EcosystemHost", "CastReceiverServer listening on :$port")

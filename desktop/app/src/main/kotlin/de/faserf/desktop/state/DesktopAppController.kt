@@ -302,6 +302,8 @@ class DesktopAppController(
                 is FaserfDeepLink.MusicOpen,
                 is FaserfDeepLink.MusicPlay,
                 -> navigate(DesktopRoute.MUSIC)
+                is FaserfDeepLink.Store,
+                -> navigate(DesktopRoute.HUB)
             }
             return
         }

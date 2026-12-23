@@ -67,7 +67,8 @@ class AndroidCatalogue(context: Context) {
             buildList {
                 for (i in 0 until arr.length()) {
                     val o = arr.optJSONObject(i) ?: continue
-                    val pkg = o.optString("p").ifBlank { continue }
+                    val pkg = o.optString("p")
+                    if (pkg.isBlank()) continue
                     add(
                         AppEntry(
                             packageName = pkg,

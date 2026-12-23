@@ -113,6 +113,9 @@ internal fun FaserfOverlayHost(
                 sharedDomainClient = ecosystem.hermesDomainClient,
             )
         }
+        EcosystemOverlay.Cinema,
+        EcosystemOverlay.Music,
+        EcosystemOverlay.Video,
         EcosystemOverlay.MediaHub -> {
             if (ecoCfg.mediaHubNativeEnabled) {
                 BackHandler { dismissOverlay() }
@@ -121,7 +124,7 @@ internal fun FaserfOverlayHost(
                     onBackHome = dismissOverlay,
                     onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
                     configStore = ecosystem.configStore,
-                    onOpenSpotify = { q -> app.flick.tv.home.openSpotifyQuery(context, q) },
+                    onOpenSpotify = { q -> app.flick.tv.home.routeMusicQueryNatively(ecosystem.playbackController, q) { ecosystem.openOverlay(EcosystemOverlay.Music) } },
                     initialAiMood = pendingMusicAiMood,
                     onAiMoodConsumed = onMusicAiMoodConsumed,
                 )
