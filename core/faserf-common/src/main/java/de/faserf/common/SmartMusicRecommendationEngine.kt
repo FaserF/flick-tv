@@ -58,7 +58,7 @@ object SmartMusicRecommendationEngine {
 
     private val aiHttp = OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(18, TimeUnit.SECONDS)
         .build()
 
     private val artworkHttp = OkHttpClient.Builder()
@@ -208,7 +208,9 @@ object SmartMusicRecommendationEngine {
     private fun fetchFromOmniRoute(cfg: FaserfRuntimeConfig, mood: String, hourOfDay: Int): SmartMusicDiscovery? {
         val system = "Return ONLY strict JSON matching {\"shelves\":[{\"id\":\"\",\"title\":\"\",\"badge\":\"\",\"items\":[{\"id\":\"\",\"title\":\"\",\"artist\":\"\",\"album\":\"\",\"reason\":\"\",\"mood\":\"\",\"spotify_query\":\"\"}]}]} with 3 shelves: 'For You · AI Picks', 'Spotify Discovery Mix', and '$mood' (4 tracks each)."
         val body = callOmniRoute(cfg, system, "Hour: $hourOfDay:00. Mood: $mood. Pick vibrant real songs with concise reasons.") ?: return null
-        return parseOmniRouteJson(body, mood, hourOfDay)
+        val parsed = parseOmniRouteJson(body, mood, hourOfDay)
+        if (parsed == null) FaserfLogger.w("SmartMusic", "OmniRoute recommendations JSON parse failed (len=${body.length})")
+        return parsed
     }
 
     private fun fetchPlaylistFromOmniRoute(cfg: FaserfRuntimeConfig, prompt: String, limit: Int): MusicRecShelf? {
@@ -230,7 +232,14 @@ object SmartMusicRecommendationEngine {
             val key = cfg.omniRouteApiKey.trim()
             if (key.isNotBlank()) header("Authorization", "Bearer $key")
         }.build()
-        return runCatching { aiHttp.newCall(req).execute().use { if (!it.isSuccessful) null else it.body?.string() } }.getOrNull()
+        return runCatching {
+            aiHttp.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    FaserfLogger.w("SmartMusic", "OmniRoute HTTP ${resp.code} for model ${cfg.omniRouteModel}")
+                    null
+                } else resp.body?.string()
+            }
+        }.onFailure { err -> FaserfLogger.w("SmartMusic", "OmniRoute request failed: ${err.message}", err) }.getOrNull()
     }
 
     private fun enrichDiscovery(discovery: SmartMusicDiscovery): SmartMusicDiscovery {
