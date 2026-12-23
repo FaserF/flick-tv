@@ -1,0 +1,298 @@
+// SPDX-License-Identifier: MIT
+package de.faserf.hamqtt
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import de.faserf.common.EcosystemConfigStore
+import de.faserf.updater.BuiltInUpdateCatalog
+import de.faserf.updater.DetectionState
+import de.faserf.updater.InstallPhase
+import de.faserf.updater.ManagedUpdateItem
+import de.faserf.updater.UpdateCategory
+import de.faserf.updater.UpdateTargetKind
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+
+/**
+ * Handles OS OTA, Google Play System Updates (Mainline), Play Store client update,
+ * aggregated Play Store app updates, and server-side Revera / Media Hub plugins.
+ */
+class SystemAndPlayUpdater(
+    private val context: Context,
+    private val configStore: EcosystemConfigStore,
+    private val adb: LoopbackAdbClient,
+    private val http: OkHttpClient,
+    private val onProgress: (ManagedUpdateItem) -> Unit,
+) {
+    private fun devId(): String = configStore.current.deviceId
+    private fun devName(): String = configStore.current.deviceName
+
+    suspend fun checkSystemOs(): ManagedUpdateItem = withContext(Dispatchers.IO) {
+        val patch = Build.VERSION.SECURITY_PATCH
+        val installed = "Android ${Build.VERSION.RELEASE} ($patch)"
+        val pendingSummary = if (configStore.current.localAdbEnabled) {
+            adb.shell(
+                "dumpsys package com.google.android.gms | grep -i -E 'update_available|ota' | head -n 3",
+                configStore.current.localAdbHost,
+                configStore.current.localAdbPort,
+            ).getOrNull().orEmpty().trim()
+        } else {
+            ""
+        }
+        val hasPending = pendingSummary.contains("update_available=true", ignoreCase = true)
+        ManagedUpdateItem(
+            id = BuiltInUpdateCatalog.ID_SYSTEM_OS,
+            deviceId = devId(),
+            deviceName = devName(),
+            title = "System OS",
+            subtitle = "Security patch $patch",
+            kind = UpdateTargetKind.SYSTEM_OS,
+            category = UpdateCategory.SYSTEM_AND_PLAY,
+            sourceLabel = "Android OTA",
+            detectionState = DetectionState.DETECTED,
+            installedVersion = installed,
+            latestVersion = if (hasPending) "OTA pending" else installed,
+            hasUpdate = hasPending,
+            updatedAtMs = System.currentTimeMillis(),
+        )
+    }
+
+    suspend fun triggerSystemOsUpdate(current: ManagedUpdateItem) = withContext(Dispatchers.IO) {
+        onProgress(current.copy(phase = InstallPhase.INSTALLING, progressPct = 20))
+        runCatching {
+            context.startActivity(Intent("android.settings.SYSTEM_UPDATE_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure {
+            runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+        delay(2_200L)
+        LauncherAccessibilityService.instance?.clickNodeByText(
+            listOf("Check for update", "Nach Updates suchen", "Download", "Herunterladen", "Install", "Installieren"),
+        )
+        onProgress(current.copy(phase = InstallPhase.IDLE, progressPct = null))
+    }
+
+    fun checkPlaySystem(): ManagedUpdateItem {
+        val info = runCatching {
+            context.packageManager.getPackageInfo(BuiltInUpdateCatalog.PKG_PLAY_SYSTEM, 0)
+        }.getOrNull()
+        val installed = info?.versionName?.takeIf { it.isNotBlank() } ?: Build.VERSION.SECURITY_PATCH
+        val code = info?.let { if (Build.VERSION.SDK_INT >= 28) it.longVersionCode else @Suppress("DEPRECATION") it.versionCode.toLong() } ?: 0L
+        return ManagedUpdateItem(
+            id = BuiltInUpdateCatalog.ID_PLAY_SYSTEM,
+            deviceId = devId(),
+            deviceName = devName(),
+            title = "Google Play System Updates",
+            subtitle = "Project Mainline modules",
+            packageName = BuiltInUpdateCatalog.PKG_PLAY_SYSTEM,
+            kind = UpdateTargetKind.PLAY_SYSTEM,
+            category = UpdateCategory.SYSTEM_AND_PLAY,
+            sourceLabel = "Mainline",
+            detectionState = if (info != null) DetectionState.DETECTED else DetectionState.NOT_DETECTED,
+            installedVersion = installed,
+            installedVersionCode = code,
+            latestVersion = installed,
+            hasUpdate = false,
+            updatedAtMs = System.currentTimeMillis(),
+        )
+    }
+
+    suspend fun triggerPlaySystemUpdate(current: ManagedUpdateItem) = withContext(Dispatchers.IO) {
+        onProgress(current.copy(phase = InstallPhase.INSTALLING, progressPct = 20))
+        val intents = listOf(
+            Intent("android.settings.MODULE_UPDATE_SETTINGS"),
+            Intent("com.google.android.gms.settings.MODULE_UPDATE_SETTINGS"),
+            Intent(Settings.ACTION_SECURITY_SETTINGS),
+        )
+        intents.firstOrNull { intent ->
+            runCatching {
+                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                true
+            }.getOrDefault(false)
+        }
+        delay(2_200L)
+        LauncherAccessibilityService.instance?.clickNodeByText(
+            listOf("Google Play system update", "Google Play-Systemupdate", "Check for update", "Nach Updates suchen", "Download & install", "Herunterladen und installieren"),
+        )
+        onProgress(current.copy(phase = InstallPhase.IDLE, progressPct = null))
+    }
+
+    fun checkPlayStoreApp(): ManagedUpdateItem {
+        val info = runCatching {
+            context.packageManager.getPackageInfo(BuiltInUpdateCatalog.PKG_PLAY_STORE, 0)
+        }.getOrNull()
+        val ver = info?.versionName.orEmpty().substringBefore(' ').ifBlank { info?.versionName.orEmpty() }
+        val code = info?.let { if (Build.VERSION.SDK_INT >= 28) it.longVersionCode else @Suppress("DEPRECATION") it.versionCode.toLong() } ?: 0L
+        return ManagedUpdateItem(
+            id = BuiltInUpdateCatalog.ID_PLAY_STORE_APP,
+            deviceId = devId(),
+            deviceName = devName(),
+            title = "Google Play Store",
+            subtitle = "Play Store client app",
+            packageName = BuiltInUpdateCatalog.PKG_PLAY_STORE,
+            kind = UpdateTargetKind.PLAY_STORE_APP,
+            category = UpdateCategory.SYSTEM_AND_PLAY,
+            sourceLabel = "Play Store",
+            detectionState = if (info != null) DetectionState.DETECTED else DetectionState.NOT_DETECTED,
+            installedVersion = ver,
+            installedVersionCode = code,
+            latestVersion = ver,
+            updatedAtMs = System.currentTimeMillis(),
+        )
+    }
+
+    suspend fun triggerPlayStoreSelfUpdate(current: ManagedUpdateItem) = withContext(Dispatchers.IO) {
+        onProgress(current.copy(phase = InstallPhase.INSTALLING, progressPct = 20))
+        runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse("market://settings"))
+                    .setPackage(BuiltInUpdateCatalog.PKG_PLAY_STORE)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+        delay(2_200L)
+        LauncherAccessibilityService.instance?.clickNodeByText(
+            listOf("About", "Über", "Update Play Store", "Play Store aktualisieren"),
+        )
+        onProgress(current.copy(phase = InstallPhase.IDLE, progressPct = null))
+    }
+
+    suspend fun checkPlayStoreApps(): ManagedUpdateItem = withContext(Dispatchers.IO) {
+        val installed = runCatching {
+            context.packageManager.getPackageInfo(BuiltInUpdateCatalog.PKG_PLAY_STORE, 0)
+        }.isSuccess
+        val notice = LauncherNotificationListenerService.lastPlayStoreUpdateNotice
+        val count = if (installed && configStore.current.localAdbEnabled) {
+            adb.shell(
+                "pm list packages -i | grep -c 'installer=com.android.vending'",
+                configStore.current.localAdbHost,
+                configStore.current.localAdbPort,
+            ).getOrNull()?.trim().orEmpty()
+        } else {
+            ""
+        }
+        val label = if (count.isNotBlank()) "$count Play apps" else "Play Store"
+        ManagedUpdateItem(
+            id = BuiltInUpdateCatalog.ID_PLAY_STORE_APPS,
+            deviceId = devId(),
+            deviceName = devName(),
+            title = "Play Store App Updates",
+            subtitle = notice.ifBlank { "All apps managed via Google Play" },
+            packageName = BuiltInUpdateCatalog.PKG_PLAY_STORE,
+            kind = UpdateTargetKind.PLAY_STORE_APPS,
+            category = UpdateCategory.SYSTEM_AND_PLAY,
+            sourceLabel = "Play Store",
+            detectionState = if (installed) DetectionState.DETECTED else DetectionState.NOT_DETECTED,
+            installedVersion = label,
+            latestVersion = if (notice.isNotBlank()) "Updates pending" else label,
+            hasUpdate = notice.isNotBlank(),
+            updatedAtMs = System.currentTimeMillis(),
+        )
+    }
+
+    suspend fun triggerPlayStoreUpdateAll(current: ManagedUpdateItem) = withContext(Dispatchers.IO) {
+        onProgress(current.copy(phase = InstallPhase.INSTALLING, progressPct = 10))
+        runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse("market://myapps"))
+                    .setPackage(BuiltInUpdateCatalog.PKG_PLAY_STORE)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+        delay(2_800L)
+        LauncherAccessibilityService.instance?.clickNodeByText(
+            listOf("Update all", "Alle aktualisieren", "Updates"),
+        )
+        LauncherNotificationListenerService.lastPlayStoreUpdateNotice = ""
+        onProgress(current.copy(phase = InstallPhase.DONE, progressPct = 100, hasUpdate = false))
+    }
+
+    suspend fun checkReveraPlugins(): ManagedUpdateItem = withContext(Dispatchers.IO) {
+        val cfg = configStore.current
+        if (!cfg.mediaHubConfigured) {
+            return@withContext ManagedUpdateItem(
+                id = BuiltInUpdateCatalog.ID_REVERA_PLUGINS,
+                deviceId = devId(),
+                deviceName = devName(),
+                title = "Revera Plugins",
+                subtitle = "Configure Media Hub URL in Settings",
+                kind = UpdateTargetKind.REVERA_PLUGINS,
+                category = UpdateCategory.APPS,
+                sourceLabel = "Media Hub API",
+                detectionState = DetectionState.UNCONFIGURED,
+                updatedAtMs = System.currentTimeMillis(),
+            )
+        }
+        runCatching {
+            val req = Request.Builder()
+                .url("${cfg.mediaHubUrl.trimEnd('/')}/api/extensions")
+                .apply { if (cfg.mediaHubToken.isNotBlank()) header("Authorization", "Bearer ${cfg.mediaHubToken}") }
+                .build()
+            http.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) error("HTTP ${resp.code}")
+                val body = resp.body?.string().orEmpty()
+                val arr = runCatching { JSONObject(body).optJSONArray("extensions") }.getOrNull()
+                val total = arr?.length() ?: 0
+                val updates = (0 until total).count { i ->
+                    arr?.optJSONObject(i)?.optBoolean("update_available", false) == true
+                }
+                ManagedUpdateItem(
+                    id = BuiltInUpdateCatalog.ID_REVERA_PLUGINS,
+                    deviceId = devId(),
+                    deviceName = devName(),
+                    title = "Revera Plugins",
+                    subtitle = "$total extension(s) on Media Hub",
+                    kind = UpdateTargetKind.REVERA_PLUGINS,
+                    category = UpdateCategory.APPS,
+                    sourceLabel = "Media Hub API",
+                    detectionState = DetectionState.DETECTED,
+                    installedVersion = "$total installed",
+                    latestVersion = if (updates > 0) "$updates update(s)" else "$total installed",
+                    hasUpdate = updates > 0,
+                    updatedAtMs = System.currentTimeMillis(),
+                )
+            }
+        }.getOrElse { err ->
+            ManagedUpdateItem(
+                id = BuiltInUpdateCatalog.ID_REVERA_PLUGINS,
+                deviceId = devId(),
+                deviceName = devName(),
+                title = "Revera Plugins",
+                subtitle = "Media Hub extension check failed",
+                kind = UpdateTargetKind.REVERA_PLUGINS,
+                category = UpdateCategory.APPS,
+                sourceLabel = "Media Hub API",
+                detectionState = DetectionState.DETECTED,
+                error = err.message.orEmpty(),
+                updatedAtMs = System.currentTimeMillis(),
+            )
+        }
+    }
+
+    suspend fun triggerReveraPluginsUpdate(current: ManagedUpdateItem) = withContext(Dispatchers.IO) {
+        val cfg = configStore.current
+        if (!cfg.mediaHubConfigured) return@withContext
+        onProgress(current.copy(phase = InstallPhase.INSTALLING, progressPct = 40))
+        runCatching {
+            val req = Request.Builder()
+                .url("${cfg.mediaHubUrl.trimEnd('/')}/api/extensions/update-all")
+                .apply { if (cfg.mediaHubToken.isNotBlank()) header("Authorization", "Bearer ${cfg.mediaHubToken}") }
+                .post("{}".toRequestBody("application/json".toMediaType()))
+                .build()
+            http.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) error("HTTP ${resp.code}")
+            }
+            onProgress(current.copy(phase = InstallPhase.DONE, progressPct = 100, hasUpdate = false, error = ""))
+        }.onFailure { err ->
+            onProgress(current.copy(phase = InstallPhase.FAILED, progressPct = null, error = err.message.orEmpty()))
+        }
+    }
+}

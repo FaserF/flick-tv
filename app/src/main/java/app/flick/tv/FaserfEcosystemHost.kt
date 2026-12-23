@@ -28,6 +28,7 @@ sealed interface EcosystemOverlay {
     data object QrSsoLogin : EcosystemOverlay
     data object SetupWizard : EcosystemOverlay
     data object TvRemote : EcosystemOverlay
+    data object Updates : EcosystemOverlay
     data class VirtualApp(val appId: String) : EcosystemOverlay
 }
 
@@ -88,6 +89,7 @@ class FaserfEcosystemHost(private val context: Context) {
             VirtualAppRegistry.CORE_TV_REMOTE, "remote", "tellyscope" -> EcosystemOverlay.TvRemote
             VirtualAppRegistry.CORE_MEDIA_HUB, "revera", "mediahub" -> EcosystemOverlay.MediaHub
             VirtualAppRegistry.CORE_HERMES -> EcosystemOverlay.HermesAgent
+            "updates", "fleet_updates" -> EcosystemOverlay.Updates
             else -> {
                 val manifest = VirtualAppRegistry.findById(id) ?: return false
                 EcosystemOverlay.VirtualApp(manifest.id)

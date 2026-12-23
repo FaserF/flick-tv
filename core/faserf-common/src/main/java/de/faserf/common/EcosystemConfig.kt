@@ -92,11 +92,22 @@ data class FaserfRuntimeConfig(
     val playbackOutputMode: String = "local",
     val omdbApiKey: String = "",
     val mdblistApiKey: String = "",
+    val morphePortalUrl: String = "",
+    val morphePortalToken: String = "",
+    val updateChannel: String = "stable",
+    val updatePolicy: String = "download",
+    val updateWifiOnly: Boolean = true,
+    val updateShizukuEnabled: Boolean = false,
+    val updateRootEnabled: Boolean = false,
+    val updateIncludeHaFleet: Boolean = true,
+    val updateShowAllHaUpToDate: Boolean = false,
+    val customUpdateSourcesJson: String = "",
 ) {
     val mqttConfigured: Boolean get() = mqttHost.isNotBlank()
     val haConfigured: Boolean get() = haUrl.isNotBlank()
     val mediaHubConfigured: Boolean get() = mediaHubUrl.isNotBlank()
     val hermesConfigured: Boolean get() = hermesUrl.isNotBlank()
+    val morpheConfigured: Boolean get() = morphePortalUrl.isNotBlank()
     val seerrConnected: Boolean get() = seerrUrl.isNotBlank() || mediaHubUrl.isNotBlank()
 
     companion object {
@@ -188,6 +199,16 @@ data class FaserfRuntimeConfig(
             playbackOutputMode = obj.optString("playback_output_mode", cur.playbackOutputMode).ifBlank { cur.playbackOutputMode },
             omdbApiKey = obj.optString("omdb_api_key", cur.omdbApiKey),
             mdblistApiKey = obj.optString("mdblist_api_key", cur.mdblistApiKey),
+            morphePortalUrl = obj.optString("morphe_portal_url", cur.morphePortalUrl),
+            morphePortalToken = obj.optString("morphe_portal_token", cur.morphePortalToken),
+            updateChannel = obj.optString("update_channel", cur.updateChannel).ifBlank { cur.updateChannel },
+            updatePolicy = obj.optString("update_policy", cur.updatePolicy).ifBlank { cur.updatePolicy },
+            updateWifiOnly = obj.optBoolean("update_wifi_only", cur.updateWifiOnly),
+            updateShizukuEnabled = obj.optBoolean("update_shizuku_enabled", cur.updateShizukuEnabled),
+            updateRootEnabled = obj.optBoolean("update_root_enabled", cur.updateRootEnabled),
+            updateIncludeHaFleet = obj.optBoolean("update_include_ha_fleet", cur.updateIncludeHaFleet),
+            updateShowAllHaUpToDate = obj.optBoolean("update_show_all_ha_up_to_date", cur.updateShowAllHaUpToDate),
+            customUpdateSourcesJson = obj.optString("custom_update_sources_json", cur.customUpdateSourcesJson),
         )
     }
 }
@@ -307,6 +328,16 @@ class EcosystemConfigStore(context: Context) {
         playbackOutputMode = prefs.getString("playback_output_mode", "local").orEmpty().ifBlank { "local" },
         omdbApiKey = prefs.getString("omdb_api_key", "").orEmpty(),
         mdblistApiKey = prefs.getString("mdblist_api_key", "").orEmpty(),
+        morphePortalUrl = prefs.getString("morphe_portal_url", "").orEmpty(),
+        morphePortalToken = prefs.getString("morphe_portal_token", "").orEmpty(),
+        updateChannel = prefs.getString("update_channel", "stable").orEmpty().ifBlank { "stable" },
+        updatePolicy = prefs.getString("update_policy", "download").orEmpty().ifBlank { "download" },
+        updateWifiOnly = prefs.getBoolean("update_wifi_only", true),
+        updateShizukuEnabled = prefs.getBoolean("update_shizuku_enabled", false),
+        updateRootEnabled = prefs.getBoolean("update_root_enabled", false),
+        updateIncludeHaFleet = prefs.getBoolean("update_include_ha_fleet", true),
+        updateShowAllHaUpToDate = prefs.getBoolean("update_show_all_ha_up_to_date", false),
+        customUpdateSourcesJson = prefs.getString("custom_update_sources_json", "").orEmpty(),
     )
 
     fun update(transform: (FaserfRuntimeConfig) -> FaserfRuntimeConfig) {
@@ -393,6 +424,16 @@ class EcosystemConfigStore(context: Context) {
             .putString("playback_output_mode", next.playbackOutputMode)
             .putString("omdb_api_key", next.omdbApiKey)
             .putString("mdblist_api_key", next.mdblistApiKey)
+            .putString("morphe_portal_url", next.morphePortalUrl.trimEnd('/'))
+            .putString("morphe_portal_token", next.morphePortalToken)
+            .putString("update_channel", next.updateChannel)
+            .putString("update_policy", next.updatePolicy)
+            .putBoolean("update_wifi_only", next.updateWifiOnly)
+            .putBoolean("update_shizuku_enabled", next.updateShizukuEnabled)
+            .putBoolean("update_root_enabled", next.updateRootEnabled)
+            .putBoolean("update_include_ha_fleet", next.updateIncludeHaFleet)
+            .putBoolean("update_show_all_ha_up_to_date", next.updateShowAllHaUpToDate)
+            .putString("custom_update_sources_json", next.customUpdateSourcesJson)
             .apply()
         _state.value = next
     }

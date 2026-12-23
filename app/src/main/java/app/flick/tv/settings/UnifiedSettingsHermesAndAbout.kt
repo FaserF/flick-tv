@@ -17,14 +17,14 @@ import de.faserf.virtualapps.VirtualAppRegistry
 /** Section 5 (Hermes & Virtual Apps — alias toggles + pin shortcuts) and Section 6 (Updates & About). */
 internal fun buildHermesAndAboutSections(
     context: Context,
-    configStore: EcosystemConfigStore,
+    mutator: SettingsMutator,
     onOpenHermes: () -> Unit,
     onOpenQrLogin: () -> Unit,
     onOpenUpdates: () -> Unit,
     onOpenDocsUrl: (String) -> Unit,
     onMessage: (String) -> Unit,
 ): List<SettingsSection> {
-    val cfg = configStore.current
+    val cfg = mutator.cfg
     val bridge = AliasIconManager.shortcutBridge(context)
 
     val aliasEntries = VirtualAppRegistry.coreApps.map { manifest ->
@@ -41,9 +41,9 @@ internal fun buildHermesAndAboutSections(
             onCheckedChange = { enabled ->
                 AliasIconManager.setAliasEnabled(context, manifest.id, enabled)
                 when (manifest.id) {
-                    VirtualAppRegistry.CORE_SETTINGS -> configStore.update { it.copy(launcherTileHidden = !enabled) }
-                    VirtualAppRegistry.CORE_MEDIA_HUB -> configStore.update { it.copy(mediaHubIconEnabled = enabled) }
-                    VirtualAppRegistry.CORE_HERMES -> configStore.update { it.copy(hermesIconEnabled = enabled) }
+                    VirtualAppRegistry.CORE_SETTINGS -> mutator.updateLocalOnly { it.copy(launcherTileHidden = !enabled) }
+                    VirtualAppRegistry.CORE_MEDIA_HUB -> mutator.updateLocalOnly { it.copy(mediaHubIconEnabled = enabled) }
+                    VirtualAppRegistry.CORE_HERMES -> mutator.updateLocalOnly { it.copy(hermesIconEnabled = enabled) }
                 }
                 onMessage("${manifest.title} standalone icon ${if (enabled) "enabled" else "hidden"}")
             },
@@ -75,6 +75,8 @@ internal fun buildHermesAndAboutSections(
         iconKey = "hermes",
         iconTint = SettingsTone.INFO,
         order = 4,
+        available = cfg.hermesConfigured || cfg.hermesHubEnabled,
+        unavailableReason = if (!cfg.hermesConfigured && !cfg.hermesHubEnabled) "Not configured" else null,
         keywords = listOf("hermes", "ai", "gemini", "virtual", "alias", "shortcut", "pin", "pairing", "qr"),
         groups = listOf(
             SettingsCardGroup(
@@ -122,14 +124,14 @@ internal fun buildHermesAndAboutSections(
                             SettingsChoiceOption("hermes", "Hermes Agent", "Local fleet & smart home agent"),
                             SettingsChoiceOption("gemini", "Google Gemini", "Official Gemini app when installed"),
                         ),
-                        onSelect = { v -> configStore.update { it.copy(aiAssistantProvider = v) } },
+                        onSelect = { v -> mutator.patch("ai_assistant_provider", v) { it.copy(aiAssistantProvider = v) } },
                     ),
                     SettingsEntry.Toggle(
                         id = "hermes_hub_enabled",
                         title = "Hermes Super App Mode",
                         summary = "Enable unified 13-app workspace inside Hermes tab",
                         checked = cfg.hermesHubEnabled,
-                        onCheckedChange = { v -> configStore.update { it.copy(hermesHubEnabled = v) } },
+                        onCheckedChange = { v -> mutator.patch("hermes_hub_enabled", v) { it.copy(hermesHubEnabled = v) } },
                     ),
                 ),
             ),
@@ -141,16 +143,87 @@ internal fun buildHermesAndAboutSections(
     val aboutSection = SettingsSection(
         id = SettingsSchema.SECTION_UPDATES_ABOUT,
         title = "Updates & About",
-        subtitle = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+        subtitle = "Fleet Update Center · Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
         iconKey = "info",
         iconTint = SettingsTone.SUCCESS,
         order = 5,
-        keywords = listOf("update", "version", "about", "license", "docs", "wiki"),
+        keywords = listOf("update", "morphe", "apkmirror", "github", "forgejo", "version", "about", "license", "docs"),
         groups = listOf(
             SettingsCardGroup(
                 id = "updates_meta",
-                title = "Build & Updates",
+                title = "Fleet Update Center & Policy",
                 entries = listOf(
+                    SettingsEntry.Action(
+                        id = "open_fleet_updates",
+                        title = "Open Fleet Update Center",
+                        summary = "All Android, OS, Play, Morphe, custom GitHub/Store & HA updates",
+                        iconKey = "update",
+                        iconTint = SettingsTone.INFO,
+                        badge = SettingsBadge("Fleet", SettingsTone.INFO),
+                        onClick = onOpenUpdates,
+                    ),
+                    SettingsEntry.SingleChoice(
+                        id = "update_channel",
+                        title = "Update Channel",
+                        selectedId = cfg.updateChannel,
+                        options = listOf(
+                            SettingsChoiceOption("stable", "Stable"),
+                            SettingsChoiceOption("beta", "Beta"),
+                            SettingsChoiceOption("dev", "Dev / Nightly"),
+                        ),
+                        onSelect = { v -> mutator.patch("update_channel", v) { it.copy(updateChannel = v) } },
+                    ),
+                    SettingsEntry.SingleChoice(
+                        id = "update_policy",
+                        title = "Auto-Update Policy",
+                        selectedId = cfg.updatePolicy,
+                        options = listOf(
+                            SettingsChoiceOption("auto_install", "Auto Download & Install"),
+                            SettingsChoiceOption("download", "Download Only"),
+                            SettingsChoiceOption("check_only", "Check Only"),
+                            SettingsChoiceOption("off", "Manual Only"),
+                        ),
+                        onSelect = { v -> mutator.patch("update_policy", v) { it.copy(updatePolicy = v) } },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "update_wifi_only",
+                        title = "Wi-Fi Only Downloads",
+                        checked = cfg.updateWifiOnly,
+                        onCheckedChange = { v -> mutator.patch("update_wifi_only", v) { it.copy(updateWifiOnly = v) } },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "update_shizuku",
+                        title = "Use Shizuku Silent Installer",
+                        summary = "Fallback when Loopback ADB is unavailable",
+                        checked = cfg.updateShizukuEnabled,
+                        onCheckedChange = { v -> mutator.patch("update_shizuku_enabled", v) { it.copy(updateShizukuEnabled = v) } },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "update_root",
+                        title = "Use Root (su) Silent Installer",
+                        summary = "Optional root session installer for split APKs",
+                        checked = cfg.updateRootEnabled,
+                        onCheckedChange = { v -> mutator.patch("update_root_enabled", v) { it.copy(updateRootEnabled = v) } },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "update_ha_fleet",
+                        title = "Include Home Assistant Fleet Updates",
+                        summary = "Show HA Core, Add-ons, Komodo & Firmware update.* entities",
+                        checked = cfg.updateIncludeHaFleet,
+                        available = cfg.haConfigured,
+                        unavailableReason = if (!cfg.haConfigured) "Home Assistant not configured" else null,
+                        onCheckedChange = { v -> mutator.patch("update_include_ha_fleet", v) { it.copy(updateIncludeHaFleet = v) } },
+                    ),
+                    SettingsEntry.StatusPill(
+                        id = "morphe_portal_status",
+                        title = "Morphe Auto Update Portal",
+                        summary = if (cfg.morpheConfigured) cfg.morphePortalUrl else "Set morphe_portal_url via QR / config patch",
+                        statusLabel = if (cfg.morpheConfigured) "Configured" else "Not configured",
+                        tone = if (cfg.morpheConfigured) SettingsTone.SUCCESS else SettingsTone.DEFAULT,
+                        available = cfg.morpheConfigured,
+                        unavailableReason = if (!cfg.morpheConfigured) "Not configured" else null,
+                        onClick = onOpenQrLogin,
+                    ),
                     SettingsEntry.StatusPill(
                         id = "app_version",
                         title = "Smart Home Launcher",
@@ -159,20 +232,11 @@ internal fun buildHermesAndAboutSections(
                         tone = SettingsTone.SUCCESS,
                     ),
                     SettingsEntry.Action(
-                        id = "check_updates",
-                        title = "Check for Updates",
-                        summary = "Query GitHub Releases (${cfg.launcherRepo})",
-                        iconKey = "update",
-                        iconTint = SettingsTone.INFO,
-                        badge = SettingsBadge("OTA", SettingsTone.INFO),
-                        onClick = onOpenUpdates,
-                    ),
-                    SettingsEntry.Action(
                         id = "open_docs",
                         title = "Ecosystem Documentation",
-                        summary = "Open internal architecture & app guides",
+                        summary = "Open Smart Home Launcher README & guides",
                         iconKey = "docs",
-                        onClick = { onOpenDocsUrl("https://wiki.fabiseitz.de/en/home") },
+                        onClick = { onOpenDocsUrl("https://github.com/FaserF/smarthome-launcher#readme") },
                     ),
                 ),
             ),

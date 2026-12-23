@@ -117,6 +117,52 @@ class LoopbackAdbClient(
             }
         }
 
+    suspend fun installMultipleApks(
+        apks: List<File>,
+        replace: Boolean = true,
+        host: String = "127.0.0.1",
+        port: Int = 5555,
+    ): Result<String> = withContext(Dispatchers.IO) {
+        if (apks.isEmpty()) return@withContext Result.failure(IllegalArgumentException("No APK splits provided"))
+        if (apks.size == 1) return@withContext installApk(apks.first(), replace, host, port)
+        if (!ensureConnected(host, port)) {
+            return@withContext Result.failure(IllegalStateException("Local ADB unavailable: $lastError"))
+        }
+        val stamp = System.currentTimeMillis()
+        val remoteFiles = mutableListOf<Pair<File, String>>()
+        runCatching {
+            val conn = dadb ?: error("No ADB session")
+            apks.forEachIndexed { idx, file ->
+                val remote = "/data/local/tmp/faserf_split_${stamp}_$idx.apk"
+                conn.push(file, remote)
+                remoteFiles.add(file to remote)
+            }
+            val totalSize = apks.sumOf { it.length() }
+            val flags = if (replace) "-r -d" else ""
+            val createOut = conn.shell("pm install-create $flags -S $totalSize").allOutput
+            val sid = Regex("""\[(\d+)]""").find(createOut)?.groupValues?.get(1)
+                ?: error("pm install-create failed: ${createOut.take(200)}")
+            remoteFiles.forEachIndexed { idx, (file, remote) ->
+                val wOut = conn.shell("pm install-write -S ${file.length()} $sid split_$idx.apk \"$remote\"").allOutput
+                if (!wOut.contains("Success", ignoreCase = true)) {
+                    conn.shell("pm install-abandon $sid")
+                    error("pm install-write failed: ${wOut.take(200)}")
+                }
+            }
+            val commitOut = conn.shell("pm install-commit $sid").allOutput
+            if (!commitOut.contains("Success", ignoreCase = true)) {
+                error("pm install-commit failed: ${commitOut.take(200)}")
+            }
+            commitOut
+        }.also {
+            remoteFiles.forEach { (_, remote) -> runCatching { dadb?.shell("rm -f \"$remote\"") } }
+        }.onFailure {
+            connected = false
+            dadb = null
+            lastError = it.message ?: "split install error"
+        }
+    }
+
     suspend fun sendKeyEvent(keyCode: Int, host: String = "127.0.0.1", port: Int = 5555): Result<String> =
         shell("input keyevent $keyCode", host, port)
 

@@ -15,7 +15,7 @@ import de.faserf.settingsui.SettingsTone
 
 /** Section 1 (Android OS Settings w/ TV quick chips) and Section 2 (Launcher). */
 internal fun buildOsAndLauncherSections(
-    configStore: EcosystemConfigStore,
+    mutator: SettingsMutator,
     tuningStore: TuningConfigStore,
     openIntent: (Intent) -> Unit,
     onOpenCoreSettings: () -> Unit,
@@ -24,7 +24,7 @@ internal fun buildOsAndLauncherSections(
     onTriggerBackup: () -> Unit,
     onTriggerRestore: () -> Unit,
 ): List<SettingsSection> {
-    val cfg = configStore.current
+    val cfg = mutator.cfg
     val tuning = tuningStore.current
 
     val osChips = listOf(
@@ -98,6 +98,49 @@ internal fun buildOsAndLauncherSections(
                         osAction = SettingsOsAction.APPS,
                         onOpen = { openIntent(Intent(Settings.ACTION_APPLICATION_SETTINGS)) },
                     ),
+                    SettingsEntry.OsSystemEntry(
+                        id = "os_system_update",
+                        title = "System Update (OS OTA)",
+                        summary = "Open Android system updater",
+                        iconKey = "update",
+                        iconTint = SettingsTone.INFO,
+                        osAction = SettingsOsAction.SYSTEM,
+                        keywords = listOf("ota", "os", "update", "firmware"),
+                        onOpen = { openIntent(Intent("android.settings.SYSTEM_UPDATE_SETTINGS")) },
+                    ),
+                    SettingsEntry.OsSystemEntry(
+                        id = "os_play_system_update",
+                        title = "Google Play System Update",
+                        summary = "Project Mainline security modules",
+                        iconKey = "shield",
+                        iconTint = SettingsTone.SUCCESS,
+                        osAction = SettingsOsAction.SYSTEM,
+                        keywords = listOf("mainline", "play system", "module"),
+                        onOpen = { openIntent(Intent("android.settings.MODULE_UPDATE_SETTINGS")) },
+                    ),
+                    SettingsEntry.OsSystemEntry(
+                        id = "os_accessibility",
+                        title = "Accessibility Services",
+                        summary = "Needed for OS / Play Store auto-update tapping",
+                        iconKey = "shield",
+                        iconTint = SettingsTone.TEAL,
+                        keywords = listOf("accessibility", "automation"),
+                        onOpen = { openIntent(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                    ),
+                    SettingsEntry.OsSystemEntry(
+                        id = "os_storage",
+                        title = "Storage",
+                        summary = "Available space for APKs and media cache",
+                        iconKey = "storage",
+                        onOpen = { openIntent(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)) },
+                    ),
+                    SettingsEntry.OsSystemEntry(
+                        id = "os_dev",
+                        title = "Developer Options & Wireless ADB",
+                        summary = "Configure loopback / wireless debugging",
+                        iconKey = "code",
+                        onOpen = { openIntent(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) },
+                    ),
                 ),
             ),
         ),
@@ -123,7 +166,7 @@ internal fun buildOsAndLauncherSections(
                         iconKey = "palette",
                         iconTint = SettingsTone.PURPLE,
                         checked = cfg.dynamicColorEnabled,
-                        onCheckedChange = { v -> configStore.update { it.copy(dynamicColorEnabled = v) } },
+                        onCheckedChange = { v -> mutator.patch("dynamic_color_enabled", v) { it.copy(dynamicColorEnabled = v) } },
                     ),
                     SettingsEntry.Toggle(
                         id = "apps_only",
@@ -132,7 +175,7 @@ internal fun buildOsAndLauncherSections(
                         iconKey = "apps",
                         iconTint = SettingsTone.TEAL,
                         checked = cfg.appsOnlyMode,
-                        onCheckedChange = { v -> configStore.update { it.copy(appsOnlyMode = v) } },
+                        onCheckedChange = { v -> mutator.patch("apps_only_mode", v) { it.copy(appsOnlyMode = v) } },
                     ),
                     SettingsEntry.SingleChoice(
                         id = "form_factor",
@@ -145,7 +188,7 @@ internal fun buildOsAndLauncherSections(
                             SettingsChoiceOption("tv", "Android TV (10-ft)", "D-Pad focus & leanback layout"),
                             SettingsChoiceOption("phone", "Phone (M3 Expressive)", "Touch-first adaptive shell"),
                         ),
-                        onSelect = { v -> configStore.update { it.copy(formFactorOverride = v) } },
+                        onSelect = { v -> mutator.patch("form_factor_override", v) { it.copy(formFactorOverride = v) } },
                     ),
                     SettingsEntry.SliderStep(
                         id = "ui_text_scale",
@@ -184,7 +227,7 @@ internal fun buildOsAndLauncherSections(
                         title = "Auto Backup to Media Hub",
                         summary = "Periodically snapshot layout, themes & profiles",
                         checked = cfg.autoBackupEnabled,
-                        onCheckedChange = { v -> configStore.update { it.copy(autoBackupEnabled = v) } },
+                        onCheckedChange = { v -> mutator.patch("auto_backup_enabled", v) { it.copy(autoBackupEnabled = v) } },
                     ),
                     SettingsEntry.Action(
                         id = "backup_now",
