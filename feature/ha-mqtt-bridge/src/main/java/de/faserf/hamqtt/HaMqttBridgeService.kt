@@ -178,6 +178,9 @@ class HaMqttBridgeService : Service() {
     }
 
     private fun publishDiscoveryPayloads() {
+        if (::companionServer.isInitialized && companionServer.nativeHaConnected) {
+            return
+        }
         val cfg = configStore.current
         val base = HaMqttDiscovery.baseTopic(cfg.topicPrefix, cfg.deviceId)
         val avail = HaMqttDiscovery.availabilityTopic(cfg.topicPrefix, cfg.deviceId)

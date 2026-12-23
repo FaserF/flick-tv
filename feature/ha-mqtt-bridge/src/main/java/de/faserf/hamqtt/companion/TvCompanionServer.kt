@@ -48,6 +48,19 @@ class TvCompanionServer(
     var isRunning: Boolean = false
         private set
 
+    @Volatile
+    var nativeHaConnected: Boolean = false
+
+    var onHaProvision: ((JSONObject) -> Unit)? = null
+    var onHaDeprovision: (() -> Unit)? = null
+    var onUpdatesSnapshot: (() -> JSONArray)? = null
+    var onUpdatesCheck: (() -> Unit)? = null
+    var onUpdateInstall: ((String, String?) -> JSONObject)? = null
+    var onSettingsSnapshot: (() -> JSONObject)? = null
+    var onSettingsPatch: ((JSONObject) -> JSONObject)? = null
+    var onBackupExport: (() -> JSONObject)? = null
+    var onBackupRestore: ((JSONObject) -> JSONObject)? = null
+
     fun start() {
         if (isRunning) return
         acceptJob = scope.launch(Dispatchers.IO) {
@@ -141,13 +154,21 @@ class TvCompanionServer(
                 req.method == "GET" && path == "/app.js" -> serveAsset(output, "companion/app.js", "application/javascript; charset=utf-8")
                 req.method == "GET" && path == "/style.css" -> serveAsset(output, "companion/style.css", "text/css; charset=utf-8")
                 req.method == "GET" && path == "/api/v1/info" -> {
+                    val isTv = context.packageManager.hasSystemFeature("android.software.leanback")
                     val info = JSONObject()
                         .put("ok", true)
+                        .put("device_id", actions.getVitalsJson().optString("device_id", Build.SERIAL.ifBlank { Build.MODEL }))
+                        .put("device_name", actions.getVitalsJson().optString("device_name", Build.MODEL))
                         .put("name", actions.getVitalsJson().optString("device_name", Build.MODEL))
+                        .put("device_class", if (isTv) "android_tv" else "android_mobile")
+                        .put("launcher_version", runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrDefault("0.0.0"))
+                        .put("protocol_version", 2)
+                        .put("native_ha_connected", nativeHaConnected)
                         .put("model", Build.MODEL)
                         .put("manufacturer", Build.MANUFACTURER)
                         .put("android", Build.VERSION.RELEASE)
                         .put("port", port)
+                        .put("capabilities", org.json.JSONArray(listOf("remote", "apps", "processes", "screenshot", "updates", "tweaks", "debloat", "sideload", "shell", "settings_sync", "backup", "ha_provision")))
                     writeJson(output, 200, info.toString())
                 }
                 req.method == "POST" && path == "/api/v1/pair" -> {
@@ -238,6 +259,48 @@ class TvCompanionServer(
                 val id = readJsonBody(input, req.contentLength).optString("id")
                 JSONObject().put("ok", if (id == "all") { auth.revokeAll(); true } else auth.revoke(id))
             }
+            req.method == "POST" && path == "/api/v1/ha/provision" -> {
+                val body = readJsonBody(input, req.contentLength)
+                onHaProvision?.invoke(body)
+                nativeHaConnected = true
+                JSONObject().put("ok", true)
+            }
+            req.method == "POST" && path == "/api/v1/ha/deprovision" -> {
+                onHaDeprovision?.invoke()
+                nativeHaConnected = false
+                JSONObject().put("ok", true)
+            }
+            req.method == "GET" && path == "/api/v1/updates" -> {
+                val raw = onUpdatesSnapshot?.invoke() ?: org.json.JSONArray()
+                val filtered = org.json.JSONArray()
+                for (i in 0 until raw.length()) {
+                    val item = raw.optJSONObject(i) ?: continue
+                    val src = item.optString("source").lowercase()
+                    if (src != "ha_fleet" && src != "home_assistant" && !item.optString("id").startsWith("ha_fleet:")) {
+                        filtered.put(item)
+                    }
+                }
+                JSONObject().put("ok", true).put("updates", filtered)
+            }
+            req.method == "POST" && path == "/api/v1/updates/check" -> {
+                onUpdatesCheck?.invoke()
+                JSONObject().put("ok", true)
+            }
+            req.method == "POST" && path == "/api/v1/updates/install" -> {
+                val b = readJsonBody(input, req.contentLength)
+                onUpdateInstall?.invoke(b.optString("id"), b.optString("version").ifBlank { null })
+                    ?: JSONObject().put("ok", false).put("error", "Update handler unavailable")
+            }
+            req.method == "GET" && path == "/api/v1/settings/snapshot" ->
+                JSONObject().put("ok", true).put("settings", onSettingsSnapshot?.invoke() ?: JSONObject())
+            req.method == "POST" && path == "/api/v1/settings/patch" ->
+                onSettingsPatch?.invoke(readJsonBody(input, req.contentLength).optJSONObject("patch") ?: JSONObject())
+                    ?: JSONObject().put("ok", true)
+            req.method == "POST" && path == "/api/v1/backup/export" ->
+                onBackupExport?.invoke() ?: JSONObject().put("ok", false).put("error", "Backup handler unavailable")
+            req.method == "POST" && path == "/api/v1/backup/restore" ->
+                onBackupRestore?.invoke(readJsonBody(input, req.contentLength))
+                    ?: JSONObject().put("ok", false).put("error", "Restore handler unavailable")
             else -> {
                 writeJson(output, 404, JSONObject().put("ok", false).put("error", "Not found: $path").toString())
                 return
@@ -267,6 +330,13 @@ class TvCompanionServer(
                 serviceType = SERVICE_TYPE
                 setPort(port)
             }
+            val launcherInfo = NsdServiceInfo().apply {
+                val isTv = context.packageManager.hasSystemFeature("android.software.leanback")
+                serviceName = "SmartHomeLauncher-${Build.MODEL.take(18)}"
+                serviceType = "_faserf-launcher._tcp."
+                setPort(port)
+                setAttribute("device_class", if (isTv) "android_tv" else "android_mobile")
+            }
             val listener = object : NsdManager.RegistrationListener {
                 override fun onServiceRegistered(serviceInfo: NsdServiceInfo) = Unit
                 override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
@@ -275,6 +345,12 @@ class TvCompanionServer(
             }
             regListener = listener
             mgr.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
+            runCatching { mgr.registerService(launcherInfo, NsdManager.PROTOCOL_DNS_SD, object : NsdManager.RegistrationListener {
+                override fun onServiceRegistered(serviceInfo: NsdServiceInfo) = Unit
+                override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
+                override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) = Unit
+                override fun onUnregistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
+            }) }
         }
     }
 
