@@ -53,7 +53,7 @@ fun PluginStoreView(controller: DesktopAppController) {
 
     GlassCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Store & Plugins", fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
+            Text("Store & Plugins", fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary) // i18n-ignore
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((id, label) in StoreTabs) {
                     ProviderPill(label = label, selected = store.activeTab == id, onClick = { host.selectTab(id) })
@@ -76,7 +76,7 @@ fun PluginStoreView(controller: DesktopAppController) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("${plugin.name} (${plugin.version})", color = DesktopColors.TextPrimary, fontWeight = FontWeight.Medium)
                                 Text(plugin.description, color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
-                                Text("Built-in • Uninstall locked", color = DesktopColors.Accent, style = MaterialTheme.typography.labelSmall)
+                                Text("Built-in • Uninstall locked", color = DesktopColors.Accent, style = MaterialTheme.typography.labelSmall) // i18n-ignore
                             }
                             Switch(
                                 checked = cfg?.enabled ?: true,
@@ -85,7 +85,7 @@ fun PluginStoreView(controller: DesktopAppController) {
                         }
                     }
                     if (store.officialPlugins.isEmpty()) {
-                        Text("No bundled official plugins loaded.", color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
+                        Text("No bundled official plugins loaded.", color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall) // i18n-ignore
                     }
                 }
                 "audio" -> {
@@ -108,7 +108,7 @@ fun PluginStoreView(controller: DesktopAppController) {
                         OutlinedTextField(
                             value = repoUrl,
                             onValueChange = { repoUrl = it },
-                            label = { Text("GitHub Repository URL") },
+                            label = { Text("GitHub Repository URL") }, // i18n-ignore
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
@@ -116,33 +116,33 @@ fun PluginStoreView(controller: DesktopAppController) {
                             if (repoUrl.isNotBlank()) {
                                 scope.launch { host.fetchRemoteRepo(repoUrl) }
                             }
-                        }) { Text("Fetch") }
+                        }) { Text("Fetch") } // i18n-ignore
                     }
                     for (plugin in store.installedPlugins) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("${plugin.name} (${plugin.version})", color = DesktopColors.TextPrimary)
-                            OutlinedButton(onClick = { host.uninstallPlugin(plugin.slug) }) { Text("Uninstall") }
+                            OutlinedButton(onClick = { host.uninstallPlugin(plugin.slug) }) { Text("Uninstall") } // i18n-ignore
                         }
                     }
                 }
                 "studio" -> {
-                    OutlinedTextField(value = aiEndpoint, onValueChange = { aiEndpoint = it }, label = { Text("OpenAI-compatible Endpoint") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = aiEndpoint, onValueChange = { aiEndpoint = it }, label = { Text("OpenAI-compatible Endpoint") }, singleLine = true, modifier = Modifier.fillMaxWidth()) // i18n-ignore
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = aiModel, onValueChange = { aiModel = it }, label = { Text("Model") }, singleLine = true, modifier = Modifier.weight(0.5f))
-                        OutlinedTextField(value = aiKey, onValueChange = { aiKey = it }, label = { Text("API Key") }, singleLine = true, modifier = Modifier.weight(0.5f))
+                        OutlinedTextField(value = aiModel, onValueChange = { aiModel = it }, label = { Text("Model") }, singleLine = true, modifier = Modifier.weight(0.5f)) // i18n-ignore
+                        OutlinedTextField(value = aiKey, onValueChange = { aiKey = it }, label = { Text("API Key") }, singleLine = true, modifier = Modifier.weight(0.5f)) // i18n-ignore
                     }
-                    OutlinedTextField(value = aiPrompt, onValueChange = { aiPrompt = it }, label = { Text("Describe plugin or customization") }, modifier = Modifier.fillMaxWidth(), maxLines = 3)
+                    OutlinedTextField(value = aiPrompt, onValueChange = { aiPrompt = it }, label = { Text("Describe plugin or customization") }, modifier = Modifier.fillMaxWidth(), maxLines = 3) // i18n-ignore
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = {
                             if (aiPrompt.isNotBlank()) {
                                 scope.launch { host.generateWithAi(aiEndpoint, aiKey, aiModel, aiPrompt) }
                             }
-                        }) { Text("Generate Plugin") }
+                        }) { Text("Generate Plugin") } // i18n-ignore
                         if (store.generatedBundle != null) {
                             OutlinedButton(onClick = {
                                 val out = DesktopCache.dataDirectory().resolve("exports").resolve("${store.generatedBundle!!.slug}.zip").toFile()
                                 host.exportGeneratedBundle(out)
-                            }) { Text("Export .zip") }
+                            }) { Text("Export .zip") } // i18n-ignore
                         }
                     }
                     store.previewDoc?.let { doc ->

@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import app.flick.tv.home.LauncherTab
 import app.flick.tv.settings.UnifiedFaserfSettingsHost
 import de.faserf.cinema.ui.CinemaHubScreen
@@ -320,10 +321,10 @@ internal fun FaserfOverlayHost(
     pendingPairing?.let { req ->
         AlertDialog(
             onDismissRequest = { ecosystem.answerCastPairing(false) },
-            title = { Text("Cast Pairing Request") },
-            text = { Text("${req.peerName} wants to cast to this device.\n\nConfirmation code: ${req.verificationCode}") },
-            confirmButton = { Button(onClick = { ecosystem.answerCastPairing(true) }) { Text("Approve") } },
-            dismissButton = { TextButton(onClick = { ecosystem.answerCastPairing(false) }) { Text("Reject") } },
+            title = { Text(stringResource(R.string.cast_pairing_title)) },
+            text = { Text(stringResource(R.string.cast_pairing_body, req.peerName, req.verificationCode)) },
+            confirmButton = { Button(onClick = { ecosystem.answerCastPairing(true) }) { Text(stringResource(R.string.cast_pairing_approve)) } },
+            dismissButton = { TextButton(onClick = { ecosystem.answerCastPairing(false) }) { Text(stringResource(R.string.cast_pairing_reject)) } },
         )
     }
 }

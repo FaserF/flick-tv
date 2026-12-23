@@ -61,6 +61,10 @@
     <string name="media_requested">Requested</string>
     <string name="media_available">Available</string>
     <string name="media_close">Close</string>
+    <string name="cast_pairing_title">Cast Pairing Request</string>
+    <string name="cast_pairing_body">%1$s wants to cast to this device.\n\nConfirmation code: %2$s</string>
+    <string name="cast_pairing_approve">Approve</string>
+    <string name="cast_pairing_reject">Reject</string>
     <string name="setup_welcome_title">Welcome to Smart Home Launcher</string>
     <string name="setup_welcome_body">Your Google TV &amp; Pixel home, Media Hub, Hermes Agent, and Home Assistant in one fast, clean launcher.</string>
     <string name="setup_perms_title">Permissions &amp; Access</string>
