@@ -41,6 +41,7 @@ fun HermesSuperAppScreen(
     onOpenSettings: () -> Unit,
     onBindFocusAction: ((() -> Unit) -> Unit)? = null,
     initialVirtualAppId: String? = null,
+    isFullFleet: Boolean = false,
     onOpenCoreSurface: ((String) -> Unit)? = null,
     onExitHost: (() -> Unit)? = null,
 ) {
@@ -117,6 +118,7 @@ fun HermesSuperAppScreen(
         if (currentApp == de.faserf.hermes.apps.HermesVirtualAppId.AUTOMATIONS.id) {
             de.faserf.hermes.apps.AutomationsApp(
                 env = env,
+                isFullFleet = isFullFleet,
                 onTvAutoGrantAdb = { de.faserf.hamqtt.AutomationRuntimeBridge.autoGrantTvPermissions() },
                 modifier = Modifier.fillMaxSize(),
             )

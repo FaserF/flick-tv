@@ -18,7 +18,7 @@ android {
 
 dependencies {
     api(project(":core:faserf-common"))
-    api("de.faserf:media-core:8.5.0")
+    api("de.faserf:media-core:8.5.1")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.ui:ui")

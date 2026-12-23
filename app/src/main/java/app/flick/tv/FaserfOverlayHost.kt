@@ -88,6 +88,7 @@ internal fun FaserfOverlayHost(
             de.faserf.hermesjarvis.suite.HermesSuperAppScreen(
                 configStore = ecosystem.configStore,
                 onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                isFullFleet = BuildConfig.FULL_FLEET,
                 onOpenCoreSurface = { id -> ecosystem.openSurfaceById(id, standalone = false) },
                 onExitHost = dismissOverlay,
             )
@@ -98,6 +99,7 @@ internal fun FaserfOverlayHost(
                 configStore = ecosystem.configStore,
                 onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
                 initialVirtualAppId = ecoOverlay.appId,
+                isFullFleet = BuildConfig.FULL_FLEET,
                 onOpenCoreSurface = { id -> ecosystem.openSurfaceById(id, standalone = false) },
                 onExitHost = dismissOverlay,
             )

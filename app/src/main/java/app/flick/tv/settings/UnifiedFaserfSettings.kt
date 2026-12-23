@@ -80,13 +80,18 @@ fun UnifiedFaserfSettingsHost(
             onOpenDocsUrl = onOpenDocsUrl,
             onMessage = onMessage,
         )
+        val displayDevice = if (!isTv && cfg.deviceName.equals("Android TV", ignoreCase = true)) {
+            android.os.Build.MODEL.orEmpty().ifBlank { "Smart Home Launcher" }
+        } else {
+            cfg.deviceName
+        }
         SettingsSchema(
             sections = osAndLauncher + remoteAndMedia + hermesAndAbout,
             accountHeader = SettingsAccountHeader(
-                displayName = cfg.deviceName,
+                displayName = displayDevice,
                 subtitle = if (cfg.hermesConfigured) "Connected to Hermes Hub" else "Offline / Local Mode",
                 deviceLabel = "v${BuildConfig.VERSION_NAME}",
-                initials = cfg.deviceName.take(2).uppercase().ifBlank { "SH" },
+                initials = displayDevice.take(2).uppercase().ifBlank { "SH" },
                 badge = SettingsBadge(if (isTv) "TV" else "Phone", SettingsTone.INFO),
                 onClick = onOpenQrLogin,
             ),

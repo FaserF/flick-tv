@@ -18,8 +18,8 @@ android {
 
 dependencies {
     api(project(":core:faserf-common"))
-    implementation("de.faserf:tv-remote-core:8.5.0")
-    implementation("de.faserf:compose-designsystem:8.5.0")
+    implementation("de.faserf:tv-remote-core:8.5.1")
+    implementation("de.faserf:compose-designsystem:8.5.1")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.ui:ui")
