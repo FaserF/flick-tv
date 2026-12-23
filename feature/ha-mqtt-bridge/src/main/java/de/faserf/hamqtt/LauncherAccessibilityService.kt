@@ -19,12 +19,38 @@ class LauncherAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            event.packageName?.toString()?.let { pkg ->
-                foregroundPackage = pkg
-                onForegroundChanged?.invoke(pkg)
-                AutomationRuntimeBridge.dispatchForegroundApp(pkg)
+        if (event == null) return
+        when (event.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                event.packageName?.toString()?.let { pkg ->
+                    foregroundPackage = pkg
+                    onForegroundChanged?.invoke(pkg)
+                    AutomationRuntimeBridge.dispatchForegroundApp(pkg)
+                }
+                checkInputFocusState()
             }
+            AccessibilityEvent.TYPE_VIEW_FOCUSED,
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+            -> checkInputFocusState()
+        }
+    }
+
+    private fun checkInputFocusState() {
+        val focused = if (isProtectedForeground()) {
+            null
+        } else {
+            runCatching { rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) }.getOrNull()
+        }
+        val isEditable = focused != null && focused.isEditable && !focused.isPassword
+        val hint = if (isEditable) {
+            (focused?.hintText?.toString() ?: focused?.contentDescription?.toString() ?: "").trim().take(40)
+        } else {
+            ""
+        }
+        if (isEditable != lastInputFocused || hint != lastInputHint) {
+            lastInputFocused = isEditable
+            lastInputHint = hint
+            onInputFocusChanged?.invoke(isEditable, hint)
         }
     }
 
@@ -111,6 +137,15 @@ class LauncherAccessibilityService : AccessibilityService() {
 
         @Volatile
         var onForegroundChanged: ((String) -> Unit)? = null
+
+        @Volatile
+        var onInputFocusChanged: ((focused: Boolean, hint: String) -> Unit)? = null
+
+        @Volatile
+        private var lastInputFocused: Boolean = false
+
+        @Volatile
+        private var lastInputHint: String = ""
 
         private val SENSITIVE_TOKENS = listOf("bank", "sparkasse", "paypal", "bitwarden", "keepass", "1password", "authenticator")
     }

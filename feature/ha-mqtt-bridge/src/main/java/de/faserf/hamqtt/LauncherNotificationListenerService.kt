@@ -71,10 +71,12 @@ class LauncherNotificationListenerService : NotificationListenerService() {
         if (notifBody.isNotBlank()) AutomationRuntimeBridge.dispatchNotification(pkg, notifBody)
         val curMedia = _media.value
         if (curMedia.isActive) AutomationRuntimeBridge.dispatchMediaMetadata(curMedia.title, curMedia.artist)
+        CallSynergyDetector.onNotificationPosted(sbn)
         maybeForwardToTv(sbn)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        if (sbn != null) CallSynergyDetector.onNotificationRemoved(sbn)
         refreshBadges(this)
     }
 

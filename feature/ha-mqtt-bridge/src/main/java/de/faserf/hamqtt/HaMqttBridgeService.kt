@@ -40,6 +40,7 @@ class HaMqttBridgeService : Service() {
     private lateinit var discovery: MutualDiscoveryClient
     private lateinit var adb: LoopbackAdbClient
     private lateinit var dualNotify: DualNotificationEngine
+    private lateinit var synergyBus: CrossDeviceSynergyBus
     private lateinit var updater: MultiTargetUpdateOrchestrator
     lateinit var fleetUpdater: FleetUpdateOrchestrator
         private set
@@ -61,10 +62,28 @@ class HaMqttBridgeService : Service() {
         mqtt = MqttClientManager(configStore, scope) { onMqttConnected() }
         discovery = MutualDiscoveryClient(this, configStore, mqtt)
         dualNotify = DualNotificationEngine(this, scope) { noticeId, actionId ->
+            if (actionId == "resume_now") {
+                LauncherNotificationListenerService.sendTransportCommand(this, "play")
+            }
             val cfg = configStore.current
             val base = HaMqttDiscovery.baseTopic(cfg.topicPrefix, cfg.deviceId)
             mqtt.publish("$base/notify/action", JSONObject().put("id", noticeId).put("action", actionId).toString())
         }
+        val isTv = packageManager.hasSystemFeature("android.software.leanback")
+        synergyBus = CrossDeviceSynergyBus(
+            configStore = configStore,
+            mqtt = mqtt,
+            scope = scope,
+            isTvDevice = isTv,
+            pauseLocalMedia = { LauncherNotificationListenerService.sendTransportCommand(this, "pause") },
+            resumeLocalMedia = { LauncherNotificationListenerService.sendTransportCommand(this, "play") },
+            dispatchHud = { payload -> dualNotify.dispatch(payload) },
+            dismissHud = { id -> dualNotify.dismissById(id) },
+            launchHandoff = { pkg, _ -> launchPackage(pkg) },
+        )
+        CrossDeviceSynergyBus.bindStatic(mqtt, configStore.current.topicPrefix, configStore.current.deviceId, configStore.current.deviceName)
+        CallSynergyDetector.onCallEvent = { ev -> synergyBus.publishCallEvent(ev) }
+        LauncherAccessibilityService.onInputFocusChanged = { focused, hint -> synergyBus.onLocalInputFocusChanged(focused, hint) }
         updater = MultiTargetUpdateOrchestrator(this, configStore, adb) { st ->
             val cfg = configStore.current
             val base = HaMqttDiscovery.baseTopic(cfg.topicPrefix, cfg.deviceId)
@@ -99,6 +118,9 @@ class HaMqttBridgeService : Service() {
 
     override fun onDestroy() {
         if (instance === this) instance = null
+        CallSynergyDetector.onCallEvent = null
+        LauncherAccessibilityService.onInputFocusChanged = null
+        CrossDeviceSynergyBus.unbindStatic()
         unregisterSystemEventObservers()
         if (::companionServer.isInitialized) companionServer.stop()
         dualNotify.dismissOverlay()
@@ -145,8 +167,16 @@ class HaMqttBridgeService : Service() {
     private fun registerMqttHandlers() {
         val cfg = configStore.current
         val base = HaMqttDiscovery.baseTopic(cfg.topicPrefix, cfg.deviceId)
+        val prefix = cfg.topicPrefix.trim('/').ifEmpty { "faserf" }
         mqtt.registerHandler("$base/notify/command") { _, payload ->
             runCatching { dualNotify.dispatch(JSONObject(payload)) }
+        }
+        mqtt.registerHandler("$prefix/broadcast/notify/command") { _, payload ->
+            runCatching { dualNotify.dispatch(JSONObject(payload)) }
+        }
+        if (::synergyBus.isInitialized) {
+            CrossDeviceSynergyBus.bindStatic(mqtt, prefix, cfg.deviceId, cfg.deviceName)
+            synergyBus.registerMqttHandlers()
         }
         mqtt.registerHandler("$base/media_player/command") { _, payload ->
             scope.launch { handleMediaCommand(payload) }
@@ -338,6 +368,7 @@ class HaMqttBridgeService : Service() {
             put("source_list", JSONArray(getInstalledAppPackages()))
         }
         mqtt.publish("$base/media_player/attributes", attrs.toString(), retained = true)
+        if (::synergyBus.isInitialized) synergyBus.publishLocalPeerState()
     }
 
     private fun getInstalledAppPackages(): List<String> = runCatching {

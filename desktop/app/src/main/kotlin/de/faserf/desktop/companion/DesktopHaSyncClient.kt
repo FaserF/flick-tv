@@ -19,6 +19,7 @@ class DesktopHaSyncClient(
         .pingInterval(20, TimeUnit.SECONDS)
         .build(),
     private val onConnectedChanged: (Boolean) -> Unit = {},
+    private val onSynergyEvent: (eventType: String, payload: JSONObject) -> Unit = { _, _ -> },
 ) {
     private val nextId = AtomicInteger(1)
     @Volatile private var ws: WebSocket? = null
@@ -94,6 +95,13 @@ class DesktopHaSyncClient(
                     DesktopLog.w(TAG) { "Home Assistant rejected Desktop token" }
                     onConnectedChanged(false)
                     webSocket.close(1008, "auth_invalid")
+                }
+                "event" -> {
+                    val ev = msg.optJSONObject("event") ?: return
+                    val evType = ev.optString("event_type")
+                    if (evType == "hermes_incoming_call" || evType == "hermes_call_ended") {
+                        onSynergyEvent(evType, ev.optJSONObject("data") ?: JSONObject())
+                    }
                 }
             }
         }

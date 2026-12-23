@@ -46,6 +46,7 @@ class DualNotificationEngine(
     private val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     private val http = de.faserf.ecosystem.http.FaserfHttpPool.client(connectTimeoutMs = 5_000, readTimeoutMs = 8_000)
     private var activeOverlay: View? = null
+    private var activeOverlayId: String = ""
     private var dismissRunnable: Runnable? = null
 
     init {
@@ -66,9 +67,16 @@ class DualNotificationEngine(
     }
 
     fun dispatch(payload: JSONObject) {
+        val dismissId = payload.optString("dismiss_id").trim()
+        if (dismissId.isNotBlank()) {
+            dismissById(dismissId)
+            if (payload.optString("title").isBlank() && payload.optString("message").isBlank()) return
+        }
         val id = payload.optString("id").ifBlank { "notice_${System.currentTimeMillis()}" }
         val title = payload.optString("title", "Home Assistant")
         val message = payload.optString("message", "")
+        val badge = payload.optString("badge").ifBlank { payload.optString("source_label") }.trim()
+        val accentHex = payload.optString("accent_hex", "#38BDF8").trim()
         val durationMs = (payload.optInt("duration_s", 8).coerceIn(2, 60)) * 1000L
         val position = payload.optString("position", "top_end")
         val mediaUrl = payload.optString("media_url").trim()
@@ -76,18 +84,30 @@ class DualNotificationEngine(
         val actions = parseActions(payload.optJSONArray("actions"))
 
         if (postSystem) {
-            postSystemNotification(id, title, message, payload.optString("channel", CHANNEL_ALERTS))
+            postSystemNotification(id, title, message, badge, payload.optString("channel", CHANNEL_ALERTS))
         }
         if (Settings.canDrawOverlays(context)) {
-            showOverlay(id, title, message, mediaUrl, position, durationMs, actions)
+            showOverlay(id, title, message, badge, accentHex, mediaUrl, position, durationMs, actions)
         }
     }
 
-    private fun postSystemNotification(noticeId: String, title: String, message: String, channel: String) {
+    fun dismissById(noticeId: String) {
+        if (noticeId.isBlank()) return
+        runCatching { nm.cancel(noticeId.hashCode()) }
+        mainHandler.post {
+            if (activeOverlayId == noticeId) dismissOverlay()
+        }
+    }
+
+    private fun parseAccentColor(hex: String): Int =
+        runCatching { Color.parseColor(hex) }.getOrDefault(Color.parseColor("#38BDF8"))
+
+    private fun postSystemNotification(noticeId: String, title: String, message: String, badge: String, channel: String) {
         val ch = if (channel == CHANNEL_UPDATES) CHANNEL_UPDATES else CHANNEL_ALERTS
+        val fullTitle = if (badge.isNotBlank()) "[$badge] $title" else title
         val notif = NotificationCompat.Builder(context, ch)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle(title)
+            .setContentTitle(fullTitle)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -100,21 +120,39 @@ class DualNotificationEngine(
         id: String,
         title: String,
         message: String,
+        badge: String,
+        accentHex: String,
         mediaUrl: String,
         position: String,
         durationMs: Long,
         actions: List<Pair<String, String>>,
     ) {
+        val accentColor = parseAccentColor(accentHex)
+        val borderColor = Color.argb(170, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
         mainHandler.post {
             dismissOverlay()
             val card = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(28, 22, 28, 22)
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#E60F172A"))
-                    cornerRadius = 22f
-                    setStroke(2, Color.parseColor("#6638BDF8"))
+                    setColor(Color.parseColor("#EB0B1220"))
+                    cornerRadius = 24f
+                    setStroke(3, borderColor)
                 }
+            }
+            if (badge.isNotBlank()) {
+                val badgeView = TextView(context).apply {
+                    text = badge.uppercase()
+                    setTextColor(accentColor)
+                    textSize = 11f
+                    setPadding(16, 4, 16, 4)
+                    background = GradientDrawable().apply {
+                        setColor(Color.argb(46, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                        cornerRadius = 99f
+                    }
+                    layoutParams = LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = 8 }
+                }
+                card.addView(badgeView)
             }
             val titleView = TextView(context).apply {
                 text = title
@@ -148,6 +186,15 @@ class DualNotificationEngine(
                     val btn = Button(context).apply {
                         text = label
                         isFocusable = true
+                        isAllCaps = false
+                        setTextColor(Color.WHITE)
+                        setPadding(26, 8, 26, 8)
+                        background = GradientDrawable().apply {
+                            setColor(Color.argb(64, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                            cornerRadius = 99f
+                            setStroke(2, borderColor)
+                        }
+                        layoutParams = LinearLayout.LayoutParams(-2, -2).apply { rightMargin = 12 }
                         setOnClickListener {
                             onActionCallback(id, actionId)
                             dismissOverlay()
@@ -190,6 +237,7 @@ class DualNotificationEngine(
             runCatching {
                 wm.addView(card, lp)
                 activeOverlay = card
+                activeOverlayId = id
                 dismissRunnable = Runnable { dismissOverlay() }.also { mainHandler.postDelayed(it, durationMs) }
             }
         }
@@ -229,6 +277,7 @@ class DualNotificationEngine(
             runCatching { wm.removeViewImmediate(view) }
         }
         activeOverlay = null
+        activeOverlayId = ""
     }
 
     companion object {

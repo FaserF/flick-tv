@@ -214,5 +214,6 @@ fun PhoneAtAGlanceHeader(
                 }
             }
         }
+        PhoneContinuityCard()
     }
 }
