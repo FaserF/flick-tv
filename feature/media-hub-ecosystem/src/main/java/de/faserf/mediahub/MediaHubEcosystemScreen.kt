@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,16 +58,17 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
+import coil.request.CachePolicy
+import coil.request.ImageRequest
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.JellyfinRecItem
-import de.faserf.common.JellyfinRecommendationEngine
+import de.faserf.designsystem.glass.SkeletonHeroCard
+import de.faserf.designsystem.glass.SkeletonMediaRow
+import de.faserf.designsystem.glass.SkeletonSyncBadge
 import de.faserf.mediahub.controller.FaserfPlaybackController
-import de.faserf.mediahub.tv.DEFAULT_JELLYFIN_TV_PKG
 import de.faserf.mediahub.tv.MediaPlaybackTarget
 import de.faserf.mediahub.tv.TvVideoPlayerOverlay
-import de.faserf.mediahub.tv.isAppInstalled
 import de.faserf.mediahub.tv.launchMediaTarget
-import de.faserf.mediahub.tv.resolvePlezyPackage
 import de.faserf.mediahub.tv.resolvePreferredMediaTarget
 import kotlinx.coroutines.launch
 
@@ -87,8 +89,8 @@ private data class HeroSpotlight(
  * - Filter pills: All / Movies / Series / Live TV
  * - Jellyfin Continue Watching & Personalized For You (Movies & Series)
  * - Seerr Trending Movies & Series with 1-click requests
- * - Live TV / IPTV + Native TV Players (Plezy, Jellyfin, SmartTube, Emby)
- * - Full-screen MediaDetailOverlay on click (Plezy-first playback priority)
+ * - Live TV / IPTV + Native Media Hub & Cinema Players
+ * - Full-screen MediaDetailOverlay on click (100% native playback routing)
  */
 @Composable
 fun MediaHubEcosystemScreen(
@@ -103,18 +105,20 @@ fun MediaHubEcosystemScreen(
     onOpenExternalVideo: ((title: String, url: String) -> Unit)? = null,
     controller: FaserfPlaybackController? = null,
     topContentInset: androidx.compose.ui.unit.Dp = 0.dp,
+    mediaTabRepo: MediaTabRepository? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val client = remember { MediaHubEcosystemClient(configStore) }
+    val repo = mediaTabRepo ?: remember(context) { MediaTabRepository(context.applicationContext, configStore) }
+    val snap by repo.state.collectAsState()
     val entryFocus = remember { FocusRequester() }
 
     var activeFilter by remember { mutableStateOf(MediaFilter.ALL) }
-    var jfItems by remember { mutableStateOf<List<EcosystemMediaItem>>(emptyList()) }
-    var jfRecs by remember { mutableStateOf<List<JellyfinRecItem>>(emptyList()) }
-    var iptv by remember { mutableStateOf<List<IptvChannelItem>>(emptyList()) }
-    var seerrMovies by remember { mutableStateOf<List<SeerrDiscoverItem>>(emptyList()) }
-    var seerrSeries by remember { mutableStateOf<List<SeerrDiscoverItem>>(emptyList()) }
+    val jfItems = snap.jfItems
+    val jfRecs = snap.jfRecs
+    val iptv = snap.iptv
+    val seerrMovies = snap.seerrMovies
+    val seerrSeries = snap.seerrSeries
     var statusMsg by remember { mutableStateOf("") }
     var requestStatus by remember { mutableStateOf("") }
     var selectedDetail by remember { mutableStateOf<MediaDetailItem?>(null) }
@@ -125,7 +129,7 @@ fun MediaHubEcosystemScreen(
             HeroSpotlight(
                 badge = "MEDIA",
                 title = "Movies, Series & Live TV",
-                subtitle = "Focus any title to preview details, play in Plezy / Jellyfin, or request on Seerr.",
+                subtitle = "Focus any title to preview details, play natively in Cinema, or request on Seerr.",
             ),
         )
     }
@@ -162,38 +166,25 @@ fun MediaHubEcosystemScreen(
             rating = detail.tmdb,
         )
         scope.launch {
-            val ok = client.submitSeerrRequest(reqItem)
+            val ok = repo.submitSeerrRequest(reqItem)
             requestStatus = if (ok) "Requested on Seerr: ${detail.title}" else "Request failed: ${detail.title}"
             statusMsg = requestStatus
             if (ok) {
                 selectedDetail = detail.copy(seerrStatus = 2)
-                seerrMovies = seerrMovies.map { if (it.id == seerrId) it.copy(status = 2) else it }
-                seerrSeries = seerrSeries.map { if (it.id == seerrId) it.copy(status = 2) else it }
             }
         }
     }
 
     LaunchedEffect(configStore.current.mediaHubUrl, configStore.current.jellyfinUrl, configStore.current.seerrUrl) {
-        launch { jfItems = client.fetchJellyfinContinueWatching() }
-        launch { jfRecs = JellyfinRecommendationEngine.fetchRecommendations(configStore.current) }
-        launch { iptv = client.fetchIptvChannels() }
-        launch {
-            val movies = client.fetchSeerrDiscover("movies")
-            val trending = if (movies.isEmpty()) client.fetchSeerrDiscover("trending") else emptyList()
-            seerrMovies = movies.ifEmpty { trending.filter { it.mediaType.equals("movie", true) } }
-        }
-        launch {
-            val tv = client.fetchSeerrDiscover("tv")
-            seerrSeries = tv
-        }
+        repo.warmAndRefresh()
     }
 
     LaunchedEffect(jfItems, seerrMovies, seerrSeries) {
         if (hero.imageUrl.isBlank()) {
             jfItems.firstOrNull()?.let { first ->
-                hero = HeroSpotlight("JELLYFIN", first.title, first.overview.ifBlank { first.subtitle }, listOfNotNull(first.year.ifBlank { null }, first.rating.takeIf { it.isNotBlank() }?.let { "â˜… $it" }).joinToString(" Â· "), first.backdropUrl.ifBlank { first.imageUrl }, Color(0xFF38BDF8))
+                hero = HeroSpotlight("JELLYFIN", first.title, first.overview.ifBlank { first.subtitle }, listOfNotNull(first.year.ifBlank { null }, first.rating.takeIf { it.isNotBlank() }?.let { "★ $it" }).joinToString(" · "), first.backdropUrl.ifBlank { first.imageUrl }, Color(0xFF38BDF8))
             } ?: seerrMovies.firstOrNull()?.let { first ->
-                hero = HeroSpotlight("SEERR Â· MOVIE", first.title, first.overview.take(140), listOfNotNull(first.year.ifBlank { null }, first.rating.takeIf { it.isNotBlank() }?.let { "TMDb $it" }).joinToString(" Â· "), first.backdropUrl.ifBlank { first.posterUrl }, Color(0xFFFBBF24))
+                hero = HeroSpotlight("SEERR · MOVIE", first.title, first.overview.take(140), listOfNotNull(first.year.ifBlank { null }, first.rating.takeIf { it.isNotBlank() }?.let { "TMDb $it" }).joinToString(" · "), first.backdropUrl.ifBlank { first.posterUrl }, Color(0xFFFBBF24))
             }
         }
     }
@@ -222,19 +213,16 @@ fun MediaHubEcosystemScreen(
                 selectedDetail = null
                 requestStatus = ""
             },
-            onPlayPlezy = {
-                val plezyPkg = resolvePlezyPackage(configStore)
+            onPlayPrimary = {
                 val target = resolvePreferredMediaTarget(
                     isLive = detail.isLive,
-                    plezyInstalled = isAppInstalled(context, plezyPkg),
-                    jellyfinInstalled = isAppInstalled(context, DEFAULT_JELLYFIN_TV_PKG),
                     hasStreamUrl = detail.streamUrl.isNotBlank(),
                     hasNativeController = controller != null,
                     videoPlayerMode = videoPlayerMode,
                 )
                 launchWithTarget(detail, target)
             },
-            onPlayJellyfin = { launchWithTarget(detail, MediaPlaybackTarget.JELLYFIN_APP) },
+            onPlayJellyfin = { launchWithTarget(detail, MediaPlaybackTarget.NATIVE_CINEMA) },
             onPlayNative = { startNativePlayback(detail) },
             onRequestSeerr = { handleSeerrRequest(detail) },
             requestStatusText = requestStatus,
@@ -259,7 +247,9 @@ fun MediaHubEcosystemScreen(
     ) {
         // 1. Dynamic Cinema Hero Spotlight
         item(key = "hero") {
-            Box(
+            if (snap.isColdLoading && !snap.hasAnyContent) {
+                SkeletonHeroCard(height = 142.dp)
+            } else Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(142.dp)
@@ -268,9 +258,24 @@ fun MediaHubEcosystemScreen(
                     .border(1.dp, Color(0x30FFFFFF), RoundedCornerShape(22.dp)),
             ) {
                 if (hero.imageUrl.isNotBlank()) {
-                    AsyncImage(model = hero.imageUrl, contentDescription = hero.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    val heroReq = remember(hero.imageUrl, context) {
+                        ImageRequest.Builder(context)
+                            .data(hero.imageUrl)
+                            .size(960, 320)
+                            .crossfade(false)
+                            .allowHardware(true)
+                            .allowRgb565(true)
+                            .memoryCachePolicy(CachePolicy.ENABLED)
+                            .diskCachePolicy(CachePolicy.ENABLED)
+                            .build()
+                    }
+                    AsyncImage(model = heroReq, contentDescription = hero.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
                 Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xF5020617), Color(0xBC020617), Color(0x28020617)))))
+                SkeletonSyncBadge(
+                    syncing = snap.isSyncing && snap.hasAnyContent,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
+                )
                 Column(
                     modifier = Modifier.align(Alignment.CenterStart).fillMaxWidth(0.70f).padding(horizontal = 22.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp),
@@ -292,16 +297,26 @@ fun MediaHubEcosystemScreen(
             }
         }
 
-        // 2. Google TV-style Filter Pills (All Â· Movies Â· Series Â· Live TV)
+        // 2. Google TV-style Filter Pills (All · Movies · Series · Live TV)
         item(key = "filter_bar") {
             MediaFilterBar(selected = activeFilter, onSelect = { activeFilter = it }, firstItemFocus = entryFocus)
+        }
+
+        // Cold-load skeletons (zero pop-in when data is uncached)
+        if (snap.isColdLoading && !snap.hasAnyContent) {
+            item(key = "skel_cw") {
+                SkeletonMediaRow(titleWidth = 170.dp, count = 4, cardWidth = 220.dp, aspectRatio = 16f / 9f)
+            }
+            item(key = "skel_movies") {
+                SkeletonMediaRow(titleWidth = 190.dp, count = 6, cardWidth = 148.dp, aspectRatio = 2f / 3f)
+            }
         }
 
         // 3. Continue Watching (Jellyfin)
         if (filteredCw.isNotEmpty()) {
             item(key = "jf_cw") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MediaRowHeader("Continue Watching", "Jellyfin Â· Plezy Â· ${filteredCw.size}")
+                    MediaRowHeader("Continue Watching", "Jellyfin · Cinema · ${filteredCw.size}")
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
                         itemsIndexed(filteredCw, key = { _, itm -> itm.id }) { _, itm ->
                             CinemaWideCard(
@@ -310,10 +325,10 @@ fun MediaHubEcosystemScreen(
                                 imageUrl = itm.backdropUrl.ifBlank { itm.imageUrl },
                                 progress = itm.progress,
                                 badge = "JELLYFIN",
-                                meta = itm.rating.takeIf { it.isNotBlank() }?.let { "â˜… $it" }.orEmpty(),
+                                meta = itm.rating.takeIf { it.isNotBlank() }?.let { "★ $it" }.orEmpty(),
                                 modifier = Modifier.onFocusChanged {
                                     if (it.isFocused) {
-                                        hero = HeroSpotlight("JELLYFIN", itm.title, itm.overview.ifBlank { itm.subtitle }, listOfNotNull(itm.year.ifBlank { null }, itm.rating.takeIf { r -> r.isNotBlank() }?.let { r -> "â˜… $r" }).joinToString(" Â· "), itm.backdropUrl.ifBlank { itm.imageUrl }, Color(0xFF38BDF8))
+                                        hero = HeroSpotlight("JELLYFIN", itm.title, itm.overview.ifBlank { itm.subtitle }, listOfNotNull(itm.year.ifBlank { null }, itm.rating.takeIf { r -> r.isNotBlank() }?.let { r -> "★ $r" }).joinToString(" · "), itm.backdropUrl.ifBlank { itm.imageUrl }, Color(0xFF38BDF8))
                                     }
                                 },
                                 onClick = { selectedDetail = fromEcosystemItem(itm) },
@@ -328,19 +343,19 @@ fun MediaHubEcosystemScreen(
         if (filteredRecs.isNotEmpty()) {
             item(key = "jf_recs") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MediaRowHeader("For You Â· Jellyfin", "Plezy Ready Â· ${filteredRecs.size}")
+                    MediaRowHeader("For You · Jellyfin", "Cinema Ready · ${filteredRecs.size}")
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
                         items(filteredRecs, key = { "rec_${it.id}" }) { rec ->
                             CinemaWideCard(
                                 title = rec.title,
-                                subtitle = rec.genres.take(2).joinToString(" Â· ").ifBlank { rec.mediaType },
+                                subtitle = rec.genres.take(2).joinToString(" · ").ifBlank { rec.mediaType },
                                 imageUrl = rec.backdropUrl,
                                 progress = 0f,
                                 badge = rec.reasonTag.ifBlank { "JELLYFIN" },
-                                meta = listOfNotNull(rec.imdb.takeIf { it.isNotBlank() }?.let { "â˜… $it" }, rec.qualityTag.ifBlank { null }).joinToString(" "),
+                                meta = listOfNotNull(rec.imdb.takeIf { it.isNotBlank() }?.let { "★ $it" }, rec.qualityTag.ifBlank { null }).joinToString(" "),
                                 modifier = Modifier.onFocusChanged {
                                     if (it.isFocused) {
-                                        hero = HeroSpotlight("JELLYFIN Â· PLEZY", rec.title, rec.subtitle, listOfNotNull(rec.year.ifBlank { null }, rec.imdb.takeIf { r -> r.isNotBlank() }?.let { r -> "â˜… $r" }, rec.qualityTag.ifBlank { null }).joinToString(" Â· "), rec.backdropUrl, Color(0xFF818CF8))
+                                        hero = HeroSpotlight("JELLYFIN · CINEMA", rec.title, rec.subtitle, listOfNotNull(rec.year.ifBlank { null }, rec.imdb.takeIf { r -> r.isNotBlank() }?.let { r -> "★ $r" }, rec.qualityTag.ifBlank { null }).joinToString(" · "), rec.backdropUrl, Color(0xFF818CF8))
                                     }
                                 },
                                 onClick = { selectedDetail = fromJellyfinRec(rec) },
@@ -422,8 +437,8 @@ fun MediaHubEcosystemScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 MediaRowHeader("Media Players", "Direct launch")
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
-                    item { PlayerTile("Plezy", "Primary Player", Icons.Default.Tv, Color(0xFFF59E0B)) { launchTvApp(context, configStore.current.plezyPackage) } }
-                    item { PlayerTile("Jellyfin", "Movies & Series", Icons.Default.Movie, Color(0xFF818CF8)) { launchTvApp(context, DEFAULT_JELLYFIN_TV_PKG) } }
+                    item { PlayerTile("Cinema", "Native Player", Icons.Default.Tv, Color(0xFFF59E0B)) { statusMsg = "Cinema plays natively inside the Cinema app." } }
+                    item { PlayerTile("Jellyfin", "Movies & Series", Icons.Default.Movie, Color(0xFF818CF8)) { launchTvApp(context, "org.jellyfin.androidtv") } }
                     item { PlayerTile("SmartTube", "Ad-free YouTube", Icons.Default.PlayArrow, Color(0xFFEF4444)) { launchTvApp(context, configStore.current.smartTubePackage) } }
                     item { PlayerTile("Emby", "Live TV & Media", Icons.Default.LiveTv, Color(0xFF38BDF8)) { launchTvApp(context, "tv.emby.embyatv") } }
                 }

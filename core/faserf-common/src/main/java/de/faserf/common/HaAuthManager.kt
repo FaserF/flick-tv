@@ -33,10 +33,7 @@ data class TvQrPairSession(
  */
 class HaAuthManager(
     private val configStore: EcosystemConfigStore,
-    private val http: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .build(),
+    private val http: OkHttpClient = de.faserf.ecosystem.http.FaserfHttpPool.client(connectTimeoutMs = 10_000, readTimeoutMs = 15_000),
 ) {
     data class PkcePair(val verifier: String, val challenge: String)
 

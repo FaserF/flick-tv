@@ -24,7 +24,7 @@ import org.json.JSONObject
 
 /**
  * Handles OS OTA, Google Play System Updates (Mainline), Play Store client update,
- * aggregated Play Store app updates, and server-side Revera / Media Hub plugins.
+ * aggregated Play Store app updates, and server-side Launcher & Media Hub plugins.
  */
 class SystemAndPlayUpdater(
     private val context: Context,
@@ -215,16 +215,16 @@ class SystemAndPlayUpdater(
         onProgress(current.copy(phase = InstallPhase.DONE, progressPct = 100, hasUpdate = false))
     }
 
-    suspend fun checkReveraPlugins(): ManagedUpdateItem = withContext(Dispatchers.IO) {
+    suspend fun checkLauncherPlugins(): ManagedUpdateItem = withContext(Dispatchers.IO) {
         val cfg = configStore.current
         if (!cfg.mediaHubConfigured) {
             return@withContext ManagedUpdateItem(
-                id = BuiltInUpdateCatalog.ID_REVERA_PLUGINS,
+                id = BuiltInUpdateCatalog.ID_LAUNCHER_PLUGINS,
                 deviceId = devId(),
                 deviceName = devName(),
-                title = "Revera Plugins",
+                title = "Launcher & Audio Plugins",
                 subtitle = "Configure Media Hub URL in Settings",
-                kind = UpdateTargetKind.REVERA_PLUGINS,
+                kind = UpdateTargetKind.LAUNCHER_PLUGINS,
                 category = UpdateCategory.APPS,
                 sourceLabel = "Media Hub API",
                 detectionState = DetectionState.UNCONFIGURED,
@@ -245,12 +245,12 @@ class SystemAndPlayUpdater(
                     arr?.optJSONObject(i)?.optBoolean("update_available", false) == true
                 }
                 ManagedUpdateItem(
-                    id = BuiltInUpdateCatalog.ID_REVERA_PLUGINS,
+                    id = BuiltInUpdateCatalog.ID_LAUNCHER_PLUGINS,
                     deviceId = devId(),
                     deviceName = devName(),
-                    title = "Revera Plugins",
+                    title = "Launcher & Audio Plugins",
                     subtitle = "$total extension(s) on Media Hub",
-                    kind = UpdateTargetKind.REVERA_PLUGINS,
+                    kind = UpdateTargetKind.LAUNCHER_PLUGINS,
                     category = UpdateCategory.APPS,
                     sourceLabel = "Media Hub API",
                     detectionState = DetectionState.DETECTED,
@@ -262,12 +262,12 @@ class SystemAndPlayUpdater(
             }
         }.getOrElse { err ->
             ManagedUpdateItem(
-                id = BuiltInUpdateCatalog.ID_REVERA_PLUGINS,
+                id = BuiltInUpdateCatalog.ID_LAUNCHER_PLUGINS,
                 deviceId = devId(),
                 deviceName = devName(),
-                title = "Revera Plugins",
+                title = "Launcher & Audio Plugins",
                 subtitle = "Media Hub extension check failed",
-                kind = UpdateTargetKind.REVERA_PLUGINS,
+                kind = UpdateTargetKind.LAUNCHER_PLUGINS,
                 category = UpdateCategory.APPS,
                 sourceLabel = "Media Hub API",
                 detectionState = DetectionState.DETECTED,
@@ -277,7 +277,7 @@ class SystemAndPlayUpdater(
         }
     }
 
-    suspend fun triggerReveraPluginsUpdate(current: ManagedUpdateItem) = withContext(Dispatchers.IO) {
+    suspend fun triggerLauncherPluginsUpdate(current: ManagedUpdateItem) = withContext(Dispatchers.IO) {
         val cfg = configStore.current
         if (!cfg.mediaHubConfigured) return@withContext
         onProgress(current.copy(phase = InstallPhase.INSTALLING, progressPct = 40))

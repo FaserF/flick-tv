@@ -3,10 +3,10 @@ package app.flick.tv.settings
 
 import android.content.Context
 import android.content.Intent
-import app.flick.tv.R
-import de.faserf.common.FaserfLocaleManager
 import android.provider.Settings
+import app.flick.tv.R
 import de.faserf.common.EcosystemConfigStore
+import de.faserf.common.FaserfLocaleManager
 import de.faserf.common.TuningConfigStore
 import de.faserf.settingsui.SettingsCardGroup
 import de.faserf.settingsui.SettingsChoiceOption
@@ -19,7 +19,7 @@ import de.faserf.settingsui.SettingsTone
 /** Section 1 (Android OS Settings w/ TV quick chips) and Section 2 (Launcher). */
 internal fun buildOsAndLauncherSections(
     context: Context,
-    mutator: SettingsMutator,
+    configStore: EcosystemConfigStore,
     tuningStore: TuningConfigStore,
     openIntent: (Intent) -> Unit,
     onOpenCoreSettings: () -> Unit,
@@ -28,7 +28,7 @@ internal fun buildOsAndLauncherSections(
     onTriggerBackup: () -> Unit,
     onTriggerRestore: () -> Unit,
 ): List<SettingsSection> {
-    val cfg = mutator.cfg
+    val cfg = configStore.current
     val tuning = tuningStore.current
 
     val osChips = listOf(
@@ -172,12 +172,24 @@ internal fun buildOsAndLauncherSections(
                         selectedId = FaserfLocaleManager.normalizeMode(cfg.appLanguage),
                         keywords = listOf("language", "locale", "sprache", "english", "deutsch", "german", "i18n"),
                         options = listOf(
-                            SettingsChoiceOption(FaserfLocaleManager.MODE_SYSTEM, context.getString(R.string.settings_language_system), context.getString(R.string.settings_language_system_sub)),
-                            SettingsChoiceOption(FaserfLocaleManager.MODE_EN, context.getString(R.string.settings_language_en), context.getString(R.string.settings_language_en_sub)),
-                            SettingsChoiceOption(FaserfLocaleManager.MODE_DE, context.getString(R.string.settings_language_de), context.getString(R.string.settings_language_de_sub)),
+                            SettingsChoiceOption(
+                                FaserfLocaleManager.MODE_SYSTEM,
+                                context.getString(R.string.settings_language_system),
+                                context.getString(R.string.settings_language_system_sub),
+                            ),
+                            SettingsChoiceOption(
+                                FaserfLocaleManager.MODE_EN,
+                                context.getString(R.string.settings_language_en),
+                                context.getString(R.string.settings_language_en_sub),
+                            ),
+                            SettingsChoiceOption(
+                                FaserfLocaleManager.MODE_DE,
+                                context.getString(R.string.settings_language_de),
+                                context.getString(R.string.settings_language_de_sub),
+                            ),
                         ),
                         onSelect = { mode ->
-                            mutator.update { it.copy(appLanguage = mode) }
+                            configStore.update { it.copy(appLanguage = mode) }
                             FaserfLocaleManager.syncPlatformPerAppLocale(context, mode)
                         },
                     ),
@@ -188,7 +200,7 @@ internal fun buildOsAndLauncherSections(
                         iconKey = "palette",
                         iconTint = SettingsTone.PURPLE,
                         checked = cfg.dynamicColorEnabled,
-                        onCheckedChange = { v -> mutator.patch("dynamic_color_enabled", v) { it.copy(dynamicColorEnabled = v) } },
+                        onCheckedChange = { v -> configStore.update { it.copy(dynamicColorEnabled = v) } },
                     ),
                     SettingsEntry.Toggle(
                         id = "apps_only",
@@ -197,7 +209,7 @@ internal fun buildOsAndLauncherSections(
                         iconKey = "apps",
                         iconTint = SettingsTone.TEAL,
                         checked = cfg.appsOnlyMode,
-                        onCheckedChange = { v -> mutator.patch("apps_only_mode", v) { it.copy(appsOnlyMode = v) } },
+                        onCheckedChange = { v -> configStore.update { it.copy(appsOnlyMode = v) } },
                     ),
                     SettingsEntry.SingleChoice(
                         id = "form_factor",
@@ -210,7 +222,7 @@ internal fun buildOsAndLauncherSections(
                             SettingsChoiceOption("tv", "Android TV (10-ft)", "D-Pad focus & leanback layout"),
                             SettingsChoiceOption("phone", "Phone (M3 Expressive)", "Touch-first adaptive shell"),
                         ),
-                        onSelect = { v -> mutator.patch("form_factor_override", v) { it.copy(formFactorOverride = v) } },
+                        onSelect = { v -> configStore.update { it.copy(formFactorOverride = v) } },
                     ),
                     SettingsEntry.SliderStep(
                         id = "ui_text_scale",
@@ -249,7 +261,7 @@ internal fun buildOsAndLauncherSections(
                         title = "Auto Backup to Media Hub",
                         summary = "Periodically snapshot layout, themes & profiles",
                         checked = cfg.autoBackupEnabled,
-                        onCheckedChange = { v -> mutator.patch("auto_backup_enabled", v) { it.copy(autoBackupEnabled = v) } },
+                        onCheckedChange = { v -> configStore.update { it.copy(autoBackupEnabled = v) } },
                     ),
                     SettingsEntry.Action(
                         id = "backup_now",

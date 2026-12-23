@@ -55,7 +55,6 @@
     <string name="media_filter_movies">Movies</string>
     <string name="media_filter_series">Series</string>
     <string name="media_filter_live">Live TV</string>
-    <string name="media_play_plezy">Play in Plezy</string>
     <string name="media_open_jellyfin">Open Jellyfin</string>
     <string name="media_play_native">Native</string>
     <string name="media_request_seerr">Request on Seerr</string>

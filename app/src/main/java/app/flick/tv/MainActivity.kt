@@ -35,6 +35,7 @@ import androidx.compose.foundation.background
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import de.faserf.common.UnifiedWallpaperStore
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.lifecycle.ViewModelProvider
@@ -108,7 +109,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(newBase.withAppLocale(FaserfLocaleManager.readPersistedMode(newBase)))
+        val mode = FaserfLocaleManager.readPersistedMode(newBase)
+        super.attachBaseContext(newBase.withAppLocale(mode))
     }
 
     private fun tr(@StringRes id: Int, vararg args: Any): String {
@@ -133,7 +135,6 @@ class MainActivity : ComponentActivity() {
             val ecoOverlay by ecosystem.overlay.collectAsStateWithLifecycle()
             val tuning by ecosystem.tuning.state.collectAsStateWithLifecycle()
             val ecoCfg by ecosystem.configStore.state.collectAsStateWithLifecycle()
-            val playerUi by ecosystem.playbackController.uiState.collectAsStateWithLifecycle()
             val djScope = androidx.compose.runtime.rememberCoroutineScope()
             var selectedTab by remember { mutableStateOf(app.flick.tv.home.LauncherTab.ForYou) }
             var showNowPlaying by remember { mutableStateOf(false) }
@@ -154,16 +155,7 @@ class MainActivity : ComponentActivity() {
                     onMessage = model::message,
                 )
             }
-            app.flick.tv.home.CoverAmbilightEffect(
-                enabled = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubCoverAmbilightEnabled,
-                playerUi = playerUi,
-                ambilight = ecosystem.ambilight,
-            )
-            app.flick.tv.home.DreamNowPlayingPublisherEffect(
-                enabled = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubScreensaverLyricsEnabled,
-                playerUi = playerUi,
-                controller = ecosystem.playbackController,
-            )
+            PlaybackSideEffects(ecosystem = ecosystem, ecoCfg = ecoCfg)
             app.flick.tv.home.OmniRouteSyncEffect(ecoCfg = ecoCfg)
             val actions = remember(model, sounds) { createActions() }
             val feedback = remember(model, sounds) { { sounds.play(model.state.value.settings.navigationSound) } }
@@ -182,38 +174,29 @@ class MainActivity : ComponentActivity() {
                     fontScale = baseDensity.fontScale * tuning.uiTextScale.coerceIn(0.8f, 1.6f),
                 )
             }
+            val localizedContext = remember(this, ecoCfg.appLanguage) {
+                this.withAppLocale(ecoCfg.appLanguage)
+            }
             CompositionLocalProvider(
                 LocalNavigationFeedback provides feedback,
                 androidx.compose.ui.platform.LocalDensity provides scaledDensity,
-                androidx.compose.ui.platform.LocalContext provides remember(this, ecoCfg.appLanguage) { this.withAppLocale(ecoCfg.appLanguage) },
-                androidx.compose.ui.platform.LocalConfiguration provides remember(this, ecoCfg.appLanguage) { this.withAppLocale(ecoCfg.appLanguage).resources.configuration },
+                androidx.compose.ui.platform.LocalContext provides localizedContext,
+                androidx.compose.ui.platform.LocalConfiguration provides localizedContext.resources.configuration,
+                de.faserf.designsystem.glass.LocalFaserfGlassTier provides de.faserf.designsystem.glass.rememberAdaptiveGlassTier(),
             ) {
+                de.faserf.designsystem.glass.FaserfSkeletonClockProvider {
                 FlickTheme(
                     largeText = state.settings.largeText,
                     appearance = state.settings.appearance,
                     useDynamicColor = ecosystem.configStore.current.dynamicColorEnabled,
                 ) {
-                    if (ecoOverlay != EcosystemOverlay.None) {
-                        FaserfOverlayHost(
-                            activity = this@MainActivity,
-                            ecoOverlay = ecoOverlay,
-                            ecosystem = ecosystem,
-                            ecoCfg = ecoCfg,
-                            tuning = tuning,
-                            djHandler = djHandler,
-                            openAndroid = { openAndroid(it) },
-                            onSelectTab = { selectedTab = it },
-                            onResetDefaultLayout = {
-                                model.updateSettings(state.settings, state.settings.copy(favorites = null))
-                                model.message("Home layout reset to default 13 apps")
-                            },
-                            onTriggerBackup = { model.prepareBackup(); model.message("Backup queued for Media Hub sync") },
-                            onTriggerRestore = { model.message("Checking latest Media Hub backup...") },
-                            onMessage = model::message,
-                            pendingMusicAiMood = pendingMusicAiMood,
-                            onMusicAiMoodConsumed = { pendingMusicAiMood = "" },
-                        )
-                    } else {
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                        // Keep the launcher shell mounted underneath overlays so closing Settings/Remote/Hermes is 0 ms.
+                        androidx.compose.foundation.layout.Box(
+                            androidx.compose.ui.Modifier
+                                .fillMaxSize()
+                                .focusProperties { canFocus = ecoOverlay == EcosystemOverlay.None },
+                        ) {
                             val activeProf = app.flick.tv.home.HomePolicy.profile(state.settings)
                             val pinnedSet = remember(state.settings, state.apps) {
                                 app.flick.tv.home.HomePolicy.homeAppPackages(state.settings, state.apps).toSet()
@@ -373,30 +356,21 @@ class MainActivity : ComponentActivity() {
                                         installedPackages = pkgSet,
                                         playbackController = ecosystem.playbackController,
                                     )
-                                    var jellyfinRecs by remember { mutableStateOf(de.faserf.common.JellyfinRecommendationEngine.peekCached()) }
-                                    var seerrTrending by remember { mutableStateOf<List<de.faserf.mediahub.SeerrDiscoverItem>>(emptyList()) }
+                                    val mediaTabSnap by ecosystem.mediaTabRepo.state.collectAsStateWithLifecycle()
+                                    val jellyfinRecs = mediaTabSnap.jfRecs
+                                    val seerrTrending = mediaTabSnap.seerrTrending
                                     var selectedMediaDetail by remember { mutableStateOf<de.faserf.mediahub.MediaDetailItem?>(null) }
                                     var mediaRequestStatus by remember { mutableStateOf("") }
-                                    val mediaHubClient = remember { de.faserf.mediahub.MediaHubEcosystemClient(ecosystem.configStore) }
                                     val jellyfinClientPkg = remember(ecoCfg.jellyfinClientPackage, isPhoneMode) {
                                         de.faserf.common.JellyfinRecommendationEngine.resolveClientPackage(ecoCfg, isPhoneMode)
                                     }
-                                    LaunchedEffect(ecoCfg.mediaHubUrl, ecoCfg.seerrUrl, ecoCfg.seerrApiKey) {
-                                        if (ecoCfg.mediaHubUrl.isNotBlank() || (ecoCfg.seerrUrl.isNotBlank() && ecoCfg.seerrApiKey.isNotBlank())) {
-                                            seerrTrending = mediaHubClient.fetchSeerrDiscover("trending").take(14)
-                                        }
-                                    }
-                                    LaunchedEffect(ecoCfg.jellyfinUrl, ecoCfg.jellyfinApiKey, jellyfinClientPkg) {
-                                        if (ecoCfg.jellyfinUrl.isNotBlank() && ecoCfg.jellyfinApiKey.isNotBlank()) {
-                                            val fresh = de.faserf.common.JellyfinRecommendationEngine.fetchRecommendations(ecoCfg)
-                                            if (fresh.isNotEmpty()) {
-                                                jellyfinRecs = fresh
-                                                app.flick.tv.apps.LauncherChannelPublisher.syncJellyfinRecommendations(
-                                                    context = context,
-                                                    items = fresh,
-                                                    clientPackage = jellyfinClientPkg,
-                                                )
-                                            }
+                                    LaunchedEffect(jellyfinRecs.size, jellyfinClientPkg) {
+                                        if (jellyfinRecs.isNotEmpty()) {
+                                            app.flick.tv.apps.LauncherChannelPublisher.syncJellyfinRecommendations(
+                                                context = context,
+                                                items = jellyfinRecs,
+                                                clientPackage = jellyfinClientPkg,
+                                            )
                                         }
                                     }
                                     val launchJellyfinClient: (de.faserf.common.JellyfinRecItem) -> Unit = { _ ->
@@ -464,17 +438,10 @@ class MainActivity : ComponentActivity() {
                                             false
                                         },
                                     ) {
-                                        androidx.compose.animation.AnimatedContent(
-                                            targetState = selectedTab,
-                                            transitionSpec = {
-                                                androidx.compose.animation.ContentTransform(
-                                                    targetContentEnter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(190)) +
-                                                        androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(190), initialScale = 0.985f),
-                                                    initialContentExit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)),
-                                                )
-                                            },
-                                            label = "LauncherTabTransition",
-                                        ) { tab ->
+                                        app.flick.tv.home.KeepAliveTabHost(
+                                            selectedTab = selectedTab,
+                                            trimMemoryEvents = (application as FlickApplication).trimMemoryEvents,
+                                        ) { tab, isTabActive ->
                                         if (tab == app.flick.tv.home.LauncherTab.ForYou) {
                                             FlickScreen(
                                                 state = if (ecoCfg.appsOnlyMode) state.copy(continueItems = emptyList(), previewChannels = emptyList()) else state,
@@ -487,7 +454,7 @@ class MainActivity : ComponentActivity() {
                                                 smartFeedRotateSeconds = tuning.smartFeedRotateSeconds,
                                                 smartFeedInlineQr = tuning.smartFeedInlineQr,
                                                 onUserActivity = { lastActivityMs = System.currentTimeMillis() },
-                                                onBindFocusAction = { fn -> focusTabAction = fn },
+                                                onBindFocusAction = if (isTabActive) ({ fn -> focusTabAction = fn }) else null,
                                                 homeShortcutVersion = homeShortcut,
                                                 onStartScreensaver = startScreensaver,
                                                 onSmartFeedClick = { card -> dispatchFeedAction(card, card.actionType, card.target) },
@@ -540,22 +507,22 @@ class MainActivity : ComponentActivity() {
                                                     nowPlaying = banner,
                                                     onMediaTransport = { cmd -> de.faserf.hamqtt.LauncherNotificationListenerService.sendTransportCommand(context, cmd) },
                                                     onOpenPlayingApp = { de.faserf.hamqtt.LauncherNotificationListenerService.openActiveApp(context) },
-                                                    onBindFocusAction = { fn -> focusTabAction = fn },
+                                                    onBindFocusAction = if (isTabActive) ({ fn -> focusTabAction = fn }) else null,
                                                     videoPlayerMode = ecoCfg.mediaHubVideoPlayerMode,
                                                     onOpenExternalVideo = { _, streamUrl ->
                                                         app.flick.tv.home.openExternalVideo(context, ecosystem.configStore, streamUrl, model::message)
                                                     },
                                                     controller = ecosystem.playbackController,
                                                     topContentInset = subTabTopInset,
+                                                    mediaTabRepo = ecosystem.mediaTabRepo,
                                                 )
                                             }
                                             app.flick.tv.home.LauncherTab.Music -> de.faserf.mediahub.tv.MusicAudioTvScreen(
                                                 controller = ecosystem.playbackController,
                                                 onBackHome = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
-                                                onBindFocusAction = { fn -> focusTabAction = fn },
+                                                onBindFocusAction = if (isTabActive) ({ fn -> focusTabAction = fn }) else null,
                                                 onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
                                                 configStore = ecosystem.configStore,
-                                                onOpenSpotify = { q -> app.flick.tv.home.openSpotifyQuery(context, q) },
                                                 initialAiMood = pendingMusicAiMood,
                                                 onAiMoodConsumed = { pendingMusicAiMood = "" },
                                                 topContentInset = subTabTopInset,
@@ -574,9 +541,10 @@ class MainActivity : ComponentActivity() {
                                                     model.message("Ambilight ${if (next) "enabled" else "disabled"}")
                                                 },
                                                 tuningStore = ecosystem.tuning,
-                                                onBindFocusAction = { fn -> focusTabAction = fn },
+                                                onBindFocusAction = if (isTabActive) ({ fn -> focusTabAction = fn }) else null,
                                                 onBackHome = { selectedTab = app.flick.tv.home.LauncherTab.ForYou },
                                                 topContentInset = subTabTopInset,
+                                                haLiveRepo = ecosystem.haLiveRepo,
                                             )
                                             app.flick.tv.home.LauncherTab.Hermes -> de.faserf.hermesjarvis.HermesAgentScreen(
                                                 configStore = ecosystem.configStore,
@@ -631,6 +599,19 @@ class MainActivity : ComponentActivity() {
                                         }
                                         }
                                     }
+                                    val miniPlayerFlow = remember(ecosystem.playbackController) {
+                                        kotlinx.coroutines.flow.flow {
+                                            var last: Triple<Boolean, String, Boolean>? = null
+                                            ecosystem.playbackController.uiState.collect { ui ->
+                                                val next = Triple(ui.track != null, ui.track?.title.orEmpty(), ui.isPlaying)
+                                                if (next != last) {
+                                                    last = next
+                                                    emit(next)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    val miniPlayer by miniPlayerFlow.collectAsStateWithLifecycle(initialValue = Triple(false, "", false))
                                     app.flick.tv.home.GoogleTvTopTabs(
                                         selected = selectedTab,
                                         onSelect = { selectedTab = it },
@@ -648,9 +629,9 @@ class MainActivity : ComponentActivity() {
                                         isScrolled = selectedTab == app.flick.tv.home.LauncherTab.ForYou && !heroMetaVisible,
                                         showMusicTab = musicEnabled,
                                         showWidgetsTab = ecoCfg.tvWidgetsTabEnabled,
-                                        showMiniPlayer = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubMiniPlayerEnabled && playerUi.track != null,
-                                        nowPlayingTitle = playerUi.track?.title.orEmpty(),
-                                        nowPlayingPlaying = playerUi.isPlaying,
+                                        showMiniPlayer = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubMiniPlayerEnabled && miniPlayer.first,
+                                        nowPlayingTitle = miniPlayer.second,
+                                        nowPlayingPlaying = miniPlayer.third,
                                         onOpenNowPlaying = { showNowPlaying = true },
                                         notificationCount = smartFeed.count { it.id == "ha_alert" || it.id == "ha_calendar" },
                                         onOpenNotifications = { showNotificationsDrawer = true },
@@ -702,12 +683,9 @@ class MainActivity : ComponentActivity() {
                                                 selectedMediaDetail = null
                                                 mediaRequestStatus = ""
                                             },
-                                            onPlayPlezy = {
-                                                val plezyPkg = de.faserf.mediahub.tv.resolvePlezyPackage(ecosystem.configStore)
+                                            onPlayPrimary = {
                                                 val target = de.faserf.mediahub.tv.resolvePreferredMediaTarget(
                                                     isLive = detail.isLive,
-                                                    plezyInstalled = de.faserf.mediahub.tv.isAppInstalled(context, plezyPkg),
-                                                    jellyfinInstalled = de.faserf.mediahub.tv.isAppInstalled(context, de.faserf.mediahub.tv.DEFAULT_JELLYFIN_TV_PKG),
                                                     hasStreamUrl = detail.streamUrl.isNotBlank(),
                                                     hasNativeController = true,
                                                     videoPlayerMode = ecoCfg.mediaHubVideoPlayerMode,
@@ -718,20 +696,13 @@ class MainActivity : ComponentActivity() {
                                                     configStore = ecosystem.configStore,
                                                     streamUrl = detail.streamUrl,
                                                     title = detail.title,
-                                                    onNativePlay = { selectedTab = app.flick.tv.home.LauncherTab.MoviesTv; selectedMediaDetail = null },
+                                                    onNativePlay = { ecosystem.openOverlay(EcosystemOverlay.Cinema); selectedMediaDetail = null },
                                                     onExternalPlay = { _, u -> app.flick.tv.home.openExternalVideo(context, ecosystem.configStore, u, model::message) },
                                                 )
                                             },
                                             onPlayJellyfin = {
-                                                de.faserf.mediahub.tv.launchMediaTarget(
-                                                    context = context,
-                                                    target = de.faserf.mediahub.tv.MediaPlaybackTarget.JELLYFIN_APP,
-                                                    configStore = ecosystem.configStore,
-                                                    streamUrl = detail.streamUrl,
-                                                    title = detail.title,
-                                                    onNativePlay = { selectedTab = app.flick.tv.home.LauncherTab.MoviesTv; selectedMediaDetail = null },
-                                                    onExternalPlay = { _, u -> app.flick.tv.home.openExternalVideo(context, ecosystem.configStore, u, model::message) },
-                                                )
+                                                ecosystem.openOverlay(EcosystemOverlay.Cinema)
+                                                selectedMediaDetail = null
                                             },
                                             onPlayNative = {
                                                 selectedTab = app.flick.tv.home.LauncherTab.MoviesTv
@@ -751,11 +722,10 @@ class MainActivity : ComponentActivity() {
                                                     rating = detail.tmdb,
                                                 )
                                                 djScope.launch {
-                                                    val ok = mediaHubClient.submitSeerrRequest(req)
+                                                    val ok = ecosystem.mediaTabRepo.submitSeerrRequest(req)
                                                     mediaRequestStatus = if (ok) "Requested on Seerr" else "Request failed"
                                                     if (ok) {
                                                         selectedMediaDetail = detail.copy(seerrStatus = 2)
-                                                        seerrTrending = seerrTrending.map { if (it.id == sid) it.copy(status = 2) else it }
                                                     }
                                                 }
                                             },
@@ -765,7 +735,29 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                        if (ecoOverlay != EcosystemOverlay.None) {
+                            FaserfOverlayHost(
+                                activity = this@MainActivity,
+                                ecoOverlay = ecoOverlay,
+                                ecosystem = ecosystem,
+                                ecoCfg = ecoCfg,
+                                tuning = tuning,
+                                djHandler = djHandler,
+                                openAndroid = { openAndroid(it) },
+                                onSelectTab = { selectedTab = it },
+                                onResetDefaultLayout = {
+                                    model.updateSettings(state.settings, state.settings.copy(favorites = null))
+                                    model.message("Home layout reset to default 13 apps")
+                                },
+                                onTriggerBackup = { model.prepareBackup(); model.message("Backup queued for Media Hub sync") },
+                                onTriggerRestore = { model.message("Checking latest Media Hub backup...") },
+                                onMessage = model::message,
+                                pendingMusicAiMood = pendingMusicAiMood,
+                                onMusicAiMoodConsumed = { pendingMusicAiMood = "" },
+                            )
+                        }
                     }
+                }
                 }
             }
         ecosystem.handleIncomingIntent(intent)
@@ -792,6 +784,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        ecosystem.prewarmer.onForegroundChanged(true)
         if (::model.isInitialized) {
             model.setContinueAccess(checkSelfPermission(READ_TV_LISTINGS) == PackageManager.PERMISSION_GRANTED)
             model.setActive(true)
@@ -800,6 +793,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     override fun onPause() {
+        ecosystem.prewarmer.onForegroundChanged(false)
         if (::model.isInitialized) {
             runtime.notifications.closeLauncherCamera()
             model.setActive(false)
@@ -936,4 +930,23 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object { const val READ_TV_LISTINGS = "android.permission.READ_TV_LISTINGS" }
+}
+
+/** Isolated leaf composable collecting playback ticks without recomposing `MainActivity` or Home. */
+@androidx.compose.runtime.Composable
+private fun PlaybackSideEffects(
+    ecosystem: FaserfEcosystemHost,
+    ecoCfg: de.faserf.common.FaserfRuntimeConfig,
+) {
+    val playerUi by ecosystem.playbackController.uiState.collectAsStateWithLifecycle()
+    app.flick.tv.home.CoverAmbilightEffect(
+        enabled = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubCoverAmbilightEnabled,
+        playerUi = playerUi,
+        ambilight = ecosystem.ambilight,
+    )
+    app.flick.tv.home.DreamNowPlayingPublisherEffect(
+        enabled = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubScreensaverLyricsEnabled,
+        playerUi = playerUi,
+        controller = ecosystem.playbackController,
+    )
 }

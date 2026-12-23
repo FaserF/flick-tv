@@ -1,0 +1,26 @@
+{
+  "formatVersion": 1,
+  "repo": "edde746/mpv-build",
+  "commit": "731c8d2ba727e5192ff12325e9e8d8505ccc2366",
+  "artifacts": {
+    "androidAar": {
+      "asset": "mpv-android-10c39b0c58d9.aar",
+      "url": "https://github.com/edde746/mpv-build/releases/download/binaries-4841a70f1a0d/mpv-android-10c39b0c58d9.aar",
+      "sha256": "1c4d7d5d17b99daa7a50443b07b8316cc4684e63a28408afd633889e288fe394",
+      "key": "10c39b0c58d9",
+      "abis": [
+        "arm64-v8a",
+        "armeabi-v7a",
+        "x86_64"
+      ]
+    },
+    "subtitleFontsAar": {
+      "asset": "mpv-subtitle-fonts-1.0.0.aar",
+      "url": "https://maven.edde746.dev/dev/edde746/mpv-subtitle-fonts/1.0.0/mpv-subtitle-fonts-1.0.0.aar",
+      "sha256": "937ceb60e0163837a8a9b5a24b9ae2b8521b1b8e0f1fd293e5d941d7c3373f77",
+      "version": "1.0.0",
+      "license": "OFL-1.1",
+      "assetsPrefix": "assets/mpv-engine/subtitle-fonts/"
+    }
+  }
+}

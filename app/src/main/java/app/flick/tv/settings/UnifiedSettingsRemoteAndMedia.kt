@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 package app.flick.tv.settings
 
 import de.faserf.common.EcosystemConfigStore
@@ -10,9 +10,9 @@ import de.faserf.settingsui.SettingsSchema
 import de.faserf.settingsui.SettingsSection
 import de.faserf.settingsui.SettingsTone
 
-/** Section 3 (Remote Control / Tellyscope) and Section 4 (Media Hub / Revera). */
+/** Section 3 (Remote Control) and Section 4 (Native Music Hub). */
 internal fun buildRemoteAndMediaSections(
-    mutator: SettingsMutator,
+    configStore: EcosystemConfigStore,
     tuningStore: TuningConfigStore,
     ambilightStatusText: String,
     onOpenRemote: () -> Unit,
@@ -20,24 +20,24 @@ internal fun buildRemoteAndMediaSections(
     onAmbilightCalibrate: () -> Unit,
     onAmbilightRestore: () -> Unit,
 ): List<SettingsSection> {
-    val cfg = mutator.cfg
+    val cfg = configStore.current
     val tuning = tuningStore.current
 
     val remoteSection = SettingsSection(
         id = SettingsSchema.SECTION_TV_REMOTE,
-        title = "Remote Control (Tellyscope)",
+        title = "Remote Control",
         subtitle = "Companion server, loopback ADB, haptics & Ambilight",
         iconKey = "tv_remote",
         iconTint = SettingsTone.TEAL,
         order = 2,
-        keywords = listOf("remote", "tellyscope", "adb", "debloat", "haptics", "ambilight", "wol"),
+        keywords = listOf("remote", "adb", "debloat", "haptics", "ambilight", "wol"),
         groups = listOf(
             SettingsCardGroup(
                 id = "remote_controls",
                 title = "Companion & ADB",
                 entries = listOf(
                     SettingsEntry.Action(
-                        id = "open_tellyscope",
+                        id = "open_tv_remote",
                         title = "Open Remote Control Suite",
                         summary = "D-Pad, Touchpad, Apps, APK Installer, Files, Debloat & Shell",
                         iconKey = "tv_remote",
@@ -49,21 +49,21 @@ internal fun buildRemoteAndMediaSections(
                         title = "Local Loopback ADB (127.0.0.1:5555)",
                         summary = "Required for self-management, debloat & silent APK updates",
                         checked = cfg.localAdbEnabled,
-                        onCheckedChange = { v -> mutator.patch("local_adb_enabled", v) { it.copy(localAdbEnabled = v) } },
+                        onCheckedChange = { v -> configStore.update { it.copy(localAdbEnabled = v) } },
                     ),
                     SettingsEntry.Toggle(
                         id = "remote_haptics",
                         title = "Haptic Feedback on Remote Keys",
                         summary = "Vibrate on D-Pad, touchpad & volume taps",
                         checked = cfg.phoneRemoteHaptics,
-                        onCheckedChange = { v -> mutator.patch("phone_remote_haptics", v) { it.copy(phoneRemoteHaptics = v) } },
+                        onCheckedChange = { v -> configStore.update { it.copy(phoneRemoteHaptics = v) } },
                     ),
                     SettingsEntry.Toggle(
                         id = "forward_notifications",
                         title = "Forward Phone Notifications to TV",
                         summary = "Display selected alerts softly over playback",
                         checked = cfg.forwardPhoneNotificationsToTv,
-                        onCheckedChange = { v -> mutator.patch("forward_phone_notifications", v) { it.copy(forwardPhoneNotificationsToTv = v) } },
+                        onCheckedChange = { v -> configStore.update { it.copy(forwardPhoneNotificationsToTv = v) } },
                     ),
                 ),
             ),
@@ -78,24 +78,18 @@ internal fun buildRemoteAndMediaSections(
                         iconKey = "palette",
                         iconTint = SettingsTone.AMBER,
                         checked = tuning.ambilightEnabled,
-                        available = cfg.haConfigured,
-                        unavailableReason = if (!cfg.haConfigured) "Home Assistant not configured" else null,
                         onCheckedChange = { v -> tuningStore.update { it.copy(ambilightEnabled = v) } },
                     ),
                     SettingsEntry.Action(
                         id = "ambilight_calibrate",
                         title = "Calibrate Ambilight Zones",
                         summary = "Sample screen edge mapping against Home Assistant lights",
-                        available = cfg.haConfigured,
-                        unavailableReason = if (!cfg.haConfigured) "Home Assistant not configured" else null,
                         onClick = onAmbilightCalibrate,
                     ),
                     SettingsEntry.Action(
                         id = "ambilight_restore",
                         title = "Restore Lights & Pause",
                         summary = "Return strip lights to pre-capture state",
-                        available = cfg.haConfigured,
-                        unavailableReason = if (!cfg.haConfigured) "Home Assistant not configured" else null,
                         onClick = onAmbilightRestore,
                     ),
                 ),
@@ -105,14 +99,12 @@ internal fun buildRemoteAndMediaSections(
 
     val mediaSection = SettingsSection(
         id = SettingsSchema.SECTION_MEDIA_HUB,
-        title = "Media Hub (Revera)",
-        subtitle = "Native player, video engine, crossfade, SponsorBlock & lyrics",
-        iconKey = "media_hub",
+        title = "Music Hub",
+        subtitle = "Native multi-provider audio (Spotify, YT Music, SoundCloud, Jellyfin/Emby, Radio)",
+        iconKey = "music",
         iconTint = SettingsTone.PURPLE,
-        order = 3,
-        available = cfg.mediaHubNativeEnabled || cfg.mediaHubConfigured,
-        unavailableReason = if (!cfg.mediaHubNativeEnabled && !cfg.mediaHubConfigured) "Not configured" else null,
-        keywords = listOf("media", "revera", "music", "jellyfin", "seerr", "crossfade", "sponsorblock", "lyrics"),
+        order = 7,
+        keywords = listOf("media", "music", "spotify", "youtube", "soundcloud", "jellyfin", "emby", "crossfade", "sponsorblock", "lyrics"),
         groups = listOf(
             SettingsCardGroup(
                 id = "media_core",
@@ -120,90 +112,65 @@ internal fun buildRemoteAndMediaSections(
                 entries = listOf(
                     SettingsEntry.Action(
                         id = "open_media_hub",
-                        title = "Open Media Hub",
-                        summary = "Movies, shows, music library, radio & requests",
-                        iconKey = "media_hub",
+                        title = "Open Music Hub",
+                        summary = "All providers, instant mix, queue, cast & synced lyrics",
+                        iconKey = "music",
                         iconTint = SettingsTone.PURPLE,
                         onClick = onOpenMediaHub,
                     ),
                     SettingsEntry.Toggle(
                         id = "media_native",
-                        title = "Native Media Hub Engine",
-                        summary = "Use built-in Media3 player & audio queue",
+                        title = "Native Media Engine",
+                        summary = "Use built-in Media3 dual-deck gapless audio queue",
                         checked = cfg.mediaHubNativeEnabled,
-                        onCheckedChange = { v -> mutator.patch("media_hub_native_enabled", v) { it.copy(mediaHubNativeEnabled = v) } },
+                        onCheckedChange = { v -> configStore.update { it.copy(mediaHubNativeEnabled = v) } },
                     ),
                     SettingsEntry.Toggle(
                         id = "media_tab",
                         title = "Show Music Tab on TV Home",
                         checked = cfg.mediaHubTabEnabled,
-                        onCheckedChange = { v -> mutator.patch("media_hub_tab_enabled", v) { it.copy(mediaHubTabEnabled = v) } },
+                        onCheckedChange = { v -> configStore.update { it.copy(mediaHubTabEnabled = v) } },
                     ),
                     SettingsEntry.Toggle(
                         id = "media_miniplayer",
                         title = "Floating Mini Player",
                         checked = cfg.mediaHubMiniPlayerEnabled,
-                        onCheckedChange = { v -> mutator.patch("media_hub_mini_player_enabled", v) { it.copy(mediaHubMiniPlayerEnabled = v) } },
+                        onCheckedChange = { v -> configStore.update { it.copy(mediaHubMiniPlayerEnabled = v) } },
                     ),
                     SettingsEntry.Toggle(
                         id = "media_lyrics",
                         title = "Screensaver Synced Lyrics",
                         checked = cfg.mediaHubScreensaverLyricsEnabled,
-                        onCheckedChange = { v -> mutator.patch("media_hub_screensaver_lyrics_enabled", v) { it.copy(mediaHubScreensaverLyricsEnabled = v) } },
+                        onCheckedChange = { v -> configStore.update { it.copy(mediaHubScreensaverLyricsEnabled = v) } },
                     ),
                     SettingsEntry.Toggle(
                         id = "media_cover_ambi",
                         title = "Cover-Art Ambilight",
                         checked = cfg.mediaHubCoverAmbilightEnabled,
-                        onCheckedChange = { v -> mutator.patch("media_hub_cover_ambilight_enabled", v) { it.copy(mediaHubCoverAmbilightEnabled = v) } },
+                        onCheckedChange = { v -> configStore.update { it.copy(mediaHubCoverAmbilightEnabled = v) } },
                     ),
                     SettingsEntry.SingleChoice(
                         id = "video_player_mode",
-                        title = "Video Player Mode",
+                        title = "Cinema Routing Preference",
                         selectedId = cfg.mediaHubVideoPlayerMode,
                         options = listOf(
-                            SettingsChoiceOption("auto", "Automatic"),
+                            SettingsChoiceOption("auto", "Automatic (Native mpv)"),
                             SettingsChoiceOption("native_media3", "Built-in Media3"),
-                            SettingsChoiceOption("jellyfin_client", "External Jellyfin Client"),
+                            SettingsChoiceOption("jellyfin_client", "External Client Override"),
                         ),
-                        onSelect = { v -> mutator.patch("media_hub_video_player_mode", v) { it.copy(mediaHubVideoPlayerMode = v) } },
+                        onSelect = { v -> configStore.update { it.copy(mediaHubVideoPlayerMode = v) } },
                     ),
                     SettingsEntry.Toggle(
                         id = "sponsorblock",
                         title = "SponsorBlock Auto-Skip",
                         checked = cfg.sponsorBlockEnabled,
-                        onCheckedChange = { v -> mutator.patch("sponsorblock_enabled", v) { it.copy(sponsorBlockEnabled = v) } },
+                        onCheckedChange = { v -> configStore.update { it.copy(sponsorBlockEnabled = v) } },
                     ),
                     SettingsEntry.Toggle(
                         id = "gapless_preload",
                         title = "Gapless Preload & Normalization",
                         checked = cfg.gaplessPreload,
-                        onCheckedChange = { v ->
-                            if (mutator.isRemote) {
-                                mutator.patch("gapless_preload", v) { it }
-                                mutator.patch("normalize_volume", v) { it }
-                            } else {
-                                mutator.patch("gapless_preload", v) { it.copy(gaplessPreload = v, normalizeVolume = v) }
-                            }
-                        },
-                    ),
-                    SettingsEntry.SliderStep(
-                        id = "crossfade_s",
-                        title = "Audio Crossfade",
-                        summary = "Smooth blend duration between tracks",
-                        value = cfg.crossfadeSeconds.toFloat(),
-                        valueRange = 0f..12f,
-                        steps = 11,
-                        valueFormatter = { "${it.toInt()}s" },
-                        onValueChange = { v -> mutator.patch("crossfade_s", v.toInt()) { it.copy(crossfadeSeconds = v.toInt()) } },
-                    ),
-                    SettingsEntry.Toggle(
-                        id = "dj_mix_enabled",
-                        title = "AI DJ Mix Transitions",
-                        checked = cfg.djMixEnabled,
-                        available = cfg.mediaHubConfigured,
-                        unavailableReason = if (!cfg.mediaHubConfigured) "Media Hub not configured" else null,
-                        onCheckedChange = { v -> mutator.patch("dj_mix_enabled", v) { it.copy(djMixEnabled = v) } },
+                        onCheckedChange = { v -> configStore.update { it.copy(gaplessPreload = v, normalizeVolume = v) } },
                     ),
                 ),
             ),

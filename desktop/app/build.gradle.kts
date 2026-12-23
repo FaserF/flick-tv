@@ -1,0 +1,207 @@
+import java.io.File
+import java.net.URI
+import java.security.MessageDigest
+import java.util.zip.ZipFile
+import groovy.json.JsonSlurper
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+
+plugins {
+    kotlin("jvm")
+    id("org.jetbrains.compose")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+val appVersion = providers.gradleProperty("smarthomelauncher.version")
+    .orElse(providers.environmentVariable("APP_VERSION"))
+    .getOrElse("8.6.0")
+val appBuild = providers.gradleProperty("smarthomelauncher.build")
+    .orElse(providers.environmentVariable("APP_BUILD"))
+    .getOrElse("1")
+val appFlavor = providers.gradleProperty("smarthomelauncher.flavor")
+    .orElse(providers.environmentVariable("SMARTHOMELAUNCHER_FLAVOR"))
+    .getOrElse("SIDELOADED")
+    .uppercase()
+
+val isWindows = System.getProperty("os.name").startsWith("Windows")
+val isArm64 = System.getProperty("os.arch").let { it == "aarch64" || it == "arm64" }
+val mpvVariant = if (isArm64) "aarch64" else "x86_64"
+val mpvDir = layout.buildDirectory.dir("mpv/$mpvVariant")
+
+version = appVersion
+group = "de.faserf.desktop"
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+tasks.withType<KotlinCompile>().configureEach {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+
+dependencies {
+    // Pure Kotlin/JVM shared protocol & Cast modules (compatible with composite includeBuild).
+    implementation("de.faserf:cinema-protocol-core:8.6.0")
+    implementation("de.faserf:cast-core:8.6.0")
+    // Note: media-core, virtual-apps-core, and updater-core are currently Android AAR libraries;
+    // desktop mirrors their pure JVM contracts in de.faserf.desktop.state / updates until KMP/JVM jars ship.
+
+    // Compose Desktop Super-App UI.
+    implementation(compose.desktop.currentOs)
+    implementation(compose.material3)
+    implementation(compose.materialIconsExtended)
+
+    // JNA bindings for Win32 APIs (DisplayConfig, Registry, WindowPlacement, XInput, DPAPI, libmpv-2.dll).
+    implementation("net.java.dev.jna:jna:5.15.0")
+    implementation("net.java.dev.jna:jna-platform:5.15.0")
+
+    // mDNS discovery & advertisement for _faserf-cast._tcp.local.
+    implementation("org.jmdns:jmdns:3.5.12")
+
+    // Async HTTP client & JSON for updater, Media Hub multi-provider music, and TV companion remote.
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")
+    implementation("org.json:json:20240303")
+
+    testImplementation(kotlin("test-junit"))
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+}
+
+// --- Verified libmpv-windows artifact fetcher (SHA-256 pinned in mpv-windows.lock.json) ---
+
+val fetchMpvWindows = tasks.register("fetchMpvWindows") {
+    group = "mpv"
+    description = "Downloads and SHA-256-verifies libmpv-windows ($mpvVariant) from mpv-windows.lock.json."
+    val lockFile = layout.projectDirectory.file("mpv-windows.lock.json")
+    val cacheDir = layout.buildDirectory.dir("mpv-downloads")
+    val outDir = mpvDir
+    inputs.file(lockFile)
+    inputs.property("variant", mpvVariant)
+    outputs.dir(outDir)
+
+    doLast {
+        @Suppress("UNCHECKED_CAST")
+        val lock = JsonSlurper().parse(lockFile.asFile) as Map<String, Any>
+        @Suppress("UNCHECKED_CAST")
+        val assets = lock["assets"] as Map<String, Map<String, String>>
+        val spec = assets[mpvVariant]
+            ?: throw GradleException("No libmpv-windows entry for variant '$mpvVariant' in mpv-windows.lock.json")
+        val assetName = spec.getValue("asset")
+        val assetBase = spec["assetBase"] ?: (lock["assetBase"] as String)
+        val expectedSha256 = spec.getValue("checksum").lowercase()
+
+        val dlDir = cacheDir.get().asFile.apply { mkdirs() }
+        val archive = File(dlDir, assetName)
+        if (!archive.isFile || sha256Hex(archive) != expectedSha256) {
+            val url = URI("$assetBase/$assetName").toURL()
+            logger.lifecycle("Downloading $url ...")
+            url.openStream().use { input -> archive.outputStream().use { output -> input.copyTo(output) } }
+            val actual = sha256Hex(archive)
+            if (actual != expectedSha256) {
+                archive.delete()
+                throw GradleException("SHA-256 mismatch for $assetName: expected $expectedSha256, got $actual")
+            }
+        }
+
+        val target = outDir.get().asFile
+        target.deleteRecursively()
+        target.mkdirs()
+        ZipFile(archive).use { zip ->
+            val entries = zip.entries()
+            while (entries.hasMoreElements()) {
+                val entry = entries.nextElement()
+                val dest = File(target, entry.name).canonicalFile
+                if (!dest.path.startsWith(target.canonicalPath + File.separator) && dest != target.canonicalFile) {
+                    throw GradleException("Refusing zip path traversal entry: ${entry.name}")
+                }
+                if (entry.isDirectory) {
+                    dest.mkdirs()
+                } else {
+                    dest.parentFile.mkdirs()
+                    zip.getInputStream(entry).use { input -> dest.outputStream().use { output -> input.copyTo(output) } }
+                }
+            }
+        }
+        logger.lifecycle("Verified and extracted $assetName into ${target.absolutePath}")
+    }
+}
+
+val packagedResources = tasks.register<Sync>("packagedResources") {
+    group = "distribution"
+    description = "Stages libmpv DLLs, GLSL shaders, subtitle fonts, and license texts for jpackage."
+    into(layout.buildDirectory.dir("app-resources"))
+    includeEmptyDirs = false
+
+    from(mpvDir) {
+        include("**/libmpv-2.dll", "**/vulkan-1.dll", "**/libmpv.so.2", "licenses/**")
+        into("mpv")
+    }
+    from(layout.projectDirectory.dir("licenses")) {
+        exclude("apps.json")
+        into("licenses")
+    }
+    from(rootProject.file("core/cinema-engine/src/main/assets/shaders")) {
+        into("shaders")
+    }
+    if (isWindows) {
+        dependsOn(fetchMpvWindows)
+    }
+}
+
+compose.desktop {
+    application {
+        mainClass = "de.faserf.desktop.MainKt"
+        jvmArgs += listOf("-Xms16m", "-XX:+UseG1GC", "-Djava.net.useSystemProxies=true")
+        nativeDistributions {
+            packageName = "SmartHomeLauncher"
+            packageVersion = appVersion
+            vendor = "FaserF"
+            description = "Smart Home Launcher Desktop"
+            modules("java.management", "java.instrument", "jdk.unsupported")
+            if (isWindows) modules("jdk.crypto.mscapi")
+            appResourcesRootDir.set(layout.buildDirectory.dir("app-resources"))
+        }
+    }
+}
+
+tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(packagedResources) }
+
+tasks.named<Jar>("jar") {
+    manifest {
+        attributes(
+            "Implementation-Title" to "SmartHomeLauncher Desktop",
+            "Implementation-Version" to appVersion,
+            "SmartHomeLauncher-Build" to appBuild,
+            "SmartHomeLauncher-Flavor" to appFlavor,
+            "Main-Class" to "de.faserf.desktop.MainKt",
+        )
+    }
+}
+
+tasks.withType<JavaExec>().matching { it.name == "run" }.configureEach {
+    if (isWindows && mpvDir.get().asFile.isDirectory) {
+        systemProperty("smarthomelauncher.mpv.dir", mpvDir.get().asFile.absolutePath)
+    }
+}
+
+tasks.test {
+    useJUnit()
+}
+
+fun sha256Hex(file: File): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    file.inputStream().buffered().use { input ->
+        val buf = ByteArray(1 shl 16)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            digest.update(buf, 0, n)
+        }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
+}

@@ -28,7 +28,7 @@ import java.util.concurrent.CopyOnWriteArraySet
 
 /**
  * Lightweight, zero-dependency HTTP + RFC-6455 WebSocket server powering the
- * Tellyscope-style TV Companion Suite (offline web-app + native phone client).
+ * TV Companion Suite (offline web-app + native phone client).
  */
 class TvCompanionServer(
     private val context: Context,

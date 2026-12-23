@@ -1,0 +1,239 @@
+package de.faserf.cinema.ui
+
+import de.faserf.cinema.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import de.faserf.cinema.state.CinemaSessionCoordinator
+import de.faserf.cinemaproto.api.BrowseQueryOptions
+import de.faserf.cinemaproto.api.DeduplicatedItem
+import de.faserf.cinemaproto.api.MediaItem
+import de.faserf.cinemaproto.api.MediaSortBy
+import de.faserf.cinemaproto.api.MediaSortOrder
+import de.faserf.common.FaserfLogger
+import kotlinx.coroutines.CancellationException
+
+/**
+ * Discover tab: Hero spotlight, cross-server deduplicated Continue Watching (with multi-copy picker),
+ * Next Up, and personalized top-rated recommendations.
+ */
+@Composable
+fun DiscoverTab(
+    coordinator: CinemaSessionCoordinator,
+    onOpenItem: (MediaItem) -> Unit,
+    onPlayItem: (MediaItem, String?) -> Unit,
+) {
+    var continueWatching by remember { mutableStateOf<List<DeduplicatedItem<MediaItem>>>(emptyList()) }
+    var nextUp by remember { mutableStateOf<List<DeduplicatedItem<MediaItem>>>(emptyList()) }
+    var recommendations by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var multiCopyDialog by remember { mutableStateOf<DeduplicatedItem<MediaItem>?>(null) }
+
+    LaunchedEffect(Unit) {
+        isLoading = true
+        try {
+            continueWatching = coordinator.loadContinueWatchingMerged(16)
+            nextUp = coordinator.loadNextUpMerged(16)
+            val client = coordinator.vaultManager.activeClient()
+            recommendations = client?.browse?.getMovies(
+                options = BrowseQueryOptions(
+                    limit = 16,
+                    sortBy = MediaSortBy.COMMUNITY_RATING,
+                    sortOrder = MediaSortOrder.DESCENDING,
+                    filters = listOf("IsUnplayed"),
+                ),
+            )?.items.orEmpty()
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            FaserfLogger.w("DiscoverTab", "Failed loading Discover feeds", ex)
+        } finally {
+            isLoading = false
+        }
+    }
+
+    if (isLoading) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = CinemaColors.Accent)
+        }
+        return
+    }
+
+    val hero = continueWatching.firstOrNull()?.primary
+        ?: nextUp.firstOrNull()?.primary
+        ?: recommendations.firstOrNull()
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        hero?.let { spotlight ->
+            item {
+                HeroSpotlightCard(
+                    item = spotlight,
+                    onPlay = { onPlayItem(spotlight, null) },
+                    onDetails = { onOpenItem(spotlight) },
+                )
+            }
+        }
+
+        if (continueWatching.isNotEmpty()) {
+            item {
+                SectionHeader("Continue Watching")
+                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(continueWatching, key = { "${it.primary.serverId}:${it.primary.id}" }) { entry ->
+                        val badge = if (entry.hasMultipleCopies) "${entry.allCopies.size} copies" else null
+                        CinemaPosterCard(
+                            item = entry.primary,
+                            badgeNote = badge,
+                            onClick = { if (entry.hasMultipleCopies) multiCopyDialog = entry else onOpenItem(entry.primary) },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (nextUp.isNotEmpty()) {
+            item {
+                SectionHeader("Next Up")
+                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(nextUp, key = { "${it.primary.serverId}:${it.primary.id}" }) { entry ->
+                        CinemaPosterCard(item = entry.primary, onClick = { onOpenItem(entry.primary) })
+                    }
+                }
+            }
+        }
+
+        if (recommendations.isNotEmpty()) {
+            item {
+                SectionHeader("Recommended For You")
+                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(recommendations, key = { "${it.serverId}:${it.id}" }) { item ->
+                        CinemaPosterCard(item = item, onClick = { onOpenItem(item) })
+                    }
+                }
+            }
+        }
+
+        if (hero == null) {
+            item {
+                Box(modifier = Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.cinema_connect_server_discover), color = CinemaColors.TextMuted)
+                }
+            }
+        }
+    }
+
+    multiCopyDialog?.let { dedup ->
+        AlertDialog(
+            onDismissRequest = { multiCopyDialog = null },
+            containerColor = CinemaColors.SurfaceElevated,
+            title = { Text("Select Copy — ${dedup.primary.name}", color = CinemaColors.TextPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    dedup.allCopies.forEach { copy ->
+                        val serverName = coordinator.vaultManager.vault.value.findById(copy.serverId)?.name ?: copy.serverId
+                        val label = "$serverName · ${copy.badges.labels.joinToString(" ").ifBlank { copy.type }}"
+                        OutlinedButton(
+                            onClick = { multiCopyDialog = null; onPlayItem(copy, null) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(label) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { multiCopyDialog = null; onOpenItem(dedup.primary) }) { Text(stringResource(R.string.cinema_details)) } },
+            dismissButton = { TextButton(onClick = { multiCopyDialog = null }) { Text(stringResource(R.string.cinema_cancel)) } },
+        )
+    }
+}
+
+@Composable
+private fun HeroSpotlightCard(
+    item: MediaItem,
+    onPlay: () -> Unit,
+    onDetails: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(270.dp)
+            .padding(horizontal = 20.dp, vertical = 12.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(CinemaColors.SurfaceElevated),
+    ) {
+        AsyncImage(
+            model = item.backdropImageUrl ?: item.primaryImageUrl,
+            contentDescription = item.name,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            modifier = Modifier.fillMaxSize().background(
+                Brush.horizontalGradient(listOf(Color(0xEE0A0D14), Color(0x880A0D14), Color.Transparent)),
+            ),
+        )
+        Column(
+            modifier = Modifier.align(Alignment.BottomStart).padding(22.dp).fillMaxWidth(0.75f),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(item.seriesName?.takeIf { it.isNotBlank() } ?: item.name, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            CinemaBadgeRow(item.badges)
+            item.overview?.let {
+                Text(it, color = Color(0xDDFFFFFF), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.height(2.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = onPlay) { Text(if (item.playbackPositionMs > 0L) "Resume" else "Play") }
+                OutlinedButton(onClick = onDetails) { Text(stringResource(R.string.cinema_details), color = Color.White) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(title: String) {
+    Text(
+        text = title,
+        color = CinemaColors.TextPrimary,
+        fontSize = 18.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+    )
+}

@@ -108,7 +108,7 @@ object CompanionSafetyRules {
 }
 
 /**
- * Extended Tellyscope-parity Companion actions:
+ * Extended TV Companion actions:
  * - PNG screenshot via loopback ADB (`GET /api/v1/screenshot`)
  * - Per-app CPU / RAM / network summary (`GET /api/v1/app_stats`)
  * - Enriched `GET /api/v1/access` metadata matching `TvAccessManager` SHA-256 format

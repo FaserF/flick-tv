@@ -44,7 +44,7 @@ class DualNotificationEngine(
     private val mainHandler = Handler(Looper.getMainLooper())
     private val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-    private val http = OkHttpClient.Builder().connectTimeout(5, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS).build()
+    private val http = de.faserf.ecosystem.http.FaserfHttpPool.client(connectTimeoutMs = 5_000, readTimeoutMs = 8_000)
     private var activeOverlay: View? = null
     private var dismissRunnable: Runnable? = null
 

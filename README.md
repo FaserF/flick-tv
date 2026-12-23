@@ -18,7 +18,7 @@
 
 | | | | |
 | :--- | :--- | :--- | :--- |
-| [Repository](https://github.com/FaserF/smarthome-launcher) | [Architecture](ARCHITECTURE.md) | [Ecosystem Docs](https://wiki.fabiseitz.de/en/home) | [Issues](https://github.com/FaserF/smarthome-launcher/issues) |
+| [Repository](https://github.com/FaserF/smarthome-launcher) | [Architecture](ARCHITECTURE.md) | [Third-Party Notices](THIRD_PARTY_NOTICES.md) | [Issues](https://github.com/FaserF/smarthome-launcher/issues) |
 | [Security](SECURITY.md) | [Releases](https://github.com/FaserF/smarthome-launcher/releases) | [Support](#-support-this-project) | [License](LICENSE) |
 <!-- readme:header-end -->
 
@@ -26,71 +26,78 @@
 
 ## Overview
 
-Unified adaptive Android **Home Launcher, Remote Control Suite, Media Hub & Hermes AI App Hub** for both **Smartphones (Android 16/17 M3 Expressive)** and **Android TV (10-ft D-Pad, zero live blur)**.
+Unified adaptive **Home Launcher, Cinema Player (libmpv), Native Multi-Provider Music Hub, 4-Tier Video Bridge, TV Remote Suite & Hermes AI App Hub** for **Android TV (10-ft D-Pad)**, **Android Smartphones (M3 Expressive)**, and **Windows Desktop (`SmartHomeLauncher.exe`)**.
 
-- **Type:** Multi-module Android app (`de.fabiseitz.launcher`)
-- **Flavors:** `standard` and `fullFleet` (CI-signed release APKs)
-- **Internal Wiki:** [https://wiki.fabiseitz.de/en/home](https://wiki.fabiseitz.de/en/home)
+- **Type:** Multi-module Android + Compose Desktop app (`de.fabiseitz.launcher`)
+- **Per-ABI Form-Factor APKs:**
+  - `armeabi-v7a`: strictly **Android TV-only** optimized (`-PtvOnly=true -PtargetAbi=armeabi-v7a`)
+  - `arm64-v8a` / `x86_64` / universal: **Android TV + Smartphone/Tablet** (`-PtvOnly=false`)
+- **License:** `GPL-3.0-only` (see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md))
 
 ## Key Features
 
-### 1. Universal Virtual Apps & Official Sub-App Shortcuts
+### 1. Core-6 Universal Virtual Apps & Entrypoints
 
-- Ships **Core 4** standalone launcher icon aliases (`activity-alias` with `DONT_KILL_APP`):
-  - **Settings** (`.LauncherSettingsAlias`)
-  - **Remote Control** (`.RemoteControlLauncherAlias`)
-  - **Media Hub** (`.MediaHubLauncherAlias`)
-  - **Hermes** (`.HermesLauncherAlias`)
-- Static (`res/xml/shortcuts.xml`) + dynamic (`ShortcutManagerCompat`) shortcuts pointing to `faserf-app://<id>`, plus 1-tap `requestPinShortcut` for any 3rd-party launcher.
-- Standalone launches exit cleanly back to the calling launcher on Back.
+- Ships **Core 6** standalone launcher icon aliases (`activity-alias` with `DONT_KILL_APP`):
+  - **Settings** (`.LauncherSettingsAlias`, `faserf-app://settings`)
+  - **Remote Control** (`.RemoteControlLauncherAlias`, `faserf-app://tv_remote`)
+  - **Cinema** (`.CinemaLauncherAlias`, `faserf-app://cinema`; legacy `media_hub` forwards here)
+  - **Music** (`.MusicLauncherAlias`, `faserf-app://music`)
+  - **Video** (`.VideoLauncherAlias`, `faserf-app://video`)
+  - **Hermes** (`.HermesLauncherAlias`, `faserf-app://hermes`)
+- Static (`res/xml/shortcuts.xml`) + dynamic (`ShortcutManagerCompat`) shortcuts and 1-tap pinning.
 
-### 2. Unified Adaptive Settings UI/UX
+### 2. Cinema Super-App (`:core:cinema-engine` + `:feature:cinema`)
 
-- Single declarative `SettingsSchema` rendered natively per form factor via `de.faserf:settings-ui`:
-  - **Phone (Pixel 11 Pro M3 Expressive):** Edge-to-edge layout, collapsible `LargeTopAppBar`, persistent search pill, segmented rounded cards (`28.dp` outer / `4.dp` inner / `2.dp` gap), predictive Back.
-  - **Android TV (Google TV Streamer):** Right-anchored `420.dp` quick-settings overlay → 2-pane split view (`300.dp` breadcrumb/preview + inverse focus pill list with `3.dp` focus border & deterministic `FocusRequester` restoration).
-- Canonical top-level order:
-  1. Android OS Settings (default focus + Wi-Fi, Display & Sound, Remotes, Screensaver chips)
-  2. Launcher
-  3. Remote Control (Tellyscope)
-  4. Media Hub (Revera)
-  5. Hermes & Virtual Apps
-  6. Updates & About
+- Native **libmpv** playback engine in an isolated `:player` process with 16 KB ELF alignment, GLSL shaders (Anime4K, ArtCNN, NVScaler), AFR & resolution matching, Dolby Vision/HDR tone mapping, HDMI passthrough, Auto-PiP, Trickplay previews, Skip Intro/Credits, and offline downloads via `WorkManager`.
+- Multi-server **Jellyfin + Emby** vault with LAN discovery, Quick Connect, failover URLs, PIN profiles, Live TV 2D EPG, MDBList/IMDb/RT/TMDb ratings, and Seerr 4K/per-season requests.
 
-### 3. 1:1 Tellyscope Remote Control (Clean-Room MIT)
+### 3. 100% Native Music Hub (`:feature:media-hub-ecosystem`)
 
-- Powered by `de.faserf:tv-remote-core` with dual transport: Companion WebSocket fast-path (`_faserf-tv._tcp` `:8765`) + Wireless ADB (`dadb` + TLS 6-digit pairing + loopback `127.0.0.1:5555` self-management on TV).
-- Safety Rule 1 enforced: built-in system packages are ONLY disabled via `pm disable-user --user 0`; `pm uninstall --user 0` is restricted to confirmed `-3` user apps.
-- Includes multi-TV book, `adb_keys` access control with SHA-256 fingerprints, APK/bundle pre-install inspection, FaserF #1 Home launcher switcher, file manager, D-Pad/touchpad/pointer/gamepad, quick streaming dock, tweaks, guarded shell, and built-in `/ws/cast` Phone → TV casting (`PhoneCastService` + `TvCastReceiverActivity` `MediaCodec` receiver).
+- Unified multi-provider audio across **Spotify, YouTube Music, Jellyfin & Emby, SoundCloud, and Radio** with zero external Spotify or YouTube Music app launches.
+- Dual-deck gapless playback, SponsorBlock auto-skip, synced lyrics, sleep timer, queue management, and centralized Cast Queue support.
 
-### 4. Hermes AI Hub & 13 Interactive Virtual Apps
+### 4. 4-Tier Video Bridge (`:feature:video-hub`)
 
-- Powered by `de.faserf:hermes-virtual-apps` and `de.faserf:ecosystem-core` (`HermesDomainClient`) with offline cache fallback and mutation outbox gated by `HermesEnergyPolicy` (`0%` idle background drain).
-- All 13 adaptive Phone + TV apps: Chats, Monitor, AGY Headless, Automations, News & Briefings, Code Agents (`paseo`), Team Agora, Knowledge & Memory, Wealth & Finance, GameSeerr (`gameseerr`), Shop Studio (`shop_studio`), OmniDesk (`omnidesk`), and Web/PWA Host.
+- Strict priority order: **SmartTube → Morphe YouTube → ReVanced YouTube → Official YouTube**.
+- Preview Channels feeds, signed-in instant search via `VideoContentProvider`, `finish_on_ended=true` trailer routing, and automatic hiding of raw managed Video/Music icons from the home grid.
+
+### 5. Centralized Encrypted Cast (`de.faserf:cast-core:8.6.0`)
+
+- Cross-device `_faserf-cast._tcp.` casting between **Android Phone, Android TV, and Windows Desktop** using ECDH pairing with 6-digit visual confirmation and AES-256-GCM encrypted RFC-6455 WebSocket framing.
+
+### 6. Unified Adaptive Settings & Windows Desktop
+
+- Exposes ~49 V3 `CinemaSettings`, subtitle customization, Video 4-tier priority selector + `"Open <Active Video Backend> Setup & Sign-In"`, Cast paired-devices manager, JSON import/export, and bundled GPL-3.0 credits dialog.
+- Windows Desktop (`:app-desktop`) builds `SmartHomeLauncher-windows-x64.exe` / `.zip` using JNA-backed `libmpv-2.dll`, display refresh/HDR matching with crash recovery, XInput gamepads, DPAPI secret store, and `JmDNS` Cast.
 
 ## Build & Prerequisites
 
-- JDK 21 (CI) / JDK 17 target, Android SDK 35 (`minSdk = 26`, `compileSdk = 35`)
-- Optional sibling checkout of `FaserF/repo-template` at `../repo-template` for composite `includeBuild` (used automatically in CI; standalone builds resolve `de.faserf:*:8.4.0` from GitHub Packages).
+- JDK 21 (CI) / JVM 17 target, Android SDK 35 (`minSdk = 26`, `compileSdk = 35`)
+- Optional sibling checkout of `FaserF/repo-template` at `../repo-template` for composite `includeBuild` (used automatically in CI; standalone builds resolve `de.faserf:*:8.6.0` from GitHub Packages).
 
 ```bash
 git clone https://github.com/FaserF/smarthome-launcher.git
 cd smarthome-launcher
-./gradlew testStandardDebugUnitTest assembleStandardRelease
+./gradlew testStandardDebugUnitTest -PtvOnly=true -PtargetAbi=armeabi-v7a assembleStandardRelease
+./gradlew -PtvOnly=false -PtargetAbi=arm64-v8a assembleStandardRelease
 ```
 
-## Connectors & Shared Packages
+## Shared Packages (`de.faserf:*:8.6.0`)
 
 | Package | Role |
 | :--- | :--- |
-| `de.faserf:compose-designsystem:8.4.0` | Color/TV tokens, 4-tier glass (`TV_TONAL_GLASS`), `faserfFocus` |
-| `de.faserf:ecosystem-core:8.4.0` | Auth/PKCE, logging, MQTT discovery, `HermesDomainClient` |
-| `de.faserf:media-core:8.4.0` | Shared Media Hub playback models & adapters |
-| `de.faserf:virtual-apps-core:8.4.0` | Registry (Core 4 + 13 Hermes apps), `ShortcutManagerCompat` bridge, adaptive grids |
-| `de.faserf:settings-ui:8.4.0` | Pixel 11 Pro & Google TV Streamer adaptive settings shells |
-| `de.faserf:tv-remote-core:8.4.0` | Clean-room MIT Tellyscope dual-transport remote & debloat suite |
-| `de.faserf:hermes-virtual-apps:8.4.0` | All 13 interactive adaptive Hermes Compose virtual apps |
-| `de.faserf:updater-core` / `updater-ui:8.4.0` | OTA GitHub Release update checker & installer |
+| `de.faserf:compose-designsystem:8.6.0` | Color/TV tokens, 4-tier glass (`TV_TONAL_GLASS`), `faserfFocus` |
+| `de.faserf:ecosystem-core:8.6.0` | Auth/PKCE, logging, MQTT discovery, `HermesDomainClient` |
+| `de.faserf:cinema-protocol-core:8.6.0` | Multi-server Jellyfin/Emby, Seerr, ratings, ~49 `CinemaSettings`, deep links |
+| `de.faserf:cast-core:8.6.0` | Encrypted `_faserf-cast._tcp.` sender, receiver & discovery contracts |
+| `de.faserf:video-bridge-core:8.6.0` | 4-tier Video bridge resolver, feed reader, search parser & intents |
+| `de.faserf:media-core:8.6.0` | Native multi-provider Music API, lyrics & SponsorBlock segments |
+| `de.faserf:virtual-apps-core:8.6.0` | Core-6 + 13 Hermes manifests, `ShortcutManagerCompat` bridge, grids |
+| `de.faserf:settings-ui:8.6.0` | Adaptive Phone M3 Expressive & TV split-view settings shells |
+| `de.faserf:tv-remote-core:8.6.0` | Clean-room MIT dual-transport TV remote & debloat suite |
+| `de.faserf:hermes-virtual-apps:8.6.0` | 13 interactive adaptive Hermes Compose virtual apps |
+| `de.faserf:updater-core` / `updater-ui:8.6.0` | ABI- & platform-aware OTA release checker & installer |
 
 <!-- readme:auto-end -->
 
@@ -106,5 +113,5 @@ cd smarthome-launcher
 <!-- readme:footer-start -->
 ## License
 
-Distributed under the [MIT License](LICENSE).
+Distributed under the [GNU General Public License v3.0 (GPL-3.0-only)](LICENSE). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 <!-- readme:footer-end -->

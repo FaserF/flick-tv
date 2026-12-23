@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="video_channels">Kanäle</string>
+    <string name="video_playlists">Wiedergabelisten</string>
+    <string name="video_search_hint">Videos suchen…</string>
+    <string name="video_searching">Suche läuft</string>
+    <string name="video_title">Video</string>
+</resources>

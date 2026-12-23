@@ -137,7 +137,7 @@ class FleetUpdateOrchestrator(
             upsertLocal(sysUpdater.checkPlaySystem())
             upsertLocal(sysUpdater.checkPlayStoreApp())
             upsertLocal(sysUpdater.checkPlayStoreApps())
-            upsertLocal(sysUpdater.checkReveraPlugins())
+            upsertLocal(sysUpdater.checkLauncherPlugins())
 
             for (spec in BuiltInUpdateCatalog.specs) {
                 when (spec.id) {
@@ -145,7 +145,7 @@ class FleetUpdateOrchestrator(
                     BuiltInUpdateCatalog.ID_PLAY_SYSTEM,
                     BuiltInUpdateCatalog.ID_PLAY_STORE_APP,
                     BuiltInUpdateCatalog.ID_PLAY_STORE_APPS,
-                    BuiltInUpdateCatalog.ID_REVERA_PLUGINS,
+                    BuiltInUpdateCatalog.ID_LAUNCHER_PLUGINS,
                     -> continue
                     BuiltInUpdateCatalog.ID_LAUNCHER -> upsertLocal(checkers.checkLauncherSelf(channel))
                     BuiltInUpdateCatalog.ID_EDEN -> upsertLocal(checkers.checkForgejoSpec(spec, byPkg, channel))
@@ -189,7 +189,7 @@ class FleetUpdateOrchestrator(
             UpdateTargetKind.PLAY_SYSTEM -> sysUpdater.triggerPlaySystemUpdate(item)
             UpdateTargetKind.PLAY_STORE_APP -> sysUpdater.triggerPlayStoreSelfUpdate(item)
             UpdateTargetKind.PLAY_STORE_APPS -> sysUpdater.triggerPlayStoreUpdateAll(item)
-            UpdateTargetKind.REVERA_PLUGINS -> sysUpdater.triggerReveraPluginsUpdate(item)
+            UpdateTargetKind.LAUNCHER_PLUGINS -> sysUpdater.triggerLauncherPluginsUpdate(item)
             else -> if (item.downloadUrl.isNotBlank()) apkInstaller.downloadAndInstall(item)
         }
     }

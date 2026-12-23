@@ -68,6 +68,7 @@ import de.faserf.designsystem.glass.TvAntiBandingBackdrop
 import de.faserf.designsystem.lyrics.SweptKaraokeLyricsView
 import de.faserf.designsystem.tokens.FaserfTvTokens
 import de.faserf.mediahub.controller.FaserfPlaybackController
+import de.faserf.mediahub.controller.sendHandoff
 import kotlinx.coroutines.delay
 
 /**

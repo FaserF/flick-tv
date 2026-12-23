@@ -20,9 +20,14 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /** Release traffic is independent of the user's Home Assistant credentials and network policy. */
 internal class UpdateDownload(
-    private val client: OkHttpClient = OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS).callTimeout(2, TimeUnit.MINUTES)
-        .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build(),
+    private val client: OkHttpClient = de.faserf.ecosystem.http.FaserfHttpPool.client(
+        connectTimeoutMs = 8_000,
+        readTimeoutMs = 20_000,
+        callTimeoutMs = 120_000,
+        followRedirects = false,
+        followSslRedirects = false,
+        retryOnConnectionFailure = false,
+    ),
 ) {
 
     suspend fun metadata(url: String): ByteArray = request(url, metadata = true) { response, active ->

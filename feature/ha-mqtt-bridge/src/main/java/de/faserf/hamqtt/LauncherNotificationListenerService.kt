@@ -155,7 +155,7 @@ class LauncherNotificationListenerService : NotificationListenerService() {
                 positionMs = pb?.position ?: 0L,
                 canSkipNext = actions == 0L || (actions and PlaybackState.ACTION_SKIP_TO_NEXT) != 0L,
                 canSkipPrev = actions == 0L || (actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS) != 0L,
-                mediaHubActive = pkg.contains("mediahub", ignoreCase = true) || pkg.contains("revera", ignoreCase = true),
+                mediaHubActive = pkg.contains("mediahub", ignoreCase = true) || pkg.contains("de.fabiseitz.launcher", ignoreCase = true),
             )
         }
 

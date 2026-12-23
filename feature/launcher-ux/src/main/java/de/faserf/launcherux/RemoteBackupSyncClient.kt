@@ -18,10 +18,7 @@ import java.util.concurrent.TimeUnit
  */
 class RemoteBackupSyncClient(
     private val configStore: EcosystemConfigStore,
-    private val http: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .build(),
+    private val http: OkHttpClient = de.faserf.ecosystem.http.FaserfHttpPool.client(connectTimeoutMs = 10_000, readTimeoutMs = 30_000),
 ) {
     private fun authHeaders(builder: Request.Builder): Request.Builder {
         val tok = configStore.current.mediaHubToken

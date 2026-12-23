@@ -26,16 +26,10 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import de.faserf.common.EcosystemConfigStore
-import de.faserf.mediahub.MediaHubAudioPrefs
-import de.faserf.mediahub.MediaHubEcosystemClient
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,11 +53,12 @@ import de.faserf.common.MusicRecItem
 import de.faserf.common.MusicRecShelf
 import de.faserf.common.SmartMusicDiscovery
 import de.faserf.designsystem.tokens.FaserfTvTokens
-import de.faserf.mediacore.engine.TransitionStyle
 import de.faserf.mediacore.sync.PlaybackTrack
 import de.faserf.mediahub.controller.FaserfPlaybackController
 import de.faserf.mediahub.controller.NativePlayerUiState
-import de.faserf.mediahub.controller.PlaybackOutputMode
+import de.faserf.mediahub.controller.providerBadgeLabel
+import de.faserf.mediahub.controller.searchCatalog
+import de.faserf.mediahub.controller.toPlaybackTrack
 
 internal val AI_MUSIC_MOODS: List<String> = listOf("Focus", "Chill", "Workout", "Synthwave", "Party")
 
@@ -86,6 +81,19 @@ internal fun TrackCard(track: PlaybackTrack, onClick: () -> Unit) {
                 if (track.artworkUrl.isNotBlank()) {
                     AsyncImage(model = track.artworkUrl, contentDescription = track.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
+                if (track.source.isNotBlank()) {
+                    Text(
+                        providerBadgeLabel(track.source),
+                        color = Color(0xFF020617),
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(6.dp)
+                            .background(Color(0xFF38BDF8), RoundedCornerShape(999.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
             }
             Text(track.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track.artist.ifBlank { "Media Hub" }, color = Color(0xFF94A3B8), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -98,6 +106,11 @@ internal fun MusicRecCard(item: MusicRecItem, onFocused: () -> Unit = {}, onClic
     val (sourceLabel, accent) = resolveMusicSourceBadge(item.source, "")
     val shortBadge = when {
         item.source.contains("spotify", ignoreCase = true) -> "SPOTIFY"
+        item.source.contains("youtube", ignoreCase = true) || item.source.contains("ytm", ignoreCase = true) -> "YT MUSIC"
+        item.source.contains("soundcloud", ignoreCase = true) -> "SC"
+        item.source.contains("jellyfin", ignoreCase = true) -> "JELLYFIN"
+        item.source.contains("emby", ignoreCase = true) -> "EMBY"
+        item.source.contains("radio", ignoreCase = true) -> "RADIO"
         item.source.contains("omniroute", ignoreCase = true) || item.source.equals("ai", ignoreCase = true) -> "AI DJ"
         item.mood.isNotBlank() -> item.mood.uppercase()
         else -> sourceLabel
@@ -237,14 +250,19 @@ internal fun ShelvesAndLibrarySection(
     heroContent: (@Composable () -> Unit)? = null,
 ) {
     if (isLibrary) {
+        val filteredLibrary = ui.libraryTracks.filter { ui.activeProviderFilter.matchesTrack(it) }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (ui.catalogError.isNotBlank()) PairMediaHubBanner(ui.catalogError, onOpenQrLogin, onRetry)
-            Text(stringResource(R.string.media_library), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            if (ui.libraryTracks.isEmpty()) {
-                Text(if (ui.isLoadingCatalog) "Loading from Media Hub..." else "No tracks loaded yet.", color = Color(0xFF94A3B8), fontSize = 13.sp)
+            Text("Library · ${ui.activeProviderFilter.label}", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            if (filteredLibrary.isEmpty()) {
+                if (ui.isLoadingCatalog) {
+                    de.faserf.designsystem.glass.SkeletonMediaRow(titleWidth = 0.dp, count = 5, cardWidth = 176.dp, aspectRatio = 1f)
+                } else {
+                    Text("No tracks loaded for ${ui.activeProviderFilter.label} yet.", color = Color(0xFF94A3B8), fontSize = 13.sp)
+                }
             } else {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(ui.libraryTracks, key = { it.id }) { t -> TrackCard(t) { onPlay(t, ui.libraryTracks) } }
+                    items(filteredLibrary, key = { it.id }) { t -> TrackCard(t) { onPlay(t, filteredLibrary) } }
                 }
             }
         }
@@ -278,7 +296,23 @@ internal fun ShelvesAndLibrarySection(
                 }
             }
         }
-        items(ui.homeShelves, key = { "hub_${it.id}" }) { shelf ->
+        val filteredProviderShelves = ui.providerShelves.mapNotNull { shelf ->
+            val items = shelf.items.map { it.toPlaybackTrack() }.filter { ui.activeProviderFilter.matchesTrack(it) }
+            if (items.isEmpty()) null else shelf.id to (shelf.title to items)
+        }
+        items(filteredProviderShelves, key = { "multi_${it.first}" }) { (_, titleAndItems) ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                RecShelfHeader(titleAndItems.first, ui.activeProviderFilter.shortLabel, titleAndItems.second.size)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    items(titleAndItems.second, key = { "${it.source}_${it.id}" }) { t -> TrackCard(t) { onPlay(t, titleAndItems.second) } }
+                }
+            }
+        }
+        val filteredHomeShelves = ui.homeShelves.mapNotNull { shelf ->
+            val items = shelf.items.filter { ui.activeProviderFilter.matchesTrack(it) }
+            if (items.isEmpty()) null else shelf.copy(items = items)
+        }
+        items(filteredHomeShelves, key = { "hub_${it.id}" }) { shelf ->
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 RecShelfHeader(shelf.title, "Media Hub", shelf.items.size)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -286,9 +320,13 @@ internal fun ShelvesAndLibrarySection(
                 }
             }
         }
-        if (recShelves.isEmpty() && aiPlaylistShelf == null && ui.homeShelves.isEmpty()) {
+        if (recShelves.isEmpty() && aiPlaylistShelf == null && filteredHomeShelves.isEmpty() && filteredProviderShelves.isEmpty()) {
             item(key = "empty_state") {
-                Text(if (ui.isLoadingCatalog) "Loading recommendations..." else "No music shelves loaded yet.", color = Color(0xFF94A3B8), fontSize = 13.sp)
+                if (ui.isLoadingCatalog) {
+                    de.faserf.designsystem.glass.SkeletonMediaRow(titleWidth = 180.dp, count = 5, cardWidth = 190.dp, aspectRatio = 1f)
+                } else {
+                    Text(stringResource(R.string.media_no_music_shelves), color = Color(0xFF94A3B8), fontSize = 13.sp)
+                }
             }
         }
     }
@@ -310,156 +348,12 @@ internal fun SearchSection(
                     cursorBrush = SolidColor(Color(0xFF38BDF8)), modifier = Modifier.fillMaxWidth(),
                 )
             }
-            ActionChip("Search") { controller.searchCatalog(query) }
-            ActionChip("Lo-Fi") { query = "lofi"; controller.searchCatalog(query) }
-            ActionChip("Synthwave") { query = "synthwave"; controller.searchCatalog(query) }
+            ActionChip("Search") { controller.searchCatalog(query, ui.activeProviderFilter) }
+            ActionChip("Lo-Fi") { query = "lofi"; controller.searchCatalog(query, ui.activeProviderFilter) }
+            ActionChip("Synthwave") { query = "synthwave"; controller.searchCatalog(query, ui.activeProviderFilter) }
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             items(ui.searchResults, key = { it.id }) { t -> TrackCard(t) { onPlay(t, ui.searchResults) } }
-        }
-    }
-}
-
-@Composable
-internal fun ExtensionsSection(ui: NativePlayerUiState, controller: FaserfPlaybackController, onOpenAdminWeb: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            ActionChip("Refresh", onClick = controller::refreshExtensions)
-            ActionChip("Update All", onClick = controller::updateAllExtensions)
-            ActionChip("Admin WebView", onClick = onOpenAdminWeb)
-        }
-        if (ui.extensions.isEmpty()) {
-            Text(ui.catalogError.ifBlank { "No plugins reported by Media Hub." }, color = Color(0xFF94A3B8), fontSize = 13.sp)
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(ui.extensions, key = { it.id }) { ext ->
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x66141822)).padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column {
-                            Text("${ext.name}  v${ext.version}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text(if (ext.updateAvailable) "Update available" else ext.id, color = Color(0xFF94A3B8), fontSize = 12.sp)
-                        }
-                        ActionChip(if (ext.enabled) "Enabled" else "Disabled", selected = ext.enabled) { controller.toggleExtension(ext.id, !ext.enabled) }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun AudioLabSection(
-    ui: NativePlayerUiState,
-    controller: FaserfPlaybackController,
-    configStore: EcosystemConfigStore? = null,
-) {
-    val scope = rememberCoroutineScope()
-    val client = remember(configStore) { configStore?.let(::MediaHubEcosystemClient) }
-    var audioPrefs by remember(configStore) {
-        mutableStateOf(
-            MediaHubAudioPrefs(
-                crossfadeSeconds = configStore?.current?.crossfadeSeconds ?: 4,
-                djMixEnabled = configStore?.current?.djMixEnabled ?: false,
-                gaplessPreload = configStore?.current?.gaplessPreload ?: true,
-                normalizeVolume = configStore?.current?.normalizeVolume ?: true,
-            ),
-        )
-    }
-    var syncNote by remember { mutableStateOf("") }
-
-    LaunchedEffect(client) {
-        client?.fetchAudioPrefs()?.let { audioPrefs = it }
-    }
-
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.media_audio_dj_automix), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    if (syncNote.isNotBlank()) Text(syncNote, color = Color(0xFF7DD3FC), fontSize = 11.sp)
-                }
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    item {
-                        ActionChip("Crossfade ${audioPrefs.crossfadeSeconds}s", selected = audioPrefs.crossfadeSeconds > 0) {
-                            val steps = listOf(0, 2, 4, 6, 8, 12)
-                            val next = audioPrefs.copy(crossfadeSeconds = steps[(steps.indexOf(audioPrefs.crossfadeSeconds) + 1) % steps.size])
-                            audioPrefs = next
-                            client?.let { c -> scope.launch { syncNote = if (c.pushAudioPrefs(next)) "Synced to Media Hub" else "Saved locally" } }
-                        }
-                    }
-                    item {
-                        ActionChip(if (audioPrefs.djMixEnabled) "DJ AutoMix: ON" else "DJ AutoMix: OFF", selected = audioPrefs.djMixEnabled) {
-                            val next = audioPrefs.copy(djMixEnabled = !audioPrefs.djMixEnabled)
-                            audioPrefs = next
-                            controller.setTransitionStyle(if (next.djMixEnabled) TransitionStyle.SMART else TransitionStyle.FADE)
-                            client?.let { c -> scope.launch { syncNote = if (c.pushAudioPrefs(next)) "DJ AutoMix synced" else "Saved locally" } }
-                        }
-                    }
-                    item {
-                        ActionChip(if (audioPrefs.gaplessPreload) "Gapless: ON" else "Gapless: OFF", selected = audioPrefs.gaplessPreload) {
-                            val next = audioPrefs.copy(gaplessPreload = !audioPrefs.gaplessPreload)
-                            audioPrefs = next
-                            client?.let { c -> scope.launch { c.pushAudioPrefs(next) } }
-                        }
-                    }
-                    item {
-                        ActionChip(if (audioPrefs.normalizeVolume) "Normalize: ON" else "Normalize: OFF", selected = audioPrefs.normalizeVolume) {
-                            val next = audioPrefs.copy(normalizeVolume = !audioPrefs.normalizeVolume)
-                            audioPrefs = next
-                            client?.let { c -> scope.launch { c.pushAudioPrefs(next) } }
-                        }
-                    }
-                }
-            }
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.media_output_target), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(PlaybackOutputMode.entries) { m -> ActionChip(m.label, selected = ui.outputMode == m) { controller.setOutputMode(m) } }
-                    items(ui.castDevices, key = { it.id }) { d -> ActionChip("Cast: ${d.name}") { controller.castToDevice(d.id) } }
-                }
-            }
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.media_dj_transition), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(TransitionStyle.entries) { st -> ActionChip(st.name, selected = ui.transitionStyle == st) { controller.setTransitionStyle(st) } }
-                }
-            }
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.media_eq_preset), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(FaserfPlaybackController.EQ_PRESETS, key = { it.name }) { p -> ActionChip(p.name, selected = ui.eqPreset.name == p.name) { controller.setEqPreset(p) } }
-                }
-            }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                listOf(0.75f, 1.0f, 1.25f, 1.5f).forEach { spd ->
-                    ActionChip("${spd}x", selected = ui.playbackSpeed == spd) { controller.setSpeedAndPitch(spd, ui.playbackPitch) }
-                }
-                ActionChip(if (ui.skipSilence) "Skip Silence: ON" else "Skip Silence: OFF", selected = ui.skipSilence) { controller.setSkipSilence(!ui.skipSilence) }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun TogetherSection(ui: NativePlayerUiState, controller: FaserfPlaybackController) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            ActionChip("Create Room") { controller.createTogetherRoom("Living Room") }
-            ActionChip("Refresh Rooms", onClick = controller::refreshTogetherRooms)
-            if (ui.togetherRoomCode.isNotBlank()) Text("Active: ${ui.togetherRoomCode}", color = Color(0xFF38BDF8), fontSize = 13.sp)
-        }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(ui.togetherRooms, key = { it.id }) { room -> ActionChip("${room.name} (${room.members})") { controller.joinTogetherRoom(room.id) } }
         }
     }
 }

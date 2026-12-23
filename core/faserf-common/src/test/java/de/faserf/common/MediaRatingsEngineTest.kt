@@ -104,7 +104,7 @@ class MediaRatingsEngineTest {
     }
 
     @Test
-    fun cleansTruncatedPlezyTitlesForLookup() {
+    fun cleansTruncatedMediaTitlesForLookup() {
         assertEquals("MASHLE: MAGIC", SeerrWallpaperEngine.cleanMediaTitle("MASHLE: MAGIC A..."))
         assertEquals("Teach You a", SeerrWallpaperEngine.cleanMediaTitle("Teach You a Les…"))
         assertEquals("Saga of Tanya the Evil", SeerrWallpaperEngine.cleanMediaTitle("Saga of Tanya the Evil S01E03"))

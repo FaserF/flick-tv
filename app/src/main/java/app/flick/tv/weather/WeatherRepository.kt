@@ -21,7 +21,7 @@ import okhttp3.Response
 import org.json.JSONObject
 
 class WeatherRepository {
-    private val client = OkHttpClient.Builder().callTimeout(8, TimeUnit.SECONDS).followRedirects(false).build()
+    private val client = de.faserf.ecosystem.http.FaserfHttpPool.client(callTimeoutMs = 8_000, followRedirects = false)
     private val closed = AtomicBoolean()
     private val conditionsLock = Mutex()
     private data class CachedConditions(val location: WeatherLocation, val reading: WeatherReading, val atNanos: Long)

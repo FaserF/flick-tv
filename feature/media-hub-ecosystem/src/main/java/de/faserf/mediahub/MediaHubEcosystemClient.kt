@@ -65,10 +65,7 @@ data class MediaHubAudioPrefs(
  */
 class MediaHubEcosystemClient(
     private val configStore: EcosystemConfigStore,
-    private val http: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(12, TimeUnit.SECONDS)
-        .build(),
+    private val http: OkHttpClient = de.faserf.ecosystem.http.FaserfHttpPool.client(connectTimeoutMs = 6_000, readTimeoutMs = 12_000),
 ) {
     private fun authReq(url: String): Request.Builder {
         val builder = Request.Builder().url(url)

@@ -69,7 +69,7 @@ data class NowPlayingBannerState(
 
 /**
  * Full-width glassmorphic Now Playing Studio card displayed at the top of Movies & TV
- * whenever Spotify, YouTube Music, SmartTube, Plezy, Jellyfin, or Media Hub is active.
+ * whenever Media Hub, Spotify, YouTube Music, Cinema, or Jellyfin is active.
  */
 @Composable
 fun NowPlayingStudioCard(

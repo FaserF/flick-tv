@@ -1,0 +1,208 @@
+package de.faserf.desktop.state
+
+import de.faserf.cinemaproto.settings.CinemaSettings
+import de.faserf.cinemaproto.settings.ScopedTrackMemoryStore
+import de.faserf.cinemaproto.vault.MediaServerVault
+import de.faserf.desktop.DesktopCache
+import de.faserf.desktop.DesktopLog
+import org.json.JSONObject
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Path
+
+/** Customizable desktop hotkey bindings with preset defaults. */
+data class DesktopHotkeyConfig(
+    val playPause: String = "SPACE",
+    val toggleFullscreen: String = "F",
+    val seekBackward: String = "LEFT",
+    val seekForward: String = "RIGHT",
+    val volumeUp: String = "UP",
+    val volumeDown: String = "DOWN",
+    val toggleMute: String = "M",
+    val back: String = "ESCAPE",
+    val openSearch: String = "CTRL+K",
+    val openSettings: String = "CTRL+COMMA",
+    val toggleTvMode: String = "CTRL+SHIFT+T",
+    val toggleCast: String = "CTRL+SHIFT+C",
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("playPause", playPause)
+        put("toggleFullscreen", toggleFullscreen)
+        put("seekBackward", seekBackward)
+        put("seekForward", seekForward)
+        put("volumeUp", volumeUp)
+        put("volumeDown", volumeDown)
+        put("toggleMute", toggleMute)
+        put("back", back)
+        put("openSearch", openSearch)
+        put("openSettings", openSettings)
+        put("toggleTvMode", toggleTvMode)
+        put("toggleCast", toggleCast)
+    }
+
+    fun withBinding(actionId: String, keyCombo: String): DesktopHotkeyConfig {
+        val k = keyCombo.trim().uppercase()
+        if (k.isEmpty()) return this
+        return when (actionId) {
+            "playPause" -> copy(playPause = k)
+            "toggleFullscreen" -> copy(toggleFullscreen = k)
+            "seekBackward" -> copy(seekBackward = k)
+            "seekForward" -> copy(seekForward = k)
+            "volumeUp" -> copy(volumeUp = k)
+            "volumeDown" -> copy(volumeDown = k)
+            "toggleMute" -> copy(toggleMute = k)
+            "back" -> copy(back = k)
+            "openSearch" -> copy(openSearch = k)
+            "openSettings" -> copy(openSettings = k)
+            "toggleTvMode" -> copy(toggleTvMode = k)
+            "toggleCast" -> copy(toggleCast = k)
+            else -> this
+        }
+    }
+
+    companion object {
+        val ACTION_IDS = listOf(
+            "playPause" to "Play / Pause",
+            "toggleFullscreen" to "Toggle Fullscreen",
+            "seekBackward" to "Seek Backward",
+            "seekForward" to "Seek Forward",
+            "volumeUp" to "Volume Up",
+            "volumeDown" to "Volume Down",
+            "toggleMute" to "Mute",
+            "back" to "Back / Close",
+            "openSearch" to "Quick Search",
+            "openSettings" to "Open Settings",
+            "toggleTvMode" to "Force 10-ft TV Mode",
+            "toggleCast" to "Open Cast Picker",
+        )
+
+        fun fromJson(obj: JSONObject): DesktopHotkeyConfig = DesktopHotkeyConfig(
+            playPause = obj.optString("playPause", "SPACE"),
+            toggleFullscreen = obj.optString("toggleFullscreen", "F"),
+            seekBackward = obj.optString("seekBackward", "LEFT"),
+            seekForward = obj.optString("seekForward", "RIGHT"),
+            volumeUp = obj.optString("volumeUp", "UP"),
+            volumeDown = obj.optString("volumeDown", "DOWN"),
+            toggleMute = obj.optString("toggleMute", "M"),
+            back = obj.optString("back", "ESCAPE"),
+            openSearch = obj.optString("openSearch", "CTRL+K"),
+            openSettings = obj.optString("openSettings", "CTRL+COMMA"),
+            toggleTvMode = obj.optString("toggleTvMode", "CTRL+SHIFT+T"),
+            toggleCast = obj.optString("toggleCast", "CTRL+SHIFT+C"),
+        )
+    }
+}
+
+/** Combined persisted desktop preferences (wraps ~49 V3 `CinemaSettings` + Desktop UI flags). */
+data class DesktopPreferences(
+    val cinema: CinemaSettings = CinemaSettings(),
+    val forceTvMode: Boolean = false,
+    val language: String = "system",
+    val mediaHubBaseUrl: String = "",
+    val tvCompanionHost: String = "",
+    val tvCompanionPort: Int = 8765,
+    val hotkeys: DesktopHotkeyConfig = DesktopHotkeyConfig(),
+    val updateFeedUrl: String = "",
+    val receiverName: String = "Desktop Cinema",
+    val haUrl: String = "",
+    val companionEnabled: Boolean = true,
+    val companionPort: Int = 8765,
+) {
+    fun exportJson(): String = JSONObject().apply {
+        put("schemaVersion", 1)
+        put("cinema", cinema.toJson())
+        put("forceTvMode", forceTvMode)
+        put("language", language)
+        put("mediaHubBaseUrl", mediaHubBaseUrl)
+        put("tvCompanionHost", tvCompanionHost)
+        put("tvCompanionPort", tvCompanionPort)
+        put("hotkeys", hotkeys.toJson())
+        put("updateFeedUrl", updateFeedUrl)
+        put("receiverName", receiverName)
+        put("haUrl", haUrl)
+        put("companionEnabled", companionEnabled)
+        put("companionPort", companionPort)
+    }.toString(2)
+
+    companion object {
+        fun importJson(raw: String): DesktopPreferences {
+            val obj = JSONObject(raw)
+            val cinema = obj.optJSONObject("cinema")?.let { CinemaSettings.fromJson(it) } ?: CinemaSettings()
+            val hotkeys = obj.optJSONObject("hotkeys")?.let { DesktopHotkeyConfig.fromJson(it) } ?: DesktopHotkeyConfig()
+            return DesktopPreferences(
+                cinema = cinema,
+                forceTvMode = obj.optBoolean("forceTvMode", false),
+                language = obj.optString("language", "system").ifBlank { "system" },
+                mediaHubBaseUrl = obj.optString("mediaHubBaseUrl", ""),
+                tvCompanionHost = obj.optString("tvCompanionHost", ""),
+                tvCompanionPort = obj.optInt("tvCompanionPort", 8765).coerceIn(1, 65535),
+                hotkeys = hotkeys,
+                updateFeedUrl = obj.optString("updateFeedUrl", ""),
+                receiverName = obj.optString("receiverName", "Desktop Cinema").ifBlank { "Desktop Cinema" },
+                haUrl = obj.optString("haUrl", ""),
+                companionEnabled = obj.optBoolean("companionEnabled", true),
+                companionPort = obj.optInt("companionPort", 8765).coerceIn(1, 65535),
+            )
+        }
+    }
+}
+
+/** File-backed settings & vault store (tokens belong in DPAPI [de.faserf.desktop.secrets.SecretStore] in prod). */
+class DesktopSettingsStore(private val dataDir: Path = DesktopCache.dataDirectory()) {
+    private val prefsFile = dataDir.resolve("desktop-settings.json")
+    private val vaultFile = dataDir.resolve("media-vault.json")
+    private val trackMemoryFile = dataDir.resolve("track-memory.json")
+
+    fun loadPreferences(): DesktopPreferences = try {
+        if (Files.isRegularFile(prefsFile)) DesktopPreferences.importJson(Files.readString(prefsFile)) else DesktopPreferences()
+    } catch (e: RuntimeException) {
+        DesktopLog.w(TAG, e) { "Could not parse desktop settings; using defaults" }
+        DesktopPreferences()
+    } catch (e: IOException) {
+        DesktopLog.w(TAG, e) { "Could not read desktop settings; using defaults" }
+        DesktopPreferences()
+    }
+
+    fun savePreferences(prefs: DesktopPreferences) {
+        DesktopCache.createPrivateDirectories(dataDir)
+        Files.writeString(prefsFile, prefs.exportJson())
+    }
+
+    fun loadVault(): MediaServerVault = try {
+        if (Files.isRegularFile(vaultFile)) MediaServerVault.fromJsonString(Files.readString(vaultFile)) else MediaServerVault()
+    } catch (e: RuntimeException) {
+        DesktopLog.w(TAG, e) { "Could not parse media vault; starting empty" }
+        MediaServerVault()
+    } catch (e: IOException) {
+        DesktopLog.w(TAG, e) { "Could not read media vault; starting empty" }
+        MediaServerVault()
+    }
+
+    fun saveVault(vault: MediaServerVault) {
+        DesktopCache.createPrivateDirectories(dataDir)
+        Files.writeString(vaultFile, vault.toJsonString())
+    }
+
+    fun loadTrackMemory(): ScopedTrackMemoryStore = try {
+        if (Files.isRegularFile(trackMemoryFile)) {
+            ScopedTrackMemoryStore.fromJsonString(Files.readString(trackMemoryFile))
+        } else {
+            ScopedTrackMemoryStore()
+        }
+    } catch (e: RuntimeException) {
+        DesktopLog.w(TAG, e) { "Could not parse track memory" }
+        ScopedTrackMemoryStore()
+    } catch (e: IOException) {
+        DesktopLog.w(TAG, e) { "Could not read track memory" }
+        ScopedTrackMemoryStore()
+    }
+
+    fun saveTrackMemory(store: ScopedTrackMemoryStore) {
+        DesktopCache.createPrivateDirectories(dataDir)
+        Files.writeString(trackMemoryFile, store.toJsonString())
+    }
+
+    private companion object {
+        const val TAG = "DesktopSettingsStore"
+    }
+}

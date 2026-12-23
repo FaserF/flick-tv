@@ -65,6 +65,8 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
         start(epoch) {
             deleteReadyFile()
             mutableState.value = UpdateState(phase = UpdatePhase.Checking)
+            val deviceAbi = BuildConfig.TARGET_ABI.takeIf { it != "universal" }
+                ?: Build.SUPPORTED_ABIS.firstOrNull()
             val checked = withTimeout(30_000) {
                 repository.check(
                     ownerRepo = "FaserF/smarthome-launcher",
@@ -72,6 +74,7 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
                     channel = UpdateChannel.STABLE,
                     force = true,
                     flavor = if (BuildConfig.FULL_FLEET) "fullfleet" else null,
+                    abi = deviceAbi,
                     requireAsset = true,
                 )
             }

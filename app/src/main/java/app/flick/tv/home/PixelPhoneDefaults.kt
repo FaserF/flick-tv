@@ -19,19 +19,18 @@ object PixelPhoneDefaults {
         listOf("com.google.android.apps.messaging", "com.android.mms", "com.samsung.android.messaging"),
         listOf("com.android.chrome", "com.brave.browser", "org.mozilla.firefox"),
         listOf("com.google.android.GoogleCamera", "com.android.camera", "com.android.camera2"),
-        listOf(VirtualApps.MEDIA_HUB_PKG, "com.android.vending"),
+        listOf(VirtualApps.CINEMA_PKG, VirtualApps.MUSIC_PKG, "com.android.vending"),
     )
 
     private val DEFAULT_HOME_CANDIDATES = listOf(
+        VirtualApps.VIDEO_PKG,
         VirtualApps.TV_REMOTE_PKG,
         VirtualApps.LAUNCHER_PKG,
         "com.google.android.gm",
         "com.google.android.apps.photos",
-        "com.google.android.youtube",
         "com.google.android.calendar",
         "com.google.android.apps.maps",
         "com.android.vending",
-        "com.spotify.music",
         "com.whatsapp",
         "org.telegram.messenger",
         "com.google.android.apps.tachyon",
@@ -92,11 +91,11 @@ object PixelPhoneDefaults {
 
     fun resolveSuggested(apps: List<AppEntry>, hotseat: List<AppEntry>): List<AppEntry> {
         val priority = listOf(
-            VirtualApps.MEDIA_HUB_PKG,
+            VirtualApps.CINEMA_PKG,
+            VirtualApps.MUSIC_PKG,
+            VirtualApps.VIDEO_PKG,
             VirtualApps.TV_REMOTE_PKG,
             "com.android.vending",
-            "com.google.android.youtube",
-            "com.spotify.music",
             "com.whatsapp",
         )
         val byPkg = apps.associateBy { it.packageName }

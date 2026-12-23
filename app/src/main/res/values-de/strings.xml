@@ -54,7 +54,6 @@
     <string name="media_filter_movies">Filme</string>
     <string name="media_filter_series">Serien</string>
     <string name="media_filter_live">Live-TV</string>
-    <string name="media_play_plezy">In Plezy starten</string>
     <string name="media_open_jellyfin">Jellyfin öffnen</string>
     <string name="media_play_native">Nativ</string>
     <string name="media_request_seerr">Auf Seerr anfragen</string>

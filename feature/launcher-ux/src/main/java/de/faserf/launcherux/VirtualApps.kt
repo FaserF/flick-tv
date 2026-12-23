@@ -8,6 +8,9 @@ object VirtualApps {
     const val LAUNCHER_PKG = "virtual.faserf.launcher"
     const val SETTINGS_PKG = "virtual.faserf.settings"
     const val MEDIA_HUB_PKG = "virtual.faserf.mediahub"
+    const val CINEMA_PKG = "virtual.faserf.cinema"
+    const val MUSIC_PKG = "virtual.faserf.music"
+    const val VIDEO_PKG = "virtual.faserf.video"
     const val HERMES_PKG = "virtual.faserf.hermes"
     const val PLAY_STORE_PKG = "virtual.faserf.playstore"
     const val TV_REMOTE_PKG = "virtual.faserf.tvremote"
@@ -23,12 +26,20 @@ object VirtualApps {
         mediaHubNativeEnabled: Boolean = true,
         mediaHubIconEnabled: Boolean = true,
         hermesIconEnabled: Boolean = true,
+        cinemaIconEnabled: Boolean = true,
+        videoIconEnabled: Boolean = true,
     ): List<Spec> = buildList {
         if (!launcherTileHidden) {
             add(Spec(LAUNCHER_PKG, "Settings", deletable = true))
         }
+        if (mediaHubNativeEnabled && cinemaIconEnabled) {
+            add(Spec(CINEMA_PKG, "Cinema"))
+        }
         if (mediaHubNativeEnabled && mediaHubIconEnabled) {
-            add(Spec(MEDIA_HUB_PKG, "Media Hub"))
+            add(Spec(MUSIC_PKG, "Music"))
+        }
+        if (videoIconEnabled) {
+            add(Spec(VIDEO_PKG, "Video"))
         }
         if (hermesIconEnabled) {
             add(Spec(HERMES_PKG, "Hermes"))

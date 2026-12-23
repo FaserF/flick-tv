@@ -26,11 +26,19 @@ rootProject.name = "Smart Home Launcher"
 include(
     ":app",
     ":core:faserf-common",
+    ":core:cinema-engine",
     ":feature:ha-mqtt-bridge",
     ":feature:hermes-jarvis",
     ":feature:media-hub-ecosystem",
+    ":feature:cinema",
+    ":feature:video-hub",
     ":feature:launcher-ux",
 )
+
+if (file("desktop/app/build.gradle.kts").exists()) {
+    include(":app-desktop")
+    project(":app-desktop").projectDir = file("desktop/app")
+}
 
 val localPackagesDir = file("../repo-template/android-packages")
 if (localPackagesDir.resolve("settings.gradle.kts").exists()) {
@@ -48,6 +56,9 @@ if (localPackagesDir.resolve("settings.gradle.kts").exists()) {
             substitute(module("de.faserf:tv-remote-core")).using(project(":tv-remote-core"))
             substitute(module("de.faserf:hermes-virtual-apps")).using(project(":hermes-virtual-apps"))
             substitute(module("de.faserf:automation-core")).using(project(":automation-core"))
+            substitute(module("de.faserf:cast-core")).using(project(":cast-core"))
+            substitute(module("de.faserf:cinema-protocol-core")).using(project(":cinema-protocol-core"))
+            substitute(module("de.faserf:video-bridge-core")).using(project(":video-bridge-core"))
         }
     }
 }

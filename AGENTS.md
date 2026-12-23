@@ -89,7 +89,7 @@ Mandatory operational guidelines and standards for AI coding agents (Antigravity
   * **Home Assistant Integration:** `FaserF/ha-hermes-agent`
 * **Where Private/Personal Docs Live in `FaserF/wiki-docs`:**
   * `docs/` — architecture, audit, deployment, mobile, platform, and reference docs (migrated from `FaserF/Jarvis`)
-  * `personal/` — internal infrastructure (`personal/infrastructure/`), Hermes & agent profiles (`personal/hermes/`), `personal/hermes-sentinel/`, `personal/paseo/`, `personal/tasker/`, and `personal/docs/`
+  * `personal/` — internal infrastructure (`personal/infrastructure/`), Hermes & agent profiles (`personal/hermes/`), `personal/hermes-sentinel/`, `personal/paseo/`, `personal/device-rules/`, and `personal/docs/`
   * `architecture/` — ecosystem audit & Docker stack architecture
   * `catalog/` — sanitized script, plugin, and host catalog index
   * `assets/diagrams/` — architecture diagrams synced to Wiki.js

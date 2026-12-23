@@ -1,24 +1,28 @@
 package app.flick.tv.platform
 
+import de.faserf.ecosystem.http.FaserfHttpPool
 import java.util.concurrent.RejectedExecutionException
 import okhttp3.Call
 import okhttp3.OkHttpClient
 
-/** Socket teardown can perform TLS I/O. Use the client's executor, not its caller's scope. */
+/** Socket teardown can perform TLS I/O. Never shut down the shared [FaserfHttpPool] executor. */
 internal fun OkHttpClient.closeAsync(beforeClose: () -> Unit = {}) {
+    val isSharedPool = dispatcher === FaserfHttpPool.baseClient.dispatcher
     val executor = dispatcher.executorService
     try {
         executor.execute {
             try {
                 beforeClose()
             } finally {
-                try {
-                    dispatcher.cancelAll()
-                } finally {
+                if (!isSharedPool) {
                     try {
-                        connectionPool.evictAll()
+                        dispatcher.cancelAll()
                     } finally {
-                        executor.shutdown()
+                        try {
+                            connectionPool.evictAll()
+                        } finally {
+                            executor.shutdown()
+                        }
                     }
                 }
             }

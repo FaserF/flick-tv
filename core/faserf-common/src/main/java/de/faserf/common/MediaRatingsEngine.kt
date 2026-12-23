@@ -37,10 +37,7 @@ data class MediaRatings(
  *  3. Optional OMDb / MDBList APIs strictly as key-gated fallbacks.
  */
 object MediaRatingsEngine {
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(5, TimeUnit.SECONDS)
-        .readTimeout(6, TimeUnit.SECONDS)
-        .build()
+    private val http = de.faserf.ecosystem.http.FaserfHttpPool.client(connectTimeoutMs = 5_000, readTimeoutMs = 6_000)
 
     private const val MAX_CACHE = 200
     private val cache = ConcurrentHashMap<String, MediaRatings>()

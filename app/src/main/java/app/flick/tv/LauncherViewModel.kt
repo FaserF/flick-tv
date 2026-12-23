@@ -65,6 +65,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     init {
         viewModelScope.launch {
+            val cachedMeta = catalogue.readCachedMetadata()
+            if (cachedMeta.isNotEmpty() && allApps.isEmpty()) {
+                allApps = cachedMeta + ecosystem.virtualEntries(cachedMeta)
+                updateCatalogue()
+            }
             combine(catalogue.revision, catalogueActive) { _, visible -> visible }.collectLatest { visible ->
                 if (visible) {
                     try {
