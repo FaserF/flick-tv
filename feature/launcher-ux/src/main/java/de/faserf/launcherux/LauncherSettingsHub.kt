@@ -332,6 +332,7 @@ fun LauncherSettingsHub(
                             item { OsSettingRow("Network & Wi-Fi", "Connections & IP status", Icons.Default.Hub) { launchSystem(context, Settings.ACTION_WIFI_SETTINGS) } }
                             item { OsSettingRow("Apps & Permissions", "Manage installed TV apps", Icons.Default.Apps) { launchSystem(context, Settings.ACTION_APPLICATION_SETTINGS) } }
                             item { OsSettingRow("Screensaver (DreamService)", "Select active OS screensaver", Icons.Default.Slideshow, onClick = onOpenScreensaverSettings) }
+                            item { OsSettingRow("TV Companion (Remote / APK / Processes)", "Direct LAN/Tailscale web-app on port 8765 — scan QR or enter 6-digit PIN", Icons.Default.Hub) { notice = "Open http://<tv-ip>:8765 in browser" } }
                             item { OsSettingRow("Accessibility Service", "Enable remote key & automation bridge", Icons.Default.Settings) { launchSystem(context, Settings.ACTION_ACCESSIBILITY_SETTINGS) } }
                         }
                         SettingsCategory.HomeLayout -> {

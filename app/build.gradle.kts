@@ -26,8 +26,8 @@ android {
         applicationId = "de.fabiseitz.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 244
-        versionName = "0.2.44"
+        versionCode = 245
+        versionName = "0.2.45"
     }
     packaging {
         jniLibs { useLegacyPackaging = false }

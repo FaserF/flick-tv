@@ -42,6 +42,8 @@ class HaMqttBridgeService : Service() {
     private lateinit var dualNotify: DualNotificationEngine
     private lateinit var updater: MultiTargetUpdateOrchestrator
     private lateinit var audio: AudioManager
+    lateinit var companionServer: de.faserf.hamqtt.companion.TvCompanionServer
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -64,6 +66,10 @@ class HaMqttBridgeService : Service() {
         }
 
         registerMqttHandlers()
+        val companionAuth = de.faserf.hamqtt.companion.CompanionAuthStore(this)
+        val companionActions = de.faserf.hamqtt.companion.TvCompanionActions(this, configStore, adb, companionAuth)
+        companionServer = de.faserf.hamqtt.companion.TvCompanionServer(this, scope, companionAuth, companionActions)
+        companionServer.start()
         discovery.start()
         mqtt.start()
         startTelemetryLoop()
@@ -83,6 +89,7 @@ class HaMqttBridgeService : Service() {
 
     override fun onDestroy() {
         if (instance === this) instance = null
+        if (::companionServer.isInitialized) companionServer.stop()
         dualNotify.dismissOverlay()
         discovery.stop()
         mqtt.stop()
@@ -339,6 +346,19 @@ class HaMqttBridgeService : Service() {
             if (targetId.isBlank()) return false
             val base = HaMqttDiscovery.baseTopic(cfg.topicPrefix, targetId)
             return svc.mqtt.publish("$base/$subTopic", payload, qos = 1, retained = false)
+        }
+
+        fun companionPairingJson(): JSONObject? {
+            val svc = instance ?: return null
+            if (!svc::companionServer.isInitialized) return null
+            return svc.companionServer.pairingSummaryJson()
+        }
+
+        fun rotateCompanionPin(): JSONObject? {
+            val svc = instance ?: return null
+            if (!svc::companionServer.isInitialized) return null
+            svc.companionServer.auth.rotatePairingSession()
+            return svc.companionServer.pairingSummaryJson()
         }
 
         private const val CH_BRIDGE = "faserf_mqtt_bridge"

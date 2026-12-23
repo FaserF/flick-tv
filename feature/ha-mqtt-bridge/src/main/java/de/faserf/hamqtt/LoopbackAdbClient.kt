@@ -78,6 +78,22 @@ class LoopbackAdbClient(
             }
         }
 
+    suspend fun pushFile(localFile: File, remotePath: String, host: String = "127.0.0.1", port: Int = 5555): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            if (!localFile.exists()) return@withContext Result.failure(IllegalArgumentException("Local file missing"))
+            if (!ensureConnected(host, port)) {
+                return@withContext Result.failure(IllegalStateException("Local ADB unavailable: $lastError"))
+            }
+            runCatching {
+                val conn = dadb ?: error("No ADB session")
+                conn.push(localFile, remotePath)
+            }.onFailure {
+                connected = false
+                dadb = null
+                lastError = it.message ?: "push error"
+            }
+        }
+
     suspend fun installApk(apkFile: File, replace: Boolean = true, host: String = "127.0.0.1", port: Int = 5555): Result<String> =
         withContext(Dispatchers.IO) {
             if (!apkFile.exists()) return@withContext Result.failure(IllegalArgumentException("APK missing"))

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>TV Companion</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div id="pair-overlay" class="overlay hidden">
+    <div class="card pair-card">
+      <div class="badge">SMART TV COMPANION</div>
+      <h1>Connect to TV</h1>
+      <p id="pair-status" class="muted">Enter the 6-digit pairing PIN shown on your TV.</p>
+      <input id="pin-input" type="text" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off">
+      <button id="pair-btn" class="btn primary full">Pair Device</button>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div>
+      <div class="title" id="tv-name">Smart TV</div>
+      <div class="sub"><span id="ws-dot" class="dot"></span><span id="conn-label">Connecting…</span></div>
+    </div>
+    <button id="power-btn" class="icon-btn" title="Power">⏻</button>
+  </header>
+
+  <main id="content">
+    <section id="tab-remote" class="tab active">
+      <div id="now-playing" class="card np-card hidden">
+        <div>
+          <div class="badge" id="np-state">PLAYING</div>
+          <div class="np-title" id="np-title">—</div>
+          <div class="muted" id="np-artist">—</div>
+        </div>
+        <div class="row gap-sm">
+          <button class="chip-btn" data-key="MEDIA_PREVIOUS">⏮</button>
+          <button class="chip-btn" data-key="MEDIA_PLAY_PAUSE">⏯</button>
+          <button class="chip-btn" data-key="MEDIA_NEXT">⏭</button>
+        </div>
+      </div>
+
+      <div class="mode-switch">
+        <button id="mode-dpad" class="seg active">D-Pad</button>
+        <button id="mode-pad" class="seg">Touchpad</button>
+      </div>
+
+      <div id="dpad-view" class="dpad">
+        <button class="dp up" data-key="DPAD_UP">▲</button>
+        <button class="dp left" data-key="DPAD_LEFT">◀</button>
+        <button class="dp ok" data-key="DPAD_CENTER">OK</button>
+        <button class="dp right" data-key="DPAD_RIGHT">▶</button>
+        <button class="dp down" data-key="DPAD_DOWN">▼</button>
+      </div>
+
+      <div id="touchpad-view" class="touchpad hidden">Swipe to navigate · Tap to select</div>
+
+      <div class="grid-3">
+        <button class="btn" data-key="BACK">↩ Back</button>
+        <button class="btn" data-key="HOME">⌂ Home</button>
+        <button class="btn" data-key="MENU">≡ Menu</button>
+        <button class="btn" data-key="VOLUME_DOWN">🔉 Vol -</button>
+        <button class="btn" data-key="MUTE">🔇 Mute</button>
+        <button class="btn" data-key="VOLUME_UP">🔊 Vol +</button>
+      </div>
+
+      <div class="card row gap-sm">
+        <input id="text-input" type="text" placeholder="Type text on TV…">
+        <button id="send-text-btn" class="btn primary">Send</button>
+      </div>
+    </section>
+
+    <section id="tab-apps" class="tab">
+      <div class="card">
+        <div class="row between"><strong>Running Processes</strong><button id="refresh-procs" class="chip-btn">↻</button></div>
+        <div id="proc-list" class="list"></div>
+      </div>
+      <div class="card">
+        <div class="row between"><strong>Installed Apps</strong><button id="refresh-apps" class="chip-btn">↻</button></div>
+        <div id="app-list" class="list"></div>
+      </div>
+    </section>
+
+    <section id="tab-files" class="tab">
+      <div class="card">
+        <div class="badge">SIDELOAD APK / XAPK / APKS</div>
+        <label class="dropzone" for="apk-file">
+          <span>Tap or drop an APK bundle to install silently</span>
+          <input id="apk-file" type="file" accept=".apk,.apks,.xapk,.apkm">
+        </label>
+        <div id="install-status" class="muted"></div>
+      </div>
+      <div class="card">
+        <div class="row between"><strong id="files-path">/sdcard/Download</strong><button id="files-up" class="chip-btn">↑ Up</button></div>
+        <div id="file-list" class="list"></div>
+      </div>
+    </section>
+
+    <section id="tab-tweaks" class="tab">
+      <div class="card stack">
+        <strong>System Tweaks</strong>
+        <div class="row between"><span>Ad-Block Private DNS</span><button id="dns-toggle" class="btn">Toggle</button></div>
+        <div class="row between">
+          <span>Animations</span>
+          <div class="row gap-sm">
+            <button class="chip-btn" data-anim="0.0">0×</button>
+            <button class="chip-btn" data-anim="0.5">0.5×</button>
+            <button class="chip-btn" data-anim="1.0">1×</button>
+          </div>
+        </div>
+        <button id="clear-cache-btn" class="btn">Trim App Caches</button>
+      </div>
+      <div class="card">
+        <div class="row between"><strong>Safe TV Debloat (Undoable)</strong><button id="refresh-debloat" class="chip-btn">↻</button></div>
+        <div id="debloat-list" class="list"></div>
+      </div>
+    </section>
+
+    <section id="tab-monitor" class="tab">
+      <div class="grid-3">
+        <div class="card stat"><span class="muted">CPU</span><strong id="v-cpu">0%</strong></div>
+        <div class="card stat"><span class="muted">RAM</span><strong id="v-ram">0%</strong></div>
+        <div class="card stat"><span class="muted">Free</span><strong id="v-disk">0 GB</strong></div>
+      </div>
+      <div class="card stack">
+        <strong>TV Shell</strong>
+        <div class="row gap-sm">
+          <input id="shell-input" type="text" placeholder="pm list packages -3">
+          <button id="shell-run" class="btn primary">Run</button>
+        </div>
+        <pre id="shell-out" class="console"></pre>
+      </div>
+      <div class="card">
+        <div class="row between"><strong>Who Has Access</strong><button id="refresh-access" class="chip-btn">↻</button></div>
+        <div id="access-list" class="list"></div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="navbar">
+    <button class="nav active" data-tab="remote">Remote</button>
+    <button class="nav" data-tab="apps">Apps</button>
+    <button class="nav" data-tab="files">APK/Files</button>
+    <button class="nav" data-tab="tweaks">Tweaks</button>
+    <button class="nav" data-tab="monitor">Monitor</button>
+  </nav>
+  <script src="/app.js"></script>
+</body>
+</html>

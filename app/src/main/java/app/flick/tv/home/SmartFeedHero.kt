@@ -1,12 +1,11 @@
 package app.flick.tv.home
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -43,6 +42,7 @@ import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -97,16 +97,22 @@ fun SmartFeedHeroRow(
     var activeIndex by remember(cards.size) { mutableIntStateOf(0) }
     val safeIndex = activeIndex.coerceIn(0, cards.lastIndex)
     val activeCard = cards[safeIndex]
-    val progress = remember { Animatable(0f) }
+    var progress by remember { mutableFloatStateOf(0f) }
     val rowState = rememberLazyListState()
 
     val shouldRotate = rotateSeconds > 0 && cards.size > 1 && !rowFocused
     LaunchedEffect(shouldRotate, safeIndex, rotateSeconds, activeCard.id) {
-        progress.snapTo(0f)
+        progress = 0f
         if (!shouldRotate) return@LaunchedEffect
         val dwellMultiplier = if (activeCard.id == "ha_alert" || activeCard.iconKey == "alert") 2 else 1
-        val durationMs = rotateSeconds.coerceIn(2, 120) * 1000 * dwellMultiplier
-        progress.animateTo(1f, tween(durationMillis = durationMs, easing = LinearEasing))
+        val durationMs = rotateSeconds.coerceIn(5, 120) * 1000L * dwellMultiplier
+        val startMs = System.currentTimeMillis()
+        while (true) {
+            val elapsed = System.currentTimeMillis() - startMs
+            progress = (elapsed.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+            if (elapsed >= durationMs) break
+            delay(250L)
+        }
         activeIndex = (safeIndex + 1) % cards.size
     }
 
@@ -124,7 +130,7 @@ fun SmartFeedHeroRow(
                 card = activeCard,
                 allCount = cards.size,
                 activeIndex = safeIndex,
-                progress = if (shouldRotate) progress.value else 0f,
+                progress = if (shouldRotate) progress else 0f,
                 inlineQrEnabled = inlineQrEnabled,
                 enabled = enabled,
                 bodyModifier = bodyModifier(activeCard),

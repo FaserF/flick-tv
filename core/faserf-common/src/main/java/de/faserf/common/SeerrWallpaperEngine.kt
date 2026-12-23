@@ -70,12 +70,24 @@ object SeerrWallpaperEngine {
             return@withContext hit.backdropUrl
         }
 
+        val encoded = URLEncoder.encode(clean, "UTF-8")
+        val resolved = fetchArtworkFromSeerr(cfg, clean, encoded)
+            .ifBlank { fetchArtworkFromMediaHub(cfg, clean, encoded) }
+            .ifBlank { fetchArtworkFromTvMaze(encoded) }
+            .ifBlank { fetchArtworkFromItunes(encoded) }
+
+        cacheTitleArtwork(key, resolved)
+        if (resolved.isNotBlank()) {
+            FaserfLogger.i("SeerrArtwork", "Resolved banner for '$clean'")
+        }
+        resolved.ifBlank { null }
+    }
+
+    private fun fetchArtworkFromSeerr(cfg: FaserfRuntimeConfig, clean: String, encoded: String): String {
         val base = cfg.seerrUrl.trimEnd('/')
         val apiKey = cfg.seerrApiKey.trim()
-        if (base.isBlank() || apiKey.isBlank()) return@withContext null
-
-        val resolved = runCatching {
-            val encoded = URLEncoder.encode(clean, "UTF-8")
+        if (base.isBlank() || apiKey.isBlank()) return ""
+        return runCatching {
             val req = Request.Builder()
                 .url("$base/api/v1/search?query=$encoded&page=1")
                 .header("X-Api-Key", apiKey)
@@ -89,15 +101,74 @@ object SeerrWallpaperEngine {
                 pickBestArtworkUrl(results, clean)
             }
         }.onFailure {
-            FaserfLogger.d("SeerrArtwork", "Search failed for '$clean': ${it.message}")
+            FaserfLogger.d("SeerrArtwork", "Seerr search failed for '$clean': ${it.message}")
         }.getOrDefault("")
-
-        cacheTitleArtwork(key, resolved)
-        if (resolved.isNotBlank()) {
-            FaserfLogger.i("SeerrArtwork", "Resolved banner for '$clean'")
-        }
-        resolved.ifBlank { null }
     }
+
+    private fun fetchArtworkFromMediaHub(cfg: FaserfRuntimeConfig, clean: String, encoded: String): String {
+        val base = cfg.mediaHubUrl.trimEnd('/')
+        if (base.isBlank()) return ""
+        return runCatching {
+            val req = Request.Builder().url("$base/api/v1/ecosystem/seerr/search?query=$encoded").apply {
+                if (cfg.mediaHubToken.isNotBlank()) header("Authorization", "Bearer ${cfg.mediaHubToken}")
+            }.build()
+            http.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@use ""
+                val results = JSONObject(resp.body?.string().orEmpty()).optJSONArray("results") ?: return@use ""
+                pickBestArtworkUrl(results, clean)
+            }
+        }.onFailure {
+            FaserfLogger.d("SeerrArtwork", "Media Hub search failed for '$clean': ${it.message}")
+        }.getOrDefault("")
+    }
+
+    private fun fetchArtworkFromTvMaze(encoded: String): String = runCatching {
+        val req = Request.Builder()
+            .url("https://api.tvmaze.com/singlesearch/shows?q=$encoded&embed=images")
+            .header("User-Agent", "SmartHomeLauncher/1.0")
+            .build()
+        http.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return@use ""
+            val root = JSONObject(resp.body?.string().orEmpty())
+            val embedded = root.optJSONObject("_embedded")?.optJSONArray("images")
+            if (embedded != null) {
+                for (i in 0 until embedded.length()) {
+                    val img = embedded.optJSONObject(i) ?: continue
+                    if (img.optString("type").equals("background", ignoreCase = true)) {
+                        val res = img.optJSONObject("resolutions")
+                        val url = res?.optJSONObject("original")?.optString("url").orEmpty()
+                            .ifBlank { res?.optJSONObject("medium")?.optString("url").orEmpty() }
+                        if (url.startsWith("http")) return@use url
+                    }
+                }
+            }
+            val image = root.optJSONObject("image")
+            image?.optString("original").orEmpty()
+                .ifBlank { image?.optString("medium").orEmpty() }
+                .takeIf { it.startsWith("http") }
+                .orEmpty()
+        }
+    }.onFailure {
+        FaserfLogger.d("SeerrArtwork", "TVMaze lookup failed: ${it.message}")
+    }.getOrDefault("")
+
+    private fun fetchArtworkFromItunes(encoded: String): String = runCatching {
+        val req = Request.Builder()
+            .url("https://itunes.apple.com/search?term=$encoded&entity=tvSeason,movie&limit=1")
+            .header("User-Agent", "SmartHomeLauncher/1.0")
+            .build()
+        http.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return@use ""
+            val first = JSONObject(resp.body?.string().orEmpty()).optJSONArray("results")?.optJSONObject(0)
+                ?: return@use ""
+            first.optString("artworkUrl100")
+                .takeIf { it.startsWith("http") }
+                ?.replace("100x100bb", "600x600bb")
+                .orEmpty()
+        }
+    }.onFailure {
+        FaserfLogger.d("SeerrArtwork", "iTunes lookup failed: ${it.message}")
+    }.getOrDefault("")
 
     private fun pickBestArtworkUrl(results: JSONArray, cleanTitle: String): String {
         var exactBackdrop = ""
