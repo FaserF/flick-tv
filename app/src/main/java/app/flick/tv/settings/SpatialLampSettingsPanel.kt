@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package app.flick.tv.settings
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.*
+import de.faserf.ambilight.LampDistance
+import de.faserf.ambilight.LampZone
+import de.faserf.ambilight.RoomPresets
+import de.faserf.ambilight.SpatialLampSpec
+import de.faserf.common.TuningConfigStore
+
+/**
+ * TV D-Pad-friendly Spatial Lamp Config dialog for Wohnzimmer / Schlafzimmer / Custom presets.
+ * Lets the user assign lamp zones, distance, hard min/max brightness, dynamic scaling, and night cap.
+ */
+@Composable
+fun SpatialLampSettingsDialog(
+    tuningStore: TuningConfigStore,
+    availableLights: List<Pair<String, String>>,
+    onClose: () -> Unit,
+) {
+    val tuning by tuningStore.state.collectAsState()
+    val lamps = remember(tuning.ambilightRoomProfile, tuning.ambilightLampsJson) {
+        RoomPresets.resolveLamps(tuning.ambilightRoomProfile, tuning.ambilightLampsJson)
+    }
+    var showAddPicker by remember { mutableStateOf(false) }
+
+    fun saveLamps(next: List<SpatialLampSpec>, profile: String = tuning.ambilightRoomProfile) {
+        tuningStore.update {
+            it.copy(
+                ambilightRoomProfile = profile,
+                ambilightLampsJson = RoomPresets.encodeLamps(next.map(SpatialLampSpec::normalized)),
+            )
+        }
+    }
+
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color(0xD0020617)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.84f)
+                .fillMaxHeight(0.86f)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0xF50F172A))
+                .border(1.5.dp, Color(0x5538BDF8), RoundedCornerShape(24.dp))
+                .padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column {
+                    Text("Räumliche Licht-Steuerung & Ambilight", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Position, Entfernung, harte Min-/Max-Helligkeit & Nacht-Limit", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                }
+                SpatialPill("Schließen", onClick = onClose, icon = Icons.Default.Close)
+            }
+
+            // Room preset & global toggles
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOf("wohnzimmer" to "Wohnzimmer", "schlafzimmer" to "Schlafzimmer", "custom" to "Custom").forEach { (id, label) ->
+                    val active = tuning.ambilightRoomProfile.equals(id, ignoreCase = true)
+                    SpatialChip(label, active) {
+                        val preset = if (id == "custom") lamps else RoomPresets.forProfile(id)
+                        tuningStore.update {
+                            it.copy(
+                                ambilightRoomProfile = id,
+                                ambilightLampsJson = if (id == "custom") RoomPresets.encodeLamps(preset) else "",
+                                ambilightAdaptiveLightingSwitch = RoomPresets.defaultAdaptiveLightingSwitch(id),
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                SpatialChip("Dynamisch: ${if (tuning.ambilightDynamicBrightness) "AN" else "AUS"}", tuning.ambilightDynamicBrightness) {
+                    tuningStore.update { it.copy(ambilightDynamicBrightness = !it.ambilightDynamicBrightness) }
+                }
+                SpatialChip("Auto-An (Dunkel): ${if (tuning.ambilightAutoTurnOnDark) "AN" else "AUS"}", tuning.ambilightAutoTurnOnDark) {
+                    tuningStore.update { it.copy(ambilightAutoTurnOnDark = !it.ambilightAutoTurnOnDark) }
+                }
+                SpatialChip("Nacht-Max: ${tuning.ambilightNightMaxBrightness}%", false) {
+                    val next = if (tuning.ambilightNightMaxBrightness >= 80) 30 else tuning.ambilightNightMaxBrightness + 5
+                    tuningStore.update { it.copy(ambilightNightMaxBrightness = next.coerceIn(15, 100)) }
+                }
+            }
+
+            // Lamp list
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                itemsIndexed(lamps, key = { idx, l -> "${l.entityId}_$idx" }) { idx, lamp ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0x661E293B))
+                            .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(lamp.label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(lamp.entityId, color = Color(0xFF94A3B8), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        SpatialChip(if (lamp.enabled) "AN" else "AUS", lamp.enabled) {
+                            saveLamps(lamps.toMutableList().apply { set(idx, lamp.copy(enabled = !lamp.enabled)) })
+                        }
+                        SpatialChip("Ort: ${lamp.zone.label}", false) {
+                            val zones = LampZone.entries
+                            val next = zones[(zones.indexOf(lamp.zone) + 1) % zones.size]
+                            saveLamps(lamps.toMutableList().apply { set(idx, lamp.copy(zone = next)) })
+                        }
+                        SpatialChip("Dist: ${lamp.distance.label}", false) {
+                            val dists = LampDistance.entries
+                            val next = dists[(dists.indexOf(lamp.distance) + 1) % dists.size]
+                            saveLamps(lamps.toMutableList().apply { set(idx, lamp.copy(distance = next)) })
+                        }
+                        SpatialChip("Min ${lamp.minBrightnessPct}%", false) {
+                            val nextMin = if (lamp.minBrightnessPct >= 50) 5 else lamp.minBrightnessPct + 5
+                            saveLamps(lamps.toMutableList().apply { set(idx, lamp.copy(minBrightnessPct = nextMin).normalized()) })
+                        }
+                        SpatialChip("Max ${lamp.maxBrightnessPct}%", false) {
+                            val nextMax = if (lamp.maxBrightnessPct >= 100) lamp.minBrightnessPct else (lamp.maxBrightnessPct + 5).coerceAtMost(100)
+                            saveLamps(lamps.toMutableList().apply { set(idx, lamp.copy(maxBrightnessPct = nextMax).normalized()) })
+                        }
+                        SpatialChip(if (lamp.dynamicBrightness) "Dyn" else "Fix", lamp.dynamicBrightness) {
+                            saveLamps(lamps.toMutableList().apply { set(idx, lamp.copy(dynamicBrightness = !lamp.dynamicBrightness)) })
+                        }
+                        Surface(
+                            onClick = { saveLamps(lamps.filterIndexed { i, _ -> i != idx }, profile = "custom") },
+                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                            colors = ClickableSurfaceDefaults.colors(Color(0x44EF4444), Color.White, Color(0xFFEF4444), Color.White),
+                        ) {
+                            Icon(Icons.Default.Delete, "Entfernen", modifier = Modifier.padding(8.dp).size(15.dp))
+                        }
+                    }
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                SpatialPill("Lampe hinzufügen", onClick = { showAddPicker = !showAddPicker }, icon = Icons.Default.Add)
+                SpatialChip("Preset zurücksetzen", false) {
+                    val reset = RoomPresets.forProfile(tuning.ambilightRoomProfile)
+                    saveLamps(reset, profile = tuning.ambilightRoomProfile)
+                }
+            }
+
+            if (showAddPicker) {
+                val unused = availableLights.filter { (id, _) -> lamps.none { it.entityId.equals(id, ignoreCase = true) } }.take(8)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    unused.forEach { (id, name) ->
+                        SpatialChip(name.take(18), false) {
+                            saveLamps(
+                                lamps + SpatialLampSpec(id, name, LampZone.AMBIENT, LampDistance.MID, 15, 70, true),
+                                profile = "custom",
+                            )
+                            showAddPicker = false
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpatialChip(label: String, highlighted: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (highlighted) Color(0xCC38BDF8) else Color(0x551E293B),
+            contentColor = if (highlighted) Color(0xFF020617) else Color.White,
+            focusedContainerColor = Color.White,
+            focusedContentColor = Color(0xFF020617),
+        ),
+        border = ClickableSurfaceDefaults.border(Border(BorderStroke(1.dp, Color(0x33FFFFFF)), shape = RoundedCornerShape(999.dp))),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+    ) {
+        Text(label, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+    }
+}
+
+@Composable
+private fun SpatialPill(label: String, onClick: () -> Unit, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+        colors = ClickableSurfaceDefaults.colors(Color(0x6638BDF8), Color.White, Color.White, Color(0xFF020617)),
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Icon(icon, null, modifier = Modifier.size(14.dp))
+            Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}

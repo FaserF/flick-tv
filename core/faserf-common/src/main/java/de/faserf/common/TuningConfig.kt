@@ -96,7 +96,13 @@ data class TuningConfig(
     val ambilightWarmthBias: Float = 0.25f,
     val ambilightSegmentEntities: String = "",
     val ambilightParentEntity: String = "light.fernseher_leds",
-    val ambilightWholeEntities: String = "light.led_stehlampe",
+    val ambilightWholeEntities: String = "light.led_stehlampe,light.stehlampe_esstisch,light.stehlampe",
+    val ambilightRoomProfile: String = "wohnzimmer",
+    val ambilightLampsJson: String = "",
+    val ambilightDynamicBrightness: Boolean = true,
+    val ambilightNightMaxBrightness: Int = 45,
+    val ambilightAutoTurnOnDark: Boolean = true,
+    val ambilightAdaptiveLightingSwitch: String = "",
     val ambilightLayout: String = DEFAULT_LAYOUT,
     val ambilightMinIntervalMs: Int = 5000,
     val ambilightWholeMinIntervalMs: Int = 4500,
@@ -132,6 +138,12 @@ data class TuningConfig(
         "ambilight_segment_entities" -> ambilightSegmentEntities
         "ambilight_parent_entity" -> ambilightParentEntity
         "ambilight_whole_entities" -> ambilightWholeEntities
+        "ambilight_room_profile" -> ambilightRoomProfile
+        "ambilight_lamps_json" -> ambilightLampsJson
+        "ambilight_dynamic_brightness" -> ambilightDynamicBrightness
+        "ambilight_night_max_brightness" -> ambilightNightMaxBrightness
+        "ambilight_auto_turn_on_dark" -> ambilightAutoTurnOnDark
+        "ambilight_adaptive_lighting_switch" -> ambilightAdaptiveLightingSwitch
         "ambilight_layout" -> ambilightLayout
         "ambilight_min_interval_ms" -> ambilightMinIntervalMs
         "ambilight_whole_min_interval_ms" -> ambilightWholeMinIntervalMs
@@ -159,6 +171,12 @@ data class TuningConfig(
         "ambilight_segment_entities" -> copy(ambilightSegmentEntities = (value as ParsedSettingValue.StringVal).value)
         "ambilight_parent_entity" -> copy(ambilightParentEntity = (value as ParsedSettingValue.StringVal).value)
         "ambilight_whole_entities" -> copy(ambilightWholeEntities = (value as ParsedSettingValue.StringVal).value)
+        "ambilight_room_profile" -> copy(ambilightRoomProfile = (value as ParsedSettingValue.StringVal).value)
+        "ambilight_lamps_json" -> copy(ambilightLampsJson = (value as ParsedSettingValue.StringVal).value)
+        "ambilight_dynamic_brightness" -> copy(ambilightDynamicBrightness = (value as ParsedSettingValue.BoolVal).value)
+        "ambilight_night_max_brightness" -> copy(ambilightNightMaxBrightness = (value as ParsedSettingValue.IntVal).value)
+        "ambilight_auto_turn_on_dark" -> copy(ambilightAutoTurnOnDark = (value as ParsedSettingValue.BoolVal).value)
+        "ambilight_adaptive_lighting_switch" -> copy(ambilightAdaptiveLightingSwitch = (value as ParsedSettingValue.StringVal).value)
         "ambilight_layout" -> copy(ambilightLayout = (value as ParsedSettingValue.StringVal).value)
         "ambilight_min_interval_ms" -> copy(ambilightMinIntervalMs = (value as ParsedSettingValue.IntVal).value)
         "ambilight_whole_min_interval_ms" -> copy(ambilightWholeMinIntervalMs = (value as ParsedSettingValue.IntVal).value)
@@ -189,7 +207,13 @@ data class TuningConfig(
             SettingSpec("ambilight_warmth_bias", SettingType.Float, "0.25", 0.0, 0.5, description = "Warm white-balance correction for RGB LED strips"),
             SettingSpec("ambilight_segment_entities", SettingType.String, "", description = "Comma-separated HA segment light entities (empty = whole-strip mode)"),
             SettingSpec("ambilight_parent_entity", SettingType.String, "light.fernseher_leds", description = "Fallback whole-strip HA light entity"),
-            SettingSpec("ambilight_whole_entities", SettingType.String, "light.led_stehlampe", description = "Comma-separated dominant-color HA lights"),
+            SettingSpec("ambilight_whole_entities", SettingType.String, "light.led_stehlampe,light.stehlampe_esstisch,light.stehlampe", description = "Comma-separated dominant-color HA lights"),
+            SettingSpec("ambilight_room_profile", SettingType.Enum, "wohnzimmer", enumValues = listOf("wohnzimmer", "schlafzimmer", "custom"), description = "Spatial room lighting preset"),
+            SettingSpec("ambilight_lamps_json", SettingType.String, "", description = "JSON array of spatial lamp configs (empty = use room preset)"),
+            SettingSpec("ambilight_dynamic_brightness", SettingType.Bool, "true", description = "Scale lamp brightness dynamically from zone luminance"),
+            SettingSpec("ambilight_night_max_brightness", SettingType.Int, "45", 15.0, 100.0, description = "Night/sleep ceiling brightness (%) while honoring lamp min"),
+            SettingSpec("ambilight_auto_turn_on_dark", SettingType.Bool, "true", description = "Turn on configured room lamps automatically when dark on sync start"),
+            SettingSpec("ambilight_adaptive_lighting_switch", SettingType.String, "", description = "Override Adaptive Lighting switch (empty = auto per room)"),
             SettingSpec("ambilight_layout", SettingType.String, DEFAULT_LAYOUT, description = "Segment edge layout mapping"),
             SettingSpec("ambilight_min_interval_ms", SettingType.Int, "5000", 1000.0, 60000.0, description = "Minimum interval between segment updates"),
             SettingSpec("ambilight_whole_min_interval_ms", SettingType.Int, "4500", 500.0, 60000.0, description = "Minimum interval between whole-light updates"),

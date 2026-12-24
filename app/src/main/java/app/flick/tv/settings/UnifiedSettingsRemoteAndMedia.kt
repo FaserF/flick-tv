@@ -80,10 +80,42 @@ internal fun buildRemoteAndMediaSections(
                         checked = tuning.ambilightEnabled,
                         onCheckedChange = { v -> tuningStore.update { it.copy(ambilightEnabled = v) } },
                     ),
+                    SettingsEntry.SingleChoice(
+                        id = "ambilight_room_profile",
+                        title = "Spatial Room Preset",
+                        selectedId = tuning.ambilightRoomProfile,
+                        options = listOf(
+                            SettingsChoiceOption("wohnzimmer", "Wohnzimmer (TV + LED + Esstisch + Stehlampe)"),
+                            SettingsChoiceOption("schlafzimmer", "Schlafzimmer (Stehlampe + Nachttisch)"),
+                            SettingsChoiceOption("custom", "Custom Lamp Layout"),
+                        ),
+                        onSelect = { v ->
+                            tuningStore.update {
+                                it.copy(
+                                    ambilightRoomProfile = v,
+                                    ambilightAdaptiveLightingSwitch = de.faserf.ambilight.RoomPresets.defaultAdaptiveLightingSwitch(v),
+                                )
+                            }
+                        },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "ambilight_dynamic_brightness",
+                        title = "Dynamic Scene Brightness",
+                        summary = "Scale each lamp between its Min & Max brightness from zone luminance",
+                        checked = tuning.ambilightDynamicBrightness,
+                        onCheckedChange = { v -> tuningStore.update { it.copy(ambilightDynamicBrightness = v) } },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "ambilight_auto_on_dark",
+                        title = "Auto-On Room Lamps When Dark",
+                        summary = "Turn on configured lamps at min brightness when starting Ambilight at night",
+                        checked = tuning.ambilightAutoTurnOnDark,
+                        onCheckedChange = { v -> tuningStore.update { it.copy(ambilightAutoTurnOnDark = v) } },
+                    ),
                     SettingsEntry.Action(
                         id = "ambilight_calibrate",
                         title = "Calibrate Ambilight Zones",
-                        summary = "Sample screen edge mapping against Home Assistant lights",
+                        summary = "Flash each configured room lamp sequentially to verify placement",
                         onClick = onAmbilightCalibrate,
                     ),
                     SettingsEntry.Action(

@@ -43,7 +43,8 @@ tasks.withType<KotlinCompile>().configureEach {
 }
 
 dependencies {
-    // Pure Kotlin/JVM shared protocol & Cast modules (compatible with composite includeBuild).
+    // Pure Kotlin/JVM shared protocol, Ambilight & Cast modules.
+    implementation(project(":core:ambilight-core"))
     implementation("de.faserf:cinema-protocol-core:8.10.0")
     implementation("de.faserf:cast-core:8.10.0")
     implementation("de.faserf:plugin-core:8.10.0")
@@ -152,6 +153,12 @@ val packagedResources = tasks.register<Sync>("packagedResources") {
     }
     from(rootProject.file("plugins")) {
         into("plugins")
+    }
+    val bundledOmnideskDir = layout.projectDirectory.dir("omnidesk").asFile
+    if (bundledOmnideskDir.isDirectory) {
+        from(bundledOmnideskDir) {
+            into("omnidesk")
+        }
     }
     if (isWindows) {
         dependsOn(fetchMpvWindows)

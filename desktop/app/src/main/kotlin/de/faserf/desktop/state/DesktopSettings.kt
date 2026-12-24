@@ -107,6 +107,14 @@ data class DesktopPreferences(
     val haUrl: String = "",
     val companionEnabled: Boolean = true,
     val companionPort: Int = 8765,
+    val lightingRoomProfile: String = "schlafzimmer",
+    val lightingLampsJson: String = "",
+    val lightingMonitorIndex: Int = 0,
+    val lightingCaptureMode: String = "media_only",
+    val lightingDynamicBrightness: Boolean = true,
+    val lightingNightMaxBrightness: Int = 45,
+    val lightingAutoTurnOnDark: Boolean = true,
+    val omnideskPort: Int = 17890,
 ) {
     fun exportJson(): String = JSONObject().apply {
         put("schemaVersion", 1)
@@ -122,6 +130,14 @@ data class DesktopPreferences(
         put("haUrl", haUrl)
         put("companionEnabled", companionEnabled)
         put("companionPort", companionPort)
+        put("lightingRoomProfile", lightingRoomProfile)
+        put("lightingLampsJson", lightingLampsJson)
+        put("lightingMonitorIndex", lightingMonitorIndex)
+        put("lightingCaptureMode", lightingCaptureMode)
+        put("lightingDynamicBrightness", lightingDynamicBrightness)
+        put("lightingNightMaxBrightness", lightingNightMaxBrightness)
+        put("lightingAutoTurnOnDark", lightingAutoTurnOnDark)
+        put("omnideskPort", omnideskPort)
     }.toString(2)
 
     companion object {
@@ -142,6 +158,14 @@ data class DesktopPreferences(
                 haUrl = obj.optString("haUrl", ""),
                 companionEnabled = obj.optBoolean("companionEnabled", true),
                 companionPort = obj.optInt("companionPort", 8765).coerceIn(1, 65535),
+                lightingRoomProfile = obj.optString("lightingRoomProfile", "schlafzimmer").ifBlank { "schlafzimmer" },
+                lightingLampsJson = obj.optString("lightingLampsJson", ""),
+                lightingMonitorIndex = obj.optInt("lightingMonitorIndex", 0).coerceAtLeast(0),
+                lightingCaptureMode = obj.optString("lightingCaptureMode", "media_only").ifBlank { "media_only" },
+                lightingDynamicBrightness = obj.optBoolean("lightingDynamicBrightness", true),
+                lightingNightMaxBrightness = obj.optInt("lightingNightMaxBrightness", 45).coerceIn(15, 100),
+                lightingAutoTurnOnDark = obj.optBoolean("lightingAutoTurnOnDark", true),
+                omnideskPort = obj.optInt("omnideskPort", 17890).coerceIn(1, 65535),
             )
         }
     }

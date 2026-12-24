@@ -25,6 +25,7 @@ dependencyResolutionManagement {
 rootProject.name = "Smart Home Launcher"
 include(
     ":app",
+    ":core:ambilight-core",
     ":core:faserf-common",
     ":core:cinema-engine",
     ":feature:ha-mqtt-bridge",

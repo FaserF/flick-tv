@@ -33,6 +33,12 @@ class DesktopCompanionServer(
     },
     private val onSettingsSnapshot: () -> JSONObject = { JSONObject() },
     private val onSettingsPatch: (JSONObject) -> JSONObject = { JSONObject().put("ok", true) },
+    private val onOmniDeskStatus: () -> JSONObject = { JSONObject().put("ok", true) },
+    private val onOmniDeskCommand: (String, JSONObject) -> JSONObject = { action, _ ->
+        JSONObject().put("ok", false).put("action", action)
+    },
+    private val onAmbilightStatus: () -> JSONObject = { JSONObject().put("ok", true) },
+    private val onAmbilightConfig: (JSONObject) -> JSONObject = { JSONObject().put("ok", true) },
 ) {
     private val random = SecureRandom()
     private val tokens = ConcurrentHashMap.newKeySet<String>()
@@ -117,7 +123,7 @@ class DesktopCompanionServer(
                     .put("protocol_version", 2)
                     .put("native_ha_connected", nativeHaConnected)
                     .put("port", port)
-                    .put("capabilities", JSONArray(listOf("remote", "updates", "settings_sync", "ha_provision"))),
+                    .put("capabilities", JSONArray(listOf("remote", "updates", "settings_sync", "ha_provision", "omnidesk", "ambilight"))),
             )
             return
         }
@@ -183,6 +189,19 @@ class DesktopCompanionServer(
                 sendJson(ex, 200, JSONObject().put("ok", true).put("settings", onSettingsSnapshot()))
             method == "POST" && path == "/api/v1/settings/patch" ->
                 sendJson(ex, 200, onSettingsPatch(readJson(ex).optJSONObject("patch") ?: JSONObject()))
+            method == "GET" && path == "/api/v1/omnidesk/status" ->
+                sendJson(ex, 200, onOmniDeskStatus())
+            method == "POST" && path == "/api/v1/omnidesk/command" -> {
+                val body = readJson(ex)
+                val action = body.optString("action")
+                val params = body.optJSONObject("params") ?: body
+                val res = onOmniDeskCommand(action, params)
+                sendJson(ex, if (res.optBoolean("ok", false)) 200 else 400, res)
+            }
+            method == "GET" && path == "/api/v1/ambilight/status" ->
+                sendJson(ex, 200, onAmbilightStatus())
+            method == "POST" && path == "/api/v1/ambilight/config" ->
+                sendJson(ex, 200, onAmbilightConfig(readJson(ex)))
             else -> sendJson(ex, 404, JSONObject().put("ok", false).put("error", "Not found: $path"))
         }
     }

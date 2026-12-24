@@ -78,4 +78,14 @@ class HaLightVisualTest {
         assertEquals(75, visual.brightnessPct)
         assertEquals("75%", visual.detailLabel)
     }
+
+    @Test
+    fun spatialMinBrightnessRespectsRoomPresetFloors() {
+        val wz = de.faserf.ambilight.RoomPresets.WOHNZIMMER
+        assertEquals(25, de.faserf.ambilight.RoomPresets.minBrightnessFor("light.fernseher_leds", wz))
+        assertEquals(20, de.faserf.ambilight.RoomPresets.minBrightnessFor("light.led_stehlampe", wz))
+        assertEquals(20, de.faserf.ambilight.RoomPresets.minBrightnessFor("light.stehlampe_esstisch", wz))
+        assertEquals(15, de.faserf.ambilight.RoomPresets.minBrightnessFor("light.stehlampe", wz))
+        assertEquals(10, de.faserf.ambilight.RoomPresets.minBrightnessFor("light.unknown", wz, fallbackMinPct = 10))
+    }
 }

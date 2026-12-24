@@ -82,6 +82,8 @@ internal fun HaLightControlDialog(
     isPinned: Boolean,
     isHidden: Boolean,
     canPinOrHide: Boolean,
+    minBrightnessPct: Int = 10,
+    maxBrightnessPct: Int = 100,
     onToggle: () -> Unit,
     onSetBrightness: (Int) -> Unit,
     onSetPreset: (rgb: RgbColor?, kelvin: Int?) -> Unit,
@@ -136,15 +138,16 @@ internal fun HaLightControlDialog(
 
             // Brightness quick-steps
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.ui_light_brightness, bri), color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.ui_light_brightness, bri) + " (min $minBrightnessPct%)", color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                val safeSteps = (listOf(minBrightnessPct) + BRIGHTNESS_STEPS.filter { it > minBrightnessPct && it <= maxBrightnessPct }).distinct().sorted()
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DialogPill(Icons.Default.Remove, "-10%") { onSetBrightness((bri - 10).coerceAtLeast(10)) }
-                    BRIGHTNESS_STEPS.forEach { step ->
+                    DialogPill(Icons.Default.Remove, "-10%") { onSetBrightness((bri - 10).coerceAtLeast(minBrightnessPct)) }
+                    safeSteps.forEach { step ->
                         DialogChip("$step%", highlighted = isOn && bri in (step - 5)..(step + 5)) {
-                            onSetBrightness(step)
+                            onSetBrightness(step.coerceIn(minBrightnessPct, maxBrightnessPct))
                         }
                     }
-                    DialogPill(Icons.Default.Add, "+10%") { onSetBrightness((bri + 10).coerceAtMost(100)) }
+                    DialogPill(Icons.Default.Add, "+10%") { onSetBrightness((bri + 10).coerceAtMost(maxBrightnessPct)) }
                 }
             }
 

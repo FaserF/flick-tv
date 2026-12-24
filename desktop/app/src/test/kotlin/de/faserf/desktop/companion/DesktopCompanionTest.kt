@@ -51,6 +51,18 @@ class DesktopCompanionTest {
             }
             val updResp = JSONObject(updConn.inputStream.bufferedReader().readText())
             assertEquals(1, updResp.getJSONArray("updates").length())
+
+            val caps = info.getJSONArray("capabilities").let { arr -> (0 until arr.length()).map { arr.getString(it) } }
+            assertTrue(caps.contains("omnidesk"))
+            assertTrue(caps.contains("ambilight"))
+
+            val unauthOmni = URI("http://127.0.0.1:$freePort/api/v1/omnidesk/status").toURL().openConnection() as HttpURLConnection
+            assertEquals(401, unauthOmni.responseCode)
+
+            val omniConn = (URI("http://127.0.0.1:$freePort/api/v1/omnidesk/status").toURL().openConnection() as HttpURLConnection).apply {
+                setRequestProperty("Authorization", "Bearer $token")
+            }
+            assertEquals(200, omniConn.responseCode)
         } finally {
             srv.stop()
         }
