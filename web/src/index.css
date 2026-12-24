@@ -27,6 +27,13 @@ html[data-faserf-theme="oled"] {
   --faserf-surface-3: #16181e;
 }
 
+html[data-theme="dark"] .text-\[var\(--faserf-accent\)\],
+html[data-faserf-theme="dark"] .text-\[var\(--faserf-accent\)\],
+html[data-theme="oled"] .text-\[var\(--faserf-accent\)\],
+html[data-faserf-theme="oled"] .text-\[var\(--faserf-accent\)\] {
+  color: #ff6b7a;
+}
+
 body {
   margin: 0;
   font-family: var(--faserf-font-sans, "IBM Plex Sans Variable", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
