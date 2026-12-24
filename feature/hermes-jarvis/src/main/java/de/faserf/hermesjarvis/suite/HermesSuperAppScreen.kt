@@ -33,6 +33,8 @@ import de.faserf.virtualapps.VirtualAppRegistry
 import de.faserf.virtualapps.VirtualAppShortcutBridge
 import de.faserf.virtualapps.VirtualAppsHubGrid
 import java.io.File
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Adaptive TV + Phone workspace hosting the universal [VirtualAppsHubGrid] and all
@@ -94,12 +96,12 @@ fun HermesSuperAppScreen(
             background = Color(0xFF0B101D),
             surface = Color(0xFF131B2E),
             surfaceVariant = Color(0xFF1A243B),
-            secondaryContainer = Color(0xFF1E293B),
+            secondaryContainer = M3ExpressiveTokens.SurfaceContainerHigh,
             onSecondaryContainer = Color(0xFFBAE6FD),
-            primary = Color(0xFF7DD3FC),
+            primary = FaserfDarkColors.Info,
             onBackground = Color(0xFFEEF2F9),
             onSurface = Color(0xFFEEF2F9),
-            onSurfaceVariant = Color(0xFF94A3B8),
+            onSurfaceVariant = M3ExpressiveTokens.OnSurfaceSubtle,
         ),
     ) {
         Surface(color = Color(0xFF0B101D), modifier = Modifier.fillMaxSize()) {

@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.sp
 import de.faserf.agy.model.AgyAlertEvent
 import de.faserf.agy.model.AgySnapshot
 import de.faserf.antigravity.R
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Subtle alert pill rendered ONLY when agents are running, waiting for approval, or degraded.
@@ -42,7 +44,7 @@ fun AgyHomeAlertPill(
     if (!snapshot.hasAnyActivityOrIssue && pendingAlert == null) return
 
     val attention = pendingAlert != null || snapshot.attentionCount > 0
-    val accent = if (attention) Color(0xFFFBBF24) else Color(0xFF56B6C2)
+    val accent = if (attention) FaserfDarkColors.Warn else Color(0xFF56B6C2)
     val label = when {
         pendingAlert != null -> stringResource(R.string.agy_pill_approval_needed, pendingAlert.nodeName)
         snapshot.attentionCount > 0 -> stringResource(R.string.agy_pill_alerts, snapshot.attentionCount)
@@ -111,7 +113,7 @@ fun AgyMinusOneCard(
             Icon(
                 imageVector = if (pendingAlert != null) Icons.Default.Warning else Icons.Default.Bolt,
                 contentDescription = null,
-                tint = if (pendingAlert != null) Color(0xFFFBBF24) else Color(0xFF56B6C2),
+                tint = if (pendingAlert != null) FaserfDarkColors.Warn else Color(0xFF56B6C2),
                 modifier = Modifier.size(24.dp),
             )
             Column(
@@ -124,7 +126,7 @@ fun AgyMinusOneCard(
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
                 )
-                Text(statusText, color = Color(0xFF94A3B8), fontSize = 12.sp)
+                Text(statusText, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
             }
             Text(
                 stringResource(R.string.agy_card_open),

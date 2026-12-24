@@ -30,6 +30,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import de.faserf.common.M3ExpressiveTokens
 
 /**
  * Full-screen Open-Source Credits dialog rendering bundled GPL-3.0 & third-party license notices.
@@ -72,7 +73,7 @@ fun OpenSourceCreditsDialog(onDismiss: () -> Unit) {
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(RoundedCornerShape(20.dp))
-                    .background(Color(0xFF0F172A)),
+                    .background(M3ExpressiveTokens.SurfaceContainer),
             ) {
                 Column(
                     modifier = Modifier.fillMaxSize().padding(20.dp),
@@ -95,7 +96,7 @@ fun OpenSourceCreditsDialog(onDismiss: () -> Unit) {
                     }
                     Text(
                         text = noticesText,
-                        color = Color(0xFFCBD5E1),
+                        color = M3ExpressiveTokens.OnSurfaceMuted,
                         fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace,
                         modifier = Modifier

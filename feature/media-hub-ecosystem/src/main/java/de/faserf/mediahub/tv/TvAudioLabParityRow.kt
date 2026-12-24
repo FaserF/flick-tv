@@ -21,6 +21,8 @@ import de.faserf.mediahub.controller.FaserfPlaybackController
 import de.faserf.mediahub.controller.clearPlaybackQueue
 import de.faserf.mediahub.controller.setAbLoopPoint
 import de.faserf.mediahub.controller.updateAudioLab
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.dpad.faserfFocus
 
 /**
  * TV-friendly controls for Sleep Timer, A-B Loop, Vocal Suppression, Queue clear, and Look mode.
@@ -36,12 +38,13 @@ fun TvAudioLabParityRow(controller: FaserfPlaybackController, modifier: Modifier
             val sel = ui.sleepTimerMinutes == mins
             Text(
                 if (mins == 0) "Sleep Off" else "${mins}m",
-                color = if (sel) Color(0xFF020617) else Color.White,
+                color = if (sel) M3ExpressiveTokens.SurfaceBase else Color.White,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
+                    .faserfFocus(RoundedCornerShape(10.dp))
                     .clip(RoundedCornerShape(10.dp))
-                    .background(if (sel) Color(0xFF1ED760) else Color(0xFF1E293B))
+                    .background(if (sel) Color(0xFF1ED760) else M3ExpressiveTokens.SurfaceContainerHigh)
                     .clickable { controller.setSleepTimerMinutes(mins) }
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             )
@@ -51,16 +54,18 @@ fun TvAudioLabParityRow(controller: FaserfPlaybackController, modifier: Modifier
             color = Color.White,
             fontSize = 12.sp,
             modifier = Modifier
+                .faserfFocus(RoundedCornerShape(10.dp))
                 .clip(RoundedCornerShape(10.dp))
-                .background(if (ui.audioLab.vocalSuppress) Color(0xFF0EA5E9) else Color(0xFF1E293B))
+                .background(if (ui.audioLab.vocalSuppress) Color(0xFF0EA5E9) else M3ExpressiveTokens.SurfaceContainerHigh)
                 .clickable { controller.updateAudioLab { it.copy(vocalSuppress = !it.vocalSuppress) } }
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         )
         Text(
             "A-B Reset",
-            color = Color(0xFFCBD5E1),
+            color = M3ExpressiveTokens.OnSurfaceMuted,
             fontSize = 12.sp,
             modifier = Modifier
+                .faserfFocus(RoundedCornerShape(10.dp))
                 .clip(RoundedCornerShape(10.dp))
                 .background(Color(0xFF334155))
                 .clickable { controller.setAbLoopPoint(clear = true) }
@@ -71,6 +76,7 @@ fun TvAudioLabParityRow(controller: FaserfPlaybackController, modifier: Modifier
             color = Color(0xFFFDA4AF),
             fontSize = 12.sp,
             modifier = Modifier
+                .faserfFocus(RoundedCornerShape(10.dp))
                 .clip(RoundedCornerShape(10.dp))
                 .background(Color(0xFF3F1D2E))
                 .clickable { controller.clearPlaybackQueue() }

@@ -56,6 +56,7 @@ import de.faserf.designsystem.motion.FaserfMotion
 import de.faserf.hamqtt.PhoneNotificationBadge
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import de.faserf.common.M3ExpressiveTokens
 
 /**
  * Interactive 2D cell-grid workspace page supporting:
@@ -149,7 +150,7 @@ fun PhoneWorkspaceGrid(
                     .clip(RoundedCornerShape(if (occupiedByApp) 999.dp else 20.dp))
                     .background(
                         if (occupiedByApp) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
-                        else Color(0x28FFFFFF),
+                        else M3ExpressiveTokens.GlassHairline,
                     )
                     .border(
                         width = if (occupiedByApp) 2.dp else 1.dp,
@@ -307,7 +308,7 @@ fun PhoneWorkspaceGrid(
                                 .background(Color(0x660F172A))
                                 .border(
                                     width = if (isResizing) 2.dp else 1.dp,
-                                    color = if (isResizing) MaterialTheme.colorScheme.primary else Color(0x28FFFFFF),
+                                    color = if (isResizing) MaterialTheme.colorScheme.primary else M3ExpressiveTokens.GlassHairline,
                                     shape = RoundedCornerShape(22.dp),
                                 ),
                         ) {
@@ -396,7 +397,7 @@ private fun WidgetResizeOverlay(
         ResizeChip(Icons.Rounded.Remove, onShrinkY)
         Text("H$spanY", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold) // i18n-ignore
         ResizeChip(Icons.Rounded.Add, onGrowY)
-        ResizeChip(Icons.Rounded.Close, onRemove, tint = Color(0xFFFB7185))
+        ResizeChip(Icons.Rounded.Close, onRemove, tint = M3ExpressiveTokens.AccentDanger)
     }
 }
 

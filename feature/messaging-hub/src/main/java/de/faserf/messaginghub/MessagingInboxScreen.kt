@@ -53,6 +53,9 @@ import de.faserf.messaginghub.core.ConversationThread
 import de.faserf.messaginghub.core.MessagingPrivacyPolicy
 import de.faserf.messaginghub.core.MessengerApp
 import org.json.JSONObject
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.dpad.faserfFocus
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Adaptive Messaging Hub Inbox supporting:
@@ -135,12 +138,12 @@ fun MessagingInboxScreen(
                         "Messages",
                     )
                 }) {
-                    Icon(Icons.Rounded.Cast, contentDescription = "Handoff to FaserF Peer", tint = Color(0xFF7DD3FC))
+                    Icon(Icons.Rounded.Cast, contentDescription = "Handoff to FaserF Peer", tint = FaserfDarkColors.Info)
                 }
             }
         }
         if (isKidsBlocked) {
-            Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF1F2937), border = BorderStroke(1.dp, Color(0xFFF59E0B))) {
+            Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF1F2937), border = BorderStroke(1.dp, M3ExpressiveTokens.AccentWarning)) {
                 Text(stringResource(R.string.messaging_hub_kids_blocked), color = Color(0xFFFDE68A), modifier = Modifier.fillMaxWidth().padding(16.dp))
             }
             return@Column
@@ -152,7 +155,7 @@ fun MessagingInboxScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(stringResource(R.string.messaging_hub_contacts_banner), color = Color(0xFFCBD5E1), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.messaging_hub_contacts_banner), color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
                     Spacer(Modifier.width(8.dp))
                     Button(onClick = { contactsLauncher.launch(Manifest.permission.READ_CONTACTS) }) {
                         Text(stringResource(R.string.messaging_hub_contacts_allow))
@@ -174,20 +177,21 @@ fun MessagingInboxScreen(
             if (selectedApp == null) threads else threads.filter { it.app == selectedApp }
         }
         if (visible.isEmpty()) {
-            Text(stringResource(R.string.messaging_hub_empty), color = Color(0xFF94A3B8))
+            Text(stringResource(R.string.messaging_hub_empty), color = M3ExpressiveTokens.OnSurfaceSubtle)
             return@Column
         }
         LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(visible, key = { it.threadId }) { thread ->
                 var focused by remember { mutableStateOf(false) }
                 val isSelected = selectedThreadId == thread.threadId
-                val borderColor = if (focused || isSelected) Color(0xFF38BDF8) else Color(0x3364748B)
+                val borderColor = if (focused || isSelected) M3ExpressiveTokens.AccentPrimary else Color(0x3364748B)
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = if (isSelected) Color(0xFF132238) else Color(0xFF0E1422),
                     border = BorderStroke(if (focused || isSelected) 2.dp else 1.dp, borderColor),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .faserfFocus(RoundedCornerShape(14.dp), focused = focused || isSelected)
                         .onFocusChanged { focused = it.isFocused }
                         .focusable()
                         .clickable {
@@ -199,7 +203,7 @@ fun MessagingInboxScreen(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(thread.title, color = Color(0xFFEEF2F9), fontWeight = FontWeight.SemiBold, fontSize = if (isTvMode) 17.sp else 15.sp)
                             val badge = if (thread.unreadCount > 0) "${thread.app.displayName} · ${thread.unreadCount}" else thread.app.displayName
-                            Text(badge, color = Color(0xFF38BDF8), fontSize = 12.sp)
+                            Text(badge, color = M3ExpressiveTokens.AccentPrimary, fontSize = 12.sp)
                         }
                         Text(
                             text = if (thread.redacted) {
@@ -207,7 +211,7 @@ fun MessagingInboxScreen(
                             } else {
                                 "${thread.sender}: ${thread.previewText}".trimStart(':', ' ')
                             },
-                            color = if (thread.redacted) Color(0xFFFCD34D) else Color(0xFFCBD5E1),
+                            color = if (thread.redacted) Color(0xFFFCD34D) else M3ExpressiveTokens.OnSurfaceMuted,
                             fontSize = if (isTvMode) 14.sp else 13.sp,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

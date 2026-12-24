@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import app.flick.tv.R
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 @Composable
 internal fun AirPlayMatterPairingDialog(
@@ -102,7 +104,7 @@ internal fun WanApprovalDialog(
     ) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Rounded.Security, contentDescription = null, tint = Color(0xFFFBBF24))
+                Icon(Icons.Rounded.Security, contentDescription = null, tint = FaserfDarkColors.Warn)
                 Text(stringResource(R.string.handoff_remote_approval), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
             Text(
@@ -140,7 +142,7 @@ internal fun NfcTagWriterDialog(
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Rounded.Nfc, contentDescription = null, tint = Color(0xFF38BDF8))
+                    Icon(Icons.Rounded.Nfc, contentDescription = null, tint = M3ExpressiveTokens.AccentPrimary)
                     Text(stringResource(R.string.handoff_write_nfc), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 }
                 IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White) }
@@ -220,10 +222,10 @@ internal fun ClipboardHistoryDrawer(
                                 Text(listOfNotNull(entry.kind.uppercase(), entry.sourceDevice.ifBlank { null }).joinToString(" · "), color = Color(0x99CBD5E1), fontSize = 10.5.sp)
                             }
                             IconButton(onClick = { onCopy(entry) }, modifier = Modifier.size(30.dp)) {
-                                Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy", tint = Color(0xFF7DD3FC), modifier = Modifier.size(16.dp))
+                                Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy", tint = FaserfDarkColors.Info, modifier = Modifier.size(16.dp))
                             }
                             IconButton(onClick = { onDelete(entry.entryId) }, modifier = Modifier.size(30.dp)) {
-                                Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = Color(0xFF94A3B8), modifier = Modifier.size(16.dp))
+                                Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = M3ExpressiveTokens.OnSurfaceSubtle, modifier = Modifier.size(16.dp))
                             }
                         }
                     }

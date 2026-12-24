@@ -160,10 +160,10 @@ export function App() {
   return (
     <MediaPlayerProvider>
     <div className="flex min-h-screen flex-col pb-20 md:flex-row">
-      <aside className="flex shrink-0 flex-row items-center gap-1 overflow-x-auto border-b border-white/10 bg-zinc-950/70 p-2 backdrop-blur-xl md:w-60 md:flex-col md:items-stretch md:border-r md:border-b-0 md:p-4">
+      <aside className="flex shrink-0 flex-row items-center gap-1 overflow-x-auto border-b border-border bg-bg/70 p-2 backdrop-blur-xl md:w-60 md:flex-col md:items-stretch md:border-r md:border-b-0 md:p-4">
         <div className="hidden px-2 pb-4 md:block">
-          <div className="text-base font-semibold tracking-tight text-white">{t("app.title")}</div>
-          <div className="text-xs text-zinc-400">{t("app.subtitle")}</div>
+          <div className="text-base font-semibold tracking-tight text-text">{t("app.title")}</div>
+          <div className="text-xs text-text-muted">{t("app.subtitle")}</div>
         </div>
         {items.map((item) => {
           const active = route === item.id;
@@ -175,7 +175,7 @@ export function App() {
               title={item.label}
               onClick={() => setRoute(item.id)}
               className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition ${
-                active ? "bg-sky-500/20 text-sky-300 ring-1 ring-sky-400/30" : "text-zinc-400 hover:bg-white/5 hover:text-zinc-100"
+                active ? "bg-accent-soft text-accent-text ring-1 ring-accent/35" : "text-text-muted hover:bg-surface-2/70 hover:text-text"
               }`}
             >
               {item.icon}
@@ -188,7 +188,7 @@ export function App() {
           onClick={() => openHandoffPicker()}
           aria-label={t("handoff.button")}
           title={t("handoff.button")}
-          className="ml-auto flex items-center gap-2 rounded-xl border border-sky-400/30 bg-sky-500/15 px-3 py-2 text-sm font-medium text-sky-200 transition hover:bg-sky-500/25 md:mt-auto md:ml-0"
+          className="ml-auto flex items-center gap-2 rounded-xl border border-accent/30 bg-accent-soft px-3 py-2 text-sm font-medium text-accent-text transition hover:border-accent/50 md:mt-auto md:ml-0"
         >
           <Share2 className="h-4 w-4" aria-hidden="true" />
           <span className="hidden sm:inline">{t("handoff.button")}</span>

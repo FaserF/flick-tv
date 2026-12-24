@@ -31,6 +31,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.flick.tv.home.QrBitmap
 import de.faserf.common.SmartFeedCard
+import de.faserf.common.M3ExpressiveTokens
 
 /**
  * Clean TV modal displaying a scannable QR code for Smart Feed cards
@@ -57,7 +58,7 @@ fun SmartFeedQrDialog(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(card.badge, color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(card.badge, color = M3ExpressiveTokens.AccentPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(card.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             if (qrBitmap != null) {
                 Image(
@@ -72,7 +73,7 @@ fun SmartFeedQrDialog(
             }
             Text(
                 card.qrCaption.ifBlank { card.subtitle },
-                color = Color(0xFFCBD5E1),
+                color = M3ExpressiveTokens.OnSurfaceMuted,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center,
             )
@@ -82,7 +83,7 @@ fun SmartFeedQrDialog(
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                     colors = ClickableSurfaceDefaults.colors(
                         containerColor = Color(0xDD38BDF8),
-                        contentColor = Color(0xFF020617),
+                        contentColor = M3ExpressiveTokens.SurfaceBase,
                         focusedContainerColor = Color.White,
                     ),
                 ) {
@@ -95,7 +96,7 @@ fun SmartFeedQrDialog(
                         containerColor = Color(0x44FFFFFF),
                         contentColor = Color.White,
                         focusedContainerColor = Color.White,
-                        focusedContentColor = Color(0xFF020617),
+                        focusedContentColor = M3ExpressiveTokens.SurfaceBase,
                     ),
                 ) {
                     Text(stringResource(R.string.ui_close), fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))

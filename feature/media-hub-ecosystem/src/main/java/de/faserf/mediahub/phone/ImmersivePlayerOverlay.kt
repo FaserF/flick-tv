@@ -64,6 +64,8 @@ import de.faserf.mediahub.controller.FaserfPlaybackController
 import de.faserf.mediahub.controller.PlayerVisualMode
 import de.faserf.mediahub.controller.sendUniversalHandoff
 import de.faserf.mediahub.controller.startTogetherForCurrentTrack
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 private enum class ActivePlayerSheet { NONE, LYRICS, QUEUE, AUDIO_LAB, TOGETHER }
 
@@ -115,7 +117,7 @@ fun ImmersivePlayerOverlay(
                         val active = ui.visualMode == mode
                         Text(
                             mode.name.lowercase().replaceFirstChar { it.uppercase() },
-                            color = if (active) Color(0xFF020617) else Color.White,
+                            color = if (active) M3ExpressiveTokens.SurfaceBase else Color.White,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier
@@ -157,7 +159,7 @@ fun ImmersivePlayerOverlay(
                             .aspectRatio(1f)
                             .pauseShrink(ui.isPlaying)
                             .clip(RoundedCornerShape(24.dp))
-                            .background(Color(0xFF141822)),
+                            .background(FaserfDarkColors.Surface2),
                     ) {
                         if (!ui.track?.artworkUrl.isNullOrBlank()) {
                             val artCtx = LocalContext.current
@@ -201,7 +203,7 @@ fun ImmersivePlayerOverlay(
                     Icon(
                         imageVector = if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                         contentDescription = if (liked) "Unlike" else "Like",
-                        tint = if (liked) Color(0xFFFB7185) else Color(0xCCCBD5E1),
+                        tint = if (liked) M3ExpressiveTokens.AccentDanger else Color(0xCCCBD5E1),
                         modifier = Modifier.size(28.dp).clickable { controller.toggleLikeTrack() }.padding(2.dp),
                     )
                 }
@@ -214,7 +216,7 @@ fun ImmersivePlayerOverlay(
                     Icon(
                         Icons.Default.Shuffle,
                         "Shuffle",
-                        tint = if (ui.shuffle) Color(0xFF38BDF8) else Color(0x99CBD5E1),
+                        tint = if (ui.shuffle) M3ExpressiveTokens.AccentPrimary else Color(0x99CBD5E1),
                         modifier = Modifier.size(24.dp).clickable { controller.toggleShuffle() },
                     )
                     Icon(Icons.Default.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(36.dp).clickable { controller.skipPrevious() })
@@ -223,14 +225,14 @@ fun ImmersivePlayerOverlay(
                         contentAlignment = Alignment.Center,
                     ) {
                         GlyphSwap(ui.isPlaying) { playing ->
-                            Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", tint = Color(0xFF020617), modifier = Modifier.size(34.dp))
+                            Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", tint = M3ExpressiveTokens.SurfaceBase, modifier = Modifier.size(34.dp))
                         }
                     }
                     Icon(Icons.Default.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(36.dp).clickable { controller.skipNext() })
                     Icon(
                         if (ui.repeatMode == "one") Icons.Default.RepeatOne else Icons.Default.Repeat,
                         "Repeat",
-                        tint = if (ui.repeatMode != "off") Color(0xFF38BDF8) else Color(0x99CBD5E1),
+                        tint = if (ui.repeatMode != "off") M3ExpressiveTokens.AccentPrimary else Color(0x99CBD5E1),
                         modifier = Modifier.size(24.dp).clickable { controller.cycleRepeatMode() },
                     )
                 }
@@ -255,7 +257,7 @@ fun ImmersivePlayerOverlay(
                 if (ui.statusMessage.isNotBlank()) {
                     Text(
                         ui.statusMessage,
-                        color = Color(0xFF7DD3FC),
+                        color = FaserfDarkColors.Info,
                         fontSize = 11.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -314,7 +316,7 @@ private fun DockSheetBtn(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.clickable(onClick = onClick).padding(8.dp),
     ) {
-        Icon(icon, label, tint = if (active) Color(0xFF38BDF8) else Color(0xCCCBD5E1), modifier = Modifier.size(22.dp))
-        Text(label, color = if (active) Color(0xFF38BDF8) else Color(0xCCCBD5E1), fontSize = 11.sp)
+        Icon(icon, label, tint = if (active) M3ExpressiveTokens.AccentPrimary else Color(0xCCCBD5E1), modifier = Modifier.size(22.dp))
+        Text(label, color = if (active) M3ExpressiveTokens.AccentPrimary else Color(0xCCCBD5E1), fontSize = 11.sp)
     }
 }

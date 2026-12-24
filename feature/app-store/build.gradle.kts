@@ -53,12 +53,12 @@ android {
 dependencies {
     api(project(":core:faserf-common"))
     implementation(project(":feature:ha-mqtt-bridge"))
-    api("de.faserf:app-store-core:9.2.0")
-    implementation("de.faserf:plugin-core:9.2.0")
-    implementation("de.faserf:updater-core:9.2.0")
-    implementation("de.faserf:updater-shizuku:9.2.0")
-    implementation("de.faserf:updater-root:9.2.0")
-    implementation("de.faserf:compose-designsystem:9.2.0")
+    api("de.faserf:app-store-core:10.0.0")
+    implementation("de.faserf:plugin-core:10.0.0")
+    implementation("de.faserf:updater-core:10.0.0")
+    implementation("de.faserf:updater-shizuku:10.0.0")
+    implementation("de.faserf:updater-root:10.0.0")
+    implementation("de.faserf:compose-designsystem:10.0.0")
     if (enableGplayApi) {
         "fullFleetImplementation"("com.auroraoss:gplayapi:3.4.0")
     }

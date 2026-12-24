@@ -27,7 +27,7 @@ export function KaraokeLyricsView({
 
   if (lines.length === 0) {
     return (
-      <div className="px-3 py-8 text-center text-sm text-zinc-400">
+      <div className="px-3 py-8 text-center text-sm text-text-muted">
         No synced lyrics available for this track.
       </div>
     );
@@ -44,18 +44,18 @@ export function KaraokeLyricsView({
             onClick={() => onSeekMs?.(line.start_ms)}
             className={`rounded-xl px-3 py-1.5 text-left transition-all duration-300 ${
               active
-                ? "scale-[1.01] bg-white/10 text-white opacity-100"
-                : "text-zinc-400 opacity-60 hover:bg-white/5 hover:opacity-90"
+                ? "scale-[1.01] bg-surface-2 text-text opacity-100"
+                : "text-text-muted opacity-60 hover:bg-surface-2/70 hover:opacity-90"
             }`}
           >
             <div className="text-base font-bold leading-snug sm:text-xl">{line.original}</div>
             {showRomanization && line.romanization && (
-              <div className="mt-0.5 text-xs font-medium tracking-wide text-emerald-300">
+              <div className="mt-0.5 text-xs font-medium tracking-wide text-ok">
                 {line.romanization}
               </div>
             )}
             {showTranslation && line.translation && (
-              <div className="mt-0.5 text-xs text-zinc-300">{line.translation}</div>
+              <div className="mt-0.5 text-xs text-text-muted">{line.translation}</div>
             )}
           </button>
         );

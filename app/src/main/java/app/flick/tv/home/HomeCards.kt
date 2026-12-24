@@ -32,6 +32,8 @@ import app.flick.tv.ui.theme.TvLayout
 import coil.compose.AsyncImage
 import de.faserf.common.FaserfLogger
 import de.faserf.common.SmartFeedCard
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 @Composable
 internal fun AppCard(
@@ -350,15 +352,15 @@ internal fun ContinueCard(
                     Text("★ $starScore", color = Color(0xFFF5C518), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
                 if (r.rottenTomatoes.isNotBlank()) {
-                    Text("🍅 ${r.rottenTomatoes}", color = Color(0xFFFB7185), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("🍅 ${r.rottenTomatoes}", color = M3ExpressiveTokens.AccentDanger, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 } else if (r.rtAudience.isNotBlank()) {
-                    Text("🍿 ${r.rtAudience}", color = Color(0xFFFBBF24), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("🍿 ${r.rtAudience}", color = FaserfDarkColors.Warn, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
                 if (r.year.isNotBlank()) {
-                    Text(r.year, color = Color(0xFFE2E8F0), fontSize = 8.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    Text(r.year, color = FaserfDarkColors.Text, fontSize = 8.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 }
                 if (r.qualityTag.isNotBlank()) {
-                    Text(r.qualityTag, color = Color(0xFF7DD3FC), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(r.qualityTag, color = FaserfDarkColors.Info, fontSize = 7.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
         }
@@ -385,7 +387,7 @@ internal fun ContinueCard(
                 if (isEmpty() && item.subtitle.isNotBlank()) append(item.subtitle)
                 if (isEmpty()) append("Up next")
             }
-            Text(meta, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (hasProgress) Color(0xFF7DD3FC) else Color(0xFFCBD5E1), fontSize = 10.5.sp)
+            Text(meta, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (hasProgress) FaserfDarkColors.Info else M3ExpressiveTokens.OnSurfaceMuted, fontSize = 10.5.sp)
             if (hasProgress) {
                 Box(
                     Modifier.padding(top = 3.dp).fillMaxWidth().height(3.dp)
@@ -393,7 +395,7 @@ internal fun ContinueCard(
                 ) {
                     Box(
                         Modifier.fillMaxWidth(item.progress).fillMaxHeight()
-                            .background(Color(0xFF38BDF8), CircleShape),
+                            .background(M3ExpressiveTokens.AccentPrimary, CircleShape),
                     )
                 }
             }
@@ -409,14 +411,14 @@ internal fun SmartFeedCardTile(
     enabled: Boolean = true,
 ) {
     val accent = remember(card.accentHex) {
-        runCatching { Color(android.graphics.Color.parseColor(card.accentHex)) }.getOrDefault(Color(0xFF38BDF8))
+        runCatching { Color(android.graphics.Color.parseColor(card.accentHex)) }.getOrDefault(M3ExpressiveTokens.AccentPrimary)
     }
     Surface(
         onClick = onClick,
         enabled = enabled,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color(0x520F172A),
+            containerColor = M3ExpressiveTokens.GlassFill,
             focusedContainerColor = Color(0x881E293B),
         ),
         border = ClickableSurfaceDefaults.border(
@@ -453,7 +455,7 @@ internal fun SmartFeedCardTile(
             }
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(card.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(card.subtitle, color = Color(0xFFCBD5E1), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(card.subtitle, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

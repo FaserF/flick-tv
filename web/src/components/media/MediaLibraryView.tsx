@@ -50,38 +50,38 @@ export function MediaLibraryView() {
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1 font-medium ${tab === id ? "bg-emerald-500 text-zinc-950" : "bg-white/10 text-zinc-200"}`}
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1 font-medium ${tab === id ? "bg-emerald-500 text-on-accent" : "bg-surface-2 text-text"}`}
             >
               <Icon className="h-3.5 w-3.5" /> {label}
             </button>
           ))}
         </div>
-        <label className="cursor-pointer rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs hover:bg-white/15">
+        <label className="cursor-pointer rounded-lg border border-border-strong bg-surface-2/70 px-3 py-1.5 text-xs hover:bg-surface-3/80">
           Add Local Audio
           <input type="file" accept="audio/*" multiple className="hidden" onChange={(e) => handleLocalFiles(e.target.files)} />
         </label>
       </div>
 
       {tab === "offline" && (
-        <div className="rounded-xl border border-white/10 bg-white/5 p-4 text-xs text-zinc-400">
+        <div className="rounded-xl border border-border bg-surface-2/70 p-4 text-xs text-text-muted">
           Offline OPFS audio storage is ready. Tracks cached for offline playback in this browser appear here automatically.
         </div>
       )}
 
       {tab !== "offline" && list.length === 0 && (
-        <div className="rounded-xl border border-white/10 bg-white/5 p-4 text-xs text-zinc-400">
+        <div className="rounded-xl border border-border bg-surface-2/70 p-4 text-xs text-text-muted">
           No items in {tab} yet.
         </div>
       )}
 
       <div className="space-y-1.5">
         {list.map((track, idx) => (
-          <div key={`${track.id}-${idx}`} className="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/5 px-3 py-2 text-xs">
+          <div key={`${track.id}-${idx}`} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-2/70 px-3 py-2 text-xs">
             <div className="min-w-0">
-              <div className="truncate font-semibold text-white">{track.title}</div>
-              <div className="truncate text-zinc-400">{track.artist}</div>
+              <div className="truncate font-semibold text-text">{track.title}</div>
+              <div className="truncate text-text-muted">{track.artist}</div>
             </div>
-            <button type="button" onClick={() => void mp.playTrack(track, list)} className="rounded-lg bg-emerald-500 p-1.5 text-zinc-950" aria-label={`Play ${track.title}`}>
+            <button type="button" onClick={() => void mp.playTrack(track, list)} className="rounded-lg bg-emerald-500 p-1.5 text-on-accent" aria-label={`Play ${track.title}`}>
               <Play className="h-3.5 w-3.5" />
             </button>
           </div>

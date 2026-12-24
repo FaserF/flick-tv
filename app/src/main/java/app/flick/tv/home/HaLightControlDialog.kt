@@ -40,6 +40,7 @@ import app.flick.tv.R
 import app.flick.tv.ambilight.ColorMath
 import app.flick.tv.ambilight.RgbColor
 import de.faserf.ecosystem.ha.HaLiveEntity
+import de.faserf.common.M3ExpressiveTokens
 
 private data class LightColorPreset(
     val label: String,
@@ -128,7 +129,7 @@ internal fun HaLightControlDialog(
                         Text(target.name, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             "${target.entityId} · ${visual?.detailLabel ?: target.state.uppercase()}",
-                            color = Color(0xFFCBD5E1),
+                            color = M3ExpressiveTokens.OnSurfaceMuted,
                             fontSize = 11.sp,
                         )
                     }
@@ -138,7 +139,7 @@ internal fun HaLightControlDialog(
 
             // Brightness quick-steps
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.ui_light_brightness, bri) + " (min $minBrightnessPct%)", color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.ui_light_brightness, bri) + " (min $minBrightnessPct%)", color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 val safeSteps = (listOf(minBrightnessPct) + BRIGHTNESS_STEPS.filter { it > minBrightnessPct && it <= maxBrightnessPct }).distinct().sorted()
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DialogPill(Icons.Default.Remove, "-10%") { onSetBrightness((bri - 10).coerceAtLeast(minBrightnessPct)) }
@@ -153,7 +154,7 @@ internal fun HaLightControlDialog(
 
             // Warm-white & color presets
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.ui_light_color_temp), color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.ui_light_color_temp), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LIGHT_PRESETS.forEach { preset ->
                         Surface(
@@ -163,7 +164,7 @@ internal fun HaLightControlDialog(
                                 containerColor = Color(0x661E293B),
                                 contentColor = Color.White,
                                 focusedContainerColor = Color.White,
-                                focusedContentColor = Color(0xFF020617),
+                                focusedContentColor = M3ExpressiveTokens.SurfaceBase,
                             ),
                             border = ClickableSurfaceDefaults.border(
                                 border = Border(BorderStroke(1.dp, preset.swatch.copy(alpha = 0.7f)), shape = RoundedCornerShape(999.dp)),
@@ -186,7 +187,7 @@ internal fun HaLightControlDialog(
 
             // Wohnzimmer quick scenes
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.ui_light_livingroom_scenes), color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.ui_light_livingroom_scenes), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     WOHNZIMMER_SCENES.forEach { (label, mode) ->
                         DialogChip(label, highlighted = false) { onApplyScene(mode) }
@@ -213,9 +214,9 @@ private fun DialogChip(label: String, highlighted: Boolean, onClick: () -> Unit)
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (highlighted) Color(0xCC38BDF8) else Color(0x551E293B),
-            contentColor = if (highlighted) Color(0xFF020617) else Color.White,
+            contentColor = if (highlighted) M3ExpressiveTokens.SurfaceBase else Color.White,
             focusedContainerColor = Color.White,
-            focusedContentColor = Color(0xFF020617),
+            focusedContentColor = M3ExpressiveTokens.SurfaceBase,
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, Color(0x33FFFFFF)), shape = RoundedCornerShape(999.dp)),
@@ -235,7 +236,7 @@ private fun DialogPill(icon: ImageVector, label: String, onClick: () -> Unit) {
             containerColor = Color(0x551E293B),
             contentColor = Color.White,
             focusedContainerColor = Color.White,
-            focusedContentColor = Color(0xFF020617),
+            focusedContentColor = M3ExpressiveTokens.SurfaceBase,
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, Color(0x33FFFFFF)), shape = RoundedCornerShape(999.dp)),

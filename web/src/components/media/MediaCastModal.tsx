@@ -50,29 +50,29 @@ export function MediaCastModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-lg space-y-4 rounded-2xl border border-white/15 bg-[#101018] p-5 text-xs text-zinc-100 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 backdrop-blur-sm">
+      <div className="w-full max-w-lg space-y-4 rounded-2xl border border-border-strong bg-[#101018] p-5 text-xs text-text shadow-2xl">
         <div className="flex items-center justify-between">
           <h3 className="flex items-center gap-2 text-sm font-semibold"><Cast className="h-4 w-4 text-emerald-400" /> Cast, AirPlay &amp; Device Pairing</h3>
-          <button type="button" onClick={() => mp.setCastModalOpen(false)} aria-label="Close cast modal" className="rounded p-1 hover:bg-white/10"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={() => mp.setCastModalOpen(false)} aria-label="Close cast modal" className="rounded p-1 hover:bg-surface-2"><X className="h-4 w-4" /></button>
         </div>
 
-        <label className="flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2">
+        <label className="flex items-center gap-2 rounded-xl bg-surface-2/70 px-3 py-2">
           <input type="checkbox" checked={includeVirtual} onChange={(e) => setIncludeVirtual(e.target.checked)} />
           <span>Show virtual Home Assistant media players</span>
         </label>
 
         <div className="grid gap-2 sm:grid-cols-2">
-          <button type="button" onClick={() => void handleMintUrl()} className="flex items-center justify-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 font-medium hover:bg-white/20">
+          <button type="button" onClick={() => void handleMintUrl()} className="flex items-center justify-center gap-1.5 rounded-xl bg-surface-2 px-3 py-2 font-medium hover:bg-surface-3">
             <Link2 className="h-3.5 w-3.5" /> Mint Signed Cast URL
           </button>
-          <button type="button" onClick={() => void handleCreatePass()} className="flex items-center justify-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 font-medium hover:bg-white/20">
+          <button type="button" onClick={() => void handleCreatePass()} className="flex items-center justify-center gap-1.5 rounded-xl bg-surface-2 px-3 py-2 font-medium hover:bg-surface-3">
             <QrCode className="h-3.5 w-3.5" /> Show PassSender QR
           </button>
         </div>
 
         {signedUrl && (
-          <div className="break-all rounded-lg bg-black/40 p-2 font-mono text-[11px] text-emerald-300">{signedUrl}</div>
+          <div className="break-all rounded-lg bg-overlay/60 p-2 font-mono text-[11px] text-ok">{signedUrl}</div>
         )}
 
         {passQr && (
@@ -81,23 +81,23 @@ export function MediaCastModal() {
           </div>
         )}
 
-        <div className="space-y-2 rounded-xl bg-white/5 p-3">
-          <div className="flex items-center gap-1.5 font-semibold"><Tv className="h-3.5 w-3.5 text-emerald-300" /> Approve TV QR Sign-In</div>
+        <div className="space-y-2 rounded-xl bg-surface-2/70 p-3">
+          <div className="flex items-center gap-1.5 font-semibold"><Tv className="h-3.5 w-3.5 text-ok" /> Approve TV QR Sign-In</div>
           <div className="flex gap-2">
             <input
               type="text"
               value={tvCode}
               onChange={(e) => setTvCode(e.target.value.toUpperCase())}
               placeholder="Enter TV code (e.g. ABCD-1234)"
-              className="flex-1 rounded-lg border border-white/10 bg-black/40 px-2.5 py-1.5 font-mono text-xs"
+              className="flex-1 rounded-lg border border-border bg-overlay/60 px-2.5 py-1.5 font-mono text-xs"
             />
-            <button type="button" onClick={() => void handleApproveTv()} className="rounded-lg bg-emerald-500 px-3 py-1.5 font-semibold text-zinc-950">
+            <button type="button" onClick={() => void handleApproveTv()} className="rounded-lg bg-emerald-500 px-3 py-1.5 font-semibold text-on-accent">
               Approve
             </button>
           </div>
         </div>
 
-        {feedback && <div role="status" className="rounded-lg bg-emerald-500/10 px-3 py-2 text-emerald-200">{feedback}</div>}
+        {feedback && <div role="status" className="rounded-lg bg-emerald-500/10 px-3 py-2 text-ok">{feedback}</div>}
       </div>
     </div>
   );

@@ -60,6 +60,7 @@ import de.faserf.mediahub.controller.FaserfPlaybackController
 import kotlinx.coroutines.delay
 import java.util.Date
 import java.util.Locale
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 private val HeaderShadow = Shadow(color = Color(0xBB000000), offset = Offset(0f, 1.5f), blurRadius = 6f)
 
@@ -265,7 +266,7 @@ fun PhoneAtAGlanceHeader(
                         )
                     }
                     if (climateEntity != null) {
-                        Icon(Icons.Rounded.Thermostat, null, tint = Color(0xFF7DD3FC), modifier = Modifier.size(14.dp))
+                        Icon(Icons.Rounded.Thermostat, null, tint = FaserfDarkColors.Info, modifier = Modifier.size(14.dp))
                         Text(
                             text = "${climateEntity.currentTemp}°",
                             style = TextStyle(color = Color(0xFFE0F2FE), fontSize = 12.5.sp, fontWeight = FontWeight.Medium, shadow = HeaderShadow),

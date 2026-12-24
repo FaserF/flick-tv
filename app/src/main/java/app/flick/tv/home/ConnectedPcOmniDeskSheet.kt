@@ -30,6 +30,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
+import de.faserf.common.M3ExpressiveTokens
 
 data class ConnectedPcEndpoint(
     val name: String,
@@ -113,7 +114,7 @@ fun ConnectedPcOmniDeskSheet(
                         endpoint?.let { "PC & OmniDesk · ${it.name}" } ?: stringResource(R.string.omnidesk_title_default),
                         color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold,
                     )
-                    Text(statusText, color = Color(0xFF94A3B8), fontSize = 12.sp)
+                    Text(statusText, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
                 }
                 RemoteChip(stringResource(R.string.spatial_close), onClick = onClose)
             }
@@ -121,7 +122,7 @@ fun ConnectedPcOmniDeskSheet(
             if (endpoint == null) {
                 Text(
                     stringResource(R.string.omnidesk_empty_hint),
-                    color = Color(0xFFCBD5E1), fontSize = 13.sp,
+                    color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 13.sp,
                 )
             } else {
                 telemetry?.optJSONObject("pc")?.let { pc ->
@@ -132,17 +133,17 @@ fun ConnectedPcOmniDeskSheet(
                             pc.optDouble("ram_usage_pct", 0.0).toInt(),
                             pc.optString("active_window", "-"),
                         ),
-                        color = Color(0xFF38BDF8), fontSize = 12.sp,
+                        color = M3ExpressiveTokens.AccentPrimary, fontSize = 12.sp,
                     )
                 }
-                Text(stringResource(R.string.omnidesk_section_room_monitor), color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.omnidesk_section_room_monitor), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RemoteChip(stringResource(R.string.omnidesk_room_ambilight_on)) { sendCommand("room_ambilight_toggle", JSONObject().put("enabled", true)) }
                     RemoteChip(stringResource(R.string.omnidesk_room_ambilight_off)) { sendCommand("room_ambilight_toggle", JSONObject().put("enabled", false)) }
                     RemoteChip(stringResource(R.string.omnidesk_monitor_strip_on)) { sendCommand("monitor_ambilight_power", JSONObject().put("power", true)) }
                     RemoteChip(stringResource(R.string.omnidesk_monitor_strip_off)) { sendCommand("monitor_ambilight_power", JSONObject().put("power", false)) }
                 }
-                Text(stringResource(R.string.omnidesk_section_keyboard_case), color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.omnidesk_section_keyboard_case), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RemoteChip("Win11 LampArray") { sendCommand("keyboard_source", JSONObject().put("mode", "win11_lamparray")) }
                     RemoteChip("Screen Ambilight") { sendCommand("keyboard_source", JSONObject().put("mode", "screen_ambilight")) }
@@ -150,7 +151,7 @@ fun ConnectedPcOmniDeskSheet(
                     RemoteChip(stringResource(R.string.omnidesk_case_led_on)) { sendCommand("pc_case_light", JSONObject().put("power", true)) }
                     RemoteChip(stringResource(R.string.omnidesk_case_led_off)) { sendCommand("pc_case_light", JSONObject().put("power", false)) }
                 }
-                Text(stringResource(R.string.omnidesk_section_pc_logitech), color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.omnidesk_section_pc_logitech), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RemoteChip(stringResource(R.string.omnidesk_monitor_off)) { sendCommand("pc_action", JSONObject().put("command", "monitor_off")) }
                     RemoteChip(stringResource(R.string.omnidesk_lock)) { sendCommand("pc_action", JSONObject().put("command", "lock")) }
@@ -167,7 +168,7 @@ private fun RemoteChip(label: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-        colors = ClickableSurfaceDefaults.colors(Color(0x661E293B), Color.White, Color.White, Color(0xFF020617)),
+        colors = ClickableSurfaceDefaults.colors(Color(0x661E293B), Color.White, Color.White, M3ExpressiveTokens.SurfaceBase),
         border = ClickableSurfaceDefaults.border(Border(BorderStroke(1.dp, Color(0x33FFFFFF)), shape = RoundedCornerShape(999.dp))),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
     ) {

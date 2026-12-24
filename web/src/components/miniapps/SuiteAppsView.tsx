@@ -66,8 +66,8 @@ export function SuiteAppsView({
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 className="text-xl font-semibold text-white">{active.title}</h1>
-            <p className="text-sm text-zinc-400">{active.subtitle}</p>
+            <h1 className="text-xl font-semibold text-text">{active.title}</h1>
+            <p className="text-sm text-text-muted">{active.subtitle}</p>
           </div>
           <div className="flex gap-2">
             <HandoffActionButton
@@ -84,7 +84,7 @@ export function SuiteAppsView({
               <button
                 type="button"
                 onClick={() => void loadApp(active.endpoint)}
-                className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-100"
+                className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs text-text"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Refresh
               </button>
@@ -92,13 +92,13 @@ export function SuiteAppsView({
             <button
               type="button"
               onClick={() => setActiveId(null)}
-              className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-100"
+              className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs text-text"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Back to Apps
             </button>
           </div>
         </div>
-        <div className="rounded-2xl border border-white/10 bg-zinc-900/50 p-4 text-xs text-zinc-200">
+        <div className="rounded-2xl border border-border bg-surface/50 p-4 text-xs text-text">
           {loading ? "Loading..." : <pre className="max-h-[480px] overflow-auto">{payload}</pre>}
         </div>
       </div>
@@ -109,8 +109,8 @@ export function SuiteAppsView({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-semibold text-white">Jarvis Mini-Apps & OmniDesk</h1>
-          <p className="text-sm text-zinc-400">All 14 unified Super-App modules available directly in Web & Telegram Mini App.</p>
+          <h1 className="text-xl font-semibold text-text">Jarvis Mini-Apps & OmniDesk</h1>
+          <p className="text-sm text-text-muted">All 14 unified Super-App modules available directly in Web & Telegram Mini App.</p>
         </div>
         <HandoffActionButton
           onOpen={onHandoff}
@@ -126,10 +126,10 @@ export function SuiteAppsView({
               if (app.route && onNavigate) onNavigate(app.route);
               else setActiveId(app.id);
             }}
-            className="rounded-2xl border border-white/10 bg-zinc-900/50 p-5 text-left transition hover:border-sky-400/40"
+            className="rounded-2xl border border-border bg-surface/50 p-5 text-left transition hover:border-sky-400/40"
           >
-            <div className="text-sm font-semibold text-white">{app.title}</div>
-            <div className="mt-1 text-xs text-zinc-400">{app.subtitle}</div>
+            <div className="text-sm font-semibold text-text">{app.title}</div>
+            <div className="mt-1 text-xs text-text-muted">{app.subtitle}</div>
           </button>
         ))}
       </div>

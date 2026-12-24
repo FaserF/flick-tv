@@ -50,6 +50,8 @@ import coil.compose.AsyncImage
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Live interactive Home Screen preview frame used inside [WallpaperAndStyleScreen].
@@ -134,9 +136,9 @@ fun PhoneWallpaperStylePreview(
                 Icons.Rounded.Home to Color(0xFF3B82F6),
                 Icons.Rounded.MusicNote to Color(0xFFEC4899),
                 Icons.Rounded.PlayArrow to Color(0xFFEF4444),
-                Icons.Rounded.Settings to Color(0xFF64748B),
+                Icons.Rounded.Settings to FaserfDarkColors.TextSubtle,
                 Icons.Rounded.Apps to Color(0xFF10B981),
-                Icons.Rounded.WbSunny to Color(0xFFF59E0B),
+                Icons.Rounded.WbSunny to M3ExpressiveTokens.AccentWarning,
             )
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 repeat(2) { rowIdx ->

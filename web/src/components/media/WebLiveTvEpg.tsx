@@ -36,9 +36,9 @@ export function WebLiveTvEpg({ onHandoff }: { onHandoff?: (payload: UniversalHan
   const visible = favOnly ? channels.filter((c) => c.is_favorite) : channels;
 
   return (
-    <section className="space-y-4 rounded-2xl border border-white/10 bg-zinc-900/50 p-5">
+    <section className="space-y-4 rounded-2xl border border-border bg-surface/50 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-white">
+        <div className="flex items-center gap-2 text-text">
           <Tv className="h-5 w-5 text-sky-400" aria-hidden="true" />
           <h2 className="text-base font-semibold">Live TV & 2D EPG (Jellyfin / Emby)</h2>
         </div>
@@ -58,7 +58,7 @@ export function WebLiveTvEpg({ onHandoff }: { onHandoff?: (payload: UniversalHan
           <button
             type="button"
             onClick={() => setFavOnly((v) => !v)}
-            className={`rounded-lg px-3 py-1.5 text-xs ${favOnly ? "bg-sky-500/20 text-sky-200" : "bg-zinc-950 text-zinc-400"}`}
+            className={`rounded-lg px-3 py-1.5 text-xs ${favOnly ? "bg-sky-500/20 text-accent-text" : "bg-bg text-text-muted"}`}
           >
             {favOnly ? "Favorites" : "All Channels"}
           </button>
@@ -66,7 +66,7 @@ export function WebLiveTvEpg({ onHandoff }: { onHandoff?: (payload: UniversalHan
             type="button"
             aria-label="Refresh Live TV EPG"
             onClick={() => void load()}
-            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-zinc-800 px-3 py-1.5 text-xs text-zinc-100"
+            className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-xs text-text"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Refresh
           </button>
@@ -74,14 +74,14 @@ export function WebLiveTvEpg({ onHandoff }: { onHandoff?: (payload: UniversalHan
       </div>
 
       {active?.stream_url && (
-        <div className="space-y-2 rounded-xl border border-white/10 bg-black p-2">
-          <div className="text-xs font-medium text-sky-200">Now Watching: {active.name}</div>
+        <div className="space-y-2 rounded-xl border border-border bg-bg p-2">
+          <div className="text-xs font-medium text-accent-text">Now Watching: {active.name}</div>
           <video controls autoPlay src={active.stream_url} className="max-h-[340px] w-full rounded-lg" />
         </div>
       )}
 
       {error && (
-        <div className="text-xs text-zinc-400">Connect Jellyfin or Emby in Media Hub to browse Live TV channels and EPG.</div>
+        <div className="text-xs text-text-muted">Connect Jellyfin or Emby in Media Hub to browse Live TV channels and EPG.</div>
       )}
 
       {visible.length > 0 && (
@@ -91,10 +91,10 @@ export function WebLiveTvEpg({ onHandoff }: { onHandoff?: (payload: UniversalHan
               key={ch.id}
               type="button"
               onClick={() => setActive(ch)}
-              className="rounded-xl border border-white/10 bg-zinc-950/60 p-3 text-left text-xs transition hover:border-sky-400/40"
+              className="rounded-xl border border-border bg-bg/60 p-3 text-left text-xs transition hover:border-sky-400/40"
             >
-              <div className="font-semibold text-white">{ch.number ? `${ch.number} · ` : ""}{ch.name}</div>
-              <div className="text-zinc-400">{ch.program_title || "Live Broadcast"}</div>
+              <div className="font-semibold text-text">{ch.number ? `${ch.number} · ` : ""}{ch.name}</div>
+              <div className="text-text-muted">{ch.program_title || "Live Broadcast"}</div>
             </button>
           ))}
         </div>

@@ -40,9 +40,9 @@ dependencies {
     api(project(":core:faserf-common"))
     api(project(":feature:ha-mqtt-bridge"))
     api(project(":feature:pixel-ai"))
-    api("de.faserf:google-home-core:9.2.0")
-    api("de.faserf:plugin-core:9.2.0")
-    implementation("de.faserf:compose-designsystem:9.2.0")
+    api("de.faserf:google-home-core:10.0.0")
+    api("de.faserf:plugin-core:10.0.0")
+    implementation("de.faserf:compose-designsystem:10.0.0")
     implementation("com.google.android.gms:play-services-home:16.0.0")
     // Optional local/private HomeClient & play-services-home-types SDK bindings plug into src/homeSdkEnabled/java.
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))

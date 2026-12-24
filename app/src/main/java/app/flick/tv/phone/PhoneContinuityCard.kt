@@ -54,6 +54,7 @@ import de.faserf.hamqtt.CrossDeviceSynergyBus
 import de.faserf.hamqtt.EveningHandoffCandidate
 import de.faserf.hamqtt.PeerDeviceState
 import de.faserf.hamqtt.SynergyRules
+import de.faserf.common.M3ExpressiveTokens
 
 private sealed interface ContinuityState {
     data object None : ContinuityState
@@ -127,7 +128,7 @@ private fun TvKeyboardBanner(peer: PeerDeviceState) {
         Icon(
             imageVector = Icons.Rounded.Keyboard,
             contentDescription = null,
-            tint = Color(0xFF38BDF8),
+            tint = M3ExpressiveTokens.AccentPrimary,
             modifier = Modifier
                 .size(28.dp)
                 .clip(CircleShape)
@@ -138,7 +139,7 @@ private fun TvKeyboardBanner(peer: PeerDeviceState) {
             value = draft,
             onValueChange = { draft = it },
             singleLine = true,
-            cursorBrush = SolidColor(Color(0xFF38BDF8)),
+            cursorBrush = SolidColor(M3ExpressiveTokens.AccentPrimary),
             textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { send() }),
@@ -157,7 +158,7 @@ private fun TvKeyboardBanner(peer: PeerDeviceState) {
             modifier = Modifier.weight(1f),
         )
         IconButton(onClick = { send() }, modifier = Modifier.size(34.dp)) {
-            Icon(Icons.Rounded.Send, contentDescription = "Send", tint = Color(0xFF38BDF8), modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.Send, contentDescription = "Send", tint = M3ExpressiveTokens.AccentPrimary, modifier = Modifier.size(18.dp))
         }
     }
 }

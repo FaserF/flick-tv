@@ -53,6 +53,8 @@ import app.flick.tv.ui.theme.TvOverlayTheme
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
 import coil.request.ImageRequest
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 private enum class AllAppsFilter(val label: String) {
     All("All"),
@@ -147,7 +149,7 @@ internal fun AllAppsDrawer(
                         fontSize = 12.5.sp,
                     )
                 }
-                Text("${filteredApps.size} shown", color = Color(0xFF7DD3FC), fontSize = 12.sp)
+                Text("${filteredApps.size} shown", color = FaserfDarkColors.Info, fontSize = 12.sp)
             }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -170,12 +172,12 @@ internal fun AllAppsDrawer(
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                         colors = ClickableSurfaceDefaults.colors(
                             containerColor = if (active) Color(0xCC38BDF8) else Color(0x440F172A),
-                            contentColor = if (active) Color(0xFF020617) else Color(0xFFE2E8F0),
+                            contentColor = if (active) M3ExpressiveTokens.SurfaceBase else FaserfDarkColors.Text,
                             focusedContainerColor = Color.White,
-                            focusedContentColor = Color(0xFF020617),
+                            focusedContentColor = M3ExpressiveTokens.SurfaceBase,
                         ),
                         border = ClickableSurfaceDefaults.border(
-                            border = Border(BorderStroke(1.dp, Color(0x28FFFFFF)), shape = RoundedCornerShape(999.dp)),
+                            border = Border(BorderStroke(1.dp, M3ExpressiveTokens.GlassHairline), shape = RoundedCornerShape(999.dp)),
                         ),
                     ) {
                         Text(
@@ -262,13 +264,13 @@ internal fun AllAppsDrawer(
                                             .background(Color(0xDD38BDF8), CircleShape),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        Icon(Icons.Default.PushPin, "Pinned", tint = Color(0xFF020617), modifier = Modifier.size(12.dp))
+                                        Icon(Icons.Default.PushPin, "Pinned", tint = M3ExpressiveTokens.SurfaceBase, modifier = Modifier.size(12.dp))
                                     }
                                 }
                             }
                             Text(
                                 app.name,
-                                color = Color(0xFFE2E8F0),
+                                color = FaserfDarkColors.Text,
                                 fontSize = 12.5.sp,
                                 maxLines = 1,
                                 softWrap = false,

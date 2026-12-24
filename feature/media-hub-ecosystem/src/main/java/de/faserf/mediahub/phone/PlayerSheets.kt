@@ -47,6 +47,8 @@ import de.faserf.mediahub.controller.createTogetherRoom
 import de.faserf.mediahub.controller.joinTogetherRoom
 import de.faserf.mediahub.controller.leaveTogetherRoom
 import de.faserf.mediahub.controller.refreshTogetherRooms
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 @Composable
 private fun BottomGlassModal(title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
@@ -61,7 +63,7 @@ private fun BottomGlassModal(title: String, onClose: () -> Unit, content: @Compo
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                .background(Color(0xFF141822))
+                .background(FaserfDarkColors.Surface2)
                 .clickable(enabled = false) {}
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -79,35 +81,35 @@ private fun BottomGlassModal(title: String, onClose: () -> Unit, content: @Compo
 fun AudioLabSheet(controller: FaserfPlaybackController, onClose: () -> Unit) {
     val ui by controller.uiState.collectAsState()
     BottomGlassModal("Audio Lab • Dual-Deck DSP", onClose) {
-        Text(stringResource(R.string.media_transition_style_full), color = Color(0xFF94A3B8), fontSize = 12.sp)
+        Text(stringResource(R.string.media_transition_style_full), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(TransitionStyle.entries) { style ->
                 val selected = ui.transitionStyle == style
                 Text(
                     style.name,
-                    color = if (selected) Color(0xFF020617) else Color.White,
+                    color = if (selected) M3ExpressiveTokens.SurfaceBase else Color.White,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(if (selected) Color(0xFF38BDF8) else Color(0xFF1E293B))
+                        .background(if (selected) M3ExpressiveTokens.AccentPrimary else M3ExpressiveTokens.SurfaceContainerHigh)
                         .clickable { controller.setTransitionStyle(style) }
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                 )
             }
         }
-        Text(stringResource(R.string.media_eq_preset), color = Color(0xFF94A3B8), fontSize = 12.sp)
+        Text(stringResource(R.string.media_eq_preset), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(FaserfPlaybackController.EQ_PRESETS, key = { it.name }) { preset ->
                 val selected = ui.eqPreset.name.equals(preset.name, ignoreCase = true)
                 Text(
                     preset.name,
-                    color = if (selected) Color(0xFF020617) else Color.White,
+                    color = if (selected) M3ExpressiveTokens.SurfaceBase else Color.White,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(if (selected) Color(0xFF2DD4BF) else Color(0xFF1E293B))
+                        .background(if (selected) M3ExpressiveTokens.AccentSecondary else M3ExpressiveTokens.SurfaceContainerHigh)
                         .clickable { controller.setEqPreset(preset) }
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                 )
@@ -118,11 +120,11 @@ fun AudioLabSheet(controller: FaserfPlaybackController, onClose: () -> Unit) {
             listOf(0.85f, 1.0f, 1.15f, 1.25f).forEach { sp ->
                 Text(
                     "${sp}x",
-                    color = if (ui.playbackSpeed == sp) Color(0xFF020617) else Color.White,
+                    color = if (ui.playbackSpeed == sp) M3ExpressiveTokens.SurfaceBase else Color.White,
                     fontSize = 12.sp,
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(if (ui.playbackSpeed == sp) Color.White else Color(0xFF1E293B))
+                        .background(if (ui.playbackSpeed == sp) Color.White else M3ExpressiveTokens.SurfaceContainerHigh)
                         .clickable { controller.setSpeedAndPitch(sp, ui.playbackPitch) }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
@@ -132,11 +134,11 @@ fun AudioLabSheet(controller: FaserfPlaybackController, onClose: () -> Unit) {
             listOf(0, 15, 30, 60).forEach { mins ->
                 Text(
                     if (mins == 0) "Off" else "${mins}m",
-                    color = if (ui.sleepTimerMinutes == mins) Color(0xFF020617) else Color.White,
+                    color = if (ui.sleepTimerMinutes == mins) M3ExpressiveTokens.SurfaceBase else Color.White,
                     fontSize = 12.sp,
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(if (ui.sleepTimerMinutes == mins) Color(0xFF38BDF8) else Color(0xFF1E293B))
+                        .background(if (ui.sleepTimerMinutes == mins) M3ExpressiveTokens.AccentPrimary else M3ExpressiveTokens.SurfaceContainerHigh)
                         .clickable { controller.setSleepTimerMinutes(mins) }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
@@ -144,12 +146,12 @@ fun AudioLabSheet(controller: FaserfPlaybackController, onClose: () -> Unit) {
         }
         Text(
             if (ui.skipSilence) "Silence Trimmer: ON" else "Silence Trimmer: OFF",
-            color = if (ui.skipSilence) Color(0xFF2DD4BF) else Color(0xFF94A3B8),
+            color = if (ui.skipSilence) M3ExpressiveTokens.AccentSecondary else M3ExpressiveTokens.OnSurfaceSubtle,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFF1E293B))
+                .background(M3ExpressiveTokens.SurfaceContainerHigh)
                 .clickable { controller.setSkipSilence(!ui.skipSilence) }
                 .padding(horizontal = 14.dp, vertical = 8.dp),
         )
@@ -167,7 +169,7 @@ fun PhoneQueueSheet(controller: FaserfPlaybackController, onClose: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (track.id == ui.track?.id) Color(0x3338BDF8) else Color(0xFF1E293B))
+                        .background(if (track.id == ui.track?.id) Color(0x3338BDF8) else M3ExpressiveTokens.SurfaceContainerHigh)
                         .clickable { controller.playTrack(track, ui.queue) }
                         .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -175,7 +177,7 @@ fun PhoneQueueSheet(controller: FaserfPlaybackController, onClose: () -> Unit) {
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(track.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(track.artist, color = Color(0xFF94A3B8), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(track.artist, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     if (idx > 0) {
                         Icon(Icons.Default.ArrowUpward, "Move up", tint = Color.White, modifier = Modifier.clickable { controller.reorderQueue(idx, idx - 1) })
@@ -232,26 +234,26 @@ fun TogetherRoomSheet(controller: FaserfPlaybackController, onClose: () -> Unit)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Color(0xFF0F172A)).padding(horizontal = 12.dp, vertical = 9.dp),
+                Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(M3ExpressiveTokens.SurfaceContainer).padding(horizontal = 12.dp, vertical = 9.dp),
             ) {
-                if (roomName.isEmpty()) Text(stringResource(R.string.media_new_room_name), color = Color(0xFF64748B), fontSize = 13.sp)
+                if (roomName.isEmpty()) Text(stringResource(R.string.media_new_room_name), color = FaserfDarkColors.TextSubtle, fontSize = 13.sp)
                 BasicTextField(
                     value = roomName,
                     onValueChange = { roomName = it },
                     singleLine = true,
                     textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
-                    cursorBrush = SolidColor(Color(0xFF38BDF8)),
+                    cursorBrush = SolidColor(M3ExpressiveTokens.AccentPrimary),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
             Text(
                 "Create",
-                color = Color(0xFF020617),
+                color = M3ExpressiveTokens.SurfaceBase,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF38BDF8))
+                    .background(M3ExpressiveTokens.AccentPrimary)
                     .clickable { controller.createTogetherRoom(roomName); roomName = "" }
                     .padding(horizontal = 14.dp, vertical = 9.dp),
             )
@@ -259,26 +261,26 @@ fun TogetherRoomSheet(controller: FaserfPlaybackController, onClose: () -> Unit)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Color(0xFF0F172A)).padding(horizontal = 12.dp, vertical = 9.dp),
+                Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(M3ExpressiveTokens.SurfaceContainer).padding(horizontal = 12.dp, vertical = 9.dp),
             ) {
-                if (joinCode.isEmpty()) Text(stringResource(R.string.media_enter_room_code), color = Color(0xFF64748B), fontSize = 13.sp)
+                if (joinCode.isEmpty()) Text(stringResource(R.string.media_enter_room_code), color = FaserfDarkColors.TextSubtle, fontSize = 13.sp)
                 BasicTextField(
                     value = joinCode,
                     onValueChange = { joinCode = it.uppercase() },
                     singleLine = true,
                     textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
-                    cursorBrush = SolidColor(Color(0xFF2DD4BF)),
+                    cursorBrush = SolidColor(M3ExpressiveTokens.AccentSecondary),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
             Text(
                 "Join",
-                color = Color(0xFF020617),
+                color = M3ExpressiveTokens.SurfaceBase,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF2DD4BF))
+                    .background(M3ExpressiveTokens.AccentSecondary)
                     .clickable { if (joinCode.isNotBlank()) { controller.joinTogetherRoom(joinCode); joinCode = "" } }
                     .padding(horizontal = 14.dp, vertical = 9.dp),
             )
@@ -293,13 +295,13 @@ fun TogetherRoomSheet(controller: FaserfPlaybackController, onClose: () -> Unit)
                         fontSize = 12.sp,
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
-                            .background(Color(0xFF1E293B))
+                            .background(M3ExpressiveTokens.SurfaceContainerHigh)
                             .clickable { controller.joinTogetherRoom(room.id) }
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                     )
                 }
             }
         }
-        Text("Pending offline outbox mutations: ${controller.outbox.size()}", color = Color(0xFF7DD3FC), fontSize = 11.sp)
+        Text("Pending offline outbox mutations: ${controller.outbox.size()}", color = FaserfDarkColors.Info, fontSize = 11.sp)
     }
 }

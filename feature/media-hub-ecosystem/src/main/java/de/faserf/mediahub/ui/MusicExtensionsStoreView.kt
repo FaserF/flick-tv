@@ -43,6 +43,8 @@ import de.faserf.mediahub.controller.ExtensionsStoreSnapshot
 import de.faserf.mediahub.controller.InstalledExtensionInfo
 import de.faserf.mediahub.controller.MusicExtensionsStoreClient
 import kotlinx.coroutines.launch
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * 1-click native Extension Store for Media Hub QuickJS plugins (TV D-Pad & Phone touch):
@@ -109,7 +111,7 @@ fun MusicExtensionsStoreView(
         }
 
         if (statusMsg.isNotBlank()) {
-            Text(statusMsg, color = Color(0xFF7DD3FC), fontSize = 12.sp)
+            Text(statusMsg, color = FaserfDarkColors.Info, fontSize = 12.sp)
         }
         if (snapshot.error.isNotBlank()) {
             Text(snapshot.error, color = Color(0xFFFCA5A5), fontSize = 12.sp)
@@ -117,7 +119,7 @@ fun MusicExtensionsStoreView(
 
         if (isLoading) {
             Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Color(0xFF38BDF8))
+                CircularProgressIndicator(color = M3ExpressiveTokens.AccentPrimary)
             }
         } else {
             LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -129,12 +131,12 @@ fun MusicExtensionsStoreView(
                             Column(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(Color(0xFF141822))
+                                    .background(FaserfDarkColors.Surface2)
                                     .padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Text(preset.label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text(preset.description, color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(preset.description, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Button(
                                     onClick = {
                                         scope.launch {
@@ -158,16 +160,16 @@ fun MusicExtensionsStoreView(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(Color(0xFF141822))
+                                .background(FaserfDarkColors.Surface2)
                                 .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text("${ext.name} v${ext.version}", color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-                                Text(ext.description.ifBlank { ext.author }, color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(ext.description.ifBlank { ext.author }, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 ext.pendingUpdateVersion?.let {
-                                    Text("Update available: v$it", color = Color(0xFFFBBF24), fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                                    Text("Update available: v$it", color = FaserfDarkColors.Warn, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                             if (ext.schema.isNotEmpty()) {
@@ -205,7 +207,7 @@ fun MusicExtensionsStoreView(
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text("${ext.name} v${ext.version}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text(ext.description.ifBlank { ext.author }, color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 2)
+                                Text(ext.description.ifBlank { ext.author }, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp, maxLines = 2)
                             }
                             Button(onClick = {
                                 scope.launch {
@@ -228,7 +230,7 @@ fun MusicExtensionsStoreView(
         }
         AlertDialog(
             onDismissRequest = { editingExt = null },
-            containerColor = Color(0xFF141822),
+            containerColor = FaserfDarkColors.Surface2,
             title = { Text("${ext.name} Settings", color = Color.White) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -22,9 +22,9 @@ android {
 
 dependencies {
     api(project(":core:faserf-common"))
-    api("de.faserf:media-core:9.2.0")
-    api("de.faserf:cinema-protocol-core:9.2.0")
-    api("de.faserf:cast-core:9.2.0")
+    api("de.faserf:media-core:10.0.0")
+    api("de.faserf:cinema-protocol-core:10.0.0")
+    api("de.faserf:cast-core:10.0.0")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")

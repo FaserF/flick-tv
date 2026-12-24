@@ -41,6 +41,8 @@ import coil.request.CachePolicy
 import coil.request.ImageRequest
 import de.faserf.common.JellyfinRecItem
 import de.faserf.common.SeerrWallpaperItem
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Personalized Jellyfin Recommendation Rail (40% Latest + 60% Taste-Matched Back-Catalog).
@@ -157,7 +159,7 @@ private fun JellyfinRecCard(
             ) {
                 Text(
                     item.reasonTag.ifBlank { if (item.isNew) "NEW" else "FOR YOU" },
-                    color = if (item.isNew) Color(0xFF022C22) else Color(0xFFE2E8F0),
+                    color = if (item.isNew) Color(0xFF022C22) else FaserfDarkColors.Text,
                     fontSize = 7.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -185,9 +187,9 @@ private fun JellyfinRecCard(
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 if (item.imdb.isNotBlank()) Text("★ ${item.imdb}", color = Color(0xFFF5C518), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                if (item.rottenTomatoes.isNotBlank()) Text("🍅 ${item.rottenTomatoes}", color = Color(0xFFFB7185), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                if (item.year.isNotBlank()) Text(item.year, color = Color(0xFFE2E8F0), fontSize = 7.5.sp, maxLines = 1)
-                if (item.qualityTag.isNotBlank()) Text(item.qualityTag, color = Color(0xFF7DD3FC), fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                if (item.rottenTomatoes.isNotBlank()) Text("🍅 ${item.rottenTomatoes}", color = M3ExpressiveTokens.AccentDanger, fontSize = 7.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                if (item.year.isNotBlank()) Text(item.year, color = FaserfDarkColors.Text, fontSize = 7.5.sp, maxLines = 1)
+                if (item.qualityTag.isNotBlank()) Text(item.qualityTag, color = FaserfDarkColors.Info, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
         Column(
@@ -195,7 +197,7 @@ private fun JellyfinRecCard(
             verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-            Text(item.genres.take(2).joinToString(" · ").ifBlank { item.mediaType }, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color(0xFFCBD5E1), fontSize = 9.5.sp)
+            Text(item.genres.take(2).joinToString(" · ").ifBlank { item.mediaType }, maxLines = 1, overflow = TextOverflow.Ellipsis, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 9.5.sp)
         }
     }
 }

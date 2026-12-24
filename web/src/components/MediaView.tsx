@@ -139,11 +139,11 @@ export function MediaView({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-white">{t("media.title")}</h1>
-          <p className="text-sm text-zinc-400">{t("media.subtitle")}</p>
+          <h1 className="text-xl font-semibold text-text">{t("media.title")}</h1>
+          <p className="text-sm text-text-muted">{t("media.subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {notice && <span className="text-xs text-sky-300">{notice}</span>}
+          {notice && <span className="text-xs text-accent-text">{notice}</span>}
           <HandoffActionButton
             onOpen={onHandoff}
             payload={{
@@ -162,7 +162,7 @@ export function MediaView({
             <button
               type="button"
               onClick={onOpenPlugins}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/30 bg-sky-500/15 px-3 py-2 text-xs font-medium text-sky-200 hover:bg-sky-500/25"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/30 bg-sky-500/15 px-3 py-2 text-xs font-medium text-accent-text hover:bg-sky-500/25"
             >
               <Puzzle className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t("media.open_plugins_sync")}</span>
@@ -172,26 +172,26 @@ export function MediaView({
             type="button"
             onClick={() => void loadAll()}
             aria-label={t("media.cast_refresh")}
-            className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-zinc-900 px-3 py-2 text-xs text-zinc-200 hover:bg-zinc-800"
+            className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-text hover:bg-surface-2"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      <section className="rounded-2xl border border-white/10 bg-zinc-900/50 p-5 space-y-4">
+      <section className="rounded-2xl border border-border bg-surface/50 p-5 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-sky-500/20 text-sky-300">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-sky-500/20 text-accent-text">
               {/* @allow-linear-spin: vinyl disc continuous rotation */}
               <Disc3 className={`h-6 w-6 ${isPlaying ? "animate-spin" : ""}`} aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <div className="truncate text-sm font-semibold text-white">{playback?.title || t("media.idle_track")}</div>
-              <div className="truncate text-xs text-zinc-400">{playback?.artist || (error ? t("media.empty") : t("media.unknown_artist"))}</div>
+              <div className="truncate text-sm font-semibold text-text">{playback?.title || t("media.idle_track")}</div>
+              <div className="truncate text-xs text-text-muted">{playback?.artist || (error ? t("media.empty") : t("media.unknown_artist"))}</div>
             </div>
           </div>
-          <span className="rounded-full bg-white/5 px-2.5 py-1 text-[11px] text-zinc-300">
+          <span className="rounded-full bg-surface-2/70 px-2.5 py-1 text-[11px] text-text-muted">
             {isPlaying ? t("media.playing") : t("media.paused")}
           </span>
         </div>
@@ -206,7 +206,7 @@ export function MediaView({
             onChange={(e) => void runTransport("seek", { position_ms: Number(e.target.value) })}
             className="w-full accent-sky-400"
           />
-          <div className="flex justify-between font-mono text-[11px] text-zinc-500">
+          <div className="flex justify-between font-mono text-[11px] text-text-subtle">
             <span>{formatMs(posMs)}</span>
             <span>{formatMs(durMs)}</span>
           </div>
@@ -214,18 +214,18 @@ export function MediaView({
 
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => void runTransport("previous")} aria-label={t("media.previous")} className="flex items-center justify-center rounded-xl border border-white/10 bg-zinc-950/70 p-2.5 text-zinc-200 hover:bg-zinc-800">
+            <button type="button" onClick={() => void runTransport("previous")} aria-label={t("media.previous")} className="flex items-center justify-center rounded-xl border border-border bg-bg/70 p-2.5 text-text hover:bg-surface-2">
               <SkipBack className="h-4 w-4" aria-hidden="true" />
             </button>
-            <button type="button" onClick={() => void runTransport(isPlaying ? "pause" : "play")} aria-label={isPlaying ? t("media.pause") : t("media.play")} className="flex items-center justify-center rounded-xl bg-sky-500 p-2.5 text-zinc-950 hover:bg-sky-400">
+            <button type="button" onClick={() => void runTransport(isPlaying ? "pause" : "play")} aria-label={isPlaying ? t("media.pause") : t("media.play")} className="flex items-center justify-center rounded-xl bg-sky-500 p-2.5 text-on-accent hover:bg-sky-400">
               {isPlaying ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
             </button>
-            <button type="button" onClick={() => void runTransport("next")} aria-label={t("media.next")} className="flex items-center justify-center rounded-xl border border-white/10 bg-zinc-950/70 p-2.5 text-zinc-200 hover:bg-zinc-800">
+            <button type="button" onClick={() => void runTransport("next")} aria-label={t("media.next")} className="flex items-center justify-center rounded-xl border border-border bg-bg/70 p-2.5 text-text hover:bg-surface-2">
               <SkipForward className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-          <label className="flex items-center gap-2 text-xs text-zinc-300">
-            <Volume2 className="h-4 w-4 text-zinc-400" aria-hidden="true" />
+          <label className="flex items-center gap-2 text-xs text-text-muted">
+            <Volume2 className="h-4 w-4 text-text-muted" aria-hidden="true" />
             <input
               type="range"
               min={0}
@@ -241,9 +241,9 @@ export function MediaView({
       </section>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section className="rounded-2xl border border-white/10 bg-zinc-900/50 p-5 space-y-3">
+        <section className="rounded-2xl border border-border bg-surface/50 p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-text">
               <Cast className="h-4 w-4 text-emerald-400" aria-hidden="true" />
               {t("media.cast")}
             </h2>
@@ -251,27 +251,27 @@ export function MediaView({
               type="button"
               onClick={() => void fetchCastDevices(true).then(setCastDevices).catch(() => setCastDevices([]))}
               aria-label={t("media.cast_refresh")}
-              className="rounded-lg border border-white/10 bg-zinc-950/60 px-2.5 py-1 text-[11px] text-zinc-300 hover:bg-zinc-800"
+              className="rounded-lg border border-border bg-bg/60 px-2.5 py-1 text-[11px] text-text-muted hover:bg-surface-2"
             >
               {t("media.cast_refresh")}
             </button>
           </div>
           {castDevices.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-white/10 p-4 text-xs text-zinc-400">{t("media.cast_empty")}</p>
+            <p className="rounded-xl border border-dashed border-border p-4 text-xs text-text-muted">{t("media.cast_empty")}</p>
           ) : (
             <ul className="space-y-2">
               {castDevices.map((d) => (
-                <li key={d.id} className="flex items-center justify-between gap-2 rounded-xl border border-white/5 bg-zinc-950/60 px-3 py-2">
+                <li key={d.id} className="flex items-center justify-between gap-2 rounded-xl border border-border bg-bg/60 px-3 py-2">
                   <div className="min-w-0">
-                    <div className="truncate text-xs font-medium text-zinc-100">{d.name}</div>
-                    <div className="text-[11px] text-zinc-500">
+                    <div className="truncate text-xs font-medium text-text">{d.name}</div>
+                    <div className="text-[11px] text-text-subtle">
                       {d.kind === "home_assistant" ? t("media.cast_kind_ha") : t("media.cast_kind_chromecast")}
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => void handleCast(d)}
-                    className="shrink-0 rounded-lg bg-emerald-500/20 px-3 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-500/30"
+                    className="shrink-0 rounded-lg bg-emerald-500/20 px-3 py-1.5 text-xs font-medium text-ok hover:bg-emerald-500/30"
                   >
                     {t("media.cast_send")}
                   </button>
@@ -281,8 +281,8 @@ export function MediaView({
           )}
         </section>
 
-        <section className="rounded-2xl border border-white/10 bg-zinc-900/50 p-5 space-y-3">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+        <section className="rounded-2xl border border-border bg-surface/50 p-5 space-y-3">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-text">
             <Users className="h-4 w-4 text-violet-400" aria-hidden="true" />
             {t("media.together")}
           </h2>
@@ -305,7 +305,7 @@ export function MediaView({
                 <button
                   type="button"
                   onClick={() => setActiveRoom(null)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-zinc-900 px-2.5 py-1 text-zinc-200 hover:bg-zinc-800"
+                  className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1 text-text hover:bg-surface-2"
                 >
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                   {t("media.room_leave")}
@@ -319,9 +319,9 @@ export function MediaView({
               value={roomName}
               onChange={(e) => setRoomName(e.target.value)}
               placeholder={t("media.room_name_placeholder")}
-              className="flex-1 rounded-xl border border-white/10 bg-zinc-950/70 px-3 py-2 text-xs text-white placeholder-zinc-500"
+              className="flex-1 rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text placeholder-zinc-500"
             />
-            <button type="submit" className="inline-flex items-center gap-1 rounded-xl bg-violet-500 px-3 py-2 text-xs font-semibold text-zinc-950 hover:bg-violet-400">
+            <button type="submit" className="inline-flex items-center gap-1 rounded-xl bg-violet-500 px-3 py-2 text-xs font-semibold text-on-accent hover:bg-violet-400">
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               {t("media.room_create")}
             </button>
@@ -332,20 +332,20 @@ export function MediaView({
               value={joinCode}
               onChange={(e) => setJoinCode(e.target.value)}
               placeholder={t("media.room_code_placeholder")}
-              className="flex-1 rounded-xl border border-white/10 bg-zinc-950/70 px-3 py-2 font-mono text-xs uppercase text-white placeholder-zinc-500"
+              className="flex-1 rounded-xl border border-border bg-bg/70 px-3 py-2 font-mono text-xs uppercase text-text placeholder-zinc-500"
             />
-            <button type="button" onClick={() => void handleJoinRoom(joinCode)} className="rounded-xl border border-white/10 bg-zinc-950/70 px-3 py-2 text-xs text-zinc-200 hover:bg-zinc-800">
+            <button type="button" onClick={() => void handleJoinRoom(joinCode)} className="rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text hover:bg-surface-2">
               {t("media.room_join")}
             </button>
           </div>
 
           {rooms.length === 0 ? (
-            <p className="text-xs text-zinc-400">{t("media.room_empty")}</p>
+            <p className="text-xs text-text-muted">{t("media.room_empty")}</p>
           ) : (
             <ul className="space-y-1.5">
               {rooms.map((r) => (
-                <li key={r.room_id} className="flex items-center justify-between rounded-xl border border-white/5 bg-zinc-950/60 px-3 py-2 text-xs">
-                  <span className="truncate text-zinc-200">{r.name} · <span className="font-mono text-zinc-500">{r.room_id}</span></span>
+                <li key={r.room_id} className="flex items-center justify-between rounded-xl border border-border bg-bg/60 px-3 py-2 text-xs">
+                  <span className="truncate text-text">{r.name} · <span className="font-mono text-text-subtle">{r.room_id}</span></span>
                   <button type="button" onClick={() => void handleJoinRoom(r.room_id)} className="text-violet-300 hover:text-violet-200">
                     {t("media.room_join")}
                   </button>

@@ -44,6 +44,8 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import de.faserf.mediacore.sync.PlaybackTrack
 import de.faserf.mediahub.controller.providerBadgeLabel
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 data class MusicCollectionDetail(
     val id: String,
@@ -89,7 +91,7 @@ fun MusicCollectionDetailView(
                 modifier = Modifier
                     .size(84.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFF1E293B)),
+                    .background(M3ExpressiveTokens.SurfaceContainerHigh),
                 contentAlignment = Alignment.Center,
             ) {
                 if (collection.artworkUrl.isNotBlank()) {
@@ -102,20 +104,20 @@ fun MusicCollectionDetailView(
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
-                    Icon(Icons.Default.MusicNote, null, tint = Color(0xFF7DD3FC), modifier = Modifier.size(34.dp))
+                    Icon(Icons.Default.MusicNote, null, tint = FaserfDarkColors.Info, modifier = Modifier.size(34.dp))
                 }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     providerBadgeLabel(collection.source),
-                    color = Color(0xFF38BDF8),
+                    color = M3ExpressiveTokens.AccentPrimary,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(collection.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     "${collection.subtitle} · ${collection.tracks.size} tracks",
-                    color = Color(0xFF94A3B8),
+                    color = M3ExpressiveTokens.OnSurfaceSubtle,
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -144,7 +146,7 @@ fun MusicCollectionDetailView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (isPlayingThis) Color(0x3338BDF8) else Color(0xFF141822))
+                        .background(if (isPlayingThis) Color(0x3338BDF8) else FaserfDarkColors.Surface2)
                         .clickable { onPlayTrack(track, collection.tracks) }
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -152,16 +154,16 @@ fun MusicCollectionDetailView(
                 ) {
                     Text(
                         "${idx + 1}",
-                        color = if (isPlayingThis) Color(0xFF38BDF8) else Color(0xFF64748B),
+                        color = if (isPlayingThis) M3ExpressiveTokens.AccentPrimary else FaserfDarkColors.TextSubtle,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(track.title, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(track.artist, color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(track.artist, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     IconButton(onClick = { onPlayNext(track) }, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.QueuePlayNext, "Play next", tint = Color(0xFFCBD5E1), modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.QueuePlayNext, "Play next", tint = M3ExpressiveTokens.OnSurfaceMuted, modifier = Modifier.size(18.dp))
                     }
                 }
             }

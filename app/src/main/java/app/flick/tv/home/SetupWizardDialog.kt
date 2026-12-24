@@ -70,6 +70,8 @@ import de.faserf.common.EcosystemConfigStore
 import de.faserf.settingsui.FaserfSetupWizardShell
 import de.faserf.settingsui.SetupWizardStepSpec
 import java.util.Locale
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Responsive 4-step Setup & Permissions Wizard for both Pixel Phone & Android TV:
@@ -202,7 +204,7 @@ fun SetupWizardDialog(
             SetupStep.WELCOME -> Text(
                 if (isDe) "Pixel 11 Pro / Android 18 Design auf dem Handy, Google TV Streamer Oberfläche auf dem TV."
                 else "Pixel 11 Pro / Android 18 design on Phone, Google TV Streamer experience on TV.",
-                color = Color(0xFF94A3B8),
+                color = M3ExpressiveTokens.OnSurfaceSubtle,
                 fontSize = 13.5.sp,
             )
             SetupStep.PERMISSIONS -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -246,13 +248,13 @@ fun SetupWizardDialog(
             SetupStep.PAIR_HUB -> Text(
                 if (isDe) "Scanne den QR-Code, um Home Assistant, Hermes, Medien & Updates über alle Geräte zu synchronisieren."
                 else "Scan the QR code to sync Home Assistant, Hermes, Media & Updates across all devices.",
-                color = Color(0xFF94A3B8),
+                color = M3ExpressiveTokens.OnSurfaceSubtle,
                 fontSize = 13.5.sp,
             )
             SetupStep.READY -> Text(
                 if (isDe) "Alles bereit! Du kannst später jederzeit in den Einstellungen Backups einspielen oder OTA-Updates prüfen."
                 else "You're all set! Restore backups or check OTA updates anytime inside Settings.",
-                color = Color(0xFF94A3B8),
+                color = M3ExpressiveTokens.OnSurfaceSubtle,
                 fontSize = 13.5.sp,
             )
         }
@@ -269,13 +271,13 @@ private fun WizardHeader(icon: ImageVector, accent: Color, title: String, body: 
             Icon(icon, null, tint = accent, modifier = Modifier.size(25.dp))
         }
         Text(title, style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.SemiBold)
-        Text(body, color = Color(0xFFCBD5E1), fontSize = 13.5.sp, lineHeight = 19.sp)
+        Text(body, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 13.5.sp, lineHeight = 19.sp)
     }
 }
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text.uppercase(), color = Color(0xFF94A3B8), fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+    Text(text.uppercase(), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
 }
 
 @Composable
@@ -285,14 +287,14 @@ private fun PermissionRow(item: SetupPermissionItem, isDe: Boolean, onGrant: () 
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(Color(0x521E293B))
-            .border(1.dp, if (item.granted) Color(0x4434D399) else Color(0x28FFFFFF), RoundedCornerShape(16.dp))
+            .border(1.dp, if (item.granted) Color(0x4434D399) else M3ExpressiveTokens.GlassHairline, RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(if (isDe) item.titleDe else item.titleEn, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-            Text(if (isDe) item.reasonDe else item.reasonEn, color = Color(0xFF94A3B8), fontSize = 11.5.sp, lineHeight = 15.sp)
+            Text(if (isDe) item.reasonDe else item.reasonEn, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.5.sp, lineHeight = 15.sp)
         }
         if (item.granted) {
             Row(
@@ -302,7 +304,7 @@ private fun PermissionRow(item: SetupPermissionItem, isDe: Boolean, onGrant: () 
                     .background(Color(0x3334D399), RoundedCornerShape(999.dp))
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             ) {
-                Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF34D399), modifier = Modifier.size(14.dp))
+                Icon(Icons.Default.CheckCircle, null, tint = FaserfDarkColors.Ok, modifier = Modifier.size(14.dp))
                 Text(stringResource(R.string.setup_granted), color = Color(0xFF6EE7B7), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         } else {
@@ -310,8 +312,8 @@ private fun PermissionRow(item: SetupPermissionItem, isDe: Boolean, onGrant: () 
                 onClick = onGrant,
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                 colors = ClickableSurfaceDefaults.colors(
-                    containerColor = Color(0xFF38BDF8),
-                    contentColor = Color(0xFF020617),
+                    containerColor = M3ExpressiveTokens.AccentPrimary,
+                    contentColor = M3ExpressiveTokens.SurfaceBase,
                     focusedContainerColor = Color.White,
                 ),
                 border = ClickableSurfaceDefaults.border(
@@ -335,8 +337,8 @@ private fun PrimaryPill(label: String, onClick: () -> Unit) {
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color(0xFF38BDF8),
-            contentColor = Color(0xFF020617),
+            containerColor = M3ExpressiveTokens.AccentPrimary,
+            contentColor = M3ExpressiveTokens.SurfaceBase,
             focusedContainerColor = Color.White,
         ),
         border = ClickableSurfaceDefaults.border(
@@ -356,10 +358,10 @@ private fun SecondaryPill(label: String, onClick: () -> Unit) {
             containerColor = Color(0x551E293B),
             contentColor = Color.White,
             focusedContainerColor = Color.White,
-            focusedContentColor = Color(0xFF020617),
+            focusedContentColor = M3ExpressiveTokens.SurfaceBase,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Color(0x28FFFFFF)), shape = RoundedCornerShape(999.dp)),
+            border = Border(BorderStroke(1.dp, M3ExpressiveTokens.GlassHairline), shape = RoundedCornerShape(999.dp)),
         ),
     ) {
         Text(label, fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp))

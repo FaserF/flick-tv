@@ -85,13 +85,13 @@ export function SettingsView({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-white">{t("settings.title")}</h1>
-        <p className="text-sm text-zinc-400">{t("settings.subtitle")}</p>
+        <h1 className="text-xl font-semibold text-text">{t("settings.title")}</h1>
+        <p className="text-sm text-text-muted">{t("settings.subtitle")}</p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section className="rounded-2xl border border-white/10 bg-zinc-900/50 p-5">
-          <h2 className="mb-3 text-sm font-semibold text-white">{t("settings.language")}</h2>
+        <section className="rounded-2xl border border-border bg-surface/50 p-5">
+          <h2 className="mb-3 text-sm font-semibold text-text">{t("settings.language")}</h2>
           <div className="flex flex-wrap gap-2">
             {langs.map((l) => (
               <button
@@ -103,8 +103,8 @@ export function SettingsView({
                 aria-pressed={mode === l.id}
                 className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
                   mode === l.id
-                    ? "bg-sky-500 text-zinc-950"
-                    : "border border-white/10 bg-zinc-950/60 text-zinc-300 hover:bg-zinc-800"
+                    ? "bg-sky-500 text-on-accent"
+                    : "border border-border bg-bg/60 text-text-muted hover:bg-surface-2"
                 }`}
               >
                 {l.label}
@@ -113,8 +113,8 @@ export function SettingsView({
           </div>
         </section>
 
-        <section className="rounded-2xl border border-white/10 bg-zinc-900/50 p-5">
-          <h2 className="mb-3 text-sm font-semibold text-white">{t("settings.theme")}</h2>
+        <section className="rounded-2xl border border-border bg-surface/50 p-5">
+          <h2 className="mb-3 text-sm font-semibold text-text">{t("settings.theme")}</h2>
           <div className="flex flex-wrap gap-2">
             {themes.map((th) => (
               <button
@@ -124,8 +124,8 @@ export function SettingsView({
                 aria-pressed={theme === th.id}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium transition ${
                   theme === th.id
-                    ? "bg-sky-500 text-zinc-950"
-                    : "border border-white/10 bg-zinc-950/60 text-zinc-300 hover:bg-zinc-800"
+                    ? "bg-sky-500 text-on-accent"
+                    : "border border-border bg-bg/60 text-text-muted hover:bg-surface-2"
                 }`}
               >
                 {th.icon}
@@ -136,22 +136,22 @@ export function SettingsView({
         </section>
       </div>
 
-      <section className="rounded-2xl border border-white/10 bg-zinc-900/50 p-5 space-y-3">
+      <section className="rounded-2xl border border-border bg-surface/50 p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-text">
             <Puzzle className="h-4 w-4 text-sky-400" aria-hidden="true" />
             {t("settings.plugin_sync_title")}
           </h2>
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
-              syncSummary.synced ? "bg-emerald-500/15 text-emerald-300" : "bg-zinc-800 text-zinc-300"
+              syncSummary.synced ? "bg-emerald-500/15 text-ok" : "bg-surface-2 text-text-muted"
             }`}
           >
             {syncSummary.synced ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> : <CloudOff className="h-3.5 w-3.5" aria-hidden="true" />}
             {syncSummary.synced ? t("plugins.sync_badge_synced") : t("plugins.sync_badge_offline")}
           </span>
         </div>
-        <p className="text-xs text-zinc-400">
+        <p className="text-xs text-text-muted">
           {t("plugins.installed_count", { enabled: syncSummary.count, total: syncSummary.count })} ·{" "}
           {syncSummary.lastSyncedAt
             ? t("plugins.last_synced", { time: syncSummary.lastSyncedAt.slice(0, 16).replace("T", " ") })
@@ -162,7 +162,7 @@ export function SettingsView({
             type="button"
             disabled={syncing}
             onClick={() => void handleSyncNow()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3.5 py-2 text-xs font-semibold text-zinc-950 hover:bg-sky-400 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3.5 py-2 text-xs font-semibold text-on-accent hover:bg-sky-400 disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "faserf-nonlinear-spin" : ""}`} aria-hidden="true" />
             {syncing ? t("plugins.syncing") : t("plugins.sync_now")}
@@ -171,7 +171,7 @@ export function SettingsView({
             <button
               type="button"
               onClick={onOpenPlugins}
-              className="rounded-xl border border-white/10 bg-zinc-950/60 px-3.5 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800"
+              className="rounded-xl border border-border bg-bg/60 px-3.5 py-2 text-xs font-medium text-text hover:bg-surface-2"
             >
               {t("settings.plugin_sync_open")}
             </button>
@@ -179,10 +179,10 @@ export function SettingsView({
         </div>
       </section>
 
-      <section className="rounded-2xl border border-white/10 bg-zinc-900/50 p-5 space-y-3">
+      <section className="rounded-2xl border border-border bg-surface/50 p-5 space-y-3">
         <div>
-          <h2 className="text-sm font-semibold text-white">{t("settings.plugins")}</h2>
-          <p className="text-xs text-zinc-400">{t("settings.plugins_note")}</p>
+          <h2 className="text-sm font-semibold text-text">{t("settings.plugins")}</h2>
+          <p className="text-xs text-text-muted">{t("settings.plugins_note")}</p>
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {FEATURE_LIST.map(([id, labelKey]) => {
@@ -190,9 +190,9 @@ export function SettingsView({
             return (
               <div
                 key={id}
-                className="flex items-center justify-between rounded-xl border border-white/5 bg-zinc-950/50 px-4 py-3 text-sm"
+                className="flex items-center justify-between rounded-xl border border-border bg-bg/50 px-4 py-3 text-sm"
               >
-                <span className="text-zinc-200">{t(labelKey)}</span>
+                <span className="text-text">{t(labelKey)}</span>
                 <button
                   type="button"
                   role="switch"
@@ -201,8 +201,8 @@ export function SettingsView({
                   onClick={() => void handleToggleFeature(id)}
                   className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
                     on
-                      ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/30"
-                      : "bg-zinc-800 text-zinc-400 hover:text-zinc-200"
+                      ? "bg-emerald-500/20 text-ok ring-1 ring-emerald-400/30"
+                      : "bg-surface-2 text-text-muted hover:text-text"
                   }`}
                 >
                   {on ? t("common.enabled") : t("common.disabled")}

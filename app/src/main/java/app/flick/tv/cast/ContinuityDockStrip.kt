@@ -39,6 +39,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Compact Live Continuity Dock & Live Activities strip across Phone & Android TV,
@@ -79,7 +81,7 @@ fun ContinuityDockStrip(
                 DockChip(
                     icon = Icons.Rounded.PlayArrow,
                     label = "${act.deviceName}: ${act.title}",
-                    accent = Color(0xFF34D399),
+                    accent = FaserfDarkColors.Ok,
                     onClick = { if (act.canPull) coordinator.requestPull(act.deviceId) },
                 )
             }
@@ -87,20 +89,20 @@ fun ContinuityDockStrip(
                 DockChip(
                     icon = Icons.Rounded.Devices,
                     label = "${entry.deviceName} · ${entry.title}",
-                    accent = Color(0xFF38BDF8),
+                    accent = M3ExpressiveTokens.AccentPrimary,
                     onClick = { coordinator.requestPull(entry.deviceId) },
                 )
             }
             DockChip(
                 icon = Icons.Rounded.ContentPaste,
                 label = "Clipboard (${clipboardHistory.size})",
-                accent = Color(0xFFFBBF24),
+                accent = FaserfDarkColors.Warn,
                 onClick = { showClipboard = true },
             )
             DockChip(
                 icon = Icons.Rounded.Nfc,
                 label = "NFC Tag",
-                accent = Color(0xFF7DD3FC),
+                accent = FaserfDarkColors.Info,
                 onClick = {
                     val target = coordinator.activeRemoteSession.value?.targetId
                         ?: coordinator.allTargets.value.firstOrNull()?.id

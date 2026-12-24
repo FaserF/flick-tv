@@ -21,10 +21,10 @@ android {
 
 dependencies {
     api(project(":core:faserf-common"))
-    api("de.faserf:automation-core:9.2.0")
-    api("de.faserf:updater-core:9.2.0")
-    implementation("de.faserf:updater-shizuku:9.2.0")
-    implementation("de.faserf:updater-root:9.2.0")
+    api("de.faserf:automation-core:10.0.0")
+    api("de.faserf:updater-core:10.0.0")
+    implementation("de.faserf:updater-shizuku:10.0.0")
+    implementation("de.faserf:updater-root:10.0.0")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.media:media:1.7.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")

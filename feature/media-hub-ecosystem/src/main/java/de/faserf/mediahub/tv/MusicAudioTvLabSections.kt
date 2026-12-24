@@ -43,6 +43,8 @@ import de.faserf.mediahub.controller.refreshTogetherRooms
 import de.faserf.mediahub.controller.toggleExtension
 import de.faserf.mediahub.controller.updateAllExtensions
 import kotlinx.coroutines.launch
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 @Composable
 internal fun ExtensionsSection(ui: NativePlayerUiState, controller: FaserfPlaybackController, onOpenAdminWeb: () -> Unit) {
@@ -53,7 +55,7 @@ internal fun ExtensionsSection(ui: NativePlayerUiState, controller: FaserfPlayba
             ActionChip("Admin WebView", onClick = onOpenAdminWeb)
         }
         if (ui.extensions.isEmpty()) {
-            Text(ui.catalogError.ifBlank { "No plugins reported by Media Hub." }, color = Color(0xFF94A3B8), fontSize = 13.sp)
+            Text(ui.catalogError.ifBlank { "No plugins reported by Media Hub." }, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 13.sp)
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(ui.extensions, key = { it.id }) { ext ->
@@ -63,7 +65,7 @@ internal fun ExtensionsSection(ui: NativePlayerUiState, controller: FaserfPlayba
                     ) {
                         Column {
                             Text("${ext.name}  v${ext.version}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text(if (ext.updateAvailable) "Update available" else ext.id, color = Color(0xFF94A3B8), fontSize = 12.sp)
+                            Text(if (ext.updateAvailable) "Update available" else ext.id, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
                         }
                         ActionChip(if (ext.enabled) "Enabled" else "Disabled", selected = ext.enabled) { controller.toggleExtension(ext.id, !ext.enabled) }
                     }
@@ -102,7 +104,7 @@ internal fun AudioLabSection(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.media_audio_dj_automix), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    if (syncNote.isNotBlank()) Text(syncNote, color = Color(0xFF7DD3FC), fontSize = 11.sp)
+                    if (syncNote.isNotBlank()) Text(syncNote, color = FaserfDarkColors.Info, fontSize = 11.sp)
                 }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     item {
@@ -183,7 +185,7 @@ internal fun TogetherSection(ui: NativePlayerUiState, controller: FaserfPlayback
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             ActionChip("Create Room") { controller.createTogetherRoom("Living Room") }
             ActionChip("Refresh Rooms", onClick = controller::refreshTogetherRooms)
-            if (ui.togetherRoomCode.isNotBlank()) Text("Active: ${ui.togetherRoomCode}", color = Color(0xFF38BDF8), fontSize = 13.sp)
+            if (ui.togetherRoomCode.isNotBlank()) Text("Active: ${ui.togetherRoomCode}", color = M3ExpressiveTokens.AccentPrimary, fontSize = 13.sp)
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(ui.togetherRooms, key = { it.id }) { room -> ActionChip("${room.name} (${room.members})") { controller.joinTogetherRoom(room.id) } }

@@ -61,6 +61,8 @@ import de.faserf.mediahub.controller.NativePlayerUiState
 import de.faserf.mediahub.controller.providerBadgeLabel
 import de.faserf.mediahub.controller.searchCatalog
 import de.faserf.mediahub.controller.toPlaybackTrack
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 internal val AI_MUSIC_MOODS: List<String> = listOf("Focus", "Chill", "Workout", "Synthwave", "Party")
 
@@ -79,7 +81,7 @@ internal fun TrackCard(track: PlaybackTrack, onClick: () -> Unit) {
         modifier = Modifier.width(204.dp),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF1E293B))) {
+            Box(Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(10.dp)).background(M3ExpressiveTokens.SurfaceContainerHigh)) {
                 if (track.artworkUrl.isNotBlank()) {
                     val ctx = LocalContext.current
                     AsyncImage(
@@ -92,19 +94,19 @@ internal fun TrackCard(track: PlaybackTrack, onClick: () -> Unit) {
                 if (track.source.isNotBlank()) {
                     Text(
                         providerBadgeLabel(track.source),
-                        color = Color(0xFF020617),
+                        color = M3ExpressiveTokens.SurfaceBase,
                         fontSize = 8.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .padding(6.dp)
-                            .background(Color(0xFF38BDF8), RoundedCornerShape(999.dp))
+                            .background(M3ExpressiveTokens.AccentPrimary, RoundedCornerShape(999.dp))
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
             }
             Text(track.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(track.artist.ifBlank { "Media Hub" }, color = Color(0xFF94A3B8), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track.artist.ifBlank { "Media Hub" }, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -140,7 +142,7 @@ internal fun MusicRecCard(item: MusicRecItem, onFocused: () -> Unit = {}, onClic
         Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Box(
                 Modifier.fillMaxWidth().height(108.dp).clip(RoundedCornerShape(10.dp))
-                    .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.28f), Color(0xFF1E293B)))),
+                    .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.28f), M3ExpressiveTokens.SurfaceContainerHigh))),
                 contentAlignment = Alignment.Center,
             ) {
                 if (item.artworkUrl.isNotBlank()) {
@@ -155,15 +157,15 @@ internal fun MusicRecCard(item: MusicRecItem, onFocused: () -> Unit = {}, onClic
                     Icon(Icons.Default.MusicNote, contentDescription = null, tint = accent, modifier = Modifier.size(34.dp))
                 }
                 Text(
-                    shortBadge, color = Color(0xFF020617), fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                    shortBadge, color = M3ExpressiveTokens.SurfaceBase, fontSize = 8.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(accent, RoundedCornerShape(999.dp)).padding(horizontal = 7.dp, vertical = 2.dp),
                 )
             }
             Text(item.title, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(item.artist, color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.artist, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (item.reason.isNotBlank()) {
-                Text(item.reason, color = Color(0xFF7DD3FC), fontSize = 10.sp, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(item.reason, color = FaserfDarkColors.Info, fontSize = 10.sp, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -175,8 +177,8 @@ internal fun ActionChip(label: String, selected: Boolean = false, onClick: () ->
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) Color(0xFF38BDF8) else Color(0x661C1C22),
-            contentColor = if (selected) Color(0xFF020617) else Color.White,
+            containerColor = if (selected) M3ExpressiveTokens.AccentPrimary else Color(0x661C1C22),
+            contentColor = if (selected) M3ExpressiveTokens.SurfaceBase else Color.White,
             focusedContainerColor = FaserfTvTokens.FocusFill, focusedContentColor = FaserfTvTokens.FocusInverseText,
         ),
     ) {
@@ -193,12 +195,12 @@ internal fun MoodChipRow(activeMood: String, isGenerating: Boolean, onSelectMood
                 onClick = { onSelectMood(mood) },
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                 colors = ClickableSurfaceDefaults.colors(
-                    containerColor = if (selected) Color(0xFF818CF8) else Color(0x66141822),
-                    contentColor = if (selected) Color(0xFF020617) else Color(0xFFE2E8F0),
+                    containerColor = if (selected) M3ExpressiveTokens.AccentTertiary else Color(0x66141822),
+                    contentColor = if (selected) M3ExpressiveTokens.SurfaceBase else FaserfDarkColors.Text,
                     focusedContainerColor = FaserfTvTokens.FocusFill, focusedContentColor = FaserfTvTokens.FocusInverseText,
                 ),
                 border = ClickableSurfaceDefaults.border(
-                    border = Border(BorderStroke(1.dp, if (selected) Color(0xFFC4B5FD) else Color(0x28FFFFFF)), shape = RoundedCornerShape(999.dp)),
+                    border = Border(BorderStroke(1.dp, if (selected) Color(0xFFC4B5FD) else M3ExpressiveTokens.GlassHairline), shape = RoundedCornerShape(999.dp)),
                     focusedBorder = Border(BorderStroke(FaserfTvTokens.FocusBorderDp.dp, Color.White), shape = RoundedCornerShape(999.dp)),
                 ),
             ) {
@@ -239,11 +241,11 @@ private fun RecShelfHeader(title: String, badge: String, count: Int) {
         Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         if (badge.isNotBlank()) {
             Text(
-                badge.uppercase(), color = Color(0xFF7DD3FC), fontSize = 9.5.sp, fontWeight = FontWeight.Bold,
+                badge.uppercase(), color = FaserfDarkColors.Info, fontSize = 9.5.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.background(Color(0x3338BDF8), RoundedCornerShape(999.dp)).padding(horizontal = 7.dp, vertical = 2.dp),
             )
         }
-        Text("$count", color = Color(0xFF94A3B8), fontSize = 11.sp)
+        Text("$count", color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp)
     }
 }
 
@@ -272,7 +274,7 @@ internal fun ShelvesAndLibrarySection(
                 if (ui.isLoadingCatalog) {
                     de.faserf.designsystem.glass.SkeletonMediaRow(titleWidth = 0.dp, count = 5, cardWidth = 176.dp, aspectRatio = 1f)
                 } else {
-                    Text("No tracks loaded for ${ui.activeProviderFilter.label} yet.", color = Color(0xFF94A3B8), fontSize = 13.sp)
+                    Text("No tracks loaded for ${ui.activeProviderFilter.label} yet.", color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 13.sp)
                 }
             } else {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -339,7 +341,7 @@ internal fun ShelvesAndLibrarySection(
                 if (ui.isLoadingCatalog) {
                     de.faserf.designsystem.glass.SkeletonMediaRow(titleWidth = 180.dp, count = 5, cardWidth = 190.dp, aspectRatio = 1f)
                 } else {
-                    Text(stringResource(R.string.media_no_music_shelves), color = Color(0xFF94A3B8), fontSize = 13.sp)
+                    Text(stringResource(R.string.media_no_music_shelves), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 13.sp)
                 }
             }
         }
@@ -359,7 +361,7 @@ internal fun SearchSection(
                 BasicTextField(
                     value = query, onValueChange = { query = it }, singleLine = true,
                     textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
-                    cursorBrush = SolidColor(Color(0xFF38BDF8)), modifier = Modifier.fillMaxWidth(),
+                    cursorBrush = SolidColor(M3ExpressiveTokens.AccentPrimary), modifier = Modifier.fillMaxWidth(),
                 )
             }
             ActionChip("Search") { controller.searchCatalog(query, ui.activeProviderFilter) }

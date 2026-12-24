@@ -71,6 +71,8 @@ import de.faserf.mediahub.tv.TvVideoPlayerOverlay
 import de.faserf.mediahub.tv.launchMediaTarget
 import de.faserf.mediahub.tv.resolvePreferredMediaTarget
 import kotlinx.coroutines.launch
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 private data class ActiveVideoPlayback(val title: String, val url: String, val subtitle: String, val isLive: Boolean)
 
@@ -80,7 +82,7 @@ private data class HeroSpotlight(
     val subtitle: String,
     val meta: String = "",
     val imageUrl: String = "",
-    val accent: Color = Color(0xFF38BDF8),
+    val accent: Color = M3ExpressiveTokens.AccentPrimary,
 )
 
 /**
@@ -182,9 +184,9 @@ fun MediaHubEcosystemScreen(
     LaunchedEffect(jfItems, seerrMovies, seerrSeries) {
         if (hero.imageUrl.isBlank()) {
             jfItems.firstOrNull()?.let { first ->
-                hero = HeroSpotlight("JELLYFIN", first.title, first.overview.ifBlank { first.subtitle }, listOfNotNull(first.year.ifBlank { null }, first.rating.takeIf { it.isNotBlank() }?.let { "★ $it" }).joinToString(" · "), first.backdropUrl.ifBlank { first.imageUrl }, Color(0xFF38BDF8))
+                hero = HeroSpotlight("JELLYFIN", first.title, first.overview.ifBlank { first.subtitle }, listOfNotNull(first.year.ifBlank { null }, first.rating.takeIf { it.isNotBlank() }?.let { "★ $it" }).joinToString(" · "), first.backdropUrl.ifBlank { first.imageUrl }, M3ExpressiveTokens.AccentPrimary)
             } ?: seerrMovies.firstOrNull()?.let { first ->
-                hero = HeroSpotlight("SEERR · MOVIE", first.title, first.overview.take(140), listOfNotNull(first.year.ifBlank { null }, first.rating.takeIf { it.isNotBlank() }?.let { "TMDb $it" }).joinToString(" · "), first.backdropUrl.ifBlank { first.posterUrl }, Color(0xFFFBBF24))
+                hero = HeroSpotlight("SEERR · MOVIE", first.title, first.overview.take(140), listOfNotNull(first.year.ifBlank { null }, first.rating.takeIf { it.isNotBlank() }?.let { "TMDb $it" }).joinToString(" · "), first.backdropUrl.ifBlank { first.posterUrl }, FaserfDarkColors.Warn)
             }
         }
     }
@@ -283,16 +285,16 @@ fun MediaHubEcosystemScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             hero.badge,
-                            color = Color(0xFF020617),
+                            color = M3ExpressiveTokens.SurfaceBase,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.background(hero.accent, RoundedCornerShape(999.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
                         )
                         if (hero.meta.isNotBlank()) Text(hero.meta, color = Color(0xFFFDE68A), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        if (statusMsg.isNotBlank()) Text(statusMsg, color = Color(0xFF7DD3FC), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (statusMsg.isNotBlank()) Text(statusMsg, color = FaserfDarkColors.Info, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Text(hero.title, style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(hero.subtitle, color = Color(0xFFE2E8F0), fontSize = 12.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(hero.subtitle, color = FaserfDarkColors.Text, fontSize = 12.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -328,7 +330,7 @@ fun MediaHubEcosystemScreen(
                                 meta = itm.rating.takeIf { it.isNotBlank() }?.let { "★ $it" }.orEmpty(),
                                 modifier = Modifier.onFocusChanged {
                                     if (it.isFocused) {
-                                        hero = HeroSpotlight("JELLYFIN", itm.title, itm.overview.ifBlank { itm.subtitle }, listOfNotNull(itm.year.ifBlank { null }, itm.rating.takeIf { r -> r.isNotBlank() }?.let { r -> "★ $r" }).joinToString(" · "), itm.backdropUrl.ifBlank { itm.imageUrl }, Color(0xFF38BDF8))
+                                        hero = HeroSpotlight("JELLYFIN", itm.title, itm.overview.ifBlank { itm.subtitle }, listOfNotNull(itm.year.ifBlank { null }, itm.rating.takeIf { r -> r.isNotBlank() }?.let { r -> "★ $r" }).joinToString(" · "), itm.backdropUrl.ifBlank { itm.imageUrl }, M3ExpressiveTokens.AccentPrimary)
                                     }
                                 },
                                 onClick = { selectedDetail = fromEcosystemItem(itm) },
@@ -355,7 +357,7 @@ fun MediaHubEcosystemScreen(
                                 meta = listOfNotNull(rec.imdb.takeIf { it.isNotBlank() }?.let { "★ $it" }, rec.qualityTag.ifBlank { null }).joinToString(" "),
                                 modifier = Modifier.onFocusChanged {
                                     if (it.isFocused) {
-                                        hero = HeroSpotlight("JELLYFIN · CINEMA", rec.title, rec.subtitle, listOfNotNull(rec.year.ifBlank { null }, rec.imdb.takeIf { r -> r.isNotBlank() }?.let { r -> "★ $r" }, rec.qualityTag.ifBlank { null }).joinToString(" · "), rec.backdropUrl, Color(0xFF818CF8))
+                                        hero = HeroSpotlight("JELLYFIN · CINEMA", rec.title, rec.subtitle, listOfNotNull(rec.year.ifBlank { null }, rec.imdb.takeIf { r -> r.isNotBlank() }?.let { r -> "★ $r" }, rec.qualityTag.ifBlank { null }).joinToString(" · "), rec.backdropUrl, M3ExpressiveTokens.AccentTertiary)
                                     }
                                 },
                                 onClick = { selectedDetail = fromJellyfinRec(rec) },
@@ -377,7 +379,7 @@ fun MediaHubEcosystemScreen(
                                 item = s,
                                 modifier = Modifier.onFocusChanged {
                                     if (it.isFocused) {
-                                        hero = HeroSpotlight("SEERR · ${seerrStatusLabel(s.status)}", s.title, s.overview.ifBlank { "Trending movie" }, listOfNotNull(s.year.ifBlank { null }, s.rating.takeIf { r -> r.isNotBlank() }?.let { r -> "TMDb $r" }).joinToString(" · "), s.backdropUrl.ifBlank { s.posterUrl }, Color(0xFFFBBF24))
+                                        hero = HeroSpotlight("SEERR · ${seerrStatusLabel(s.status)}", s.title, s.overview.ifBlank { "Trending movie" }, listOfNotNull(s.year.ifBlank { null }, s.rating.takeIf { r -> r.isNotBlank() }?.let { r -> "TMDb $r" }).joinToString(" · "), s.backdropUrl.ifBlank { s.posterUrl }, FaserfDarkColors.Warn)
                                     }
                                 },
                                 onClick = { selectedDetail = fromSeerrItem(s) },
@@ -399,7 +401,7 @@ fun MediaHubEcosystemScreen(
                                 item = s,
                                 modifier = Modifier.onFocusChanged {
                                     if (it.isFocused) {
-                                        hero = HeroSpotlight("SEERR · ${seerrStatusLabel(s.status)}", s.title, s.overview.ifBlank { "Trending series" }, listOfNotNull(s.year.ifBlank { null }, s.rating.takeIf { r -> r.isNotBlank() }?.let { r -> "TMDb $r" }).joinToString(" · "), s.backdropUrl.ifBlank { s.posterUrl }, Color(0xFFF59E0B))
+                                        hero = HeroSpotlight("SEERR · ${seerrStatusLabel(s.status)}", s.title, s.overview.ifBlank { "Trending series" }, listOfNotNull(s.year.ifBlank { null }, s.rating.takeIf { r -> r.isNotBlank() }?.let { r -> "TMDb $r" }).joinToString(" · "), s.backdropUrl.ifBlank { s.posterUrl }, M3ExpressiveTokens.AccentWarning)
                                     }
                                 },
                                 onClick = { selectedDetail = fromSeerrItem(s) },
@@ -421,7 +423,7 @@ fun MediaHubEcosystemScreen(
                                 ch = ch,
                                 modifier = Modifier.onFocusChanged {
                                     if (it.isFocused) {
-                                        hero = HeroSpotlight("LIVE TV · CH ${ch.number}", ch.name, ch.currentProgram.ifBlank { "Press OK to watch live" }, "", ch.logoUrl, Color(0xFF2DD4BF))
+                                        hero = HeroSpotlight("LIVE TV · CH ${ch.number}", ch.name, ch.currentProgram.ifBlank { "Press OK to watch live" }, "", ch.logoUrl, M3ExpressiveTokens.AccentSecondary)
                                     }
                                 },
                                 onClick = { selectedDetail = fromIptvChannel(ch) },
@@ -437,10 +439,10 @@ fun MediaHubEcosystemScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 MediaRowHeader("Media Players", "Direct launch")
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
-                    item { PlayerTile("Cinema", "Native Player", Icons.Default.Tv, Color(0xFFF59E0B)) { statusMsg = "Cinema plays natively inside the Cinema app." } }
-                    item { PlayerTile("Jellyfin", "Movies & Series", Icons.Default.Movie, Color(0xFF818CF8)) { launchTvApp(context, "org.jellyfin.androidtv") } }
+                    item { PlayerTile("Cinema", "Native Player", Icons.Default.Tv, M3ExpressiveTokens.AccentWarning) { statusMsg = "Cinema plays natively inside the Cinema app." } }
+                    item { PlayerTile("Jellyfin", "Movies & Series", Icons.Default.Movie, M3ExpressiveTokens.AccentTertiary) { launchTvApp(context, "org.jellyfin.androidtv") } }
                     item { PlayerTile("SmartTube", "Ad-free YouTube", Icons.Default.PlayArrow, Color(0xFFEF4444)) { launchTvApp(context, configStore.current.smartTubePackage) } }
-                    item { PlayerTile("Emby", "Live TV & Media", Icons.Default.LiveTv, Color(0xFF38BDF8)) { launchTvApp(context, "tv.emby.embyatv") } }
+                    item { PlayerTile("Emby", "Live TV & Media", Icons.Default.LiveTv, M3ExpressiveTokens.AccentPrimary) { launchTvApp(context, "tv.emby.embyatv") } }
                 }
             }
         }

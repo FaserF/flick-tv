@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.flick.tv.R
+import de.faserf.common.M3ExpressiveTokens
 
 @Composable
 internal fun ProfileSegment(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
@@ -43,7 +44,7 @@ internal fun ProfileSegment(label: String, selected: Boolean, modifier: Modifier
     ) {
         Text(
             text = label,
-            color = if (selected) MaterialTheme.colorScheme.onPrimary else Color(0xFFCBD5E1),
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else M3ExpressiveTokens.OnSurfaceMuted,
             fontSize = 12.5.sp,
             fontWeight = FontWeight.SemiBold,
         )
@@ -74,7 +75,7 @@ internal fun PrivateSpaceHeaderCard(unlocked: Boolean, onToggle: () -> Unit) {
             Text(stringResource(R.string.phone_private_space_title), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 stringResource(if (unlocked) R.string.phone_private_space_unlocked else R.string.phone_private_space_locked),
-                color = Color(0xFF94A3B8),
+                color = M3ExpressiveTokens.OnSurfaceSubtle,
                 fontSize = 11.5.sp,
             )
         }
@@ -92,7 +93,7 @@ internal fun SearchDispatchPill(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .background(Color(0x441E293B))
-            .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(16.dp))
+            .border(1.dp, M3ExpressiveTokens.GlassHairline, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

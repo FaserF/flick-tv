@@ -52,6 +52,8 @@ import app.flick.tv.ui.components.TvFocusSurface
 import app.flick.tv.ui.components.horizontalFadingEdges
 import app.flick.tv.ui.theme.TvLayout
 import de.faserf.common.FaserfLogger
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 internal data class TvInputItem(
     val id: String,
@@ -110,13 +112,13 @@ internal fun TvInputsQuickDialog(
     val context = LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF0F172A),
+        containerColor = M3ExpressiveTokens.SurfaceContainer,
         titleContentColor = Color.White,
-        textContentColor = Color(0xFFE2E8F0),
+        textContentColor = FaserfDarkColors.Text,
         title = { Text(stringResource(R.string.tv_inputs_title)) },
         text = {
             if (inputs.isEmpty()) {
-                Text(stringResource(R.string.tv_inputs_empty), fontSize = 13.sp, color = Color(0xFF94A3B8))
+                Text(stringResource(R.string.tv_inputs_empty), fontSize = 13.sp, color = M3ExpressiveTokens.OnSurfaceSubtle)
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     inputs.forEach { input ->
@@ -133,7 +135,7 @@ internal fun TvInputsQuickDialog(
                             ) {
                                 Box(
                                     Modifier.size(8.dp).clip(CircleShape)
-                                        .background(if (isStandby) Color(0xFFFBBF24) else Color(0xFF34D399)),
+                                        .background(if (isStandby) FaserfDarkColors.Warn else FaserfDarkColors.Ok),
                                 )
                                 Text(input.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                 Text(
@@ -143,7 +145,7 @@ internal fun TvInputsQuickDialog(
                                         else -> "Connected"
                                     },
                                     fontSize = 11.sp,
-                                    color = Color(0xFF94A3B8),
+                                    color = M3ExpressiveTokens.OnSurfaceSubtle,
                                 )
                             }
                         }
@@ -268,7 +270,7 @@ internal fun TvInputsRow(
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = if (isStandby) Color(0xFFFBBF24) else Color(0xFF7DD3FC),
+                        tint = if (isStandby) FaserfDarkColors.Warn else FaserfDarkColors.Info,
                         modifier = Modifier.size(22.dp),
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -282,7 +284,7 @@ internal fun TvInputsRow(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             Box(
                                 Modifier.size(6.dp).clip(CircleShape)
-                                    .background(if (isStandby) Color(0xFFFBBF24) else Color(0xFF34D399)),
+                                    .background(if (isStandby) FaserfDarkColors.Warn else FaserfDarkColors.Ok),
                             )
                             Text(
                                 text = when {
@@ -291,7 +293,7 @@ internal fun TvInputsRow(
                                     else -> "Connected"
                                 },
                                 fontSize = 9.5.sp,
-                                color = Color(0xFF94A3B8),
+                                color = M3ExpressiveTokens.OnSurfaceSubtle,
                                 maxLines = 1,
                             )
                         }

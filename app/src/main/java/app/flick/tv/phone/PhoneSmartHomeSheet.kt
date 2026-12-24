@@ -64,6 +64,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 private enum class SmartHomeTab { PINNED, LIGHTS, CLIMATE, SCENES, AMBILIGHT, WIDGETS }
 
@@ -160,7 +162,7 @@ fun PhoneSmartHomeSheet(
                     val active = tab == activeTab
                     Text(
                         text = stringResource(labelRes),
-                        color = if (active) MaterialTheme.colorScheme.onPrimary else Color(0xFFCBD5E1),
+                        color = if (active) MaterialTheme.colorScheme.onPrimary else M3ExpressiveTokens.OnSurfaceMuted,
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier
@@ -186,7 +188,7 @@ fun PhoneSmartHomeSheet(
                 ) {
                     Text(
                         text = if (cfg.haConfigured) "No matching Home Assistant entities" else stringResource(R.string.phone_connect_cta),
-                        color = if (cfg.haConfigured) Color(0xFF94A3B8) else MaterialTheme.colorScheme.primary,
+                        color = if (cfg.haConfigured) M3ExpressiveTokens.OnSurfaceSubtle else MaterialTheme.colorScheme.primary,
                         fontSize = 14.sp,
                         modifier = Modifier.clickable(enabled = !cfg.haConfigured) { onDismiss(); onOpenFullHa() }.padding(12.dp),
                     )
@@ -260,11 +262,11 @@ private fun SmartEntityControlRow(
                     modifier = Modifier.size(36.dp).clip(CircleShape).background(if (isOn) Color(0x4438BDF8) else Color(0x26FFFFFF)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(icon, contentDescription = null, tint = if (isOn) Color(0xFF7DD3FC) else Color(0xFF94A3B8), modifier = Modifier.size(19.dp))
+                    Icon(icon, contentDescription = null, tint = if (isOn) FaserfDarkColors.Info else M3ExpressiveTokens.OnSurfaceSubtle, modifier = Modifier.size(19.dp))
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(entity.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(entity.detail.ifBlank { entity.state.uppercase() }, color = Color(0xFF94A3B8), fontSize = 11.5.sp, maxLines = 1)
+                    Text(entity.detail.ifBlank { entity.state.uppercase() }, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.5.sp, maxLines = 1)
                 }
                 if (entity.domain == "scene" || entity.domain == "script") {
                     Text(
@@ -272,7 +274,7 @@ private fun SmartEntityControlRow(
                         color = Color(0xFF082F49),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0xFF7DD3FC)).clickable(onClick = onToggle).padding(horizontal = 14.dp, vertical = 6.dp),
+                        modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(FaserfDarkColors.Info).clickable(onClick = onToggle).padding(horizontal = 14.dp, vertical = 6.dp),
                     )
                 } else {
                     Switch(checked = isOn, onCheckedChange = { onToggle() })
@@ -281,7 +283,7 @@ private fun SmartEntityControlRow(
 
             if (entity.domain == "light" && isOn) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Rounded.Palette, null, tint = Color(0xFFFBBF24), modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Palette, null, tint = FaserfDarkColors.Warn, modifier = Modifier.size(16.dp))
                     Slider(
                         value = briSlider,
                         onValueChange = { briSlider = it },
@@ -289,13 +291,13 @@ private fun SmartEntityControlRow(
                         valueRange = 1f..255f,
                         modifier = Modifier.weight(1f),
                     )
-                    Text("${(briSlider * 100f / 255f).toInt()}%", color = Color(0xFFE2E8F0), fontSize = 11.sp)
+                    Text("${(briSlider * 100f / 255f).toInt()}%", color = FaserfDarkColors.Text, fontSize = 11.sp)
                 }
             }
 
             if (entity.domain == "climate") {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.phone_climate_target), color = Color(0xFF94A3B8), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.phone_climate_target), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp, modifier = Modifier.weight(1f))
                     IconButton(onClick = { targetTemp = (targetTemp - 0.5f).coerceAtLeast(10f); onSetTemperature(targetTemp) }, modifier = Modifier.size(30.dp)) {
                         Icon(Icons.Rounded.Remove, contentDescription = "Decrease temp", tint = Color.White)
                     }

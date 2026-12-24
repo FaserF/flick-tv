@@ -11,6 +11,7 @@ export interface ProviderVaultPanelProps {
 const LABELS: Record<string, string> = {
   spotify: "Spotify Session / Cookie",
   youtube_music: "YouTube Music Cookie",
+  youtube_oauth: "YouTube Account (Cross-Device Sync)",
   lastfm: "Last.fm Session Key",
   listenbrainz: "ListenBrainz Token",
   maloja: "Maloja API Key",
@@ -33,33 +34,33 @@ export function ProviderVaultPanel({ entries, onSave, onDelete }: ProviderVaultP
   );
 
   return (
-    <section className="space-y-3 rounded-2xl border border-white/10 bg-white/5 p-4">
+    <section className="space-y-3 rounded-2xl border border-border bg-surface-2/70 p-4">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-text">
           <Shield className="h-4 w-4 text-emerald-400" /> Encrypted Provider Vault
         </h3>
-        <span className="text-[11px] text-zinc-400">Masked by Spoiler Veil</span>
+        <span className="text-[11px] text-text-muted">Masked by Spoiler Veil</span>
       </div>
       <div className="grid gap-3 md:grid-cols-2">
         {merged.map((entry) => {
           const isShown = revealed[entry.provider] === true;
           return (
-            <div key={entry.provider} className="space-y-2 rounded-xl border border-white/10 bg-black/30 p-3 text-xs">
+            <div key={entry.provider} className="space-y-2 rounded-xl border border-border bg-overlay/50 p-3 text-xs">
               <div className="flex items-center justify-between">
-                <span className="font-medium text-zinc-200">{LABELS[entry.provider] ?? entry.provider}</span>
+                <span className="font-medium text-text">{LABELS[entry.provider] ?? entry.provider}</span>
                 {entry.configured && (
                   <button
                     type="button"
                     aria-label={`Toggle reveal ${entry.provider}`}
                     onClick={() => setRevealed((p) => ({ ...p, [entry.provider]: !isShown }))}
-                    className="text-zinc-400 hover:text-white"
+                    className="text-text-muted hover:text-text"
                   >
                     {isShown ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                   </button>
                 )}
               </div>
               {entry.configured && (
-                <div className={`rounded-lg bg-white/5 px-2.5 py-1.5 font-mono text-[11px] ${isShown ? "text-emerald-300" : "blur-sm select-none text-zinc-400"}`}>
+                <div className={`rounded-lg bg-surface-2/70 px-2.5 py-1.5 font-mono text-[11px] ${isShown ? "text-ok" : "blur-sm select-none text-text-muted"}`}>
                   {entry.preview || "••••••••••••"}
                 </div>
               )}
@@ -70,7 +71,7 @@ export function ProviderVaultPanel({ entries, onSave, onDelete }: ProviderVaultP
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     placeholder="Paste token or cookie..."
-                    className="min-w-0 flex-1 rounded-lg border border-white/15 bg-black/40 px-2.5 py-1.5 text-xs text-white"
+                    className="min-w-0 flex-1 rounded-lg border border-border-strong bg-overlay/60 px-2.5 py-1.5 text-xs text-text"
                   />
                   <button
                     type="button"
@@ -80,7 +81,7 @@ export function ProviderVaultPanel({ entries, onSave, onDelete }: ProviderVaultP
                       setDraft("");
                       setEditing(null);
                     }}
-                    className="rounded-lg bg-emerald-500 px-3 py-1.5 font-semibold text-zinc-950"
+                    className="rounded-lg bg-emerald-500 px-3 py-1.5 font-semibold text-on-accent"
                   >
                     Save
                   </button>
@@ -93,7 +94,7 @@ export function ProviderVaultPanel({ entries, onSave, onDelete }: ProviderVaultP
                       setEditing(entry.provider);
                       setDraft("");
                     }}
-                    className="rounded-lg border border-white/15 px-2.5 py-1 font-medium text-zinc-200 hover:bg-white/10"
+                    className="rounded-lg border border-border-strong px-2.5 py-1 font-medium text-text hover:bg-surface-2"
                   >
                     {entry.configured ? "Rotate" : "Add"}
                   </button>
@@ -101,7 +102,7 @@ export function ProviderVaultPanel({ entries, onSave, onDelete }: ProviderVaultP
                     <button
                       type="button"
                       onClick={() => void onDelete(entry.provider)}
-                      className="flex items-center gap-1 rounded-lg px-2 py-1 text-rose-300 hover:bg-rose-500/15"
+                      className="flex items-center gap-1 rounded-lg px-2 py-1 text-err hover:bg-rose-500/15"
                     >
                       <Trash2 className="h-3 w-3" /> Remove
                     </button>

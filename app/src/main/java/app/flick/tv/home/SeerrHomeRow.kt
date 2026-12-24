@@ -42,6 +42,8 @@ import coil.request.ImageRequest
 import de.faserf.common.SeerrWallpaperItem
 import de.faserf.mediahub.SeerrDiscoverItem
 import de.faserf.mediahub.seerrStatusLabel
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Compact Seerr Trending rail for Home ("For you") matching Projectivy active-row focus styling.
@@ -119,9 +121,9 @@ private fun SeerrHomeCard(
             .build()
     }
     val statusColor = when (item.status) {
-        5 -> Color(0xFF22C55E)
-        2, 3 -> Color(0xFFF59E0B)
-        else -> Color(0xFFFBBF24)
+        5 -> M3ExpressiveTokens.AccentPositive
+        2, 3 -> M3ExpressiveTokens.AccentWarning
+        else -> FaserfDarkColors.Warn
     }
     TvFocusSurface(
         onClick = onClick,
@@ -154,14 +156,14 @@ private fun SeerrHomeCard(
         ) {
             Text(
                 "SEERR",
-                color = Color(0xFF020617),
+                color = M3ExpressiveTokens.SurfaceBase,
                 fontSize = 7.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0xFFFBBF24)).padding(horizontal = 5.dp, vertical = 2.dp),
+                modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(FaserfDarkColors.Warn).padding(horizontal = 5.dp, vertical = 2.dp),
             )
             Text(
                 seerrStatusLabel(item.status),
-                color = if (item.status == 5) Color(0xFF022C22) else Color(0xFF020617),
+                color = if (item.status == 5) Color(0xFF022C22) else M3ExpressiveTokens.SurfaceBase,
                 fontSize = 7.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(statusColor).padding(horizontal = 5.dp, vertical = 2.dp),
@@ -180,7 +182,7 @@ private fun SeerrHomeCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (item.rating.isNotBlank()) Text("★ ${item.rating}", color = Color(0xFFF5C518), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                if (item.year.isNotBlank()) Text(item.year, color = Color(0xFFE2E8F0), fontSize = 7.5.sp, maxLines = 1)
+                if (item.year.isNotBlank()) Text(item.year, color = FaserfDarkColors.Text, fontSize = 7.5.sp, maxLines = 1)
             }
         }
         Column(
@@ -188,7 +190,7 @@ private fun SeerrHomeCard(
             verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-            Text(if (item.mediaType.equals("tv", true)) "Series" else "Movie", maxLines = 1, color = Color(0xFFCBD5E1), fontSize = 9.5.sp)
+            Text(if (item.mediaType.equals("tv", true)) "Series" else "Movie", maxLines = 1, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 9.5.sp)
         }
     }
 }

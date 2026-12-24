@@ -56,6 +56,7 @@ import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import kotlinx.coroutines.delay
+import de.faserf.common.M3ExpressiveTokens
 
 data class NowPlayingBannerState(
     val isPlaying: Boolean,
@@ -83,7 +84,7 @@ fun NowPlayingStudioCard(
     onOpenApp: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val accent = if (state.isSpotify) Color(0xFF22C55E) else Color(0xFF38BDF8)
+    val accent = if (state.isSpotify) M3ExpressiveTokens.AccentPositive else M3ExpressiveTokens.AccentPrimary
     val lifecycleOwner = LocalLifecycleOwner.current
     val ctx = LocalContext.current
     var livePosMs by remember(state.title, state.positionMs, state.isPlaying) { mutableLongStateOf(state.positionMs) }
@@ -116,7 +117,7 @@ fun NowPlayingStudioCard(
             modifier = Modifier
                 .size(86.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF1E293B)),
+                .background(M3ExpressiveTokens.SurfaceContainerHigh),
             contentAlignment = Alignment.Center,
         ) {
             when {
@@ -158,7 +159,7 @@ fun NowPlayingStudioCard(
                 )
                 Text(
                     listOf(state.artist, state.album).filter { it.isNotBlank() }.joinToString(" · "),
-                    color = Color(0xFFCBD5E1),
+                    color = M3ExpressiveTokens.OnSurfaceMuted,
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -166,11 +167,11 @@ fun NowPlayingStudioCard(
             }
             if (state.durationMs > 0L) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(formatTime(livePosMs), color = Color(0xFF94A3B8), fontSize = 10.sp)
+                    Text(formatTime(livePosMs), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 10.sp)
                     Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f))) {
                         Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(accent, CircleShape))
                     }
-                    Text(formatTime(state.durationMs), color = Color(0xFF94A3B8), fontSize = 10.sp)
+                    Text(formatTime(state.durationMs), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 10.sp)
                 }
             }
         }
@@ -181,7 +182,7 @@ fun NowPlayingStudioCard(
             Surface(
                 onClick = onOpenApp,
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x551E293B), contentColor = Color.White, focusedContainerColor = accent, focusedContentColor = Color(0xFF020617)),
+                colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x551E293B), contentColor = Color.White, focusedContainerColor = accent, focusedContentColor = M3ExpressiveTokens.SurfaceBase),
                 border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(1.dp, accent.copy(alpha = 0.4f)), shape = RoundedCornerShape(999.dp))),
             ) {
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -198,7 +199,7 @@ private fun StudioCircleBtn(icon: ImageVector, desc: String, accent: Color, size
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(CircleShape),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x551E293B), contentColor = Color.White, focusedContainerColor = accent, focusedContentColor = Color(0xFF020617)),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x551E293B), contentColor = Color.White, focusedContainerColor = accent, focusedContentColor = M3ExpressiveTokens.SurfaceBase),
         border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = CircleShape)),
         modifier = Modifier.size(sizeDp.dp),
     ) {

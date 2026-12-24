@@ -27,6 +27,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import de.faserf.common.NowPlayingDreamBus
+import de.faserf.common.M3ExpressiveTokens
 
 /**
  * Resizable M3-inspired Glance Home AppWidget wired to live [NowPlayingDreamBus] state.
@@ -39,7 +40,7 @@ class FaserfMediaGlanceWidget : GlanceAppWidget() {
         val title = snap?.title?.takeIf { it.isNotBlank() } ?: "Ready to play"
         val subtitle = snap?.artist?.takeIf { it.isNotBlank() } ?: "Tap to open Media Hub & Hermes"
         val glyph = if (snap?.isPlaying == true) "⏸" else "▶"
-        val accent = Color(0xFF38BDF8)
+        val accent = M3ExpressiveTokens.AccentPrimary
 
         provideContent {
             val rootMod = GlanceModifier
@@ -67,7 +68,7 @@ class FaserfMediaGlanceWidget : GlanceAppWidget() {
                     )
                     Text(
                         text = subtitle,
-                        style = TextStyle(color = ColorProvider(Color(0xFFCBD5E1)), fontSize = 12.sp),
+                        style = TextStyle(color = ColorProvider(M3ExpressiveTokens.OnSurfaceMuted), fontSize = 12.sp),
                         maxLines = 1,
                     )
                 }

@@ -47,6 +47,8 @@ import de.faserf.common.HaAuthManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.net.URI
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Real TV SSO & QR Code sign-in modal:
@@ -230,14 +232,14 @@ fun QrSsoLoginDialog(
                 verticalArrangement = Arrangement.spacedBy(11.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.size(9.dp).background(if (connectedUser != null) Color(0xFF22C55E) else Color(0xFF38BDF8), CircleShape))
-                    Text(stringResource(R.string.ui_ha_sso_badge), color = Color(0xFF38BDF8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Box(Modifier.size(9.dp).background(if (connectedUser != null) M3ExpressiveTokens.AccentPositive else M3ExpressiveTokens.AccentPrimary, CircleShape))
+                    Text(stringResource(R.string.ui_ha_sso_badge), color = M3ExpressiveTokens.AccentPrimary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     if (targetHost.isNotBlank()) {
-                        Text("· $targetHost", color = Color(0xFF7DD3FC), fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                        Text("· $targetHost", color = FaserfDarkColors.Info, fontSize = 10.sp, fontWeight = FontWeight.Medium)
                     }
                 }
                 Text(stringResource(R.string.ui_sign_in_qr), style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
-                Text(statusText, color = Color(0xFFCBD5E1), fontSize = 12.5.sp)
+                Text(statusText, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 12.5.sp)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (userCode.isNotBlank()) {
                         Box(
@@ -255,7 +257,7 @@ fun QrSsoLoginDialog(
                         val ss = secondsLeft % 60
                         Text(
                             "Expires in %d:%02d".format(mm, ss),
-                            color = if (secondsLeft < 45) Color(0xFFFB7185) else Color(0xFF94A3B8),
+                            color = if (secondsLeft < 45) M3ExpressiveTokens.AccentDanger else M3ExpressiveTokens.OnSurfaceSubtle,
                             fontSize = 11.sp,
                         )
                     }
@@ -263,7 +265,7 @@ fun QrSsoLoginDialog(
                 if (fallbackUrl.isNotBlank() && connectedUser == null) {
                     Text(
                         "Manual token fallback: $fallbackUrl",
-                        color = Color(0xFF94A3B8),
+                        color = M3ExpressiveTokens.OnSurfaceSubtle,
                         fontSize = 10.5.sp,
                     )
                 }
@@ -271,7 +273,7 @@ fun QrSsoLoginDialog(
                     Surface(
                         onClick = { retryKey++ },
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF38BDF8), contentColor = Color(0xFF020617), focusedContainerColor = Color.White, focusedContentColor = Color(0xFF020617)),
+                        colors = ClickableSurfaceDefaults.colors(containerColor = M3ExpressiveTokens.AccentPrimary, contentColor = M3ExpressiveTokens.SurfaceBase, focusedContainerColor = Color.White, focusedContentColor = M3ExpressiveTokens.SurfaceBase),
                     ) {
                         Row(Modifier.padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Default.Refresh, null, modifier = Modifier.size(16.dp))
@@ -281,7 +283,7 @@ fun QrSsoLoginDialog(
                     Surface(
                         onClick = onDismiss,
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x551E293B), contentColor = Color.White, focusedContainerColor = Color(0xFF38BDF8), focusedContentColor = Color(0xFF020617)),
+                        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x551E293B), contentColor = Color.White, focusedContainerColor = M3ExpressiveTokens.AccentPrimary, focusedContentColor = M3ExpressiveTokens.SurfaceBase),
                     ) {
                         Text(if (connectedUser != null) "Done" else "Close", fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
                     }

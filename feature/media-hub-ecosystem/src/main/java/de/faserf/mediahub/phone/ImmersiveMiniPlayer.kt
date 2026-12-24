@@ -55,6 +55,7 @@ import de.faserf.designsystem.motion.drawInvalidation
 import de.faserf.designsystem.motion.pressHint
 import de.faserf.mediahub.controller.FaserfPlaybackController
 import kotlin.math.abs
+import de.faserf.common.M3ExpressiveTokens
 
 /**
  * Conditional `56.dp` glass capsule anchored above the Pixel 17 QSB/Hotseat dock:
@@ -109,7 +110,7 @@ fun ImmersiveMiniPlayer(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFF1E293B)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(40.dp).clip(CircleShape).background(M3ExpressiveTokens.SurfaceContainerHigh), contentAlignment = Alignment.Center) {
                     if (track.artworkUrl.isNotBlank()) {
                         val artCtx = LocalContext.current
                         AsyncImage(
@@ -119,14 +120,14 @@ fun ImmersiveMiniPlayer(
                             modifier = Modifier.fillMaxSize(),
                         )
                     } else {
-                        Icon(Icons.Default.MusicNote, null, tint = Color(0xFF38BDF8), modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.MusicNote, null, tint = M3ExpressiveTokens.AccentPrimary, modifier = Modifier.size(20.dp))
                     }
                 }
                 Column(Modifier.weight(1f)) {
                     Text(track.title.ifBlank { "Now Playing" }, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(track.artist, color = Color(0xCCCBD5E1), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                BeatReactiveBars(isPlaying = ui.isPlaying, color = Color(0xFF38BDF8))
+                BeatReactiveBars(isPlaying = ui.isPlaying, color = M3ExpressiveTokens.AccentPrimary)
                 if (onCastClick != null) {
                     Box(
                         modifier = Modifier.size(34.dp).clip(CircleShape).background(Color(0x26FFFFFF)).clickable(onClick = onCastClick),
@@ -157,7 +158,7 @@ private fun Modifier.miniPlayerProgressLine(
     val frac = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else controller.progressClock.fraction()
     return this.drawInvalidation(controller.drawSignal) {
         drawLine(
-            color = Color(0xFF38BDF8),
+            color = M3ExpressiveTokens.AccentPrimary,
             start = Offset(18.dp.toPx(), size.height - 2.dp.toPx()),
             end = Offset(18.dp.toPx() + (size.width - 36.dp.toPx()) * frac, size.height - 2.dp.toPx()),
             strokeWidth = 2.dp.toPx(),

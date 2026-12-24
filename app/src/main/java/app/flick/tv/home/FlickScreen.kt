@@ -90,6 +90,8 @@ import de.faserf.videohub.VideoHubItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 internal sealed interface HomePanel {
     data object Settings : HomePanel
@@ -440,8 +442,8 @@ fun FlickScreen(
             contentPadding = PaddingValues(top = effectiveTopSpacerDp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (!homeText.isNullOrBlank()) item(key = "home-banner-text") { Text(homeText, style = messageStyle, color = Color(0xFFE2E8F0), modifier = Modifier.padding(horizontal = rowStartPad)) }
-            if (moving != null) item(key = "moving-hint") { Text(stringResource(R.string.tv_moving_hint), style = MaterialTheme.typography.bodySmall, color = Color(0xFF38BDF8), modifier = Modifier.padding(horizontal = rowStartPad)) }
+            if (!homeText.isNullOrBlank()) item(key = "home-banner-text") { Text(homeText, style = messageStyle, color = FaserfDarkColors.Text, modifier = Modifier.padding(horizontal = rowStartPad)) }
+            if (moving != null) item(key = "moving-hint") { Text(stringResource(R.string.tv_moving_hint), style = MaterialTheme.typography.bodySmall, color = M3ExpressiveTokens.AccentPrimary, modifier = Modifier.padding(horizontal = rowStartPad)) }
             renderFlickHomeRows(orderedRows, rowCtx)
         }
 

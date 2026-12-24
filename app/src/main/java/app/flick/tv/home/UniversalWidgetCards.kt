@@ -37,6 +37,8 @@ import de.faserf.common.OsDateTimeFormat
 import de.faserf.common.SmartFeedCard
 import java.util.Calendar
 import java.util.Date
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Unified Pixel-grade Smart Widgets Bento Grid shared across Android TV & Pixel Phone.
@@ -112,10 +114,10 @@ fun UniversalWidgetsGrid(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.widgets_title), color = Color.White, fontSize = if (isPhone) 19.sp else 24.sp, fontWeight = FontWeight.Bold)
-            Text(stringResource(R.string.widgets_hidden_empty), color = Color(0xFFCBD5E1), fontSize = 13.sp)
+            Text(stringResource(R.string.widgets_hidden_empty), color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 13.sp)
             WidgetActionChip(
                 label = stringResource(R.string.widgets_reset_order),
-                accent = Color(0xFF94A3B8),
+                accent = M3ExpressiveTokens.OnSurfaceSubtle,
                 icon = Icons.Default.Refresh,
                 onClick = { prefs = SmartWidgetPrefsStore.reset(context) },
             )
@@ -144,21 +146,21 @@ fun UniversalWidgetsGrid(
                             fontWeight = FontWeight.Bold,
                         )
                         if (!isPhone) {
-                            Text(stringResource(R.string.widgets_subtitle), color = Color(0xFF94A3B8), fontSize = 12.sp)
+                            Text(stringResource(R.string.widgets_subtitle), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (customizing || prefs.hiddenIds.isNotEmpty() || prefs.manualOrder.isNotEmpty() || prefs.pinnedIds.isNotEmpty()) {
                             WidgetActionChip(
                                 label = stringResource(R.string.widgets_reset_order),
-                                accent = Color(0xFF94A3B8),
+                                accent = M3ExpressiveTokens.OnSurfaceSubtle,
                                 icon = Icons.Default.Refresh,
                                 onClick = { prefs = SmartWidgetPrefsStore.reset(context) },
                             )
                         }
                         WidgetActionChip(
                             label = stringResource(if (customizing) R.string.widgets_done else R.string.widgets_customize),
-                            accent = if (customizing) Color(0xFF34D399) else Color(0xFF38BDF8),
+                            accent = if (customizing) FaserfDarkColors.Ok else M3ExpressiveTokens.AccentPrimary,
                             icon = if (customizing) Icons.Default.Check else Icons.Default.Tune,
                             onClick = { customizing = !customizing },
                         )
@@ -235,7 +237,7 @@ fun UniversalWidgetsGrid(
                             title = "Private DNS",
                             subtitle = "Cycle Off / Auto / custom DoT",
                             badge = "DNS",
-                            accent = Color(0xFF38BDF8),
+                            accent = M3ExpressiveTokens.AccentPrimary,
                             isPhone = isPhone,
                             onClick = {
                                 (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
@@ -248,7 +250,7 @@ fun UniversalWidgetsGrid(
                             title = "Tailscale",
                             subtitle = "Mesh VPN status & Taildrop",
                             badge = "VPN",
-                            accent = Color(0xFF34D399),
+                            accent = FaserfDarkColors.Ok,
                             isPhone = isPhone,
                             onClick = {
                                 (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
@@ -261,7 +263,7 @@ fun UniversalWidgetsGrid(
                             title = "DBF Departures",
                             subtitle = "Live train times & delay alerts",
                             badge = "LIVE",
-                            accent = Color(0xFFFBBF24),
+                            accent = FaserfDarkColors.Warn,
                             isPhone = isPhone,
                             onClick = {
                                 (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
@@ -274,7 +276,7 @@ fun UniversalWidgetsGrid(
                             title = "Finance Hub",
                             subtitle = "Net worth, cashflow & budgets",
                             badge = "HA",
-                            accent = Color(0xFF34D399),
+                            accent = FaserfDarkColors.Ok,
                             isPhone = isPhone,
                             onClick = {
                                 (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
@@ -300,7 +302,7 @@ fun UniversalWidgetsGrid(
                             title = "ShieldDNS",
                             subtitle = "Pause blocking & DoT bridge",
                             badge = "SEC",
-                            accent = Color(0xFF818CF8),
+                            accent = M3ExpressiveTokens.AccentTertiary,
                             isPhone = isPhone,
                             onClick = {
                                 (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
@@ -326,7 +328,7 @@ fun UniversalWidgetsGrid(
                             title = "Paperless-ngx",
                             subtitle = "Share PDFs & scan documents",
                             badge = "DOC",
-                            accent = Color(0xFF38BDF8),
+                            accent = M3ExpressiveTokens.AccentPrimary,
                             isPhone = isPhone,
                             onClick = {
                                 (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(

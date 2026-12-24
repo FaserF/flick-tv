@@ -82,6 +82,8 @@ import de.faserf.mediahub.controller.refreshTogetherRooms
 import de.faserf.mediahub.controller.searchCatalog
 import kotlinx.coroutines.launch
 import java.util.Calendar
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 private enum class MusicTvSection(val label: String, val icon: ImageVector) {
     Shelves("Shelves", Icons.Default.Home),
@@ -231,7 +233,7 @@ fun MusicAudioTvScreen(
                 title = stringResource(R.string.media_music_audio),
                 subtitle = subtitle,
                 statusPill = ui.activeProviderFilter.label,
-                accentColor = Color(0xFF7DD3FC),
+                accentColor = FaserfDarkColors.Info,
                 trailingContent = {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Surface(
@@ -239,7 +241,7 @@ fun MusicAudioTvScreen(
                             shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                             colors = ClickableSurfaceDefaults.colors(
                                 containerColor = Color(0x661C1C22),
-                                contentColor = Color(0xFF38BDF8),
+                                contentColor = M3ExpressiveTokens.AccentPrimary,
                                 focusedContainerColor = FaserfTvTokens.FocusFill,
                                 focusedContentColor = FaserfTvTokens.FocusInverseText,
                             ),

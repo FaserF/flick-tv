@@ -46,6 +46,8 @@ import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import de.faserf.designsystem.motion.FaserfMotion
 import kotlinx.coroutines.delay
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Payload emitted when Home Assistant triggers a doorbell press, person detection,
@@ -103,7 +105,7 @@ fun TvDoorbellCameraPipOverlay(
                     Icon(
                         Icons.Rounded.NotificationsActive,
                         contentDescription = null,
-                        tint = Color(0xFFFBBF24),
+                        tint = FaserfDarkColors.Warn,
                         modifier = Modifier.size(18.dp),
                     )
                     Text(
@@ -122,7 +124,7 @@ fun TvDoorbellCameraPipOverlay(
                         .fillMaxWidth()
                         .height(172.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFF020617)),
+                        .background(M3ExpressiveTokens.SurfaceBase),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (active.snapshotUrl.isNotBlank()) {
@@ -209,7 +211,7 @@ private fun PipActionChip(
             containerColor = if (highlight) Color(0xCCDC2626) else Color(0x24FFFFFF),
             focusedContainerColor = Color(0xFFE8EAED),
             contentColor = Color.White,
-            focusedContentColor = Color(0xFF0F172A),
+            focusedContentColor = M3ExpressiveTokens.SurfaceContainer,
         ),
         border = ClickableSurfaceDefaults.border(
             focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = shape),

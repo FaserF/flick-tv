@@ -80,6 +80,8 @@ import app.flick.tv.profiles.Profile
 import app.flick.tv.weather.WeatherReading
 import de.faserf.designsystem.dpad.SlidingFocusPillIndicator
 import de.faserf.designsystem.motion.FaserfMotion
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 enum class LauncherTab(val label: String, val icon: ImageVector) {
     ForYou("Start", Icons.Default.Home),
@@ -227,7 +229,7 @@ fun GoogleTvTopTabs(
                     targetOffsetX = pillTarget.first,
                     targetWidth = pillTarget.second,
                     height = 38.dp,
-                    fillColor = if (focusedTab != null) Color(0xE6FFFFFF) else Color(0x28FFFFFF),
+                    fillColor = if (focusedTab != null) Color(0xE6FFFFFF) else M3ExpressiveTokens.GlassHairline,
                     borderColor = if (focusedTab != null) Color.White else Color(0x52FFFFFF),
                 )
             }
@@ -341,7 +343,7 @@ fun GoogleTvTopTabs(
                             .offset(x = (-3).dp, y = 3.dp)
                             .size(16.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFFB7185)),
+                            .background(M3ExpressiveTokens.AccentDanger),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -402,7 +404,7 @@ private fun HeaderNowPlayingPill(
                 Icon(
                     if (isPlaying) Icons.Default.MusicNote else Icons.Default.Pause,
                     contentDescription = "Open Now Playing",
-                    tint = if (isPlaying) Color(0xFF7DD3FC) else Color(0xDCE2E8F0),
+                    tint = if (isPlaying) FaserfDarkColors.Info else Color(0xDCE2E8F0),
                     modifier = Modifier.size(15.dp),
                 )
                 Text(

@@ -52,6 +52,7 @@ import de.faserf.common.recManualScrollPauseSec
 import de.faserf.mediahub.MediaDetailItem
 import de.faserf.mediahub.MediaProvider
 import kotlinx.coroutines.delay
+import de.faserf.common.M3ExpressiveTokens
 
 /** Holds manual hero wallpaper browsing state, slide direction, and auto-rotation pause timer. */
 @Stable
@@ -136,7 +137,7 @@ fun HeroWallpaperIndicator(
         modifier = modifier
             .graphicsLayer { this.alpha = alpha }
             .clip(RoundedCornerShape(999.dp))
-            .background(Color(0xFF020617).copy(alpha = if (highlighted) 0.48f else 0.22f))
+            .background(M3ExpressiveTokens.SurfaceBase.copy(alpha = if (highlighted) 0.48f else 0.22f))
             .border(
                 width = 0.5.dp,
                 color = Color.White.copy(alpha = if (highlighted) 0.30f else 0.12f),

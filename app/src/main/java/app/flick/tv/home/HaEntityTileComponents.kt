@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.*
 import de.faserf.ecosystem.ha.HaLiveEntity
+import de.faserf.common.M3ExpressiveTokens
 
 internal sealed class HaTabFilter(val key: String, val label: String) {
     data object Pinned : HaTabFilter("pinned", "Pinned")
@@ -58,7 +59,7 @@ internal fun HaEntityTile(
 ) {
     val isOn = entity.state == "on" || entity.state == "playing" || entity.state == "open"
     val isLight = entity.domain == "light"
-    val lampColor = if (isLight && isOn) lightVisual?.composeColor ?: Color(0xFFFFCE96) else Color(0xFF38BDF8)
+    val lampColor = if (isLight && isOn) lightVisual?.composeColor ?: Color(0xFFFFCE96) else M3ExpressiveTokens.AccentPrimary
     val icon = when (entity.domain) {
         "light" -> Icons.Default.Lightbulb
         "cover" -> Icons.Default.Blinds
@@ -75,7 +76,7 @@ internal fun HaEntityTile(
             focusedContainerColor = if (isOn) lampColor.copy(alpha = 0.42f) else Color(0x991E293B),
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, if (isOn) lampColor.copy(alpha = 0.72f) else Color(0x28FFFFFF)), shape = RoundedCornerShape(18.dp)),
+            border = Border(BorderStroke(1.dp, if (isOn) lampColor.copy(alpha = 0.72f) else M3ExpressiveTokens.GlassHairline), shape = RoundedCornerShape(18.dp)),
             focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(18.dp)),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
@@ -94,18 +95,18 @@ internal fun HaEntityTile(
         Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(icon, null, tint = if (isOn) lampColor else Color(0xFF94A3B8), modifier = Modifier.size(22.dp))
+                    Icon(icon, null, tint = if (isOn) lampColor else M3ExpressiveTokens.OnSurfaceSubtle, modifier = Modifier.size(22.dp))
                     if (isLight && isOn) Box(Modifier.size(9.dp).clip(CircleShape).background(lampColor).border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (isPinned) Icon(Icons.Default.PushPin, "Pinned", tint = Color(0xFF38BDF8), modifier = Modifier.size(13.dp))
-                    Text(tileDetail, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (isOn) Color.White else Color(0xFF94A3B8))
+                    if (isPinned) Icon(Icons.Default.PushPin, "Pinned", tint = M3ExpressiveTokens.AccentPrimary, modifier = Modifier.size(13.dp))
+                    Text(tileDetail, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (isOn) Color.White else M3ExpressiveTokens.OnSurfaceSubtle)
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(entity.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(entity.domain.replaceFirstChar { it.uppercase() }, color = Color(0xFF94A3B8), fontSize = 10.sp)
+                    Text(entity.domain.replaceFirstChar { it.uppercase() }, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 10.sp)
                 }
                 if (isLight && isOn) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -127,7 +128,7 @@ internal fun HaActionPill(icon: ImageVector, label: String, onClick: () -> Unit)
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-        colors = ClickableSurfaceDefaults.colors(Color(0x440F172A), Color.White, Color.White, Color(0xFF020617)),
+        colors = ClickableSurfaceDefaults.colors(Color(0x440F172A), Color.White, Color.White, M3ExpressiveTokens.SurfaceBase),
         border = ClickableSurfaceDefaults.border(Border(BorderStroke(1.dp, Color(0x33FFFFFF)), shape = RoundedCornerShape(999.dp))),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
     ) {
@@ -141,7 +142,7 @@ internal fun HaActionPill(icon: ImageVector, label: String, onClick: () -> Unit)
 @Composable
 internal fun HaStatusDot(label: String, ok: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Box(Modifier.size(7.dp).background(if (ok) Color(0xFF22C55E) else Color(0xFFF59E0B), CircleShape))
-        Text(label, color = Color(0xFFCBD5E1), fontSize = 11.sp)
+        Box(Modifier.size(7.dp).background(if (ok) M3ExpressiveTokens.AccentPositive else M3ExpressiveTokens.AccentWarning, CircleShape))
+        Text(label, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 11.sp)
     }
 }

@@ -48,6 +48,8 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import de.faserf.common.SmartFeedCard
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Right-side frosted glass Notification Center drawer for TV & Phone:
@@ -81,7 +83,7 @@ fun NotificationCenterDrawer(
                 .width(400.dp)
                 .fillMaxHeight()
                 .background(Color(0xEC0B1221))
-                .border(1.dp, Color(0x28FFFFFF))
+                .border(1.dp, M3ExpressiveTokens.GlassHairline)
                 .clickable(enabled = false) {}
                 .padding(horizontal = 24.dp, vertical = 22.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -95,7 +97,7 @@ fun NotificationCenterDrawer(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(Icons.Default.Notifications, null, tint = Color(0xFF38BDF8), modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.Notifications, null, tint = M3ExpressiveTokens.AccentPrimary, modifier = Modifier.size(20.dp))
                     Text(stringResource(R.string.ui_notifications), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Surface(
@@ -106,7 +108,7 @@ fun NotificationCenterDrawer(
                         containerColor = Color(0x33FFFFFF),
                         contentColor = Color.White,
                         focusedContainerColor = Color.White,
-                        focusedContentColor = Color(0xFF020617),
+                        focusedContentColor = M3ExpressiveTokens.SurfaceBase,
                     ),
                 ) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -131,15 +133,15 @@ fun NotificationCenterDrawer(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Icon(Icons.Default.NotificationsOff, null, tint = Color(0xFF64748B), modifier = Modifier.size(32.dp))
+                            Icon(Icons.Default.NotificationsOff, null, tint = FaserfDarkColors.TextSubtle, modifier = Modifier.size(32.dp))
                             Text(stringResource(R.string.ui_all_caught_up), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                            Text(stringResource(R.string.ui_no_ha_alerts), color = Color(0xFF94A3B8), fontSize = 12.sp)
+                            Text(stringResource(R.string.ui_no_ha_alerts), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
                         }
                     }
                 } else {
                     if (alerts.isNotEmpty()) {
                         item(key = "hdr_alerts") {
-                            Text(stringResource(R.string.ui_ha_alerts_badge), color = Color(0xFFFB7185), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.ui_ha_alerts_badge), color = M3ExpressiveTokens.AccentDanger, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                         items(alerts, key = { it.id + it.target }) { card ->
                             Column(
@@ -152,11 +154,11 @@ fun NotificationCenterDrawer(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Icon(Icons.Default.NotificationsActive, null, tint = Color(0xFFFB7185), modifier = Modifier.size(16.dp))
-                                    Text(card.badge, color = Color(0xFFFB7185), fontSize = 9.5.sp, fontWeight = FontWeight.Bold)
+                                    Icon(Icons.Default.NotificationsActive, null, tint = M3ExpressiveTokens.AccentDanger, modifier = Modifier.size(16.dp))
+                                    Text(card.badge, color = M3ExpressiveTokens.AccentDanger, fontSize = 9.5.sp, fontWeight = FontWeight.Bold)
                                 }
                                 Text(card.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(card.subtitle, color = Color(0xFFCBD5E1), fontSize = 11.5.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                                Text(card.subtitle, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 11.5.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     DrawerActionChip("Open HA", onClick = { onDismiss(); onOpenHa() })
                                     DrawerActionChip("2h Snooze", onClick = { if (card.target.isNotBlank()) onSnoozeAlert(card.target) })
@@ -184,7 +186,7 @@ fun NotificationCenterDrawer(
                                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(card.badge, color = Color(0xFFA78BFA), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                     Text(card.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                                    Text(card.subtitle, color = Color(0xFFCBD5E1), fontSize = 11.5.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                                    Text(card.subtitle, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 11.5.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -214,8 +216,8 @@ private fun DrawerActionChip(
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color(0x33FFFFFF),
             contentColor = Color.White,
-            focusedContainerColor = Color(0xFF38BDF8),
-            focusedContentColor = Color(0xFF020617),
+            focusedContainerColor = M3ExpressiveTokens.AccentPrimary,
+            focusedContentColor = M3ExpressiveTokens.SurfaceBase,
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(0.5.dp, Color(0x33FFFFFF)), shape = RoundedCornerShape(10.dp)),

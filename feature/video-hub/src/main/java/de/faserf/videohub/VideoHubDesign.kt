@@ -2,20 +2,21 @@ package de.faserf.videohub
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import de.faserf.common.M3ExpressiveTokens
 
 /**
  * Shared visual tokens for the Video Virtual App (10-ft `TV_TONAL_GLASS` and M3 Expressive phone).
  */
 internal object VideoHubDesign {
     val AccentRed = Color(0xFFFF4D5A)
-    val AccentBlue = Color(0xFF38BDF8)
-    val AccentTeal = Color(0xFF2DD4BF)
-    val AccentAmber = Color(0xFFF59E0B)
+    val AccentBlue = M3ExpressiveTokens.AccentPrimary
+    val AccentTeal = M3ExpressiveTokens.AccentSecondary
+    val AccentAmber = M3ExpressiveTokens.AccentWarning
     val LiveBadge = Color(0xFFEF4444)
 
     val SurfaceBase = Color(0xFF040A16)
     val CardFill = Color(0x66111B2E)
-    val CardBorder = Color(0x28FFFFFF)
+    val CardBorder = M3ExpressiveTokens.GlassHairline
     val PillFill = Color(0x4D0F172A)
 
     val CardRadius = 16.dp

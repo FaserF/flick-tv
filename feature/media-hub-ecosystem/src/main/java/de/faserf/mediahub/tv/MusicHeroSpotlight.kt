@@ -48,19 +48,21 @@ import de.faserf.common.MusicRecItem
 import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.designsystem.glass.LocalFaserfGlassTier
 import de.faserf.designsystem.tokens.FaserfTvTokens
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 internal fun resolveMusicSourceBadge(itemSource: String?, fallbackSource: String): Pair<String, Color> {
     val normalized = itemSource.orEmpty().ifBlank { fallbackSource }.lowercase()
     return when {
-        normalized.contains("spotify") -> "SPOTIFY" to Color(0xFF22C55E)
+        normalized.contains("spotify") -> "SPOTIFY" to M3ExpressiveTokens.AccentPositive
         normalized.contains("youtube") || normalized.contains("ytm") || normalized.contains("yt_music") -> "YT MUSIC" to Color(0xFFEF4444)
         normalized.contains("soundcloud") -> "SOUNDCLOUD" to Color(0xFFF97316)
-        normalized.contains("jellyfin") -> "JELLYFIN" to Color(0xFF818CF8)
-        normalized.contains("emby") -> "EMBY" to Color(0xFF34D399)
-        normalized.contains("radio") -> "RADIO" to Color(0xFFFBBF24)
+        normalized.contains("jellyfin") -> "JELLYFIN" to M3ExpressiveTokens.AccentTertiary
+        normalized.contains("emby") -> "EMBY" to FaserfDarkColors.Ok
+        normalized.contains("radio") -> "RADIO" to FaserfDarkColors.Warn
         normalized.contains("omniroute") || normalized == "ai" -> "OMNIROUTE AI" to Color(0xFFA78BFA)
-        normalized.contains("media_hub") || normalized.contains("hub") -> "FOR YOU · AI DJ" to Color(0xFF38BDF8)
-        else -> "FOR YOU · AI DJ" to Color(0xFF2DD4BF)
+        normalized.contains("media_hub") || normalized.contains("hub") -> "FOR YOU · AI DJ" to M3ExpressiveTokens.AccentPrimary
+        else -> "FOR YOU · AI DJ" to M3ExpressiveTokens.AccentSecondary
     }
 }
 
@@ -138,12 +140,12 @@ internal fun MusicHeroSpotlight(
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        badgeText, color = Color(0xFF020617), fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                        badgeText, color = M3ExpressiveTokens.SurfaceBase, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                         modifier = Modifier.background(accent, RoundedCornerShape(999.dp)).padding(horizontal = 9.dp, vertical = 2.dp),
                     )
                     if (moodBadge.isNotBlank()) {
                         Text(
-                            moodBadge.uppercase(), color = Color(0xFFE2E8F0), fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                            moodBadge.uppercase(), color = FaserfDarkColors.Text, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                             modifier = Modifier
                                 .background(Color(0x551E293B), RoundedCornerShape(999.dp))
                                 .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(999.dp))
@@ -151,21 +153,21 @@ internal fun MusicHeroSpotlight(
                         )
                     }
                     if (statusNote.isNotBlank()) {
-                        Text(statusNote, color = Color(0xFF7DD3FC), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(statusNote, color = FaserfDarkColors.Info, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(title, style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(artistLine, color = Color(0xFFE2E8F0), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(artistLine, color = FaserfDarkColors.Text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Text(
                     "Why this fits: $reasonLine",
-                    color = Color(0xFFCBD5E1), fontSize = 11.5.sp, fontStyle = FontStyle.Italic,
+                    color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 11.5.sp, fontStyle = FontStyle.Italic,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
             Column(Modifier.width(168.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                HeroCtaButton("Play Mix", Icons.Default.PlayArrow, accent, Color(0xFF020617)) {
+                HeroCtaButton("Play Mix", Icons.Default.PlayArrow, accent, M3ExpressiveTokens.SurfaceBase) {
                     if (item != null) onPlayMix(item) else onGenerateMoodMix()
                 }
                 HeroCtaButton("Search in Hub", Icons.Default.Search, Color(0x88141822), Color.White) {
@@ -173,7 +175,7 @@ internal fun MusicHeroSpotlight(
                 }
                 HeroCtaButton(
                     if (isGenerating) "Mixing…" else "Generate Mood Mix",
-                    Icons.Default.AutoAwesome, Color(0x881E1B4B), Color(0xFFE2E8F0), onGenerateMoodMix,
+                    Icons.Default.AutoAwesome, Color(0x881E1B4B), FaserfDarkColors.Text, onGenerateMoodMix,
                 )
             }
         }

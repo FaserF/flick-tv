@@ -84,6 +84,8 @@ import de.faserf.mediahub.controller.refreshHomeAndLibrary
 import de.faserf.mediahub.controller.refreshServerMusic
 import de.faserf.mediahub.controller.searchCatalog
 import de.faserf.mediahub.controller.toPlaybackTrack
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 private enum class MusicPhoneTab(val label: String) {
     DISCOVER("Discover"), SEARCH("Search"), LIBRARY("Library"), RADIO("Radio"), SERVER("JF & Emby"), PLUGINS("Plugins"), QUEUE("Queue"),
@@ -159,7 +161,7 @@ fun MusicPhoneScreen(
                     )
                     Text(
                         "${ui.activeProviderFilter.shortLabel} · ${ui.musicBitratePreset.label}",
-                        color = Color(0xFF94A3B8),
+                        color = M3ExpressiveTokens.OnSurfaceSubtle,
                         fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -168,26 +170,26 @@ fun MusicPhoneScreen(
                 if (ui.track != null) {
                     Text(
                         text = "Playing",
-                        color = Color(0xFF020617),
+                        color = M3ExpressiveTokens.SurfaceBase,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
-                            .background(Color(0xFF38BDF8))
+                            .background(M3ExpressiveTokens.AccentPrimary)
                             .clickable { if (onOpenNowPlaying != null) onOpenNowPlaying() else expandedPlayer = true }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
                 IconButton(onClick = { controller.toggleShuffle() }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Default.Shuffle, "Shuffle", tint = if (ui.shuffle) Color(0xFF38BDF8) else Color(0xFF94A3B8), modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Shuffle, "Shuffle", tint = if (ui.shuffle) M3ExpressiveTokens.AccentPrimary else M3ExpressiveTokens.OnSurfaceSubtle, modifier = Modifier.size(18.dp))
                 }
                 IconButton(onClick = { controller.cycleRepeatMode() }, modifier = Modifier.size(34.dp)) {
                     Icon(
                         if (ui.repeatMode == "one") Icons.Default.RepeatOne else Icons.Default.Repeat,
                         "Repeat",
-                        tint = if (ui.repeatMode != "off") Color(0xFF38BDF8) else Color(0xFF94A3B8),
+                        tint = if (ui.repeatMode != "off") M3ExpressiveTokens.AccentPrimary else M3ExpressiveTokens.OnSurfaceSubtle,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -197,13 +199,13 @@ fun MusicPhoneScreen(
                         Icon(
                             if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                             if (liked) "Unlike" else "Like",
-                            tint = if (liked) Color(0xFFFB7185) else Color(0xFF94A3B8),
+                            tint = if (liked) M3ExpressiveTokens.AccentDanger else M3ExpressiveTokens.OnSurfaceSubtle,
                             modifier = Modifier.size(18.dp),
                         )
                     }
                 }
                 IconButton(onClick = { showCastPicker = true }) {
-                    Icon(Icons.Default.Cast, "Cast queue", tint = Color(0xFF38BDF8))
+                    Icon(Icons.Default.Cast, "Cast queue", tint = M3ExpressiveTokens.AccentPrimary)
                 }
             }
 
@@ -219,10 +221,10 @@ fun MusicPhoneScreen(
                         },
                         label = { Text(filter.shortLabel, fontSize = 12.sp) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFF22C55E),
-                            selectedLabelColor = Color(0xFF020617),
-                            containerColor = Color(0xFF141822),
-                            labelColor = Color(0xFFE2E8F0),
+                            selectedContainerColor = M3ExpressiveTokens.AccentPositive,
+                            selectedLabelColor = M3ExpressiveTokens.SurfaceBase,
+                            containerColor = FaserfDarkColors.Surface2,
+                            labelColor = FaserfDarkColors.Text,
                         ),
                     )
                 }
@@ -289,22 +291,22 @@ fun MusicPhoneScreen(
                     )
                     MusicPhoneTab.SEARCH -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF141822)).padding(horizontal = 12.dp, vertical = 10.dp),
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(FaserfDarkColors.Surface2).padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Icon(Icons.Default.Search, null, tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Search, null, tint = M3ExpressiveTokens.OnSurfaceSubtle, modifier = Modifier.size(18.dp))
                             BasicTextField(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it },
                                 singleLine = true,
                                 textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
-                                cursorBrush = SolidColor(Color(0xFF38BDF8)),
+                                cursorBrush = SolidColor(M3ExpressiveTokens.AccentPrimary),
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
                                 "Go",
-                                color = Color(0xFF38BDF8),
+                                color = M3ExpressiveTokens.AccentPrimary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.clickable { controller.searchCatalog(searchQuery, ui.activeProviderFilter) },
@@ -350,20 +352,20 @@ fun MusicPhoneScreen(
                     MusicPhoneTab.PLUGINS -> if (configStore != null) {
                         de.faserf.mediahub.ui.MusicExtensionsStoreView(configStore = configStore)
                     } else {
-                        Text("Configure Media Hub URL in Settings to manage plugins.", color = Color(0xFF94A3B8), fontSize = 13.sp)
+                        Text("Configure Media Hub URL in Settings to manage plugins.", color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 13.sp)
                     }
                     MusicPhoneTab.QUEUE -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
                         itemsIndexed(ui.queue, key = { idx, t -> "${idx}_${t.id}" }) { idx, track ->
                             Row(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                    .background(if (track.id == ui.track?.id) Color(0x3338BDF8) else Color(0xFF141822))
+                                    .background(if (track.id == ui.track?.id) Color(0x3338BDF8) else FaserfDarkColors.Surface2)
                                     .clickable { controller.jumpToQueueIndex(idx) }
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text(track.title, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("${track.artist} · ${providerBadgeLabel(track.source)}", color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1) // i18n-ignore
+                                    Text("${track.artist} · ${providerBadgeLabel(track.source)}", color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp, maxLines = 1) // i18n-ignore
                                 }
                                 if (idx > 0) IconButton(onClick = { controller.reorderQueue(idx, idx - 1) }) {
                                     Icon(Icons.Default.ArrowUpward, "Move up", tint = Color.White, modifier = Modifier.size(18.dp))
@@ -439,7 +441,7 @@ private fun DiscoverList(
                 } else {
                     error.ifBlank { "Pick a mood chip above or tap Retry to refresh your shelves." }
                 },
-                color = Color(0xFFCBD5E1),
+                color = M3ExpressiveTokens.OnSurfaceMuted,
                 fontSize = 13.sp,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -460,13 +462,13 @@ private fun DiscoverList(
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
         items(tracks, key = { "${it.source}:${it.id}" }) { track ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF141822))
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(FaserfDarkColors.Surface2)
                     .clickable { onPlay(track, tracks) }
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Box(Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF1E293B)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(M3ExpressiveTokens.SurfaceContainerHigh), contentAlignment = Alignment.Center) {
                     if (track.artworkUrl.isNotBlank()) {
                         val artCtx = LocalContext.current
                         AsyncImage(
@@ -476,18 +478,18 @@ private fun DiscoverList(
                             modifier = Modifier.fillMaxSize(),
                         )
                     } else {
-                        Icon(Icons.Default.MusicNote, null, tint = Color(0xFF38BDF8), modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.MusicNote, null, tint = M3ExpressiveTokens.AccentPrimary, modifier = Modifier.size(20.dp))
                     }
                 }
                 Column(Modifier.weight(1f)) {
                     Text(track.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${track.artist} · ${providerBadgeLabel(track.source)}", color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) // i18n-ignore
+                    Text("${track.artist} · ${providerBadgeLabel(track.source)}", color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) // i18n-ignore
                 }
                 IconButton(onClick = { onPlayNext(track) }) {
-                    Icon(Icons.Default.QueuePlayNext, "Play next", tint = Color(0xFFCBD5E1), modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.QueuePlayNext, "Play next", tint = M3ExpressiveTokens.OnSurfaceMuted, modifier = Modifier.size(20.dp))
                 }
                 IconButton(onClick = { onAddToQueue(track) }) {
-                    Icon(Icons.Default.PlaylistAdd, "Add to queue", tint = Color(0xFF38BDF8), modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.PlaylistAdd, "Add to queue", tint = M3ExpressiveTokens.AccentPrimary, modifier = Modifier.size(20.dp))
                 }
             }
         }

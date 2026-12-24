@@ -60,6 +60,7 @@ import coil.compose.AsyncImage
 import de.faserf.common.FaserfLogger
 import de.faserf.hamqtt.LauncherNotificationListenerService
 import kotlinx.coroutines.delay
+import de.faserf.common.M3ExpressiveTokens
 
 /**
  * Enhanced universal Now Playing pill (Cinema, Music, Video, Spotify, YouTube Music, SmartTube, Jellyfin):
@@ -97,7 +98,7 @@ fun NowPlayingPill(
         exit = fadeOut(tween(180)) + shrinkHorizontally(tween(220)),
         modifier = modifier,
     ) {
-        val accent = if (media.packageName.contains("spotify", true)) Color(0xFF22C55E) else Color(0xFF38BDF8)
+        val accent = if (media.packageName.contains("spotify", true)) M3ExpressiveTokens.AccentPositive else M3ExpressiveTokens.AccentPrimary
         Box(
             modifier = Modifier
                 .height(40.dp)
@@ -131,7 +132,7 @@ fun NowPlayingPill(
                         horizontalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
                         Box(
-                            modifier = Modifier.size(28.dp).clip(CircleShape).background(Color(0xFF1E293B)),
+                            modifier = Modifier.size(28.dp).clip(CircleShape).background(M3ExpressiveTokens.SurfaceContainerHigh),
                             contentAlignment = Alignment.Center,
                         ) {
                             when {
@@ -166,7 +167,7 @@ fun NowPlayingPill(
                             )
                             Text(
                                 listOf(sourceLabel, media.artist).filter { it.isNotBlank() }.joinToString(" · "),
-                                color = Color(0xFFCBD5E1),
+                                color = M3ExpressiveTokens.OnSurfaceMuted,
                                 fontSize = 8.5.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -226,7 +227,7 @@ private fun MiniTransportButton(
             containerColor = Color(0x441E293B),
             contentColor = Color.White,
             focusedContainerColor = accent,
-            focusedContentColor = Color(0xFF020617),
+            focusedContentColor = M3ExpressiveTokens.SurfaceBase,
         ),
         border = ClickableSurfaceDefaults.border(
             focusedBorder = Border(BorderStroke(1.5.dp, Color.White), shape = CircleShape),

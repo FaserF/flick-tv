@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.flick.tv.apps.AppEntry
+import de.faserf.common.M3ExpressiveTokens
 
 /**
  * Pixel+ Home, Adaptive Icons, Gestures, QSB & Hidden Apps configuration bottom sheet.
@@ -91,7 +92,7 @@ fun PhoneSettingsSheet(
                     }
                 }
             }
-            Text("Dock Slots (${config.dockSlots})", color = Color(0xFF94A3B8), fontSize = 12.sp)
+            Text("Dock Slots (${config.dockSlots})", color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 (4..7).forEach { slots ->
                     ChoicePill("$slots", config.dockSlots == slots) {
@@ -114,7 +115,7 @@ fun PhoneSettingsSheet(
             ToggleRow("Hybrid AI Hotseat Dock", config.hybridHotseatEnabled) { v -> onUpdate { it.copy(hybridHotseatEnabled = v) } }
 
             SectionLabel("Gestures")
-            Text(stringResource(R.string.phone_settings_swipe_down), color = Color(0xFF94A3B8), fontSize = 12.sp)
+            Text(stringResource(R.string.phone_settings_swipe_down), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PhoneSwipeDownAction.entries.forEach { act ->
                     ChoicePill(act.label, config.swipeDownAction == act) {
@@ -122,7 +123,7 @@ fun PhoneSettingsSheet(
                     }
                 }
             }
-            Text(stringResource(R.string.phone_settings_double_tap), color = Color(0xFF94A3B8), fontSize = 12.sp)
+            Text(stringResource(R.string.phone_settings_double_tap), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PhoneDoubleTapAction.entries.forEach { act ->
                     ChoicePill(act.label, config.doubleTapAction == act) {

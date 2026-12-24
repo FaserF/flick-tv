@@ -31,6 +31,8 @@ import de.faserf.agy.mascot.TamagotchiSoulState
 import de.faserf.agy.mascot.ZeroGSeason
 import de.faserf.agy.mascot.ZeroGWeather
 import de.faserf.designsystem.agy.ZeroGMascotView
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Gamified Tamagotchi Friendship Level (1..10) & unlockable hat wardrobe modal.
@@ -72,11 +74,11 @@ fun TamagotchiWardrobeSheet(
                             progress = { progress },
                             modifier = Modifier.fillMaxWidth(),
                             color = Color(0xFF56B6C2),
-                            trackColor = Color(0xFF1E293B),
+                            trackColor = M3ExpressiveTokens.SurfaceContainerHigh,
                         )
                         Text(
                             "${soul.totalXp} XP · ⚡ ${soul.energy}% · ❤ ${soul.affection}%",
-                            color = Color(0xFF94A3B8),
+                            color = M3ExpressiveTokens.OnSurfaceSubtle,
                             fontSize = 11.sp,
                         )
                     }
@@ -85,7 +87,7 @@ fun TamagotchiWardrobeSheet(
                     Button(onClick = onPet) { Text(if (de) "Streicheln (+12 XP)" else "Pet (+12 XP)", fontSize = 12.sp) }
                     OutlinedButton(onClick = onFeedCube) { Text(if (de) "Code-Cube (+25 XP)" else "Feed Cube (+25 XP)", fontSize = 12.sp) }
                 }
-                Text(if (de) "Hüte & Accessoires (Level 1–10)" else "Hats & Accessories (Lv. 1–10)", color = Color(0xFFCBD5E1), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (de) "Hüte & Accessoires (Level 1–10)" else "Hats & Accessories (Lv. 1–10)", color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     MascotHat.entries.forEach { hat ->
                         val unlocked = hat in soul.unlockedHats || hat.unlockLevel <= soul.level
@@ -95,14 +97,14 @@ fun TamagotchiWardrobeSheet(
                             shape = RoundedCornerShape(10.dp),
                             color = when {
                                 selected -> Color(0xFF3B5BDB)
-                                unlocked -> Color(0xFF1E293B)
-                                else -> Color(0xFF0F172A)
+                                unlocked -> M3ExpressiveTokens.SurfaceContainerHigh
+                                else -> M3ExpressiveTokens.SurfaceContainer
                             },
-                            border = if (selected) BorderStroke(1.dp, Color(0xFF7DD3FC)) else null,
+                            border = if (selected) BorderStroke(1.dp, FaserfDarkColors.Info) else null,
                         ) {
                             Text(
                                 text = if (unlocked) hat.label(lang) else "🔒 Lv.${hat.unlockLevel}",
-                                color = if (unlocked) Color(0xFFEEF2F9) else Color(0xFF64748B),
+                                color = if (unlocked) Color(0xFFEEF2F9) else FaserfDarkColors.TextSubtle,
                                 fontSize = 11.sp,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             )

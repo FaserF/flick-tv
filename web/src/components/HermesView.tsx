@@ -161,8 +161,8 @@ export function HermesView({ onHandoff }: { onHandoff?: (payload: UniversalHando
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-semibold text-white">{t("hermes.title")}</h1>
-          <p className="text-sm text-zinc-400">{t("hermes.subtitle")}</p>
+          <h1 className="text-xl font-semibold text-text">{t("hermes.title")}</h1>
+          <p className="text-sm text-text-muted">{t("hermes.subtitle")}</p>
         </div>
         <div className="flex gap-2">
           <HandoffActionButton
@@ -180,7 +180,7 @@ export function HermesView({ onHandoff }: { onHandoff?: (payload: UniversalHando
             onClick={() => setShowFleet((v) => !v)}
             aria-label={t("hermes.agents")}
             title={t("hermes.agents")}
-            className="rounded-xl border border-white/10 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800"
+            className="rounded-xl border border-border bg-surface px-3 py-1.5 text-xs text-text hover:bg-surface-2"
           >
             {t("hermes.agents")}
           </button>
@@ -189,7 +189,7 @@ export function HermesView({ onHandoff }: { onHandoff?: (payload: UniversalHando
             onClick={() => void loadWorkspace()}
             aria-label={t("hermes.refresh")}
             title={t("hermes.refresh")}
-            className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800"
+            className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs text-text hover:bg-surface-2"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             {t("hermes.refresh")}
@@ -198,7 +198,7 @@ export function HermesView({ onHandoff }: { onHandoff?: (payload: UniversalHando
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[240px_1fr]">
-        <aside className="space-y-1.5 rounded-2xl border border-white/10 bg-zinc-900/60 p-3">
+        <aside className="space-y-1.5 rounded-2xl border border-border bg-surface/60 p-3">
           {threads.map((th) => {
             const active = th.thread_id === activeThread?.thread_id;
             return (
@@ -211,19 +211,19 @@ export function HermesView({ onHandoff }: { onHandoff?: (payload: UniversalHando
                 aria-current={active ? "true" : undefined}
                 className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition ${
                   active
-                    ? "bg-sky-500/20 text-sky-100 border border-sky-400/30"
-                    : "border border-transparent text-zinc-300 hover:bg-white/5"
+                    ? "bg-sky-500/20 text-accent-text border border-sky-400/30"
+                    : "border border-transparent text-text-muted hover:bg-surface-2/70"
                 }`}
               >
                 <span className="truncate font-medium">{th.badge ?? th.title}</span>
                 <span className="flex items-center gap-1">
                   {th.rbac_role && (
-                    <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] uppercase text-zinc-300">
+                    <span className="rounded bg-surface-2 px-1.5 py-0.5 text-[10px] uppercase text-text-muted">
                       {th.rbac_role}
                     </span>
                   )}
                   {(th.unread_count ?? 0) > 0 && (
-                    <span className="rounded-full bg-sky-500 px-1.5 text-[10px] font-bold text-zinc-950">
+                    <span className="rounded-full bg-sky-500 px-1.5 text-[10px] font-bold text-on-accent">
                       {th.unread_count}
                     </span>
                   )}
@@ -233,10 +233,10 @@ export function HermesView({ onHandoff }: { onHandoff?: (payload: UniversalHando
           })}
         </aside>
 
-        <section className="flex min-h-[420px] flex-col rounded-2xl border border-white/10 bg-zinc-900/50 p-4">
+        <section className="flex min-h-[420px] flex-col rounded-2xl border border-border bg-surface/50 p-4">
           {activeThread?.pinned_card && (
-            <div className="mb-3 flex items-start gap-2 rounded-xl border border-sky-400/20 bg-sky-950/30 px-3 py-2 text-xs text-sky-100">
-              <Pin className="mt-0.5 h-3.5 w-3.5 text-sky-300" />
+            <div className="mb-3 flex items-start gap-2 rounded-xl border border-sky-400/20 bg-sky-950/30 px-3 py-2 text-xs text-accent-text">
+              <Pin className="mt-0.5 h-3.5 w-3.5 text-accent-text" />
               <div>
                 <div className="font-semibold">{activeThread.pinned_card.title}</div>
                 {activeThread.pinned_card.lead && <div className="text-sky-200/80">{activeThread.pinned_card.lead}</div>}
@@ -246,7 +246,7 @@ export function HermesView({ onHandoff }: { onHandoff?: (payload: UniversalHando
 
           <div className="flex-1 space-y-3 overflow-y-auto pr-1">
             {messages.length === 0 && !draftStream && (
-              <div className="rounded-xl border border-dashed border-white/10 p-6 text-center text-xs text-zinc-400">
+              <div className="rounded-xl border border-dashed border-border p-6 text-center text-xs text-text-muted">
                 {t("hermes.empty_thread", { topic: activeThread?.badge ?? activeThread?.title ?? "Hermes" })}
               </div>
             )}
@@ -262,7 +262,7 @@ export function HermesView({ onHandoff }: { onHandoff?: (payload: UniversalHando
             ))}
             {draftStream && (
               <div className="flex justify-start">
-                <div className="max-w-[85%] rounded-2xl border border-sky-400/20 bg-sky-950/30 px-4 py-3 text-sm text-sky-100 whitespace-pre-wrap">
+                <div className="max-w-[85%] rounded-2xl border border-sky-400/20 bg-sky-950/30 px-4 py-3 text-sm text-accent-text whitespace-pre-wrap">
                   {draftStream}
                   <span className="ml-1 inline-block h-3 w-1.5 animate-pulse bg-sky-300 align-middle" />
                 </div>
@@ -275,14 +275,14 @@ export function HermesView({ onHandoff }: { onHandoff?: (payload: UniversalHando
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder={t("hermes.chat_placeholder")}
-              className="flex-1 rounded-xl border border-white/10 bg-zinc-950/70 px-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-sky-400/50 focus:outline-none"
+              className="flex-1 rounded-xl border border-border bg-bg/70 px-4 py-2.5 text-sm text-text placeholder-zinc-500 focus:border-sky-400/50 focus:outline-none"
             />
             <button
               type="submit"
               disabled={sending}
               aria-label={t("hermes.send")}
               title={t("hermes.send")}
-              className="flex items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-medium text-zinc-950 hover:bg-sky-400 disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-medium text-on-accent hover:bg-sky-400 disabled:opacity-50"
             >
               <Send className="h-4 w-4" aria-hidden="true" />
               <span>{t("hermes.send")}</span>
@@ -293,13 +293,13 @@ export function HermesView({ onHandoff }: { onHandoff?: (payload: UniversalHando
 
       {showFleet && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div className="rounded-2xl border border-white/10 bg-zinc-900/50 p-5">
-            <h2 className="mb-2 text-sm font-semibold text-white">{t("hermes.agents")}</h2>
-            <pre className="max-h-56 overflow-auto text-xs text-zinc-300">{agents ?? t("common.offline")}</pre>
+          <div className="rounded-2xl border border-border bg-surface/50 p-5">
+            <h2 className="mb-2 text-sm font-semibold text-text">{t("hermes.agents")}</h2>
+            <pre className="max-h-56 overflow-auto text-xs text-text-muted">{agents ?? t("common.offline")}</pre>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-zinc-900/50 p-5">
-            <h2 className="mb-2 text-sm font-semibold text-white">{t("hermes.topology")}</h2>
-            <pre className="max-h-56 overflow-auto text-xs text-zinc-300">{topology ?? t("common.offline")}</pre>
+          <div className="rounded-2xl border border-border bg-surface/50 p-5">
+            <h2 className="mb-2 text-sm font-semibold text-text">{t("hermes.topology")}</h2>
+            <pre className="max-h-56 overflow-auto text-xs text-text-muted">{topology ?? t("common.offline")}</pre>
           </div>
         </div>
       )}

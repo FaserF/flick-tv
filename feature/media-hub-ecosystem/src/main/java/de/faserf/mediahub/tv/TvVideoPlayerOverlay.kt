@@ -74,6 +74,8 @@ import de.faserf.ecosystem.http.FaserfHttpPool
 import kotlinx.coroutines.delay
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -215,7 +217,7 @@ fun TvVideoPlayerOverlay(
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xAA020617), Color.Transparent, Color(0xCC020617))))) {
                 Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = 44.dp, vertical = 28.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(if (isLive) "LIVE TV" else "NATIVE MEDIA3", color = Color(0xFF020617), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.background(if (isLive) Color(0xFF2DD4BF) else Color(0xFF38BDF8), RoundedCornerShape(999.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
+                        Text(if (isLive) "LIVE TV" else "NATIVE MEDIA3", color = M3ExpressiveTokens.SurfaceBase, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.background(if (isLive) M3ExpressiveTokens.AccentSecondary else M3ExpressiveTokens.AccentPrimary, RoundedCornerShape(999.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
                         Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (subtitle.isNotBlank()) Text(subtitle, color = Color(0xCCCBD5E1), fontSize = 12.sp, maxLines = 1)
                     }
@@ -226,7 +228,7 @@ fun TvVideoPlayerOverlay(
                         if (!isLive && durationMs > 0L) {
                             val progress = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
                             Box(Modifier.fillMaxWidth().height(4.dp).background(Color.White.copy(alpha = 0.25f), CircleShape)) {
-                                Box(Modifier.fillMaxWidth(progress).height(4.dp).background(Color(0xFF38BDF8), CircleShape))
+                                Box(Modifier.fillMaxWidth(progress).height(4.dp).background(M3ExpressiveTokens.AccentPrimary, CircleShape))
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -241,7 +243,7 @@ fun TvVideoPlayerOverlay(
                             if (onFallbackExternal != null) {
                                 OverlayActionBtn(Icons.Default.OpenInNew, "External") { onDismiss(); onFallbackExternal(title, url) }
                             }
-                            Text(if (isBuffering) "Buffering…" else if (isLive) "Live Stream" else "${formatTime(positionMs)} / ${formatTime(durationMs)}", color = Color(0xFFE2E8F0), fontSize = 13.sp)
+                            Text(if (isBuffering) "Buffering…" else if (isLive) "Live Stream" else "${formatTime(positionMs)} / ${formatTime(durationMs)}", color = FaserfDarkColors.Text, fontSize = 13.sp)
                         }
                     }
                 }
@@ -250,9 +252,9 @@ fun TvVideoPlayerOverlay(
 
         errorMsg?.let { msg ->
             Column(Modifier.align(Alignment.Center).background(Color(0xE60F172A), RoundedCornerShape(20.dp)).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Default.ErrorOutline, null, tint = Color(0xFFFB7185), modifier = Modifier.size(36.dp))
+                Icon(Icons.Default.ErrorOutline, null, tint = M3ExpressiveTokens.AccentDanger, modifier = Modifier.size(36.dp))
                 Text(stringResource(R.string.media_stream_error), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text(msg, color = Color(0xFFCBD5E1), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(msg, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OverlayActionBtn(Icons.Default.Refresh, "Retry", primary = true) { errorMsg = null; retryKey += 1 }
                     if (onFallbackExternal != null) OverlayActionBtn(Icons.Default.OpenInNew, "External") { onDismiss(); onFallbackExternal(title, url) }
@@ -275,7 +277,7 @@ private fun OverlayActionBtn(
         onClick = onClick,
         modifier = modifier,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = if (primary) Color(0xFF38BDF8) else Color(0x66141822), contentColor = if (primary) Color(0xFF020617) else Color.White, focusedContainerColor = Color.White, focusedContentColor = Color(0xFF020617)),
+        colors = ClickableSurfaceDefaults.colors(containerColor = if (primary) M3ExpressiveTokens.AccentPrimary else Color(0x66141822), contentColor = if (primary) M3ExpressiveTokens.SurfaceBase else Color.White, focusedContainerColor = Color.White, focusedContentColor = M3ExpressiveTokens.SurfaceBase),
         border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(999.dp))),
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

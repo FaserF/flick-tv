@@ -140,8 +140,8 @@ export function CommsView({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-white">{t("comms.title")}</h1>
-          <p className="text-sm text-zinc-400">{t("comms.subtitle")}</p>
+          <h1 className="text-xl font-semibold text-text">{t("comms.title")}</h1>
+          <p className="text-sm text-text-muted">{t("comms.subtitle")}</p>
         </div>
         <div className="flex items-center gap-2">
           <HandoffActionButton
@@ -159,7 +159,7 @@ export function CommsView({
             onClick={() => void loadAll()}
             aria-label={t("comms.refresh")}
             title={t("comms.refresh")}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-medium text-text hover:bg-surface-2"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t("comms.refresh")}</span>
@@ -168,9 +168,9 @@ export function CommsView({
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section className="rounded-2xl border border-white/10 bg-zinc-900/50 p-5 space-y-3">
+        <section className="rounded-2xl border border-border bg-surface/50 p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-text">
               <MessageSquare className="h-4 w-4 text-sky-400" aria-hidden="true" />
               {t("comms.telegram")}
             </h2>
@@ -188,8 +188,8 @@ export function CommsView({
                   aria-pressed={active}
                   className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${
                     active
-                      ? "bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/40"
-                      : "border border-white/10 bg-zinc-950/60 text-zinc-300 hover:bg-zinc-800"
+                      ? "bg-sky-500/20 text-accent-text ring-1 ring-sky-400/40"
+                      : "border border-border bg-bg/60 text-text-muted hover:bg-surface-2"
                   }`}
                 >
                   {th.badge ?? th.title}
@@ -198,13 +198,13 @@ export function CommsView({
             })}
           </div>
 
-          <div className="space-y-1.5 rounded-xl border border-white/5 bg-zinc-950/50 p-3 min-h-[96px]">
+          <div className="space-y-1.5 rounded-xl border border-border bg-bg/50 p-3 min-h-[96px]">
             {threadMsgs.length === 0 ? (
-              <p className="text-xs text-zinc-400">{t("comms.telegram_empty")}</p>
+              <p className="text-xs text-text-muted">{t("comms.telegram_empty")}</p>
             ) : (
               threadMsgs.map((m) => (
-                <div key={m.msg_id} className="truncate text-xs text-zinc-200">
-                  <span className="mr-1.5 font-semibold text-sky-300">{m.role === "user" ? "›" : "◆"}</span>
+                <div key={m.msg_id} className="truncate text-xs text-text">
+                  <span className="mr-1.5 font-semibold text-accent-text">{m.role === "user" ? "›" : "◆"}</span>
                   {m.content}
                 </div>
               ))
@@ -216,13 +216,13 @@ export function CommsView({
               value={quickMsg}
               onChange={(e) => setQuickMsg(e.target.value)}
               placeholder={t("comms.telegram_placeholder")}
-              className="flex-1 rounded-xl border border-white/10 bg-zinc-950/70 px-3 py-2 text-xs text-white placeholder-zinc-500 focus:border-sky-400/50 focus:outline-none"
+              className="flex-1 rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text placeholder-zinc-500 focus:border-sky-400/50 focus:outline-none"
             />
             <button
               type="submit"
               disabled={sending || !quickMsg.trim()}
               aria-label={t("comms.telegram_send")}
-              className="inline-flex items-center gap-1 rounded-xl bg-sky-500 px-3 py-2 text-xs font-semibold text-zinc-950 hover:bg-sky-400 disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-xl bg-sky-500 px-3 py-2 text-xs font-semibold text-on-accent hover:bg-sky-400 disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t("comms.telegram_send")}</span>
@@ -230,29 +230,29 @@ export function CommsView({
           </form>
         </section>
 
-        <section className="rounded-2xl border border-white/10 bg-zinc-900/50 p-5 space-y-3">
+        <section className="rounded-2xl border border-border bg-surface/50 p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-text">
               <Bell className="h-4 w-4 text-amber-400" aria-hidden="true" />
               {t("comms.notifications")}
             </h2>
-            <span className="text-xs text-zinc-400">{notifications.length}</span>
+            <span className="text-xs text-text-muted">{notifications.length}</span>
           </div>
 
           {loading ? (
-            <p className="text-xs text-zinc-400">{t("common.loading")}</p>
+            <p className="text-xs text-text-muted">{t("common.loading")}</p>
           ) : notifications.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-white/10 p-4 text-xs text-zinc-400">
+            <p className="rounded-xl border border-dashed border-border p-4 text-xs text-text-muted">
               {t("comms.notifications_empty")}
             </p>
           ) : (
             <ul className="space-y-2 max-h-64 overflow-y-auto pr-1">
               {notifications.map((n) => (
-                <li key={n.id} className="rounded-xl border border-white/5 bg-zinc-950/60 p-3">
+                <li key={n.id} className="rounded-xl border border-border bg-bg/60 p-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-zinc-100">{n.title ?? n.category ?? "Hermes"}</div>
-                      <p className="text-xs text-zinc-400">{n.body ?? n.message ?? ""}</p>
+                      <div className="text-xs font-semibold text-text">{n.title ?? n.category ?? "Hermes"}</div>
+                      <p className="text-xs text-text-muted">{n.body ?? n.message ?? ""}</p>
                     </div>
                     <div className="flex shrink-0 gap-1">
                       <button
@@ -260,7 +260,7 @@ export function CommsView({
                         onClick={() => void handleNotifAction(n.id, "read")}
                         aria-label={t("comms.notification_read")}
                         title={t("comms.notification_read")}
-                        className="rounded-lg border border-white/10 bg-zinc-900 px-2 py-1 text-emerald-300 hover:bg-zinc-800"
+                        className="rounded-lg border border-border bg-surface px-2 py-1 text-ok hover:bg-surface-2"
                       >
                         <Check className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -269,7 +269,7 @@ export function CommsView({
                         onClick={() => void handleNotifAction(n.id, "snoozed")}
                         aria-label={t("comms.notification_snooze")}
                         title={t("comms.notification_snooze")}
-                        className="rounded-lg border border-white/10 bg-zinc-900 px-2 py-1 text-amber-300 hover:bg-zinc-800"
+                        className="rounded-lg border border-border bg-surface px-2 py-1 text-warn hover:bg-surface-2"
                       >
                         <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -278,7 +278,7 @@ export function CommsView({
                         onClick={() => void handleNotifAction(n.id, "dismissed")}
                         aria-label={t("comms.notification_dismiss")}
                         title={t("comms.notification_dismiss")}
-                        className="rounded-lg border border-white/10 bg-zinc-900 px-2 py-1 text-rose-300 hover:bg-zinc-800"
+                        className="rounded-lg border border-border bg-surface px-2 py-1 text-err hover:bg-surface-2"
                       >
                         <X className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -292,18 +292,18 @@ export function CommsView({
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <section className="rounded-2xl border border-white/10 bg-zinc-900/50 p-5 space-y-2">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+        <section className="rounded-2xl border border-border bg-surface/50 p-5 space-y-2">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-text">
             <PhoneCall className="h-4 w-4 text-emerald-400" aria-hidden="true" />
             {t("comms.calls")}
           </h2>
           {!callsEnabled ? (
-            <p className="text-xs text-zinc-400">{t("comms.calls_disabled")}</p>
+            <p className="text-xs text-text-muted">{t("comms.calls_disabled")}</p>
           ) : calls.length === 0 ? (
-            <p className="text-xs text-zinc-400">{t("comms.calls_idle")}</p>
+            <p className="text-xs text-text-muted">{t("comms.calls_idle")}</p>
           ) : (
             <div className="space-y-1.5">
-              <p className="text-xs font-medium text-emerald-300">{t("comms.calls_pending", { count: calls.length })}</p>
+              <p className="text-xs font-medium text-ok">{t("comms.calls_pending", { count: calls.length })}</p>
               {calls.map((c) => (
                 <div key={c.id} className="rounded-xl border border-emerald-400/20 bg-emerald-950/30 px-3 py-2 text-xs text-emerald-100">
                   {c.caller ?? c.id} {c.reason ? `· ${c.reason}` : ""}
@@ -313,13 +313,13 @@ export function CommsView({
           )}
         </section>
 
-        <section className="lg:col-span-2 rounded-2xl border border-white/10 bg-zinc-900/50 p-5 space-y-3">
+        <section className="lg:col-span-2 rounded-2xl border border-border bg-surface/50 p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-text">
               <Webhook className="h-4 w-4 text-violet-400" aria-hidden="true" />
               {t("comms.webhooks")}
             </h2>
-            <span className={`text-xs font-medium ${webhooksEnabled ? "text-emerald-400" : "text-zinc-500"}`}>
+            <span className={`text-xs font-medium ${webhooksEnabled ? "text-emerald-400" : "text-text-subtle"}`}>
               {webhooksEnabled ? t("comms.webhooks_active") : t("comms.webhooks_disabled")}
             </span>
           </div>
@@ -327,21 +327,21 @@ export function CommsView({
             {WEBHOOK_ENDPOINTS.map((wh) => (
               <div
                 key={wh.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-white/5 bg-zinc-950/60 px-3 py-2"
+                className="flex items-center justify-between gap-2 rounded-xl border border-border bg-bg/60 px-3 py-2"
               >
                 <div className="min-w-0">
-                  <div className="text-xs font-medium text-zinc-200">{wh.label}</div>
-                  <div className="truncate font-mono text-[11px] text-zinc-500">{wh.path}</div>
+                  <div className="text-xs font-medium text-text">{wh.label}</div>
+                  <div className="truncate font-mono text-[11px] text-text-subtle">{wh.path}</div>
                 </div>
                 <button
                   type="button"
                   onClick={() => copyWebhook(wh.id, wh.path)}
                   aria-label={`${t("comms.webhooks_copy")} ${wh.label}`}
                   title={t("comms.webhooks_copy")}
-                  className="shrink-0 rounded-lg border border-white/10 bg-zinc-900 px-2.5 py-1 text-[11px] text-zinc-300 hover:bg-zinc-800"
+                  className="shrink-0 rounded-lg border border-border bg-surface px-2.5 py-1 text-[11px] text-text-muted hover:bg-surface-2"
                 >
                   {copiedId === wh.id ? (
-                    <span className="inline-flex items-center gap-1 text-emerald-300">
+                    <span className="inline-flex items-center gap-1 text-ok">
                       <Check className="h-3 w-3" aria-hidden="true" />
                       {t("comms.webhooks_copied")}
                     </span>

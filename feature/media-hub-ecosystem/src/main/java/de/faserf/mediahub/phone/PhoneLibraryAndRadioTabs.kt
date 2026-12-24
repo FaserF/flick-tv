@@ -32,6 +32,8 @@ import de.faserf.mediacore.sync.PlaybackTrack
 import de.faserf.mediahub.controller.FaserfPlaybackController
 import de.faserf.mediahub.controller.refreshLocalAudio
 import de.faserf.mediahub.controller.refreshRadioTop
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 @Composable
 fun PhoneLibraryTab(controller: FaserfPlaybackController, modifier: Modifier = Modifier) {
@@ -41,16 +43,16 @@ fun PhoneLibraryTab(controller: FaserfPlaybackController, modifier: Modifier = M
 
     LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
         item {
-            Text("Liked (${likedTracks.size}) • Local Audio (${ui.localTracks.size})", color = Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("Liked (${likedTracks.size}) • Local Audio (${ui.localTracks.size})", color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
         items(likedTracks, key = { "lk:${it.id}" }) { t ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF1E293B)).clickable { controller.playTrack(t, likedTracks) }.padding(12.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(M3ExpressiveTokens.SurfaceContainerHigh).clickable { controller.playTrack(t, likedTracks) }.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(t.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(t.artist, color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1)
+                    Text(t.artist, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp, maxLines = 1)
                 }
                 Icon(Icons.Default.PlayArrow, "Play", tint = Color(0xFF1ED760))
             }
@@ -58,14 +60,14 @@ fun PhoneLibraryTab(controller: FaserfPlaybackController, modifier: Modifier = M
         items(ui.localTracks, key = { it.id }) { loc ->
             val track = PlaybackTrack(id = loc.id, title = loc.title, artist = loc.artist, album = "Local Audio", durationMs = loc.durationMs)
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF0F172A)).clickable { controller.playTrack(track, listOf(track)) }.padding(12.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(M3ExpressiveTokens.SurfaceContainer).clickable { controller.playTrack(track, listOf(track)) }.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(loc.title, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${loc.artist} • Local", color = Color(0xFF64748B), fontSize = 11.sp, maxLines = 1)
+                    Text("${loc.artist} • Local", color = FaserfDarkColors.TextSubtle, fontSize = 11.sp, maxLines = 1)
                 }
-                Icon(Icons.Default.PlayArrow, "Play", tint = Color(0xFF38BDF8))
+                Icon(Icons.Default.PlayArrow, "Play", tint = M3ExpressiveTokens.AccentPrimary)
             }
         }
     }
@@ -78,19 +80,19 @@ fun PhoneRadioTab(controller: FaserfPlaybackController, modifier: Modifier = Mod
 
     LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
         item {
-            Text("Live Radio (HTTPS • ${ui.radioStations.size})", color = Color(0xFF34D399), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("Live Radio (HTTPS • ${ui.radioStations.size})", color = FaserfDarkColors.Ok, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
         items(ui.radioStations, key = { it.stationUuid }) { st ->
             val track = PlaybackTrack(id = "radio:${st.stationUuid}", title = st.name, artist = st.country.ifBlank { "Live Radio" }, album = "Radio", artworkUrl = st.favicon)
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF141822)).clickable { controller.playTrack(track, listOf(track)) }.padding(12.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(FaserfDarkColors.Surface2).clickable { controller.playTrack(track, listOf(track)) }.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(Icons.Default.Radio, "Radio", tint = Color(0xFF1ED760))
                 Column(Modifier.weight(1f)) {
                     Text(st.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${st.country.ifBlank { "Global" }} • ${st.codec} ${if (st.bitrate > 0) "${st.bitrate}k" else ""}", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                    Text("${st.country.ifBlank { "Global" }} • ${st.codec} ${if (st.bitrate > 0) "${st.bitrate}k" else ""}", color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp)
                 }
                 Icon(Icons.Default.PlayArrow, "Play", tint = Color(0xFF1ED760))
             }

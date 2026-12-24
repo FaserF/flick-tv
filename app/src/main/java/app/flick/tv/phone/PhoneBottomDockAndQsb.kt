@@ -42,6 +42,7 @@ import de.faserf.designsystem.launcher.ExpressiveSearchPill
 import de.faserf.hamqtt.PhoneNotificationBadge
 import de.faserf.pixelai.GeminiAppBridge
 import de.faserf.pixelai.GeminiLaunchAction
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Single clean dock cluster supporting portrait bottom Hotseat + Expressive QSB pill
@@ -257,7 +258,7 @@ fun PhoneBottomDockAndQsb(
                         modifier = Modifier.size(34.dp).clip(CircleShape).clickable(onClick = launchRealLens),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Rounded.CenterFocusWeak, contentDescription = "Google Lens", tint = Color(0xFFE2E8F0), modifier = Modifier.size(20.dp))
+                        Icon(Icons.Rounded.CenterFocusWeak, contentDescription = "Google Lens", tint = FaserfDarkColors.Text, modifier = Modifier.size(20.dp))
                     }
                 }
                 if (config.qsbShowVoice) {
@@ -265,7 +266,7 @@ fun PhoneBottomDockAndQsb(
                         modifier = Modifier.size(34.dp).clip(CircleShape).clickable(onClick = onOpenVoice),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Rounded.Mic, contentDescription = "Voice", tint = Color(0xFFE2E8F0), modifier = Modifier.size(20.dp))
+                        Icon(Icons.Rounded.Mic, contentDescription = "Voice", tint = FaserfDarkColors.Text, modifier = Modifier.size(20.dp))
                     }
                 }
                 if (config.qsbShowAi) {

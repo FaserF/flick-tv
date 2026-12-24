@@ -31,6 +31,8 @@ import de.faserf.antigravity.R
 import de.faserf.antigravity.android.AvfNodeController
 import de.faserf.antigravity.android.ShizukuShellRunner
 import kotlinx.coroutines.launch
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Native Android 17+ AVF Debian node card & 1-click onboarding panel for Pixel devices.
@@ -76,7 +78,7 @@ fun AndroidAvfNodeCard(
                         status.tempC?.let { append(" · ${"%.1f".format(it)}°C") }
                         if (status.version.isNotBlank()) append(" · v${status.version}")
                     }
-                    Text(meta, color = Color(0xFF94A3B8), fontSize = 11.sp)
+                    Text(meta, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -130,7 +132,7 @@ fun AndroidAvfNodeCard(
                 }
             }
             if (feedback.isNotBlank()) {
-                Text(feedback, color = Color(0xFF7DD3FC), fontSize = 11.sp)
+                Text(feedback, color = FaserfDarkColors.Info, fontSize = 11.sp)
             }
         }
     }

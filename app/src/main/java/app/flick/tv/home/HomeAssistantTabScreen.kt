@@ -39,6 +39,8 @@ import de.faserf.designsystem.glass.SkeletonSyncBadge
 import de.faserf.ecosystem.ha.HaLiveEntity
 import de.faserf.ecosystem.ha.HaLiveStateRepository
 import kotlinx.coroutines.launch
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * TV- & touch-friendly Home Assistant control center backed by shared [HaLiveStateRepository]:
@@ -205,7 +207,7 @@ fun HomeAssistantTabScreen(
                 Surface(
                     onClick = onOpenDashboard,
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                    colors = ClickableSurfaceDefaults.colors(Color(0xDD38BDF8), Color(0xFF020617), Color.White, Color(0xFF020617)),
+                    colors = ClickableSurfaceDefaults.colors(Color(0xDD38BDF8), M3ExpressiveTokens.SurfaceBase, Color.White, M3ExpressiveTokens.SurfaceBase),
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
                 ) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -237,10 +239,10 @@ fun HomeAssistantTabScreen(
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                         colors = ClickableSurfaceDefaults.colors(
                             containerColor = if (active) Color(0xCC38BDF8) else Color(0x440F172A),
-                            contentColor = if (active) Color(0xFF020617) else Color(0xFFE2E8F0),
-                            focusedContainerColor = Color.White, focusedContentColor = Color(0xFF020617),
+                            contentColor = if (active) M3ExpressiveTokens.SurfaceBase else FaserfDarkColors.Text,
+                            focusedContainerColor = Color.White, focusedContentColor = M3ExpressiveTokens.SurfaceBase,
                         ),
-                        border = ClickableSurfaceDefaults.border(Border(BorderStroke(1.dp, Color(0x28FFFFFF)), shape = RoundedCornerShape(999.dp))),
+                        border = ClickableSurfaceDefaults.border(Border(BorderStroke(1.dp, M3ExpressiveTokens.GlassHairline), shape = RoundedCornerShape(999.dp))),
                         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
                     ) {
                         Text(f.label, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
@@ -287,12 +289,12 @@ fun HomeAssistantTabScreen(
                     Surface(
                         onClick = { onToggleControl(ctrl) },
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(18.dp)),
-                        colors = ClickableSurfaceDefaults.colors(containerColor = if (isOn) Color(0x4438BDF8) else Color(0x520F172A)),
+                        colors = ClickableSurfaceDefaults.colors(containerColor = if (isOn) Color(0x4438BDF8) else M3ExpressiveTokens.GlassFill),
                         border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(18.dp))),
                         modifier = Modifier.height(114.dp),
                     ) {
                         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                            Icon(if (ctrl.kind == "light") Icons.Default.Lightbulb else Icons.Default.PowerSettingsNew, null, tint = if (isOn) Color(0xFF38BDF8) else Color(0xFF94A3B8))
+                            Icon(if (ctrl.kind == "light") Icons.Default.Lightbulb else Icons.Default.PowerSettingsNew, null, tint = if (isOn) M3ExpressiveTokens.AccentPrimary else M3ExpressiveTokens.OnSurfaceSubtle)
                             Text(ctrl.name, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
@@ -300,11 +302,11 @@ fun HomeAssistantTabScreen(
             }
             loading && liveEntities.isEmpty() -> SkeletonEntityGrid(columns = 4, count = 8, tileHeight = 114.dp, modifier = Modifier.weight(1f))
             else -> Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0x520F172A)).border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(18.dp)).padding(28.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(M3ExpressiveTokens.GlassFill).border(1.dp, M3ExpressiveTokens.GlassHairline, RoundedCornerShape(18.dp)).padding(28.dp),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("No matching Home Assistant entities in '${filter.label}'", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                    Text(stringResource(R.string.ui_tile_long_press_hint), color = Color(0xFFCBD5E1), fontSize = 13.sp)
+                    Text(stringResource(R.string.ui_tile_long_press_hint), color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 13.sp)
                 }
             }
         }
@@ -400,7 +402,7 @@ fun HomeAssistantTabScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(target.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${target.entityId} · ${target.state.uppercase()}", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                    Text("${target.entityId} · ${target.state.uppercase()}", color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp)
                     HaActionPill(Icons.Default.PowerSettingsNew, if (target.domain == "scene" || target.domain == "script") "Activate" else "Toggle") {
                         scope.launch { repo.toggle(target.entityId); if (target.domain == "scene" || target.domain == "script") refreshKey++ }
                         optionsTarget = null

@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.flick.tv.apps.AppEntry
 import de.faserf.hamqtt.PhoneNotificationBadge
+import de.faserf.common.M3ExpressiveTokens
 
 /**
  * Elastic frosted-glass Folder modal with inline title rename, member grid,
@@ -109,7 +110,7 @@ fun PhoneFolderSheet(
                     modifier = Modifier
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(if (addingApps) MaterialTheme.colorScheme.primary else Color(0x28FFFFFF))
+                        .background(if (addingApps) MaterialTheme.colorScheme.primary else M3ExpressiveTokens.GlassHairline)
                         .clickable { addingApps = !addingApps },
                     contentAlignment = Alignment.Center,
                 ) {

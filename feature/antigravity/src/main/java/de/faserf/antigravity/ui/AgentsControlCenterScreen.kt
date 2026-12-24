@@ -62,6 +62,8 @@ import de.faserf.designsystem.agy.ZeroGBackdropCanvas
 import de.faserf.designsystem.agy.ZeroGMascotView
 import de.faserf.designsystem.dpad.faserfFocus
 import kotlinx.coroutines.launch
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Adaptive TV & Pixel Agents Control Center backed by `ha-agy-headless`
@@ -133,11 +135,11 @@ fun AgentsControlCenterScreen(
             surface = Color(0xFF131B2E),
             surfaceVariant = Color(0xFF1A243B),
             primary = Color(0xFF3B82F6),
-            secondaryContainer = Color(0xFF1E293B),
+            secondaryContainer = M3ExpressiveTokens.SurfaceContainerHigh,
             onSecondaryContainer = Color(0xFFBAE6FD),
             onBackground = Color(0xFFEEF2F9),
             onSurface = Color(0xFFEEF2F9),
-            onSurfaceVariant = Color(0xFF94A3B8),
+            onSurfaceVariant = M3ExpressiveTokens.OnSurfaceSubtle,
             outline = Color(0xFF334155),
         ),
     ) {
@@ -162,7 +164,7 @@ fun AgentsControlCenterScreen(
                     Text(stringResource(R.string.agy_ha_required), color = Color(0xFFEEF2F9), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text(
                         "The official Antigravity Agents plugin connects through the official Home Assistant plugin (ha-agy-headless).",
-                        color = Color(0xFF94A3B8),
+                        color = M3ExpressiveTokens.OnSurfaceSubtle,
                         fontSize = 13.sp,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -234,7 +236,7 @@ fun AgentsControlCenterScreen(
                                 Text(stringResource(R.string.agy_card_title), color = Color(0xFFEEF2F9), fontWeight = FontWeight.Bold, fontSize = 20.sp)
                                 Text(
                                     "${greetings.first()} · ${state.snapshot.runningCount} active · ${state.snapshot.instances.size} node(s)",
-                                    color = Color(0xFF7DD3FC),
+                                    color = FaserfDarkColors.Info,
                                     fontSize = 12.sp,
                                 )
                             }
@@ -259,7 +261,7 @@ fun AgentsControlCenterScreen(
                                 Text(stringResource(R.string.agy_card_title), color = Color(0xFFEEF2F9), fontWeight = FontWeight.Bold, fontSize = 19.sp, maxLines = 1)
                                 Text(
                                     "${greetings.first()} · ${state.snapshot.runningCount} active · ${state.snapshot.instances.size} node(s)",
-                                    color = Color(0xFF7DD3FC),
+                                    color = FaserfDarkColors.Info,
                                     fontSize = 12.sp,
                                 )
                             }
@@ -289,8 +291,8 @@ fun AgentsControlCenterScreen(
                     Surface(shape = RoundedCornerShape(14.dp), color = Color(0xBB1E293B), border = BorderStroke(1.dp, Color(0x4456B6C2))) {
                         Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(activeTip.title(lang), color = Color(0xFF7DD3FC), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                Text(activeTip.body(lang), color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                                Text(activeTip.title(lang), color = FaserfDarkColors.Info, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text(activeTip.body(lang), color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 11.sp)
                             }
                             OutlinedButton(onClick = { controller.dismissTip(activeTip.id) }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text(stringResource(R.string.agy_got_it), fontSize = 11.sp) }
                         }
@@ -318,13 +320,13 @@ fun AgentsControlCenterScreen(
                             modifier = Modifier.faserfFocus(RoundedCornerShape(16.dp)).clickable { controller.selectNode(node.entryId) },
                             shape = RoundedCornerShape(16.dp),
                             color = if (selected) Color(0xEE1E2B4F) else Color(0xCC0E1422),
-                            border = BorderStroke(1.dp, if (node.needsAttention) Color(0xFFFBBF24) else if (selected) Color(0xFF6D8DFF) else Color(0x33FFFFFF)),
+                            border = BorderStroke(1.dp, if (node.needsAttention) FaserfDarkColors.Warn else if (selected) Color(0xFF6D8DFF) else Color(0x33FFFFFF)),
                         ) {
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(node.remoteName, color = Color(0xFFEEF2F9), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 Text(
                                     "${node.state.uppercase()} · G5h ${node.gemini5hPct?.toInt() ?: 0}% · ${node.activeAccount.ifBlank { "—" }}",
-                                    color = Color(0xFF94A3B8),
+                                    color = M3ExpressiveTokens.OnSurfaceSubtle,
                                     fontSize = 11.sp,
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

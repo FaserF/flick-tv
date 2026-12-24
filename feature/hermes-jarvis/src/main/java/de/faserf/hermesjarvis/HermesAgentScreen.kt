@@ -73,6 +73,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 private data class HermesQuickCommand(
     val id: String,
@@ -199,20 +201,20 @@ fun HermesAgentScreen(
 
     val commands = remember(ambilightEnabled) {
         listOf(
-            HermesQuickCommand("voice", "Speak", Icons.Default.Mic, Color(0xFF38BDF8)),
-            HermesQuickCommand("briefing", "Refresh Briefing", Icons.Default.Refresh, Color(0xFF7DD3FC)),
-            HermesQuickCommand("lights", "Lights & Rooms", Icons.Default.Lightbulb, Color(0xFFFBBF24)),
+            HermesQuickCommand("voice", "Speak", Icons.Default.Mic, M3ExpressiveTokens.AccentPrimary),
+            HermesQuickCommand("briefing", "Refresh Briefing", Icons.Default.Refresh, FaserfDarkColors.Info),
+            HermesQuickCommand("lights", "Lights & Rooms", Icons.Default.Lightbulb, FaserfDarkColors.Warn),
             HermesQuickCommand(
                 "ambilight",
                 if (ambilightEnabled) "Ambilight: ON" else "Ambilight: OFF",
                 Icons.Default.AutoAwesome,
-                if (ambilightEnabled) Color(0xFF34D399) else Color(0xFF94A3B8),
+                if (ambilightEnabled) FaserfDarkColors.Ok else M3ExpressiveTokens.OnSurfaceSubtle,
             ),
-            HermesQuickCommand("movie", "Movie Pick", Icons.Default.Movie, Color(0xFF818CF8)),
-            HermesQuickCommand("fleet", "Fleet Health", Icons.Default.SmartToy, Color(0xFF2DD4BF)),
-            HermesQuickCommand("handoff", "Handoff", Icons.Default.Cast, Color(0xFF38BDF8)),
-            HermesQuickCommand("voice_handoff", "Voice Handoff", Icons.Default.Mic, Color(0xFF34D399)),
-            HermesQuickCommand("dream", "Screensaver", Icons.Default.Slideshow, Color(0xFFFB7185)),
+            HermesQuickCommand("movie", "Movie Pick", Icons.Default.Movie, M3ExpressiveTokens.AccentTertiary),
+            HermesQuickCommand("fleet", "Fleet Health", Icons.Default.SmartToy, M3ExpressiveTokens.AccentSecondary),
+            HermesQuickCommand("handoff", "Handoff", Icons.Default.Cast, M3ExpressiveTokens.AccentPrimary),
+            HermesQuickCommand("voice_handoff", "Voice Handoff", Icons.Default.Mic, FaserfDarkColors.Ok),
+            HermesQuickCommand("dream", "Screensaver", Icons.Default.Slideshow, M3ExpressiveTokens.AccentDanger),
         )
     }
 
@@ -298,16 +300,16 @@ fun HermesAgentScreen(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.size(9.dp).background(if (busy) Color(0xFF38BDF8) else Color(0xFF22C55E), CircleShape))
+                    Box(Modifier.size(9.dp).background(if (busy) M3ExpressiveTokens.AccentPrimary else M3ExpressiveTokens.AccentPositive, CircleShape))
                     Text(stringResource(R.string.hermes_ai_title), style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
-                    if (busy) Text(stringResource(R.string.hermes_updating), color = Color(0xFF7DD3FC), fontSize = 11.sp)
+                    if (busy) Text(stringResource(R.string.hermes_updating), color = FaserfDarkColors.Info, fontSize = 11.sp)
                 }
                 Text(stringResource(R.string.hermes_overview_sub), color = Color(0xCCCBD5E1), fontSize = 12.sp)
             }
             Surface(
                 onClick = onOpenSettings,
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x440F172A), contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color(0xFF020617)),
+                colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x440F172A), contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = M3ExpressiveTokens.SurfaceBase),
                 border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(1.dp, Color(0x33FFFFFF)), shape = RoundedCornerShape(999.dp))),
             ) {
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -324,13 +326,13 @@ fun HermesAgentScreen(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
                         .background(Color(0x550F172A))
-                        .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(999.dp))
+                        .border(1.dp, M3ExpressiveTokens.GlassHairline, RoundedCornerShape(999.dp))
                         .padding(horizontal = 11.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Box(Modifier.size(7.dp).background(if (svc.ok) Color(0xFF22C55E) else Color(0xFFF59E0B), CircleShape))
-                    Text(svc.name, color = Color(0xFFCBD5E1), fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
+                    Box(Modifier.size(7.dp).background(if (svc.ok) M3ExpressiveTokens.AccentPositive else M3ExpressiveTokens.AccentWarning, CircleShape))
+                    Text(svc.name, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
                     Text(svc.detail, color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -347,7 +349,7 @@ fun HermesAgentScreen(
                         containerColor = Color(0x660F172A),
                         contentColor = Color.White,
                         focusedContainerColor = cmd.accent,
-                        focusedContentColor = Color(0xFF020617),
+                        focusedContentColor = M3ExpressiveTokens.SurfaceBase,
                     ),
                     border = ClickableSurfaceDefaults.border(
                         border = Border(BorderStroke(1.dp, cmd.accent.copy(alpha = 0.45f)), shape = RoundedCornerShape(999.dp)),
@@ -371,7 +373,7 @@ fun HermesAgentScreen(
         ) {
             items(history, key = { it.id }) { insight ->
                 val accent = remember(insight.accentHex) {
-                    runCatching { Color(android.graphics.Color.parseColor(insight.accentHex)) }.getOrDefault(Color(0xFF38BDF8))
+                    runCatching { Color(android.graphics.Color.parseColor(insight.accentHex)) }.getOrDefault(M3ExpressiveTokens.AccentPrimary)
                 }
                 Column(
                     modifier = Modifier
@@ -387,16 +389,16 @@ fun HermesAgentScreen(
                             Text(insight.badge, color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Text(insight.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         }
-                        Text(insight.timestamp, color = Color(0xFF94A3B8), fontSize = 10.5.sp)
+                        Text(insight.timestamp, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 10.5.sp)
                     }
-                    Text(insight.body, color = Color(0xFFE2E8F0), fontSize = 13.sp, lineHeight = 20.sp)
+                    Text(insight.body, color = FaserfDarkColors.Text, fontSize = 13.sp, lineHeight = 20.sp)
                     if (insight.actions.isNotEmpty()) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                             items(insight.actions, key = { "${insight.id}_${it.label}" }) { chip ->
                                 Surface(
                                     onClick = { executeAction(chip) },
                                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                                    colors = ClickableSurfaceDefaults.colors(containerColor = accent.copy(alpha = 0.22f), contentColor = Color.White, focusedContainerColor = accent, focusedContentColor = Color(0xFF020617)),
+                                    colors = ClickableSurfaceDefaults.colors(containerColor = accent.copy(alpha = 0.22f), contentColor = Color.White, focusedContainerColor = accent, focusedContentColor = M3ExpressiveTokens.SurfaceBase),
                                 ) {
                                     Text(chip.label, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                                 }
@@ -409,10 +411,10 @@ fun HermesAgentScreen(
 
         // Bottom TV Vitals Strip
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            CompactVitalCard(Icons.Default.Speed, "CPU", "$cpuPct%", cpuPct / 100f, Color(0xFF38BDF8), Modifier.weight(1f))
-            CompactVitalCard(Icons.Default.Memory, "RAM", "$ramPct%", ramPct / 100f, if (ramPct > 85) Color(0xFFFB7185) else Color(0xFF2DD4BF), Modifier.weight(1f))
-            CompactVitalCard(Icons.Default.Storage, "Free", "${"%.1f".format(storageFree)} GB", storageUsedPct / 100f, Color(0xFF818CF8), Modifier.weight(1f))
-            CompactVitalCard(Icons.Default.NetworkCheck, "Net", "${"%.0f".format(netKbps)} kB/s", (netKbps / 2048.0).toFloat().coerceIn(0.05f, 1f), Color(0xFFFBBF24), Modifier.weight(1f))
+            CompactVitalCard(Icons.Default.Speed, "CPU", "$cpuPct%", cpuPct / 100f, M3ExpressiveTokens.AccentPrimary, Modifier.weight(1f))
+            CompactVitalCard(Icons.Default.Memory, "RAM", "$ramPct%", ramPct / 100f, if (ramPct > 85) M3ExpressiveTokens.AccentDanger else M3ExpressiveTokens.AccentSecondary, Modifier.weight(1f))
+            CompactVitalCard(Icons.Default.Storage, "Free", "${"%.1f".format(storageFree)} GB", storageUsedPct / 100f, M3ExpressiveTokens.AccentTertiary, Modifier.weight(1f))
+            CompactVitalCard(Icons.Default.NetworkCheck, "Net", "${"%.0f".format(netKbps)} kB/s", (netKbps / 2048.0).toFloat().coerceIn(0.05f, 1f), FaserfDarkColors.Warn, Modifier.weight(1f))
         }
     }
 }
@@ -423,14 +425,14 @@ private fun CompactVitalCard(icon: ImageVector, label: String, value: String, pr
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(Color(0x550F172A))
-            .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(14.dp))
+            .border(1.dp, M3ExpressiveTokens.GlassHairline, RoundedCornerShape(14.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(icon, null, tint = accent, modifier = Modifier.size(15.dp))
-                Text(label, color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                Text(label, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 11.sp)
             }
             Text(value, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }

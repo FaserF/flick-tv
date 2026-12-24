@@ -81,6 +81,8 @@ import de.faserf.videohub.VideoHubItem
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.json.JSONObject
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 private enum class MinusOneMode { BENTO, BRIEFING }
 
@@ -195,11 +197,11 @@ fun PhoneMinusOneDashboard(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0x3338BDF8)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Explore, null, tint = Color(0xFF7DD3FC))
+                            Icon(Icons.Rounded.Explore, null, tint = FaserfDarkColors.Info)
                         }
                         Column(Modifier.weight(1f)) {
                             Text(stringResource(R.string.phone_discover_title), color = Color.White, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
-                            Text(stringResource(R.string.phone_discover_subtitle), color = Color(0xFF94A3B8), fontSize = 12.sp)
+                            Text(stringResource(R.string.phone_discover_subtitle), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
                         }
                     }
                 }
@@ -216,7 +218,7 @@ fun PhoneMinusOneDashboard(
                             Text(insight.badge, color = MaterialTheme.colorScheme.primary, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                         }
                         Text(insight.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Text(insight.body, color = Color(0xFFCBD5E1), fontSize = 12.5.sp, lineHeight = 17.sp)
+                        Text(insight.body, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 12.5.sp, lineHeight = 17.sp)
                     }
                 }
             }
@@ -296,7 +298,7 @@ fun PhoneMinusOneDashboard(
                             },
                             modifier = Modifier.size(36.dp).clip(CircleShape).background(Color(0x3838BDF8)),
                         ) {
-                            Icon(Icons.Rounded.Cast, contentDescription = "Cast music", tint = Color(0xFF7DD3FC))
+                            Icon(Icons.Rounded.Cast, contentDescription = "Cast music", tint = FaserfDarkColors.Info)
                         }
                     }
                 }
@@ -311,7 +313,7 @@ fun PhoneMinusOneDashboard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Icon(Icons.Rounded.OndemandVideo, null, tint = Color(0xFFFB7185), modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.OndemandVideo, null, tint = M3ExpressiveTokens.AccentDanger, modifier = Modifier.size(16.dp))
                         Text(stringResource(R.string.phone_dashboard_watch_continue), color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -338,10 +340,10 @@ fun PhoneMinusOneDashboard(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Rounded.Hub, null, tint = Color(0xFF38BDF8), modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Hub, null, tint = M3ExpressiveTokens.AccentPrimary, modifier = Modifier.size(16.dp))
                     Text(stringResource(R.string.phone_dashboard_smart_home_live), color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Text("${haEntities.size} entities", color = Color(0xFF94A3B8), fontSize = 11.5.sp)
+                Text("${haEntities.size} entities", color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.5.sp)
             }
         }
 
@@ -359,12 +361,12 @@ fun PhoneMinusOneDashboard(
                 title = entity.name,
                 subtitle = entity.detail.ifBlank { entity.state.uppercase() },
                 isActive = isOn,
-                accentColor = if (entity.domain == "light") Color(0xFFFBBF24) else Color(0xFF38BDF8),
+                accentColor = if (entity.domain == "light") FaserfDarkColors.Warn else M3ExpressiveTokens.AccentPrimary,
                 onToggle = { onToggleHaEntity(entity) },
                 scrubValue = if (entity.domain == "light" && isOn) scrub else null,
                 onScrubChange = if (entity.domain == "light" && isOn) ({ scrub = it }) else null,
                 icon = {
-                    Icon(icon, null, tint = if (isOn) Color.White else Color(0xFF94A3B8), modifier = Modifier.size(19.dp))
+                    Icon(icon, null, tint = if (isOn) Color.White else M3ExpressiveTokens.OnSurfaceSubtle, modifier = Modifier.size(19.dp))
                 },
             )
         }
@@ -383,7 +385,7 @@ private fun ModePill(label: String, selected: Boolean, modifier: Modifier = Modi
     ) {
         Text(
             text = label,
-            color = if (selected) MaterialTheme.colorScheme.onPrimary else Color(0xFFCBD5E1),
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else M3ExpressiveTokens.OnSurfaceMuted,
             fontSize = 12.5.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
@@ -409,7 +411,7 @@ private fun DashboardMediaCard(
         modifier = Modifier.width(196.dp),
     ) {
         Column {
-            Box(modifier = Modifier.fillMaxWidth().height(106.dp).background(Color(0xFF1E293B))) {
+            Box(modifier = Modifier.fillMaxWidth().height(106.dp).background(M3ExpressiveTokens.SurfaceContainerHigh)) {
                 if (!thumbUrl.isNullOrBlank()) {
                     val thumbCtx = LocalContext.current
                     val thumbReq = remember(thumbUrl) {
@@ -424,12 +426,12 @@ private fun DashboardMediaCard(
                     modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).size(28.dp).clip(CircleShape).background(Color(0xB8020617)).clickable { previewArmed = !previewArmed; onCast() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.Cast, contentDescription = "Cast to TV", tint = Color(0xFF7DD3FC), modifier = Modifier.size(15.dp))
+                    Icon(Icons.Rounded.Cast, contentDescription = "Cast to TV", tint = FaserfDarkColors.Info, modifier = Modifier.size(15.dp))
                 }
             }
             Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                 Text(title, color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

@@ -76,6 +76,8 @@ import de.faserf.designsystem.motion.FaserfMotion
 import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
 import app.flick.tv.R
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Capability-filtered, deduplicated Universal Handoff sheet shared by TV (D-Pad focusable)
@@ -152,7 +154,7 @@ fun UniversalHandoffSheetHost(
                             )
                         }
                         IconButton(onClick = { coordinator.dismissPicker() }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color(0xFFE2E8F0))
+                            Icon(Icons.Rounded.Close, contentDescription = "Close", tint = FaserfDarkColors.Text)
                         }
                     }
 
@@ -192,9 +194,9 @@ fun UniversalHandoffSheetHost(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Icon(Icons.Rounded.Download, contentDescription = null, tint = Color(0xFF7DD3FC), modifier = Modifier.size(18.dp))
+                                Icon(Icons.Rounded.Download, contentDescription = null, tint = FaserfDarkColors.Info, modifier = Modifier.size(18.dp))
                                 Text("Pull \"${pullable.first().title}\" from ${pullable.first().deviceName}", color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                Text("PULL", color = Color(0xFF7DD3FC), fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                                Text("PULL", color = FaserfDarkColors.Info, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -285,7 +287,7 @@ private fun QuickActionPill(icon: ImageVector, label: String, onClick: () -> Uni
         onClick = onClick,
         shape = RoundedCornerShape(999.dp),
         color = Color(0x1CFFFFFF),
-        border = BorderStroke(1.dp, Color(0x28FFFFFF)),
+        border = BorderStroke(1.dp, M3ExpressiveTokens.GlassHairline),
         modifier = Modifier.focusable(),
     ) {
         Row(
@@ -293,7 +295,7 @@ private fun QuickActionPill(icon: ImageVector, label: String, onClick: () -> Uni
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Icon(icon, contentDescription = null, tint = Color(0xFFE2E8F0), modifier = Modifier.size(14.dp))
+            Icon(icon, contentDescription = null, tint = FaserfDarkColors.Text, modifier = Modifier.size(14.dp))
             Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
         }
     }
@@ -348,7 +350,7 @@ private fun HandoffGroupRow(
                 if (group.isActiveOutput) {
                     Text(
                         "ACTIVE",
-                        color = Color(0xFF7DD3FC),
+                        color = FaserfDarkColors.Info,
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0x2838BDF8)).padding(horizontal = 7.dp, vertical = 2.dp),
@@ -356,7 +358,7 @@ private fun HandoffGroupRow(
                 }
                 if (group.routes.size > 1) {
                     IconButton(onClick = { expanded = !expanded }, modifier = Modifier.size(28.dp)) {
-                        Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = "Protocol override", tint = Color(0xFFCBD5E1))
+                        Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = "Protocol override", tint = M3ExpressiveTokens.OnSurfaceMuted)
                     }
                 }
             }
@@ -382,11 +384,11 @@ private fun HandoffGroupRow(
 }
 
 private fun protocolColor(protocol: HandoffProtocol): Color = when (protocol) {
-    HandoffProtocol.FASERF_PEER -> Color(0xFF38BDF8)
+    HandoffProtocol.FASERF_PEER -> M3ExpressiveTokens.AccentPrimary
     HandoffProtocol.SERVER_RELAY -> Color(0xFFA78BFA)
-    HandoffProtocol.GOOGLE_CAST -> Color(0xFF34D399)
-    HandoffProtocol.MATTER_CASTING -> Color(0xFF2DD4BF)
+    HandoffProtocol.GOOGLE_CAST -> FaserfDarkColors.Ok
+    HandoffProtocol.MATTER_CASTING -> M3ExpressiveTokens.AccentSecondary
     HandoffProtocol.AIRPLAY_2 -> Color(0xFFF472B6)
     HandoffProtocol.DLNA_UPNP -> Color(0xFFFB923C)
-    HandoffProtocol.HOME_ASSISTANT -> Color(0xFFFBBF24)
+    HandoffProtocol.HOME_ASSISTANT -> FaserfDarkColors.Warn
 }

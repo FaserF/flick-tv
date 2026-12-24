@@ -41,7 +41,7 @@ export function PwaInstallBanner() {
   };
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-zinc-100">
+    <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-text">
       <div className="flex items-center gap-2">
         <Download className="h-4 w-4 text-emerald-400" />
         <span>Install Smart Home Launcher Hub as an app for offline shell &amp; quick launch.</span>
@@ -50,7 +50,7 @@ export function PwaInstallBanner() {
         <button
           type="button"
           onClick={() => void handleInstall()}
-          className="rounded-lg bg-emerald-500 px-2.5 py-1 font-semibold text-zinc-950 hover:bg-emerald-400"
+          className="rounded-lg bg-emerald-500 px-2.5 py-1 font-semibold text-on-accent hover:bg-emerald-400"
         >
           Install
         </button>
@@ -58,7 +58,7 @@ export function PwaInstallBanner() {
           type="button"
           aria-label="Dismiss install banner"
           onClick={() => setDismissed(true)}
-          className="rounded-lg p-1 text-zinc-400 hover:bg-white/10 hover:text-zinc-100"
+          className="rounded-lg p-1 text-text-muted hover:bg-surface-2 hover:text-text"
         >
           <X className="h-3.5 w-3.5" />
         </button>

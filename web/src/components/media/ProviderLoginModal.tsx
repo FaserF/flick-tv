@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { X, Cookie, Globe, KeyRound } from "lucide-react";
 import { submitProviderCookieLogin } from "../../media/mediaHubApi";
+import { saveVideoAuthSync } from "../../media/videoApi";
 
 export function ProviderLoginModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [provider, setProvider] = useState<"spotify" | "youtube_music">("spotify");
+  const [provider, setProvider] = useState<"spotify" | "youtube_music" | "youtube_oauth">("spotify");
   const [cookie, setCookie] = useState("");
   const [status, setStatus] = useState<string | null>(null);
 
@@ -13,6 +14,12 @@ export function ProviderLoginModal({ open, onClose }: { open: boolean; onClose: 
     if (!cookie.trim()) return;
     setStatus("Submitting...");
     try {
+      if (provider === "youtube_oauth") {
+        const res = await saveVideoAuthSync({ token_json: cookie.trim(), sync_across_devices: true });
+        setStatus(res.authenticated || res.ok ? "YouTube account synced across devices." : res.error || "Sync failed.");
+        if (res.authenticated || res.ok) setCookie("");
+        return;
+      }
       const res = await submitProviderCookieLogin(provider, cookie.trim());
       setStatus(res.ok ? "Provider session saved." : res.error || "Login failed.");
       if (res.ok) setCookie("");
@@ -22,46 +29,53 @@ export function ProviderLoginModal({ open, onClose }: { open: boolean; onClose: 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md space-y-4 rounded-2xl border border-white/15 bg-[#101018] p-5 text-xs text-zinc-100 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 backdrop-blur-sm">
+      <div className="w-full max-w-md space-y-4 rounded-2xl border border-border-strong bg-[#101018] p-5 text-xs text-text shadow-2xl">
         <div className="flex items-center justify-between">
           <h3 className="flex items-center gap-2 text-sm font-semibold"><KeyRound className="h-4 w-4 text-emerald-400" /> Connect Music Provider</h3>
-          <button type="button" onClick={onClose} aria-label="Close login modal" className="rounded p-1 hover:bg-white/10"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={onClose} aria-label="Close login modal" className="rounded p-1 hover:bg-surface-2"><X className="h-4 w-4" /></button>
         </div>
 
         <div className="flex gap-2">
-          <button type="button" onClick={() => setProvider("spotify")} className={`flex-1 rounded-lg py-1.5 font-medium ${provider === "spotify" ? "bg-emerald-500 text-zinc-950" : "bg-white/10"}`}>
+          <button type="button" onClick={() => setProvider("spotify")} className={`flex-1 rounded-lg py-1.5 font-medium ${provider === "spotify" ? "bg-emerald-500 text-on-accent" : "bg-surface-2"}`}>
             Spotify
           </button>
-          <button type="button" onClick={() => setProvider("youtube_music")} className={`flex-1 rounded-lg py-1.5 font-medium ${provider === "youtube_music" ? "bg-emerald-500 text-zinc-950" : "bg-white/10"}`}>
+          <button type="button" onClick={() => setProvider("youtube_music")} className={`flex-1 rounded-lg py-1.5 font-medium ${provider === "youtube_music" ? "bg-emerald-500 text-on-accent" : "bg-surface-2"}`}>
             YouTube Music
+          </button>
+          <button type="button" onClick={() => setProvider("youtube_oauth")} className={`flex-1 rounded-lg py-1.5 font-medium ${provider === "youtube_oauth" ? "bg-emerald-500 text-on-accent" : "bg-surface-2"}`}>
+            YouTube
           </button>
         </div>
 
-        <div className="space-y-2 rounded-xl bg-white/5 p-3">
-          <div className="flex items-center gap-1.5 font-semibold"><Cookie className="h-3.5 w-3.5 text-emerald-300" /> Quick Cookie Import</div>
-          <p className="text-[11px] text-zinc-400">
-            {provider === "spotify" ? "Paste your sp_dc cookie value." : "Paste your SAPISID / cookie header."}
+        <div className="space-y-2 rounded-xl bg-surface-2/70 p-3">
+          <div className="flex items-center gap-1.5 font-semibold"><Cookie className="h-3.5 w-3.5 text-ok" /> {provider === "youtube_oauth" ? "Cross-Device YouTube OAuth Sync" : "Quick Cookie Import"}</div>
+          <p className="text-[11px] text-text-muted">
+            {provider === "spotify"
+              ? "Paste your sp_dc cookie value."
+              : provider === "youtube_oauth"
+                ? "Paste your YouTube OAuth Token JSON or session cookie to sync across devices."
+                : "Paste your SAPISID / cookie header."}
           </p>
           <textarea
             value={cookie}
             onChange={(e) => setCookie(e.target.value)}
             rows={3}
             placeholder="Paste cookie value here..."
-            className="w-full rounded-lg border border-white/10 bg-black/40 p-2 font-mono text-[11px]"
+            className="w-full rounded-lg border border-border bg-overlay/60 p-2 font-mono text-[11px]"
           />
-          <button type="button" onClick={() => void handleSubmit()} className="w-full rounded-lg bg-emerald-500 py-1.5 font-semibold text-zinc-950">
+          <button type="button" onClick={() => void handleSubmit()} className="w-full rounded-lg bg-emerald-500 py-1.5 font-semibold text-on-accent">
             Save Session
           </button>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <a href="./api/v1/auth/oidc/login" target="_blank" rel="noreferrer" className="flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 hover:bg-white/15">
+          <a href="./api/v1/auth/oidc/login" target="_blank" rel="noreferrer" className="flex items-center gap-1 rounded-lg border border-border-strong bg-surface-2/70 px-3 py-1.5 hover:bg-surface-3/80">
             <Globe className="h-3.5 w-3.5" /> OIDC Sign-In
           </a>
         </div>
 
-        {status && <div role="status" className="rounded-lg bg-white/5 px-3 py-2 text-emerald-300">{status}</div>}
+        {status && <div role="status" className="rounded-lg bg-surface-2/70 px-3 py-2 text-ok">{status}</div>}
       </div>
     </div>
   );

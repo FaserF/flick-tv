@@ -40,12 +40,13 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import de.faserf.common.M3ExpressiveTokens
 
 @Composable
 internal fun MediaRowHeader(title: String, meta: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
-        Text(meta, color = Color(0xFF94A3B8), fontSize = 11.sp)
+        Text(meta, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp)
     }
 }
 
@@ -63,9 +64,9 @@ internal fun CinemaWideCard(
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x520F172A)),
+        colors = ClickableSurfaceDefaults.colors(containerColor = M3ExpressiveTokens.GlassFill),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Color(0x28FFFFFF)), shape = RoundedCornerShape(16.dp)),
+            border = Border(BorderStroke(1.dp, M3ExpressiveTokens.GlassHairline), shape = RoundedCornerShape(16.dp)),
             focusedBorder = Border(BorderStroke(2.5.dp, Color.White), shape = RoundedCornerShape(16.dp)),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
@@ -82,16 +83,16 @@ internal fun CinemaWideCard(
                 )
             }
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.62f).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE020617)))))
-            Text(badge, fontSize = 8.5.sp, color = Color(0xFF020617), fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopStart).padding(7.dp).background(Color(0xFF38BDF8), RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+            Text(badge, fontSize = 8.5.sp, color = M3ExpressiveTokens.SurfaceBase, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopStart).padding(7.dp).background(M3ExpressiveTokens.AccentPrimary, RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
             if (meta.isNotBlank()) {
                 Text(meta, fontSize = 8.5.sp, color = Color(0xFFFDE047), fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopEnd).padding(7.dp).background(Color(0xCC020617), RoundedCornerShape(5.dp)).padding(horizontal = 5.dp, vertical = 2.dp))
             }
             Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
                 Text(title, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-                if (subtitle.isNotBlank()) Text(subtitle, color = Color(0xFFCBD5E1), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (subtitle.isNotBlank()) Text(subtitle, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (progress > 0.01f && progress < 1f) {
                     Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.25f), CircleShape)) {
-                        Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(Color(0xFF38BDF8), CircleShape))
+                        Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(M3ExpressiveTokens.AccentPrimary, CircleShape))
                     }
                 }
             }
@@ -104,9 +105,9 @@ internal fun SeerrPosterTile(item: SeerrDiscoverItem, modifier: Modifier = Modif
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x520F172A)),
+        colors = ClickableSurfaceDefaults.colors(containerColor = M3ExpressiveTokens.GlassFill),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Color(0x28FFFFFF)), shape = RoundedCornerShape(14.dp)),
+            border = Border(BorderStroke(1.dp, M3ExpressiveTokens.GlassHairline), shape = RoundedCornerShape(14.dp)),
             focusedBorder = Border(BorderStroke(2.5.dp, Color.White), shape = RoundedCornerShape(14.dp)),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
@@ -124,8 +125,8 @@ internal fun SeerrPosterTile(item: SeerrDiscoverItem, modifier: Modifier = Modif
             }
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.55f).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE020617)))))
             val chipLabel = seerrStatusLabel(item.status)
-            val chipColor = when (item.status) { 5 -> Color(0xFF22C55E); 2, 3 -> Color(0xFFF59E0B); else -> Color(0xFF38BDF8) }
-            Text(chipLabel, fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFF020617), modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(chipColor, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp))
+            val chipColor = when (item.status) { 5 -> M3ExpressiveTokens.AccentPositive; 2, 3 -> M3ExpressiveTokens.AccentWarning; else -> M3ExpressiveTokens.AccentPrimary }
+            Text(chipLabel, fontSize = 8.sp, fontWeight = FontWeight.Bold, color = M3ExpressiveTokens.SurfaceBase, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(chipColor, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp))
             if (item.rating.isNotBlank()) {
                 Text("★ ${item.rating}", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFDE047), modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(Color(0xCC020617), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 2.dp))
             }
@@ -140,9 +141,9 @@ internal fun LiveChannelTile(ch: IptvChannelItem, modifier: Modifier = Modifier,
         onClick = onClick,
         modifier = modifier.width(216.dp).height(76.dp),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x520F172A), focusedContainerColor = Color(0x991E293B)),
+        colors = ClickableSurfaceDefaults.colors(containerColor = M3ExpressiveTokens.GlassFill, focusedContainerColor = Color(0x991E293B)),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Color(0x28FFFFFF)), shape = RoundedCornerShape(14.dp)),
+            border = Border(BorderStroke(1.dp, M3ExpressiveTokens.GlassHairline), shape = RoundedCornerShape(14.dp)),
             focusedBorder = Border(BorderStroke(2.5.dp, Color.White), shape = RoundedCornerShape(14.dp)),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
@@ -159,7 +160,7 @@ internal fun LiveChannelTile(ch: IptvChannelItem, modifier: Modifier = Modifier,
             }
             Column(Modifier.weight(1f)) {
                 Text("${ch.number} ${ch.name}".trim(), color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-                Text(ch.currentProgram.ifBlank { "Live TV" }, color = Color(0xFF94A3B8), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(ch.currentProgram.ifBlank { "Live TV" }, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -170,9 +171,9 @@ internal fun PlayerTile(title: String, subtitle: String, icon: ImageVector, acce
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x520F172A), focusedContainerColor = Color(0x991E293B)),
+        colors = ClickableSurfaceDefaults.colors(containerColor = M3ExpressiveTokens.GlassFill, focusedContainerColor = Color(0x991E293B)),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Color(0x28FFFFFF)), shape = RoundedCornerShape(14.dp)),
+            border = Border(BorderStroke(1.dp, M3ExpressiveTokens.GlassHairline), shape = RoundedCornerShape(14.dp)),
             focusedBorder = Border(BorderStroke(2.5.dp, Color.White), shape = RoundedCornerShape(14.dp)),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
@@ -184,7 +185,7 @@ internal fun PlayerTile(title: String, subtitle: String, icon: ImageVector, acce
             }
             Column {
                 Text(title, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
-                Text(subtitle, color = Color(0xFF94A3B8), fontSize = 10.sp, maxLines = 1)
+                Text(subtitle, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 10.sp, maxLines = 1)
             }
         }
     }

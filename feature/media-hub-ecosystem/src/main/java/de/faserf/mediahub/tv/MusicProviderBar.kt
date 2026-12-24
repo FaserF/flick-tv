@@ -53,6 +53,8 @@ import de.faserf.mediahub.controller.playServerAlbum
 import de.faserf.mediahub.controller.playServerArtist
 import de.faserf.mediahub.controller.playServerInstantMix
 import de.faserf.mediahub.controller.refreshServerMusic
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * 10-ft D-Pad provider filter bar:
@@ -75,13 +77,13 @@ internal fun MusicProviderFilterBar(
                 onClick = { onSelect(filter) },
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                 colors = ClickableSurfaceDefaults.colors(
-                    containerColor = if (active) Color(0xFF22C55E) else Color(0x55141822),
-                    contentColor = if (active) Color(0xFF020617) else Color(0xFFE2E8F0),
+                    containerColor = if (active) M3ExpressiveTokens.AccentPositive else Color(0x55141822),
+                    contentColor = if (active) M3ExpressiveTokens.SurfaceBase else FaserfDarkColors.Text,
                     focusedContainerColor = FaserfTvTokens.FocusFill,
                     focusedContentColor = FaserfTvTokens.FocusInverseText,
                 ),
                 border = ClickableSurfaceDefaults.border(
-                    border = Border(BorderStroke(1.dp, if (active) Color(0xFF86EFAC) else Color(0x28FFFFFF)), shape = RoundedCornerShape(999.dp)),
+                    border = Border(BorderStroke(1.dp, if (active) Color(0xFF86EFAC) else M3ExpressiveTokens.GlassHairline), shape = RoundedCornerShape(999.dp)),
                     focusedBorder = Border(BorderStroke(FaserfTvTokens.FocusBorderDp.dp, Color.White), shape = RoundedCornerShape(999.dp)),
                 ),
             ) {
@@ -141,7 +143,7 @@ internal fun JellyfinEmbyMusicTvSection(
                     )
                     Text(
                         "Streaming: ${ui.musicBitratePreset.label} · ${server.artists.size} artists · ${server.albums.size} albums",
-                        color = Color(0xFF94A3B8),
+                        color = M3ExpressiveTokens.OnSurfaceSubtle,
                         fontSize = 12.sp,
                     )
                 }
@@ -160,7 +162,7 @@ internal fun JellyfinEmbyMusicTvSection(
                         Surface(
                             onClick = { controller.playServerInstantMix(seed.id, "Instant Mix: ${seed.title}") },
                             shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                            colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF818CF8), contentColor = Color(0xFF020617)),
+                            colors = ClickableSurfaceDefaults.colors(containerColor = M3ExpressiveTokens.AccentTertiary, contentColor = M3ExpressiveTokens.SurfaceBase),
                         ) {
                             Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(14.dp))
@@ -254,7 +256,7 @@ private fun ServerTile(
     ) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(
-                Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(if (isArtist) 52.dp else 10.dp)).background(Color(0xFF1E293B)),
+                Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(if (isArtist) 52.dp else 10.dp)).background(M3ExpressiveTokens.SurfaceContainerHigh),
                 contentAlignment = Alignment.Center,
             ) {
                 if (imageUrl.isNotBlank()) {
@@ -266,11 +268,11 @@ private fun ServerTile(
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
-                    Icon(if (isArtist) Icons.Default.Person else Icons.Default.Album, null, tint = Color(0xFF7DD3FC), modifier = Modifier.size(32.dp))
+                    Icon(if (isArtist) Icons.Default.Person else Icons.Default.Album, null, tint = FaserfDarkColors.Info, modifier = Modifier.size(32.dp))
                 }
             }
             Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

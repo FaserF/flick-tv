@@ -64,6 +64,8 @@ import de.faserf.common.MediaRatingsEngine
 import de.faserf.cinemaproto.settings.ExternalJellyfinIntentSpec
 import de.faserf.cinemaproto.settings.FaserfDeepLinks
 import java.util.Locale
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /** Builds an external Jellyfin client deep-link spec for [item] when a raw Jellyfin ID is present. */
 fun buildExternalJellyfinSpecForDetail(
@@ -162,16 +164,16 @@ fun MediaDetailOverlay(
                         item.isSeries -> if (isDe) "SERIE" else "SERIES"
                         else -> if (isDe) "FILM" else "MOVIE"
                     }
-                    MetaPill(typeLabel, Color(0xFF38BDF8), Color(0xFF020617))
+                    MetaPill(typeLabel, M3ExpressiveTokens.AccentPrimary, M3ExpressiveTokens.SurfaceBase)
                     item.providers.forEach { provider ->
                         val bg = when (provider) {
                             MediaProvider.JELLYFIN -> Color(0xCC6366F1)
                             MediaProvider.SEERR -> Color(0xCCF59E0B)
                             MediaProvider.IPTV -> Color(0xCC14B8A6)
                         }
-                        MetaPill(provider.badge, bg, if (provider == MediaProvider.SEERR) Color(0xFF020617) else Color.White)
+                        MetaPill(provider.badge, bg, if (provider == MediaProvider.SEERR) M3ExpressiveTokens.SurfaceBase else Color.White)
                     }
-                    if (quality.isNotBlank()) MetaPill(quality, Color(0x33FFFFFF), Color(0xFF7DD3FC))
+                    if (quality.isNotBlank()) MetaPill(quality, Color(0x33FFFFFF), FaserfDarkColors.Info)
                 }
 
                 Text(
@@ -188,10 +190,10 @@ fun MediaDetailOverlay(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (year.isNotBlank()) Text(year, color = Color(0xFFE2E8F0), fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
-                    if (runtimeMin > 0) Text("${runtimeMin} min", color = Color(0xFFCBD5E1), fontSize = 13.5.sp)
+                    if (year.isNotBlank()) Text(year, color = FaserfDarkColors.Text, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                    if (runtimeMin > 0) Text("${runtimeMin} min", color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 13.5.sp)
                     if (item.genres.isNotEmpty()) {
-                        Text(item.genres.take(3).joinToString(" · "), color = Color(0xFF94A3B8), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(item.genres.take(3).joinToString(" · "), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
 
@@ -199,14 +201,14 @@ fun MediaDetailOverlay(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (imdb.isNotBlank()) MetaPill("★ IMDb $imdb", Color(0x33F5C518), Color(0xFFFDE047))
                         if (rt.isNotBlank()) MetaPill("🍅 RT $rt", Color(0x33FB7185), Color(0xFFFDA4AF))
-                        if (tmdb.isNotBlank()) MetaPill("TMDb $tmdb", Color(0x3338BDF8), Color(0xFF7DD3FC))
+                        if (tmdb.isNotBlank()) MetaPill("TMDb $tmdb", Color(0x3338BDF8), FaserfDarkColors.Info)
                     }
                 }
 
                 if (item.overview.isNotBlank()) {
                     Text(
                         item.overview,
-                        color = Color(0xFFE2E8F0),
+                        color = FaserfDarkColors.Text,
                         fontSize = 14.5.sp,
                         lineHeight = 21.sp,
                         maxLines = 5,
@@ -218,12 +220,12 @@ fun MediaDetailOverlay(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             if (isDe) "Fortschritt ${(item.progress * 100).toInt()}%" else "Progress ${(item.progress * 100).toInt()}%",
-                            color = Color(0xFF7DD3FC),
+                            color = FaserfDarkColors.Info,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                         )
                         Box(Modifier.fillMaxWidth(0.6f).height(4.dp).background(Color.White.copy(alpha = 0.22f), CircleShape)) {
-                            Box(Modifier.fillMaxWidth(item.progress).fillMaxHeight().background(Color(0xFF38BDF8), CircleShape))
+                            Box(Modifier.fillMaxWidth(item.progress).fillMaxHeight().background(M3ExpressiveTokens.AccentPrimary, CircleShape))
                         }
                     }
                 }
@@ -314,7 +316,7 @@ fun MediaDetailOverlay(
                 }
 
                 if (requestStatusText.isNotBlank()) {
-                    Text(requestStatusText, color = Color(0xFF7DD3FC), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text(requestStatusText, color = FaserfDarkColors.Info, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 }
             }
 
@@ -363,9 +365,9 @@ private fun DetailActionButton(
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (primary) Color.White else Color(0x661E293B),
-            contentColor = if (primary) Color(0xFF020617) else Color.White,
-            focusedContainerColor = if (primary) Color(0xFF38BDF8) else Color.White,
-            focusedContentColor = Color(0xFF020617),
+            contentColor = if (primary) M3ExpressiveTokens.SurfaceBase else Color.White,
+            focusedContainerColor = if (primary) M3ExpressiveTokens.AccentPrimary else Color.White,
+            focusedContentColor = M3ExpressiveTokens.SurfaceBase,
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, Color(0x38FFFFFF)), shape = RoundedCornerShape(999.dp)),

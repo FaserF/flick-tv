@@ -31,6 +31,7 @@ import app.flick.tv.weather.icon
 import de.faserf.common.OsDateTimeFormat
 import kotlinx.coroutines.delay
 import java.util.Date
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Borderless, Apple-TV / Projectivy-style large clock (46.sp Bold) with compact
@@ -81,7 +82,7 @@ fun HomeClockHeader(
             Text(
                 text = dateText,
                 style = TextStyle(
-                    color = Color(0xFFE2E8F0),
+                    color = FaserfDarkColors.Text,
                     fontSize = 12.sp,
                     lineHeight = 14.sp,
                     fontWeight = FontWeight.Medium,

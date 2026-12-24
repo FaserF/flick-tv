@@ -26,6 +26,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.faserf.agy.model.AgyChatMessage
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Structured chat transcript renderer with automatic scroll-to-latest, live agent pulse
@@ -69,7 +71,7 @@ fun AgyChatTranscript(
                 )
                 Text(
                     text = "Agent working on $activeNodeName…",
-                    color = Color(0xFF7DD3FC),
+                    color = FaserfDarkColors.Info,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -87,7 +89,7 @@ fun AgyChatTranscript(
                 item {
                     Text(
                         "Pick a smart action, speak a prompt, or choose a session.",
-                        color = Color(0xFF94A3B8),
+                        color = M3ExpressiveTokens.OnSurfaceSubtle,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(6.dp),
                     )
@@ -108,7 +110,7 @@ fun AgyChatTranscript(
                     ) {
                         Text(
                             text = if (isUser) "You" else "Agent",
-                            color = if (isUser) Color(0xFF7DD3FC) else Color(0xFF56B6C2),
+                            color = if (isUser) FaserfDarkColors.Info else Color(0xFF56B6C2),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                         )
@@ -118,7 +120,7 @@ fun AgyChatTranscript(
                             if (idx % 2 == 1) {
                                 Text(
                                     text = clean,
-                                    color = Color(0xFFE2E8F0),
+                                    color = FaserfDarkColors.Text,
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = 11.sp,
                                     modifier = Modifier

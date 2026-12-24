@@ -40,6 +40,8 @@ import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import de.faserf.mediacore.sync.PlaybackTrack
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Startseite shelf displaying recent / queued Music tracks and quick mixes so
@@ -81,7 +83,7 @@ internal fun MusicContinueHomeRow(
                             .fillMaxWidth()
                             .aspectRatio(1f)
                             .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFF1E293B), Color(0xFF0F172A)))),
+                            .background(Brush.linearGradient(listOf(M3ExpressiveTokens.SurfaceContainerHigh, M3ExpressiveTokens.SurfaceContainer))),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (track.artworkUrl.isNotBlank()) {
@@ -94,12 +96,12 @@ internal fun MusicContinueHomeRow(
                                 modifier = Modifier.fillMaxSize(),
                             )
                         } else {
-                            Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFF7DD3FC), modifier = Modifier.size(34.dp))
+                            Icon(Icons.Default.MusicNote, contentDescription = null, tint = FaserfDarkColors.Info, modifier = Modifier.size(34.dp))
                         }
                     }
                     Column(modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp)) {
                         Text(track.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(track.artist.ifBlank { "Music" }, color = Color(0xFF94A3B8), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(track.artist.ifBlank { "Music" }, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

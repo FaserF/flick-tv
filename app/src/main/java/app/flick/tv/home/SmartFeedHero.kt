@@ -74,6 +74,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import de.faserf.common.SmartFeedAction
 import de.faserf.common.SmartFeedCard
+import de.faserf.common.M3ExpressiveTokens
 
 /**
  * Google-TV-inspired interactive Smart Feed row:
@@ -221,7 +222,7 @@ private fun SmartFeedHeroCard(
     onQuickAction: (SmartFeedAction) -> Unit,
 ) {
     val accent = remember(card.accentHex) {
-        runCatching { Color(android.graphics.Color.parseColor(card.accentHex)) }.getOrDefault(Color(0xFF38BDF8))
+        runCatching { Color(android.graphics.Color.parseColor(card.accentHex)) }.getOrDefault(M3ExpressiveTokens.AccentPrimary)
     }
     var qrBitmap by remember(card.qrUrl, inlineQrEnabled) {
         mutableStateOf(if (inlineQrEnabled) QrBitmap.peek(card.qrUrl) else null)
@@ -262,7 +263,7 @@ private fun SmartFeedHeroCard(
                 modifier = Modifier.fillMaxSize(),
             ) { current ->
                 val curAccent = remember(current.accentHex) {
-                    runCatching { Color(android.graphics.Color.parseColor(current.accentHex)) }.getOrDefault(Color(0xFF38BDF8))
+                    runCatching { Color(android.graphics.Color.parseColor(current.accentHex)) }.getOrDefault(M3ExpressiveTokens.AccentPrimary)
                 }
                 Box(Modifier.fillMaxSize()) {
                     if (current.imageUrl.isNotBlank()) {
@@ -313,7 +314,7 @@ private fun SmartFeedHeroCard(
                                 )
                                 Text(
                                     current.subtitle,
-                                    color = Color(0xFFCBD5E1),
+                                    color = M3ExpressiveTokens.OnSurfaceMuted,
                                     fontSize = 11.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -341,7 +342,7 @@ private fun SmartFeedHeroCard(
                                             .drawBehind {
                                                 val p = progressProvider().coerceIn(0f, 1f)
                                                 val r = CornerRadius(size.height / 2f, size.height / 2f)
-                                                drawRoundRect(color = Color(0x28FFFFFF), cornerRadius = r)
+                                                drawRoundRect(color = M3ExpressiveTokens.GlassHairline, cornerRadius = r)
                                                 val fillW = (size.width * p).coerceAtLeast(0f)
                                                 if (fillW > 1f) {
                                                     drawRoundRect(
@@ -379,7 +380,7 @@ private fun SmartFeedHeroCard(
                             containerColor = Color(0x551E293B),
                             contentColor = Color.White,
                             focusedContainerColor = accent,
-                            focusedContentColor = Color(0xFF020617),
+                            focusedContentColor = M3ExpressiveTokens.SurfaceBase,
                         ),
                         border = ClickableSurfaceDefaults.border(
                             border = Border(BorderStroke(1.dp, accent.copy(alpha = 0.3f)), shape = RoundedCornerShape(10.dp)),
@@ -414,7 +415,7 @@ private fun SmartFeedHeroCard(
                             .background(Color.White)
                             .padding(5.dp),
                     )
-                    Text(de.faserf.common.DeviceCopy.qrActionLabel(isPhone = false), color = Color(0xFFCBD5E1), fontSize = 8.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    Text(de.faserf.common.DeviceCopy.qrActionLabel(isPhone = false), color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 8.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 }
             } else {
                 Box(
@@ -443,14 +444,14 @@ private fun SmartFeedMiniCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    val accent = remember(card.accentHex) { runCatching { Color(android.graphics.Color.parseColor(card.accentHex)) }.getOrDefault(Color(0xFF38BDF8)) }
+    val accent = remember(card.accentHex) { runCatching { Color(android.graphics.Color.parseColor(card.accentHex)) }.getOrDefault(M3ExpressiveTokens.AccentPrimary) }
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
         enabled = enabled,
         modifier = modifier.size(cardWidth, 142.dp).onFocusChanged { onFocusChanged(it.isFocused) },
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = if (isActive) Color(0x7A1E293B) else Color(0x520F172A), focusedContainerColor = Color(0x991E293B)),
+        colors = ClickableSurfaceDefaults.colors(containerColor = if (isActive) Color(0x7A1E293B) else M3ExpressiveTokens.GlassFill, focusedContainerColor = Color(0x991E293B)),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(if (isActive) 1.5.dp else 1.dp, accent.copy(alpha = if (isActive) 0.75f else 0.25f)), shape = RoundedCornerShape(16.dp)),
             focusedBorder = Border(BorderStroke(2.dp, accent), shape = RoundedCornerShape(16.dp)),

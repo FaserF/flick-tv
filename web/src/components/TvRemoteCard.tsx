@@ -13,9 +13,9 @@ export function TvRemoteCard({
   const { t } = useI18n();
 
   return (
-    <section className="rounded-2xl border border-white/10 bg-zinc-900/50 p-5 space-y-4">
+    <section className="rounded-2xl border border-border bg-surface/50 p-5 space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-text">
           <Tv className="h-4 w-4 text-sky-400" aria-hidden="true" />
           {t("smarthome.remote")}
         </h2>
@@ -23,7 +23,7 @@ export function TvRemoteCard({
           value={remoteEntity}
           onChange={(e) => onChangeEntity(e.target.value)}
           aria-label={t("smarthome.remote_target")}
-          className="w-44 rounded-lg border border-white/10 bg-zinc-950/70 px-2 py-1 font-mono text-[11px] text-zinc-300"
+          className="w-44 rounded-lg border border-border bg-bg/70 px-2 py-1 font-mono text-[11px] text-text-muted"
         />
       </div>
 
@@ -33,7 +33,7 @@ export function TvRemoteCard({
           type="button"
           onClick={() => onCommand("DPAD_UP")}
           aria-label={t("smarthome.remote_up")}
-          className="flex items-center justify-center rounded-xl border border-white/10 bg-zinc-950/80 p-3 text-zinc-100 hover:bg-zinc-800"
+          className="flex items-center justify-center rounded-xl border border-border bg-bg/80 p-3 text-text hover:bg-surface-2"
         >
           <ArrowUp className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -42,7 +42,7 @@ export function TvRemoteCard({
           type="button"
           onClick={() => onCommand("DPAD_LEFT")}
           aria-label={t("smarthome.remote_left")}
-          className="flex items-center justify-center rounded-xl border border-white/10 bg-zinc-950/80 p-3 text-zinc-100 hover:bg-zinc-800"
+          className="flex items-center justify-center rounded-xl border border-border bg-bg/80 p-3 text-text hover:bg-surface-2"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -50,7 +50,7 @@ export function TvRemoteCard({
           type="button"
           onClick={() => onCommand("DPAD_CENTER")}
           aria-label={t("smarthome.remote_ok")}
-          className="rounded-xl bg-sky-500 p-3 text-xs font-bold text-zinc-950 hover:bg-sky-400"
+          className="rounded-xl bg-sky-500 p-3 text-xs font-bold text-on-accent hover:bg-sky-400"
         >
           {t("smarthome.remote_ok")}
         </button>
@@ -58,7 +58,7 @@ export function TvRemoteCard({
           type="button"
           onClick={() => onCommand("DPAD_RIGHT")}
           aria-label={t("smarthome.remote_right")}
-          className="flex items-center justify-center rounded-xl border border-white/10 bg-zinc-950/80 p-3 text-zinc-100 hover:bg-zinc-800"
+          className="flex items-center justify-center rounded-xl border border-border bg-bg/80 p-3 text-text hover:bg-surface-2"
         >
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -67,7 +67,7 @@ export function TvRemoteCard({
           type="button"
           onClick={() => onCommand("DPAD_DOWN")}
           aria-label={t("smarthome.remote_down")}
-          className="flex items-center justify-center rounded-xl border border-white/10 bg-zinc-950/80 p-3 text-zinc-100 hover:bg-zinc-800"
+          className="flex items-center justify-center rounded-xl border border-border bg-bg/80 p-3 text-text hover:bg-surface-2"
         >
           <ArrowDown className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -79,7 +79,7 @@ export function TvRemoteCard({
           type="button"
           onClick={() => onCommand("BACK")}
           aria-label={t("smarthome.remote_back")}
-          className="inline-flex items-center justify-center gap-1 rounded-xl border border-white/10 bg-zinc-950/70 px-3 py-2 text-xs text-zinc-200 hover:bg-zinc-800"
+          className="inline-flex items-center justify-center gap-1 rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text hover:bg-surface-2"
         >
           <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
           {t("smarthome.remote_back")}
@@ -88,7 +88,7 @@ export function TvRemoteCard({
           type="button"
           onClick={() => onCommand("HOME")}
           aria-label={t("smarthome.remote_home")}
-          className="inline-flex items-center justify-center gap-1 rounded-xl border border-white/10 bg-zinc-950/70 px-3 py-2 text-xs text-zinc-200 hover:bg-zinc-800"
+          className="inline-flex items-center justify-center gap-1 rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text hover:bg-surface-2"
         >
           <Home className="h-3.5 w-3.5" aria-hidden="true" />
           {t("smarthome.remote_home")}
@@ -97,7 +97,7 @@ export function TvRemoteCard({
           type="button"
           onClick={() => onCommand("POWER")}
           aria-label={t("smarthome.remote_power")}
-          className="inline-flex items-center justify-center gap-1 rounded-xl border border-rose-500/30 bg-rose-950/40 px-3 py-2 text-xs text-rose-200 hover:bg-rose-900/50"
+          className="inline-flex items-center justify-center gap-1 rounded-xl border border-rose-500/30 bg-rose-950/40 px-3 py-2 text-xs text-err hover:bg-rose-900/50"
         >
           <Power className="h-3.5 w-3.5" aria-hidden="true" />
           {t("smarthome.remote_power")}
@@ -106,7 +106,7 @@ export function TvRemoteCard({
           type="button"
           onClick={() => onCommand("VOLUME_DOWN")}
           aria-label={t("smarthome.remote_vol_down")}
-          className="rounded-xl border border-white/10 bg-zinc-950/70 px-3 py-2 text-xs text-zinc-200 hover:bg-zinc-800"
+          className="rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text hover:bg-surface-2"
         >
           {t("smarthome.remote_vol_down")}
         </button>
@@ -114,7 +114,7 @@ export function TvRemoteCard({
           type="button"
           onClick={() => onCommand("MUTE")}
           aria-label={t("smarthome.remote_mute")}
-          className="inline-flex items-center justify-center gap-1 rounded-xl border border-white/10 bg-zinc-950/70 px-3 py-2 text-xs text-zinc-200 hover:bg-zinc-800"
+          className="inline-flex items-center justify-center gap-1 rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text hover:bg-surface-2"
         >
           <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
           {t("smarthome.remote_mute")}
@@ -123,7 +123,7 @@ export function TvRemoteCard({
           type="button"
           onClick={() => onCommand("VOLUME_UP")}
           aria-label={t("smarthome.remote_vol_up")}
-          className="inline-flex items-center justify-center gap-1 rounded-xl border border-white/10 bg-zinc-950/70 px-3 py-2 text-xs text-zinc-200 hover:bg-zinc-800"
+          className="inline-flex items-center justify-center gap-1 rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text hover:bg-surface-2"
         >
           <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
           {t("smarthome.remote_vol_up")}

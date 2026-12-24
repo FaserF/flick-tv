@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.sp
 import de.faserf.cast.discovery.CastServiceAnnouncement
 import de.faserf.cast.model.CastPlaybackState
 import de.faserf.cast.transport.CastSessionState
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 @Composable
 private fun Modifier.focusRingClickable(
@@ -76,10 +78,10 @@ fun MusicCastBar(
     val snap by bridge.snapshot.collectAsState()
 
     val (label, accent, connected) = when (val s = session) {
-        is CastSessionState.Connected -> Triple(s.receiverName, Color(0xFF38BDF8), true)
-        is CastSessionState.PairingRequired -> Triple("Pair ${s.receiverName} · Code ${s.verificationCode}", Color(0xFFFBBF24), false)
-        is CastSessionState.Connecting -> Triple("Connecting…", Color(0xFF94A3B8), false)
-        is CastSessionState.Handshaking -> Triple("Handshaking…", Color(0xFF94A3B8), false)
+        is CastSessionState.Connected -> Triple(s.receiverName, M3ExpressiveTokens.AccentPrimary, true)
+        is CastSessionState.PairingRequired -> Triple("Pair ${s.receiverName} · Code ${s.verificationCode}", FaserfDarkColors.Warn, false)
+        is CastSessionState.Connecting -> Triple("Connecting…", M3ExpressiveTokens.OnSurfaceSubtle, false)
+        is CastSessionState.Handshaking -> Triple("Handshaking…", M3ExpressiveTokens.OnSurfaceSubtle, false)
         is CastSessionState.Refused -> Triple("Refused: ${s.reason}", Color(0xFFEF4444), false)
         is CastSessionState.Error -> Triple("Cast error: ${s.message}", Color(0xFFEF4444), false)
         CastSessionState.Disconnected -> return
@@ -105,7 +107,7 @@ fun MusicCastBar(
         Column(Modifier.weight(1f).focusRingClickable(onClick = onOpenPicker).padding(horizontal = 4.dp, vertical = 2.dp)) {
             Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val detail = snap?.title?.takeIf { it.isNotBlank() } ?: if (connected) "Ready to cast queue" else "Tap to manage Cast"
-            Text(detail, color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(detail, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (connected) {
             Icon(Icons.Default.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(26.dp).focusRingClickable { bridge.previous() }.padding(3.dp))
@@ -116,9 +118,9 @@ fun MusicCastBar(
                 modifier = Modifier.size(28.dp).focusRingClickable { if (isPlaying) bridge.pause() else bridge.play() }.padding(3.dp),
             )
             Icon(Icons.Default.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(26.dp).focusRingClickable { bridge.next() }.padding(3.dp))
-            Icon(Icons.Default.Stop, "Stop", tint = Color(0xFFCBD5E1), modifier = Modifier.size(24.dp).focusRingClickable { bridge.stop() }.padding(3.dp))
+            Icon(Icons.Default.Stop, "Stop", tint = M3ExpressiveTokens.OnSurfaceMuted, modifier = Modifier.size(24.dp).focusRingClickable { bridge.stop() }.padding(3.dp))
         }
-        Icon(Icons.Default.Close, "Disconnect", tint = Color(0xFF94A3B8), modifier = Modifier.size(24.dp).focusRingClickable { bridge.disconnect() }.padding(3.dp))
+        Icon(Icons.Default.Close, "Disconnect", tint = M3ExpressiveTokens.OnSurfaceSubtle, modifier = Modifier.size(24.dp).focusRingClickable { bridge.disconnect() }.padding(3.dp))
     }
 }
 
@@ -152,7 +154,7 @@ fun MusicCastPickerDialog(
                 val pair = session as CastSessionState.PairingRequired
                 Text(
                     "Confirm 6-digit code ${pair.verificationCode} on ${pair.receiverName}",
-                    color = Color(0xFFFBBF24),
+                    color = FaserfDarkColors.Warn,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -162,7 +164,7 @@ fun MusicCastPickerDialog(
                     Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF0F172A))
+                        .background(M3ExpressiveTokens.SurfaceContainer)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     BasicTextField(
@@ -170,17 +172,17 @@ fun MusicCastPickerDialog(
                         onValueChange = { manualHost = it },
                         singleLine = true,
                         textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
-                        cursorBrush = SolidColor(Color(0xFF38BDF8)),
+                        cursorBrush = SolidColor(M3ExpressiveTokens.AccentPrimary),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 Text(
                     "Connect",
-                    color = Color(0xFF020617),
+                    color = M3ExpressiveTokens.SurfaceBase,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
-                        .background(Color(0xFF38BDF8), RoundedCornerShape(10.dp))
+                        .background(M3ExpressiveTokens.AccentPrimary, RoundedCornerShape(10.dp))
                         .focusRingClickable(RoundedCornerShape(10.dp)) {
                             val peer = bridge.registerManualPeer(manualHost)
                             if (peer != null) {
@@ -192,14 +194,14 @@ fun MusicCastPickerDialog(
                 )
             }
             if (peers.isEmpty()) {
-                Text(stringResource(R.string.media_no_cast_receivers), color = Color(0xFF94A3B8), fontSize = 12.sp)
+                Text(stringResource(R.string.media_no_cast_receivers), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(peers, key = { it.id }) { peer ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(Color(0xFF1E293B), RoundedCornerShape(12.dp))
+                                .background(M3ExpressiveTokens.SurfaceContainerHigh, RoundedCornerShape(12.dp))
                                 .focusRingClickable(RoundedCornerShape(12.dp)) {
                                     onSelectPeer(peer)
                                     onDismiss()
@@ -210,9 +212,9 @@ fun MusicCastPickerDialog(
                         ) {
                             Column {
                                 Text(peer.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text("${peer.host}:${peer.port}", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                Text("${peer.host}:${peer.port}", color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp)
                             }
-                            Icon(Icons.Default.Cast, "Cast to ${peer.name}", tint = Color(0xFF38BDF8), modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Cast, "Cast to ${peer.name}", tint = M3ExpressiveTokens.AccentPrimary, modifier = Modifier.size(18.dp))
                         }
                     }
                 }

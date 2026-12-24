@@ -66,6 +66,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import de.faserf.common.M3ExpressiveTokens
 
 /**
  * Extracted Android TV 10-foot shell coordinator hosting [GoogleTvTopTabs],
@@ -194,7 +195,7 @@ internal fun TvShellCoordinator(
     val hiddenRows = remember(ecoCfg.hiddenHomeRows) { ecoCfg.hiddenHomeRows.split(',').map { it.trim() }.filter { it.isNotBlank() }.toSet() }
     val subScrimAlpha by animateFloatAsState(subTabScrimAlpha(selectedTab != LauncherTab.ForYou), tween(200), label = "subViewScrim")
     if (subScrimAlpha > 0.01f) {
-        Box(Modifier.fillMaxSize().background(Color(0xFF020617).copy(alpha = subScrimAlpha)))
+        Box(Modifier.fillMaxSize().background(M3ExpressiveTokens.SurfaceBase.copy(alpha = subScrimAlpha)))
     }
 
     Box(

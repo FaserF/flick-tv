@@ -55,6 +55,7 @@ import de.faserf.videobridge.VideoInlinePreviewResolver
 import de.faserf.videobridge.VideoInlinePreviewSpec
 import de.faserf.videobridge.VideoPreviewKind
 import kotlinx.coroutines.delay
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Muted inline hover/focus video preview played inside focused Video cards after a settle debounce.
@@ -204,7 +205,7 @@ fun InlineVideoFocusPreview(
             ) {
                 Text(
                     text = if (videoReady) "LIVE" else "PREVIEW",
-                    color = Color(0xFFE2E8F0),
+                    color = FaserfDarkColors.Text,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                 )

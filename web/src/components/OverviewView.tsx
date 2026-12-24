@@ -29,7 +29,7 @@ export function OverviewView({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-white/10 bg-zinc-900/60 p-6 backdrop-blur-xl">
+      <div className="rounded-2xl border border-border bg-surface/60 p-6 backdrop-blur-xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             {allOk ? (
@@ -38,8 +38,8 @@ export function OverviewView({
               <AlertCircle className="h-6 w-6 text-amber-400" />
             )}
             <div>
-              <h1 className="text-xl font-semibold text-white">{t("app.title")}</h1>
-              <p className="text-sm text-zinc-400">
+              <h1 className="text-xl font-semibold text-text">{t("app.title")}</h1>
+              <p className="text-sm text-text-muted">
                 {allOk ? t("home.status_online") : t("home.status_degraded")}
               </p>
             </div>
@@ -58,7 +58,7 @@ export function OverviewView({
       </div>
 
       <section>
-        <h2 className="mb-3 text-sm font-medium uppercase tracking-wider text-zinc-400">
+        <h2 className="mb-3 text-sm font-medium uppercase tracking-wider text-text-muted">
           {t("home.quick_actions")}
         </h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -69,7 +69,7 @@ export function OverviewView({
               onClick={() => onNavigate(a.id)}
               aria-label={a.label}
               title={a.label}
-              className="flex items-center gap-3 rounded-2xl border border-white/10 bg-zinc-900/50 p-4 text-left text-sm font-medium text-zinc-100 transition hover:border-sky-400/40 hover:bg-zinc-900/80"
+              className="flex items-center gap-3 rounded-2xl border border-border bg-surface/50 p-4 text-left text-sm font-medium text-text transition hover:border-sky-400/40 hover:bg-surface/80"
             >
               {a.icon}
               <span>{a.label}</span>
@@ -80,17 +80,17 @@ export function OverviewView({
 
       <AgyShowcaseCard />
 
-      <section className="rounded-2xl border border-white/10 bg-zinc-900/50 p-5">
-        <h2 className="mb-3 text-sm font-medium uppercase tracking-wider text-zinc-400">
+      <section className="rounded-2xl border border-border bg-surface/50 p-5">
+        <h2 className="mb-3 text-sm font-medium uppercase tracking-wider text-text-muted">
           {t("home.services")}
         </h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {Object.entries(upstreams).map(([name, status]) => (
             <div
               key={name}
-              className="flex items-center justify-between rounded-xl border border-white/5 bg-zinc-950/50 px-4 py-3"
+              className="flex items-center justify-between rounded-xl border border-border bg-bg/50 px-4 py-3"
             >
-              <span className="font-mono text-sm text-zinc-200">{name}</span>
+              <span className="font-mono text-sm text-text">{name}</span>
               <span className={`text-xs font-medium ${status.ok ? "text-emerald-400" : "text-rose-400"}`}>
                 {status.ok ? t("common.online") : t("common.offline")}
               </span>

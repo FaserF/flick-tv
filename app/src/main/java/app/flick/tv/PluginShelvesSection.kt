@@ -59,6 +59,8 @@ import de.faserf.plugin.PluginShelf
 import de.faserf.plugin.PluginShelfItem
 import de.faserf.streaminghub.StreamingHubScreen
 import kotlinx.coroutines.launch
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Compact horizontal shelf renderer for native plugin-contributed [PluginShelf]s
@@ -110,7 +112,7 @@ private fun PluginShelfCard(item: PluginShelfItem, isTv: Boolean, isSquareIcon: 
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
         color = Color(0xCC0F172A),
-        border = BorderStroke(1.dp, Color(0x28FFFFFF)),
+        border = BorderStroke(1.dp, M3ExpressiveTokens.GlassHairline),
         modifier = Modifier.width(cardW),
     ) {
         Column {
@@ -158,7 +160,7 @@ private fun PluginShelfCard(item: PluginShelfItem, isTv: Boolean, isSquareIcon: 
             Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(item.title, color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 item.subtitle?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, color = Color(0xFF94A3B8), fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(it, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -206,7 +208,7 @@ private fun QuickHubPill(label: String, icon: ImageVector, onClick: () -> Unit) 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Icon(icon, contentDescription = label, tint = Color(0xFF7DD3FC), modifier = Modifier.size(16.dp))
+        Icon(icon, contentDescription = label, tint = FaserfDarkColors.Info, modifier = Modifier.size(16.dp))
         Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
@@ -224,7 +226,7 @@ internal fun PluginFeatureOverlayHost(
     onBack: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF020617))) {
+    Column(modifier = Modifier.fillMaxSize().background(M3ExpressiveTokens.SurfaceBase)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

@@ -29,6 +29,8 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import java.util.Locale
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 @Composable
 fun MediaFilterBar(
@@ -57,16 +59,16 @@ fun MediaFilterBar(
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                 colors = ClickableSurfaceDefaults.colors(
                     containerColor = if (isActive) Color.White else Color(0x550F172A),
-                    contentColor = if (isActive) Color(0xFF020617) else Color(0xFFE2E8F0),
+                    contentColor = if (isActive) M3ExpressiveTokens.SurfaceBase else FaserfDarkColors.Text,
                     focusedContainerColor = Color.White,
-                    focusedContentColor = Color(0xFF020617),
+                    focusedContentColor = M3ExpressiveTokens.SurfaceBase,
                 ),
                 border = ClickableSurfaceDefaults.border(
                     border = Border(
                         BorderStroke(1.dp, if (isActive) Color.White else Color(0x33FFFFFF)),
                         shape = RoundedCornerShape(999.dp),
                     ),
-                    focusedBorder = Border(BorderStroke(2.dp, Color(0xFF38BDF8)), shape = RoundedCornerShape(999.dp)),
+                    focusedBorder = Border(BorderStroke(2.dp, M3ExpressiveTokens.AccentPrimary), shape = RoundedCornerShape(999.dp)),
                 ),
                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
             ) {

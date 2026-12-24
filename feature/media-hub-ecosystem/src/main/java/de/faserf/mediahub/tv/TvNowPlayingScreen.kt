@@ -75,6 +75,8 @@ import de.faserf.mediahub.controller.FaserfPlaybackController
 import de.faserf.mediahub.controller.sendUniversalHandoff
 import de.faserf.mediahub.controller.startTogetherForCurrentTrack
 import kotlinx.coroutines.delay
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * 10-foot 2-column `TvNowPlayingScreen`:
@@ -157,7 +159,7 @@ fun TvNowPlayingScreen(
                 verticalArrangement = Arrangement.spacedBy(18.dp),
                 horizontalAlignment = Alignment.Start,
             ) {
-                Box(Modifier.size(260.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF141822))) {
+                Box(Modifier.size(260.dp).clip(RoundedCornerShape(20.dp)).background(FaserfDarkColors.Surface2)) {
                     if (!ui.track?.artworkUrl.isNullOrBlank()) {
                         val artCtx = LocalContext.current
                         val artUrl = ui.track?.artworkUrl.orEmpty()
@@ -280,16 +282,16 @@ fun TvNowPlayingScreen(
                                 .background(Color(0x330F172A))
                                 .padding(horizontal = 10.dp, vertical = 5.dp),
                         ) {
-                            Icon(Icons.Default.QrCode2, "Together Room", tint = Color(0xFF38BDF8), modifier = Modifier.size(14.dp))
+                            Icon(Icons.Default.QrCode2, "Together Room", tint = M3ExpressiveTokens.AccentPrimary, modifier = Modifier.size(14.dp))
                             val hint = if (ui.togetherRoomCode.isNotBlank()) {
                                 "Together Room ${ui.togetherRoomCode} — scan QR on phone to join"
                             } else {
                                 "Together Room — scan QR in Media Hub to join"
                             }
-                            Text(hint, color = Color(0xFFCBD5E1), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(hint, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (ui.statusMessage.isNotBlank()) {
-                            Text(ui.statusMessage, color = Color(0xFF7DD3FC), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(ui.statusMessage, color = FaserfDarkColors.Info, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                 }
             }
@@ -347,7 +349,7 @@ private fun TvLiveElasticScrubber(controller: FaserfPlaybackController, duration
         fraction = frac,
         durationMs = durationMs,
         onSeekFraction = controller::seekToFraction,
-        activeColor = Color(0xFF38BDF8),
+        activeColor = M3ExpressiveTokens.AccentPrimary,
     )
 }
 
@@ -376,8 +378,8 @@ private fun TvTransportBtn(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(CircleShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (primary) Color(0xFF38BDF8) else Color(0x55141822),
-            contentColor = if (primary) Color(0xFF020617) else Color.White,
+            containerColor = if (primary) M3ExpressiveTokens.AccentPrimary else Color(0x55141822),
+            contentColor = if (primary) M3ExpressiveTokens.SurfaceBase else Color.White,
             focusedContainerColor = FaserfTvTokens.FocusFill,
             focusedContentColor = FaserfTvTokens.FocusInverseText,
         ),

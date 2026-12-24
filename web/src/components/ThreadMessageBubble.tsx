@@ -44,18 +44,18 @@ export function ThreadMessageBubble({
         className={`max-w-[85%] rounded-2xl border px-4 py-3 text-sm ${
           isUser
             ? "border-sky-400/30 bg-sky-500/20 text-sky-50"
-            : "border-white/10 bg-zinc-900/80 text-zinc-100"
+            : "border-border bg-surface/80 text-text"
         }`}
       >
-        <div className="mb-1 flex items-center gap-2 text-[11px] text-zinc-400">
+        <div className="mb-1 flex items-center gap-2 text-[11px] text-text-muted">
           <span>{isUser ? "Du" : "Hermes"}</span>
           {(msg.occurrence_count ?? 1) > 1 && (
-            <span className="rounded-full bg-amber-500/20 px-2 py-0.5 font-medium text-amber-300">
+            <span className="rounded-full bg-amber-500/20 px-2 py-0.5 font-medium text-warn">
               ×{msg.occurrence_count}
             </span>
           )}
           {msg.resolved_by && (
-            <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-emerald-300">
+            <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-ok">
               <Check className="h-3 w-3" />
               {msg.resolved_by}
             </span>
@@ -65,20 +65,20 @@ export function ThreadMessageBubble({
         <p className="whitespace-pre-wrap leading-relaxed">{parsed.lead || msg.content}</p>
 
         {extraBlocks.length > 0 && (
-          <div className="mt-2 rounded-xl border border-white/10 bg-black/25">
+          <div className="mt-2 rounded-xl border border-border bg-black/25">
             <button
               type="button"
               onClick={() => setOpenDetails((v) => !v)}
               aria-expanded={openDetails}
               aria-label={openDetails ? `Hide ${extraBlocks.length} details` : `Show ${extraBlocks.length} details`}
               title={openDetails ? "Hide details" : "Show details"}
-              className="flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-xs text-zinc-300 hover:text-white"
+              className="flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-xs text-text-muted hover:text-text"
             >
               {openDetails ? <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /> : <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />}
               <span>Details ({extraBlocks.length})</span>
             </button>
             {openDetails && (
-              <div className="space-y-1.5 border-t border-white/10 px-3 py-2 font-mono text-xs text-zinc-300 whitespace-pre-wrap">
+              <div className="space-y-1.5 border-t border-border px-3 py-2 font-mono text-xs text-text-muted whitespace-pre-wrap">
                 {extraBlocks.map((b, i) => (
                   <div key={i}>{b}</div>
                 ))}
@@ -89,14 +89,14 @@ export function ThreadMessageBubble({
 
         {pendingConfirm && (
           <div className="mt-2 flex items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
-            <ShieldAlert className="h-4 w-4 text-amber-300" />
+            <ShieldAlert className="h-4 w-4 text-warn" />
             <span>Aktion bestätigen?</span>
             <button
               type="button"
               onClick={() => onConfirm(msg, pendingConfirm.actionId, pendingConfirm.token)}
               aria-label="Confirm action"
               title="Confirm action"
-              className="ml-auto rounded-lg bg-emerald-500 px-2.5 py-1 font-medium text-zinc-950 hover:bg-emerald-400"
+              className="ml-auto rounded-lg bg-emerald-500 px-2.5 py-1 font-medium text-on-accent hover:bg-emerald-400"
             >
               ✅ Ja
             </button>
@@ -105,7 +105,7 @@ export function ThreadMessageBubble({
               onClick={onCancelConfirm}
               aria-label="Cancel action"
               title="Cancel action"
-              className="rounded-lg border border-white/15 bg-zinc-800 px-2.5 py-1 text-zinc-200 hover:bg-zinc-700"
+              className="rounded-lg border border-border-strong bg-surface-2 px-2.5 py-1 text-text hover:bg-surface-3"
             >
               ❌ Nein
             </button>
@@ -122,9 +122,9 @@ export function ThreadMessageBubble({
                   onClick={() => copyText(act.id, act.copy_text!)}
                   aria-label={`Copy ${act.label}`}
                   title={`Copy ${act.label}`}
-                  className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-zinc-800/80 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+                  className="inline-flex items-center gap-1 rounded-full border border-border-strong bg-surface-2/80 px-2.5 py-1 text-xs text-text hover:bg-surface-3"
                 >
-                  {copiedId === act.id ? <Check className="h-3 w-3 text-emerald-300" aria-hidden="true" /> : <Copy className="h-3 w-3" aria-hidden="true" />}
+                  {copiedId === act.id ? <Check className="h-3 w-3 text-ok" aria-hidden="true" /> : <Copy className="h-3 w-3" aria-hidden="true" />}
                   {act.label}
                 </button>
               ) : (
@@ -134,7 +134,7 @@ export function ThreadMessageBubble({
                   onClick={() => onAction(msg, act)}
                   aria-label={act.label}
                   title={act.label}
-                  className="rounded-full border border-sky-400/25 bg-sky-500/10 px-2.5 py-1 text-xs font-medium text-sky-200 hover:bg-sky-500/25"
+                  className="rounded-full border border-sky-400/25 bg-sky-500/10 px-2.5 py-1 text-xs font-medium text-accent-text hover:bg-sky-500/25"
                 >
                   {act.label}
                 </button>

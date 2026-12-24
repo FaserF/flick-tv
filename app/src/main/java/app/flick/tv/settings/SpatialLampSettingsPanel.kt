@@ -29,6 +29,7 @@ import de.faserf.ambilight.LampZone
 import de.faserf.ambilight.RoomPresets
 import de.faserf.ambilight.SpatialLampSpec
 import de.faserf.common.TuningConfigStore
+import de.faserf.common.M3ExpressiveTokens
 
 /**
  * TV D-Pad-friendly Spatial Lamp Config dialog for Wohnzimmer / Schlafzimmer / Custom presets.
@@ -72,7 +73,7 @@ fun SpatialLampSettingsDialog(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
                     Text(stringResource(R.string.spatial_lights_title), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                    Text(stringResource(R.string.spatial_lights_subtitle), color = Color(0xFF94A3B8), fontSize = 12.sp)
+                    Text(stringResource(R.string.spatial_lights_subtitle), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
                 }
                 SpatialPill(stringResource(R.string.spatial_close), onClick = onClose, icon = Icons.Default.Close)
             }
@@ -126,14 +127,14 @@ fun SpatialLampSettingsDialog(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
                             .background(Color(0x661E293B))
-                            .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(14.dp))
+                            .border(1.dp, M3ExpressiveTokens.GlassHairline, RoundedCornerShape(14.dp))
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(lamp.label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(lamp.entityId, color = Color(0xFF94A3B8), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(lamp.entityId, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         SpatialChip(stringResource(if (lamp.enabled) R.string.spatial_on else R.string.spatial_off), lamp.enabled) {
                             saveLamps(lamps.toMutableList().apply { set(idx, lamp.copy(enabled = !lamp.enabled)) })
@@ -203,9 +204,9 @@ private fun SpatialChip(label: String, highlighted: Boolean, onClick: () -> Unit
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (highlighted) Color(0xCC38BDF8) else Color(0x551E293B),
-            contentColor = if (highlighted) Color(0xFF020617) else Color.White,
+            contentColor = if (highlighted) M3ExpressiveTokens.SurfaceBase else Color.White,
             focusedContainerColor = Color.White,
-            focusedContentColor = Color(0xFF020617),
+            focusedContentColor = M3ExpressiveTokens.SurfaceBase,
         ),
         border = ClickableSurfaceDefaults.border(Border(BorderStroke(1.dp, Color(0x33FFFFFF)), shape = RoundedCornerShape(999.dp))),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
@@ -219,7 +220,7 @@ private fun SpatialPill(label: String, onClick: () -> Unit, icon: androidx.compo
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-        colors = ClickableSurfaceDefaults.colors(Color(0x6638BDF8), Color.White, Color.White, Color(0xFF020617)),
+        colors = ClickableSurfaceDefaults.colors(Color(0x6638BDF8), Color.White, Color.White, M3ExpressiveTokens.SurfaceBase),
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Icon(icon, null, modifier = Modifier.size(14.dp))

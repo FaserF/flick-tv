@@ -25,24 +25,29 @@ import androidx.compose.ui.unit.sp
 import de.faserf.mediahub.R
 import de.faserf.mediahub.controller.AudioLabDefaults
 import de.faserf.mediahub.controller.FaserfPlaybackController
+import androidx.compose.ui.platform.LocalContext
+import de.faserf.mediahub.controller.PerDeviceAudioProfileStore
 import de.faserf.mediahub.controller.setAbLoopPoint
 import de.faserf.mediahub.controller.setAmoledBlack
-import de.faserf.mediahub.controller.toggleLookMode
 import de.faserf.mediahub.controller.updateAudioLab
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Extended 10-band EQ sliders, LUFS target, Vocal Suppression, Pitch/Speed link,
- * A-B Loop, SponsorBlock, Spectral badge, and Classic/Immersive look toggles.
+ * A-B Loop, SponsorBlock, Spectral badge, per-device Audio Profile & AMOLED toggle.
  */
 @Composable
 fun AudioLabExtendedControls(controller: FaserfPlaybackController, modifier: Modifier = Modifier) {
     val ui by controller.uiState.collectAsState()
     val cfg = ui.audioLab
+    val ctx = LocalContext.current
+    val activeRoute = androidx.compose.runtime.remember(ctx) { PerDeviceAudioProfileStore.detectActiveRoute(ctx) }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
-            text = "${ui.spectralReport.verdict.label} • ${ui.codecBadge}",
-            color = Color(0xFF34D399),
+            text = PerDeviceAudioProfileStore.formatSpectralBadge(ui.spectralReport, ui.codecBadge),
+            color = FaserfDarkColors.Ok,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier
@@ -51,34 +56,34 @@ fun AudioLabExtendedControls(controller: FaserfPlaybackController, modifier: Mod
                 .padding(horizontal = 12.dp, vertical = 6.dp),
         )
 
-        Text(stringResource(R.string.media_eq_10_band), color = Color(0xFF94A3B8), fontSize = 12.sp)
+        Text(stringResource(R.string.media_eq_10_band), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
         cfg.bands.forEachIndexed { idx, band ->
             val label = if (band.frequencyHz >= 1000f) "${(band.frequencyHz / 1000f).toInt()}k" else "${band.frequencyHz.toInt()}"
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(label, color = Color(0xFFCBD5E1), fontSize = 11.sp, modifier = Modifier.padding(end = 6.dp))
+                Text(label, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 11.sp, modifier = Modifier.padding(end = 6.dp))
                 Slider(
                     value = band.gainDb,
                     onValueChange = { v -> controller.updateAudioLab { it.withBandGain(idx, v) } },
                     valueRange = -12f..12f,
                     modifier = Modifier.weight(1f),
                 )
-                Text("${"%.1f".format(band.gainDb)}dB", color = Color(0xFF38BDF8), fontSize = 10.sp)
+                Text("${"%.1f".format(band.gainDb)}dB", color = M3ExpressiveTokens.AccentPrimary, fontSize = 10.sp)
             }
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.media_lufs_target), color = Color(0xFFCBD5E1), fontSize = 12.sp)
+            Text(stringResource(R.string.media_lufs_target), color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 AudioLabDefaults.LUFS_TARGETS.forEach { target ->
                     val sel = cfg.lufsTarget == target
                     Text(
                         "$target",
-                        color = if (sel) Color(0xFF020617) else Color.White,
+                        color = if (sel) M3ExpressiveTokens.SurfaceBase else Color.White,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(if (sel) Color(0xFF1ED760) else Color(0xFF1E293B))
+                            .background(if (sel) Color(0xFF1ED760) else M3ExpressiveTokens.SurfaceContainerHigh)
                             .clickable { controller.updateAudioLab { it.copy(lufsTarget = target) } }
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                     )
@@ -104,35 +109,46 @@ fun AudioLabExtendedControls(controller: FaserfPlaybackController, modifier: Mod
                 "Set A ${cfg.abLoop.startMs?.div(1000)?.let { "(${it}s)" }.orEmpty()}",
                 color = Color.White,
                 fontSize = 11.sp,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF1E293B))
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(M3ExpressiveTokens.SurfaceContainerHigh)
                     .clickable { controller.setAbLoopPoint(startMs = ui.positionMs) }.padding(horizontal = 10.dp, vertical = 6.dp),
             )
             Text(
                 "Set B ${cfg.abLoop.endMs?.div(1000)?.let { "(${it}s)" }.orEmpty()}",
                 color = Color.White,
                 fontSize = 11.sp,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF1E293B))
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(M3ExpressiveTokens.SurfaceContainerHigh)
                     .clickable { controller.setAbLoopPoint(endMs = ui.positionMs) }.padding(horizontal = 10.dp, vertical = 6.dp),
             )
             Text(
                 "Clear A-B",
-                color = Color(0xFF94A3B8),
+                color = M3ExpressiveTokens.OnSurfaceSubtle,
                 fontSize = 11.sp,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF0F172A))
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(M3ExpressiveTokens.SurfaceContainer)
                     .clickable { controller.setAbLoopPoint(clear = true) }.padding(horizontal = 10.dp, vertical = 6.dp),
             )
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                "Look: ${ui.lookMode.name}",
+                activeRoute.label, // i18n-ignore
                 color = Color.White,
                 fontSize = 11.sp,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF334155))
-                    .clickable { controller.toggleLookMode() }.padding(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF1E3A5F))
+                    .clickable {
+                        PerDeviceAudioProfileStore.loadProfile(ctx, activeRoute)?.let { prof ->
+                            controller.updateAudioLab { cur ->
+                                cur.copy(
+                                    bands = cur.bands.mapIndexed { i, b -> b.copy(gainDb = prof.eqGainsDb.getOrElse(i) { 0f }) },
+                                    lufsTarget = prof.lufsTarget,
+                                    speedRate = prof.speedRate,
+                                    pitchSemitones = prof.pitchSemitones,
+                                )
+                            }
+                        } ?: PerDeviceAudioProfileStore.saveProfile(ctx, activeRoute, cfg)
+                    }.padding(horizontal = 10.dp, vertical = 6.dp),
             )
             Text(
-                if (ui.amoledBlack) "AMOLED: ON" else "AMOLED: OFF",
+                if (ui.amoledBlack) "AMOLED: ON" else "AMOLED: OFF", // i18n-ignore
                 color = Color.White,
                 fontSize = 11.sp,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF334155))

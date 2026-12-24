@@ -65,6 +65,7 @@ import app.flick.tv.apps.AppEntry
 import de.faserf.hamqtt.LauncherNotificationListenerService
 import de.faserf.hamqtt.PhoneNotificationBadge
 import kotlin.math.roundToInt
+import de.faserf.common.M3ExpressiveTokens
 
 /**
  * Pixel-authentic spring popup anchored directly to the long-pressed app icon bounds:
@@ -237,7 +238,7 @@ fun PhoneAnchoredShortcutPopup(
                     PopupActionChip(Icons.Rounded.Info, "Info") { onAppInfo(); onDismiss() }
                 }
                 if (app.canUninstall && !app.packageName.startsWith("virtual.")) {
-                    PopupActionChip(Icons.Rounded.Delete, "Remove", tint = Color(0xFFFB7185)) { onUninstall(); onDismiss() }
+                    PopupActionChip(Icons.Rounded.Delete, "Remove", tint = M3ExpressiveTokens.AccentDanger) { onUninstall(); onDismiss() }
                 }
             }
         }

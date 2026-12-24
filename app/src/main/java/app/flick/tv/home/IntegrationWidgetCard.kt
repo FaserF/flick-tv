@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.faserf.common.M3ExpressiveTokens
 
 /** Compact unified Bento card for first-grade integration widgets in [UniversalWidgetsGrid]. */
 @Composable
@@ -67,7 +68,7 @@ internal fun IntegrationBentoWidgetCard(
         }
         Text(
             text = subtitle,
-            color = Color(0xFFCBD5E1),
+            color = M3ExpressiveTokens.OnSurfaceMuted,
             fontSize = 12.sp,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

@@ -47,6 +47,8 @@ import androidx.tv.material3.Text
 import app.flick.tv.R
 import de.faserf.common.DreamNowPlayingSnapshot
 import de.faserf.common.SmartFeedCard
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 @Composable
 internal fun WidgetCardShell(
@@ -83,7 +85,7 @@ internal fun WidgetCardShell(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .border(1.dp, Color(0x28FFFFFF), shape)
+                .border(1.dp, M3ExpressiveTokens.GlassHairline, shape)
                 .clickable(onClick = onClick),
         ) { inner() }
     } else {
@@ -161,7 +163,7 @@ internal fun AtAGlanceHeroWidget(
     onClick: () -> Unit,
     customizeBar: (@Composable () -> Unit)?,
 ) {
-    val accent = if (highlightCard?.id == "ha_alert") Color(0xFFFB7185) else Color(0xFF38BDF8)
+    val accent = if (highlightCard?.id == "ha_alert") M3ExpressiveTokens.AccentDanger else M3ExpressiveTokens.AccentPrimary
     WidgetCardShell(accent = accent, isPhone = isPhone, isHero = true, onClick = onClick, customizeBar = customizeBar) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -216,7 +218,7 @@ internal fun WeatherSmartWidget(
     onClick: () -> Unit,
     customizeBar: (@Composable () -> Unit)?,
 ) {
-    val accent = Color(0xFF38BDF8)
+    val accent = M3ExpressiveTokens.AccentPrimary
     WidgetCardShell(accent = accent, isPhone = isPhone, onClick = onClick, customizeBar = customizeBar) {
         WidgetBadgePill(stringResource(R.string.widget_weather_badge), Icons.Default.WbSunny, accent)
         Text(
@@ -229,7 +231,7 @@ internal fun WeatherSmartWidget(
         )
         Text(
             weatherCard?.subtitle ?: stringResource(R.string.widget_weather_empty_subtitle),
-            color = Color(0xFFCBD5E1),
+            color = M3ExpressiveTokens.OnSurfaceMuted,
             fontSize = 12.sp,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -257,7 +259,7 @@ internal fun CalendarSmartWidget(
         )
         Text(
             calCard?.subtitle ?: stringResource(R.string.widget_calendar_empty_subtitle),
-            color = Color(0xFFCBD5E1),
+            color = M3ExpressiveTokens.OnSurfaceMuted,
             fontSize = 12.sp,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -275,7 +277,7 @@ internal fun HomeControlsWidget(
     customizeBar: (@Composable () -> Unit)?,
 ) {
     val hasAlert = alertCard != null
-    val accent = if (hasAlert) Color(0xFFFB7185) else Color(0xFF34D399)
+    val accent = if (hasAlert) M3ExpressiveTokens.AccentDanger else FaserfDarkColors.Ok
     val badge = stringResource(if (hasAlert) R.string.widget_home_badge_alert else R.string.widget_home_badge_calm)
     val title = alertCard?.title ?: lightsCard?.title ?: stringResource(R.string.widget_home_calm_title)
     val subtitle = alertCard?.subtitle ?: lightsCard?.subtitle ?: stringResource(R.string.widget_home_calm_subtitle)
@@ -297,7 +299,7 @@ internal fun HomeControlsWidget(
             )
         }
         Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(subtitle, color = Color(0xFFCBD5E1), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(subtitle, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -311,7 +313,7 @@ internal fun MediaSmartWidget(
     onNextMedia: () -> Unit,
     customizeBar: (@Composable () -> Unit)?,
 ) {
-    val accent = Color(0xFF818CF8)
+    val accent = M3ExpressiveTokens.AccentTertiary
     val title = nowPlaying?.title?.takeIf { it.isNotBlank() }
         ?: mediaCard?.title
         ?: stringResource(R.string.widget_media_idle_title)
@@ -329,7 +331,7 @@ internal fun MediaSmartWidget(
             WidgetActionChip(stringResource(R.string.widget_media_open_hub), accent, Icons.Default.PlayArrow, onOpenMedia)
         }
         Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(subtitle, color = Color(0xFFCBD5E1), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(subtitle, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (nowPlaying != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WidgetActionChip(stringResource(R.string.widget_media_play_pause), accent, Icons.Default.PlayArrow, onToggleMedia)
@@ -348,15 +350,15 @@ internal fun QuickActionsWidget(
     onOpenHermes: () -> Unit,
     customizeBar: (@Composable () -> Unit)?,
 ) {
-    val accent = Color(0xFF2DD4BF)
+    val accent = M3ExpressiveTokens.AccentSecondary
     WidgetCardShell(accent = accent, isPhone = isPhone, onClick = onOpenHa, customizeBar = customizeBar) {
         WidgetBadgePill(stringResource(R.string.widget_actions_badge), Icons.Default.AutoAwesome, accent)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            WidgetActionChip(stringResource(R.string.widget_action_lights), Color(0xFFFBBF24), Icons.Default.Lightbulb, onOpenHa)
-            WidgetActionChip(stringResource(R.string.widget_action_media), Color(0xFF818CF8), Icons.Default.PlayArrow, onOpenMedia)
+            WidgetActionChip(stringResource(R.string.widget_action_lights), FaserfDarkColors.Warn, Icons.Default.Lightbulb, onOpenHa)
+            WidgetActionChip(stringResource(R.string.widget_action_media), M3ExpressiveTokens.AccentTertiary, Icons.Default.PlayArrow, onOpenMedia)
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            WidgetActionChip(stringResource(R.string.widget_action_remote), Color(0xFF38BDF8), Icons.Default.SettingsRemote, onOpenRemote)
+            WidgetActionChip(stringResource(R.string.widget_action_remote), M3ExpressiveTokens.AccentPrimary, Icons.Default.SettingsRemote, onOpenRemote)
             WidgetActionChip(stringResource(R.string.widget_action_hermes), accent, Icons.Default.AutoAwesome, onOpenHermes)
         }
     }
@@ -379,12 +381,12 @@ internal fun WidgetCustomizeBar(
     ) {
         WidgetActionChip(
             label = stringResource(if (isPinned) R.string.widget_unpin else R.string.widget_pin),
-            accent = if (isPinned) Color(0xFFFDE047) else Color(0xFF94A3B8),
+            accent = if (isPinned) Color(0xFFFDE047) else M3ExpressiveTokens.OnSurfaceSubtle,
             icon = Icons.Default.PushPin,
             onClick = onTogglePin,
         )
-        if (canMoveUp) WidgetActionChip(stringResource(R.string.widget_move_up), Color(0xFF94A3B8), Icons.Default.ArrowUpward, onMoveUp)
-        if (canMoveDown) WidgetActionChip(stringResource(R.string.widget_move_down), Color(0xFF94A3B8), Icons.Default.ArrowDownward, onMoveDown)
-        WidgetActionChip(stringResource(R.string.widget_hide), Color(0xFFFB7185), Icons.Default.VisibilityOff, onHide)
+        if (canMoveUp) WidgetActionChip(stringResource(R.string.widget_move_up), M3ExpressiveTokens.OnSurfaceSubtle, Icons.Default.ArrowUpward, onMoveUp)
+        if (canMoveDown) WidgetActionChip(stringResource(R.string.widget_move_down), M3ExpressiveTokens.OnSurfaceSubtle, Icons.Default.ArrowDownward, onMoveDown)
+        WidgetActionChip(stringResource(R.string.widget_hide), M3ExpressiveTokens.AccentDanger, Icons.Default.VisibilityOff, onHide)
     }
 }

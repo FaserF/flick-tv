@@ -27,7 +27,7 @@ export function MediaHomeView({ onOpenCollection }: { onOpenCollection: (item: M
             key={chip}
             type="button"
             onClick={() => setFilter(chip)}
-            className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${filter === chip ? "bg-emerald-500 text-zinc-950" : "bg-white/10 text-zinc-200 hover:bg-white/20"}`}
+            className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${filter === chip ? "bg-emerald-500 text-on-accent" : "bg-surface-2 text-text hover:bg-surface-3"}`}
           >
             {chip}
           </button>
@@ -36,23 +36,23 @@ export function MediaHomeView({ onOpenCollection }: { onOpenCollection: (item: M
 
       {speedDial.length > 0 && (
         <section>
-          <h3 className="mb-2 text-sm font-semibold text-zinc-200">Quick Picks</h3>
+          <h3 className="mb-2 text-sm font-semibold text-text">Quick Picks</h3>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {speedDial.map((item, idx) => (
               <button
                 key={`${item.id}-${idx}`}
                 type="button"
                 onClick={() => (item.type === "album" || item.type === "playlist" ? onOpenCollection(item) : void mp.playTrack(item, speedDial))}
-                className="flex items-center gap-3 overflow-hidden rounded-xl border border-white/10 bg-white/5 pr-3 text-left hover:bg-white/10"
+                className="flex items-center gap-3 overflow-hidden rounded-xl border border-border bg-surface-2/70 pr-3 text-left hover:bg-surface-2"
               >
                 {item.artwork ? (
                   <img src={item.artwork} alt="" className="h-12 w-12 shrink-0 object-cover" />
                 ) : (
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center bg-emerald-500/20 text-emerald-300"><Disc3 className="h-5 w-5" /></div>
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center bg-emerald-500/20 text-ok"><Disc3 className="h-5 w-5" /></div>
                 )}
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-xs font-semibold text-white">{item.title}</div>
-                  <div className="truncate text-[11px] text-zinc-400">{item.artist}</div>
+                  <div className="truncate text-xs font-semibold text-text">{item.title}</div>
+                  <div className="truncate text-[11px] text-text-muted">{item.artist}</div>
                 </div>
               </button>
             ))}
@@ -60,10 +60,10 @@ export function MediaHomeView({ onOpenCollection }: { onOpenCollection: (item: M
         </section>
       )}
 
-      {loading && <div className="py-8 text-center text-xs text-zinc-400">Loading Media Hub shelves...</div>}
+      {loading && <div className="py-8 text-center text-xs text-text-muted">Loading Media Hub shelves...</div>}
 
       {!loading && shelves.length === 0 && (
-        <div className="rounded-2xl border border-white/10 bg-white/5 p-6 text-center text-xs text-zinc-400">
+        <div className="rounded-2xl border border-border bg-surface-2/70 p-6 text-center text-xs text-text-muted">
           No home shelves available yet. Connect a provider in the Vault tab or search directly.
         </div>
       )}
@@ -78,10 +78,10 @@ export function MediaHomeView({ onOpenCollection }: { onOpenCollection: (item: M
         if (items.length === 0) return null;
         return (
           <section key={shelf.id} className="space-y-2">
-            <h3 className="text-sm font-semibold text-zinc-100">{shelf.title}</h3>
+            <h3 className="text-sm font-semibold text-text">{shelf.title}</h3>
             <div className="flex gap-3 overflow-x-auto pb-2">
               {items.map((item, idx) => (
-                <div key={`${item.id}-${idx}`} className="w-40 shrink-0 rounded-2xl border border-white/10 bg-white/5 p-2.5">
+                <div key={`${item.id}-${idx}`} className="w-40 shrink-0 rounded-2xl border border-border bg-surface-2/70 p-2.5">
                   <button
                     type="button"
                     onClick={() => (item.type === "album" || item.type === "playlist" ? onOpenCollection(item) : void mp.playTrack(item, items))}
@@ -90,16 +90,16 @@ export function MediaHomeView({ onOpenCollection }: { onOpenCollection: (item: M
                     {item.artwork ? (
                       <img src={item.artwork} alt="" className="aspect-square w-full rounded-xl object-cover" />
                     ) : (
-                      <div className="flex aspect-square w-full items-center justify-center rounded-xl bg-white/5 text-emerald-300"><Disc3 className="h-8 w-8" /></div>
+                      <div className="flex aspect-square w-full items-center justify-center rounded-xl bg-surface-2/70 text-ok"><Disc3 className="h-8 w-8" /></div>
                     )}
-                    <div className="mt-2 truncate text-xs font-semibold text-white">{item.title}</div>
-                    <div className="truncate text-[11px] text-zinc-400">{item.artist}</div>
+                    <div className="mt-2 truncate text-xs font-semibold text-text">{item.title}</div>
+                    <div className="truncate text-[11px] text-text-muted">{item.artist}</div>
                   </button>
                   <div className="mt-2 flex items-center justify-between">
-                    <button type="button" aria-label={`Play ${item.title}`} onClick={() => void mp.playTrack(item, items)} className="rounded-lg bg-emerald-500 p-1 text-zinc-950 hover:bg-emerald-400">
+                    <button type="button" aria-label={`Play ${item.title}`} onClick={() => void mp.playTrack(item, items)} className="rounded-lg bg-emerald-500 p-1 text-on-accent hover:bg-emerald-400">
                       <Play className="h-3.5 w-3.5" />
                     </button>
-                    <button type="button" aria-label={`Queue ${item.title}`} onClick={() => mp.enqueueTrack(item)} className="rounded-lg bg-white/10 p-1 text-zinc-200 hover:bg-white/20">
+                    <button type="button" aria-label={`Queue ${item.title}`} onClick={() => mp.enqueueTrack(item)} className="rounded-lg bg-surface-2 p-1 text-text hover:bg-surface-3">
                       <Plus className="h-3.5 w-3.5" />
                     </button>
                   </div>

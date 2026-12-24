@@ -61,6 +61,8 @@ import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.designsystem.dpad.faserfFocus
 import org.json.JSONArray
 import org.json.JSONObject
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
  * Full native session browser, smart action strip, voice composer, and chat transcript pane.
@@ -147,9 +149,9 @@ fun AgySessionsAndChatPane(
             unfocusedContainerColor = Color(0x990E1422),
             focusedBorderColor = Color(0xFF3B82F6),
             unfocusedBorderColor = Color(0xFF334155),
-            cursorColor = Color(0xFF7DD3FC),
-            focusedPlaceholderColor = Color(0xFF94A3B8),
-            unfocusedPlaceholderColor = Color(0xFF64748B),
+            cursorColor = FaserfDarkColors.Info,
+            focusedPlaceholderColor = M3ExpressiveTokens.OnSurfaceSubtle,
+            unfocusedPlaceholderColor = FaserfDarkColors.TextSubtle,
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
@@ -198,7 +200,7 @@ fun AgySessionsAndChatPane(
                 },
                 modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
             ) {
-                Icon(Icons.Default.Cast, contentDescription = "Handoff session", tint = Color(0xFF7DD3FC))
+                Icon(Icons.Default.Cast, contentDescription = "Handoff session", tint = FaserfDarkColors.Info)
             }
             if (isTv) {
                 OutlinedButton(
@@ -215,7 +217,7 @@ fun AgySessionsAndChatPane(
                         modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)).clickable(onClick = onToggleAutoRoute),
                         shape = RoundedCornerShape(12.dp),
                         color = if (autoRouteNewTasks) Color(0xFF1D4ED8) else Color(0xAA0E1422),
-                        border = BorderStroke(1.dp, if (autoRouteNewTasks) Color(0xFF7DD3FC) else Color(0x33FFFFFF)),
+                        border = BorderStroke(1.dp, if (autoRouteNewTasks) FaserfDarkColors.Info else Color(0x33FFFFFF)),
                     ) {
                         Text(
                             text = if (autoRouteNewTasks) (if (de) "⚡ Auto-Route AN" else "⚡ Auto-Route ON") else (if (de) "Auto-Route AUS" else "Auto-Route OFF"),
@@ -247,7 +249,7 @@ fun AgySessionsAndChatPane(
                     modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)).clickable { onSelectSession(session.id) },
                     shape = RoundedCornerShape(12.dp),
                     color = if (selected) Color(0xFF3B5BDB) else Color(0xAA0E1422),
-                    border = BorderStroke(1.dp, if (selected) Color(0xFF7DD3FC) else Color(0x33FFFFFF)),
+                    border = BorderStroke(1.dp, if (selected) FaserfDarkColors.Info else Color(0x33FFFFFF)),
                 ) {
                     Text(
                         text = (if (session.pinned) "📌 " else "") + session.title.take(28),
@@ -280,7 +282,7 @@ fun AgySessionsAndChatPane(
                 },
                 modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
             ) {
-                Icon(Icons.Default.Mic, contentDescription = "Voice Input", tint = Color(0xFF7DD3FC))
+                Icon(Icons.Default.Mic, contentDescription = "Voice Input", tint = FaserfDarkColors.Info)
             }
             OutlinedTextField(
                 value = draft,
@@ -304,8 +306,8 @@ fun AgySessionsAndChatPane(
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFF2563EB),
                     contentColor = Color.White,
-                    disabledContainerColor = Color(0xFF1E293B),
-                    disabledContentColor = Color(0xFF94A3B8),
+                    disabledContainerColor = M3ExpressiveTokens.SurfaceContainerHigh,
+                    disabledContentColor = M3ExpressiveTokens.OnSurfaceSubtle,
                 ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
@@ -324,7 +326,7 @@ private fun QrHandoffDialog(uri: String, onDismiss: () -> Unit) {
             Column(modifier = Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.agy_continue_on_pixel), color = Color(0xFFEEF2F9), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 bitmap?.let { Image(it.asImageBitmap(), contentDescription = "QR Handoff", modifier = Modifier.size(200.dp)) }
-                Text(uri, color = Color(0xFF94A3B8), fontSize = 11.sp)
+                Text(uri, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp)
                 OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.agy_close)) }
             }
         }

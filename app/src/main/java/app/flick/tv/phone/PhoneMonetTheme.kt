@@ -28,6 +28,8 @@ import de.faserf.wallpaperstyle.MaterialYouColorSource
 import de.faserf.wallpaperstyle.MaterialYouConfig
 import de.faserf.wallpaperstyle.MaterialYouThemeMode
 import de.faserf.wallpaperstyle.MaterialYouTonalEngine
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
 
 private val FallbackDark = darkColorScheme(
     primary = Color(0xFF93C5FD),
@@ -37,7 +39,7 @@ private val FallbackDark = darkColorScheme(
     surface = Color(0xFF0B1220),
     surfaceContainerHigh = Color(0xFF162033),
     onSurface = Color(0xFFF8FAFC),
-    onSurfaceVariant = Color(0xFFCBD5E1),
+    onSurfaceVariant = M3ExpressiveTokens.OnSurfaceMuted,
 )
 
 private val FallbackLight = lightColorScheme(
@@ -46,8 +48,8 @@ private val FallbackLight = lightColorScheme(
     secondaryContainer = Color(0xFFDBEAFE),
     onSecondaryContainer = Color(0xFF1E3A8A),
     surface = Color(0xFFF8FAFC),
-    surfaceContainerHigh = Color(0xFFE2E8F0),
-    onSurface = Color(0xFF0F172A),
+    surfaceContainerHigh = FaserfDarkColors.Text,
+    onSurface = M3ExpressiveTokens.SurfaceContainer,
     onSurfaceVariant = Color(0xFF475569),
 )
 
