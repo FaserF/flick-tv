@@ -146,16 +146,28 @@ export function App() {
       ? { status: "offline", service: "smarthome-launcher-hub", features: featureOverrides, upstreams: {} }
       : null;
 
+  const features = mergedHealth?.features;
+  const mediaEnabled = features?.media !== false;
+  const hermesEnabled = features?.hermes !== false;
+  const commsEnabled = !(features?.calls === false && features?.webhooks === false);
+  const appsEnabled = !(features?.finance === false && features?.ocr === false && features?.shop === false);
+
   const items: Array<{ id: RouteId; label: string; icon: React.ReactNode }> = [
     { id: "home", label: t("nav.home"), icon: <Home className="h-5 w-5" /> },
-    { id: "media", label: t("nav.media"), icon: <Disc3 className="h-5 w-5" /> },
-    { id: "apps", label: t("nav.apps"), icon: <LayoutGrid className="h-5 w-5" /> },
+    ...(mediaEnabled ? [{ id: "media" as RouteId, label: t("nav.media"), icon: <Disc3 className="h-5 w-5" /> }] : []),
+    ...(appsEnabled ? [{ id: "apps" as RouteId, label: t("nav.apps"), icon: <LayoutGrid className="h-5 w-5" /> }] : []),
     { id: "plugins", label: t("nav.plugins"), icon: <Puzzle className="h-5 w-5" /> },
     { id: "smarthome", label: t("nav.smarthome"), icon: <Tv className="h-5 w-5" /> },
-    { id: "hermes", label: t("nav.hermes"), icon: <Bot className="h-5 w-5" /> },
-    { id: "comms", label: t("nav.comms"), icon: <PhoneCall className="h-5 w-5" /> },
+    ...(hermesEnabled ? [{ id: "hermes" as RouteId, label: t("nav.hermes"), icon: <Bot className="h-5 w-5" /> }] : []),
+    ...(commsEnabled ? [{ id: "comms" as RouteId, label: t("nav.comms"), icon: <PhoneCall className="h-5 w-5" /> }] : []),
     { id: "settings", label: t("nav.settings"), icon: <Settings className="h-5 w-5" /> },
   ];
+
+  useEffect(() => {
+    if (!items.some((item) => item.id === route)) {
+      setRoute("home");
+    }
+  }, [route, mediaEnabled, hermesEnabled, commsEnabled, appsEnabled]);
 
   return (
     <MediaPlayerProvider>
