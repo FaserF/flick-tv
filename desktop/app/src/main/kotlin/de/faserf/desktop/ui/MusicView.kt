@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.faserf.desktop.i18n.tr
@@ -53,7 +54,7 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(24.dp).testTag("route/music"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             SectionHeader(tr("desk_route_music"), tr("desk_music_subtitle"))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -65,7 +66,7 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
                         modifier = Modifier.align(Alignment.CenterVertically),
                     )
                 }
-                OutlinedButton(onClick = controller::castCurrentMusicQueue) { Text(tr("desk_cast_queue")) }
+                OutlinedButton(modifier = Modifier.testTag("action/cast.start"), onClick = controller::castCurrentMusicQueue) { Text(tr("desk_cast_queue")) }
                 de.faserf.desktop.ui.handoff.HandoffActionButton(
                     onClick = {
                         val active = state.activeTrack
@@ -104,7 +105,7 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
-            Button(onClick = { controller.searchMusic(query) }) { Text(tr("desk_search")) }
+            Button(modifier = Modifier.testTag("action/music.search"), onClick = { controller.searchMusic(query) }) { Text(tr("desk_search")) }
         }
 
         Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {

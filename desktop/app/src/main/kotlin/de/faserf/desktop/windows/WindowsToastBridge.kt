@@ -27,6 +27,9 @@ object WindowsToastBridge {
     @Volatile
     var focusAssistOverrideForTest: Boolean? = null
 
+    @Volatile
+    var winRtSenderOverrideForTest: ((String) -> Boolean)? = null
+
     private fun isWindows(): Boolean =
         System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)
 
@@ -129,7 +132,8 @@ object WindowsToastBridge {
             fallbackTrayNotify(title, body)
             return true
         }
-        val sent = runCatching { sendWinRtToast(xml) }
+        val sender = winRtSenderOverrideForTest
+        val sent = runCatching { sender?.invoke(xml) ?: sendWinRtToast(xml) }
             .onFailure { err -> DesktopLog.d(TAG) { "WinRT toast failed, falling back to tray: ${err.message}" } }
             .getOrDefault(false)
         if (!sent) {

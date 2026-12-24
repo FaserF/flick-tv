@@ -1,5 +1,6 @@
 package de.faserf.desktop.audio
 
+import java.util.Locale
 import kotlin.math.pow
 
 /**
@@ -66,10 +67,10 @@ object MpvAudioLabBuilder {
         val pitchFactor = if (cfg.linkPitchSpeed) speed else 2.0.pow(cfg.pitchSemitones / 12.0).toFloat().coerceIn(0.5f, 2.0f)
         return buildMap {
             put("af", buildLavfiFilter(cfg))
-            put("speed", "%.3f".format(speed))
-            put("pitch", "%.3f".format(pitchFactor))
-            put("ab-loop-a", cfg.abLoopStartSec?.takeIf { it >= 0.0 }?.let { "%.2f".format(it) } ?: "no")
-            put("ab-loop-b", cfg.abLoopEndSec?.takeIf { cfg.abLoopStartSec != null && it > cfg.abLoopStartSec }?.let { "%.2f".format(it) } ?: "no")
+            put("speed", String.format(Locale.US, "%.3f", speed))
+            put("pitch", String.format(Locale.US, "%.3f", pitchFactor))
+            put("ab-loop-a", cfg.abLoopStartSec?.takeIf { it >= 0.0 }?.let { String.format(Locale.US, "%.2f", it) } ?: "no")
+            put("ab-loop-b", cfg.abLoopEndSec?.takeIf { cfg.abLoopStartSec != null && it > cfg.abLoopStartSec }?.let { String.format(Locale.US, "%.2f", it) } ?: "no")
         }
     }
 }

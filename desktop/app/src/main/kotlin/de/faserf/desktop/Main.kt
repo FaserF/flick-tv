@@ -11,6 +11,11 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import de.faserf.control.ControlDispatcher
+import de.faserf.desktop.control.DesktopControlCli
+import de.faserf.desktop.control.DesktopControlServer
+import de.faserf.desktop.control.DesktopControlTarget
+import de.faserf.desktop.control.DesktopLogBuffer
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopRoute
 import de.faserf.desktop.ui.DesktopShell
@@ -43,6 +48,20 @@ fun main(args: Array<String>) {
         exitProcess(2)
     }
 
+    cli.dataDir?.let { DesktopCache.dataDirOverride = it }
+
+    cli.ctlCommand?.let { cmd ->
+        exitProcess(DesktopControlCli.execute(cmd, cli.ctlArgsJson, DesktopCache.dataDirectory()))
+    }
+
+    val defaultSink = DesktopLog.sink
+    DesktopLog.sink = { level, tag, message, error ->
+        DesktopLogBuffer.record(level, tag, message)
+        defaultSink(level, tag, message, error)
+    }
+
+    val controlApiEnabled = cli.controlApiEnabled || DesktopControlServer.isEnabledByEnv()
+
     LinkRegistration.register()
 
     if (System.getProperty("os.name").startsWith("Windows")) {
@@ -60,6 +79,17 @@ fun main(args: Array<String>) {
 
     application {
         val controller = remember { DesktopAppController() }
+        val controlServer = remember(controlApiEnabled) {
+            if (!controlApiEnabled) null else {
+                val target = DesktopControlTarget(controller)
+                val dispatcher = ControlDispatcher(target)
+                DesktopControlServer(
+                    dataDir = DesktopCache.dataDirectory(),
+                    requestedPort = cli.controlApiPort,
+                    handler = dispatcher::dispatchRaw,
+                )
+            }
+        }
         val windowState = rememberWindowState(width = 1280.dp, height = 760.dp)
         var windowVisible by remember { mutableStateOf(!cli.minimized) }
         val tray = remember {
@@ -100,6 +130,7 @@ fun main(args: Array<String>) {
         }
 
         LaunchedEffect(cli.link) {
+            controlServer?.start()
             val installed = tray.install()
             controller.onTrayNotification = { title, body ->
                 val prefs = controller.state.value.preferences
@@ -126,6 +157,7 @@ fun main(args: Array<String>) {
         }
         DisposableEffect(Unit) {
             onDispose {
+                controlServer?.close()
                 tray.close()
                 controller.close()
             }

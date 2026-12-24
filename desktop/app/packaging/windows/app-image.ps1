@@ -3,6 +3,7 @@
 #
 # Expected layout produced by Gradle + jpackage:
 #   <AppDir>\SmartHomeLauncher.exe
+#   <AppDir>\SmartHomeLauncherCtl.exe  (console launcher, --add-launcher win-console=true)
 #   <AppDir>\app\SmartHomeLauncher.cfg
 #   <AppDir>\runtime\bin\server\jvm.dll
 #   <AppDir>\app\resources\mpv\libmpv-2.dll + vulkan-1.dll
@@ -84,7 +85,14 @@ function Assert-AppImage {
         throw "The $Architecture app image carries debug or link files that must not ship: $($Forbidden -join ', ')"
     }
 
-    foreach ($Binary in @((Join-Path $AppDir "SmartHomeLauncher.exe"), (Join-Path $AppDir "runtime\bin\server\jvm.dll"), $Libmpv[0].FullName, $VulkanLoader)) {
+    $BinariesToCheck = @((Join-Path $AppDir "SmartHomeLauncher.exe"), (Join-Path $AppDir "runtime\bin\server\jvm.dll"), $Libmpv[0].FullName, $VulkanLoader)
+    $CtlExe = Join-Path $AppDir "SmartHomeLauncherCtl.exe"
+    if (Test-Path -LiteralPath $CtlExe -PathType Leaf) {
+        $BinariesToCheck += $CtlExe
+    } else {
+        Write-Host "Note: $Architecture app image has no optional SmartHomeLauncherCtl.exe yet" -ForegroundColor Yellow
+    }
+    foreach ($Binary in $BinariesToCheck) {
         $Machine = Get-PeMachine -Path $Binary
         if ($Machine -ne $PeMachines[$Architecture]) {
             throw ("$Binary is built for PE machine 0x{0:X4}, not {1} (0x{2:X4})" -f $Machine, $Architecture, $PeMachines[$Architecture])

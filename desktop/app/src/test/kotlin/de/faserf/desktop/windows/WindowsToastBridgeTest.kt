@@ -10,6 +10,7 @@ class WindowsToastBridgeTest {
     @After
     fun tearDown() {
         WindowsToastBridge.focusAssistOverrideForTest = null
+        WindowsToastBridge.winRtSenderOverrideForTest = null
     }
 
     @Test
@@ -69,6 +70,7 @@ class WindowsToastBridgeTest {
         assertFalse(called)
 
         WindowsToastBridge.focusAssistOverrideForTest = false
+        WindowsToastBridge.winRtSenderOverrideForTest = { false }
         val shown = WindowsToastBridge.showToast(
             title = "Ping",
             body = "Visible",

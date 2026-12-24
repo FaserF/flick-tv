@@ -46,6 +46,7 @@ dependencies {
     // Pure Kotlin/JVM shared protocol, Ambilight & Cast modules.
     implementation(project(":core:ambilight-core"))
     implementation("de.faserf:cinema-protocol-core:10.0.0")
+    implementation("de.faserf:app-control-core:10.1.0")
     implementation("de.faserf:cast-core:10.0.0")
     implementation("de.faserf:plugin-core:10.0.0")
     implementation("de.faserf:agy-core:10.0.0")
@@ -79,6 +80,7 @@ dependencies {
     testImplementation(kotlin("test-junit"))
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    testImplementation(compose.desktop.uiTestJUnit4)
 }
 
 // --- Verified libmpv-windows artifact fetcher (SHA-256 pinned in mpv-windows.lock.json) ---
@@ -210,6 +212,19 @@ tasks.withType<JavaExec>().matching { it.name == "run" }.configureEach {
 
 tasks.test {
     useJUnit()
+    if (providers.gradleProperty("updateGoldens").isPresent) {
+        systemProperty("smarthomelauncher.updateGoldens", "true")
+    }
+}
+
+tasks.register<JavaExec>("exportControlManifest") {
+    group = "verification"
+    description = "Exports the canonical desktop control-manifest.json for faserf-ctl coverage."
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("de.faserf.desktop.control.DesktopControlManifestMainKt")
+    val outFile = layout.buildDirectory.file("control-manifest.json")
+    outputs.file(outFile)
+    args(outFile.get().asFile.absolutePath, appVersion)
 }
 
 fun sha256Hex(file: File): String {

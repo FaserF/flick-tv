@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -71,6 +72,7 @@ fun SettingsView(state: DesktopUiState, controller: DesktopAppController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .testTag("route/settings")
             .verticalScroll(rememberScrollState())
             .padding(24.dp)
             .onPreviewKeyEvent { event ->
@@ -110,13 +112,13 @@ fun SettingsView(state: DesktopUiState, controller: DesktopAppController) {
         GlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(tr("desk_display_engine_audio"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
-                ToggleRow(tr("desk_toggle_tv_mode"), state.preferences.forceTvMode) { controller.toggleForceTvMode() }
-                ToggleRow(tr("desk_toggle_afr"), cinema.autoFrameRate) { v -> controller.updateCinemaSettings { it.copy(autoFrameRate = v) } }
-                ToggleRow(tr("desk_toggle_res"), cinema.matchDisplayResolution) { v -> controller.updateCinemaSettings { it.copy(matchDisplayResolution = v) } }
-                ToggleRow(tr("desk_toggle_dv"), cinema.dolbyVisionEnabled) { v -> controller.updateCinemaSettings { it.copy(dolbyVisionEnabled = v) } }
-                ToggleRow(tr("desk_toggle_tonemap"), cinema.hdrToSdrToneMapping) { v -> controller.updateCinemaSettings { it.copy(hdrToSdrToneMapping = v) } }
-                ToggleRow(tr("desk_toggle_passthrough"), cinema.audioPassthroughEnabled) { v -> controller.updateCinemaSettings { it.copy(audioPassthroughEnabled = v) } }
-                ToggleRow(tr("desk_toggle_downmix"), cinema.downmixNormalize) { v -> controller.updateCinemaSettings { it.copy(downmixNormalize = v) } }
+                ToggleRow(tr("desk_toggle_tv_mode"), state.preferences.forceTvMode, tag = "setting/forceTvMode") { controller.toggleForceTvMode() }
+                ToggleRow(tr("desk_toggle_afr"), cinema.autoFrameRate, tag = "setting/cinema.autoFrameRate") { v -> controller.updateCinemaSettings { it.copy(autoFrameRate = v) } }
+                ToggleRow(tr("desk_toggle_res"), cinema.matchDisplayResolution, tag = "setting/cinema.matchDisplayResolution") { v -> controller.updateCinemaSettings { it.copy(matchDisplayResolution = v) } }
+                ToggleRow(tr("desk_toggle_dv"), cinema.dolbyVisionEnabled, tag = "setting/cinema.dolbyVisionEnabled") { v -> controller.updateCinemaSettings { it.copy(dolbyVisionEnabled = v) } }
+                ToggleRow(tr("desk_toggle_tonemap"), cinema.hdrToSdrToneMapping, tag = "setting/cinema.hdrToSdrToneMapping") { v -> controller.updateCinemaSettings { it.copy(hdrToSdrToneMapping = v) } }
+                ToggleRow(tr("desk_toggle_passthrough"), cinema.audioPassthroughEnabled, tag = "setting/cinema.audioPassthroughEnabled") { v -> controller.updateCinemaSettings { it.copy(audioPassthroughEnabled = v) } }
+                ToggleRow(tr("desk_toggle_downmix"), cinema.downmixNormalize, tag = "setting/cinema.downmixNormalize") { v -> controller.updateCinemaSettings { it.copy(downmixNormalize = v) } }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (preset in ShaderPreset.entries) {
                         ProviderPill(preset.label, selected = cinema.shaderPreset == preset) {
@@ -189,7 +191,7 @@ fun SettingsView(state: DesktopUiState, controller: DesktopAppController) {
                 Text(tr("desk_updates_title"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(value = updateFeedUrl, onValueChange = { updateFeedUrl = it }, label = { Text(tr("desk_update_feed_url")) }, singleLine = true, modifier = Modifier.weight(1f))
-                    Button(enabled = updateFeedUrl.isNotBlank(), onClick = {
+                    Button(modifier = Modifier.testTag("action/update.check"), enabled = updateFeedUrl.isNotBlank(), onClick = {
                         controller.updatePreferences { it.copy(updateFeedUrl = updateFeedUrl.trim()) }
                         scope.launch {
                             runCatching {
@@ -262,8 +264,9 @@ fun SettingsView(state: DesktopUiState, controller: DesktopAppController) {
 }
 
 @Composable
-private fun ToggleRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+private fun ToggleRow(label: String, checked: Boolean, tag: String? = null, onCheckedChange: (Boolean) -> Unit) {
+    val rowMod = if (tag != null) Modifier.fillMaxWidth().testTag(tag) else Modifier.fillMaxWidth()
+    Row(modifier = rowMod, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = DesktopColors.TextPrimary)
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
