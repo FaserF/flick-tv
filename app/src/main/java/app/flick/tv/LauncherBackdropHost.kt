@@ -2,10 +2,9 @@
 package app.flick.tv
 
 import android.os.Build
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,25 +20,24 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import app.flick.tv.home.SeerrWallpaperBackdrop
+import app.flick.tv.home.SeerrWallpaperMetadataOverlay
 import app.flick.tv.style.MaterialYouPrefsStore
 import app.flick.tv.style.WallpaperPaletteExtractor
-import coil.compose.AsyncImage
-import coil.request.CachePolicy
-import coil.request.ImageRequest
+import app.flick.tv.wallpaper.SMOOTH_BACKDROP_DURATION_MS
+import app.flick.tv.wallpaper.SmoothBackdropLayer
 import de.faserf.common.M3ExpressiveTokens
 import de.faserf.common.SeerrWallpaperItem
-import de.faserf.designsystem.motion.FaserfMotion
+import de.faserf.designsystem.glass.FaserfGlassTier
+import de.faserf.designsystem.glass.LocalFaserfGlassTier
 import kotlinx.coroutines.delay
 
 /**
- * Hardware-accelerated backdrop host smoothly crossfading between dynamic Seerr/Continue
- * backdrops and full-resolution static wallpapers (`1080x1920` phone / `1920x1080` TV).
- * Debounces focus backdrop updates by 150ms and keys outer AnimatedContent strictly on
- * mode boolean to prevent double nested AnimatedContent + Crossfade animations.
+ * Single-layer double-buffered backdrop host unifying static wallpapers and dynamic
+ * Seerr/Continue artwork through [SmoothBackdropLayer] (zero nested `AnimatedContent`,
+ * zero black dips, 450 ms EaseOutCubic crossfade with subtle 2.5% parallax drift).
  */
 @Composable
 internal fun LauncherBackdropHost(
@@ -53,27 +51,35 @@ internal fun LauncherBackdropHost(
     dimAmount: Float = 0.18f,
     blurAmount: Float = 0f,
     parallaxFraction: () -> Float = { 0f },
+    cornerSpotlight: Boolean = false,
+    prefetchUrls: List<String> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val glassTier = LocalFaserfGlassTier.current
+    val isOledZeroBlur = glassTier == FaserfGlassTier.OLED_ZERO_BLUR
+
     LaunchedEffect(staticBgUrl) {
         if (!staticBgUrl.isNullOrBlank()) {
             val seeds = WallpaperPaletteExtractor.extractSeeds(context, staticBgUrl)
             if (seeds.isNotEmpty()) MaterialYouPrefsStore.get(context).setExtractedSeeds(seeds)
         }
     }
+
     var debouncedDynamic by remember { mutableStateOf(dynamicBackdrop) }
-    var retainedDynamic by remember { mutableStateOf(dynamicBackdrop) }
     LaunchedEffect(dynamicBackdrop) {
         if (dynamicBackdrop == null) {
             debouncedDynamic = null
         } else {
             delay(BACKDROP_FOCUS_DEBOUNCE_MS)
             debouncedDynamic = dynamicBackdrop
-            retainedDynamic = dynamicBackdrop
         }
     }
-    val isDynamicMode = debouncedDynamic != null
+
+    val activeUrl = debouncedDynamic?.backdropUrl?.takeIf { it.isNotBlank() } ?: staticBgUrl
+    val targetSize = remember(isPhoneMode) {
+        if (isPhoneMode) IntSize(1080, 1920) else IntSize(1280, 720)
+    }
     val scrimBrush = remember {
         Brush.verticalGradient(
             listOf(
@@ -83,83 +89,87 @@ internal fun LauncherBackdropHost(
             ),
         )
     }
+    val tvVerticalScrim = remember {
+        Brush.verticalGradient(
+            0.0f to Color(0xB0020617),
+            0.18f to Color(0x22020617),
+            0.38f to Color(0x28020617),
+            0.58f to Color(0xD4020617),
+            1.0f to Color(0xFA020617),
+        )
+    }
+    val tvHorizontalScrim = remember {
+        Brush.horizontalGradient(
+            0.0f to Color(0xCC020617),
+            0.45f to Color(0x44020617),
+            1.0f to Color(0x55020617),
+        )
+    }
+    val leaveTransparent = isPhoneMode && activeUrl.isNullOrBlank()
+    val blurModifier = if (!isPhoneMode && debouncedDynamic == null && blurAmount > 0.01f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        Modifier.blur((blurAmount.coerceIn(0f, 1f) * 24f).dp)
+    } else if (isPhoneMode && blurAmount > 0.01f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        Modifier.blur((blurAmount.coerceIn(0f, 1f) * 24f).dp)
+    } else {
+        Modifier
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    if (isPhoneMode) {
-                        val p = backdropProgress().coerceIn(0f, 1f)
-                        val px = parallaxFraction().coerceIn(-1f, 1f)
-                        val s = 1.04f + 0.07f * p
-                        scaleX = s
-                        scaleY = s
-                        translationX = -px * 28.dp.toPx()
+        if (!leaveTransparent) {
+            SmoothBackdropLayer(
+                model = activeUrl,
+                targetSize = targetSize,
+                browseDirection = browseDirection,
+                driftEnabled = !isOledZeroBlur,
+                durationMs = if (isOledZeroBlur) 0 else SMOOTH_BACKDROP_DURATION_MS,
+                cornerSpotlight = !isPhoneMode && cornerSpotlight && debouncedDynamic != null,
+                fallbackColor = if (isPhoneMode) Color.Transparent else Color(0xFF0A0F18),
+                prefetchModels = prefetchUrls,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        if (isPhoneMode) {
+                            val p = backdropProgress().coerceIn(0f, 1f)
+                            val px = parallaxFraction().coerceIn(-1f, 1f)
+                            val s = 1.04f + 0.07f * p
+                            scaleX = s
+                            scaleY = s
+                            translationX = -px * 28.dp.toPx()
+                        }
                     }
-                },
-        ) {
-            AnimatedContent(
-                targetState = isDynamicMode,
-                transitionSpec = {
-                    fadeIn(FaserfMotion.previewFadeTween()) togetherWith fadeOut(FaserfMotion.fastTween())
-                },
-                contentKey = { dynamic -> dynamic },
-                label = "launcher_backdrop_mode",
-            ) { dynamic ->
-                val activeDynamic = debouncedDynamic ?: retainedDynamic
-                if (dynamic && activeDynamic != null) {
-                    SeerrWallpaperBackdrop(
-                        item = activeDynamic,
-                        isPhone = isPhoneMode,
-                        isFocusedContinue = isFocusedContinue,
-                        showHeroMeta = showHeroMeta,
-                        browseDirection = browseDirection,
-                    )
-                } else if (isPhoneMode && staticBgUrl.isNullOrBlank()) {
-                    // Leave transparent so the OS system wallpaper shows through cleanly.
-                } else {
-                    val reqWidth = if (isPhoneMode) 720 else 960
-                    val reqHeight = if (isPhoneMode) 1280 else 540
-                    val bgReq = remember(staticBgUrl, reqWidth, reqHeight, context) {
-                        ImageRequest.Builder(context)
-                            .data(staticBgUrl)
-                            .size(reqWidth, reqHeight)
-                            .crossfade(false)
-                            .allowHardware(true)
-                            .allowRgb565(true)
-                            .memoryCachePolicy(CachePolicy.ENABLED)
-                            .diskCachePolicy(CachePolicy.ENABLED)
-                            .build()
-                    }
-                    Box(Modifier.fillMaxSize()) {
-                        val blurModifier = if (blurAmount > 0.01f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            Modifier.blur((blurAmount.coerceIn(0f, 1f) * 24f).dp)
+                    .then(blurModifier),
+            )
+            // Static outer scrim stays mounted outside the animated image layer (zero GPU overdraw spike).
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawBehind {
+                        if (debouncedDynamic != null && !isPhoneMode) {
+                            drawRect(tvVerticalScrim)
+                            drawRect(tvHorizontalScrim)
                         } else {
-                            Modifier
+                            drawRect(scrimBrush)
                         }
-                        AsyncImage(
-                            model = bgReq,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize().then(blurModifier),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(scrimBrush),
-                        )
-                        if (dimAmount > 0.01f) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(Color.Black.copy(alpha = dimAmount.coerceIn(0f, 0.7f))),
-                            )
-                        }
-                    }
-                }
+                    },
+            )
+            if (dimAmount > 0.01f && debouncedDynamic == null) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dimAmount.coerceIn(0f, 0.7f))))
             }
         }
+
+        AnimatedVisibility(
+            visible = !isPhoneMode && debouncedDynamic != null && showHeroMeta,
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            debouncedDynamic?.let { item ->
+                SeerrWallpaperMetadataOverlay(
+                    item = item,
+                    isFocusedContinue = isFocusedContinue,
+                )
+            }
+        }
+
         if (isPhoneMode) {
             Box(
                 modifier = Modifier
@@ -175,4 +185,4 @@ internal fun LauncherBackdropHost(
     }
 }
 
-private const val BACKDROP_FOCUS_DEBOUNCE_MS = 150L
+private const val BACKDROP_FOCUS_DEBOUNCE_MS = 120L

@@ -65,7 +65,13 @@ fun CinemaTvPosterCard(
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = modifier.width(width),
+        modifier = modifier
+            .width(width)
+            .let { base ->
+                if (onLongClick != null) {
+                    base.dpadSelectHoldAndMenu(onShortPress = onClick, onHoldMenu = onLongClick)
+                } else base
+            },
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = CinemaColors.SurfaceGlass,

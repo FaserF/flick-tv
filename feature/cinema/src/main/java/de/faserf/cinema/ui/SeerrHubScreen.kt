@@ -190,7 +190,7 @@ fun SeerrHubScreen(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Search TMDb / Seerr...", fontSize = 12.sp) },
+                placeholder = { Text(androidx.compose.ui.res.stringResource(de.faserf.cinema.R.string.cinema_seerr_search_hint), fontSize = 12.sp) },
                 singleLine = true,
                 modifier = Modifier.width(240.dp),
             )
@@ -202,7 +202,7 @@ fun SeerrHubScreen(
 
         if (seerr == null) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Configure Seerr or pair Media Hub in Settings to discover and request movies & series.", color = CinemaColors.TextMuted)
+                Text(androidx.compose.ui.res.stringResource(de.faserf.cinema.R.string.cinema_seerr_configure_hint), color = CinemaColors.TextMuted)
             }
             return@Column
         }

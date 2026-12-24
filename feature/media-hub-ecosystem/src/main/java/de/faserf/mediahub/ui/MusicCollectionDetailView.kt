@@ -128,14 +128,14 @@ fun MusicCollectionDetailView(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(onClick = { collection.tracks.firstOrNull()?.let { onPlayTrack(it, collection.tracks) } }) {
                 Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(16.dp))
-                Text("Play All", fontSize = 12.sp)
+                Text(androidx.compose.ui.res.stringResource(de.faserf.mediahub.R.string.media_play_all), fontSize = 12.sp)
             }
             OutlinedButton(onClick = {
                 val shuffled = collection.tracks.shuffled()
                 shuffled.firstOrNull()?.let { onPlayTrack(it, shuffled) }
             }) {
                 Icon(Icons.Default.Shuffle, null, modifier = Modifier.size(16.dp))
-                Text("Shuffle", fontSize = 12.sp)
+                Text(androidx.compose.ui.res.stringResource(de.faserf.mediahub.R.string.media_shuffle), fontSize = 12.sp)
             }
         }
 

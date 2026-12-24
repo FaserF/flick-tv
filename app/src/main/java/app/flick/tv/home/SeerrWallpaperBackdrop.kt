@@ -180,6 +180,70 @@ fun SeerrWallpaperBackdrop(
     }
 }
 
+/**
+ * Standalone metadata overlay used alongside [app.flick.tv.wallpaper.SmoothBackdropLayer]
+ * inside `LauncherBackdropHost` so text crossfades independently of the static outer scrim.
+ */
+@Composable
+fun SeerrWallpaperMetadataOverlay(
+    item: SeerrWallpaperItem,
+    isFocusedContinue: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val shadow = remember { Shadow(Color(0xD9000000), Offset(0f, 2f), 10f) }
+    if (item.title.isBlank()) return
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = 48.dp, top = 112.dp, end = 48.dp)
+                .widthIn(max = 560.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MetaChip(
+                    if (isFocusedContinue) "CONTINUE WATCHING" else "FOR ${item.recommendedFor.uppercase()}",
+                    if (isFocusedContinue) Color(0xE638BDF8) else Color(0xD9F8FAFC),
+                    Color(0xFF020617),
+                )
+                if (item.rating.isNotBlank()) MetaChip("★ ${item.rating}", Color(0xEEF5C518), Color(0xFF020617))
+                if (item.year.isNotBlank()) MetaChip(item.year, Color(0x990B1221), Color.White)
+                item.genres.take(2).forEach { g ->
+                    MetaChip(g, Color(0x770B1221), Color(0xFFE2E8F0))
+                }
+            }
+            Text(
+                item.title,
+                style = TextStyle(
+                    color = Color.White,
+                    fontSize = 24.sp,
+                    lineHeight = 28.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    shadow = shadow,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (item.overview.isNotBlank()) {
+                Text(
+                    item.overview,
+                    style = TextStyle(
+                        color = Color(0xCCE2E8F0),
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        shadow = shadow,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun MetaChip(text: String, bg: Color, fg: Color) {
     Box(

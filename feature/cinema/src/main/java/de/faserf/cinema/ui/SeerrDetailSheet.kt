@@ -115,7 +115,7 @@ fun SeerrDetailSheet(
 
                 if (!match.isInLibrary && item.mediaType != SeerrMediaType.PERSON) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Request 4K", color = Color.White, fontSize = 13.sp)
+                        Text(androidx.compose.ui.res.stringResource(de.faserf.cinema.R.string.cinema_seerr_request_4k), color = Color.White, fontSize = 13.sp)
                         Switch(checked = request4k, onCheckedChange = { request4k = it })
                         if (isTv) {
                             Checkbox(checked = season1, onCheckedChange = { season1 = it })

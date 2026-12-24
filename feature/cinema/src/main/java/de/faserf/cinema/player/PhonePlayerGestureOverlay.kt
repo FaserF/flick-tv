@@ -24,6 +24,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -74,19 +76,35 @@ fun PhonePlayerGestureOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .pointerInput(state.doubleTapSeekEnabled) {
+            .pointerInput(state.doubleTapSeekEnabled, state.screenLocked) {
                 detectTapGestures(
-                    onTap = { callbacks.onToggleOsd() },
+                    onTap = { if (!state.screenLocked) callbacks.onToggleOsd() },
                     onDoubleTap = { offset ->
-                        if (!state.doubleTapSeekEnabled) return@detectTapGestures
+                        if (state.screenLocked || !state.doubleTapSeekEnabled) return@detectTapGestures
                         val forward = offset.x > size.width / 2f
                         callbacks.onSeekByMs(if (forward) 10_000L else -10_000L)
                         gestureBanner = if (forward) "+10s" else "-10s"
                     },
                 )
             }
-            .pointerInput(state.zoomPercent, state.touchGesturesEnabled) {
-                if (!state.touchGesturesEnabled) return@pointerInput
+            .pointerInput(state.screenLocked) {
+                if (state.screenLocked) return@pointerInput
+                awaitPointerEventScope {
+                    var twoFingerActive = false
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val pressed = event.changes.count { it.pressed }
+                        if (pressed == 2) {
+                            twoFingerActive = true
+                        } else if (pressed == 0 && twoFingerActive) {
+                            twoFingerActive = false
+                            callbacks.onTogglePlayPause()
+                        }
+                    }
+                }
+            }
+            .pointerInput(state.zoomPercent, state.touchGesturesEnabled, state.screenLocked) {
+                if (state.screenLocked || !state.touchGesturesEnabled) return@pointerInput
                 detectTransformGestures { _, _, zoom, _ ->
                     if (zoom != 1f) {
                         val next = CinemaPlayerStateLogic.clampZoomPercent((state.zoomPercent * zoom).toInt())
@@ -95,8 +113,8 @@ fun PhonePlayerGestureOverlay(
                     }
                 }
             }
-            .pointerInput(state.durationMs, state.positionMs, state.touchGesturesEnabled) {
-                if (!state.touchGesturesEnabled) return@pointerInput
+            .pointerInput(state.durationMs, state.positionMs, state.touchGesturesEnabled, state.screenLocked) {
+                if (state.screenLocked || !state.touchGesturesEnabled) return@pointerInput
                 var scrubMs = state.positionMs
                 detectHorizontalDragGestures(
                     onDragStart = { scrubMs = state.positionMs },
@@ -118,8 +136,8 @@ fun PhonePlayerGestureOverlay(
                     },
                 )
             }
-            .pointerInput(state.touchGesturesEnabled) {
-                if (!state.touchGesturesEnabled) return@pointerInput
+            .pointerInput(state.touchGesturesEnabled, state.screenLocked) {
+                if (state.screenLocked || !state.touchGesturesEnabled) return@pointerInput
                 detectVerticalDragGestures(
                     onVerticalDrag = { change, dragAmount ->
                         val delta = -dragAmount / size.height.coerceAtLeast(1)
@@ -181,6 +199,32 @@ fun PhonePlayerGestureOverlay(
             )
         }
 
+        if (state.screenLocked && !state.isInPip) {
+            Surface(
+                onClick = { callbacks.onToggleScreenLock(false) },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp),
+                shape = RoundedCornerShape(999.dp),
+                color = Color(0xCC0F172A),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Rounded.LockOpen, contentDescription = null, tint = Color(0xFF93C5FD), modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.cinema_screen_locked), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+
+        if (state.statsVisible && !state.isInPip) {
+            CinemaStatsOverlay(
+                stats = state.playbackStats,
+                engineLabel = state.activeEngineLabel,
+                modifier = Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 64.dp),
+            )
+        }
+
         if (state.isOsdVisible && !state.isInPip) {
             Row(
                 modifier = Modifier.fillMaxWidth().background(Color(0x88000000)).padding(horizontal = 12.dp, vertical = 8.dp),
@@ -188,6 +232,7 @@ fun PhonePlayerGestureOverlay(
             ) {
                 IconButton(onClick = callbacks.onClose) { Icon(Icons.Rounded.Close, "Close", tint = Color.White) }
                 Text(state.title, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                IconButton(onClick = { callbacks.onToggleScreenLock(true) }) { Icon(Icons.Rounded.Lock, stringResource(R.string.cinema_lock_screen), tint = Color.White) }
                 IconButton(onClick = callbacks.onStartTogether) { Icon(Icons.Rounded.Groups, "Together Mode", tint = Color(0xFF7DD3FC)) }
                 IconButton(onClick = callbacks.onCastCurrent) { Icon(Icons.Rounded.Cast, "Cast / Handoff", tint = Color.White) }
                 IconButton(onClick = { showSheet = true }) { Icon(Icons.Rounded.Tune, "Controls", tint = Color.White) }
@@ -235,6 +280,9 @@ fun PhonePlayerGestureOverlay(
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CinemaTrackAndSyncHelper.formatEndsAtTime(System.currentTimeMillis(), state.positionMs, state.durationMs, state.speed)?.let { endsAt ->
+                            Text(stringResource(R.string.cinema_ends_at, endsAt), color = Color(0xFFBFDBFE), fontSize = 11.sp)
+                        }
                         state.sleepTimerRemainingMin?.let { Text("${it}m", color = Color(0xFF90CAF9), fontSize = 11.sp) }
                         Text(
                             state.zoomPreset.label,

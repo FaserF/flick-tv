@@ -64,6 +64,7 @@ internal class CinemaPlayerController(
     private val onUpdateMediaSession: (title: String, subtitle: String, isPlaying: Boolean, isBuffering: Boolean, posMs: Long, speed: Float, stopped: Boolean) -> Unit,
 ) {
     private val sidecarFetcher = SidecarSubtitleFetcher(context, coordinator.httpClient)
+    private val syncOffsetStore = ScopedSyncOffsetStore(context)
     private val dismissedSkipIds = mutableSetOf<String>()
 
     var mpvEngine: CinemaMpvEngine? = null
@@ -187,6 +188,10 @@ internal class CinemaPlayerController(
                 activeSeriesId = outcome.seriesId; activeTrickplay = outcome.trickplayManifest
                 activeStreamUrl = outcome.loadRequest.url
                 dispatchLoad(outcome.loadRequest)
+                val savedAud = syncOffsetStore.resolveOffset(true, outcome.resolvedItemId, outcome.seriesId)
+                val savedSub = syncOffsetStore.resolveOffset(false, outcome.resolvedItemId, outcome.seriesId)
+                if (savedAud != 0) mpvEngine?.setAudioDelay(savedAud / 1000.0)
+                if (savedSub != 0) mpvEngine?.setSubtitleDelay(savedSub / 1000.0)
                 onUpdateMediaSession(outcome.title, outcome.subtitle, true, false, req.startMs, 1f, false)
                 uiState.update {
                     it.copy(
@@ -194,6 +199,7 @@ internal class CinemaPlayerController(
                         chapters = outcome.chapters, segments = outcome.segments,
                         trickplayAuthHeaders = outcome.authHeaders, fileInfoSummary = outcome.fileInfoSummary,
                         activeShader = settingsStore.current.shaderPreset,
+                        audioOffsetMs = savedAud, subtitleOffsetMs = savedSub,
                     )
                 }
                 fetchAndAttachExternalSubtitles(outcome.loadRequest.url, outcome.authHeaders, outcome.externalSubtitles)
@@ -231,13 +237,15 @@ internal class CinemaPlayerController(
         }
         val inOutro = uiState.value.segments.any { it.type == MediaSegmentType.OUTRO && posMs >= it.startPositionMs }
         if ((state.eof || inOutro) && !nextEpisodeCancelled && activeSeriesId != null) maybePromptNextEpisode()
+        if (state.eof && uiState.value.sleepAtEndOfMedia) { setPaused(true); uiState.update { it.copy(sleepAtEndOfMedia = false) } }
+        val stats = if (uiState.value.statsVisible) CinemaTrackAndSyncHelper.buildStats(state, mpvEngine?.mpv?.droppedFrames() ?: 0L) else uiState.value.playbackStats
         if (state.paused != lastReportedPaused) {
             lastReportedPaused = state.paused; reportPlayState(stopped = false)
             if (state.paused) CinemaWatchNextSyncWorker.triggerNow(context)
         }
         onUpdateMediaSession(uiState.value.title, uiState.value.subtitle, !state.paused, state.buffering, posMs, state.speed.toFloat(), false)
         uiState.update {
-            it.copy(isPaused = state.paused, isBuffering = state.buffering, positionMs = posMs, durationMs = durMs, speed = state.speed, tracks = state.tracks, activeSkip = skip, error = state.error ?: it.error)
+            it.copy(isPaused = state.paused, isBuffering = state.buffering, positionMs = posMs, durationMs = durMs, speed = state.speed, tracks = state.tracks, activeSkip = skip, playbackStats = stats, error = state.error ?: it.error)
         }
     }
 
@@ -331,8 +339,18 @@ internal class CinemaPlayerController(
         }
     }
 
-    fun adjustAudioOffset(deltaMs: Int) { val next = uiState.value.audioOffsetMs + deltaMs; mpvEngine?.setAudioDelay(next / 1000.0); uiState.update { it.copy(audioOffsetMs = next) } }
-    fun adjustSubtitleOffset(deltaMs: Int) { val next = uiState.value.subtitleOffsetMs + deltaMs; mpvEngine?.setSubtitleDelay(next / 1000.0); uiState.update { it.copy(subtitleOffsetMs = next) } }
+    fun adjustAudioOffset(deltaMs: Int) = setAudioOffsetMs(uiState.value.audioOffsetMs + deltaMs)
+    fun adjustSubtitleOffset(deltaMs: Int) = setSubtitleOffsetMs(uiState.value.subtitleOffsetMs + deltaMs)
+    fun setAudioOffsetMs(rawMs: Int) { val c = CinemaTrackAndSyncHelper.clampOffsetMs(rawMs); mpvEngine?.setAudioDelay(c / 1000.0); syncOffsetStore.saveOffset(true, uiState.value.syncScope, scopeKey(), c); uiState.update { it.copy(audioOffsetMs = c) } }
+    fun setSubtitleOffsetMs(rawMs: Int) { val c = CinemaTrackAndSyncHelper.clampOffsetMs(rawMs); mpvEngine?.setSubtitleDelay(c / 1000.0); syncOffsetStore.saveOffset(false, uiState.value.syncScope, scopeKey(), c); uiState.update { it.copy(subtitleOffsetMs = c) } }
+    fun setSyncScope(scope: SyncOffsetScope) { uiState.update { it.copy(syncScope = scope) } }
+    fun selectSecondarySubtitle(id: Long?) { mpvEngine?.mpv?.selectSecondarySubtitleTrack(id); uiState.update { it.copy(secondarySubtitleId = id) } }
+    fun setDeinterlace(enabled: Boolean) { mpvEngine?.mpv?.setDeinterlace(enabled); uiState.update { it.copy(deinterlaceEnabled = enabled) } }
+    fun toggleStatsOverlay(enabled: Boolean) { uiState.update { it.copy(statsVisible = enabled) } }
+    fun selectQuality(qualityId: String) { uiState.update { it.copy(activeQualityId = qualityId) } }
+    fun toggleSleepAtEndOfMedia() { uiState.update { it.copy(sleepAtEndOfMedia = !it.sleepAtEndOfMedia, sleepTimerRemainingMin = null) } }
+    fun toggleScreenLock(locked: Boolean) { uiState.update { it.copy(screenLocked = locked, isOsdVisible = !locked) } }
+    private fun scopeKey(): String? = if (uiState.value.syncScope == SyncOffsetScope.SERIES) activeSeriesId else activeResolvedItemId
 
     fun applyZoom(percent: Int, preset: CinemaZoomPreset) {
         val c = CinemaPlayerStateLogic.clampZoomPercent(percent)

@@ -29,4 +29,16 @@
     <string name="media_lufs_target">EBU R128 Ziel</string>
     <string name="media_vocal_suppress">Karaoke-Gesangsreduktion (Mid-Side)</string>
     <string name="media_sponsorblock_skip">SponsorBlock überspringen</string>
+    <string name="media_plugins_configure_hint">Media-Hub-URL in den Einstellungen konfigurieren, um Plugins zu verwalten.</string>
+    <string name="media_play_all">Alle abspielen</string>
+    <string name="media_shuffle">Zufallswiedergabe</string>
+    <string name="media_ext_url_hint">Repo-URL oder .zip-URL hinzufügen...</string>
+    <string name="media_ext_add_install">Hinzufügen / Installieren</string>
+    <string name="media_ext_update_all">Alle aktualisieren</string>
+    <string name="media_ext_curated_repos">Kuratierte 1-Klick-Repositories</string>
+    <string name="media_ext_settings">Einstellungen</string>
+    <string name="media_ext_remove">Entfernen</string>
+    <string name="media_ext_install">Installieren</string>
+    <string name="media_ext_save">Speichern</string>
+    <string name="media_ext_cancel">Abbrechen</string>
 </resources>

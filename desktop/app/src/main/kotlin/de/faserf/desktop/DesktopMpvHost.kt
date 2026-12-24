@@ -120,6 +120,62 @@ class DesktopMpvHost(
         setProperty("glsl-shaders", value)
     }
 
+    fun setAudioDelaySeconds(seconds: Double) =
+        setProperty("audio-delay", seconds.coerceIn(-10.0, 10.0).toString())
+
+    fun setSubtitleDelaySeconds(seconds: Double) =
+        setProperty("sub-delay", seconds.coerceIn(-10.0, 10.0).toString())
+
+    fun setSecondarySubtitle(id: Int?) =
+        setProperty("secondary-sid", id?.toString() ?: "no")
+
+    fun setDeinterlace(enabled: Boolean) =
+        setProperty("deinterlace", if (enabled) "yes" else "no")
+
+    fun readStatsSummary(): String {
+        val vCodec = getProperty("video-codec") ?: "-"
+        val w = getProperty("width") ?: "-"
+        val h = getProperty("height") ?: "-"
+        val hw = getProperty("hwdec-current") ?: "sw"
+        val fps = getProperty("estimated-vf-fps") ?: "-"
+        val drops = getProperty("decoder-frame-drop-count") ?: "0"
+        val aCodec = getProperty("audio-codec-name") ?: "-"
+        return "Video: $vCodec ${w}x${h} ($hw) · FPS: $fps · Drop: $drops · Audio: $aCodec"
+    }
+
+    /** Handles desktop playback hotkeys (`[`/`]` speed, `z`/`x` sub delay, `Ctrl+z`/`Ctrl+x` audio delay, `i` stats). */
+    fun handleShortcut(key: String, ctrl: Boolean, onStatsToggle: () -> Unit = {}): Boolean = when {
+        key == "[" -> {
+            val cur = getProperty("speed")?.toDoubleOrNull() ?: 1.0
+            setProperty("speed", (cur - 0.1).coerceAtLeast(0.25).toString())
+        }
+        key == "]" -> {
+            val cur = getProperty("speed")?.toDoubleOrNull() ?: 1.0
+            setProperty("speed", (cur + 0.1).coerceAtMost(3.0).toString())
+        }
+        key.equals("z", ignoreCase = true) && ctrl -> {
+            val cur = getProperty("audio-delay")?.toDoubleOrNull() ?: 0.0
+            setAudioDelaySeconds(cur - 0.010)
+        }
+        key.equals("x", ignoreCase = true) && ctrl -> {
+            val cur = getProperty("audio-delay")?.toDoubleOrNull() ?: 0.0
+            setAudioDelaySeconds(cur + 0.010)
+        }
+        key.equals("z", ignoreCase = true) -> {
+            val cur = getProperty("sub-delay")?.toDoubleOrNull() ?: 0.0
+            setSubtitleDelaySeconds(cur - 0.050)
+        }
+        key.equals("x", ignoreCase = true) -> {
+            val cur = getProperty("sub-delay")?.toDoubleOrNull() ?: 0.0
+            setSubtitleDelaySeconds(cur + 0.050)
+        }
+        key.equals("i", ignoreCase = true) -> {
+            onStatsToggle()
+            true
+        }
+        else -> false
+    }
+
     fun setProperty(name: String, value: String): Boolean {
         val lib = api ?: return false
         val ctx = handle ?: return false
@@ -187,6 +243,17 @@ class DesktopMpvHost(
 
     companion object {
         private const val TAG = "DesktopMpvHost"
+
+        /** Strips empty lines and forbidden script/shell hooks from custom desktop `mpv.conf` text. */
+        fun sanitizeMpvConf(raw: String): String =
+            raw.lineSequence()
+                .map { it.trim() }
+                .filter { line ->
+                    line.isNotEmpty() &&
+                        !line.startsWith("run", ignoreCase = true) &&
+                        !line.startsWith("script=", ignoreCase = true)
+                }
+                .joinToString("\n")
 
         fun fromBundledLibrary(): DesktopMpvHost = DesktopMpvHost {
             val resolved = MpvLibrary.resolve()

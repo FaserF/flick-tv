@@ -292,6 +292,9 @@ class MpvPlayerEngine(
 
     override fun selectAudioTrack(id: Long) = submit("aid") { it.setProperty("aid", id.toString()) }
     override fun selectSubtitleTrack(id: Long?) = submit("sid") { it.setProperty("sid", id?.toString() ?: "no") }
+    fun selectSecondarySubtitleTrack(id: Long?) = submit("secondary-sid") { it.setProperty("secondary-sid", id?.toString() ?: "no") }
+    fun setDeinterlace(enabled: Boolean) = submit("deinterlace") { it.setProperty("deinterlace", if (enabled) "yes" else "no") }
+    fun droppedFrames(): Long = (player?.getInt("decoder-frame-drop-count") ?: 0).toLong() + (player?.getInt("frame-drop-count") ?: 0).toLong()
 
     override fun addExternalSubtitle(url: String, title: String?, language: String?, select: Boolean) =
         submit("sub-add") { p ->

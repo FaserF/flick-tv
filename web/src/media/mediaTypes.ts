@@ -1,7 +1,7 @@
 import type { KaraokeLine } from "../components/media/KaraokeLyricsView";
 import type { AudioLabConfig } from "./audioLabEngine";
 
-export type MediaLookMode = "immersive" | "classic";
+export type MediaLookMode = "immersive";
 export type MediaDensity = "comfortable" | "compact";
 
 export interface MediaTrack {

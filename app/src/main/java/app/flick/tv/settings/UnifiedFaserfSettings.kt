@@ -11,6 +11,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -76,7 +77,10 @@ fun UnifiedFaserfSettingsHost(
     val tuning by tuningStore.state.collectAsState()
     val isTv = BuildConfig.TV_ONLY || !DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride)
     var showCredits by remember { mutableStateOf(false) }
+    var editingMpvConf by remember { mutableStateOf(false) }
     var editingRecFilter by remember { mutableStateOf<RecFilterField?>(null) }
+    var editingVideoFilter by remember { mutableStateOf<VideoFilterField?>(null) }
+    val videoSettingsScope = rememberCoroutineScope()
     var activeDeepLinkId by remember(initialSectionId) { mutableStateOf(initialSectionId) }
 
     val clipboard = remember(context) { context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager }
@@ -112,9 +116,16 @@ fun UnifiedFaserfSettingsHost(
             onTriggerRestore = onTriggerRestore,
             onEditRecFilterField = { editingRecFilter = it },
         )
-        val cinemaSection = buildCinemaSection(cinemaSettings, onUpdateCinemaSettings, onOpenCinema, exportCinemaJson, importCinemaJson)
+        val cinemaSection = buildCinemaSection(cinemaSettings, onUpdateCinemaSettings, onOpenCinema, exportCinemaJson, importCinemaJson, onEditMpvConf = { editingMpvConf = true })
         val subtitlesSection = buildCinemaSubtitlesSection(cinemaSettings, onUpdateCinemaSettings)
-        val videoSection = buildVideoBackendSection(context, configStore, onOpenVideo, onMessage)
+        val videoSection = buildVideoBackendSection(
+            context = context,
+            configStore = configStore,
+            coroutineScope = videoSettingsScope,
+            onOpenVideo = onOpenVideo,
+            onEditVideoFilter = { editingVideoFilter = it },
+            onMessage = onMessage,
+        )
         val serversSection = buildServersAndCastSection(configStore, castBoundPort, pairedCastPeers, onUnpairCastPeer, onOpenCinema, onOpenQrLogin)
         val remoteAndMedia = buildRemoteAndMediaSections(
             configStore = configStore,
@@ -317,6 +328,34 @@ fun UnifiedFaserfSettingsHost(
     if (showCredits) {
         OpenSourceCreditsDialog(onDismiss = { showCredits = false })
     }
+    if (editingMpvConf) {
+        var draft by remember(cinemaSettings.mpvCustomConfig) { mutableStateOf(cinemaSettings.mpvCustomConfig) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { editingMpvConf = false },
+            title = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(de.faserf.cinema.R.string.cinema_mpv_conf)) },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    minLines = 5,
+                    maxLines = 12,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    val sanitized = de.faserf.cinema.player.CinemaTrackAndSyncHelper.sanitizeMpvConf(draft)
+                    onUpdateCinemaSettings { it.copy(mpvCustomConfig = sanitized) }
+                    editingMpvConf = false
+                }) { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(android.R.string.ok)) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { editingMpvConf = false }) {
+                    androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(android.R.string.cancel))
+                }
+            },
+        )
+    }
     editingRecFilter?.let { field ->
         val rec = cfg.recommendation
         val initial = when (field) {
@@ -338,6 +377,31 @@ fun UnifiedFaserfSettingsHost(
                 }
             },
             onDismiss = { editingRecFilter = null },
+        )
+    }
+    editingVideoFilter?.let { field ->
+        val curVideo = de.faserf.videoengine.VideoSettingsConfig.fromJson(cfg.videoSettingsJson)
+        val initial = when (field) {
+            VideoFilterField.KEYWORDS -> curVideo.keywordFilters.joinToString(", ")
+            VideoFilterField.CHANNELS -> curVideo.channelFilters.joinToString(", ")
+            VideoFilterField.AUDIO_LANGUAGE -> curVideo.preferredAudioLanguage
+        }
+        VideoFilterEditDialog(
+            field = field,
+            initialValue = initial,
+            onSave = { raw ->
+                val listVal = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                configStore.update { cur ->
+                    val parsed = de.faserf.videoengine.VideoSettingsConfig.fromJson(cur.videoSettingsJson)
+                    val next = when (field) {
+                        VideoFilterField.KEYWORDS -> parsed.copy(keywordFilters = listVal)
+                        VideoFilterField.CHANNELS -> parsed.copy(channelFilters = listVal)
+                        VideoFilterField.AUDIO_LANGUAGE -> parsed.copy(preferredAudioLanguage = raw.trim())
+                    }
+                    cur.copy(videoSettingsJson = next.toJson())
+                }
+            },
+            onDismiss = { editingVideoFilter = null },
         )
     }
 }

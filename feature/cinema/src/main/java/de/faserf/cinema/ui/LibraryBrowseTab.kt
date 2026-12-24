@@ -79,6 +79,7 @@ fun LibraryBrowseTab(
     var alphaIndex by remember { mutableStateOf<List<AlphaIndexCount>>(emptyList()) }
     var items by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
+    var contextItem by remember { mutableStateOf<MediaItem?>(null) }
 
     LaunchedEffect(vault.activeServerId, vault.servers.size) {
         val srv = coordinator.vaultManager.ensureUserIdResolved()
@@ -182,8 +183,38 @@ fun LibraryBrowseTab(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     items(items, key = { "${it.serverId}:${it.id}" }) { item ->
-                        CinemaPosterCard(item = item, onClick = { onOpenItem(item) })
+                        CinemaPosterCard(
+                            item = item,
+                            onClick = { onOpenItem(item) },
+                            modifier = Modifier.dpadSelectHoldAndMenu(
+                                onShortPress = { onOpenItem(item) },
+                                onHoldMenu = { contextItem = item },
+                            ),
+                        )
                     }
+                }
+                contextItem?.let { target ->
+                    MediaCardContextMenu(
+                        item = target,
+                        actions = MediaContextActions(
+                            onToggleWatched = { it, watched ->
+                                scope.launch {
+                                    val client = coordinator.vaultManager.activeClient() ?: return@launch
+                                    runCatching { client.browse.setPlayed(it.id, watched) }
+                                        .onSuccess { items = items.map { cur -> if (cur.id == it.id) cur.copy(played = watched) else cur } }
+                                }
+                            },
+                            onPlayFromBeginning = { onShufflePlay(it.copy(playbackPositionMs = 0L)) },
+                            onToggleWatchlist = { it ->
+                                scope.launch {
+                                    val client = coordinator.vaultManager.activeClient() ?: return@launch
+                                    runCatching { client.browse.setFavorite(it.id, !it.isFavorite) }
+                                        .onSuccess { items = items.map { cur -> if (cur.id == it.id) cur.copy(isFavorite = !it.isFavorite) else cur } }
+                                }
+                            },
+                        ),
+                        onDismiss = { contextItem = null },
+                    )
                 }
                 if (mode == LibraryMode.LIBRARY && alphaIndex.isNotEmpty()) {
                     LazyColumn(

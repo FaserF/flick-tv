@@ -124,7 +124,7 @@ fun PhoneWallpaperStylePreview(
                     Text(dateText, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Icon(Icons.Rounded.WbSunny, null, tint = Color(0xFFFDE68A), modifier = Modifier.size(10.dp))
-                        Text("21° · Clear", color = Color(0xD9FFFFFF), fontSize = 9.5.sp)
+                        Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_preview_weather), color = Color(0xD9FFFFFF), fontSize = 9.5.sp)
                     }
                 }
             }
@@ -262,14 +262,14 @@ fun TvWallpaperStylePreview(
                             .background(scheme.inverseSurface)
                             .padding(horizontal = 12.dp, vertical = 4.dp),
                     ) {
-                        Text("For you", color = scheme.inverseOnSurface, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_preview_for_you), color = scheme.inverseOnSurface, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Box(
                         Modifier.clip(RoundedCornerShape(999.dp))
                             .background(scheme.surfaceContainerHigh.copy(alpha = 0.7f))
                             .padding(horizontal = 12.dp, vertical = 4.dp),
                     ) {
-                        Text("Apps", color = scheme.onSurface, fontSize = 11.sp)
+                        Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_preview_apps), color = scheme.onSurface, fontSize = 11.sp)
                     }
                 }
                 Text(timeText, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)

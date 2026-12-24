@@ -112,18 +112,18 @@ fun WallpaperPickerSheet(
                 FilledTonalButton(onClick = { onChoosePhotos(); onDismiss() }, shape = RoundedCornerShape(999.dp)) {
                     Icon(Icons.Rounded.PhotoLibrary, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("My photos")
+                    Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_my_photos))
                 }
                 FilledTonalButton(onClick = { onChooseFolder(); onDismiss() }, shape = RoundedCornerShape(999.dp)) {
                     Icon(Icons.Rounded.FolderOpen, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Folder")
+                    Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_folder))
                 }
                 if (!isTv) {
                     FilledTonalButton(onClick = { onOpenLiveWallpapers(); onDismiss() }, shape = RoundedCornerShape(999.dp)) {
                         Icon(Icons.Rounded.AutoAwesome, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Live")
+                        Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_live))
                     }
                 }
                 FilledTonalButton(onClick = { showUrlDialog = true }, shape = RoundedCornerShape(999.dp)) {
@@ -134,7 +134,7 @@ fun WallpaperPickerSheet(
                 FilledTonalButton(onClick = { onUseAllSlideshow(); onDismiss() }, shape = RoundedCornerShape(999.dp)) {
                     Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Slideshow all")
+                    Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_slideshow_all))
                 }
             }
 
@@ -235,7 +235,7 @@ fun WallpaperPickerSheet(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { pendingTargetItem = null }) { Text("Cancel") }
+                TextButton(onClick = { pendingTargetItem = null }) { Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_cancel)) }
             },
         )
     }
@@ -243,13 +243,13 @@ fun WallpaperPickerSheet(
     if (showUrlDialog) {
         AlertDialog(
             onDismissRequest = { showUrlDialog = false },
-            title = { Text("Add online wallpaper URL") },
+            title = { Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_add_online_url)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = urlText,
                         onValueChange = { urlText = it; urlError = null },
-                        label = { Text("HTTPS image URL") },
+                        label = { Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_https_image_url)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -267,9 +267,9 @@ fun WallpaperPickerSheet(
                         urlText = ""
                         onDismiss()
                     }
-                }) { Text("Add") }
+                }) { Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_add)) }
             },
-            dismissButton = { TextButton(onClick = { showUrlDialog = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showUrlDialog = false }) { Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_cancel)) } },
         )
     }
 }

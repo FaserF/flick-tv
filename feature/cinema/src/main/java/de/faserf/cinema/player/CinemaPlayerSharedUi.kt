@@ -328,6 +328,28 @@ internal fun CinemaPlayerSettingsDrawer(
                     }
                 }
 
+                CinemaProControlsSection(
+                    audioTracks = state.audioTracks,
+                    subtitleTracks = state.subtitleTracks,
+                    secondarySubtitleId = state.secondarySubtitleId,
+                    audioOffsetMs = state.audioOffsetMs,
+                    subtitleOffsetMs = state.subtitleOffsetMs,
+                    deinterlaceEnabled = state.deinterlaceEnabled,
+                    statsVisible = state.statsVisible,
+                    activeQualityId = state.activeQualityId,
+                    syncScope = state.syncScope,
+                    onSelectAudio = callbacks.onSelectAudio,
+                    onSelectSubtitle = callbacks.onSelectSubtitle,
+                    onSelectSecondarySubtitle = callbacks.onSelectSecondarySubtitle,
+                    onAudioOffsetChange = callbacks.onSetAudioOffsetMs,
+                    onSubtitleOffsetChange = callbacks.onSetSubtitleOffsetMs,
+                    onSyncScopeChange = callbacks.onSetSyncScope,
+                    onToggleDeinterlace = callbacks.onToggleDeinterlace,
+                    onToggleStats = callbacks.onToggleStats,
+                    onSelectQuality = callbacks.onSelectQuality,
+                    onSleepAtEndOfMedia = callbacks.onSleepAtEndOfMedia,
+                )
+
                 Text(
                     "Speed (${state.speed}x) · Audio Delay (${state.audioOffsetMs}ms) · Sub Delay (${state.subtitleOffsetMs}ms)",
                     color = Color.White,

@@ -146,7 +146,7 @@ fun WallpaperAndStyleScreen(
                         ) {
                             Icon(Icons.Rounded.Wallpaper, null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Change wallpaper")
+                            Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_change_wallpaper))
                         }
                         FilledTonalButton(
                             onClick = onNextWallpaper,
@@ -222,14 +222,14 @@ fun WallpaperAndStyleScreen(
                         }
 
                         if (styleCfg.colorSource != MaterialYouColorSource.SYSTEM_DYNAMIC) {
-                            Text("Palette Style", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+                            Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_palette_style), color = scheme.onSurfaceVariant, fontSize = 12.sp)
                             StylePillRow(
                                 items = MaterialYouPaletteStyle.entries,
                                 selected = styleCfg.paletteStyle,
                                 labelOf = { it.label },
                                 onSelect = { styleStore.setPaletteStyle(it) },
                             )
-                            Text("Contrast", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+                            Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_contrast), color = scheme.onSurfaceVariant, fontSize = 12.sp)
                             StylePillRow(
                                 items = MaterialYouContrast.entries,
                                 selected = styleCfg.contrast,
@@ -239,7 +239,7 @@ fun WallpaperAndStyleScreen(
                         }
                     }
 
-                    Text("Theme Mode", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+                    Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_theme_mode), color = scheme.onSurfaceVariant, fontSize = 12.sp)
                     StylePillRow(
                         items = MaterialYouThemeMode.entries,
                         selected = styleCfg.themeMode,
@@ -251,7 +251,7 @@ fun WallpaperAndStyleScreen(
                 // 2. Icons, Clock & Grid (Phone)
                 if (!isTv) {
                     StyleSectionCard("Icons, Clock & Layout") {
-                        Text("Clock Style", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+                        Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_clock_style), color = scheme.onSurfaceVariant, fontSize = 12.sp)
                         StylePillRow(
                             items = PhoneClockStyle.entries,
                             selected = phoneCfg.clockStyle,
@@ -267,14 +267,14 @@ fun WallpaperAndStyleScreen(
                                 configStore.update { it.copy(phoneThemedIcons = v) }
                             },
                         )
-                        Text("Icon Shape", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+                        Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_icon_shape), color = scheme.onSurfaceVariant, fontSize = 12.sp)
                         StylePillRow(
                             items = PhoneIconShape.entries,
                             selected = phoneCfg.iconShape,
                             labelOf = { it.label },
                             onSelect = { sh -> phonePrefsStore.update { it.copy(iconShape = sh) } },
                         )
-                        Text("App Grid", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+                        Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_app_grid), color = scheme.onSurfaceVariant, fontSize = 12.sp)
                         StylePillRow(
                             items = listOf(4 to 4, 4 to 5, 5 to 5, 5 to 6, 6 to 7),
                             selected = phoneCfg.gridColumns to phoneCfg.gridRows,
@@ -340,7 +340,7 @@ fun WallpaperAndStyleScreen(
                 ) {
                     Icon(Icons.Rounded.Tune, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("More Home & Gesture Settings")
+                    Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_more_home_settings))
                 }
                 Spacer(Modifier.height(24.dp))
             }

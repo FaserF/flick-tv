@@ -83,6 +83,8 @@ fun ModularLibraryView(
     var items by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var statusText by remember { mutableStateOf("") }
+    var contextItem by remember { mutableStateOf<MediaItem?>(null) }
+    var infoItem by remember { mutableStateOf<MediaItem?>(null) }
 
     LaunchedEffect(onBindFocusAction) {
         onBindFocusAction?.invoke { runCatching { entryFocus.requestFocus() } }
@@ -245,10 +247,67 @@ fun ModularLibraryView(
                     CinemaTvPosterCard(
                         item = item,
                         onClick = { onOpenItem(item) },
-                        onLongClick = { onPlayRandom(item) },
+                        onLongClick = { contextItem = item },
                     )
                 }
             }
         }
+    }
+
+    contextItem?.let { target ->
+        MediaCardContextMenu(
+            item = target,
+            actions = MediaContextActions(
+                onToggleWatched = { it, watched ->
+                    scope.launch {
+                        val client = coordinator.vaultManager.activeClient() ?: return@launch
+                        runCatching { client.browse.setPlayed(it.id, watched) }
+                            .onSuccess {
+                                items = items.map { cur -> if (cur.id == it.id) cur.copy(played = watched) else cur }
+                            }
+                            .onFailure { err -> statusText = err.message ?: "Failed" }
+                    }
+                },
+                onPlayFromBeginning = { onPlayRandom(it.copy(playbackPositionMs = 0L)) },
+                onToggleWatchlist = { it ->
+                    scope.launch {
+                        val client = coordinator.vaultManager.activeClient() ?: return@launch
+                        runCatching { client.browse.setFavorite(it.id, !it.isFavorite) }
+                            .onSuccess {
+                                items = items.map { cur -> if (cur.id == it.id) cur.copy(isFavorite = !it.isFavorite) else cur }
+                            }
+                    }
+                },
+                onShowFileInfo = { infoItem = it },
+                onShufflePlay = { onPlayRandom(it) },
+                onReportIssue = { statusText = "Reported issue for ${it.name}" },
+            ),
+            onDismiss = { contextItem = null },
+        )
+    }
+
+    infoItem?.let { target ->
+        val src = target.mediaSources.firstOrNull()
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { infoItem = null },
+            containerColor = CinemaColors.SurfaceElevated,
+            title = { Text(target.name, color = CinemaColors.TextPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    src?.let { s ->
+                        val vCodec = s.streams.firstOrNull { it.type.equals("Video", true) }?.codec ?: "-"
+                        val aCodec = s.streams.firstOrNull { it.type.equals("Audio", true) }?.codec ?: "-"
+                        Text("${s.container?.uppercase() ?: "-"} · $vCodec · $aCodec", color = CinemaColors.TextPrimary, fontSize = 12.sp)
+                        s.sizeBytes?.let { bytes -> Text("${bytes / (1024 * 1024)} MB", color = CinemaColors.TextMuted, fontSize = 12.sp) }
+                    }
+                    Text(target.overview.orEmpty().take(240), color = CinemaColors.TextMuted, fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { infoItem = null }) {
+                    Text(androidx.compose.ui.res.stringResource(de.faserf.cinema.R.string.cinema_close), color = CinemaColors.Accent)
+                }
+            },
+        )
     }
 }

@@ -253,6 +253,34 @@ internal fun LazyListScope.renderFlickHomeRows(
                         )
                     }
                 }
+                item(key = "music-continue-row") {
+                    val localCtx = androidx.compose.ui.platform.LocalContext.current
+                    val ecoStore = androidx.compose.runtime.remember(localCtx) { de.faserf.common.EcosystemConfigStore.get(localCtx) }
+                    val ecoCfg by ecoStore.state.collectAsState()
+                    if (ecoCfg.modularNav.homeMusicRowEnabled) {
+                        val player = androidx.compose.runtime.remember(localCtx) {
+                            de.faserf.mediahub.controller.FaserfPlaybackController.getOrCreate(localCtx, ecoStore)
+                        }
+                        val ui by player.uiState.collectAsState()
+                        val shelfTracks = androidx.compose.runtime.remember(ui.libraryTracks, ui.queue) {
+                            (ui.queue + ui.libraryTracks).distinctBy { "${it.source}:${it.id}" }.take(14)
+                        }
+                        if (shelfTracks.isNotEmpty()) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.graphicsLayer { alpha = rowAlpha }.padding(vertical = rowVPad),
+                            ) {
+                                Text(stringResource(R.string.tv_row_music), fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
+                                MusicContinueHomeRow(
+                                    tracks = shelfTracks,
+                                    startPad = ctx.rowStartPad,
+                                    cardWidth = mediaWidth * 0.85f,
+                                    onPlayTrack = { track -> player.playTrack(track, shelfTracks) },
+                                )
+                            }
+                        }
+                    }
+                }
             }
             "seerr_trending" -> if (!ctx.child && ctx.seerrTrending.isNotEmpty()) {
                 item(key = "seerr-trending") {

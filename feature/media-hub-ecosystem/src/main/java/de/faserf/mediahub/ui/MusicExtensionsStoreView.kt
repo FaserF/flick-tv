@@ -87,7 +87,7 @@ fun MusicExtensionsStoreView(
             OutlinedTextField(
                 value = customUrl,
                 onValueChange = { customUrl = it },
-                placeholder = { Text("Add repo URL or .zip URL...", fontSize = 12.sp) },
+                placeholder = { Text(androidx.compose.ui.res.stringResource(de.faserf.mediahub.R.string.media_ext_url_hint), fontSize = 12.sp) },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
@@ -100,14 +100,14 @@ fun MusicExtensionsStoreView(
                         reload()
                     }
                 },
-            ) { Text("Add / Install", fontSize = 12.sp) }
+            ) { Text(androidx.compose.ui.res.stringResource(de.faserf.mediahub.R.string.media_ext_add_install), fontSize = 12.sp) }
             OutlinedButton(onClick = {
                 scope.launch {
                     val res = client.updateAll()
                     statusMsg = res.fold({ "Updated $it plugin(s)" }, { it.message ?: "Update failed" })
                     reload()
                 }
-            }) { Text("Update All", fontSize = 12.sp) }
+            }) { Text(androidx.compose.ui.res.stringResource(de.faserf.mediahub.R.string.media_ext_update_all), fontSize = 12.sp) }
         }
 
         if (statusMsg.isNotBlank()) {
@@ -124,7 +124,7 @@ fun MusicExtensionsStoreView(
         } else {
             LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item(key = "presets") {
-                    Text("Curated 1-Click Repositories", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(androidx.compose.ui.res.stringResource(de.faserf.mediahub.R.string.media_ext_curated_repos), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                         items(MusicExtensionsStoreClient.CURATED_REPOS, key = { it.id }) { preset ->
                             val added = snapshot.repos.any { it.url.contains(preset.url, ignoreCase = true) }
@@ -173,7 +173,7 @@ fun MusicExtensionsStoreView(
                                 }
                             }
                             if (ext.schema.isNotEmpty()) {
-                                OutlinedButton(onClick = { editingExt = ext }) { Text("Settings", fontSize = 11.sp) }
+                                OutlinedButton(onClick = { editingExt = ext }) { Text(androidx.compose.ui.res.stringResource(de.faserf.mediahub.R.string.media_ext_settings), fontSize = 11.sp) }
                             }
                             Switch(checked = ext.enabled, onCheckedChange = { next ->
                                 scope.launch {
@@ -186,7 +186,7 @@ fun MusicExtensionsStoreView(
                                     statusMsg = client.uninstall(ext.id).fold({ "Removed ${ext.name}" }, { it.message ?: "Remove failed" })
                                     reload()
                                 }
-                            }) { Text("Remove", color = Color(0xFFFCA5A5), fontSize = 11.sp) }
+                            }) { Text(androidx.compose.ui.res.stringResource(de.faserf.mediahub.R.string.media_ext_remove), color = Color(0xFFFCA5A5), fontSize = 11.sp) }
                         }
                     }
                 }
@@ -214,7 +214,7 @@ fun MusicExtensionsStoreView(
                                     statusMsg = client.installById(ext.id).fold({ "Installed ${ext.name}" }, { it.message ?: "Install failed" })
                                     reload()
                                 }
-                            }) { Text("Install", fontSize = 11.sp) }
+                            }) { Text(androidx.compose.ui.res.stringResource(de.faserf.mediahub.R.string.media_ext_install), fontSize = 11.sp) }
                         }
                     }
                 }
@@ -263,9 +263,9 @@ fun MusicExtensionsStoreView(
                         editingExt = null
                         reload()
                     }
-                }) { Text("Save") }
+                }) { Text(androidx.compose.ui.res.stringResource(de.faserf.mediahub.R.string.media_ext_save)) }
             },
-            dismissButton = { TextButton(onClick = { editingExt = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { editingExt = null }) { Text(androidx.compose.ui.res.stringResource(de.faserf.mediahub.R.string.media_ext_cancel)) } },
         )
     }
 }

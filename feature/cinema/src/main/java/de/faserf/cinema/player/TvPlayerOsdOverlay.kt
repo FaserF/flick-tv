@@ -85,6 +85,14 @@ fun TvPlayerOsdOverlay(
             }
         }
 
+        if (state.statsVisible && !state.isInPip) {
+            CinemaStatsOverlay(
+                stats = state.playbackStats,
+                engineLabel = state.activeEngineLabel,
+                modifier = Modifier.align(Alignment.TopStart).padding(start = 32.dp, top = 84.dp),
+            )
+        }
+
         state.activeSkip?.let { prompt ->
             Row(
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 36.dp, bottom = 152.dp),
@@ -155,7 +163,12 @@ fun TvPlayerOsdOverlay(
                         )
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(CinemaPlayerStateLogic.formatTimeMs(state.positionMs), color = Color.White, fontSize = 13.sp)
-                            state.sleepTimerRemainingMin?.let { Text("Sleep in ${it}m", color = Color(0xFF90CAF9), fontSize = 13.sp) }
+                            val endsAt = CinemaTrackAndSyncHelper.formatEndsAtTime(System.currentTimeMillis(), state.positionMs, state.durationMs, state.speed)
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                endsAt?.let { Text("${stringResource(R.string.cinema_ends_at, it)}", color = Color(0xFFBFDBFE), fontSize = 13.sp) }
+                                if (state.sleepAtEndOfMedia) Text(stringResource(R.string.cinema_sleep_end_of_media), color = Color(0xFF90CAF9), fontSize = 13.sp)
+                                state.sleepTimerRemainingMin?.let { Text("Sleep in ${it}m", color = Color(0xFF90CAF9), fontSize = 13.sp) }
+                            }
                             Text(CinemaPlayerStateLogic.formatTimeMs(state.durationMs), color = Color(0xCCFFFFFF), fontSize = 13.sp)
                         }
                     }

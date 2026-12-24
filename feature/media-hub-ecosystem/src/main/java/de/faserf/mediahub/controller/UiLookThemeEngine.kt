@@ -2,7 +2,7 @@ package de.faserf.mediahub.controller
 
 import org.json.JSONObject
 
-enum class MediaLookMode { IMMERSIVE, CLASSIC }
+enum class MediaLookMode { IMMERSIVE }
 
 data class UiLookOverlay(
     val lookMode: MediaLookMode = MediaLookMode.IMMERSIVE,

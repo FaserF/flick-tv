@@ -29,4 +29,16 @@
     <string name="media_lufs_target">EBU R128 Target</string>
     <string name="media_vocal_suppress">Karaoke Vocal Suppress (Mid-Side)</string>
     <string name="media_sponsorblock_skip">SponsorBlock Skip</string>
+    <string name="media_plugins_configure_hint">Configure Media Hub URL in Settings to manage plugins.</string>
+    <string name="media_play_all">Play All</string>
+    <string name="media_shuffle">Shuffle</string>
+    <string name="media_ext_url_hint">Add repo URL or .zip URL...</string>
+    <string name="media_ext_add_install">Add / Install</string>
+    <string name="media_ext_update_all">Update All</string>
+    <string name="media_ext_curated_repos">Curated 1-Click Repositories</string>
+    <string name="media_ext_settings">Settings</string>
+    <string name="media_ext_remove">Remove</string>
+    <string name="media_ext_install">Install</string>
+    <string name="media_ext_save">Save</string>
+    <string name="media_ext_cancel">Cancel</string>
 </resources>

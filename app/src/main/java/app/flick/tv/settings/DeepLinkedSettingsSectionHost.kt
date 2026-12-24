@@ -138,7 +138,7 @@ fun DeepLinkedSettingsSectionHost(
                 ) {
                     Icon(Icons.Rounded.Apps, null)
                     Spacer(Modifier.width(6.dp))
-                    Text("All Settings")
+                    Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.settings_all_settings))
                 }
             }
 
@@ -204,7 +204,7 @@ fun DeepLinkedSettingsSectionHost(
                         }
                     }
                 },
-                confirmButton = { TextButton(onClick = { activeChoice = null }) { Text("Close") } },
+                confirmButton = { TextButton(onClick = { activeChoice = null }) { Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.settings_close)) } },
             )
         }
     }

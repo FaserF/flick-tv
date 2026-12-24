@@ -352,7 +352,7 @@ fun MusicPhoneScreen(
                     MusicPhoneTab.PLUGINS -> if (configStore != null) {
                         de.faserf.mediahub.ui.MusicExtensionsStoreView(configStore = configStore)
                     } else {
-                        Text("Configure Media Hub URL in Settings to manage plugins.", color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 13.sp)
+                        Text(androidx.compose.ui.res.stringResource(de.faserf.mediahub.R.string.media_plugins_configure_hint), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 13.sp)
                     }
                     MusicPhoneTab.QUEUE -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
                         itemsIndexed(ui.queue, key = { idx, t -> "${idx}_${t.id}" }) { idx, track ->

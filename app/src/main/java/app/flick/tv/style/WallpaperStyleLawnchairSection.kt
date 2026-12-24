@@ -32,7 +32,7 @@ internal fun LawnchairStyleSection(
     }
 
     StyleSectionCard("Dock, Drawer & Icon Packs") {
-        Text("Dock Style", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+        Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_dock_style), color = scheme.onSurfaceVariant, fontSize = 12.sp)
         StylePillRow(
             items = PhoneDockStyle.entries,
             selected = phoneCfg.dockStyle,
@@ -40,7 +40,7 @@ internal fun LawnchairStyleSection(
             onSelect = { style -> phonePrefsStore.update { it.copy(dockStyle = style) } },
         )
 
-        Text("Notification Badge Style", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+        Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_badge_style), color = scheme.onSurfaceVariant, fontSize = 12.sp)
         StylePillRow(
             items = PhoneBadgeStyle.entries,
             selected = phoneCfg.badgeStyle,
@@ -56,7 +56,7 @@ internal fun LawnchairStyleSection(
             onValueChange = { v -> phonePrefsStore.update { it.copy(drawerOpacity = v) } },
         )
 
-        Text("Drawer Columns", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+        Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_drawer_columns), color = scheme.onSurfaceVariant, fontSize = 12.sp)
         StylePillRow(
             items = listOf(3, 4, 5, 6),
             selected = phoneCfg.drawerColumns,
@@ -64,7 +64,7 @@ internal fun LawnchairStyleSection(
             onSelect = { cols -> phonePrefsStore.update { it.copy(drawerColumns = cols) } },
         )
 
-        Text("Icon Pack", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+        Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_icon_pack), color = scheme.onSurfaceVariant, fontSize = 12.sp)
         StylePillRow(
             items = installedPacks,
             selected = installedPacks.firstOrNull { it.packageName == phoneCfg.iconPackPackage } ?: installedPacks.first(),

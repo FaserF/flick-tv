@@ -190,7 +190,7 @@ internal fun PhoneLiveSearchResultsSection(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Icon(Icons.Rounded.Shop, null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(15.dp))
-                        Text("Aurora / Store", color = scheme.onPrimaryContainer, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.phone_search_aurora_store), color = scheme.onPrimaryContainer, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }

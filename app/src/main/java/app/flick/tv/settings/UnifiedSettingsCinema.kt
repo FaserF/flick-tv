@@ -28,6 +28,7 @@ internal fun buildCinemaSection(
     onOpenCinema: () -> Unit,
     onExportJson: () -> Unit,
     onImportJson: () -> Unit,
+    onEditMpvConf: () -> Unit = {},
 ): SettingsSection {
     val engineGroup = SettingsCardGroup(
         id = "cinema_engine",
@@ -66,7 +67,7 @@ internal fun buildCinemaSection(
             SettingsEntry.Toggle(id = "cinema_auto_pip", title = "Auto Picture-in-Picture", summary = "Enter PiP automatically when leaving playback", checked = cinema.autoPipOnLeave) { v -> onUpdate { it.copy(autoPipOnLeave = v) } },
             SettingsEntry.Toggle(id = "cinema_external_player", title = "Use External Player", summary = "Hand off playback to ${cinema.externalPlayerPackage.ifBlank { "chooser" }}", checked = cinema.useExternalPlayer) { v -> onUpdate { it.copy(useExternalPlayer = v) } },
             SettingsEntry.StatusPill(id = "cinema_ext_pkg", title = "External Player Package", summary = cinema.externalPlayerPackage.ifBlank { "System default" }, statusLabel = if (cinema.externalPlayerPackage.isBlank()) "Auto" else "Custom", tone = SettingsTone.INFO),
-            SettingsEntry.StatusPill(id = "cinema_mpv_conf", title = "Custom mpv.conf", summary = cinema.mpvCustomConfig.take(64).ifBlank { "Default profile (edit via JSON import)" }, statusLabel = if (cinema.mpvCustomConfig.isBlank()) "Empty" else "Active", tone = SettingsTone.INFO),
+            SettingsEntry.Action("cinema_mpv_conf", "Custom mpv.conf", cinema.mpvCustomConfig.take(64).ifBlank { "Tap to edit custom mpv lines" }, iconKey = "settings", onClick = onEditMpvConf),
         ),
     )
 

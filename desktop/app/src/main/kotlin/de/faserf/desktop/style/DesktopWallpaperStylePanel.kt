@@ -70,7 +70,7 @@ fun DesktopWallpaperStylePanel() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column {
-                    Text("Wallpaper & style (Material You)", fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+                    Text(de.faserf.desktop.i18n.tr("desk_style_title"), fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
                     Text(
                         "Shared palette engine across Phone, Android TV & Windows",
                         style = MaterialTheme.typography.bodySmall,
@@ -169,7 +169,7 @@ fun DesktopWallpaperStylePanel() {
 
             // Dim & Blur
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Dimming", color = scheme.onSurface)
+                Text(de.faserf.desktop.i18n.tr("desk_style_dimming"), color = scheme.onSurface)
                 Text("${(state.dimAmount * 100).toInt()}%", color = scheme.primary)
             }
             Slider(
@@ -178,7 +178,7 @@ fun DesktopWallpaperStylePanel() {
                 valueRange = 0f..0.7f,
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Blur", color = scheme.onSurface)
+                Text(de.faserf.desktop.i18n.tr("desk_style_blur"), color = scheme.onSurface)
                 Text("${(state.blurAmount * 100).toInt()}%", color = scheme.primary)
             }
             Slider(
@@ -192,7 +192,7 @@ fun DesktopWallpaperStylePanel() {
                 OutlinedTextField(
                     value = pathText,
                     onValueChange = { pathText = it; DesktopWallpaperStyleStore.update { s -> s.copy(customWallpaperPath = it) } },
-                    label = { Text("Local image path") },
+                    label = { Text(de.faserf.desktop.i18n.tr("desk_style_local_path")) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
@@ -204,11 +204,11 @@ fun DesktopWallpaperStylePanel() {
                         pathText = chosen
                         DesktopWallpaperStyleStore.update { s -> s.copy(customWallpaperPath = chosen) }
                     }
-                }) { Text("Browse") }
+                }) { Text(de.faserf.desktop.i18n.tr("desk_style_browse")) }
                 Button(onClick = {
                     val res = WindowsWallpaperApplier.applyDesktopWallpaper(pathText)
                     statusMsg = res.fold({ it }, { "Error: ${it.message}" })
-                }) { Text("Set OS Wallpaper") }
+                }) { Text(de.faserf.desktop.i18n.tr("desk_style_set_os_wallpaper")) }
             }
             if (statusMsg.isNotBlank()) {
                 Text(statusMsg, style = MaterialTheme.typography.bodySmall, color = scheme.primary)

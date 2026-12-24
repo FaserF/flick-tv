@@ -34,8 +34,7 @@ fun FaserfPlaybackController.setAbLoopPoint(startMs: Long? = null, endMs: Long? 
 }
 
 fun FaserfPlaybackController.toggleLookMode() {
-    val next = if (_uiState.value.lookMode == MediaLookMode.IMMERSIVE) MediaLookMode.CLASSIC else MediaLookMode.IMMERSIVE
-    _uiState.value = _uiState.value.copy(lookMode = next)
+    _uiState.value = _uiState.value.copy(lookMode = MediaLookMode.IMMERSIVE)
 }
 
 fun FaserfPlaybackController.setAmoledBlack(enabled: Boolean) {
