@@ -1,10 +1,11 @@
-"""Streaming SSE, edit/branch, and feedback routes for Hermes Chat Sync."""
+"""Streaming SSE, sendMessageDraft relay, edit/branch, and feedback routes for Hermes Chat Sync."""
 
 from __future__ import annotations
 
 import asyncio
 import json
 import logging
+import time
 from typing import Any
 
 from aiohttp import web
@@ -12,32 +13,23 @@ from aiohttp import web
 from .auth import request_user
 from .live_sync import publish_sync_event
 from .telegram_sync_db import get_message_record, update_message_feedback_record
+from .telegram_sync_sse import broadcast_thread_event, relay_telegram_draft
 
 log = logging.getLogger("hub.telegram_sync.stream")
 telegram_sync_stream_routes = web.RouteTableDef()
 
 
-@telegram_sync_stream_routes.post("/api/v1/chats/threads/{tid}/stream")
-async def api_stream_thread_message(request: web.Request) -> web.StreamResponse:
-    """Stream live assistant thought/tool/delta/artifact/sources SSE events and persist on finish."""
+async def stream_thread_response(
+    request: web.Request,
+    uid: str,
+    thread: dict[str, Any],
+    body: dict[str, Any],
+    text: str,
+) -> web.StreamResponse:
+    """Stream live assistant thought/tool/draft/delta SSE events and relay drafts to Telegram."""
     from . import telegram_sync as sync_mod
 
-    uid = request_user(request)
-    if not uid:
-        return web.json_response({"error": "unauthorized"}, status=401)
-    tid = request.match_info["tid"]
-    thread = await asyncio.to_thread(sync_mod._get_thread_sync, tid, uid)
-    if not thread:
-        return web.json_response({"error": "thread not found"}, status=404)
-    try:
-        body = await request.json()
-    except ValueError, TypeError:
-        return web.json_response({"error": "invalid json"}, status=400)
-
-    text = str(body.get("message") or "").strip()
-    if not text:
-        return web.json_response({"error": "empty message"}, status=400)
-
+    tid = str(thread["thread_id"])
     origin_dev = str(request.get("auth_device_id") or body.get("origin_device_id") or "app")
     model = str(body.get("model") or "")
     image_b64 = str(body.get("image_b64") or "") or None
@@ -58,6 +50,7 @@ async def api_stream_thread_message(request: web.Request) -> web.StreamResponse:
             attachments=attachments,
             model=model,
         )
+        await broadcast_thread_event(uid, "message", user_msg)
         await publish_sync_event(uid, "chat.message", user_msg, origin_device_id=origin_dev)
         if thread.get("mirror_to_telegram") and not thread.get("private_app_only"):
             await sync_mod._mirror_to_telegram(
@@ -69,7 +62,7 @@ async def api_stream_thread_message(request: web.Request) -> web.StreamResponse:
     resp = web.StreamResponse(
         status=200,
         headers={
-            "Content-Type": "text/event-stream",
+            "Content-Type": "text/event-stream; charset=utf-8",
             "Cache-Control": "no-cache",
             "X-Accel-Buffering": "no",
         },
@@ -87,7 +80,10 @@ async def api_stream_thread_message(request: web.Request) -> web.StreamResponse:
     deltas: list[str] = []
     tools: list[dict[str, Any]] = []
     sources: list[dict[str, Any]] = []
-    action_card: dict[str, Any] | None = None
+    last_draft_ts = 0.0
+    last_draft_len = 0
+    draft_id = int(time.time() * 1000) % 2_000_000_000
+    mirror_tg = bool(thread.get("mirror_to_telegram") and not thread.get("private_app_only"))
 
     try:
         routed = None
@@ -104,10 +100,10 @@ async def api_stream_thread_message(request: web.Request) -> web.StreamResponse:
             )
         if routed:
             deltas.append(routed["text"])
+            await _send_sse("draft", {"thread_id": tid, "draft_id": draft_id, "text": routed["text"]})
             await _send_sse("delta", {"delta": routed["text"]})
-            action_card = routed.get("action")
-            if action_card:
-                await _send_sse("action", action_card)
+            if routed.get("action"):
+                await _send_sse("action", routed["action"])
         else:
             sid = str(thread.get("hermes_session_id") or tid)
             async for ev_type, payload in sync_mod._stream_upstream_events(
@@ -120,15 +116,29 @@ async def api_stream_thread_message(request: web.Request) -> web.StreamResponse:
                     thoughts.append(str(payload["delta"]))
                 elif ev_type == "delta" and payload.get("delta"):
                     deltas.append(str(payload["delta"]))
+                    partial = "".join(deltas)
+                    now_m = time.monotonic()
+                    if (now_m - last_draft_ts) >= 0.45 and (len(partial) - last_draft_len) >= 24:
+                        last_draft_ts, last_draft_len = now_m, len(partial)
+                        draft_ev = {"thread_id": tid, "draft_id": draft_id, "text": partial}
+                        await _send_sse("draft", draft_ev)
+                        await broadcast_thread_event(uid, "draft", draft_ev)
+                        if mirror_tg:
+                            await relay_telegram_draft(
+                                chat_id=str(thread.get("telegram_chat_id") or uid),
+                                topic_id=int(thread.get("telegram_topic_id") or 0),
+                                text=partial,
+                                draft_id=draft_id,
+                            )
                 elif ev_type == "tool":
                     tools.append(payload)
                 elif ev_type == "sources" and isinstance(payload.get("sources"), list):
                     sources.extend(payload["sources"])
                 await _send_sse(ev_type, payload)
-    except ConnectionResetError, asyncio.CancelledError:
+    except (ConnectionResetError, asyncio.CancelledError):
         log.info("Client disconnected mid-stream on thread %s; saving partial output", tid)
 
-    full_text = "".join(deltas).strip() or f"Received: {text}"
+    full_text = "".join(deltas).strip() or f"Erhalten: {text}"
     full_thought = "".join(thoughts).strip()
     bot_msg = await asyncio.to_thread(
         sync_mod.append_thread_message_sync,
@@ -144,38 +154,59 @@ async def api_stream_thread_message(request: web.Request) -> web.StreamResponse:
         sources=sources,
         model=model,
     )
+    await broadcast_thread_event(uid, "message", bot_msg)
     await publish_sync_event(uid, "chat.message", bot_msg, origin_device_id="hermes")
-    if thread.get("mirror_to_telegram") and not thread.get("private_app_only"):
+    if mirror_tg:
         await sync_mod._mirror_to_telegram(
             str(thread.get("telegram_chat_id") or uid),
             int(thread.get("telegram_topic_id") or 0),
             full_text,
         )
     try:
+        await _send_sse("message", bot_msg)
         await _send_sse("done", {"assistant_message": bot_msg})
         await resp.write_eof()
     except ConnectionResetError:
-        pass
+        log.debug("Client closed stream before done frame on thread %s", tid)
     return resp
 
 
-@telegram_sync_stream_routes.post("/api/v1/chats/threads/{tid}/messages/{mid}/branch")
-async def api_branch_message(request: web.Request) -> web.Response:
-    """Edit/regenerate a message creating a new sibling branch version (< 1 / 2 >)."""
+@telegram_sync_stream_routes.post("/api/v1/chats/threads/{tid}/stream")
+async def api_stream_thread_message(request: web.Request) -> web.StreamResponse:
     from . import telegram_sync as sync_mod
 
     uid = request_user(request)
     if not uid:
         return web.json_response({"error": "unauthorized"}, status=401)
     tid = request.match_info["tid"]
-    mid = request.match_info["mid"]
+    thread = await asyncio.to_thread(sync_mod._get_thread_sync, tid, uid)
+    if not thread:
+        return web.json_response({"error": "thread not found"}, status=404)
+    try:
+        body = await request.json()
+    except (ValueError, TypeError):
+        return web.json_response({"error": "invalid json"}, status=400)
+    text = str(body.get("message") or "").strip()
+    if not text:
+        return web.json_response({"error": "empty message"}, status=400)
+    return await stream_thread_response(request, uid, thread, body, text)
+
+
+@telegram_sync_stream_routes.post("/api/v1/chats/threads/{tid}/messages/{mid}/branch")
+async def api_branch_message(request: web.Request) -> web.Response:
+    from . import telegram_sync as sync_mod
+
+    uid = request_user(request)
+    if not uid:
+        return web.json_response({"error": "unauthorized"}, status=401)
+    tid, mid = request.match_info["tid"], request.match_info["mid"]
     thread = await asyncio.to_thread(sync_mod._get_thread_sync, tid, uid)
     target = await asyncio.to_thread(get_message_record, sync_mod.SYNC_DB_PATH, tid, uid, mid)
     if not thread or not target:
         return web.json_response({"error": "message not found"}, status=404)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         body = {}
 
     model = str(body.get("model") or target.get("model") or "")
@@ -195,11 +226,7 @@ async def api_branch_message(request: web.Request) -> web.Response:
             parent_msg_id=str(target.get("parent_msg_id") or ""),
             model=model,
         )
-        reply_text = await sync_mod._generate_assistant_reply(
-            str(thread.get("hermes_session_id") or tid),
-            prompt_text,
-            uid,
-        )
+        reply_text = await sync_mod._generate_assistant_reply(str(thread.get("hermes_session_id") or tid), prompt_text, uid)
         bot_msg = await asyncio.to_thread(
             sync_mod.append_thread_message_sync,
             tid,
@@ -215,10 +242,8 @@ async def api_branch_message(request: web.Request) -> web.Response:
         return web.json_response({"ok": True, "user_message": user_branch, "assistant_message": bot_msg})
 
     parent_id = str(target.get("parent_msg_id") or "")
-    parent = (
-        await asyncio.to_thread(get_message_record, sync_mod.SYNC_DB_PATH, tid, uid, parent_id) if parent_id else None
-    )
-    prompt_text = edited_prompt or (parent["content"] if parent else "Regenerate the previous answer more concisely.")
+    parent = await asyncio.to_thread(get_message_record, sync_mod.SYNC_DB_PATH, tid, uid, parent_id) if parent_id else None
+    prompt_text = edited_prompt or (parent["content"] if parent else "Formuliere deine vorherige Antwort kompakter.")
     reply_text = await sync_mod._generate_assistant_reply(str(thread.get("hermes_session_id") or tid), prompt_text, uid)
     bot_msg = await asyncio.to_thread(
         sync_mod.append_thread_message_sync,
@@ -237,20 +262,19 @@ async def api_branch_message(request: web.Request) -> web.Response:
 
 @telegram_sync_stream_routes.post("/api/v1/chats/threads/{tid}/messages/{mid}/feedback")
 async def api_message_feedback(request: web.Request) -> web.Response:
-    """Record thumbs up/down feedback on a message."""
     from . import telegram_sync as sync_mod
 
     uid = request_user(request)
     if not uid:
         return web.json_response({"error": "unauthorized"}, status=401)
-    tid = request.match_info["tid"]
-    mid = request.match_info["mid"]
+    tid, mid = request.match_info["tid"], request.match_info["mid"]
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
-    feedback = str(body.get("feedback") or "")
-    updated = await asyncio.to_thread(update_message_feedback_record, sync_mod.SYNC_DB_PATH, tid, uid, mid, feedback)
+    updated = await asyncio.to_thread(
+        update_message_feedback_record, sync_mod.SYNC_DB_PATH, tid, uid, mid, str(body.get("feedback") or "")
+    )
     if not updated:
         return web.json_response({"error": "message not found"}, status=404)
     return web.json_response({"ok": True, "message": updated})

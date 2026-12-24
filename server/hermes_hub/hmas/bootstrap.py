@@ -21,12 +21,12 @@ def create_hmas_enterprise() -> tuple[HermesCEO, CompanyHeartbeatLoop]:
     # 1. Tier 4: Operational Coworkers (Full 10-Specialist Fleet)
     worker_infra = WorkerAgent(
         agent_id="infra-ops",
-        name="Lucas Vance // Infrastructure Operations Coworker",
+        name="Hermes · Infra & Ops",
         domain_tag="komodo,shielddns,cloudflare,docker,server",
     )
     worker_janitor = WorkerAgent(
         agent_id="janitor-sre",
-        name="Felix SRE // Self-Healing & Stack Evolution Coworker",
+        name="Hermes · Janitor & Self-Healing",
         domain_tag="jarvis,mcphub,komodo,heal,memory,sre",
     )
     worker_watchdog = WorkerAgent(
@@ -36,37 +36,37 @@ def create_hmas_enterprise() -> tuple[HermesCEO, CompanyHeartbeatLoop]:
     )
     worker_devices = WorkerAgent(
         agent_id="devices-worker",
-        name="Viktor Steele // Devices & Periphery Coworker",
+        name="Hermes · Devices & Gaming PC",
         domain_tag="gaming-pc,android-adb,mobile-link,windows,phone",
     )
     worker_code = WorkerAgent(
         agent_id="code-architect",
-        name="Elena Rostova // Code Architecture Coworker",
+        name="Hermes · Code & Architecture",
         domain_tag="google-jules,compute-workers,github,code,repo,test",
     )
     worker_qa = WorkerAgent(
         agent_id="qa-inspector",
-        name="David Chen // QA & Browser Inspection Coworker",
+        name="Hermes · QA & Inspection",
         domain_tag="playwright,browser,visual,ui-test,e2e",
     )
     worker_vector = WorkerAgent(
         agent_id="vector-architect",
-        name="Kira Vance // Vector Memory & RAG Knowledge Architect",
+        name="Hermes · Vector Memory & RAG",
         domain_tag="pgvector,rag,embeddings,knowledge,memory",
     )
     worker_smarthome = WorkerAgent(
         agent_id="smarthome-media",
-        name="Marcus Thorne // SmartHome, Commute & Media Coworker",
+        name="Hermes · Smart Home & Media",
         domain_tag="home-assistant,media-arr,jellyfin,automation,commute,dwd",
     )
     worker_comms = WorkerAgent(
         agent_id="comms-office",
-        name="Sarah Jenkins // Executive Comms, Mail & Calendar Coworker",
+        name="Hermes · Comms & Office",
         domain_tag="m365,google,paperless,mail,calendar,teams",
     )
     worker_finance = WorkerAgent(
         agent_id="finance-legal",
-        name="Alexander Wolf // Finance, Passive Income & Trading Coworker",
+        name="Hermes · Finance, Contracts & Shopping",
         domain_tag="traderepublic,trading212,alpaca,finance,shorts,passive-income",
     )
 

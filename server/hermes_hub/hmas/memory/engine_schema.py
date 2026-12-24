@@ -180,7 +180,7 @@ def build_cross_domain_synergies(live_context: dict[str, Any] | None = None) -> 
                 "ha-db_infoscreen (S6)",
                 "dwd-weather",
                 "M365 & Google Calendar",
-                "Telegram Mobility (307359)",
+                "Telegram Mobility (commute)",
             ],
             "mechanism": "Correlates first Starnberg appointment with live DB S6 Zorneding delay and DWD rain forecast to dynamically shift departure alerts.",
             "active": True,

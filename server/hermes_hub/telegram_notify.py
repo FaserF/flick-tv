@@ -1,14 +1,28 @@
+"""Bot API 9.x Telegram notification sender with tag edits, coalescing, Du-Form HTML, and TV-HUD MQTT."""
+
+from __future__ import annotations
+
 import asyncio
 import json
 import logging
 import os
 import re
+import time
 import urllib.error
 import urllib.request
 from typing import Any
 
-log = logging.getLogger(__name__)
+from .telegram_notify_state import (
+    build_bot_api9_markup,
+    evaluate_semantic_coalesce,
+    lookup_tag,
+    maybe_publish_tv_hud_mqtt,
+    normalize_du_and_html,
+    record_sent_notification,
+    upsert_tag,
+)
 
+log = logging.getLogger(__name__)
 _DEDUP_CACHE: dict[str, float] = {}
 DEDUP_TTL_SECONDS = 300.0
 
@@ -51,37 +65,28 @@ def convert_hermes_card_for_telegram(text: str) -> tuple[str, dict[str, Any] | N
                     item: dict[str, Any] = {"text": btn.get("text", "Aktion")}
                     if btn.get("url"):
                         item["url"] = btn["url"]
-                    elif btn.get("callback_data"):
-                        item["callback_data"] = btn["callback_data"]
-                    elif btn.get("action"):
-                        item["callback_data"] = btn["action"]
+                    elif btn.get("copy_text"):
+                        item["copy_text"] = {"text": str(btn["copy_text"])[:256]}
+                    elif btn.get("callback_data") or btn.get("action"):
+                        item["callback_data"] = btn.get("callback_data") or btn.get("action")
                     r.append(item)
                 if r:
                     kb.append(r)
             if kb:
                 return clean_text, {"inline_keyboard": kb}
-        if card_type == "action_card" or card_type == "triage_card":
+        if card_type in ("action_card", "triage_card"):
             kb = []
-            # Render groups / batch actions first
             for g in data.get("groups", []):
-                label = g.get("label") or g.get("text", "Gruppe")
-                cb = g.get("action") or g.get("callback_data", "noop")
-                kb.append([{"text": f"📦 {label}", "callback_data": cb}])
-            # Render individual action items
+                kb.append([{"text": f"📦 {g.get('label') or g.get('text', 'Gruppe')}", "callback_data": g.get("action") or g.get("callback_data", "noop")}])
             for it in data.get("items", []):
-                label = it.get("label") or it.get("text") or it.get("title", "Item")
-                cb = it.get("action") or it.get("callback_data", "noop")
-                kb.append([{"text": label, "callback_data": cb}])
+                kb.append([{"text": it.get("label") or it.get("text") or it.get("title", "Item"), "callback_data": it.get("action") or it.get("callback_data", "noop")}])
             if kb:
                 return clean_text, {"inline_keyboard": kb}
         if card_type == "device_toggle" and "devices" in data:
-            kb = []
-            for d in data["devices"]:
-                eid = d.get("entity_id", "")
-                name = d.get("name", "Gerät")
-                state = d.get("state", "on")
-                toggle_label = f"🔄 {name} umschalten ({state.upper()})"
-                kb.append([{"text": toggle_label, "callback_data": f"ha:toggle:{eid}"}])
+            kb = [
+                [{"text": f"🔄 {d.get('name', 'Gerät')} umschalten ({str(d.get('state', 'on')).upper()})", "callback_data": f"ha:toggle:{d.get('entity_id', '')}"}]
+                for d in data["devices"]
+            ]
             return clean_text, {"inline_keyboard": kb}
     except Exception as exc:
         log.debug("Hermes card parsing for Telegram ignored: %s", exc)
@@ -89,56 +94,33 @@ def convert_hermes_card_for_telegram(text: str) -> tuple[str, dict[str, Any] | N
 
 
 def _is_emergency_text(text: str) -> bool:
-    """Detect critical system emergencies (e.g. disk < 50GB, container crash, OOM) from message content."""
     lower = (text or "").lower()
-    return any(
-        kw in lower
-        for kw in ("disk < 50gb", "disk space < 50", "container crash", "oom-kill", "emergency:", "critical:")
+    return any(kw in lower for kw in ("disk < 50gb", "disk space < 50", "container crash", "oom-kill", "emergency:", "critical:"))
+
+
+def _owner_chat_id() -> str:
+    raw = os.getenv("TELEGRAM_ALLOWED_USER_ID") or os.getenv("TELEGRAM_HOME_CHANNEL") or ""
+    return raw.split(",")[0].strip()
+
+
+def _telegram_post(bot_token: str, method: str, payload: dict[str, Any]) -> dict[str, Any] | None:
+    url = f"https://api.telegram.org/bot{bot_token}/{method}"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
     )
+    with urllib.request.urlopen(req, timeout=8) as resp:
+        return json.loads(resp.read().decode("utf-8", errors="replace"))
 
 
-def _synthesize_autonomous_content(text: str) -> str:
-    """Use lightweight fast AI rewriting via OmniRoute to eliminate robotic/static notification templates.
-
-    Transforms rigid strings like '[CRITICAL] ...' into natural, concise executive briefings.
-    Falls back gracefully to the original text if offline, too short, or formatted with HTML/hermes-card.
-    """
-    clean = (text or "").strip()
-    if not clean or len(clean) < 25 or "```hermes-card" in clean or "parse_mode" in clean:
-        return clean
-
-    omni_url = os.getenv("OMNIROUTE_URL", "http://omniroute:20128/v1").rstrip("/") + "/chat/completions"
-    omni_key = os.getenv("OMNIROUTE_API_KEY") or os.getenv("OMNIROUTE_HERMES_API_KEY") or ""
-    headers = {"Content-Type": "application/json"}
-    if omni_key:
-        headers["Authorization"] = f"Bearer {omni_key}"
-
-    prompt = (
-        "Du bist Hermes, Fabians persönlicher KI-Chief of Staff. "
-        "Formuliere folgende System-/Ereignisnachricht intelligent, professionell, prägnant und situativ passend (auf Deutsch) um. "
-        "Kein statisches Robot-Template, keine Floskeln, keine Einleitungen wie 'Hier ist deine Nachricht', keine Wiederholung von Roh-JSON. "
-        "Maximal 1 bis 3 klare Sätze mit den wesentlichen Fakten und Handlungsoptionen:\n\n"
-        f"{clean[:600]}"
-    )
-    req_body = {
-        "model": "fast",
-        "messages": [{"role": "user", "content": prompt}],
-        "max_tokens": 120,
-        "temperature": 0.4,
-    }
+def _run_coro_sync(coro: Any) -> Any:
     try:
-        req = urllib.request.Request(
-            omni_url, data=json.dumps(req_body).encode("utf-8"), headers=headers, method="POST"
-        )
-        with urllib.request.urlopen(req, timeout=3.5) as resp:
-            if resp.status == 200:
-                data = json.loads(resp.read().decode("utf-8"))
-                choice = data.get("choices", [{}])[0].get("message", {}).get("content", "").strip()
-                if choice and len(choice) > 10 and not choice.startswith("{"):
-                    return choice
-    except Exception:
-        pass
-    return clean
+        asyncio.get_running_loop()
+        return None
+    except RuntimeError:
+        return asyncio.run(coro)
 
 
 def send_telegram(
@@ -149,102 +131,107 @@ def send_telegram(
     check_web_presence: bool = True,
     is_emergency: bool = False,
     ai_synthesize: bool = True,
+    *,
+    tag: str | None = None,
+    replace_tag: str | None = None,
+    triage_tier: str = "normal",
+    expandable_details: str | None = None,
+    copy_buttons: list[dict[str, str]] | None = None,
+    include_feedback: bool | None = None,
 ) -> None:
-    try:
-        now = asyncio.get_running_loop().time()
-    except RuntimeError:
-        import time
+    """Send or in-place update a Du-Form HTML Telegram notification with Bot API 9.x parity."""
+    _ = ai_synthesize
+    now = time.time()
+    effective_emergency = is_emergency or triage_tier == "urgent" or _is_emergency_text(html_text)
+    effective_tier = "urgent" if effective_emergency else (triage_tier if triage_tier in ("urgent", "normal", "digest") else "normal")
+    effective_tag = (replace_tag or tag or "").strip()
 
-        now = time.time()
-
-    effective_emergency = is_emergency or _is_emergency_text(html_text)
-
-    # Smart Presence Suppression:
-    # If Owner has the web dashboard open and focused, suppress mobile Telegram pings
-    # and display non-intrusive in-app notifications via SSE unless it is an emergency bypass.
     if check_web_presence and not effective_emergency:
         try:
             from .calls import broadcast_event, is_user_actively_present
 
             if is_user_actively_present():
                 clean_preview = re.sub(r"<[^>]+>", "", html_text).strip()
-                broadcast_event(
-                    "notification.in_app",
-                    {
-                        "title": "Hermes Update",
-                        "message": clean_preview[:240],
-                        "thread_id": thread_id,
-                    },
-                )
-                log.info(
-                    "User actively present on Web Dashboard; routed to in-app SSE notification: %s", clean_preview[:50]
-                )
+                broadcast_event("notification.in_app", {"title": "Hermes Update", "message": clean_preview[:240], "thread_id": thread_id})
                 return
         except Exception as exc:
             log.debug("Presence check skipped: %s", exc)
 
-    if deduplicate:
-        # Purge stale cache entries
-        stale = [k for k, ts in _DEDUP_CACHE.items() if now - ts > DEDUP_TTL_SECONDS]
-        for k in stale:
+    if deduplicate and not effective_tag:
+        for k in [k for k, ts in _DEDUP_CACHE.items() if now - ts > DEDUP_TTL_SECONDS]:
             _DEDUP_CACHE.pop(k, None)
-
         msg_sig = f"{thread_id}:{html_text.strip()}"
-        last_sent = _DEDUP_CACHE.get(msg_sig, 0.0)
-        if now - last_sent < DEDUP_TTL_SECONDS:
-            log.info("Deduplicating Telegram alert (sent %.1fs ago): %s", now - last_sent, html_text[:60])
+        if now - _DEDUP_CACHE.get(msg_sig, 0.0) < DEDUP_TTL_SECONDS:
             return
         _DEDUP_CACHE[msg_sig] = now
 
-    bot_token = os.getenv("TELEGRAM_BOT_TOKEN")
-    chat_id = os.getenv("TELEGRAM_ALLOWED_USER_ID", "649657901")
-    if not bot_token:
-        log.warning("TELEGRAM_BOT_TOKEN missing; text:\n%s", html_text)
+    rendered = normalize_du_and_html(html_text, expandable_details=expandable_details)
+    markup = build_bot_api9_markup(
+        reply_markup,
+        triage_tier=effective_tier,
+        copy_buttons=copy_buttons,
+        include_feedback=include_feedback,
+    )
+    edit_target_id: int | None = None
+    occ_count = 1
+    if effective_tag and (existing := lookup_tag(effective_tag)):
+        edit_target_id = int(existing["message_id"])
+        occ_count = int(existing["occurrence_count"]) + (0 if replace_tag else 1)
+    elif not effective_tag:
+        dec = _run_coro_sync(evaluate_semantic_coalesce(scope_key=f"tg:{thread_id or 0}", text=html_text, triage_tier=effective_tier))
+        if isinstance(dec, dict) and dec.get("should_edit") and dec.get("target_message_id"):
+            edit_target_id = int(dec["target_message_id"])
+            occ_count = int(dec.get("occurrence_count") or 2)
+    if occ_count > 1 and f"×{occ_count}" not in rendered:
+        rendered = f"{rendered}\n<i>(Aktualisiert ×{occ_count})</i>"
+
+    notice_id = effective_tag or f"tg_{int(now * 1000)}"
+    record_sent_notification(notice_id=notice_id, title="Hermes", body=rendered, topic_id=int(thread_id or 0), tag=effective_tag, triage_tier=effective_tier)
+    _run_coro_sync(
+        maybe_publish_tv_hud_mqtt(
+            notice_id=notice_id,
+            title="Hermes",
+            message=rendered,
+            triage_tier=effective_tier,
+            occurrence_count=occ_count,
+            expandable_details=expandable_details or "",
+        )
+    )
+
+    bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = _owner_chat_id()
+    if not bot_token or not chat_id:
+        log.warning("TELEGRAM_BOT_TOKEN or TELEGRAM_ALLOWED_USER_ID missing; text suppressed")
         return
 
-    out_text = html_text
-    if ai_synthesize and not reply_markup and not effective_emergency:
-        out_text = _synthesize_autonomous_content(html_text)
-
-    url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
+    method = "editMessageText" if edit_target_id else "sendMessage"
     payload: dict[str, Any] = {
         "chat_id": chat_id,
-        "text": out_text,
+        "text": rendered[:4096],
         "parse_mode": "HTML",
         "link_preview_options": {"is_disabled": True},
     }
-    if thread_id:
+    if edit_target_id:
+        payload["message_id"] = edit_target_id
+    elif thread_id:
         payload["message_thread_id"] = thread_id
-    if reply_markup:
-        payload["reply_markup"] = reply_markup
-
-    def _do_request(req_payload: dict[str, Any]) -> None:
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(req_payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=8):
-            pass
+    if markup:
+        payload["reply_markup"] = markup
 
     try:
-        _do_request(payload)
+        data = _telegram_post(bot_token, method, payload)
+        mid = int(((data or {}).get("result") or {}).get("message_id") or edit_target_id or 0)
+        if effective_tag and mid > 0:
+            upsert_tag(effective_tag, chat_id=chat_id, topic_id=int(thread_id or 0), message_id=mid, text=rendered, occurrence_count=occ_count)
     except urllib.error.HTTPError as exc:
         if exc.code == 400:
-            error_details = exc.read().decode("utf-8", errors="replace")
-            fallback_payload = payload.copy()
-            if "message thread not found" in error_details.lower() or "thread" in error_details.lower():
-                log.debug("Telegram thread %s not found in chat %s; sending without thread_id", thread_id, chat_id)
-                fallback_payload.pop("message_thread_id", None)
-            else:
-                log.warning("Telegram HTTP 400 (Bad Request). Retrying plain text. Details: %s", error_details)
-                fallback_payload.pop("parse_mode", None)
-                fallback_payload["text"] = re.sub(r"<[^>]+>", "", html_text)
+            fb = dict(payload)
+            fb.pop("parse_mode", None)
+            fb["text"] = re.sub(r"<[^>]+>", "", rendered)[:4096]
             try:
-                _do_request(fallback_payload)
-            except Exception as e:
-                log.error("Failed sending Telegram fallback alert: %s", e)
+                _telegram_post(bot_token, method, fb)
+            except Exception as fb_exc:
+                log.error("Failed sending Telegram fallback alert: %s", fb_exc)
         else:
             log.error("Failed sending Telegram alert: %s", exc)
     except Exception as exc:
@@ -254,53 +241,26 @@ def send_telegram(
 def is_silence_window_active(now_hour: int, now_minute: int) -> bool:
     """Bedroom TTS strict silence window between 21:30 and 08:30."""
     cur_mins = now_hour * 60 + now_minute
-    start_silence = 21 * 60 + 30  # 21:30
-    end_silence = 8 * 60 + 30  # 08:30
-    return cur_mins >= start_silence or cur_mins < end_silence
+    return cur_mins >= (21 * 60 + 30) or cur_mins < (8 * 60 + 30)
 
 
 async def dispatch_bedroom_tts(message: str, target_volume: float = 0.22, is_emergency: bool = False) -> bool:
-    """
-    Bedroom TTS Rules:
-    - Strict silence window between 21:30 and 08:30 on media_player.schlafzimmer.
-    - Volume must automatically lower to 22% (0.22) before speech.
-    - Emergency bypass: critical system errors (disk < 50GB, container crash) bypass silence.
-    """
+    """Lower bedroom speaker volume and speak unless inside silence window without emergency."""
     import datetime
     import zoneinfo
 
-    tz: datetime.tzinfo
     try:
-        tz = zoneinfo.ZoneInfo("Europe/Berlin")
+        tz: datetime.tzinfo = zoneinfo.ZoneInfo("Europe/Berlin")
     except Exception:
         tz = datetime.timezone(datetime.timedelta(hours=1))
     now = datetime.datetime.now(tz)
-
-    effective_emergency = is_emergency or _is_emergency_text(message)
-    if not effective_emergency and is_silence_window_active(now.hour, now.minute):
-        log.info("Bedroom TTS suppressed: Strict silence window active (%s Uhr)", now.strftime("%H:%M"))
+    if not (is_emergency or _is_emergency_text(message)) and is_silence_window_active(now.hour, now.minute):
         return False
-
     try:
         from .smart_home import call_ha_mcp_service
 
-        # 1. Lower volume to 22%
-        await call_ha_mcp_service(
-            domain="media_player",
-            service="volume_set",
-            entity_id="media_player.schlafzimmer",
-            data={"volume_level": target_volume},
-        )
-        # 2. TTS announce
-        await call_ha_mcp_service(
-            domain="tts",
-            service="speak",
-            entity_id="tts.google_de_de",
-            data={
-                "media_player_entity_id": "media_player.schlafzimmer",
-                "message": message,
-            },
-        )
+        await call_ha_mcp_service("media_player", "volume_set", entity_id="media_player.schlafzimmer", data={"volume_level": target_volume})
+        await call_ha_mcp_service("tts", "speak", entity_id="tts.google_de_de", data={"media_player_entity_id": "media_player.schlafzimmer", "message": message})
         return True
     except Exception as exc:
         log.warning("Bedroom TTS dispatch failed: %s", exc)

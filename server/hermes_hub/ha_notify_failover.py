@@ -1,4 +1,4 @@
-"""Failover POST /api/ha/notify endpoint on Jarvis Hub (:8090) with SQLite retry outbox."""
+"""Failover POST /api/ha/notify endpoint with tag edits, coalescing, Du-Form HTML, and retry outbox."""
 
 from __future__ import annotations
 
@@ -16,14 +16,26 @@ import aiohttp
 from aiohttp import web
 
 from .config import ALLOWED_USER_ID, DATA_DIR, HERMES_KEY
+from .telegram_notify_state import (
+    build_bot_api9_markup,
+    evaluate_semantic_coalesce,
+    lookup_tag,
+    maybe_publish_tv_hud_mqtt,
+    normalize_du_and_html,
+    record_semantic_sent,
+    record_sent_notification,
+    upsert_tag,
+)
+from .users_context import load_topic_thread_map
 
 log = logging.getLogger("hub.ha_notify_failover")
 ha_notify_failover_routes = web.RouteTableDef()
-DEFAULT_SMARTHOME_THREAD_ID = 305748
-_HTML_TAG_RE = re.compile(r"</?(?:b|i|u|s|code|pre|a)(?:\s+[^>]*)?>", re.IGNORECASE)
-_CODE_SPAN_RE = re.compile(r"(`+[^`]*`+)")
 _DEDUP_CACHE: dict[str, float] = {}
 _DRAIN_LOCK = asyncio.Lock()
+
+
+def _default_smarthome_thread_id() -> int:
+    return int(load_topic_thread_map().get("smarthome", 0) or 0)
 
 
 def _outbox_db_path() -> str:
@@ -35,7 +47,9 @@ def _outbox_db_path() -> str:
 def _ensure_outbox_db(db_path: str) -> None:
     with sqlite3.connect(db_path, timeout=10.0) as conn:
         conn.execute(
-            "CREATE TABLE IF NOT EXISTS ha_telegram_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, method TEXT NOT NULL, payload_json TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, next_retry_at REAL NOT NULL, last_error TEXT NOT NULL DEFAULT '', created_at REAL NOT NULL)"
+            "CREATE TABLE IF NOT EXISTS ha_telegram_outbox "
+            "(id INTEGER PRIMARY KEY AUTOINCREMENT, method TEXT NOT NULL, payload_json TEXT NOT NULL, "
+            "attempts INTEGER NOT NULL DEFAULT 0, next_retry_at REAL NOT NULL, last_error TEXT NOT NULL DEFAULT '', created_at REAL NOT NULL)"
         )
 
 
@@ -62,14 +76,7 @@ def list_outbox_entries(db_path: str | None = None) -> list[dict[str, Any]]:
             "SELECT id, method, payload_json, attempts, next_retry_at, last_error FROM ha_telegram_outbox ORDER BY id ASC"
         ).fetchall()
     return [
-        {
-            "id": r[0],
-            "method": r[1],
-            "payload": json.loads(r[2]),
-            "attempts": r[3],
-            "next_retry_at": r[4],
-            "last_error": r[5],
-        }
+        {"id": r[0], "method": r[1], "payload": json.loads(r[2]), "attempts": r[3], "next_retry_at": r[4], "last_error": r[5]}
         for r in rows
     ]
 
@@ -109,32 +116,17 @@ def _load_chat_map() -> dict[str, str]:
 
 
 def resolve_failover_chat_target(chat_id_raw: str | int | None) -> tuple[str, bool, bool]:
-    owner_id = (os.getenv("TELEGRAM_ALLOWED_USER_ID") or ALLOWED_USER_ID or "649657901").split(",")[0].strip()
+    owner_id = (os.getenv("TELEGRAM_ALLOWED_USER_ID") or ALLOWED_USER_ID or "").split(",")[0].strip()
     if chat_id_raw is None:
-        return owner_id, True, True
+        return owner_id, bool(owner_id), bool(owner_id)
     raw_str = str(chat_id_raw).strip()
-    if not raw_str or raw_str.lower() in ("fabian", "dm", "owner", "default") or raw_str == owner_id:
-        return owner_id, True, True
+    if not raw_str or raw_str.lower() in ("dm", "owner", "default") or (owner_id and raw_str == owner_id):
+        return owner_id, bool(owner_id), bool(owner_id)
     if mapped := _load_chat_map().get(raw_str.lower()):
         return mapped, mapped == owner_id, True
     if raw_str.lstrip("-").isdigit() or raw_str.startswith("@"):
-        return raw_str, raw_str == owner_id, True
+        return raw_str, bool(owner_id and raw_str == owner_id), True
     return raw_str, False, False
-
-
-def sanitize_markdown_text(text: str) -> str:
-    return "".join(
-        p if i % 2 == 1 else re.sub(r"(?<!\\)(?<=\w)_(?=\w)", r"\_", p) for i, p in enumerate(_CODE_SPAN_RE.split(text))
-    )
-
-
-def detect_effective_parse_mode(text: str, requested_mode: str | None) -> tuple[str, str | None]:
-    if _HTML_TAG_RE.search(text):
-        return text, "HTML"
-    mode = (requested_mode if requested_mode is not None else "Markdown").strip()
-    if not mode or mode.lower() in ("none", "plain", "text"):
-        return text, None
-    return (sanitize_markdown_text(text), "Markdown") if mode == "Markdown" else (text, mode)
 
 
 def build_inline_keyboard_dict(spec: Any) -> dict[str, Any] | None:
@@ -144,40 +136,22 @@ def build_inline_keyboard_dict(spec: Any) -> dict[str, Any] | None:
         return spec
     if not isinstance(spec, list):
         return None
-    rows: list[list[dict[str, str]]] = []
+    rows: list[list[dict[str, Any]]] = []
     for row in spec:
-        btns: list[dict[str, str]] = []
-        items = (
-            [x.strip() for x in row.split(",") if x.strip()]
-            if isinstance(row, str)
-            else (row if isinstance(row, list) else [row])
-        )
+        btns: list[dict[str, Any]] = []
+        items = [x.strip() for x in row.split(",") if x.strip()] if isinstance(row, str) else (row if isinstance(row, list) else [row])
         for item in items:
             if isinstance(item, str):
-                sep = (
-                    ":"
-                    if ":" in item and not item.startswith(("http://", "https://"))
-                    else ("|" if "|" in item else "")
-                )
+                sep = ":" if ":" in item and not item.startswith(("http://", "https://")) else ("|" if "|" in item else "")
                 lbl, act = [s.strip() for s in (item.split(sep, 1) if sep else (item, item))]
-                btns.append(
-                    {"text": lbl, "url": act}
-                    if act.startswith(("http://", "https://"))
-                    else {"text": lbl, "callback_data": act}
-                )
+                btns.append({"text": lbl, "url": act} if act.startswith(("http://", "https://")) else {"text": lbl, "callback_data": act})
             elif isinstance(item, dict) and item.get("text"):
-                key = (
-                    "url"
-                    if item.get("url")
-                    else ("callback_data" if (item.get("callback_data") or item.get("data")) else "")
-                )
-                if key:
-                    btns.append(
-                        {
-                            "text": str(item["text"]),
-                            key: str(item.get("url") or item.get("callback_data") or item.get("data")),
-                        }
-                    )
+                if item.get("url"):
+                    btns.append({"text": str(item["text"]), "url": str(item["url"])})
+                elif item.get("copy_text"):
+                    btns.append({"text": str(item["text"]), "copy_text": {"text": str(item["copy_text"])[:256]}})
+                elif item.get("callback_data") or item.get("data"):
+                    btns.append({"text": str(item["text"]), "callback_data": str(item.get("callback_data") or item.get("data"))})
         if btns:
             rows.append(btns)
     return {"inline_keyboard": rows} if rows else None
@@ -192,49 +166,20 @@ async def _post_telegram_api(
         async with client.post(url, json=payload) as resp:
             data = await resp.json(content_type=None)
             if resp.status == 200 and isinstance(data, dict) and data.get("ok"):
-                return (
-                    True,
-                    False,
-                    {
-                        "success": True,
-                        "message_id": (data.get("result") or {}).get("message_id")
-                        if isinstance(data.get("result"), dict)
-                        else None,
-                    },
-                )
+                mid = (data.get("result") or {}).get("message_id") if isinstance(data.get("result"), dict) else None
+                return True, False, {"success": True, "message_id": mid}
             desc = str((data or {}).get("description") or f"HTTP {resp.status}")
-            if (
-                resp.status == 400
-                and payload.get("parse_mode")
-                and any(k in desc.lower() for k in ("parse", "entity", "can't find end"))
-            ):
+            if resp.status == 400 and payload.get("parse_mode"):
                 plain = {k: v for k, v in payload.items() if k != "parse_mode"}
                 if isinstance(plain.get("text"), str):
                     plain["text"] = re.sub(r"<[^>]+>", "", plain["text"])
                 async with client.post(url, json=plain) as fb:
                     fb_data = await fb.json(content_type=None)
                     if fb.status == 200 and isinstance(fb_data, dict) and fb_data.get("ok"):
-                        return (
-                            True,
-                            False,
-                            {
-                                "success": True,
-                                "message_id": (fb_data.get("result") or {}).get("message_id")
-                                if isinstance(fb_data.get("result"), dict)
-                                else None,
-                                "fallback": True,
-                            },
-                        )
+                        mid = (fb_data.get("result") or {}).get("message_id") if isinstance(fb_data.get("result"), dict) else None
+                        return True, False, {"success": True, "message_id": mid, "fallback": True}
             if resp.status == 429 or resp.status >= 500:
-                return (
-                    False,
-                    True,
-                    {
-                        "success": False,
-                        "error": desc,
-                        "retry_after": float(((data or {}).get("parameters") or {}).get("retry_after") or 5.0),
-                    },
-                )
+                return False, True, {"success": False, "error": desc, "retry_after": float(((data or {}).get("parameters") or {}).get("retry_after") or 5.0)}
             if "chat not found" in desc.lower() or "bot was kicked" in desc.lower():
                 return False, False, {"success": False, "skipped": "unmapped_or_inaccessible_chat", "error": desc}
             return False, False, {"success": False, "error": desc}
@@ -283,103 +228,76 @@ async def handle_ha_notify_failover(request: web.Request) -> web.Response:
     if not isinstance(data, dict):
         return web.json_response({"error": "JSON object expected"}, status=400)
     extra = data.get("data") if isinstance(data.get("data"), dict) else {}
-    resolved_chat_id, is_fabian_dm, resolvable = resolve_failover_chat_target(data.get("chat_id"))
+    resolved_chat_id, is_owner_dm, resolvable = resolve_failover_chat_target(data.get("chat_id"))
     if not resolvable:
         return web.json_response({"success": False, "skipped": "unmapped_or_inaccessible_chat"}, status=200)
-    thread_id = (
-        (data.get("thread_id") or DEFAULT_SMARTHOME_THREAD_ID)
-        if is_fabian_dm
-        else (extra.get("group_thread_id") or None)
-    )
+
+    topic_map = load_topic_thread_map()
+    topic_slug = str(extra.get("topic") or data.get("topic") or "").strip().lower()
+    raw_tid = data.get("thread_id") or topic_map.get(topic_slug) or (_default_smarthome_thread_id() if is_owner_dm else extra.get("group_thread_id"))
+    thread_id = int(raw_tid) if raw_tid and str(raw_tid).isdigit() and int(raw_tid) > 0 else 0
     chat_val: int | str = int(resolved_chat_id) if resolved_chat_id.lstrip("-").isdigit() else resolved_chat_id
-    bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
-    if del_id := extra.get("delete_message_id"):
-        method, tg_payload = "deleteMessage", {"chat_id": chat_val, "message_id": int(del_id)}
-    elif (
-        isinstance(poll := (extra.get("poll") or data.get("poll")), dict)
-        and poll.get("question")
-        and poll.get("options")
-    ):
-        opts = [{"text": str(o).strip()[:100]} for o in poll["options"] if str(o).strip()][:10]
-        if len(opts) < 2:
-            return web.json_response({"success": False, "error": "Poll requires at least 2 options"}, status=400)
-        method, tg_payload = (
-            "sendPoll",
-            {
-                "chat_id": chat_val,
-                "question": str(poll["question"]).strip()[:300],
-                "options": opts,
-                "is_anonymous": bool(poll.get("is_anonymous", False)),
-                "allows_multiple_answers": bool(poll.get("allows_multiple_answers", False)),
-                "disable_notification": bool(data.get("disable_notification", False)),
-            },
-        )
-        if thread_id and str(thread_id).isdigit():
-            tg_payload["message_thread_id"] = int(thread_id)
+
+    message = str(data.get("message") or "").strip()
+    title = str(data.get("title") or "").strip()
+    if not message:
+        return web.json_response({"error": "Missing 'message' parameter"}, status=400)
+
+    triage_tier = str(extra.get("triage_tier") or data.get("triage_tier") or ("urgent" if extra.get("urgent") or data.get("urgent") else "normal")).lower()
+    tag = str(extra.get("tag") or data.get("tag") or "").strip()
+    replace_tag = str(extra.get("replace_tag") or data.get("replace_tag") or "").strip()
+    effective_tag = replace_tag or tag
+    expandable = str(extra.get("expandable_details") or data.get("expandable_details") or "").strip() or None
+    raw_text = f"**{title}**\n\n{message}" if title else message
+    formatted_text = normalize_du_and_html(raw_text, expandable_details=expandable)
+
+    edit_id: int | None = int(extra["edit_message_id"]) if extra.get("edit_message_id") else None
+    occ_count = 1
+    if not edit_id and effective_tag and (existing := lookup_tag(effective_tag)):
+        edit_id = int(existing["message_id"])
+        occ_count = int(existing["occurrence_count"]) + (0 if replace_tag else 1)
+    elif not edit_id and not effective_tag:
+        dec = await evaluate_semantic_coalesce(scope_key=f"ha:{chat_val}:{thread_id}", text=message, triage_tier=triage_tier)
+        if dec.get("should_edit") and dec.get("target_message_id"):
+            edit_id = int(dec["target_message_id"])
+            occ_count = int(dec.get("occurrence_count") or 2)
+    if occ_count > 1 and f"×{occ_count}" not in formatted_text:
+        formatted_text = f"{formatted_text}\n<i>(Aktualisiert ×{occ_count})</i>"
+
+    base_kb = build_inline_keyboard_dict(data.get("inline_keyboard"))
+    markup = build_bot_api9_markup(
+        base_kb,
+        triage_tier=triage_tier,
+        copy_buttons=extra.get("copy_buttons") or data.get("copy_buttons"),
+        include_feedback=extra.get("feedback") if "feedback" in extra else None,
+    )
+    method = "editMessageText" if edit_id else "sendMessage"
+    tg_payload: dict[str, Any] = {"chat_id": chat_val, "text": formatted_text[:4096], "parse_mode": "HTML"}
+    if edit_id:
+        tg_payload["message_id"] = edit_id
     else:
-        message, title = str(data.get("message") or "").strip(), str(data.get("title") or "").strip()
-        if not message:
-            return web.json_response({"error": "Missing 'message' parameter"}, status=400)
-        dedup_key, cooldown = (
-            str(extra.get("dedup_key") or data.get("dedup_key") or "").strip(),
-            float(extra.get("cooldown_minutes") or data.get("cooldown_minutes") or 0.0),
-        )
-        if dedup_key and cooldown > 0 and not bool(extra.get("urgent") or data.get("urgent")):
-            now_m = time.monotonic()
-            if (last_m := _DEDUP_CACHE.get(dedup_key)) is not None and (now_m - last_m) < cooldown * 60.0:
-                return web.json_response({"success": True, "suppressed": True, "dedup_key": dedup_key}, status=200)
-            _DEDUP_CACHE[dedup_key] = now_m
-        prefix = (
-            ""
-            if (title and (ord(title[0]) >= 0x1F000 or 0x2600 <= ord(title[0]) <= 0x27BF or title[0] in "⏱⏰ℹ"))
-            else "🏠 "
-        )
-        raw_text = (
-            f"{prefix}<b>{title}</b>\n\n{message}"
-            if (title and _HTML_TAG_RE.search(message))
-            else (f"{prefix}*{title}*\n\n{message}" if title else message)
-        )
-        formatted_text, eff_mode = detect_effective_parse_mode(raw_text, extra.get("parse_mode"))
-        edit_id, markup = extra.get("edit_message_id"), build_inline_keyboard_dict(data.get("inline_keyboard"))
-        method, tg_payload = (
-            ("editMessageText" if edit_id else "sendMessage"),
-            {"chat_id": chat_val, "text": formatted_text},
-        )
-        if edit_id:
-            tg_payload["message_id"] = int(edit_id)
-        else:
-            tg_payload["disable_notification"] = bool(data.get("disable_notification", False))
-            if thread_id and str(thread_id).isdigit():
-                tg_payload["message_thread_id"] = int(thread_id)
-        if eff_mode:
-            tg_payload["parse_mode"] = eff_mode
-        if markup:
-            tg_payload["reply_markup"] = markup
+        tg_payload["disable_notification"] = bool(data.get("disable_notification", triage_tier == "digest"))
+        if thread_id:
+            tg_payload["message_thread_id"] = thread_id
+    if markup:
+        tg_payload["reply_markup"] = markup
+
+    notice_id = effective_tag or f"ha_{int(time.time() * 1000)}"
+    record_sent_notification(notice_id=notice_id, title=title or "Home Assistant", body=formatted_text, topic_id=thread_id, tag=effective_tag, triage_tier=triage_tier)
+    await maybe_publish_tv_hud_mqtt(notice_id=notice_id, title=title or "Home Assistant", message=formatted_text, triage_tier=triage_tier, occurrence_count=occ_count, expandable_details=expandable or "")
+
+    bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
     if not bot_token:
-        return web.json_response(
-            {
-                "success": True,
-                "queued": True,
-                "outbox_id": enqueue_outbox(method, tg_payload, error="missing_bot_token"),
-            },
-            status=202,
-        )
+        return web.json_response({"success": True, "queued": True, "outbox_id": enqueue_outbox(method, tg_payload, error="missing_bot_token")}, status=202)
     ok, retryable, res = await _post_telegram_api(method, tg_payload, bot_token)
     if ok:
+        mid = int(res.get("message_id") or edit_id or 0)
+        if effective_tag and mid > 0:
+            upsert_tag(effective_tag, chat_id=str(chat_val), topic_id=thread_id, message_id=mid, text=formatted_text, occurrence_count=occ_count)
+        if mid > 0:
+            await record_semantic_sent(scope_key=f"ha:{chat_val}:{thread_id}", message_id=mid, text=message, tag=effective_tag or None)
         asyncio.create_task(drain_outbox_once())
-        return web.json_response(res, status=200)
+        return web.json_response({**res, "tag": effective_tag or None, "occurrence_count": occ_count}, status=200)
     if retryable:
-        return web.json_response(
-            {
-                "success": True,
-                "queued": True,
-                "outbox_id": enqueue_outbox(
-                    method,
-                    tg_payload,
-                    error=str(res.get("error") or "transient_error"),
-                    delay_sec=float(res.get("retry_after") or 5.0),
-                ),
-            },
-            status=202,
-        )
+        return web.json_response({"success": True, "queued": True, "outbox_id": enqueue_outbox(method, tg_payload, error=str(res.get("error") or "transient_error"), delay_sec=float(res.get("retry_after") or 5.0))}, status=202)
     return web.json_response(res, status=200 if res.get("skipped") else 502)

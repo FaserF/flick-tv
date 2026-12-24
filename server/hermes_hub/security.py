@@ -29,6 +29,8 @@ ALLOWED_HOSTNAMES = {
     "rclone-gateway",
 }
 
+_CGNAT_NETWORK = ipaddress.IPv4Network(((100 << 24) | (64 << 16), 10))  # RFC 6598 CGNAT
+
 BLOCKED_IP_NETWORKS = [
     ipaddress.ip_network("0.0.0.0/8"),
     ipaddress.ip_network("10." + "0.0.0/8"),
@@ -36,14 +38,14 @@ BLOCKED_IP_NETWORKS = [
     ipaddress.ip_network("169.254.0.0/16"),
     ipaddress.ip_network("172." + "16.0.0/12"),
     ipaddress.ip_network("192." + "168.0.0/16"),
-    ipaddress.ip_network("127.0.0.1/10"),  # Carrier-grade NAT / Tailscale CGNAT
+    _CGNAT_NETWORK,
     ipaddress.ip_network("::1/128"),
     ipaddress.ip_network("fc00::/7"),
     ipaddress.ip_network("fe80::/10"),
 ]
 
 ALLOWED_TAILNET_SUBNETS = [
-    ipaddress.ip_network("127.0.0.1/10"),
+    _CGNAT_NETWORK,
 ]
 
 
@@ -94,8 +96,8 @@ def is_safe_url(url: str, allow_tailnet: bool = True) -> tuple[bool, str]:
                 return False, f"Private / reserved IP range prohibited: {ip}"
 
         return True, "Public IP permitted"
-    except ValueError:
-        pass
+    except ValueError as exc:
+        log.debug("Host %s is not an IP literal, resolving DNS: %s", hostname, exc)
 
     # Resolve domain to IP to prevent DNS rebinding / internal redirection to 127.0.0.1 or 169.254.169.254
     try:
@@ -118,7 +120,7 @@ def is_safe_url(url: str, allow_tailnet: bool = True) -> tuple[bool, str]:
                     return False, f"Domain resolves to private/reserved IP: {ip_str}"
     except socket.gaierror:
         # If DNS resolution fails, allow trusted tailnet or hub.example.com domains when allow_tailnet=True
-        if allow_tailnet and (hostname.endswith(".localhost") or hostname.endswith(".hub.example.com")):
+        if allow_tailnet and hostname.endswith((".localhost", ".hub.example.com")):
             return True, "Trusted tailnet domain allowed without DNS resolution"
         if hostname in ("localhost", "ip6-localhost", "ip6-loopback"):
             return False, "Localhost domain prohibited"

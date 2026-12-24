@@ -94,18 +94,17 @@ def evaluate_task_complexity(query: str) -> dict[str, Any]:
     # Identify ambiguities needing clarification
     ambiguities: list[dict[str, Any]] = []
     if is_mega_task:
-        if "token" in q_low or "account" in q_low or "secret" in q_low:
-            if "infisical" not in q_low:
-                ambiguities.append(
-                    {
-                        "id": "credential_source",
-                        "question": "Woher sollen die Test-Credentials / Tokens bezogen werden?",
-                        "options": [
-                            "(Empfohlen) Sicher aus Infisical (Projekt Jarvis-Fleet / Pfad prod/test)",
-                            "Manuelle einmalige Eingabe über verschlüsselten One-Time-Link",
-                        ],
-                    }
-                )
+        if ("token" in q_low or "account" in q_low or "secret" in q_low) and "infisical" not in q_low:
+            ambiguities.append(
+                {
+                    "id": "credential_source",
+                    "question": "Woher sollen die Test-Credentials / Tokens bezogen werden?",
+                    "options": [
+                        "(Empfohlen) Sicher aus Infisical (Projekt Jarvis-Fleet / Pfad prod/test)",
+                        "Manuelle einmalige Eingabe über verschlüsselten One-Time-Link",
+                    ],
+                }
+            )
 
         if "gruppe" in q_low or "group" in q_low:
             ambiguities.append(
@@ -199,7 +198,7 @@ def generate_mega_task_dag(spec: dict[str, Any]) -> list[dict[str, Any]]:
             "target_node": target_node,
             "depends_on": [],
             "prompt": (
-                f"Role: Infra & Ops Specialist (Lucas Vance).\n"
+                f"Role: Hermes · Infra & Ops.\n"
                 f"1. Fetch required credentials for {project} from Infisical prod/test.\n"
                 f"2. Deploy isolated test container stack via Komodo Core on {target_node}.\n"
                 f"3. Verify container health and database connectivity."
@@ -228,7 +227,7 @@ def generate_mega_task_dag(spec: dict[str, Any]) -> list[dict[str, Any]]:
             "target_node": target_node,
             "depends_on": ["phase2_entity_scaffolding"],
             "prompt": (
-                "Role: Senior QA Inspector (David Chen).\n"
+                "Role: Hermes · QA & Inspection.\n"
                 "1. Execute moderation tests (ban, kick, mute, warn).\n"
                 "2. Test antispam, regex filters, link blocking, and flood gates.\n"
                 "3. Test verification/captcha and join requests.\n"
@@ -243,7 +242,7 @@ def generate_mega_task_dag(spec: dict[str, Any]) -> list[dict[str, Any]]:
             "target_node": "primary-node",
             "depends_on": ["phase3_test_matrix_execution"],
             "prompt": (
-                "Role: Lead Code Architect & Reviewer (Elena Rostova).\n"
+                "Role: Hermes · Code & Architecture.\n"
                 "1. Audit test receipts and container logs for unhandled exceptions or leaks.\n"
                 "2. Compare testbed behavior against production invariants.\n"
                 "3. Certify VERIFICATION_PASSED or return remediation items."

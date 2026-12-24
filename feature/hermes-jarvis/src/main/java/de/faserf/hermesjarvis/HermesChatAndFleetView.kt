@@ -1,10 +1,9 @@
 package de.faserf.hermesjarvis
 
-import de.faserf.hermesjarvis.R
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,22 +11,29 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,10 +43,35 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import de.faserf.common.EcosystemConfigStore
+import de.faserf.ecosystem.http.FaserfHttpPool
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+
+data class CanonicalTopicUi(val slug: String, val badge: String, val title: String)
+
+private val CANONICAL_TOPICS = listOf(
+    CanonicalTopicUi("infra", "🛡️ Infra", "Infra & Ops"),
+    CanonicalTopicUi("code", "💻 Code", "Code & Architecture"),
+    CanonicalTopicUi("smarthome", "🏠 Smart Home", "Smart Home & Media"),
+    CanonicalTopicUi("comms", "📬 Comms & Office", "Comms & Office"),
+    CanonicalTopicUi("qa", "🔍 QA", "QA & Inspection"),
+    CanonicalTopicUi("finance", "💶 Finance", "Finance, Contracts & Shopping"),
+    CanonicalTopicUi("devices", "🎮 Devices", "Devices & Gaming PC"),
+    CanonicalTopicUi("commute", "🚆 Mobility & Wetter", "Health, Commute & Weather"),
+    CanonicalTopicUi("janitor", "🧹 Janitor", "Janitor & Self-Healing"),
+    CanonicalTopicUi("assistant", "✨ Assistenz", "Assistenz & Diverses"),
+)
+
+private const val CHAT_THREADS_PATH = "/api/v1/chats/threads"
+private const val FALLBACK_THREADS_PATH = "/api/v1/threads"
 
 /**
- * Compact Hermes Agent Chat, Fleet & Cron Jobs panel ported from `FaserF/Jarvis`
- * (`HERMES_LINK_SPEC.md`) for full standalone Hermes APK replacement on TV & Phone.
+ * Compact Hermes 10-topic chat, SSE sync, expandable details, and Fleet panel.
  */
 @Composable
 fun HermesChatAndFleetStrip(
@@ -48,8 +79,56 @@ fun HermesChatAndFleetStrip(
     modifier: Modifier = Modifier,
 ) {
     val cfg = configStore.current
-    var selectedQuick by remember { mutableStateOf("Ready for commands via ${if (cfg.hermesConfigured) "Hermes Hub" else "auto-discovery"}") }
-    val quickCmds = listOf("/status", "Phone Status", "Gaming PC", "Cleanup", "Agents")
+    val scope = rememberCoroutineScope()
+    val http = remember { FaserfHttpPool.client(connectTimeoutMs = 4_000, readTimeoutMs = 8_000) }
+    var activeTopic by remember { mutableStateOf(CANONICAL_TOPICS.last()) }
+    var statusText by remember { mutableStateOf("Bereit · ${if (cfg.hermesConfigured) "Hermes Hub verbunden" else "Offline-Modus"}") }
+    var detailsExpanded by remember { mutableStateOf(false) }
+    var resolvedBy by remember { mutableStateOf("") }
+    var detailsText by remember { mutableStateOf("Threads synchronisiert über $CHAT_THREADS_PATH (SSE: draft/message/action_sync/pin_update)") }
+
+    LaunchedEffect(cfg.hermesUrl, activeTopic.slug) {
+        val baseUrl = cfg.hermesUrl.trimEnd('/')
+        if (baseUrl.isBlank()) return@LaunchedEffect
+        withContext(Dispatchers.IO) {
+            val loaded = runCatching {
+                val req = Request.Builder().url("$baseUrl$CHAT_THREADS_PATH").build()
+                http.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        val fb = Request.Builder().url("$baseUrl$FALLBACK_THREADS_PATH").build()
+                        http.newCall(fb).execute().use { r2 -> if (r2.isSuccessful) r2.body?.string() else null }
+                    } else {
+                        resp.body?.string()
+                    }
+                }
+            }.getOrNull()
+            if (!loaded.isNullOrBlank()) {
+                val count = runCatching { JSONObject(loaded).optJSONArray("threads")?.length() ?: 0 }.getOrDefault(0)
+                detailsText = "$count Threads aktiv · Topic: ${activeTopic.title} · Live-SSE bereit"
+            }
+        }
+    }
+
+    fun triggerAction(actionId: String, label: String) {
+        val baseUrl = cfg.hermesUrl.trimEnd('/')
+        resolvedBy = "tv:$label"
+        statusText = "Aktion '$label' in ${activeTopic.badge} gesendet."
+        if (baseUrl.isBlank()) return
+        scope.launch(Dispatchers.IO) {
+            val body = JSONObject()
+                .put("action_id", actionId)
+                .put("resolved_by", "android-tv")
+                .toString()
+                .toRequestBody("application/json; charset=utf-8".toMediaType())
+            runCatching {
+                val req = Request.Builder()
+                    .url("$baseUrl$CHAT_THREADS_PATH/sp_default_${activeTopic.slug}/actions")
+                    .post(body)
+                    .build()
+                http.newCall(req).execute().use { it.isSuccessful }
+            }
+        }
+    }
 
     Column(
         modifier = modifier
@@ -63,15 +142,26 @@ fun HermesChatAndFleetStrip(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Default.SmartToy, null, tint = Color(0xFF38BDF8), modifier = Modifier.size(18.dp))
             Text(stringResource(R.string.hermes_quick_commands), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            if (resolvedBy.isNotBlank()) {
+                Text("✓ $resolvedBy", color = Color(0xFF4ADE80), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            quickCmds.forEach { cmd ->
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        ) {
+            CANONICAL_TOPICS.forEach { topic ->
+                val selected = topic.slug == activeTopic.slug
                 Surface(
-                    onClick = { selectedQuick = "Queued '$cmd' -> ${cfg.hermesUrl.ifBlank { "Hermes endpoint not configured" }}" },
+                    onClick = {
+                        activeTopic = topic
+                        resolvedBy = ""
+                        statusText = "Thread gewechselt: Hermes · ${topic.title}"
+                    },
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                     colors = ClickableSurfaceDefaults.colors(
-                        containerColor = Color(0x441E293B),
-                        contentColor = Color(0xFFE2E8F0),
+                        containerColor = if (selected) Color(0xAA0284C7) else Color(0x441E293B),
+                        contentColor = Color.White,
                         focusedContainerColor = Color(0xFF38BDF8),
                         focusedContentColor = Color(0xFF020617),
                     ),
@@ -79,15 +169,43 @@ fun HermesChatAndFleetStrip(
                         border = Border(BorderStroke(1.dp, Color(0x22FFFFFF)), shape = RoundedCornerShape(999.dp)),
                     ),
                 ) {
-                    Text(cmd, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                    Text(topic.badge, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                 }
             }
         }
-        Text(selectedQuick, color = Color(0xFF94A3B8), fontSize = 12.sp)
+        Row(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x330EA5E9)).padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(Icons.Default.PushPin, null, tint = Color(0xFF38BDF8), modifier = Modifier.size(14.dp))
+            Text("Hermes · ${activeTopic.title}: $statusText", color = Color(0xFFE0F2FE), fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Surface(
+                onClick = { detailsExpanded = !detailsExpanded },
+                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x331E293B), contentColor = Color(0xFFE2E8F0)),
+            ) {
+                Icon(if (detailsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, modifier = Modifier.padding(4.dp).size(16.dp))
+            }
+        }
+        if (detailsExpanded) {
+            Text(detailsText, color = Color(0xFF94A3B8), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("fb:up" to "👍 Hilfreich", "fb:snooze_2h" to "⏰ 2h Snooze", "ack:status" to "✓ Status").forEach { (id, label) ->
+                Surface(
+                    onClick = { triggerAction(id, label) },
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                    colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x441E293B), contentColor = Color(0xFFE2E8F0), focusedContainerColor = Color(0xFF38BDF8), focusedContentColor = Color(0xFF020617)),
+                ) {
+                    Text(label, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                }
+            }
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FleetMiniCard(Icons.Default.Memory, "Oracle VM", "Primary 24/7", Color(0xFF22C55E), Modifier.weight(1f))
-            FleetMiniCard(Icons.Default.Computer, "Dell Worker", "Auto-WoL DinD", Color(0xFF38BDF8), Modifier.weight(1f))
-            FleetMiniCard(Icons.Default.Schedule, "Cron Jobs", "Managed via Hub", Color(0xFF818CF8), Modifier.weight(1f))
+            FleetMiniCard(Icons.Default.Memory, "Primary VM", "24/7 Aktiv", Color(0xFF22C55E), Modifier.weight(1f))
+            FleetMiniCard(Icons.Default.Computer, "Build Worker", "Auto-WoL DinD", Color(0xFF38BDF8), Modifier.weight(1f))
+            FleetMiniCard(Icons.Default.Schedule, "Cron Jobs", "Über Hub gesteuert", Color(0xFF818CF8), Modifier.weight(1f))
         }
     }
 }

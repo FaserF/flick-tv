@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import sqlite3
@@ -23,6 +24,10 @@ _EXTRA_COLUMNS: tuple[tuple[str, str], ...] = (
     ("attachments_json", "TEXT DEFAULT '[]'"),
     ("feedback", "TEXT DEFAULT ''"),
     ("model", "TEXT DEFAULT ''"),
+    ("expandable_details", "TEXT DEFAULT ''"),
+    ("actions_json", "TEXT DEFAULT '[]'"),
+    ("resolved_by", "TEXT DEFAULT ''"),
+    ("occurrence_count", "INTEGER DEFAULT 1"),
 )
 
 
@@ -93,8 +98,8 @@ def extract_card_and_thought(content: str) -> tuple[str, dict[str, Any] | None, 
         parsed = json.loads(match.group(1))
         if isinstance(parsed, dict):
             return clean, parsed, thought_text
-    except ValueError:
-        pass
+    except ValueError as exc:
+        logging.getLogger("hub.telegram_sync.db").debug("Ignoring invalid hermes-card JSON: %s", exc)
     return without_think, None, thought_text
 
 
@@ -106,6 +111,7 @@ def _hydrate_message_row(row: sqlite3.Row, branch_counts: dict[str, int]) -> dic
         ("tools_json", "tools"),
         ("sources_json", "sources"),
         ("attachments_json", "attachments"),
+        ("actions_json", "actions"),
     ):
         raw_val = item.pop(json_col, "[]")
         try:
@@ -134,6 +140,9 @@ def append_message_record(
     tools: list[dict[str, Any]] | None = None,
     sources: list[dict[str, Any]] | None = None,
     attachments: list[dict[str, Any]] | None = None,
+    actions: list[dict[str, Any]] | None = None,
+    expandable_details: str = "",
+    occurrence_count: int = 1,
     model: str = "",
 ) -> dict[str, Any]:
     """Insert a rich message record into SQLite and bump thread updated_at."""
@@ -155,8 +164,8 @@ def append_message_record(
             INSERT INTO chat_messages
             (msg_id, thread_id, user_id, role, content, card_json, origin_client_id, telegram_message_id,
              parent_msg_id, branch_group, branch_index, thought_text, tools_json, sources_json, attachments_json,
-             feedback, model, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?)
+             feedback, model, expandable_details, actions_json, resolved_by, occurrence_count, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, '', ?, ?)
             """,
             (
                 msg_id,
@@ -175,6 +184,9 @@ def append_message_record(
                 json.dumps(sources or [], ensure_ascii=False),
                 json.dumps(attachments or [], ensure_ascii=False),
                 model,
+                expandable_details,
+                json.dumps(actions or [], ensure_ascii=False),
+                max(1, int(occurrence_count)),
                 now,
             ),
         )
@@ -200,6 +212,10 @@ def append_message_record(
         "tools": tools or [],
         "sources": sources or [],
         "attachments": attachments or [],
+        "actions": actions or [],
+        "expandable_details": expandable_details,
+        "resolved_by": "",
+        "occurrence_count": max(1, int(occurrence_count)),
         "feedback": "",
         "model": model,
         "created_at": now,
@@ -260,6 +276,24 @@ def update_message_feedback_record(
         cur = conn.execute(
             "UPDATE chat_messages SET feedback = ? WHERE msg_id = ? AND thread_id = ? AND user_id = ?",
             (clean, msg_id, thread_id, str(user_id)),
+        )
+        if cur.rowcount == 0:
+            return None
+    return get_message_record(db_path, thread_id, user_id, msg_id)
+
+
+def update_message_resolution_record(
+    db_path: str,
+    thread_id: str,
+    user_id: str,
+    msg_id: str,
+    resolved_by: str,
+) -> dict[str, Any] | None:
+    """Persist inline button resolution state for cross-client sync."""
+    with open_sync_db(db_path) as conn:
+        cur = conn.execute(
+            "UPDATE chat_messages SET resolved_by = ? WHERE msg_id = ? AND thread_id = ? AND user_id = ?",
+            (resolved_by[:120], msg_id, thread_id, str(user_id)),
         )
         if cur.rowcount == 0:
             return None

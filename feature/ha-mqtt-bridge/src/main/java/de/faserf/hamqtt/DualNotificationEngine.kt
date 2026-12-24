@@ -24,22 +24,23 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 /**
- * Dual Notification Engine:
- * 1) Renders rich floating overlay over any running app via SYSTEM_ALERT_WINDOW
- *    (supports snapshot/MJPEG preview, position, duration, and interactive action buttons).
- * 2) Simultaneously posts into the native Android TV Notification Center (NotificationManager).
+ * Dual Notification Engine (Smart TV-HUD + Android Notification Center):
+ * Supports D-Pad quick-action ack syncing back to Hub (`/api/v1/chats/threads/{id}/actions`)
+ * and MQTT/Telegram, expandable details toggle, and coalesced `×N` badge counts.
  */
 class DualNotificationEngine(
     private val context: Context,
     private val scope: CoroutineScope,
     private val onActionCallback: (noticeId: String, actionId: String) -> Unit,
+    private val hubBaseUrlProvider: () -> String = { "" },
+    private val hubAuthTokenProvider: () -> String = { "" },
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -56,12 +57,12 @@ class DualNotificationEngine(
     private fun ensureChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ALERTS, "Home Assistant Alerts", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Rich notifications and camera alerts synced from Home Assistant"
+                NotificationChannel(CHANNEL_ALERTS, "Smart Home Hinweise", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Interaktive Hinweise synchronisiert mit Home Assistant & Hermes"
                 },
             )
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_UPDATES, "System & App Updates", NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(CHANNEL_UPDATES, "System- & App-Updates", NotificationManager.IMPORTANCE_DEFAULT),
             )
         }
     }
@@ -72,31 +73,37 @@ class DualNotificationEngine(
             dismissById(dismissId)
             if (payload.optString("title").isBlank() && payload.optString("message").isBlank()) return
         }
-        val id = payload.optString("id").ifBlank { "notice_${System.currentTimeMillis()}" }
-        val title = payload.optString("title", "Home Assistant")
+        val id = payload.optString("replace_tag")
+            .ifBlank { payload.optString("tag") }
+            .ifBlank { payload.optString("id") }
+            .ifBlank { "notice_${System.currentTimeMillis()}" }
+        val threadId = payload.optString("thread_id").ifBlank { "sp_default_${payload.optString("topic").ifBlank { "smarthome" }}" }
+        val title = payload.optString("title", "Hermes")
         val message = payload.optString("message", "")
+        val details = payload.optString("expandable_details", "").trim()
+        val occurrenceCount = payload.optInt("occurrence_count", 1).coerceAtLeast(1)
         val badge = payload.optString("badge").ifBlank { payload.optString("source_label") }.trim()
-        val accentHex = payload.optString("accent_hex", "#38BDF8").trim()
+        val accentHex = payload.optString("accent_hex", if (payload.optString("triage_tier") == "urgent") "#F97316" else "#38BDF8").trim()
         val durationMs = (payload.optInt("duration_s", 8).coerceIn(2, 60)) * 1000L
         val position = payload.optString("position", "top_end")
         val mediaUrl = payload.optString("media_url").trim()
         val postSystem = payload.optBoolean("post_system_notification", true)
-        val actions = parseActions(payload.optJSONArray("actions"))
+        val actions = parseActions(payload.optJSONArray("actions")).ifEmpty {
+            listOf("fb:up" to "👍 OK", "fb:snooze_2h" to "⏰ 2h", "dismiss" to "Schließen")
+        }
 
         if (postSystem) {
             postSystemNotification(id, title, message, badge, payload.optString("channel", CHANNEL_ALERTS))
         }
         if (Settings.canDrawOverlays(context)) {
-            showOverlay(id, title, message, badge, accentHex, mediaUrl, position, durationMs, actions)
+            showOverlay(id, threadId, title, message, details, occurrenceCount, badge, accentHex, mediaUrl, position, durationMs, actions)
         }
     }
 
     fun dismissById(noticeId: String) {
         if (noticeId.isBlank()) return
         runCatching { nm.cancel(noticeId.hashCode()) }
-        mainHandler.post {
-            if (activeOverlayId == noticeId) dismissOverlay()
-        }
+        mainHandler.post { if (activeOverlayId == noticeId) dismissOverlay() }
     }
 
     private fun parseAccentColor(hex: String): Int =
@@ -116,10 +123,32 @@ class DualNotificationEngine(
         nm.notify(noticeId.hashCode(), notif)
     }
 
+    private fun syncActionToHub(threadId: String, noticeId: String, actionId: String) {
+        val base = hubBaseUrlProvider().trimEnd('/')
+        if (base.isBlank() || actionId == "dismiss") return
+        scope.launch(Dispatchers.IO) {
+            val body = JSONObject()
+                .put("message_id", noticeId)
+                .put("action_id", actionId)
+                .put("resolved_by", "android-tv-hud")
+                .toString()
+                .toRequestBody("application/json; charset=utf-8".toMediaType())
+            val reqBuilder = Request.Builder()
+                .url("$base/api/v1/chats/threads/$threadId/actions")
+                .post(body)
+            val token = hubAuthTokenProvider().trim()
+            if (token.isNotBlank()) reqBuilder.header("Authorization", "Bearer $token")
+            runCatching { http.newCall(reqBuilder.build()).execute().close() }
+        }
+    }
+
     private fun showOverlay(
         id: String,
+        threadId: String,
         title: String,
         message: String,
+        details: String,
+        occurrenceCount: Int,
         badge: String,
         accentHex: String,
         mediaUrl: String,
@@ -128,7 +157,7 @@ class DualNotificationEngine(
         actions: List<Pair<String, String>>,
     ) {
         val accentColor = parseAccentColor(accentHex)
-        val borderColor = Color.argb(170, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+        val borderColor = Color.argb(175, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
         mainHandler.post {
             dismissOverlay()
             val card = LinearLayout(context).apply {
@@ -140,34 +169,41 @@ class DualNotificationEngine(
                     setStroke(3, borderColor)
                 }
             }
+            val headerRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
             if (badge.isNotBlank()) {
-                val badgeView = TextView(context).apply {
-                    text = badge.uppercase()
-                    setTextColor(accentColor)
-                    textSize = 11f
-                    setPadding(16, 4, 16, 4)
-                    background = GradientDrawable().apply {
-                        setColor(Color.argb(46, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
-                        cornerRadius = 99f
-                    }
-                    layoutParams = LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = 8 }
-                }
-                card.addView(badgeView)
+                headerRow.addView(buildPill(badge.uppercase(), accentColor))
             }
-            val titleView = TextView(context).apply {
-                text = title
-                setTextColor(Color.WHITE)
-                textSize = 18f
+            if (occurrenceCount > 1) {
+                headerRow.addView(buildPill("×$occurrenceCount", Color.parseColor("#FBBF24")))
             }
-            val bodyView = TextView(context).apply {
-                text = message
-                setTextColor(Color.parseColor("#CBD5E1"))
-                textSize = 14f
-                setPadding(0, 6, 0, 0)
-            }
-            card.addView(titleView)
-            if (message.isNotBlank()) card.addView(bodyView)
+            if (headerRow.childCount > 0) card.addView(headerRow)
 
+            card.addView(TextView(context).apply { text = title; setTextColor(Color.WHITE); textSize = 18f })
+            if (message.isNotBlank()) {
+                card.addView(TextView(context).apply { text = message; setTextColor(Color.parseColor("#CBD5E1")); textSize = 14f; setPadding(0, 6, 0, 0) })
+            }
+            if (details.isNotBlank()) {
+                val detailView = TextView(context).apply {
+                    text = details
+                    setTextColor(Color.parseColor("#94A3B8"))
+                    textSize = 12f
+                    visibility = View.GONE
+                    setPadding(0, 8, 0, 0)
+                }
+                val toggleBtn = Button(context).apply {
+                    text = "Details anzeigen"
+                    isFocusable = true
+                    isAllCaps = false
+                    setTextColor(accentColor)
+                    setBackgroundColor(Color.TRANSPARENT)
+                    setOnClickListener {
+                        detailView.visibility = if (detailView.visibility == View.GONE) View.VISIBLE else View.GONE
+                        text = if (detailView.visibility == View.VISIBLE) "Details ausblenden" else "Details anzeigen"
+                    }
+                }
+                card.addView(toggleBtn)
+                card.addView(detailView)
+            }
             if (mediaUrl.isNotBlank() && (mediaUrl.startsWith("http://") || mediaUrl.startsWith("https://"))) {
                 val img = ImageView(context).apply {
                     scaleType = ImageView.ScaleType.CENTER_CROP
@@ -176,34 +212,34 @@ class DualNotificationEngine(
                 card.addView(img)
                 loadSnapshotInto(mediaUrl, img)
             }
-
-            if (actions.isNotEmpty()) {
-                val btnRow = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = 14 }
-                }
-                actions.take(3).forEach { (actionId, label) ->
-                    val btn = Button(context).apply {
-                        text = label
-                        isFocusable = true
-                        isAllCaps = false
-                        setTextColor(Color.WHITE)
-                        setPadding(26, 8, 26, 8)
-                        background = GradientDrawable().apply {
-                            setColor(Color.argb(64, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
-                            cornerRadius = 99f
-                            setStroke(2, borderColor)
-                        }
-                        layoutParams = LinearLayout.LayoutParams(-2, -2).apply { rightMargin = 12 }
-                        setOnClickListener {
-                            onActionCallback(id, actionId)
-                            dismissOverlay()
-                        }
-                    }
-                    btnRow.addView(btn)
-                }
-                card.addView(btnRow)
+            val btnRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = 14 }
             }
+            actions.take(3).forEachIndexed { idx, (actionId, label) ->
+                val btn = Button(context).apply {
+                    text = label
+                    isFocusable = true
+                    isFocusableInTouchMode = false
+                    isAllCaps = false
+                    setTextColor(Color.WHITE)
+                    setPadding(24, 8, 24, 8)
+                    background = GradientDrawable().apply {
+                        setColor(Color.argb(64, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                        cornerRadius = 99f
+                        setStroke(2, borderColor)
+                    }
+                    layoutParams = LinearLayout.LayoutParams(-2, -2).apply { rightMargin = 12 }
+                    setOnClickListener {
+                        onActionCallback(id, actionId)
+                        syncActionToHub(threadId, id, actionId)
+                        dismissOverlay()
+                    }
+                }
+                btnRow.addView(btn)
+                if (idx == 0) btn.requestFocus()
+            }
+            card.addView(btnRow)
 
             val gravity = when (position.lowercase()) {
                 "top_start" -> Gravity.TOP or Gravity.START
@@ -212,28 +248,17 @@ class DualNotificationEngine(
                 "center" -> Gravity.CENTER
                 else -> Gravity.TOP or Gravity.END
             }
-            val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            } else {
+            val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else {
                 @Suppress("DEPRECATION")
                 WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
-            }
-            val flags = if (actions.isNotEmpty()) {
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-            } else {
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
             }
             val lp = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 overlayType,
-                flags,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT,
-            ).apply {
-                this.gravity = gravity
-                x = 40
-                y = 40
-            }
+            ).apply { this.gravity = gravity; x = 40; y = 40 }
             runCatching {
                 wm.addView(card, lp)
                 activeOverlay = card
@@ -241,6 +266,18 @@ class DualNotificationEngine(
                 dismissRunnable = Runnable { dismissOverlay() }.also { mainHandler.postDelayed(it, durationMs) }
             }
         }
+    }
+
+    private fun buildPill(label: String, color: Int): TextView = TextView(context).apply {
+        text = label
+        setTextColor(color)
+        textSize = 11f
+        setPadding(16, 4, 16, 4)
+        background = GradientDrawable().apply {
+            setColor(Color.argb(46, Color.red(color), Color.green(color), Color.blue(color)))
+            cornerRadius = 99f
+        }
+        layoutParams = LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = 8; rightMargin = 8 }
     }
 
     private fun loadSnapshotInto(url: String, target: ImageView) {
@@ -252,9 +289,7 @@ class DualNotificationEngine(
                     BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                 }
             }.getOrNull()
-            if (bmp != null) {
-                withContext(Dispatchers.Main) { target.setImageBitmap(bmp) }
-            }
+            if (bmp != null) withContext(Dispatchers.Main) { target.setImageBitmap(bmp) }
         }
     }
 
@@ -273,9 +308,7 @@ class DualNotificationEngine(
     fun dismissOverlay() {
         dismissRunnable?.let { mainHandler.removeCallbacks(it) }
         dismissRunnable = null
-        activeOverlay?.let { view ->
-            runCatching { wm.removeViewImmediate(view) }
-        }
+        activeOverlay?.let { view -> runCatching { wm.removeViewImmediate(view) } }
         activeOverlay = null
         activeOverlayId = ""
     }

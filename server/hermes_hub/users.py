@@ -10,6 +10,9 @@ from .users_context import (  # noqa: F401
     TELEGRAM_STAFF_TOPICS,
     build_dynamic_context,
     detect_topic_id,
+    detect_topic_slug,
+    get_canonical_topics,
+    get_telegram_staff_topics,
 )
 
 log = logging.getLogger("hub.users")
@@ -19,7 +22,7 @@ SESSIONS_FILE = os.path.join(DATA_DIR, "user_sessions.json")
 LOCAL_SESSIONS_FILE = os.path.join(DATA_DIR, "local_chat_sessions.json")
 
 ALLOWED_IDS = [u.strip() for u in ALLOWED_USER_ID.split(",") if u.strip() and not u.strip().startswith("-")]
-PRIMARY_OWNER_ID = os.getenv("HUB_OWNER_USER_ID", "").strip() or (ALLOWED_IDS[0] if ALLOWED_IDS else "649657901")
+PRIMARY_OWNER_ID = os.getenv("HUB_OWNER_USER_ID", "").strip() or (ALLOWED_IDS[0] if ALLOWED_IDS else "")
 OPERATOR_IDS = {u.strip() for u in os.getenv("HUB_OPERATOR_USER_IDS", "").split(",") if u.strip()}
 
 ROLE_PERMISSIONS: dict[str, dict[str, bool]] = {
@@ -118,7 +121,7 @@ def record_user_login(
         or existing.get("first_name")
         or ("Owner" if uid == PRIMARY_OWNER_ID else f"User {uid[-4:]}")
     )
-    uname = username.strip() or existing.get("username") or ("FabiSeitz" if uid == PRIMARY_OWNER_ID else "")
+    uname = username.strip() or existing.get("username") or ""
     photo = photo_url.strip() or existing.get("photo_url") or ""
     users[uid] = {
         "id": uid,
@@ -143,7 +146,7 @@ def get_user_profile(user_id: str) -> dict:
     return {
         "id": uid,
         "first_name": stored.get("first_name") or ("Owner" if uid == PRIMARY_OWNER_ID else f"Operator #{uid[-4:]}"),
-        "username": stored.get("username") or ("FabiSeitz" if uid == PRIMARY_OWNER_ID else ""),
+        "username": stored.get("username") or "",
         "photo_url": stored.get("photo_url", ""),
         "role": role,
         "role_title": ROLE_TITLES.get(role, "Member"),

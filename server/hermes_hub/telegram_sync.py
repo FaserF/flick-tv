@@ -1,4 +1,4 @@
-"""Bidirectional live chat sync across all Super App clients and Telegram (Main + Specialist topics)."""
+"""Bidirectional live chat sync across Web, Android, and Telegram (10 canonical topics)."""
 
 from __future__ import annotations
 
@@ -21,7 +21,6 @@ from .hermes_profiles import (
     get_specialist_messages,
     resolve_session_alias,
 )
-from .instance_config import load_instance_config
 from .live_sync import publish_sync_event
 from .telegram_sync_db import (
     append_message_record,
@@ -29,14 +28,16 @@ from .telegram_sync_db import (
     list_thread_messages_record,
     open_sync_db,
 )
-from .telegram_sync_ops import (  # noqa: F401
+from .telegram_sync_ops import (
     consume_sse_chat_events,
     delete_thread_record,
     insert_thread_record,
     update_thread_record,
 )
+from .telegram_sync_sse import broadcast_thread_event
 from .upstream import UpstreamError, upstream
-from .users import TELEGRAM_STAFF_TOPICS, can_access_session, has_perm
+from .users import can_access_session
+from .users_context import detect_topic_slug, get_canonical_topics
 
 log = logging.getLogger("hub.telegram_sync")
 telegram_sync_routes = web.RouteTableDef()
@@ -50,7 +51,8 @@ def _db() -> sqlite3.Connection:
 
 
 def load_specialists_catalog(user_id: str | None = None) -> list[dict[str, Any]]:
-    """Load configured Specialist ('Mitarbeiter') definitions from DATA_DIR or instance defaults."""
+    """Load configured Specialist definitions or the 10 canonical Hermes topics."""
+    _ = user_id
     if os.path.isfile(SPECIALISTS_FILE):
         try:
             with open(SPECIALISTS_FILE, encoding="utf-8") as f:
@@ -59,45 +61,39 @@ def load_specialists_catalog(user_id: str | None = None) -> list[dict[str, Any]]
                     return raw
         except (OSError, ValueError) as exc:
             log.warning("Failed reading specialists.json: %s", exc)
+    return get_canonical_topics()
 
-    if user_id and has_perm(user_id, "view_all_sessions"):
-        return [
-            {
-                "slug": f"topic_{tid}",
-                "title": info["name"],
-                "persona": info["persona"],
-                "badge": info["badge"],
-                "telegram_topic_id": tid,
-            }
-            for tid, info in TELEGRAM_STAFF_TOPICS.items()
-        ]
-    return load_instance_config().get("specialists", [])
+
+def _decorate_thread(row: dict[str, Any]) -> dict[str, Any]:
+    slug = str(row.get("specialist_slug") or "assistant")
+    meta = next((t for t in get_canonical_topics() if t["slug"] == slug), None)
+    return {
+        **row,
+        "topic_slug": slug,
+        "badge": meta["badge"] if meta else "✨ Assistenz",
+        "persona": meta["persona"] if meta else "Hermes",
+        "unread_count": int(row.get("unread_count") or 0),
+        "rbac_role": str(row.get("rbac_role") or "member"),
+        "pinned_card": row.get("pinned_card"),
+    }
 
 
 def _ensure_canonical_threads_sync(user_id: str) -> list[dict[str, Any]]:
     now = time.time()
     specialists = load_specialists_catalog(user_id)
     with _db() as conn:
-        main_id = f"main_{user_id}"
-        conn.execute(
-            """
-            INSERT OR IGNORE INTO chat_threads
-            (thread_id, user_id, title, specialist_slug, telegram_chat_id, telegram_topic_id, hermes_session_id, mirror_to_telegram, private_app_only, updated_at)
-            VALUES (?, ?, ?, 'main', ?, 0, ?, 1, 0, ?)
-            """,
-            (main_id, str(user_id), "Hermes", str(user_id), main_id, now),
-        )
         for sp in specialists:
             slug = str(sp.get("slug") or sp.get("id") or "").strip()
             if not slug:
                 continue
             tid = f"sp_{user_id}_{slug}"
             topic_id = int(sp.get("telegram_topic_id") or 0)
-            sess_id = resolve_session_alias(f"topic_{topic_id}") if topic_id else tid
+            sess_id = resolve_session_alias(f"topic_{slug}") if slug else tid
             conn.execute(
                 """
                 INSERT OR IGNORE INTO chat_threads
-                (thread_id, user_id, title, specialist_slug, telegram_chat_id, telegram_topic_id, hermes_session_id, mirror_to_telegram, private_app_only, updated_at)
+                (thread_id, user_id, title, specialist_slug, telegram_chat_id, telegram_topic_id,
+                 hermes_session_id, mirror_to_telegram, private_app_only, updated_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, ?)
                 """,
                 (tid, str(user_id), str(sp.get("title") or slug), slug, str(user_id), topic_id, sess_id, now),
@@ -106,7 +102,7 @@ def _ensure_canonical_threads_sync(user_id: str) -> list[dict[str, Any]]:
             "SELECT * FROM chat_threads WHERE user_id = ? ORDER BY updated_at DESC",
             (str(user_id),),
         ).fetchall()
-    return [dict(r) for r in rows]
+    return [_decorate_thread(dict(r)) for r in rows]
 
 
 def append_thread_message_sync(
@@ -118,7 +114,6 @@ def append_thread_message_sync(
     telegram_message_id: str = "",
     **kwargs: Any,
 ) -> dict[str, Any]:
-    """Persist a message inside a canonical thread and return its structured envelope."""
     return append_message_record(
         SYNC_DB_PATH,
         thread_id,
@@ -137,18 +132,22 @@ def _get_thread_sync(thread_id: str, user_id: str) -> dict[str, Any] | None:
             "SELECT * FROM chat_threads WHERE thread_id = ? AND user_id = ?",
             (thread_id, str(user_id)),
         ).fetchone()
-    return dict(row) if row else None
+    return _decorate_thread(dict(row)) if row else None
 
 
-def _get_thread_messages_sync(thread_id: str, user_id: str, limit: int = 120) -> list[dict[str, Any]]:
+def _get_thread_messages_sync(thread_id: str, user_id: str, limit: int = 50) -> list[dict[str, Any]]:
     return list_thread_messages_record(SYNC_DB_PATH, thread_id, user_id, limit=limit)
 
 
 async def _mirror_to_telegram(chat_id: str, topic_id: int, text: str) -> str:
-    """Mirror an App message/reply cleanly to Telegram without triggering duplicate ingestion."""
     if not BOT_TOKEN or not chat_id or chat_id.startswith("local_"):
         return ""
-    payload: dict[str, Any] = {"chat_id": chat_id, "text": text[:4000], "disable_notification": True}
+    payload: dict[str, Any] = {
+        "chat_id": chat_id,
+        "text": text[:4000],
+        "parse_mode": "HTML",
+        "disable_notification": True,
+    }
     if topic_id > 0:
         payload["message_thread_id"] = topic_id
     try:
@@ -167,7 +166,6 @@ async def _stream_upstream_events(
     model: str | None = None,
     image_b64: str | None = None,
 ) -> AsyncIterator[tuple[str, dict[str, Any]]]:
-    """Yield typed chat events (thought, tool, artifact, sources, delta) from Hermes or OmniRoute."""
     resolved_sid = resolve_session_alias(session_id)
     profile = get_session_profile(resolved_sid)
     try:
@@ -181,33 +179,31 @@ async def _stream_upstream_events(
             return
     except UpstreamError as exc:
         log.info("Hermes stream fallback to OmniRoute (%s)", exc)
-
     try:
         async for ev in consume_sse_chat_events(
             upstream.omniroute_stream(
                 prompt=prompt,
                 model=model or "chat-cascade",
                 image_b64=image_b64,
-                system_prompt="You are Hermes, a concise, helpful personal assistant.",
+                system_prompt="Du bist Hermes, ein präziser persönlicher Assistent. Antworte immer auf Du.",
             )
         ):
             yield ev
     except Exception as exc:
         log.warning("OmniRoute chat fallback failed: %s", exc)
-        yield ("delta", {"delta": f"Received: {prompt}"})
+        yield ("delta", {"delta": f"Erhalten: {prompt}"})
 
 
 async def _generate_assistant_reply(session_id: str, prompt: str, user_id: str) -> str:
-    """Collect full assistant reply text for synchronous /send compatibility."""
+    _ = user_id
     chunks: list[str] = []
     async for ev_type, payload in _stream_upstream_events(session_id, prompt):
         if ev_type == "delta" and payload.get("delta"):
             chunks.append(str(payload["delta"]))
-    return "".join(chunks).strip() or f"Received: {prompt}"
+    return "".join(chunks).strip() or f"Erhalten: {prompt}"
 
 
-@telegram_sync_routes.get("/api/v1/chats/threads")
-async def api_list_threads(request: web.Request) -> web.Response:
+async def _handle_list_threads(request: web.Request) -> web.Response:
     uid = request_user(request)
     if not uid:
         return web.json_response({"error": "unauthorized"}, status=401)
@@ -218,31 +214,44 @@ async def api_list_threads(request: web.Request) -> web.Response:
     return web.json_response({"ok": True, "threads": threads})
 
 
+@telegram_sync_routes.get("/api/v1/chats/threads")
+async def api_list_threads(request: web.Request) -> web.Response:
+    return await _handle_list_threads(request)
+
+
+@telegram_sync_routes.get("/api/v1/threads")
+async def api_list_threads_alias(request: web.Request) -> web.Response:
+    return await _handle_list_threads(request)
+
+
 @telegram_sync_routes.post("/api/v1/chats/threads")
+@telegram_sync_routes.post("/api/v1/threads")
 async def api_create_thread(request: web.Request) -> web.Response:
     uid = request_user(request)
     if not uid:
         return web.json_response({"error": "unauthorized"}, status=401)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
-    title = str(body.get("title") or "New Chat").strip()[:80]
+    title = str(body.get("title") or "Neuer Chat").strip()[:80]
     private_only = bool(body.get("private_app_only", False))
     mirror = bool(body.get("mirror_to_telegram", not private_only)) and not private_only
     tid = f"thr_{uuid.uuid4().hex[:12]}"
 
     def _insert() -> dict[str, Any]:
         with _db() as conn:
-            return insert_thread_record(
-                conn,
-                tid=tid,
-                uid=uid,
-                title=title,
-                specialist_slug=str(body.get("specialist_slug") or ""),
-                topic_id=int(body.get("telegram_topic_id") or 0),
-                mirror=mirror,
-                private_only=private_only,
+            return _decorate_thread(
+                insert_thread_record(
+                    conn,
+                    tid=tid,
+                    uid=uid,
+                    title=title,
+                    specialist_slug=str(body.get("specialist_slug") or "assistant"),
+                    topic_id=int(body.get("telegram_topic_id") or 0),
+                    mirror=mirror,
+                    private_only=private_only,
+                )
             )
 
     thread = await asyncio.to_thread(_insert)
@@ -261,7 +270,7 @@ async def api_update_thread(request: web.Request) -> web.Response:
         return web.json_response({"error": "thread not found"}, status=404)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     title = str(body.get("title") if "title" in body else thread.get("title") or "Chat").strip()[:120]
     mirror = (
@@ -275,7 +284,8 @@ async def api_update_thread(request: web.Request) -> web.Response:
 
     def _upd() -> dict[str, Any] | None:
         with _db() as conn:
-            return update_thread_record(conn, tid=tid, uid=uid, title=title, mirror=mirror, priv=priv)
+            rec = update_thread_record(conn, tid=tid, uid=uid, title=title, mirror=mirror, priv=priv)
+            return _decorate_thread(rec) if rec else None
 
     updated = await asyncio.to_thread(_upd)
     if not updated:
@@ -303,41 +313,62 @@ async def api_delete_thread(request: web.Request) -> web.Response:
     return web.json_response({"ok": True, "deleted": tid})
 
 
-@telegram_sync_routes.get("/api/v1/chats/threads/{tid}/messages")
-async def api_thread_messages(request: web.Request) -> web.Response:
+async def _handle_thread_messages(request: web.Request) -> web.Response:
     uid = request_user(request)
     if not uid:
         return web.json_response({"error": "unauthorized"}, status=401)
     tid = request.match_info["tid"]
+    try:
+        limit = max(1, min(200, int(request.query.get("limit", "50"))))
+    except ValueError:
+        limit = 50
     thread = await asyncio.to_thread(_get_thread_sync, tid, uid)
     if not thread:
         return web.json_response({"error": "thread not found"}, status=404)
-    msgs = await asyncio.to_thread(_get_thread_messages_sync, tid, uid, 120)
+    msgs = await asyncio.to_thread(_get_thread_messages_sync, tid, uid, limit)
     if not msgs and thread.get("hermes_session_id") and can_access_session(thread["hermes_session_id"], uid):
-        msgs = await asyncio.to_thread(get_specialist_messages, thread["hermes_session_id"], 50) or msgs
+        msgs = await asyncio.to_thread(get_specialist_messages, thread["hermes_session_id"], limit) or msgs
     return web.json_response({"ok": True, "thread": thread, "messages": msgs})
 
 
-@telegram_sync_routes.post("/api/v1/chats/threads/{tid}/send")
-async def api_send_thread_message(request: web.Request) -> web.Response:
+@telegram_sync_routes.get("/api/v1/chats/threads/{tid}/messages")
+async def api_thread_messages(request: web.Request) -> web.Response:
+    return await _handle_thread_messages(request)
+
+
+@telegram_sync_routes.get("/api/v1/threads/{tid}/messages")
+async def api_thread_messages_alias(request: web.Request) -> web.Response:
+    return await _handle_thread_messages(request)
+
+
+async def _post_message_to_thread(
+    request: web.Request,
+    tid: str,
+    body: dict[str, Any],
+) -> web.StreamResponse:
+    from .telegram_sync_stream import stream_thread_response
+
     uid = request_user(request)
     if not uid:
         return web.json_response({"error": "unauthorized"}, status=401)
-    tid = request.match_info["tid"]
     thread = await asyncio.to_thread(_get_thread_sync, tid, uid)
     if not thread:
         return web.json_response({"error": "thread not found"}, status=404)
-    try:
-        body = await request.json()
-    except ValueError, TypeError:
-        return web.json_response({"error": "invalid json"}, status=400)
-    text = str(body.get("message") or "").strip()
+    text = str(body.get("message") or body.get("content") or body.get("text") or "").strip()
     if not text:
         return web.json_response({"error": "empty message"}, status=400)
+
+    wants_stream = (
+        "text/event-stream" in request.headers.get("Accept", "").lower()
+        or request.query.get("stream", "").lower() in ("1", "true", "yes")
+        or bool(body.get("stream", False))
+    )
+    if wants_stream:
+        return await stream_thread_response(request, uid, thread, body, text)
+
     origin_dev = str(request.get("auth_device_id") or body.get("origin_device_id") or "app")
     model = str(body.get("model") or "")
     attachments = body.get("attachments") if isinstance(body.get("attachments"), list) else []
-
     user_msg = await asyncio.to_thread(
         append_thread_message_sync,
         tid,
@@ -349,6 +380,7 @@ async def api_send_thread_message(request: web.Request) -> web.Response:
         attachments=attachments,
         model=model,
     )
+    await broadcast_thread_event(uid, "message", user_msg)
     await publish_sync_event(uid, "chat.message", user_msg, origin_device_id=origin_dev)
     if thread.get("mirror_to_telegram") and not thread.get("private_app_only"):
         await _mirror_to_telegram(
@@ -356,7 +388,6 @@ async def api_send_thread_message(request: web.Request) -> web.Response:
             int(thread.get("telegram_topic_id") or 0),
             f"[{origin_dev}] {text}",
         )
-
     reply_text = await _generate_assistant_reply(str(thread.get("hermes_session_id") or tid), text, uid)
     bot_msg = await asyncio.to_thread(
         append_thread_message_sync,
@@ -368,24 +399,50 @@ async def api_send_thread_message(request: web.Request) -> web.Response:
         parent_msg_id=user_msg["msg_id"],
         model=model,
     )
+    await broadcast_thread_event(uid, "message", bot_msg)
     await publish_sync_event(uid, "chat.message", bot_msg, origin_device_id="hermes")
     if thread.get("mirror_to_telegram") and not thread.get("private_app_only"):
         await _mirror_to_telegram(
             str(thread.get("telegram_chat_id") or uid), int(thread.get("telegram_topic_id") or 0), reply_text
         )
+    return web.json_response({"ok": True, **bot_msg, "user_message": user_msg, "assistant_message": bot_msg})
 
-    return web.json_response({"ok": True, "user_message": user_msg, "assistant_message": bot_msg})
+
+@telegram_sync_routes.post("/api/v1/chats/threads/{tid}/messages")
+@telegram_sync_routes.post("/api/v1/threads/{tid}/messages")
+@telegram_sync_routes.post("/api/v1/chats/threads/{tid}/send")
+async def api_send_thread_message(request: web.Request) -> web.StreamResponse:
+    try:
+        body = await request.json()
+    except (ValueError, TypeError):
+        return web.json_response({"error": "invalid json"}, status=400)
+    return await _post_message_to_thread(request, request.match_info["tid"], body)
 
 
-@telegram_sync_routes.post("/api/v1/telegram/ingest")
-async def api_telegram_ingest(request: web.Request) -> web.Response:
-    """Ingest incoming Telegram DM/Topic messages so open Super App clients sync live."""
+@telegram_sync_routes.post("/api/v1/chat")
+async def api_v1_chat_alias(request: web.Request) -> web.StreamResponse:
     uid = request_user(request)
     if not uid:
         return web.json_response({"error": "unauthorized"}, status=401)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
+        return web.json_response({"error": "invalid json"}, status=400)
+    text = str(body.get("message") or body.get("content") or body.get("text") or "").strip()
+    threads = await asyncio.to_thread(_ensure_canonical_threads_sync, uid)
+    slug = str(body.get("topic_slug") or detect_topic_slug(text))
+    target = next((t for t in threads if t.get("specialist_slug") == slug), threads[0])
+    return await _post_message_to_thread(request, str(target["thread_id"]), body)
+
+
+@telegram_sync_routes.post("/api/v1/telegram/ingest")
+async def api_telegram_ingest(request: web.Request) -> web.Response:
+    uid = request_user(request)
+    if not uid:
+        return web.json_response({"error": "unauthorized"}, status=401)
+    try:
+        body = await request.json()
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     content = str(body.get("content") or "").strip()
     if not content:
@@ -403,19 +460,19 @@ async def api_telegram_ingest(request: web.Request) -> web.Response:
         "telegram",
         str(body.get("telegram_message_id") or ""),
     )
+    await broadcast_thread_event(target_uid, "message", msg)
     await publish_sync_event(target_uid, "chat.message", msg, origin_device_id="telegram")
     return web.json_response({"ok": True, "thread_id": matched["thread_id"], "message": msg})
 
 
 @telegram_sync_routes.post("/api/v1/webhook/telegram-sync")
 async def api_telegram_webhook_sync(request: web.Request) -> web.Response:
-    """Gateway webhook receiving raw Telegram Bot updates and syncing live into App clients."""
     uid = request_user(request)
     if not uid:
         return web.json_response({"error": "unauthorized"}, status=401)
     try:
         update = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     message = update.get("message") or update.get("edited_message") or {}
     if not isinstance(message, dict):
@@ -437,5 +494,6 @@ async def api_telegram_webhook_sync(request: web.Request) -> web.Response:
         "telegram",
         str(message.get("message_id") or ""),
     )
+    await broadcast_thread_event(from_user, "message", msg)
     await publish_sync_event(from_user, "chat.message", msg, origin_device_id="telegram")
     return web.json_response({"ok": True, "thread_id": matched["thread_id"], "message": msg})

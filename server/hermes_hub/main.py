@@ -79,6 +79,8 @@ from .smart_home import sync_ha_entities_from_mcp
 from .smarthome_routes import smarthome_routes
 from .teams import teams_routes
 from .telegram_sync import telegram_sync_routes
+from .telegram_sync_actions import telegram_sync_action_routes
+from .telegram_sync_sse import telegram_sync_sse_routes
 from .telegram_sync_stream import telegram_sync_stream_routes
 from .telemetry import request_trace_middleware, setup_logging
 from .telemetry_routes import telemetry_routes
@@ -182,8 +184,8 @@ async def on_cleanup(_app: web.Application) -> None:
             t.cancel()
         try:
             await asyncio.wait_for(asyncio.gather(*pending, return_exceptions=True), timeout=5.0)
-        except TimeoutError, asyncio.CancelledError:
-            pass
+        except (TimeoutError, asyncio.CancelledError) as exc:
+            log.debug("Background task shutdown drain interrupted: %s", exc)
 
 
 async def index(_request: web.Request) -> web.FileResponse:
@@ -398,6 +400,8 @@ def create_app() -> web.Application:
     app.router.add_routes(notification_router_routes)
     app.router.add_routes(notification_routes)
     app.router.add_routes(device_settings_routes)
+    app.router.add_routes(telegram_sync_sse_routes)
+    app.router.add_routes(telegram_sync_action_routes)
     app.router.add_routes(telegram_sync_routes)
     app.router.add_routes(telegram_sync_stream_routes)
     app.router.add_routes(automation_routes)
