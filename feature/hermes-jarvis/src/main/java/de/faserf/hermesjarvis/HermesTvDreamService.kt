@@ -181,7 +181,7 @@ class HermesTvDreamService : DreamService() {
 
     private val kpiTick = object : Runnable {
         override fun run() {
-            val pages = ((intelligence.kpis.size + 4) / 5).coerceAtLeast(1)
+            val pages = dreamKpiPageCount(intelligence.kpis.size)
             if (pages > 1) kpiPage = (kpiPage + 1) % pages
             renderDreamKpis(ui.kpiStripRow, intelligence.kpis, kpiPage)
             handler.postDelayed(this, 12_000L)

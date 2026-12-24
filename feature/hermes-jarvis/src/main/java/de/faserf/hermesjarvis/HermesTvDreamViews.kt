@@ -18,9 +18,15 @@ import android.widget.TextView
 
 private val GLASS_FILL = Color.argb(158, 15, 23, 42) // rgba(15, 23, 42, 0.62)
 private val GLASS_BORDER = Color.argb(31, 255, 255, 255) // white/12%
-private val WARNING_FILL = Color.argb(122, 120, 53, 15)
-private val WARNING_BORDER = Color.argb(148, 245, 158, 11) // #F59E0B
+private val PINNED_KPI_FILL = Color.argb(184, 15, 23, 42)
+private val PINNED_KPI_BORDER = Color.argb(66, 56, 189, 248)
+private val DWD_WARNING_FILL = Color.argb(148, 127, 29, 29) // red-900/58%
+private val DWD_WARNING_BORDER = Color.argb(166, 248, 113, 113) // red-400/65%
 private val AMBER_DOT_COLOR = Color.parseColor("#F59E0B")
+private val RED_DOT_COLOR = Color.parseColor("#F87171")
+
+private const val KPI_PINNED_COUNT = 2
+private const val KPI_MAX_VISIBLE = 5
 
 internal data class TvDreamViews(
     val root: FrameLayout,
@@ -34,20 +40,13 @@ internal data class TvDreamViews(
     val dateTv: TextView,
     val scenarioBadgeTv: TextView,
     val haOfflinePill: LinearLayout,
-    val weatherCard: LinearLayout,
+    val weatherSection: LinearLayout,
     val weatherMainTv: TextView,
-    val weatherLocTv: TextView,
+    val weatherCondTv: TextView,
     val weatherSubTv: TextView,
     val hourlyRow: LinearLayout,
-    val warningCard: LinearLayout,
+    val warningChip: LinearLayout,
     val warningTv: TextView,
-    val commuteCard: LinearLayout,
-    val commuteTv: TextView,
-    val energyCard: LinearLayout,
-    val energyTv: TextView,
-    val mediaCard: LinearLayout,
-    val mediaBodyTv: TextView,
-    val chipGridRow: LinearLayout,
     val insightsRow: LinearLayout,
     val kpiStripRow: LinearLayout,
     val wallpaperCreditTv: TextView,
@@ -73,27 +72,46 @@ internal fun Context.dreamRoundedBg(
 internal fun parseDreamColorSafe(hex: String, fallback: Int = Color.parseColor("#38BDF8")): Int =
     try { Color.parseColor(hex) } catch (_: Exception) { fallback }
 
-private fun Context.buildGlassCard(label: String, labelColor: Int, isWarning: Boolean = false): LinearLayout =
-    LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        background = dreamRoundedBg(
-            fillColor = if (isWarning) WARNING_FILL else GLASS_FILL,
-            radiusDp = 12,
-            strokeWidthDp = 1f,
-            strokeColor = if (isWarning) WARNING_BORDER else GLASS_BORDER,
-        )
-        setPadding(dreamDp(14), dreamDp(10), dreamDp(14), dreamDp(10))
-        addView(
-            TextView(this@buildGlassCard).apply {
-                text = label
-                textSize = 9.5f
-                typeface = Typeface.MONOSPACE
-                setTypeface(typeface, Typeface.BOLD)
-                letterSpacing = 0.08f
-                setTextColor(labelColor)
-                setPadding(0, 0, 0, dreamDp(3))
-            },
-        )
+internal fun splitDreamWeatherMeta(subtitle: String, location: String): Pair<String, String> {
+    val parts = subtitle.split("•").map { it.trim() }.filter { it.isNotEmpty() }
+    val condition = parts.firstOrNull()?.takeIf { !it.startsWith("H:") && !it.startsWith("T:") && !it.contains("%") }.orEmpty()
+    val detailParts = buildList {
+        val rest = if (condition.isNotEmpty()) parts.drop(1) else parts
+        addAll(rest)
+        if (location.isNotBlank()) add(location.trim())
+    }
+    return condition to detailParts.joinToString(" • ")
+}
+
+internal fun dreamKpiPageCount(totalCount: Int): Int {
+    if (totalCount <= KPI_MAX_VISIBLE) return 1
+    val rotatingCount = (totalCount - KPI_PINNED_COUNT).coerceAtLeast(0)
+    val rotatingSlots = (KPI_MAX_VISIBLE - KPI_PINNED_COUNT).coerceAtLeast(1)
+    return ((rotatingCount + rotatingSlots - 1) / rotatingSlots).coerceAtLeast(1)
+}
+
+internal fun selectDreamKpiPills(kpis: List<String>, kpiPage: Int): List<Pair<String, Boolean>> {
+    val cleaned = kpis.map { it.trim() }.filter { it.isNotEmpty() }
+    if (cleaned.isEmpty()) return emptyList()
+    if (cleaned.size <= KPI_MAX_VISIBLE) {
+        return cleaned.mapIndexed { idx, label -> label to (idx < KPI_PINNED_COUNT) }
+    }
+    val pinned = cleaned.take(KPI_PINNED_COUNT).map { it to true }
+    val rotatingSlots = (KPI_MAX_VISIBLE - KPI_PINNED_COUNT).coerceAtLeast(1)
+    val pages = cleaned.drop(KPI_PINNED_COUNT).chunked(rotatingSlots)
+    val rotating = pages[kpiPage.mod(pages.size)].map { it to false }
+    return pinned + rotating
+}
+
+private fun Context.buildStatusDot(color: Int, sizeDp: Int, marginEndDp: Int): View =
+    View(this).apply {
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(color)
+        }
+        layoutParams = LinearLayout.LayoutParams(dreamDp(sizeDp), dreamDp(sizeDp)).apply {
+            marginEnd = dreamDp(marginEndDp)
+        }
     }
 
 internal fun Context.buildTvDreamViews(settings: TvDreamSettings): TvDreamViews {
@@ -107,7 +125,7 @@ internal fun Context.buildTvDreamViews(settings: TvDreamSettings): TvDreamViews 
     root.addView(bgImageA, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     root.addView(bgImageB, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
-    // Gradient scrim matching smarthome-launcher-ambient-card: #020617 35% -> 78%
+    // Gradient scrim matching TV Ambient Card: #020617 35% -> 78%
     val dimDelta = ((settings.dimPercent.coerceIn(10, 85) - 35) / 100f) * 0.45f
     val topAlpha = ((0.35f + dimDelta).coerceIn(0.20f, 0.72f) * 255).toInt()
     val midAlpha = ((0.54f + dimDelta).coerceIn(0.32f, 0.82f) * 255).toInt()
@@ -132,12 +150,16 @@ internal fun Context.buildTvDreamViews(settings: TvDreamSettings): TvDreamViews 
         setPadding(dreamDp(48), dreamDp(36), dreamDp(48), dreamDp(36))
     }
 
-    // Top row: Left = Clock + localized Date; Right = Scenario badge + conditional HA Offline Pill
+    // Top row: Left = Clock + Date + Scenario badge + conditional HA Offline Pill; Right = Weather + Forecast + DWD Warning
     val topRow = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.TOP
     }
-    val clockCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+    val leftTopCol = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.START
+    }
     val clockRow = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.BOTTOM
@@ -161,29 +183,29 @@ internal fun Context.buildTvDreamViews(settings: TvDreamSettings): TvDreamViews 
         setTextColor(Color.parseColor("#E2E8F0"))
         setPadding(dreamDp(2), dreamDp(4), 0, 0)
     }
-    clockCol.addView(clockRow)
-    clockCol.addView(dateTv)
-    topRow.addView(clockCol, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
 
-    val rightTopCol = LinearLayout(this).apply {
+    val badgeRow = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, dreamDp(10), 0, 0)
+    }
+    val scenarioBadgeTv = TextView(this).apply {
+        text = "AUTO"
+        textSize = 10f
+        typeface = Typeface.MONOSPACE
+        setTypeface(typeface, Typeface.BOLD)
+        letterSpacing = 0.09f
+        setTextColor(Color.parseColor("#CBD5E1"))
+        background = dreamRoundedBg(GLASS_FILL, 99, 1f, GLASS_BORDER)
+        setPadding(dreamDp(12), dreamDp(5), dreamDp(12), dreamDp(5))
     }
     val haOfflinePill = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         background = dreamRoundedBg(GLASS_FILL, 99, 1f, GLASS_BORDER)
-        setPadding(dreamDp(11), dreamDp(6), dreamDp(12), dreamDp(6))
+        setPadding(dreamDp(11), dreamDp(5), dreamDp(12), dreamDp(5))
         visibility = View.GONE
-        addView(
-            View(this@buildTvDreamViews).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(AMBER_DOT_COLOR)
-                }
-            },
-            LinearLayout.LayoutParams(dreamDp(7), dreamDp(7)).apply { marginEnd = dreamDp(7) },
-        )
+        addView(buildStatusDot(AMBER_DOT_COLOR, sizeDp = 7, marginEndDp = 7))
         addView(
             TextView(this@buildTvDreamViews).apply {
                 text = "HA offline · Fallback aktiv"
@@ -194,115 +216,130 @@ internal fun Context.buildTvDreamViews(settings: TvDreamSettings): TvDreamViews 
             },
         )
     }
-    val scenarioBadgeTv = TextView(this).apply {
-        text = "AUTO"
-        textSize = 10f
-        typeface = Typeface.MONOSPACE
-        setTypeface(typeface, Typeface.BOLD)
-        letterSpacing = 0.09f
-        setTextColor(Color.parseColor("#CBD5E1"))
-        background = dreamRoundedBg(GLASS_FILL, 99, 1f, GLASS_BORDER)
-        setPadding(dreamDp(12), dreamDp(6), dreamDp(12), dreamDp(6))
+    badgeRow.addView(scenarioBadgeTv, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+    badgeRow.addView(haOfflinePill, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dreamDp(8) })
+    leftTopCol.addView(clockRow)
+    leftTopCol.addView(dateTv)
+    leftTopCol.addView(badgeRow)
+    topRow.addView(leftTopCol, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+
+    val weatherSection = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.END
+        visibility = View.GONE
     }
-    rightTopCol.addView(haOfflinePill, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dreamDp(8) })
-    rightTopCol.addView(scenarioBadgeTv, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
-    topRow.addView(rightTopCol, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+    val weatherHeadRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.END or Gravity.BOTTOM
+    }
+    val weatherCondTv = TextView(this).apply {
+        textSize = 14f
+        setTextColor(Color.parseColor("#E2E8F0"))
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        maxWidth = dreamDp(200)
+        setPadding(0, 0, dreamDp(10), dreamDp(3))
+        visibility = View.GONE
+    }
+    val weatherMainTv = TextView(this).apply {
+        textSize = 32f
+        setTypeface(null, Typeface.BOLD)
+        setTextColor(Color.WHITE)
+        includeFontPadding = false
+        maxLines = 1
+    }
+    weatherHeadRow.addView(weatherCondTv)
+    weatherHeadRow.addView(weatherMainTv)
+    val weatherSubTv = TextView(this).apply {
+        textSize = 12f
+        setTextColor(Color.parseColor("#CBD5E1"))
+        gravity = Gravity.END
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        setPadding(0, dreamDp(3), 0, 0)
+        visibility = View.GONE
+    }
+    val hourlyRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.END
+        setPadding(0, dreamDp(8), 0, 0)
+        visibility = View.GONE
+    }
+    val warningChip = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        background = dreamRoundedBg(DWD_WARNING_FILL, 99, 1f, DWD_WARNING_BORDER)
+        setPadding(dreamDp(11), dreamDp(5), dreamDp(12), dreamDp(5))
+        visibility = View.GONE
+        addView(buildStatusDot(RED_DOT_COLOR, sizeDp = 7, marginEndDp = 7))
+    }
+    val warningTv = TextView(this).apply {
+        textSize = 11f
+        setTypeface(null, Typeface.BOLD)
+        setTextColor(Color.parseColor("#FEE2E2"))
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        maxWidth = dreamDp(340)
+    }
+    warningChip.addView(warningTv)
+    weatherSection.addView(weatherHeadRow)
+    weatherSection.addView(weatherSubTv)
+    weatherSection.addView(hourlyRow)
+    weatherSection.addView(
+        warningChip,
+        LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+            topMargin = dreamDp(8)
+            gravity = Gravity.END
+        },
+    )
+    topRow.addView(
+        weatherSection,
+        LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+            marginStart = dreamDp(24)
+        },
+    )
     contentColumn.addView(topRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
     contentColumn.addView(Space(this), LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
 
+    // Bottom section: 2-column glass Insight Cards above pinned+rotating KPI pill bar & subtle wallpaper credit
+    val insightsRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        setPadding(0, 0, 0, dreamDp(12))
+        visibility = View.GONE
+    }
+    val bottomBarRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.BOTTOM
+    }
+    val kpiStripRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        visibility = View.GONE
+    }
     val wallpaperCreditTv = TextView(this).apply {
         textSize = 10f
         setTextColor(Color.argb(175, 203, 213, 225))
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
+        maxWidth = dreamDp(220)
         gravity = Gravity.END
-        setPadding(0, 0, 0, dreamDp(8))
+        setPadding(dreamDp(16), 0, 0, dreamDp(4))
         visibility = View.GONE
     }
-    contentColumn.addView(wallpaperCreditTv, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+    bottomBarRow.addView(kpiStripRow, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+    bottomBarRow.addView(wallpaperCreditTv, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
 
-    // Bottom chip grid: Weather+Rain, Warning, Commute/S6, Energy, Now Playing
-    val chipGridRow = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.BOTTOM
-        setPadding(0, 0, 0, dreamDp(10))
-    }
-
-    val weatherCard = buildGlassCard("WEATHER", Color.parseColor("#38BDF8")).apply { visibility = View.GONE }
-    val wHead = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-    val weatherMainTv = TextView(this).apply { textSize = 18f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE) }
-    val weatherLocTv = TextView(this).apply { textSize = 11f; setTextColor(Color.parseColor("#94A3B8")); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-    wHead.addView(weatherMainTv); wHead.addView(weatherLocTv)
-    val weatherSubTv = TextView(this).apply { textSize = 11f; setTextColor(Color.parseColor("#CBD5E1")); maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, dreamDp(2), 0, dreamDp(4)) }
-    val hourlyRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; visibility = View.GONE }
-    weatherCard.addView(wHead); weatherCard.addView(weatherSubTv); weatherCard.addView(hourlyRow)
-
-    val warningCard = buildGlassCard("WARNING", AMBER_DOT_COLOR, isWarning = true).apply { visibility = View.GONE }
-    val warningTv = TextView(this).apply { textSize = 11.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#FDE68A")); maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
-    warningCard.addView(warningTv)
-
-    val commuteCard = buildGlassCard("COMMUTE / S6", Color.parseColor("#34D399")).apply { visibility = View.GONE }
-    val commuteTv = TextView(this).apply { textSize = 12f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
-    commuteCard.addView(commuteTv)
-
-    val energyCard = buildGlassCard("ENERGY", Color.parseColor("#FBBF24")).apply { visibility = View.GONE }
-    val energyTv = TextView(this).apply { textSize = 12f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
-    energyCard.addView(energyTv)
-
-    val mediaCard = buildGlassCard("NOW PLAYING", Color.parseColor("#38BDF8")).apply { visibility = View.GONE }
-    val mediaBodyTv = TextView(this).apply { textSize = 12f; setTextColor(Color.WHITE); maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
-    mediaCard.addView(mediaBodyTv)
-
-    fun addChip(view: View, weight: Float, marginEndDp: Int = 10) {
-        chipGridRow.addView(
-            view,
-            LinearLayout.LayoutParams(0, WRAP_CONTENT, weight).apply {
-                if (marginEndDp > 0) marginEnd = dreamDp(marginEndDp)
-            },
-        )
-    }
-    addChip(weatherCard, 1.35f)
-    addChip(warningCard, 1.1f)
-    addChip(commuteCard, 1.0f)
-    addChip(energyCard, 0.95f)
-    addChip(mediaCard, 1.1f, marginEndDp = 0)
-    contentColumn.addView(chipGridRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-
-    val insightsRow = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        setPadding(0, 0, 0, dreamDp(10))
-        visibility = View.GONE
-    }
-    val kpiStripRow = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        visibility = View.GONE
-    }
     contentColumn.addView(insightsRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-    contentColumn.addView(kpiStripRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+    contentColumn.addView(bottomBarRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     root.addView(contentColumn, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
     return TvDreamViews(
         root, bgImageA, bgImageB, vignetteView, powerSaveView, contentColumn,
         clockTv, secTv, dateTv, scenarioBadgeTv, haOfflinePill,
-        weatherCard, weatherMainTv, weatherLocTv, weatherSubTv, hourlyRow,
-        warningCard, warningTv, commuteCard, commuteTv, energyCard, energyTv,
-        mediaCard, mediaBodyTv, chipGridRow, insightsRow, kpiStripRow, wallpaperCreditTv,
+        weatherSection, weatherMainTv, weatherCondTv, weatherSubTv, hourlyRow,
+        warningChip, warningTv, insightsRow, kpiStripRow, wallpaperCreditTv,
     )
-}
-
-internal fun extractDreamEnergySummary(intelligence: TvDreamIntelligence): String {
-    val keywords = listOf("solar", "pv", "energy", "strom", "watt", "kw", "kwh", "akku", "battery")
-    val kpiMatch = intelligence.kpis.firstOrNull { item ->
-        val lower = item.lowercase()
-        keywords.any { lower.contains(it) }
-    }
-    if (!kpiMatch.isNullOrBlank()) return kpiMatch
-    val insightMatch = intelligence.insights.firstOrNull { card ->
-        val combined = "${card.category} ${card.title}".lowercase()
-        keywords.any { combined.contains(it) }
-    }
-    return insightMatch?.title.orEmpty()
 }
 
 internal fun Context.renderDreamIntelligence(
@@ -313,40 +350,53 @@ internal fun Context.renderDreamIntelligence(
     deckIdx: Int,
     kpiPage: Int,
 ) {
-    ui.weatherCard.visibility = if (settings.showWeather && intelligence.weatherFormatted.isNotBlank()) View.VISIBLE else View.GONE
+    val showWeather = settings.showWeather && intelligence.weatherFormatted.isNotBlank()
+    ui.weatherSection.visibility = if (showWeather) View.VISIBLE else View.GONE
     ui.weatherMainTv.text = intelligence.weatherFormatted
-    ui.weatherLocTv.text = if (intelligence.location.isNotBlank()) "  •  ${intelligence.location}" else ""
-    ui.weatherSubTv.text = if (vis.showAmbientExtras) intelligence.weatherSubtitle else ""
-    ui.weatherSubTv.visibility = if (vis.showAmbientExtras && intelligence.weatherSubtitle.isNotBlank()) View.VISIBLE else View.GONE
+
+    val (condLabel, subDetails) = splitDreamWeatherMeta(intelligence.weatherSubtitle, intelligence.location)
+    ui.weatherCondTv.text = condLabel
+    ui.weatherCondTv.visibility = if (condLabel.isNotBlank()) View.VISIBLE else View.GONE
+    ui.weatherSubTv.text = if (vis.showAmbientExtras) subDetails else ""
+    ui.weatherSubTv.visibility = if (vis.showAmbientExtras && subDetails.isNotBlank()) View.VISIBLE else View.GONE
+
     ui.hourlyRow.removeAllViews()
     if (vis.showHourlyForecast) {
-        intelligence.hourlyForecast.take(4).forEach { slot ->
+        intelligence.hourlyForecast.take(4).forEachIndexed { idx, slot ->
             val chip = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                background = dreamRoundedBg(Color.argb(102, 30, 41, 59), 8)
-                setPadding(dreamDp(7), dreamDp(3), dreamDp(7), dreamDp(3))
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = dreamRoundedBg(GLASS_FILL, 8, 1f, GLASS_BORDER)
+                setPadding(dreamDp(8), dreamDp(4), dreamDp(8), dreamDp(4))
             }
-            chip.addView(TextView(this).apply { text = "${slot.time} ${slot.icon} "; textSize = 10f; setTextColor(Color.parseColor("#CBD5E1")) })
-            chip.addView(TextView(this).apply { text = slot.temp; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE) })
-            ui.hourlyRow.addView(chip, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dreamDp(6) })
+            chip.addView(TextView(this).apply {
+                text = "${slot.time} ${slot.icon} "
+                textSize = 10.5f
+                setTextColor(Color.parseColor("#CBD5E1"))
+            })
+            chip.addView(TextView(this).apply {
+                text = slot.temp
+                textSize = 10.5f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+            })
+            ui.hourlyRow.addView(
+                chip,
+                LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                    if (idx > 0) marginStart = dreamDp(6)
+                },
+            )
         }
     }
     ui.hourlyRow.visibility = if (vis.showHourlyForecast && ui.hourlyRow.childCount > 0) View.VISIBLE else View.GONE
-    ui.warningTv.text = intelligence.warning
-    ui.warningCard.visibility = if (vis.showAmbientExtras && intelligence.warning.isNotBlank()) View.VISIBLE else View.GONE
-    ui.commuteTv.text = intelligence.commuteStatus
-    ui.commuteCard.visibility = if (vis.showAmbientExtras && intelligence.commuteStatus.isNotBlank()) View.VISIBLE else View.GONE
-    val energy = extractDreamEnergySummary(intelligence)
-    ui.energyTv.text = energy
-    ui.energyCard.visibility = if (vis.showAmbientExtras && energy.isNotBlank()) View.VISIBLE else View.GONE
-    ui.mediaCard.visibility = if (vis.showAmbientExtras && settings.showMedia && intelligence.mediaPlaying.isNotEmpty()) View.VISIBLE else View.GONE
-    ui.mediaBodyTv.text = intelligence.mediaPlaying.firstOrNull().orEmpty()
-    val anyChipVisible = ui.weatherCard.visibility == View.VISIBLE || ui.warningCard.visibility == View.VISIBLE ||
-        ui.commuteCard.visibility == View.VISIBLE || ui.energyCard.visibility == View.VISIBLE || ui.mediaCard.visibility == View.VISIBLE
-    ui.chipGridRow.visibility = if (anyChipVisible) View.VISIBLE else View.GONE
+
+    ui.warningTv.text = intelligence.warning.trim()
+    ui.warningChip.visibility = if (vis.showAmbientExtras && intelligence.warning.isNotBlank()) View.VISIBLE else View.GONE
+
     if (vis.showAmbientExtras) {
         renderDreamInsights(ui.insightsRow, intelligence.insights, deckIdx)
         renderDreamKpis(ui.kpiStripRow, intelligence.kpis, kpiPage)
+        ui.wallpaperCreditTv.visibility = if (ui.wallpaperCreditTv.text.isNotBlank()) View.VISIBLE else View.GONE
     } else {
         ui.insightsRow.visibility = View.GONE
         ui.kpiStripRow.visibility = View.GONE
@@ -358,15 +408,15 @@ internal fun Context.renderDreamInsights(insightsRow: LinearLayout, list: List<T
     insightsRow.removeAllViews()
     if (list.isEmpty()) { insightsRow.visibility = View.GONE; return }
     insightsRow.visibility = View.VISIBLE
-    val left = deckIdx % list.size
+    val left = deckIdx.mod(list.size)
     val indices = if (list.size > 1) listOf(left, (left + 1) % list.size) else listOf(left)
     indices.forEachIndexed { pos, idx ->
         val card = list[idx]
         val accent = parseDreamColorSafe(card.accentHex)
         val cv = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = dreamRoundedBg(GLASS_FILL, 12, 1f, GLASS_BORDER)
-            setPadding(dreamDp(14), dreamDp(11), dreamDp(14), dreamDp(11))
+            background = dreamRoundedBg(GLASS_FILL, 14, 1f, GLASS_BORDER)
+            setPadding(dreamDp(16), dreamDp(12), dreamDp(16), dreamDp(12))
         }
         cv.addView(TextView(this).apply {
             text = "${card.icon}  ${card.category}"
@@ -378,12 +428,12 @@ internal fun Context.renderDreamInsights(insightsRow: LinearLayout, list: List<T
         })
         cv.addView(TextView(this).apply {
             text = card.title
-            textSize = 14f
+            textSize = 14.5f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.WHITE)
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
-            setPadding(0, dreamDp(4), 0, dreamDp(2))
+            setPadding(0, dreamDp(5), 0, dreamDp(2))
         })
         cv.addView(TextView(this).apply {
             text = card.subtitle
@@ -395,7 +445,7 @@ internal fun Context.renderDreamInsights(insightsRow: LinearLayout, list: List<T
         insightsRow.addView(
             cv,
             LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
-                if (pos == 0 && indices.size > 1) marginEnd = dreamDp(10)
+                if (pos == 0 && indices.size > 1) marginEnd = dreamDp(12)
             },
         )
     }
@@ -403,18 +453,24 @@ internal fun Context.renderDreamInsights(insightsRow: LinearLayout, list: List<T
 
 internal fun Context.renderDreamKpis(kpiStripRow: LinearLayout, kpis: List<String>, kpiPage: Int) {
     kpiStripRow.removeAllViews()
-    if (kpis.isEmpty()) { kpiStripRow.visibility = View.GONE; return }
+    val visiblePills = selectDreamKpiPills(kpis, kpiPage)
+    if (visiblePills.isEmpty()) { kpiStripRow.visibility = View.GONE; return }
     kpiStripRow.visibility = View.VISIBLE
-    val pages = kpis.chunked(5)
-    pages[kpiPage % pages.size].forEach { item ->
+    visiblePills.forEach { (item, isPinned) ->
         val tv = TextView(this).apply {
             text = item
             textSize = 11f
-            setTextColor(Color.parseColor("#E2E8F0"))
+            setTextColor(Color.parseColor(if (isPinned) "#F8FAFC" else "#E2E8F0"))
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            background = dreamRoundedBg(GLASS_FILL, 12, 1f, GLASS_BORDER)
-            setPadding(dreamDp(12), dreamDp(6), dreamDp(12), dreamDp(6))
+            maxWidth = dreamDp(220)
+            background = dreamRoundedBg(
+                fillColor = if (isPinned) PINNED_KPI_FILL else GLASS_FILL,
+                radiusDp = 99,
+                strokeWidthDp = 1f,
+                strokeColor = if (isPinned) PINNED_KPI_BORDER else GLASS_BORDER,
+            )
+            setPadding(dreamDp(12), dreamDp(5), dreamDp(12), dreamDp(5))
         }
         kpiStripRow.addView(tv, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dreamDp(8) })
     }
