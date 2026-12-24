@@ -250,12 +250,10 @@ class LyricsLiveWallpaperService : WallpaperService() {
         }
     }
 
-    private companion object {
-        const val FRAME_ACTIVE_MS = 33L
-        const val FRAME_IDLE_MS = 15_000L
-    }
-
     companion object {
+        private const val FRAME_ACTIVE_MS = 33L
+        private const val FRAME_IDLE_MS = 15_000L
+
         @Volatile var externalPlaying: Boolean = false
     }
 }

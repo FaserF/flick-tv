@@ -40,13 +40,14 @@ enable/disable, export/import JSON configs, reset to defaults, or apply AI custo
 | `streaming-hub` | `native:streaming-hub` | Unified Disney+, Prime Video, Netflix hub with regional watch providers & Watch-Next |
 | `messaging-hub` | `native:messaging-hub` | Unified WhatsApp & Telegram inbox, contacts enrichment, encrypted 50-message ring buffer |
 | `app-store` | `native:app-store` | Unified Store Hub (F-Droid, GitHub Releases, WinGet, multi-APK installer, `fullFleet` `gplayapi`) |
-| `google-home` | `native:google-home` | `Merged | Google Home | Home Assistant` smart home hub, Matter commissioning & Gemini for Home |
+| `google-home` | `native:google-home` | `Merged / Google Home / Home Assistant` smart home hub, Matter commissioning & Gemini for Home |
 
 ---
 
 ## Embedded Rhino JVM JS Sandbox (`plugin-core:9.2.0`) & Node 24 Server Host
 
 Third-party GitHub and AI-generated plugins execute real JavaScript on **every** platform:
+
 - **Android & Windows Desktop:** Pure-JVM **Mozilla Rhino `1.7.15`** in interpreted mode (`optimizationLevel = -1`, DEX-safe) with strict `ClassShutter` blocking all Java/Kotlin/Android classes, instruction-count quota (`250,000`), `5 s` wall-clock timeout, domain-allowlisted `http.fetch`, and per-slug scoped `storage`.
 - **Server Audio Extensions (`hermes_music`):** Isolated **Node.js 24 LTS** `node:vm` runner (`server/plugins/music/runtime/sandbox_host.mjs`) bundled inside the container runtime image.
 - Installed third-party and AI bundles persist locally on disk under `thirdPartyStorageDir/<slug>/` and reload on startup.

@@ -13,11 +13,11 @@ Smart Home Launcher (`de.fabiseitz.launcher`, `GPL-3.0-only`) is a multi-module 
 | `:feature:cinema` | Multi-server Jellyfin/Emby vault, Live TV EPG, Seerr, offline downloads, network-aware bitrate presets |
 | `:feature:media-hub-ecosystem` | Native multi-provider `Music` app, SponsorBlock, synced lyrics, `LyricsLiveWallpaperService`, Cast Queue |
 | `:feature:video-hub` | 4-tier Video bridge (`SmartTube -> Morphe YT -> ReVanced YT -> Official YT`) |
-| `:feature:plugin-store` | Unified Store Hub (`Apps | Plugins | Audio Extensions | AI Studio`), Rhino JS persistence & `PluginFleetSyncEngine` |
+| `:feature:plugin-store` | Unified Store Hub (`Apps / Plugins / Audio Extensions / AI Studio`), Rhino JS persistence & `PluginFleetSyncEngine` |
 | `:feature:app-store` | F-Droid (`search.f-droid.org`), GitHub Releases, multi-APK/split-APK installer, `fullFleet` `gplayapi:3.4.0` |
 | `:feature:streaming-hub` | Regional TMDB/Seerr watch-provider hub, `TvContractCompat` Watch-Next & persisted `MediaSession` continuity |
 | `:feature:messaging-hub` | Unified WhatsApp/Telegram inbox, `READ_CONTACTS` enrichment, encrypted 50-message ring buffer, TV privacy blur |
-| `:feature:google-home` | `Merged | Google Home | Home Assistant` source switcher, Matter commissioning relay & Gemini for Home |
+| `:feature:google-home` | `Merged / Google Home / Home Assistant` source switcher, Matter commissioning relay & Gemini for Home |
 | `:feature:antigravity` | Agent control center, Shizuku AVF onboarding, Zero-G companion |
 | `:feature:privatedns` | Private DNS switcher, SSID/VPN/metered auto-switch rule editor, `ConnectivityManager` monitor, QS `TileService` |
 | `:feature:pixel-ai` | Local/OmniRoute fallback AI engine, app predictions & suggestion bar |
