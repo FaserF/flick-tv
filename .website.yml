@@ -1,0 +1,479 @@
+site:
+  title: Smart Home Launcher
+  description: Open-source Google TV-style launcher, Cinema (libmpv), native multi-provider Music Hub, 4-tier Video Bridge, Home Assistant MQTT & encrypted Cast for Android TV, Smartphones & Windows.
+  url: https://faserf.github.io/smarthome-launcher/
+  base_path: /smarthome-launcher
+  repo_url: https://github.com/FaserF/smarthome-launcher
+  branch: main
+  author: Fabian Seitz (FaserF)
+  default_lang: en
+  languages:
+    - code: en
+      label: English
+    - code: de
+      label: Deutsch
+  nav:
+    - label: Overview
+      short_label: Home
+      href: /
+      i18n_key: nav.home
+    - label: Showcase
+      href: /#showcase
+      i18n_key: nav.showcase
+    - label: Features
+      href: /#features
+      i18n_key: nav.features
+    - label: Downloads
+      href: /#downloads
+      i18n_key: nav.downloads
+    - label: Docs
+      href: /docs/
+      i18n_key: nav.docs
+  legal:
+    name: Fabian Seitz
+    hosting_provider: github-pages
+    uses_turnstile: false
+    uses_github_api: false
+
+theme:
+  brand_hue: 205
+  brand_chroma: 0.16
+  default_mode: auto
+  eco: app
+
+hero:
+  status_pill: 100% Free · GPL-3.0-only Open Source
+  status_tone: ok
+  status_icon: tv
+  title: One Unified Launcher for
+  highlight: TV, Phone & Desktop
+  subtitle: Google TV-style 10-ft D-Pad UI, Material 3 Expressive smartphone app & Windows Desktop (.exe) with native Cinema (libmpv), Multi-Provider Music Hub, 4-tier Video Bridge, Home Assistant MQTT & AES-256-GCM Cast.
+  light_image: docs/assets/screenshots/tv-home.webp
+  dark_image: docs/assets/screenshots/tv-home.webp
+  image_alt: Smart Home Launcher Compose TV home screen with apps dock and wallpapers
+  actions:
+    - label: Download Releases
+      href: https://github.com/FaserF/smarthome-launcher/releases
+      variant: primary
+      icon: download
+      external: true
+    - label: Read Docs
+      href: /docs/
+      variant: ghost
+      icon: book
+    - label: Fork on GitHub
+      href: https://github.com/FaserF/smarthome-launcher
+      variant: ghost
+      icon: github
+      external: true
+
+notice:
+  badge: Honest Project Notice · Vibe-Coded
+  title: Built for Fabian's Private Smart Home — Fork Freely, No Support Offered
+  body: This project is vibe-coded and built specifically for Fabian's own private Smart Home at home. You are free to use it, fork it, and let your own AI customize or extend it for your setup (GPL-3.0-only). Please note that NO support and NO feature requests are offered — only clean, universal Pull Requests are accepted.
+  icon: code
+  tone: warn
+  links:
+    - label: Contributing Guidelines
+      href: https://github.com/FaserF/smarthome-launcher/blob/main/CONTRIBUTING.md
+    - label: GPL-3.0 License
+      href: https://github.com/FaserF/smarthome-launcher/blob/main/LICENSE
+
+showcase_tabs:
+  heading: Real UI Across Living Room & Web Hub
+  lead: Sanitized captures from Compose TV (1920x1080) and the React Web Hub (2x DPR dark-only demo data).
+  tabs:
+    - id: tv-home
+      label: TV Home
+      icon: tv
+      badge: 10-ft D-Pad
+      title: Google TV-Style 10-ft Home & Profiles
+      subtitle: Smooth D-Pad navigation, dynamic dock, wallpapers, multi-user profiles, and a safe Kids mode.
+      bullets:
+        - Dynamic default TV dock with Core-6 Virtual Apps
+        - Built-in wallpapers & clean ambient styling
+        - Family profiles and PIN-protected Kids launcher
+      light_image: docs/assets/screenshots/tv-home.webp
+      dark_image: docs/assets/screenshots/tv-home.webp
+      image_alt: Smart Home Launcher TV Home screen
+    - id: tv-ha
+      label: Home Assistant
+      icon: home
+      badge: MQTT Auto-Discovery
+      title: Live Home Assistant Entity Drawer
+      subtitle: Control lights, scenes, and sensors straight from your TV via MQTT Auto-Discovery and REST.
+      bullets:
+        - Room and domain filters with optimistic toggles
+        - Zero hardcoded credentials — runtime ADB/JSON config
+        - Quick launch into HA Kiosk Dashboard
+      light_image: docs/assets/screenshots/tv-home-assistant.webp
+      dark_image: docs/assets/screenshots/tv-home-assistant.webp
+      image_alt: Smart Home Launcher Home Assistant drawer on Android TV
+    - id: tv-settings
+      label: Settings
+      icon: sliders
+      badge: Unified Adaptive
+      title: Unified Settings & Profiles
+      subtitle: Manage OS tweaks, ~49 Cinema options, Video Bridge priority, Cast pairs, Store & Plugins, and GPL credits.
+      bullets:
+        - Focus-clear TV split view & M3 Expressive phone shell
+        - Dedicated profiles, kids space, and wallpaper picker
+        - JSON import/export & offline-safe defaults
+      light_image: docs/assets/screenshots/tv-settings-focus.webp
+      dark_image: docs/assets/screenshots/tv-settings-focus.webp
+      image_alt: Smart Home Launcher focused TV settings screen
+    - id: web-media
+      label: Media Hub
+      icon: music
+      badge: Dark-only Web Hub
+      title: Cinema, Music & Hermes Web Hub
+      subtitle: Companion React Hub (dark-only UI) displaying synthetic demo media, smart home, and Hermes views.
+      bullets:
+        - Multi-provider Music queue across Spotify, YT Music & Jellyfin
+        - Smart Home entity controls and device overview
+        - Integrated Hermes AI command workspace
+      light_image: docs/assets/screenshots/web-media-dark.webp
+      dark_image: docs/assets/screenshots/web-media-dark.webp
+      image_alt: Smart Home Launcher Web Hub media overview in dark mode
+    - id: web-overview
+      label: Web Overview
+      icon: layers
+      badge: Dark-only Web Hub
+      title: Fleet Overview, Smart Home & Hermes
+      subtitle: Browser companion dashboard for overview metrics, smart home controls, Hermes commands, and settings.
+      bullets:
+        - Real-time synthetic demo overview layout
+        - Paired device and service health snapshots
+        - Consistent design tokens across Web, TV & Mobile
+      light_image: docs/assets/screenshots/web-overview-dark.webp
+      dark_image: docs/assets/screenshots/web-overview-dark.webp
+      image_alt: Smart Home Launcher Web Hub main overview in dark mode
+
+bento:
+  heading: Core-6 Virtual Apps & Platform Stack
+  lead: Modular Kotlin + Compose Multiplatform architecture uniting TV, smartphone, and Windows Desktop with zero vendor lock-in.
+  cards:
+    - eyebrow: Virtual App 1
+      title: Unified Settings & Plugins
+      body: Adaptive settings for launcher, ~49 Cinema options, subtitles, Video Bridge priority, Cast pairing, Store & Plugins, and GPL-3.0 credits.
+      icon: sliders
+      col_span: 4
+      href: /docs/plugins/
+      link_label: Plugin docs
+    - eyebrow: Virtual App 2
+      title: Dual-Transport Remote Control
+      body: Companion TV remote over WebSocket (:8765) and Wireless ADB with Safety Rule 1 debloat tools, file browser, and safe tweaks.
+      icon: terminal
+      col_span: 4
+      href: /docs/adb-settings/
+      link_label: ADB docs
+    - eyebrow: Virtual App 3
+      title: Cinema (libmpv)
+      body: Isolated :player process with GLSL shaders (Anime4K, ArtCNN), AFR/HDR tone mapping, Jellyfin/Emby vault, Live TV EPG, and Seerr requests.
+      icon: video
+      col_span: 4
+      href: /docs/cinema-music-video-cast/
+      link_label: Cinema docs
+    - eyebrow: Virtual App 4
+      title: 100% Native Music Hub
+      body: Unified audio across Spotify, YouTube Music, Jellyfin/Emby, SoundCloud & Radio with gapless dual-deck playback, synced lyrics, and SponsorBlock.
+      icon: music
+      col_span: 6
+      light_image: docs/assets/screenshots/web-smarthome-dark.webp
+      dark_image: docs/assets/screenshots/web-smarthome-dark.webp
+      image_alt: Smart Home Launcher Web Hub smart home controls
+    - eyebrow: Virtual App 5
+      title: 4-Tier Video Bridge
+      body: SmartTube → Morphe YouTube → ReVanced YouTube → Official YouTube priority routing with Preview Channels and instant signed-in search.
+      icon: play
+      col_span: 6
+      light_image: docs/assets/screenshots/tv-kids.webp
+      dark_image: docs/assets/screenshots/tv-kids.webp
+      image_alt: Smart Home Launcher Kids mode screen
+    - eyebrow: Virtual App 6
+      title: Hermes AI Command Center
+      body: Integrated Command Center and 13 adaptive virtual apps spanning device vitals, smart home actions, and quick AI chips.
+      icon: bot
+      col_span: 4
+      light_image: docs/assets/screenshots/web-hermes-dark.webp
+      dark_image: docs/assets/screenshots/web-hermes-dark.webp
+      image_alt: Smart Home Launcher Web Hub Hermes view
+    - eyebrow: Connectivity
+      title: Home Assistant MQTT Auto-Discovery
+      body: Zero-config MQTT discovery entities plus live REST dashboard grid with room/domain filters and optimistic state toggles.
+      icon: home
+      col_span: 4
+      href: /docs/home-assistant-protocol/
+      link_label: Protocol docs
+    - eyebrow: Security
+      title: AES-256-GCM Encrypted Cast
+      body: Cross-device _faserf-cast._tcp. casting between Phone, TV & Windows using ECDH pairing with 6-digit confirmation and encrypted WebSocket frames.
+      icon: lock
+      col_span: 4
+      href: /docs/windows-desktop/
+      link_label: Desktop & Cast
+
+editions_or_downloads:
+  heading: Per-ABI Builds & Downloads
+  lead: 100% free GPL-3.0-only builds published on GitHub Releases — choose the package matching your device.
+  items:
+    - title: Android TV-Only (armeabi-v7a)
+      subtitle: Optimized leanback-required build for 32-bit Android TV / Google TV boxes & TCL TVs.
+      badge: TV Only
+      icon: tv
+      href: https://github.com/FaserF/smarthome-launcher/releases
+      cta_label: Open Releases
+      meta:
+        - flick-tv-armeabi-v7a-tvonly.apk
+        - GPL-3.0-only
+    - title: Dual TV + Phone (arm64-v8a)
+      subtitle: Full adaptive launcher combining 10-ft TV D-Pad UI and Material 3 Expressive smartphone mode.
+      badge: Recommended
+      icon: cpu
+      href: https://github.com/FaserF/smarthome-launcher/releases
+      cta_label: Open Releases
+      meta:
+        - flick-arm64-v8a.apk
+        - flick-fullfleet-arm64-v8a.apk
+    - title: Universal Fallback APK
+      subtitle: Broad compatibility APK covering multiple ABIs when you are unsure of device architecture.
+      badge: Universal
+      icon: download
+      href: https://github.com/FaserF/smarthome-launcher/releases
+      cta_label: Open Releases
+      meta:
+        - flick-tv-release.apk
+        - GitHub Releases
+    - title: Windows Desktop (x64)
+      subtitle: Compose Desktop app bundling libmpv-2.dll, XInput gamepad support, DPAPI secrets & JmDNS Cast.
+      badge: Desktop
+      icon: server
+      href: https://github.com/FaserF/smarthome-launcher/releases
+      cta_label: Open Releases
+      meta:
+        - SmartHomeLauncher-windows-x64.exe / .zip
+        - Windows 10/11
+
+contact_modal:
+  enabled: false
+
+docs:
+  enabled: true
+  dir: docs
+  title: Smart Home Launcher Docs
+  include_changelog: true
+  include_security: true
+  include_architecture: false
+  exclude:
+    - "screenshots/about.png"
+    - "screenshots/README.md"
+
+i18n:
+  en:
+    nav:
+      home: Overview
+      showcase: Showcase
+      features: Features
+      downloads: Downloads
+      docs: Docs
+    footer:
+      imprint: Imprint (§ 5 DDG)
+      privacy: Privacy Policy (DSGVO)
+    hero:
+      status_pill: 100% Free · GPL-3.0-only Open Source
+      title: One Unified Launcher for
+      highlight: TV, Phone & Desktop
+      subtitle: Google TV-style 10-ft D-Pad UI, Material 3 Expressive smartphone app & Windows Desktop (.exe) with native Cinema (libmpv), Multi-Provider Music Hub, 4-tier Video Bridge, Home Assistant MQTT & AES-256-GCM Cast.
+      action:
+        "0": Download Releases
+        "1": Read Docs
+        "2": Fork on GitHub
+    notice:
+      badge: Honest Project Notice · Vibe-Coded
+      title: Built for Fabian's Private Smart Home — Fork Freely, No Support Offered
+      body: This project is vibe-coded and built specifically for Fabian's own private Smart Home at home. You are free to use it, fork it, and let your own AI customize or extend it for your setup (GPL-3.0-only). Please note that NO support and NO feature requests are offered — only clean, universal Pull Requests are accepted.
+      link:
+        "0": Contributing Guidelines
+        "1": GPL-3.0 License
+    showcase:
+      heading: Real UI Across Living Room & Web Hub
+      lead: Sanitized captures from Compose TV (1920x1080) and the React Web Hub (2x DPR dark-only demo data).
+      tv-home:
+        label: TV Home
+        title: Google TV-Style 10-ft Home & Profiles
+        subtitle: Smooth D-Pad navigation, dynamic dock, wallpapers, multi-user profiles, and a safe Kids mode.
+      tv-ha:
+        label: Home Assistant
+        title: Live Home Assistant Entity Drawer
+        subtitle: Control lights, scenes, and sensors straight from your TV via MQTT Auto-Discovery and REST.
+      tv-settings:
+        label: Settings
+        title: Unified Settings & Profiles
+        subtitle: Manage OS tweaks, ~49 Cinema options, Video Bridge priority, Cast pairs, Store & Plugins, and GPL credits.
+      web-media:
+        label: Media Hub
+        title: Cinema, Music & Hermes Web Hub
+        subtitle: Companion React Hub (dark-only UI) displaying synthetic demo media, smart home, and Hermes views.
+      web-overview:
+        label: Web Overview
+        title: Fleet Overview, Smart Home & Hermes
+        subtitle: Browser companion dashboard for overview metrics, smart home controls, Hermes commands, and settings.
+    bento:
+      heading: Core-6 Virtual Apps & Platform Stack
+      lead: Modular Kotlin + Compose Multiplatform architecture uniting TV, smartphone, and Windows Desktop with zero vendor lock-in.
+      "0":
+        eyebrow: Virtual App 1
+        title: Unified Settings & Plugins
+        body: Adaptive settings for launcher, ~49 Cinema options, subtitles, Video Bridge priority, Cast pairing, Store & Plugins, and GPL-3.0 credits.
+        link_label: Plugin docs
+      "1":
+        eyebrow: Virtual App 2
+        title: Dual-Transport Remote Control
+        body: Companion TV remote over WebSocket (:8765) and Wireless ADB with Safety Rule 1 debloat tools, file browser, and safe tweaks.
+        link_label: ADB docs
+      "2":
+        eyebrow: Virtual App 3
+        title: Cinema (libmpv)
+        body: Isolated :player process with GLSL shaders (Anime4K, ArtCNN), AFR/HDR tone mapping, Jellyfin/Emby vault, Live TV EPG, and Seerr requests.
+        link_label: Cinema docs
+      "3":
+        eyebrow: Virtual App 4
+        title: 100% Native Music Hub
+        body: Unified audio across Spotify, YouTube Music, Jellyfin/Emby, SoundCloud & Radio with gapless dual-deck playback, synced lyrics, and SponsorBlock.
+      "4":
+        eyebrow: Virtual App 5
+        title: 4-Tier Video Bridge
+        body: SmartTube → Morphe YouTube → ReVanced YouTube → Official YouTube priority routing with Preview Channels and instant signed-in search.
+      "5":
+        eyebrow: Virtual App 6
+        title: Hermes AI Command Center
+        body: Integrated Command Center and 13 adaptive virtual apps spanning device vitals, smart home actions, and quick AI chips.
+      "6":
+        eyebrow: Connectivity
+        title: Home Assistant MQTT Auto-Discovery
+        body: Zero-config MQTT discovery entities plus live REST dashboard grid with room/domain filters and optimistic state toggles.
+        link_label: Protocol docs
+      "7":
+        eyebrow: Security
+        title: AES-256-GCM Encrypted Cast
+        body: Cross-device _faserf-cast._tcp. casting between Phone, TV & Windows using ECDH pairing with 6-digit confirmation and encrypted WebSocket frames.
+        link_label: Desktop & Cast
+    downloads:
+      heading: Per-ABI Builds & Downloads
+      lead: 100% free GPL-3.0-only builds published on GitHub Releases — choose the package matching your device.
+      "0":
+        title: Android TV-Only (armeabi-v7a)
+        subtitle: Optimized leanback-required build for 32-bit Android TV / Google TV boxes & TCL TVs.
+      "1":
+        title: Dual TV + Phone (arm64-v8a)
+        subtitle: Full adaptive launcher combining 10-ft TV D-Pad UI and Material 3 Expressive smartphone mode.
+      "2":
+        title: Universal Fallback APK
+        subtitle: Broad compatibility APK covering multiple ABIs when you are unsure of device architecture.
+      "3":
+        title: Windows Desktop (x64)
+        subtitle: Compose Desktop app bundling libmpv-2.dll, XInput gamepad support, DPAPI secrets & JmDNS Cast.
+  de:
+    nav:
+      home: Übersicht
+      showcase: Einblicke
+      features: Funktionen
+      downloads: Downloads
+      docs: Doku
+    footer:
+      imprint: Impressum (§ 5 DDG)
+      privacy: Datenschutz (DSGVO)
+    hero:
+      status_pill: 100 % kostenlos · GPL-3.0-only Open Source
+      title: Ein Launcher für
+      highlight: TV, Smartphone & Desktop
+      subtitle: Google-TV-inspirierte 10-ft-D-Pad-Oberfläche, Material-3-Expressive-Smartphone-App & Windows-Desktop (.exe) mit nativem Cinema (libmpv), Multi-Provider-Musik-Hub, 4-Stufen-Video-Bridge, Home-Assistant-MQTT & AES-256-GCM-Cast.
+      action:
+        "0": Releases herunterladen
+        "1": Doku lesen
+        "2": Auf GitHub forken
+    notice:
+      badge: Ehrlicher Projekt-Hinweis · Vibe-Coded
+      title: Für Fabians privates Smart Home gebaut — Frei forkbar, kein Support
+      body: Dieses Projekt ist vibe-coded und gezielt für Fabians eigenes privates Smart Home zu Hause entstanden. Jeder darf es frei nutzen, forken und von der eigenen KI anpassen oder erweitern lassen (GPL-3.0-only). Es gibt ausdrücklich KEINEN Support und KEINE Feature-Requests — angenommen werden ausschließlich saubere, universelle Pull Requests.
+      link:
+        "0": Contributing-Hinweise
+        "1": GPL-3.0-Lizenz
+    showcase:
+      heading: Echte UI aus Wohnzimmer & Web-Hub
+      lead: Bereinigte Aufnahmen aus Compose TV (1920x1080) und dem React-Web-Hub (2x DPR, nur Dark-Mode, synthetische Demodaten).
+      tv-home:
+        label: TV-Startseite
+        title: Google-TV-10-ft-Startseite & Profile
+        subtitle: Flüssige D-Pad-Navigation, dynamisches Dock, Hintergrundbilder, Benutzerprofile und ein sicherer Kinder-Modus.
+      tv-ha:
+        label: Home Assistant
+        title: Live-Home-Assistant-Entitäten-Drawer
+        subtitle: Steuere Lampen, Szenen und Sensoren direkt am TV via MQTT Auto-Discovery und REST.
+      tv-settings:
+        label: Einstellungen
+        title: Einheitliche Einstellungen & Profile
+        subtitle: OS-Tweaks, ~49 Cinema-Optionen, Video-Bridge-Priorität, Cast-Kopplung, Store & Plugins sowie GPL-Credits.
+      web-media:
+        label: Media-Hub
+        title: Cinema-, Musik- & Hermes-Web-Hub
+        subtitle: Begleitender React-Hub (nur Dark-Mode) mit synthetischen Demodaten für Medien, Smart Home und Hermes.
+      web-overview:
+        label: Web-Übersicht
+        title: Übersicht, Smart Home & Hermes
+        subtitle: Browser-Dashboard für Systemübersicht, Smart-Home-Steuerung, Hermes-Befehle und Einstellungen.
+    bento:
+      heading: Core-6 Virtual Apps & Plattform-Stack
+      lead: Modulare Kotlin- und Compose-Multiplatform-Architektur für TV, Smartphone und Windows-Desktop ohne Vendor-Lock-in.
+      "0":
+        eyebrow: Virtual App 1
+        title: Einheitliche Einstellungen & Plugins
+        body: Adaptive Einstellungen für Launcher, ~49 Cinema-Optionen, Untertitel, Video-Bridge-Priorität, Cast, Store & Plugins sowie GPL-3.0-Credits.
+        link_label: Plugin-Doku
+      "1":
+        eyebrow: Virtual App 2
+        title: Dual-Transport-Fernbedienung
+        body: TV-Fernbedienung über WebSocket (:8765) und Wireless ADB mit Safety-Rule-1-Debloat, Dateibrowser und Tweaks.
+        link_label: ADB-Doku
+      "2":
+        eyebrow: Virtual App 3
+        title: Cinema (libmpv)
+        body: Isolierter :player-Prozess mit GLSL-Shadern (Anime4K, ArtCNN), AFR/HDR-Tone-Mapping, Jellyfin/Emby, Live-TV-EPG und Seerr.
+        link_label: Cinema-Doku
+      "3":
+        eyebrow: Virtual App 4
+        title: 100 % nativer Musik-Hub
+        body: Einheitliches Audio für Spotify, YouTube Music, Jellyfin/Emby, SoundCloud & Radio mit Dual-Deck-Playback, Lyrics und SponsorBlock.
+      "4":
+        eyebrow: Virtual App 5
+        title: 4-Stufen-Video-Bridge
+        body: SmartTube → Morphe YouTube → ReVanced YouTube → Official YouTube mit Preview-Kanälen und schneller Suche.
+      "5":
+        eyebrow: Virtual App 6
+        title: Hermes AI Command Center
+        body: Integriertes Command Center und 13 adaptive virtuelle Apps für Systemstatus, Smart-Home-Aktionen und schnelle KI-Chips.
+      "6":
+        eyebrow: Konnektivität
+        title: Home Assistant MQTT Auto-Discovery
+        body: Zero-Config-MQTT-Discovery sowie Live-REST-Dashboard mit Raum-/Domain-Filtern und optimistischen Toggles.
+        link_label: Protokoll-Doku
+      "7":
+        eyebrow: Sicherheit
+        title: AES-256-GCM-verschlüsseltes Cast
+        body: Geräteübergreifendes _faserf-cast._tcp.-Casting zwischen Phone, TV & Windows mit ECDH-Kopplung und 6-stelliger Bestätigung.
+        link_label: Desktop & Cast
+    downloads:
+      heading: Per-ABI-Builds & Downloads
+      lead: 100 % kostenlose GPL-3.0-only-Builds auf GitHub Releases — wähle das passende Paket für dein Gerät.
+      "0":
+        title: Android TV-Only (armeabi-v7a)
+        subtitle: Optimierter Leanback-Build für 32-Bit-Android-TV-/Google-TV-Boxen & TCL-TVs.
+      "1":
+        title: Dual TV + Phone (arm64-v8a)
+        subtitle: Adaptiver Launcher mit 10-ft-TV-D-Pad-UI und Material-3-Expressive-Smartphone-Modus.
+      "2":
+        title: Universelle Fallback-APK
+        subtitle: Breite Kompatibilität für mehrere ABIs, wenn die Gerätearchitektur unklar ist.
+      "3":
+        title: Windows-Desktop (x64)
+        subtitle: Compose-Desktop-App mit gebündelter libmpv-2.dll, XInput-Gamepad, DPAPI & JmDNS-Cast.

@@ -1,5 +1,7 @@
 # Contributing
 
+> **Project Notice:** Smart Home Launcher is **vibe-coded** and built for Fabian's own private Smart Home. Feel free to use, fork, and let your own AI customize or extend it. **No support and no feature requests are offered** — only clean, universal Pull Requests are accepted.
+
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the code layout. Development requires JDK 21 and Android SDK 35.
 
 ## Checks

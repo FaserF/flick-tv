@@ -11,7 +11,7 @@ Theme files contain a name and colours, without account information or launcher 
 Importing an identical theme selects the existing one. To import a changed palette under the
 same name, remove the old import first or give the edited file a different theme name.
 
-The [example theme](examples/graphite.theme.json) can be edited in a text editor:
+The [example theme](https://github.com/FaserF/smarthome-launcher/blob/main/docs/examples/graphite.theme.json) can be edited in a text editor:
 
 ```json
 {

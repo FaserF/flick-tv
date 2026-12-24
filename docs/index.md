@@ -1,5 +1,7 @@
 # Smart Home Launcher Documentation
 
+> **Project Notice (Personal & Vibe-Coded):** This project is **vibe-coded** and built for Fabian's own private Smart Home at home. You are welcome to freely use it, fork it, and let your own AI customize or extend it — **no support and no feature requests are offered**; only clean, universal Pull Requests are accepted.
+
 Welcome to **Smart Home Launcher** (`de.fabiseitz.launcher`, `GPL-3.0-only`) — a universal All-in-One launcher for **Android TV / Google TV**, **Android Smartphones**, and **Windows Desktop** integrating Home Assistant MQTT Auto-Discovery, Hermes Agent, Cinema (`libmpv`), Native Multi-Provider Music Hub, and a 4-tier Video Bridge.
 
 ## Core-6 Virtual Apps

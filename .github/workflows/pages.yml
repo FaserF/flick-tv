@@ -1,9 +1,16 @@
-name: Deploy GitHub Pages Docs
+name: Deploy Flagship Website & Docs
 
 on:
   push:
     branches: [main]
-    paths: ["docs/**", "README.md", ".github/workflows/pages.yml"]
+    paths:
+      - ".website.yml"
+      - "docs/**"
+      - "README.md"
+      - "ARCHITECTURE.md"
+      - "SECURITY.md"
+      - "CONTRIBUTING.md"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
@@ -12,20 +19,17 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: "pages-${{ github.ref }}"
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: docs
-      - id: deployment
-        uses: actions/deploy-pages@v4
+  website:
+    uses: FaserF/repo-template/.github/workflows/reusable-website.yml@main
+    with:
+      deploy_target: "github-pages"
+      config_path: ".website.yml"
+      live_url: "https://faserf.github.io/smarthome-launcher/"
+      template_ref: "main"
+      node_version: "24"
+    secrets:
+      LEGAL_IMPRESSUM_ADDRESS: ${{ secrets.LEGAL_IMPRESSUM_ADDRESS }}
