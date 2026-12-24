@@ -6,7 +6,9 @@ import asyncio
 from unittest.mock import AsyncMock, patch
 
 from server.hermes_hub import media_backdrop
-from server.hermes_hub.tv_screensaver_insights import build_screensaver_insights_and_kpis
+from server.hermes_hub.tv_screensaver_insights import (
+    build_screensaver_insights_and_kpis,
+)
 
 
 def test_media_backdrop_caches_and_resolves_fallback() -> None:
