@@ -14,12 +14,9 @@
         <service
             android:name=".cast.PhoneCastService"
             tools:node="remove" />
-        <!-- Remove phone-only Glance widget, Android Auto CarAppService, and Live Wallpaper on TV-only builds. -->
+        <!-- Remove phone-only Glance widget and Live Wallpaper on TV-only builds. -->
         <receiver
             android:name="de.faserf.mediahub.widgets.FaserfMediaGlanceWidgetReceiver"
-            tools:node="remove" />
-        <service
-            android:name="de.faserf.mediahub.auto.FaserfCarAppService"
             tools:node="remove" />
         <service
             android:name="de.faserf.mediahub.wallpaper.LyricsLiveWallpaperService"

@@ -95,7 +95,7 @@ internal class NsdResolveQueue<T>(
  */
 class NsdCastDiscovery(
     context: Context,
-    private val registry: CastPeerRegistry = CastPeerRegistry(),
+    val registry: CastPeerRegistry = CastPeerRegistry(),
     private val serviceType: String = CastProtocol.DNS_SD_SERVICE_TYPE,
 ) : CastDiscovery, CastServiceAdvertiser {
     private val nsd = context.applicationContext.getSystemService(Context.NSD_SERVICE) as? NsdManager

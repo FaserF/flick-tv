@@ -169,6 +169,7 @@ class RemoteSettingsSyncBridge(
             "phone_compact_margins",
             "phone_one_hand_reachability",
             "phone_icon_shape",
+            "phone_themed_icons",
             "phone_icon_scale",
             "phone_home_labels",
             "phone_drawer_labels",
@@ -216,6 +217,7 @@ class RemoteSettingsSyncBridge(
             "phone_compact_margins",
             "phone_one_hand_reachability",
             "phone_icon_shape",
+            "phone_themed_icons",
             "phone_icon_scale",
             "phone_home_labels",
             "phone_drawer_labels",
@@ -227,6 +229,12 @@ class RemoteSettingsSyncBridge(
             "phone_qsb_qr",
             "phone_qsb_ai",
         )
+
+        @Volatile
+        var phonePrefsExporter: (() -> JSONObject?)? = null
+
+        @Volatile
+        var phonePrefsApplier: ((JSONObject) -> Unit)? = null
 
         fun filterSafePatch(raw: JSONObject): JSONObject = JSONObject().apply {
             raw.keys().forEach { key ->

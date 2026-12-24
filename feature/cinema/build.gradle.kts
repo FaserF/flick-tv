@@ -25,10 +25,10 @@ android {
 dependencies {
     api(project(":core:faserf-common"))
     api(project(":core:cinema-engine"))
-    api("de.faserf:cinema-protocol-core:8.10.0")
-    api("de.faserf:cast-core:8.10.0")
-    api("de.faserf:video-bridge-core:8.10.0")
-    api("de.faserf:integration-core:8.10.0")
+    api("de.faserf:cinema-protocol-core:9.1.0")
+    api("de.faserf:cast-core:9.1.0")
+    api("de.faserf:video-bridge-core:9.1.0")
+    api("de.faserf:integration-core:9.1.0")
 
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.foundation:foundation")

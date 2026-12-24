@@ -73,6 +73,21 @@ class FaserfConfigReceiver : BroadcastReceiver() {
                             de.faserf.common.UnifiedWallpaperStore.updateSettings(context, intervalSeconds = sec)
                             JSONObject().put("ok", true).put("store", "wallpaper").put("key", key).put("value", sec)
                         }
+                        "phone_icon_shape", "phone_themed_icons", "phone_grid_cols", "phone_grid_rows",
+                        "phone_auto_dpi", "phone_auto_dpi_grid", "phone_dock_slots", -> {
+                            val normKey = if (key == "phone_auto_dpi") "phone_auto_dpi_grid" else key
+                            val prefs = app.flick.tv.phone.PhoneLauncherPrefsStore.get(context)
+                            val patch = JSONObject().apply {
+                                when (normKey) {
+                                    "phone_icon_shape" -> put(normKey, value.uppercase())
+                                    "phone_themed_icons", "phone_auto_dpi_grid" -> put(normKey, value.equals("true", true) || value == "1")
+                                    else -> put(normKey, value.toIntOrNull() ?: return@apply)
+                                }
+                            }
+                            prefs.applySyncPatch(patch)
+                            JSONObject().put("ok", true).put("store", "phone_prefs").put("key", key)
+                                .put("value", prefs.exportSyncJson().opt(normKey))
+                        }
                         else -> ConfigCommandRouter.set(adapter, key, value)
                     }
                 }
@@ -82,7 +97,14 @@ class FaserfConfigReceiver : BroadcastReceiver() {
                     st.put("seerr_connected", host.configStore.current.seerrConnected)
                     JSONObject().put("ok", true).put("wallpaper", st)
                 }
-                "get" -> ConfigCommandRouter.get(adapter, intent.getStringExtra("key").orEmpty())
+                "get" -> {
+                    val key = intent.getStringExtra("key").orEmpty()
+                    val normKey = if (key == "phone_auto_dpi") "phone_auto_dpi_grid" else key
+                    if (normKey in setOf("phone_icon_shape", "phone_themed_icons", "phone_grid_cols", "phone_grid_rows", "phone_auto_dpi_grid", "phone_dock_slots")) {
+                        val v = app.flick.tv.phone.PhoneLauncherPrefsStore.get(context).exportSyncJson().opt(normKey)
+                        JSONObject().put("ok", true).put("store", "phone_prefs").put("key", key).put("value", v)
+                    } else ConfigCommandRouter.get(adapter, key)
+                }
                 "reset" -> ConfigCommandRouter.reset(adapter, intent.getStringExtra("key").orEmpty())
                 "list_settings" -> ConfigCommandRouter.listSettings(adapter)
                 "dump_config" -> JSONObject().put("ok", true).put("config", host.configStore.redactedSummaryJson())

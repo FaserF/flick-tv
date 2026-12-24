@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Fetches remote sidecar subtitle files (`.srt`, `.ass`, `.vtt`, etc.) locally into cacheDir
- * before calling mpv `sub-add`, mirroring Plezy KMP's `SidecarFetcher`.
+ * before calling mpv `sub-add`.
  *
  * Credentials in [headers] are attached ONLY when the subtitle URL (and every redirect hop)
  * shares the same origin as [streamUrl].

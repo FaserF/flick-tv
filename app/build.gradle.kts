@@ -60,6 +60,9 @@ android {
         jniLibs { useLegacyPackaging = false }
     }
     buildFeatures { compose = true; buildConfig = true }
+    composeCompiler {
+        stabilityConfigurationFile = rootProject.layout.projectDirectory.file("compose_stability.conf")
+    }
     signingConfigs {
         if (signingConfigured) create("release") {
             storeFile = file(releaseStore!!)
@@ -108,18 +111,18 @@ dependencies {
     implementation(project(":feature:pixel-ai"))
     implementation(project(":feature:integrations"))
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
-    implementation("de.faserf:updater-core:8.10.0")
-    implementation("de.faserf:updater-ui:8.10.0")
-    implementation("de.faserf:virtual-apps-core:8.10.0")
-    implementation("de.faserf:settings-ui:8.10.0")
-    implementation("de.faserf:tv-remote-core:8.10.0")
-    implementation("de.faserf:hermes-virtual-apps:8.10.0")
-    implementation("de.faserf:automation-core:8.10.0")
-    implementation("de.faserf:cast-core:8.10.0")
-    implementation("de.faserf:cinema-protocol-core:8.10.0")
-    implementation("de.faserf:video-bridge-core:8.10.0")
-    implementation("de.faserf:media-core:8.10.0")
-    implementation("de.faserf:plugin-core:8.10.0")
+    implementation("de.faserf:updater-core:9.1.0")
+    implementation("de.faserf:updater-ui:9.1.0")
+    implementation("de.faserf:virtual-apps-core:9.1.0")
+    implementation("de.faserf:settings-ui:9.1.0")
+    implementation("de.faserf:tv-remote-core:9.1.0")
+    implementation("de.faserf:hermes-virtual-apps:9.1.0")
+    implementation("de.faserf:automation-core:9.1.0")
+    implementation("de.faserf:cast-core:9.1.0")
+    implementation("de.faserf:cinema-protocol-core:9.1.0")
+    implementation("de.faserf:video-bridge-core:9.1.0")
+    implementation("de.faserf:media-core:9.1.0")
+    implementation("de.faserf:plugin-core:9.1.0")
     implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.32.0")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.activity:activity-compose:1.9.3")

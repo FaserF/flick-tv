@@ -99,7 +99,12 @@ class HaMqttBridgeService : Service() {
             mqtt.publish("$base/update/${st.target}/state", st.toJson().toString(), retained = true)
         }
         fleetUpdater = FleetUpdateOrchestrator(this, configStore, adb, mqtt, scope)
-        remoteSettings = RemoteSettingsSyncBridge(configStore, mqtt)
+        remoteSettings = RemoteSettingsSyncBridge(
+            configStore = configStore,
+            mqtt = mqtt,
+            onExportPhonePrefs = { RemoteSettingsSyncBridge.phonePrefsExporter?.invoke() },
+            onApplyPhonePrefs = { RemoteSettingsSyncBridge.phonePrefsApplier?.invoke(it) },
+        )
 
         registerMqttHandlers()
         val companionAuth = de.faserf.hamqtt.companion.CompanionAuthStore(this)

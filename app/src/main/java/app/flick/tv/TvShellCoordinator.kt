@@ -438,10 +438,16 @@ internal fun TvShellCoordinator(
                 onPlayPrimary = {
                     val target = resolvePreferredMediaTarget(detail.isLive, detail.streamUrl.isNotBlank(), true, ecoCfg.mediaHubVideoPlayerMode)
                     launchMediaTarget(context, target, ecosystem.configStore, detail.streamUrl, detail.title,
-                        onNativePlay = { ecosystem.openOverlay(EcosystemOverlay.Cinema); selectedMediaDetail = null },
+                        onNativePlay = {
+                            ecosystem.openOverlay(EcosystemOverlay.Cinema(initialItemId = detail.jellyfinItemId.ifBlank { detail.id }))
+                            selectedMediaDetail = null
+                        },
                         onExternalPlay = { _, u -> openExternalVideo(context, ecosystem.configStore, u, onMessage) })
                 },
-                onPlayJellyfin = { ecosystem.openOverlay(EcosystemOverlay.Cinema); selectedMediaDetail = null },
+                onPlayJellyfin = {
+                    ecosystem.openOverlay(EcosystemOverlay.Cinema(initialItemId = detail.jellyfinItemId.ifBlank { detail.id }))
+                    selectedMediaDetail = null
+                },
                 onPlayNative = { onSelectTab(LauncherTab.MoviesTv); selectedMediaDetail = null },
                 onRequestSeerr = {
                     val sid = detail.seerrId ?: return@MediaDetailOverlay

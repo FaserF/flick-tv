@@ -11,6 +11,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -72,11 +73,16 @@ import de.faserf.common.SeerrWallpaperItem
 import de.faserf.common.UnifiedWallpaperStore
 import de.faserf.common.WallpaperSourceMode
 import de.faserf.common.withAppLocale
+import de.faserf.designsystem.glass.AttachFrameTimeGovernor
 import de.faserf.designsystem.glass.FaserfSkeletonClockProvider
+import de.faserf.designsystem.glass.FrameTimeGovernor
 import de.faserf.designsystem.glass.LocalFaserfGlassTier
 import de.faserf.designsystem.glass.rememberAdaptiveGlassTier
+import de.faserf.designsystem.motion.LocalMorphOriginRegistry
+import de.faserf.designsystem.motion.MorphOriginRegistry
 import de.faserf.designsystem.motion.SharedContainerMorphHost
 import de.faserf.mediahub.phone.MusicPhoneScreen
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -210,12 +216,30 @@ class MainActivity : ComponentActivity() {
                 Density(baseDensity.density, baseDensity.fontScale * tuning.uiTextScale.coerceIn(0.8f, 1.6f))
             }
             val localizedContext = remember(this, ecoCfg.appLanguage) { this.withAppLocale(ecoCfg.appLanguage) }
+            val detectedGlassTier = rememberAdaptiveGlassTier()
+            var activeGlassTier by remember(detectedGlassTier) { mutableStateOf(detectedGlassTier) }
+            val frameGovernor = remember(detectedGlassTier) { FrameTimeGovernor(initialTier = detectedGlassTier) }
+            val morphOrigins = remember { MorphOriginRegistry() }
+            val overlayBackProgress = remember { mutableFloatStateOf(0f) }
+            AttachFrameTimeGovernor(governor = frameGovernor, window = window) { next -> activeGlassTier = next }
+            LaunchedEffect(ecoCfg.jellyfinUrl, ecoCfg.jellyfinApiKey, ecoCfg.seerrUrl, ecoCfg.seerrApiKey) {
+                if (ecoCfg.jellyfinUrl.isNotBlank() || ecoCfg.seerrUrl.isNotBlank()) ecosystem.syncCinemaVault()
+            }
+            PredictiveBackHandler(enabled = ecoOverlay != EcosystemOverlay.None) { progressFlow ->
+                try {
+                    progressFlow.collect { ev -> overlayBackProgress.floatValue = ev.progress }
+                    overlayBackProgress.floatValue = 0f
+                    val standalone = ecosystem.launchedStandalone
+                    ecosystem.closeOverlay(); if (standalone) finish()
+                } catch (_: CancellationException) { overlayBackProgress.floatValue = 0f }
+            }
             CompositionLocalProvider(
                 LocalNavigationFeedback provides feedback,
                 LocalDensity provides scaledDensity,
                 LocalContext provides localizedContext,
                 LocalConfiguration provides localizedContext.resources.configuration,
-                LocalFaserfGlassTier provides rememberAdaptiveGlassTier(),
+                LocalFaserfGlassTier provides activeGlassTier,
+                LocalMorphOriginRegistry provides morphOrigins,
             ) {
                 FaserfSkeletonClockProvider {
                     FlickTheme(state.settings.largeText, state.settings.appearance, ecosystem.configStore.current.dynamicColorEnabled) {
@@ -274,7 +298,8 @@ class MainActivity : ComponentActivity() {
                                         onBackdropProgressChange = { phoneBackdropProgress.floatValue = it },
                                         onLaunchApp = actions.launchApp,
                                         onOpenHermes = { ecosystem.openOverlay(EcosystemOverlay.HermesAgent) },
-                                        onOpenMediaHub = { ecosystem.openOverlay(EcosystemOverlay.MediaHub) },
+                                        onOpenMediaHub = { ecosystem.openOverlay(EcosystemOverlay.Music) },
+                                        onOpenCinemaItem = { itemId -> ecosystem.openOverlay(EcosystemOverlay.Cinema(initialItemId = itemId)) },
                                         onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
                                         onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
                                     )
@@ -298,12 +323,19 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                             }
-                            SharedContainerMorphHost(visible = ecoOverlay != EcosystemOverlay.None, maxScrimAlpha = 0.45f) {
+                            SharedContainerMorphHost(
+                                visible = ecoOverlay != EcosystemOverlay.None,
+                                originRectInRoot = morphOrigins.lastOrigin,
+                                predictiveBackProgress = { overlayBackProgress.floatValue },
+                                maxScrimAlpha = 0.45f,
+                                onDismissComplete = { if (ecoOverlay == EcosystemOverlay.None) morphOrigins.clearLast() },
+                            ) {
                                 val isPhoneOverlay = remember(ecoCfg.formFactorOverride) { DeviceModeHelper.isPhoneMode(this@MainActivity, ecoCfg.formFactorOverride) }
                                 val overlayContent: @Composable () -> Unit = {
-                                    if (isPhoneOverlay && (ecoOverlay == EcosystemOverlay.MediaHub || ecoOverlay == EcosystemOverlay.Music)) {
+                                    if (isPhoneOverlay && ecoOverlay == EcosystemOverlay.Music) {
                                         MusicPhoneScreen(
                                             controller = ecosystem.playbackController,
+                                            tier = activeGlassTier,
                                             configStore = ecosystem.configStore,
                                             onBack = { ecosystem.closeOverlay() },
                                             onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
@@ -318,8 +350,19 @@ class MainActivity : ComponentActivity() {
                                                 model.updateSettings(state.settings, state.settings.copy(favorites = null))
                                                 model.message("Home layout reset to default")
                                             },
-                                            onTriggerBackup = { model.prepareBackup(); model.message("Backup queued for Media Hub sync") },
-                                            onTriggerRestore = { model.message("Checking latest Media Hub backup...") },
+                                            onTriggerBackup = {
+                                                model.prepareBackup()
+                                                djScope.launch {
+                                                    val res = EcosystemGlueHelpers.exportAndUploadPhoneBackup(this@MainActivity, ecosystem)
+                                                    model.message(res.fold({ "Backup uploaded ($it)" }, { "Backup failed: ${it.message}" }))
+                                                }
+                                            },
+                                            onTriggerRestore = {
+                                                djScope.launch {
+                                                    val res = EcosystemGlueHelpers.downloadAndRestorePhoneBackup(this@MainActivity, ecosystem)
+                                                    model.message(res.fold({ it }, { "Restore failed: ${it.message}" }))
+                                                }
+                                            },
                                             onMessage = model::message, updateController = runtime.updates,
                                             pendingMusicAiMood = pendingMusicAiMood, onMusicAiMoodConsumed = { pendingMusicAiMood = "" },
                                         )

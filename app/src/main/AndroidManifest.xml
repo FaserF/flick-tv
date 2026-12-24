@@ -22,6 +22,9 @@
     <uses-permission android:name="android.permission.NFC" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <queries>
@@ -33,6 +36,12 @@
             <data android:scheme="https" android:host="www.youtube.com" />
         </intent>
         <package android:name="com.google.android.apps.bard" />
+        <package android:name="com.google.android.googlequicksearchbox" />
+        <package android:name="com.google.ar.lens" />
+        <package android:name="org.schabi.newpipe" />
+        <package android:name="InfinityLoop1309.NewPipeEnhanced" />
+        <package android:name="org.polymorphicshade.tubular" />
+        <package android:name="com.github.libretube" />
         <!-- Tier 1: SmartTube -->
         <package android:name="org.smarttube.stable" />
         <package android:name="org.smarttube.beta" />
@@ -85,7 +94,6 @@
         <service android:name=".ambilight.ScreenCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection" />
         <service android:name=".cast.PhoneCastService" android:exported="false" android:foregroundServiceType="mediaProjection" />
         <activity android:name=".cast.TvCastReceiverActivity" android:exported="false"
-            android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden" />
         <activity android:name=".ambilight.CapturePermissionActivity" android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" android:noHistory="true"
@@ -100,7 +108,8 @@
             android:clearTaskOnLaunch="true"
             android:windowSoftInputMode="adjustNothing"
             android:enableOnBackInvokedCallback="true"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:excludeFromRecents="true">
+            android:supportsPictureInPicture="true"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden" android:excludeFromRecents="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />

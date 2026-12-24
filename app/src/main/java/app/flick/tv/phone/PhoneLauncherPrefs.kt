@@ -136,6 +136,7 @@ class PhoneLauncherPrefsStore(context: Context) {
             .put("phone_compact_margins", c.compactMargins)
             .put("phone_one_hand_reachability", c.oneHandReachability)
             .put("phone_icon_shape", c.iconShape.name)
+            .put("phone_themed_icons", c.themedIcons)
             .put("phone_icon_scale", c.iconScale.toDouble())
             .put("phone_home_labels", c.showHomeLabels)
             .put("phone_drawer_labels", c.showDrawerLabels)
@@ -157,6 +158,7 @@ class PhoneLauncherPrefsStore(context: Context) {
             compactMargins = if (obj.has("phone_compact_margins")) obj.optBoolean("phone_compact_margins", cur.compactMargins) else cur.compactMargins,
             oneHandReachability = if (obj.has("phone_one_hand_reachability")) obj.optBoolean("phone_one_hand_reachability", cur.oneHandReachability) else cur.oneHandReachability,
             iconShape = if (obj.has("phone_icon_shape")) parseEnum(obj.optString("phone_icon_shape"), cur.iconShape) else cur.iconShape,
+            themedIcons = if (obj.has("phone_themed_icons")) obj.optBoolean("phone_themed_icons", cur.themedIcons) else cur.themedIcons,
             iconScale = if (obj.has("phone_icon_scale")) obj.optDouble("phone_icon_scale", cur.iconScale.toDouble()).toFloat() else cur.iconScale,
             showHomeLabels = if (obj.has("phone_home_labels")) obj.optBoolean("phone_home_labels", cur.showHomeLabels) else cur.showHomeLabels,
             showDrawerLabels = if (obj.has("phone_drawer_labels")) obj.optBoolean("phone_drawer_labels", cur.showDrawerLabels) else cur.showDrawerLabels,

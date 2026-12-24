@@ -20,8 +20,8 @@ android {
 }
 
 dependencies {
-    api("de.faserf:compose-designsystem:8.10.0")
-    api("de.faserf:ecosystem-core:8.10.0")
+    api("de.faserf:compose-designsystem:9.1.0")
+    api("de.faserf:ecosystem-core:9.1.0")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-unit")
