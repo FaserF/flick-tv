@@ -28,9 +28,10 @@ object VirtualApps {
         hermesIconEnabled: Boolean = true,
         cinemaIconEnabled: Boolean = true,
         videoIconEnabled: Boolean = true,
+        launcherLabel: String = "Settings",
     ): List<Spec> = buildList {
         if (!launcherTileHidden) {
-            add(Spec(LAUNCHER_PKG, "Settings", deletable = true))
+            add(Spec(LAUNCHER_PKG, launcherLabel, deletable = true))
         }
         if (mediaHubNativeEnabled && cinemaIconEnabled) {
             add(Spec(CINEMA_PKG, "Cinema"))

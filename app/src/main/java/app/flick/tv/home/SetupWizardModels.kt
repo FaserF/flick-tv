@@ -22,11 +22,14 @@ enum class SetupStep {
 
 enum class SetupPermissionId {
     DEFAULT_HOME,
+    DEFAULT_ASSISTANT,
     POST_NOTIFICATIONS,
     UNRESTRICTED_BATTERY,
     OVERLAY,
     USAGE_STATS,
     NOTIFICATION_LISTENER,
+    CALENDAR,
+    CONTACTS,
 }
 
 data class SetupPermissionItem(
@@ -91,6 +94,10 @@ fun inspectSetupPermissions(context: Context): List<SetupPermissionItem> {
             .contains(pkg)
     }.getOrDefault(false)
 
+    val isDefaultAssistant = isRoleHeld(context, RoleManager.ROLE_ASSISTANT)
+    val calendarGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+    val contactsGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+
     return listOf(
         SetupPermissionItem(
             id = SetupPermissionId.DEFAULT_HOME,
@@ -100,6 +107,15 @@ fun inspectSetupPermissions(context: Context): List<SetupPermissionItem> {
             reasonDe = "Öffnet den Launcher automatisch über die Home-Taste.",
             isEssential = true,
             granted = isDefaultHome,
+        ),
+        SetupPermissionItem(
+            id = SetupPermissionId.DEFAULT_ASSISTANT,
+            titleEn = "Digital Assistant (Hermes)",
+            titleDe = "Digitaler Assistent (Hermes)",
+            reasonEn = "Hold power or swipe corner to invoke Hermes Live Voice.",
+            reasonDe = "Startet Hermes Live-Voice per Power-Taste oder Geste.",
+            isEssential = false,
+            granted = isDefaultAssistant,
         ),
         SetupPermissionItem(
             id = SetupPermissionId.POST_NOTIFICATIONS,
@@ -141,10 +157,28 @@ fun inspectSetupPermissions(context: Context): List<SetupPermissionItem> {
             id = SetupPermissionId.NOTIFICATION_LISTENER,
             titleEn = "Notification Access",
             titleDe = "Benachrichtigungszugriff",
-            reasonEn = "Powers Now Playing pills for Spotify, Cinema & Jellyfin.",
-            reasonDe = "Zeigt laufende Medien von Spotify, Cinema & Jellyfin an.",
+            reasonEn = "Powers Now Playing pills, live updates & unread badges.",
+            reasonDe = "Aktiviert Medien-Steuerung, Live-Updates & Badges.",
             isEssential = false,
             granted = listenerGranted,
+        ),
+        SetupPermissionItem(
+            id = SetupPermissionId.CALENDAR,
+            titleEn = "Calendar (At-a-Glance)",
+            titleDe = "Kalender (Auf einen Blick)",
+            reasonEn = "Shows upcoming appointments & waste reminders on your home header.",
+            reasonDe = "Zeigt nächste Termine & Müll-Hinweise oben auf dem Homescreen.",
+            isEssential = false,
+            granted = calendarGranted,
+        ),
+        SetupPermissionItem(
+            id = SetupPermissionId.CONTACTS,
+            titleEn = "Contacts (Universal Search)",
+            titleDe = "Kontakte (Universalsuche)",
+            reasonEn = "Find and call people directly from the launcher search bar.",
+            reasonDe = "Kontakte direkt über die Launcher-Suche finden.",
+            isEssential = false,
+            granted = contactsGranted,
         ),
     )
 }
@@ -152,7 +186,14 @@ fun inspectSetupPermissions(context: Context): List<SetupPermissionItem> {
 fun buildSetupPermissionIntent(context: Context, id: SetupPermissionId): Intent {
     val pkgUri = Uri.parse("package:${context.packageName}")
     return when (id) {
-        SetupPermissionId.DEFAULT_HOME -> Intent(Settings.ACTION_HOME_SETTINGS)
+        SetupPermissionId.DEFAULT_HOME -> {
+            buildRoleRequestIntent(context, RoleManager.ROLE_HOME)
+                ?: Intent(Settings.ACTION_HOME_SETTINGS)
+        }
+        SetupPermissionId.DEFAULT_ASSISTANT -> {
+            buildRoleRequestIntent(context, RoleManager.ROLE_ASSISTANT)
+                ?: Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)
+        }
         SetupPermissionId.POST_NOTIFICATIONS -> {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -169,7 +210,22 @@ fun buildSetupPermissionIntent(context: Context, id: SetupPermissionId): Intent 
             Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
         SetupPermissionId.NOTIFICATION_LISTENER ->
             Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+        SetupPermissionId.CALENDAR, SetupPermissionId.CONTACTS ->
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri)
     }
+}
+
+fun buildRoleRequestIntent(context: Context, roleName: String): Intent? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+    val roleManager = context.getSystemService(Context.ROLE_SERVICE) as? RoleManager ?: return null
+    if (!roleManager.isRoleAvailable(roleName) || roleManager.isRoleHeld(roleName)) return null
+    return runCatching { roleManager.createRequestRoleIntent(roleName) }.getOrNull()
+}
+
+private fun isRoleHeld(context: Context, roleName: String): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+    val roleManager = context.getSystemService(Context.ROLE_SERVICE) as? RoleManager ?: return false
+    return runCatching { roleManager.isRoleAvailable(roleName) && roleManager.isRoleHeld(roleName) }.getOrDefault(false)
 }
 
 private fun isDefaultLauncher(context: Context, pkg: String): Boolean {

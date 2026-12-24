@@ -97,11 +97,18 @@ object PhoneSystemActions {
     }
 
     fun openWebSearch(context: Context, query: String) {
-        val url = "https://www.google.com/search?q=" + android.net.Uri.encode(query)
-        val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { context.startActivity(intent) }
-            .onFailure { FaserfLogger.w("PhoneSystemActions", "Web search failed", it) }
+        val searchIntent = Intent(Intent.ACTION_WEB_SEARCH).apply {
+            putExtra(android.app.SearchManager.QUERY, query)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val launched = runCatching { context.startActivity(searchIntent); true }.getOrDefault(false)
+        if (!launched) {
+            val url = "https://www.google.com/search?q=" + android.net.Uri.encode(query)
+            val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { context.startActivity(intent) }
+                .onFailure { FaserfLogger.w("PhoneSystemActions", "Web search failed", it) }
+        }
     }
 }
 

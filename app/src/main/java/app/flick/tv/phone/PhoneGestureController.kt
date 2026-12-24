@@ -250,10 +250,10 @@ fun Modifier.phoneHomeGestures(
                 motion.snapDrag(delta.y)
                 if (abs(delta.y) > 4f) {
                     holdJob?.cancel()
-                    if (isRecentsHoldProgress(motion.progress.value)) {
+                    if (isRecentsHoldProgress(motion.currentFraction())) {
                         holdJob = scope.launch {
                             delay(185L)
-                            if (isRecentsHoldProgress(motion.progress.value)) {
+                            if (isRecentsHoldProgress(motion.currentFraction())) {
                                 recentsTriggered = true
                                 motion.close()
                                 onSwipeUpAndHoldRecents()

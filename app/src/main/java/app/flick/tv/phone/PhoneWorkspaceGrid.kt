@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.flick.tv.apps.AppEntry
+import de.faserf.designsystem.adaptive.AdaptiveViewportMetrics
 import de.faserf.designsystem.motion.FaserfMotion
 import de.faserf.hamqtt.PhoneNotificationBadge
 import kotlinx.coroutines.launch
@@ -82,6 +84,8 @@ fun PhoneWorkspaceGrid(
     onEmptyLongPress: () -> Unit,
     onEmptyDoubleTap: () -> Unit,
     onDragStateChanged: (Boolean) -> Unit,
+    viewportMetrics: AdaptiveViewportMetrics? = null,
+    onDropToDock: ((String, Offset) -> Boolean)? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -114,6 +118,13 @@ fun PhoneWorkspaceGrid(
         val cellWPx = with(density) { cellW.toPx() }.coerceAtLeast(1f)
         val cellHPx = with(density) { cellH.toPx() }.coerceAtLeast(1f)
         val fitScale = (minOf(cellW.value, cellH.value) / 78f).coerceIn(0.62f, 1.15f)
+        val cellMetrics = viewportMetrics?.computeCellMetrics(
+            columns = config.gridColumns,
+            rows = config.gridRows,
+            availableWidthDp = maxWidth.value,
+            availableHeightDp = maxHeight.value,
+            userIconScale = config.iconScale,
+        )
         val scaledTileCfg = remember(config, fitScale) {
             config.copy(
                 iconScale = (config.iconScale * fitScale).coerceIn(0.6f, 1.25f),
@@ -146,6 +157,7 @@ fun PhoneWorkspaceGrid(
         }
 
         pageItems.forEach { item ->
+            key(item.id) {
             val isDragging = draggingId == item.id
             val isSettling = settlingId == item.id
             val baseX = cellW * item.cellX
@@ -178,8 +190,9 @@ fun PhoneWorkspaceGrid(
                             PhoneAdaptiveIconTile(
                                 entry = entry,
                                 config = scaledTileCfg,
-                                showLabel = scaledTileCfg.showHomeLabels,
+                                showLabel = scaledTileCfg.showHomeLabels && (cellMetrics?.showLabelFits ?: true),
                                 badgeCount = badges[entry.packageName]?.count ?: 0,
+                                cellMetrics = cellMetrics,
                                 onClick = { rect ->
                                     if (resizingWidgetId != null) onSetResizingWidget(null)
                                     else onLaunchApp(entry, rect)
@@ -203,7 +216,14 @@ fun PhoneWorkspaceGrid(
                                 onDragEnd = {
                                     val target = hoverCell
                                     val releaseOffset = dragOffset
-                                    val moved = target != null && (target.first != item.cellX || target.second != item.cellY)
+                                    val droppedToDock = onDropToDock?.invoke(
+                                        item.id,
+                                        Offset(
+                                            x = (item.cellX + 0.5f) * cellWPx + releaseOffset.x,
+                                            y = (item.cellY + 0.5f) * cellHPx + releaseOffset.y,
+                                        ),
+                                    ) == true
+                                    val moved = !droppedToDock && target != null && (target.first != item.cellX || target.second != item.cellY)
                                     val startSettle = if (moved && target != null) {
                                         Offset(
                                             x = releaseOffset.x - (target.first - item.cellX) * cellWPx,
@@ -216,14 +236,16 @@ fun PhoneWorkspaceGrid(
                                     dragOffset = Offset.Zero
                                     hoverCell = null
                                     onDragStateChanged(false)
-                                    if (moved && target != null) {
+                                    if (!droppedToDock && moved && target != null) {
                                         onMoveOrMerge(item.id, pageIndex, target.first, target.second)
                                     }
-                                    settlingId = item.id
-                                    scope.launch {
-                                        settleAnim.snapTo(startSettle)
-                                        settleAnim.animateTo(Offset.Zero, FaserfMotion.dragSettle())
-                                        if (settlingId == item.id) settlingId = null
+                                    if (!droppedToDock) {
+                                        settlingId = item.id
+                                        scope.launch {
+                                            settleAnim.snapTo(startSettle)
+                                            settleAnim.animateTo(Offset.Zero, FaserfMotion.dragSettle())
+                                            if (settlingId == item.id) settlingId = null
+                                        }
                                     }
                                 },
                                 onSwipeUp = if (config.swipeOnIconEnabled && !item.swipeShortcutId.isNullOrBlank()) {
@@ -256,9 +278,10 @@ fun PhoneWorkspaceGrid(
                         PhoneFolderPreviewTile(
                             title = item.title,
                             entries = entries,
-                            config = config,
-                            showLabel = config.showHomeLabels,
+                            config = scaledTileCfg,
+                            showLabel = scaledTileCfg.showHomeLabels && (cellMetrics?.showLabelFits ?: true),
                             badgeCount = count,
+                            cellMetrics = cellMetrics,
                             onClick = { rect -> onOpenFolder(item, rect) },
                             onSwipeUp = if (item.swipeFirstApp && entries.isNotEmpty()) {
                                 { rect -> onLaunchApp(entries.first(), rect) }
@@ -284,6 +307,9 @@ fun PhoneWorkspaceGrid(
                                 ),
                         ) {
                             if (widgetInfo != null) {
+                                val wDp = (tileW.value - 12f).toInt().coerceAtLeast(40)
+                                val hDp = (tileH.value - 12f).toInt().coerceAtLeast(40)
+                                val lastSizeTag = remember(item.id) { mutableStateOf<Pair<Int, Int>?>(null) }
                                 AndroidView(
                                     factory = { ctx ->
                                         widgetHost.createView(ctx, item.appWidgetId, widgetInfo).apply {
@@ -296,15 +322,17 @@ fun PhoneWorkspaceGrid(
                                         }
                                     },
                                     update = { hv ->
-                                        val opts = Bundle().apply {
-                                            val wDp = (tileW.value - 12f).toInt().coerceAtLeast(40)
-                                            val hDp = (tileH.value - 12f).toInt().coerceAtLeast(40)
-                                            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, wDp)
-                                            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, wDp)
-                                            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, hDp)
-                                            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, hDp)
+                                        val targetSize = wDp to hDp
+                                        if (lastSizeTag.value != targetSize) {
+                                            lastSizeTag.value = targetSize
+                                            val opts = Bundle().apply {
+                                                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, wDp)
+                                                putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, wDp)
+                                                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, hDp)
+                                                putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, hDp)
+                                            }
+                                            runCatching { hv.updateAppWidgetOptions(opts) }
                                         }
-                                        runCatching { hv.updateAppWidgetOptions(opts) }
                                     },
                                     modifier = Modifier.fillMaxSize(),
                                 )
@@ -331,6 +359,7 @@ fun PhoneWorkspaceGrid(
                         }
                     }
                 }
+            }
             }
         }
     }

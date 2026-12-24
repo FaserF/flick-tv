@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: MIT
 package app.flick.tv.phone
 
+import android.app.Activity
+import android.app.KeyguardManager
+import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -36,7 +42,9 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shortcut
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -65,27 +73,29 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
-import app.flick.tv.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.flick.tv.R
 import app.flick.tv.apps.AppEntry
 import app.flick.tv.homeassistant.HaControl
+import de.faserf.feature.pixelai.PixelAppSuggestionsRow
 import de.faserf.hamqtt.PhoneNotificationBadge
 import kotlinx.coroutines.launch
 
+private enum class ProfileTab { PERSONAL, WORK }
+
 /**
- * Permanently-mounted 120Hz All Apps Drawer & Instant Universal Search:
- * - Zero mount lag (position/alpha driven purely via `graphicsLayer` in parent)
- * - Seamless pull-down dismissal via `NestedScrollConnection` when scrolled to top
- * - Category chips, Suggested Apps row, right-edge haptic A-Z fast-scroller
- * - Universal Search: instant fuzzy app launch on Enter, inline Calculator,
- *   directly toggleable Home Assistant controls, and Hermes / Web dispatch
+ * 120Hz All Apps Drawer & Universal Search:
+ * - Automatic **Work** profile tab when a managed Work profile exists
+ * - Biometric / Device-Credential lockable **Private Space** vault at bottom
+ * - `AppSearchManager`, Contacts, deep Launcher Shortcuts, Math, HA toggles, Web (`ACTION_WEB_SEARCH`)
+ * - Wired `PixelAppSuggestionsRow` + UsageStats fallback
  */
 @Composable
 fun PhoneUniversalSearchDrawer(
@@ -113,8 +123,31 @@ fun PhoneUniversalSearchDrawer(
     val gridState = rememberLazyGridState()
     val focusRequester = remember { FocusRequester() }
     var selectedCategory by remember { mutableStateOf(PhoneAppCategory.ALL) }
+    var activeProfileTab by remember { mutableStateOf(ProfileTab.PERSONAL) }
     var activeLetter by remember { mutableStateOf<Char?>(null) }
     var scrollerHeightPx by remember { mutableIntStateOf(1) }
+    var privateUnlocked by remember { mutableStateOf(false) }
+
+    val profiles = remember(apps.size) { PhoneProfileSupport.listProfiles(context) }
+    val workProfile = remember(profiles) { profiles.firstOrNull { it.kind == UserProfileKind.WORK } }
+    val privateProfile = remember(profiles) { profiles.firstOrNull { it.kind == UserProfileKind.PRIVATE_SPACE } }
+
+    val personalApps = remember(apps) { apps.filter { !it.isWorkProfile && !it.isPrivateSpace } }
+    val workApps = remember(apps) { apps.filter { it.isWorkProfile } }
+    val privateApps = remember(apps) { apps.filter { it.isPrivateSpace } }
+    val hasWorkTab = workProfile != null || workApps.isNotEmpty()
+    val activeProfileApps = if (activeProfileTab == ProfileTab.WORK && hasWorkTab) workApps else personalApps
+
+    var contactMatches by remember { mutableStateOf<List<PhoneContactMatch>>(emptyList()) }
+    var shortcutMatches by remember { mutableStateOf<List<PhoneShortcutMatch>>(emptyList()) }
+    var appSearchHits by remember { mutableStateOf<List<IndexedSearchHit>>(emptyList()) }
+
+    val unlockLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            privateUnlocked = true
+            privateProfile?.let { PhoneProfileSupport.setProfileQuietMode(context, it.userHandle, false) }
+        }
+    }
 
     LaunchedEffect(focusSearchTrigger) {
         if (focusSearchTrigger > 0) {
@@ -123,17 +156,40 @@ fun PhoneUniversalSearchDrawer(
         }
     }
 
+    LaunchedEffect(searchQuery, apps.size) {
+        val q = searchQuery.trim()
+        if (q.length < 2) {
+            contactMatches = emptyList()
+            shortcutMatches = emptyList()
+            appSearchHits = emptyList()
+            return@LaunchedEffect
+        }
+        contactMatches = LocalCalendarAndContactsProvider.searchContacts(context, q)
+        shortcutMatches = LocalCalendarAndContactsProvider.searchShortcuts(
+            context = context,
+            query = q,
+            packages = personalApps.map { it.packageName },
+        )
+        appSearchHits = PhoneAppSearchIndexer.search(context, q, limit = 6)
+    }
+
     val nestedScroll = remember(motion, gridState) {
         motion.createDrawerNestedScroll {
             gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0
         }
     }
 
-    val searchResults = remember(searchQuery, apps, config.hiddenPackages, homeControls) {
-        PhoneSearchEngine.search(searchQuery, apps, config.hiddenPackages, homeControls)
+    val searchResults = remember(searchQuery, activeProfileApps, config.hiddenPackages, homeControls, appSearchHits) {
+        val base = PhoneSearchEngine.search(searchQuery, activeProfileApps, config.hiddenPackages, homeControls)
+        if (appSearchHits.isEmpty()) base
+        else {
+            val hitPkgs = appSearchHits.map { it.packageName }.toSet()
+            val extra = activeProfileApps.filter { it.packageName in hitPkgs && it.packageName !in config.hiddenPackages }
+            base.copy(apps = (base.apps + extra).distinctBy { "${it.userSerial}_${it.packageName}" })
+        }
     }
-    val browseApps = remember(apps, selectedCategory, config.hiddenPackages) {
-        PhoneSearchEngine.filterByCategory(apps, selectedCategory, config.hiddenPackages)
+    val browseApps = remember(activeProfileApps, selectedCategory, config.hiddenPackages) {
+        PhoneSearchEngine.filterByCategory(activeProfileApps, selectedCategory, config.hiddenPackages)
     }
     val displayedApps = if (searchQuery.isNotBlank()) searchResults.apps else browseApps
     val letters = remember(browseApps) {
@@ -156,27 +212,13 @@ fun PhoneUniversalSearchDrawer(
     ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = 24.dp, top = 12.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Drag handle indicator
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .width(42.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0x55FFFFFF)),
-            )
+            Box(Modifier.align(Alignment.CenterHorizontally).width(42.dp).height(4.dp).clip(RoundedCornerShape(999.dp)).background(Color(0x55FFFFFF)))
 
             // Search Pill
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0xCC1E293B))
-                    .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(999.dp))
-                    .padding(horizontal = 16.dp),
+                modifier = Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(999.dp)).background(Color(0xCC1E293B)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(999.dp)).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -193,7 +235,7 @@ fun PhoneUniversalSearchDrawer(
                         keyboardActions = KeyboardActions(onSearch = {
                             val top = searchResults.apps.firstOrNull()
                             if (top != null) { keyboard?.hide(); onLaunchApp(top, null) }
-                            else if (searchQuery.isNotBlank()) { keyboard?.hide(); onAskAi(searchQuery) }
+                            else if (searchQuery.isNotBlank()) { keyboard?.hide(); PhoneSystemActions.openWebSearch(context, searchQuery) }
                         }),
                         modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
                     )
@@ -209,12 +251,24 @@ fun PhoneUniversalSearchDrawer(
                 )
             }
 
-            // Category Chips (Browse mode)
-            if (searchQuery.isBlank() && config.drawerCategoryChips) {
+            // Personal / Work Profile Tabs
+            if (searchQuery.isBlank() && hasWorkTab) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)).background(Color(0x551E293B)).padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                    ProfileSegment(stringResource(R.string.phone_tab_personal), activeProfileTab == ProfileTab.PERSONAL, Modifier.weight(1f)) {
+                        activeProfileTab = ProfileTab.PERSONAL
+                    }
+                    ProfileSegment(stringResource(R.string.phone_tab_work), activeProfileTab == ProfileTab.WORK, Modifier.weight(1f)) {
+                        activeProfileTab = ProfileTab.WORK
+                    }
+                }
+            }
+
+            // Category Chips (Browse mode)
+            if (searchQuery.isBlank() && config.drawerCategoryChips && activeProfileTab == ProfileTab.PERSONAL) {
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PhoneAppCategory.entries.forEach { cat ->
                         val active = cat == selectedCategory
                         Text(
@@ -222,43 +276,28 @@ fun PhoneUniversalSearchDrawer(
                             color = if (active) MaterialTheme.colorScheme.onPrimary else Color(0xFFE2E8F0),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(if (active) MaterialTheme.colorScheme.primary else Color(0x331E293B))
-                                .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(999.dp))
-                                .clickable { PhoneHaptics.tick(view); selectedCategory = cat }
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(if (active) MaterialTheme.colorScheme.primary else Color(0x331E293B)).border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(999.dp)).clickable { PhoneHaptics.tick(view); selectedCategory = cat }.padding(horizontal = 12.dp, vertical = 6.dp),
                         )
                     }
                 }
             }
 
-            // Universal Search Inline Math & HA Controls
+            // Inline Math, HA, Contacts & Shortcuts
             if (searchQuery.isNotBlank()) {
                 searchResults.mathResult?.let { res ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f))
-                            .clickable { clipboard.setText(AnnotatedString(res)); PhoneHaptics.confirm(view) }
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)).clickable { clipboard.setText(AnnotatedString(res)); PhoneHaptics.confirm(view) }.padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(Icons.Rounded.Calculate, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                        Text("= $res", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)) // i18n-ignore
+                        Text("= $res", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         Text(stringResource(R.string.phone_search_tap_copy), color = Color(0xB3FFFFFF), fontSize = 11.sp)
                     }
                 }
                 searchResults.haControls.forEach { ctrl ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0x441E293B))
-                            .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(16.dp))
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x441E293B)).border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -267,42 +306,69 @@ fun PhoneUniversalSearchDrawer(
                         Switch(checked = ctrl.state == "on", onCheckedChange = { onToggleHaControl(ctrl) })
                     }
                 }
-            }
-
-            // Suggested Apps Row (Browse ALL)
-            if (searchQuery.isBlank() && selectedCategory == PhoneAppCategory.ALL && suggestedApps.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(Color(0x381E293B))
-                        .padding(vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                    suggestedApps.take(4).forEach { entry ->
-                        PhoneAdaptiveIconTile(
-                            entry = entry,
-                            config = config,
-                            showLabel = config.showDrawerLabels,
-                            badgeCount = badges[entry.packageName]?.count ?: 0,
-                            isAiSuggestion = true,
-                            onClick = { rect -> keyboard?.hide(); onLaunchApp(entry, rect) },
-                            onLongClick = { rect -> onLongPressApp(entry, rect) },
-                        )
+                contactMatches.forEach { contact ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x331E293B)).clickable { keyboard?.hide(); LocalCalendarAndContactsProvider.openContact(context, contact) }.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(Icons.Rounded.Person, null, tint = Color(0xFF7DD3FC), modifier = Modifier.size(18.dp))
+                        Text(contact.displayName, color = Color.White, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                shortcutMatches.forEach { sc ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x331E293B)).clickable { keyboard?.hide(); PhoneShortcuts.launchPinned(context, sc.packageName, sc.shortcutId, sc.intentUri, view) }.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(Icons.Rounded.Shortcut, null, tint = Color(0xFFC4B5FD), modifier = Modifier.size(18.dp))
+                        Text(sc.label, color = Color.White, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
 
-            // App Grid
+            // Suggested Apps Row
+            if (searchQuery.isBlank() && activeProfileTab == ProfileTab.PERSONAL && selectedCategory == PhoneAppCategory.ALL) {
+                if (suggestedApps.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0x381E293B)).padding(vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        suggestedApps.take(4).forEach { entry ->
+                            PhoneAdaptiveIconTile(
+                                entry = entry,
+                                config = config,
+                                showLabel = config.showDrawerLabels,
+                                badgeCount = badges[entry.packageName]?.count ?: 0,
+                                isAiSuggestion = true,
+                                onClick = { rect -> keyboard?.hide(); onLaunchApp(entry, rect) },
+                                onLongClick = { rect -> onLongPressApp(entry, rect) },
+                            )
+                        }
+                    }
+                } else {
+                    PixelAppSuggestionsRow(
+                        uiSurface = "drawer",
+                        maxCount = 4,
+                        onLaunchPackage = { pkg ->
+                            apps.firstOrNull { it.packageName == pkg }?.let { onLaunchApp(it, null) }
+                        },
+                    )
+                }
+            }
+
+            // App Grid + Private Space vault footer
+            val cols = config.gridColumns.coerceIn(4, 8)
             LazyVerticalGrid(
                 state = gridState,
-                columns = GridCells.Fixed(config.gridColumns.coerceIn(4, 8)),
+                columns = GridCells.Fixed(cols),
                 contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.weight(1f),
             ) {
-                items(displayedApps, key = { "dr_${it.packageName}" }) { entry ->
+                items(displayedApps, key = { "dr_${it.userSerial}_${it.packageName}" }) { entry ->
                     PhoneAdaptiveIconTile(
                         entry = entry,
                         config = config,
@@ -312,13 +378,48 @@ fun PhoneUniversalSearchDrawer(
                         onLongClick = { rect -> onLongPressApp(entry, rect) },
                     )
                 }
+
+                if (searchQuery.isBlank() && (privateProfile != null || privateApps.isNotEmpty())) {
+                    item(key = "private_space_card", span = { GridItemSpan(cols) }) {
+                        PrivateSpaceHeaderCard(
+                            unlocked = privateUnlocked,
+                            onToggle = {
+                                if (privateUnlocked) {
+                                    privateUnlocked = false
+                                    privateProfile?.let { PhoneProfileSupport.setProfileQuietMode(context, it.userHandle, true) }
+                                } else {
+                                    val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+                                    @Suppress("DEPRECATION")
+                                    val confirmIntent = km?.createConfirmDeviceCredentialIntent(
+                                        context.getString(R.string.phone_private_space_title),
+                                        context.getString(R.string.phone_private_space_locked),
+                                    )
+                                    if (confirmIntent != null) {
+                                        runCatching { unlockLauncher.launch(confirmIntent) }
+                                    } else {
+                                        privateUnlocked = true
+                                        privateProfile?.let { PhoneProfileSupport.setProfileQuietMode(context, it.userHandle, false) }
+                                    }
+                                }
+                            },
+                        )
+                    }
+                    if (privateUnlocked) {
+                        items(privateApps, key = { "priv_${it.userSerial}_${it.packageName}" }) { entry ->
+                            PhoneAdaptiveIconTile(
+                                entry = entry,
+                                config = config,
+                                showLabel = config.showDrawerLabels,
+                                onClick = { rect -> keyboard?.hide(); onLaunchApp(entry, rect) },
+                                onLongClick = { rect -> onLongPressApp(entry, rect) },
+                            )
+                        }
+                    }
+                }
             }
 
             if (searchQuery.isNotBlank()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                Row(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SearchDispatchPill(Icons.Rounded.AutoAwesome, "Ask AI: \"$searchQuery\"", Modifier.weight(1f)) {
                         keyboard?.hide(); onAskAi(searchQuery)
                     }
@@ -332,28 +433,22 @@ fun PhoneUniversalSearchDrawer(
         // Right-edge Alphabet Fast-Scroller
         if (searchQuery.isBlank() && letters.size > 3) {
             Column(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(top = 152.dp, bottom = 36.dp, end = 3.dp)
-                    .width(20.dp)
-                    .fillMaxHeight()
-                    .onSizeChanged { scrollerHeightPx = it.height.coerceAtLeast(1) }
-                    .pointerInput(letters, firstIndexByLetter) {
-                        detectVerticalDragGestures(
-                            onDragEnd = { activeLetter = null },
-                            onDragCancel = { activeLetter = null },
-                            onVerticalDrag = { change, _ ->
-                                val frac = (change.position.y / scrollerHeightPx).coerceIn(0f, 0.999f)
-                                val idx = (frac * letters.size).toInt().coerceIn(0, letters.lastIndex)
-                                val letter = letters[idx]
-                                if (letter != activeLetter) {
-                                    activeLetter = letter
-                                    PhoneHaptics.tick(view)
-                                    firstIndexByLetter[letter]?.let { t -> scope.launch { gridState.scrollToItem(t) } }
-                                }
-                            },
-                        )
-                    },
+                modifier = Modifier.align(Alignment.CenterEnd).padding(top = 152.dp, bottom = 36.dp, end = 3.dp).width(20.dp).fillMaxHeight().onSizeChanged { scrollerHeightPx = it.height.coerceAtLeast(1) }.pointerInput(letters, firstIndexByLetter) {
+                    detectVerticalDragGestures(
+                        onDragEnd = { activeLetter = null },
+                        onDragCancel = { activeLetter = null },
+                        onVerticalDrag = { change, _ ->
+                            val frac = (change.position.y / scrollerHeightPx).coerceIn(0f, 0.999f)
+                            val idx = (frac * letters.size).toInt().coerceIn(0, letters.lastIndex)
+                            val letter = letters[idx]
+                            if (letter != activeLetter) {
+                                activeLetter = letter
+                                PhoneHaptics.tick(view)
+                                firstIndexByLetter[letter]?.let { t -> scope.launch { gridState.scrollToItem(t) } }
+                            }
+                        },
+                    )
+                },
                 verticalArrangement = Arrangement.SpaceEvenly,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -369,38 +464,9 @@ fun PhoneUniversalSearchDrawer(
         }
 
         activeLetter?.let { ch ->
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.94f)),
-                contentAlignment = Alignment.Center,
-            ) {
+            Box(Modifier.align(Alignment.Center).size(72.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.94f)), contentAlignment = Alignment.Center) {
                 Text(ch.toString(), color = MaterialTheme.colorScheme.onPrimary, fontSize = 32.sp, fontWeight = FontWeight.Bold)
             }
         }
-    }
-}
-
-@Composable
-private fun SearchDispatchPill(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0x441E293B))
-            .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-        Text(label, color = Color.White, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

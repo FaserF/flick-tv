@@ -1,12 +1,17 @@
 package app.flick.tv.apps
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.Build
 import android.content.pm.ApplicationInfo
+import android.content.pm.LauncherApps
 import android.net.Uri
+import android.os.Build
+import android.os.Process
+import app.flick.tv.phone.PhoneProfileSupport
+import app.flick.tv.phone.UserProfileKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -50,6 +55,14 @@ class AndroidCatalogue(context: Context) {
             addAction(Intent.ACTION_CONFIGURATION_CHANGED)
             addAction(Intent.ACTION_EXTERNAL_APPLICATIONS_AVAILABLE)
             addAction(Intent.ACTION_EXTERNAL_APPLICATIONS_UNAVAILABLE)
+            addAction(Intent.ACTION_MANAGED_PROFILE_AVAILABLE)
+            addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                addAction(Intent.ACTION_PROFILE_AVAILABLE)
+                addAction(Intent.ACTION_PROFILE_UNAVAILABLE)
+                addAction(Intent.ACTION_PROFILE_ACCESSIBLE)
+                addAction(Intent.ACTION_PROFILE_INACCESSIBLE)
+            }
         })
     }
 
@@ -79,6 +92,11 @@ class AndroidCatalogue(context: Context) {
                         canUninstall = o.optBoolean("u", false),
                         icon = null,
                         category = o.optInt("c", -1),
+                        userSerial = o.optLong("us", 0L),
+                        componentName = o.optString("cn", ""),
+                        isWorkProfile = o.optBoolean("wk", false),
+                        isPrivateSpace = o.optBoolean("pr", false),
+                        isArchived = o.optBoolean("ar", false),
                     ),
                 )
             }
@@ -89,14 +107,59 @@ class AndroidCatalogue(context: Context) {
     private suspend fun readApps(): List<AppEntry> = withContext(Dispatchers.IO) {
         val manager = context.packageManager
         val homes = homePackages()
-        val tvItems = manager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0)
-        val phoneItems = manager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-        val combined = if (tvItems.isNotEmpty() && de.faserf.common.DeviceModeHelper.isTvHardware(context)) tvItems else (tvItems + phoneItems)
+        val isTvDevice = de.faserf.common.DeviceModeHelper.isTvHardware(context)
         val ecoPrefs = de.faserf.common.EcosystemConfigStore(context).current
-        val uniqueItems = combined
-            .distinctBy { it.activityInfo.packageName }
-            .filter {
-                val pkg = it.activityInfo.packageName
+        val sem = Semaphore(4)
+
+        val entries = if (isTvDevice) {
+            val tvItems = manager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0)
+            val phoneItems = if (tvItems.isEmpty()) manager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0) else emptyList()
+            val uniqueItems = (tvItems + phoneItems)
+                .distinctBy { it.activityInfo.packageName }
+                .filter {
+                    val pkg = it.activityInfo.packageName
+                    pkg != context.packageName &&
+                        !(ecoPrefs.hideManagedMediaIcons && de.faserf.launcherux.DefaultAppLayoutPolicy.shouldHideManagedIcon(
+                            packageName = pkg,
+                            nativeVideoActive = ecoPrefs.videoIconEnabled,
+                            nativeMusicActive = ecoPrefs.mediaHubNativeEnabled && ecoPrefs.mediaHubIconEnabled,
+                        ))
+                }
+            coroutineScope {
+                uniqueItems.map { item ->
+                    async(Dispatchers.IO) {
+                        sem.withPermit {
+                            currentCoroutineContext().ensureActive()
+                            val info = item.activityInfo.applicationInfo
+                            val system = info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+                            val banner = runCatching { item.activityInfo.loadBanner(manager) }.getOrNull()
+                                ?: runCatching { manager.getApplicationBanner(info) }.getOrNull()
+                            val appIcon = runCatching { item.loadIcon(manager) }.getOrNull()
+                            val appCategory = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) info.category else -1
+                            AppEntry(
+                                packageName = info.packageName,
+                                name = runCatching { item.loadLabel(manager).toString() }.getOrDefault(info.packageName),
+                                artwork = banner ?: appIcon,
+                                system = system,
+                                artworkIsBanner = banner != null,
+                                canUninstall = !system && info.packageName !in homes,
+                                icon = appIcon ?: banner,
+                                category = appCategory,
+                                componentName = ComponentName(item.activityInfo.packageName, item.activityInfo.name).flattenToShortString(),
+                                isArchived = PhoneProfileSupport.isArchivedInfo(info),
+                            )
+                        }
+                    }
+                }.awaitAll()
+            }
+        } else {
+            val profiles = PhoneProfileSupport.listProfiles(context)
+            val profileActivities = profiles.flatMap { profile ->
+                PhoneProfileSupport.queryLauncherActivities(context, profile.userHandle)
+                    .distinctBy { it.componentName.packageName }
+                    .map { act -> profile to act }
+            }.filter { (_, act) ->
+                val pkg = act.componentName.packageName
                 pkg != context.packageName &&
                     !(ecoPrefs.hideManagedMediaIcons && de.faserf.launcherux.DefaultAppLayoutPolicy.shouldHideManagedIcon(
                         packageName = pkg,
@@ -104,31 +167,36 @@ class AndroidCatalogue(context: Context) {
                         nativeMusicActive = ecoPrefs.mediaHubNativeEnabled && ecoPrefs.mediaHubIconEnabled,
                     ))
             }
-        val sem = Semaphore(4)
-        val entries = coroutineScope {
-            uniqueItems.map { item ->
-                async(Dispatchers.IO) {
-                    sem.withPermit {
-                        currentCoroutineContext().ensureActive()
-                        val info = item.activityInfo.applicationInfo
-                        val system = info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
-                        val banner = runCatching { item.activityInfo.loadBanner(manager) }.getOrNull()
-                            ?: runCatching { manager.getApplicationBanner(info) }.getOrNull()
-                        val appIcon = runCatching { item.loadIcon(manager) }.getOrNull()
-                        val appCategory = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) info.category else -1
-                        AppEntry(
-                            packageName = info.packageName,
-                            name = runCatching { item.loadLabel(manager).toString() }.getOrDefault(info.packageName),
-                            artwork = banner ?: appIcon,
-                            system = system,
-                            artworkIsBanner = banner != null,
-                            canUninstall = !system && info.packageName !in homes,
-                            icon = appIcon ?: banner,
-                            category = appCategory,
-                        )
+            val densityDpi = context.resources.displayMetrics.densityDpi
+            coroutineScope {
+                profileActivities.map { (profile, act) ->
+                    async(Dispatchers.IO) {
+                        sem.withPermit {
+                            currentCoroutineContext().ensureActive()
+                            val info = act.applicationInfo
+                            val system = info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+                            val appIcon = runCatching { act.getBadgedIcon(densityDpi) }.getOrNull()
+                                ?: runCatching { act.getIcon(densityDpi) }.getOrNull()
+                            val appCategory = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) info.category else -1
+                            AppEntry(
+                                packageName = info.packageName,
+                                name = runCatching { act.label.toString() }.getOrDefault(info.packageName),
+                                artwork = appIcon,
+                                system = system,
+                                artworkIsBanner = false,
+                                canUninstall = !system && info.packageName !in homes && profile.kind == UserProfileKind.PERSONAL,
+                                icon = appIcon,
+                                category = appCategory,
+                                userSerial = profile.serialNumber,
+                                componentName = act.componentName.flattenToShortString(),
+                                isWorkProfile = profile.kind == UserProfileKind.WORK,
+                                isPrivateSpace = profile.kind == UserProfileKind.PRIVATE_SPACE,
+                                isArchived = PhoneProfileSupport.isArchivedActivity(act),
+                            )
+                        }
                     }
-                }
-            }.awaitAll()
+                }.awaitAll()
+            }
         }.sortedBy { it.name.lowercase() }
 
         // Persist lightweight metadata snapshot for instant next cold-start layout.
@@ -142,7 +210,12 @@ class AndroidCatalogue(context: Context) {
                         .put("s", e.system)
                         .put("b", e.artworkIsBanner)
                         .put("u", e.canUninstall)
-                        .put("c", e.category),
+                        .put("c", e.category)
+                        .put("us", e.userSerial)
+                        .put("cn", e.componentName)
+                        .put("wk", e.isWorkProfile)
+                        .put("pr", e.isPrivateSpace)
+                        .put("ar", e.isArchived),
                 )
             }
             val metaFile = File(context.filesDir, "app_catalogue_meta_v1.json")
@@ -359,6 +432,19 @@ class AndroidCatalogue(context: Context) {
                 .replaceFirstChar { it.uppercase() }
                 .ifBlank { pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() } }
         }
+    }
+
+    fun launch(entry: AppEntry, tvOnly: Boolean = false) {
+        if ((entry.isWorkProfile || entry.isPrivateSpace) && entry.componentName.isNotBlank()) {
+            val cn = ComponentName.unflattenFromString(entry.componentName)
+            val la = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? LauncherApps
+            val handle = PhoneProfileSupport.findUserHandle(context, entry.userSerial)
+            if (cn != null && la != null) {
+                val ok = runCatching { la.startMainActivity(cn, handle, null, null); true }.getOrDefault(false)
+                if (ok) return
+            }
+        }
+        launch(entry.packageName, tvOnly)
     }
 
     fun launch(packageName: String, tvOnly: Boolean = false) {

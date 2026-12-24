@@ -1,6 +1,10 @@
 package app.flick.tv.home
 
+import android.Manifest
+import android.app.role.RoleManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -92,6 +96,12 @@ fun SetupWizardDialog(
 
     var permissions by remember { mutableStateOf(inspectSetupPermissions(context)) }
     val progress = remember(permissions) { computeSetupProgress(permissions) }
+    val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        permissions = inspectSetupPermissions(context)
+    }
+    val runtimePermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        permissions = inspectSetupPermissions(context)
+    }
 
     // Automatically re-check all permissions the instant user returns from Android Settings.
     DisposableEffect(lifecycleOwner, context) {
@@ -201,14 +211,35 @@ fun SetupWizardDialog(
                 SectionLabel(if (isDe) "Wichtig" else "Essential")
                 essential.forEach { item ->
                     PermissionRow(item, isDe) {
-                        runCatching { context.startActivity(buildSetupPermissionIntent(context, item.id)) }
+                        val roleIntent = if (item.id == SetupPermissionId.DEFAULT_HOME) {
+                            buildRoleRequestIntent(context, RoleManager.ROLE_HOME)
+                        } else null
+                        if (roleIntent != null) {
+                            runCatching { roleLauncher.launch(roleIntent) }
+                                .onFailure { runCatching { context.startActivity(buildSetupPermissionIntent(context, item.id)) } }
+                        } else {
+                            runCatching { context.startActivity(buildSetupPermissionIntent(context, item.id)) }
+                        }
                     }
                 }
                 Spacer(Modifier.height(2.dp))
-                SectionLabel(if (isDe) "Empfohlen" else "Recommended")
+                SectionLabel(if (isDe) "OEM & Gesundheit" else "OEM & Health Hub")
                 optional.forEach { item ->
                     PermissionRow(item, isDe) {
-                        runCatching { context.startActivity(buildSetupPermissionIntent(context, item.id)) }
+                        when (item.id) {
+                            SetupPermissionId.DEFAULT_ASSISTANT -> {
+                                val roleIntent = buildRoleRequestIntent(context, RoleManager.ROLE_ASSISTANT)
+                                if (roleIntent != null) {
+                                    runCatching { roleLauncher.launch(roleIntent) }
+                                        .onFailure { runCatching { context.startActivity(buildSetupPermissionIntent(context, item.id)) } }
+                                } else {
+                                    runCatching { context.startActivity(buildSetupPermissionIntent(context, item.id)) }
+                                }
+                            }
+                            SetupPermissionId.CALENDAR -> runtimePermLauncher.launch(Manifest.permission.READ_CALENDAR)
+                            SetupPermissionId.CONTACTS -> runtimePermLauncher.launch(Manifest.permission.READ_CONTACTS)
+                            else -> runCatching { context.startActivity(buildSetupPermissionIntent(context, item.id)) }
+                        }
                     }
                 }
             }

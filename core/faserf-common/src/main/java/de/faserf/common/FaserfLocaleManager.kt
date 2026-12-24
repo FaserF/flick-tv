@@ -43,11 +43,26 @@ object FaserfLocaleManager {
         }
 
     /** Lightweight plain SharedPreferences read safe inside [Context.attachBaseContext]. */
-    fun readPersistedMode(context: Context): String = runCatching {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_APP_LANGUAGE, MODE_SYSTEM)
-            .let(::normalizeMode)
-    }.getOrDefault(MODE_SYSTEM)
+    fun readPersistedMode(context: Context): String {
+        val stored = runCatching {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_APP_LANGUAGE, MODE_SYSTEM)
+                .let(::normalizeMode)
+        }.getOrDefault(MODE_SYSTEM)
+        if (stored != MODE_SYSTEM) return stored
+        return readPlatformPerAppLocaleMode(context)
+    }
+
+    /** Reads Android 13+ System Per-App Language override when set outside the app. */
+    fun readPlatformPerAppLocaleMode(context: Context): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return MODE_SYSTEM
+        return runCatching {
+            val lm = context.getSystemService(LocaleManager::class.java) ?: return@runCatching MODE_SYSTEM
+            val locales = lm.applicationLocales
+            if (locales.isEmpty) MODE_SYSTEM
+            else normalizeMode(locales.get(0)?.language)
+        }.getOrDefault(MODE_SYSTEM)
+    }
 
     /** Mirrors the active language choice to lightweight prefs for cold-start `attachBaseContext`. */
     fun persistFastMode(context: Context, mode: String) {

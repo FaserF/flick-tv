@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,15 +39,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,15 +57,22 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.flick.tv.apps.AppEntry
+import de.faserf.designsystem.adaptive.CellLayoutMetrics
+import de.faserf.designsystem.launcher.AdaptiveAppIconRenderer
+import de.faserf.designsystem.launcher.CountBadgePill
+import de.faserf.designsystem.launcher.ExpressiveFolderTile
+import de.faserf.designsystem.launcher.TileBoundsHolder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-fun phoneShapeFor(shape: PhoneIconShape): Shape = when (shape) {
-    PhoneIconShape.CIRCLE -> CircleShape
-    PhoneIconShape.SQUIRCLE -> RoundedCornerShape(percent = 34)
-    PhoneIconShape.ROUNDED_SQUARE -> RoundedCornerShape(percent = 24)
-    PhoneIconShape.TEARDROP -> RoundedCornerShape(topStartPercent = 50, topEndPercent = 50, bottomEndPercent = 14, bottomStartPercent = 50)
-}
+private val PhoneWallpaperTextShadow = Shadow(
+    color = Color(0xCC000000),
+    offset = Offset(0f, 1.5f),
+    blurRadius = 5f,
+)
+
+fun phoneShapeFor(shape: PhoneIconShape): Shape =
+    AdaptiveAppIconRenderer.toComposeShape(PhoneIconCache.toLauncherShape(shape))
 
 @Composable
 fun rememberCachedPhoneIcon(
@@ -72,8 +83,18 @@ fun rememberCachedPhoneIcon(
     val context = LocalContext.current
     val bgTint = MaterialTheme.colorScheme.secondaryContainer.toArgb()
     val fgTint = MaterialTheme.colorScheme.onSecondaryContainer.toArgb()
-    val key = remember(entry.packageName, shape, themed, bgTint, fgTint) {
-        PhoneIconKey(entry.packageName, shape, themed, bgTint, fgTint)
+    val key = remember(
+        entry.packageName,
+        entry.componentName,
+        entry.userSerial,
+        entry.icon != null,
+        entry.artwork != null,
+        shape,
+        themed,
+        bgTint,
+        fgTint,
+    ) {
+        PhoneIconCache.cacheKeyFor(entry, shape, themed, bgTint, fgTint)
     }
     var bitmap by remember(key) { mutableStateOf(PhoneIconCache.peek(key)) }
     LaunchedEffect(key) {
@@ -94,6 +115,7 @@ fun PhoneAdaptiveIconTile(
     badgeCount: Int = 0,
     isAiSuggestion: Boolean = false,
     iconSize: Dp = (56f * config.iconScale).dp,
+    cellMetrics: CellLayoutMetrics? = null,
     onClick: (Rect?) -> Unit,
     onLongClick: ((Rect?) -> Unit)? = null,
     onDragStart: ((Offset) -> Unit)? = null,
@@ -105,26 +127,29 @@ fun PhoneAdaptiveIconTile(
     val view = LocalView.current
     val bitmap = rememberCachedPhoneIcon(entry, config.iconShape, config.themedIcons)
     val shape = remember(config.iconShape) { phoneShapeFor(config.iconShape) }
+    val boundsHolder = remember { TileBoundsHolder() }
     var pressed by remember { mutableStateOf(false) }
-    var bounds by remember { mutableStateOf<Rect?>(null) }
     var swipeAccum by remember { mutableFloatStateOf(0f) }
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.90f else 1f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),
+        targetValue = if (pressed) 0.91f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
         label = "iconPressScale",
     )
+    val resolvedIconSize = cellMetrics?.iconSizeDp?.dp ?: iconSize
+    val resolvedTileWidth = cellMetrics?.tileWidthDp?.dp ?: 74.dp
+    val resolvedLabelSp = cellMetrics?.labelSp ?: 11.5f
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = modifier
-            .width(74.dp)
-            .onGloballyPositioned { bounds = it.boundsInRoot() }
+            .width(resolvedTileWidth)
+            .onPlaced { coords -> if (coords.isAttached) boundsHolder.rect = coords.boundsInRoot() }
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .pointerInput(entry.packageName, onLongClick != null) {
+            .pointerInput(entry.packageName, entry.userSerial, onLongClick != null) {
                 detectTapGestures(
                     onPress = {
                         pressed = true
@@ -133,12 +158,12 @@ fun PhoneAdaptiveIconTile(
                     },
                     onTap = {
                         PhoneHaptics.tick(view)
-                        onClick(bounds)
+                        onClick(boundsHolder.rect)
                     },
                     onLongPress = if (onLongClick != null) {
                         {
                             PhoneHaptics.longPress(view)
-                            onLongClick(bounds)
+                            onLongClick(boundsHolder.rect)
                         }
                     } else null,
                 )
@@ -167,7 +192,7 @@ fun PhoneAdaptiveIconTile(
                                 if (swipeAccum < -72f) {
                                     swipeAccum = 0f
                                     PhoneHaptics.tick(view)
-                                    onSwipeUp(bounds)
+                                    onSwipeUp(boundsHolder.rect)
                                 }
                             },
                         )
@@ -176,14 +201,18 @@ fun PhoneAdaptiveIconTile(
             }
             .padding(vertical = 2.dp),
     ) {
-        Box(modifier = Modifier.size(iconSize), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.size(resolvedIconSize), contentAlignment = Alignment.Center) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(shape)
-                    .background(Color(0xFF1E293B))
                     .let { m ->
-                        if (isAiSuggestion) m.border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.78f), shape)
+                        // No dark backing plate behind rendered adaptive icons!
+                        if (bitmap == null) m.background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f))
+                        else m
+                    }
+                    .let { m ->
+                        if (isAiSuggestion) m.border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.85f), shape)
                         else m
                     },
                 contentAlignment = Alignment.Center,
@@ -193,47 +222,59 @@ fun PhoneAdaptiveIconTile(
                         bitmap = bitmap,
                         contentDescription = entry.name,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = if (entry.isArchived) 0.72f else 1f },
                     )
                 } else {
                     Text(
                         text = entry.name.take(1).uppercase(),
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
-            if (config.showNotificationDots && badgeCount > 0) {
+            if (entry.isArchived) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .size(if (badgeCount > 1) 18.dp else 11.dp)
+                        .align(Alignment.BottomEnd)
+                        .size(18.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary)
-                        .border(1.5.dp, Color(0xFF0F172A), CircleShape),
+                        .background(Color(0xDD0F172A))
+                        .border(1.dp, Color(0x66FFFFFF), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (badgeCount > 1) {
-                        Text(
-                            text = if (badgeCount > 9) "9+" else badgeCount.toString(),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.CloudDownload,
+                        contentDescription = "Archived",
+                        tint = Color(0xFFBAE6FD),
+                        modifier = Modifier.size(11.dp),
+                    )
                 }
+            }
+            if (config.showNotificationDots && badgeCount > 0) {
+                CountBadgePill(
+                    count = badgeCount,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.align(Alignment.TopEnd),
+                )
             }
         }
         if (showLabel) {
             Text(
                 text = entry.name,
-                color = Color.White,
-                fontSize = 11.5.sp,
-                lineHeight = 14.sp,
+                style = TextStyle(
+                    color = Color.White,
+                    fontSize = resolvedLabelSp.sp,
+                    lineHeight = (resolvedLabelSp + 2.5f).sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    shadow = PhoneWallpaperTextShadow,
+                ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -248,95 +289,83 @@ fun PhoneFolderPreviewTile(
     showLabel: Boolean,
     badgeCount: Int = 0,
     iconSize: Dp = (56f * config.iconScale).dp,
+    cellMetrics: CellLayoutMetrics? = null,
     onClick: (Rect?) -> Unit,
     onSwipeUp: ((Rect?) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
     val shape = remember(config.iconShape) { phoneShapeFor(config.iconShape) }
-    var bounds by remember { mutableStateOf<Rect?>(null) }
+    val boundsHolder = remember { TileBoundsHolder() }
     var swipeAccum by remember { mutableFloatStateOf(0f) }
 
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp),
-        modifier = modifier
-            .width(74.dp)
-            .onGloballyPositioned { bounds = it.boundsInRoot() }
-            .pointerInput(title) {
-                detectTapGestures(onTap = { PhoneHaptics.tick(view); onClick(bounds) })
-            }
-            .let { mod ->
-                if (config.swipeOnIconEnabled && onSwipeUp != null) {
-                    mod.pointerInput(title, "folderSwipe") {
-                        detectVerticalDragGestures(
-                            onDragStart = { swipeAccum = 0f },
-                            onDragEnd = { swipeAccum = 0f },
-                            onVerticalDrag = { _, dy ->
-                                swipeAccum += dy
-                                if (swipeAccum < -72f) {
-                                    swipeAccum = 0f
-                                    PhoneHaptics.tick(view)
-                                    onSwipeUp(bounds)
-                                }
-                            },
-                        )
+    val resolvedMetrics = cellMetrics ?: CellLayoutMetrics(
+        tileWidthDp = 74f,
+        cellHeightDp = iconSize.value + 22f,
+        iconSizeDp = iconSize.value,
+        badgeSizeDp = 18f,
+        labelSp = 11.5f,
+        showLabelFits = showLabel,
+    )
+
+    val swipeModifier = if (config.swipeOnIconEnabled && onSwipeUp != null) {
+        Modifier.pointerInput(title, "folderSwipe") {
+            detectVerticalDragGestures(
+                onDragStart = { swipeAccum = 0f },
+                onDragEnd = { swipeAccum = 0f },
+                onVerticalDrag = { _, dy ->
+                    swipeAccum += dy
+                    if (swipeAccum < -72f) {
+                        swipeAccum = 0f
+                        PhoneHaptics.tick(view)
+                        onSwipeUp(boundsHolder.rect)
                     }
-                } else mod
-            }
-            .padding(vertical = 2.dp),
-    ) {
-        Box(modifier = Modifier.size(iconSize)) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(shape)
-                    .background(Color(0x991E293B))
-                    .border(1.dp, Color(0x44FFFFFF), shape)
-                    .padding(7.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                val preview = entries.take(4)
-                for (rowIdx in 0..1) {
-                    Row(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        for (colIdx in 0..1) {
-                            val app = preview.getOrNull(rowIdx * 2 + colIdx)
-                            Box(modifier = Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
-                                if (app != null) {
-                                    val bmp = rememberCachedPhoneIcon(app, config.iconShape, config.themedIcons)
-                                    if (bmp != null) {
-                                        Image(bitmap = bmp, contentDescription = null, modifier = Modifier.fillMaxSize().clip(shape))
-                                    }
+                },
+            )
+        }
+    } else Modifier
+
+    ExpressiveFolderTile(
+        label = title,
+        metrics = resolvedMetrics,
+        badgeCount = if (config.showNotificationDots) badgeCount else 0,
+        showLabel = showLabel,
+        iconShape = PhoneIconCache.toLauncherShape(config.iconShape),
+        boundsHolder = boundsHolder,
+        onClick = {
+            PhoneHaptics.tick(view)
+            onClick(boundsHolder.rect)
+        },
+        modifier = modifier.then(swipeModifier),
+    ) { _ ->
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            val preview = entries.take(4)
+            for (rowIdx in 0..1) {
+                Row(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    for (colIdx in 0..1) {
+                        val app = preview.getOrNull(rowIdx * 2 + colIdx)
+                        Box(modifier = Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
+                            if (app != null) {
+                                val bmp = rememberCachedPhoneIcon(app, config.iconShape, config.themedIcons)
+                                if (bmp != null) {
+                                    Image(
+                                        bitmap = bmp,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize().clip(shape),
+                                    )
                                 }
                             }
                         }
                     }
                 }
             }
-            if (config.showNotificationDots && badgeCount > 0) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .size(11.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary)
-                        .border(1.5.dp, Color(0xFF0F172A), CircleShape),
-                )
-            }
-        }
-        if (showLabel) {
-            Text(
-                text = title,
-                color = Color.White,
-                fontSize = 11.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
     }
 }

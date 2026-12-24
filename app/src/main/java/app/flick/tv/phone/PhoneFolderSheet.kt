@@ -72,10 +72,10 @@ fun PhoneFolderSheet(
     var addingApps by remember { mutableStateOf(false) }
     val memberEntries = remember(packages, appsByPkg) { packages.mapNotNull { appsByPkg[it] } }
 
+    // Scrim is rendered by SharedContainerMorphHost — no duplicate inner dark scrim.
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0x99020617))
             .clickable(onClick = {
                 if (editedTitle.trim().isNotBlank() && editedTitle != title) onRename(editedTitle.trim())
                 onDismiss()

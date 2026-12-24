@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,29 +19,36 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CenterFocusWeak
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.flick.tv.R
 import app.flick.tv.apps.AppEntry
+import de.faserf.designsystem.launcher.ExpressiveGlassDock
+import de.faserf.designsystem.launcher.ExpressiveSearchPill
 import de.faserf.hamqtt.PhoneNotificationBadge
+import de.faserf.pixelai.GeminiAppBridge
+import de.faserf.pixelai.GeminiLaunchAction
 
 /**
- * Single clean dock cluster supporting portrait bottom Hotseat + QSB pill
+ * Single clean dock cluster supporting portrait bottom Hotseat + Expressive QSB pill
  * and landscape vertical side-dock rail (`verticalRail = true`).
+ * - Real Google Lens action on lens icon (falls back only if caller overrides)
+ * - Stays visible and editable during Home Edit Mode (`editMode = true`)
+ * - Exposes root bounds for drag-and-drop into dock slots
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -64,7 +70,15 @@ fun PhoneBottomDockAndQsb(
     onLongPressAi: () -> Unit,
     modifier: Modifier = Modifier,
     verticalRail: Boolean = false,
+    editMode: Boolean = false,
+    onDockBoundsChanged: ((Rect) -> Unit)? = null,
 ) {
+    val context = LocalContext.current
+    val launchRealLens: () -> Unit = {
+        val lensOk = GeminiAppBridge.launch(context, GeminiLaunchAction.CAMERA_LENS)
+        if (!lensOk) onOpenQrOrLens()
+    }
+
     val pinnedPkgs = dockSlots.flatMap { slot ->
         when (slot) {
             is PhoneDockItem.App -> listOf(slot.packageName)
@@ -89,11 +103,11 @@ fun PhoneBottomDockAndQsb(
                         config = config,
                         showLabel = false,
                         badgeCount = badges[entry.packageName]?.count ?: 0,
-                        onClick = { rect -> onLaunchApp(entry, rect) },
+                        onClick = { rect -> if (editMode) onLongPressApp(entry, rect) else onLaunchApp(entry, rect) },
                         onLongClick = { rect -> onLongPressApp(entry, rect) },
                     )
                 } else {
-                    Box(Modifier.size(56.dp))
+                    Box(Modifier.size(52.dp))
                 }
             }
             is PhoneDockItem.Folder -> {
@@ -121,7 +135,7 @@ fun PhoneBottomDockAndQsb(
                         onClick = { rect -> onLaunchShortcut(slot, rect) },
                     )
                 } else {
-                    Box(Modifier.size(56.dp))
+                    Box(Modifier.size(52.dp))
                 }
             }
             PhoneDockItem.Empty -> {
@@ -137,7 +151,7 @@ fun PhoneBottomDockAndQsb(
                         onLongClick = { rect -> onLongPressApp(pred, rect) },
                     )
                 } else {
-                    Box(Modifier.size(56.dp))
+                    Box(Modifier.size(52.dp))
                 }
             }
         }
@@ -150,7 +164,12 @@ fun PhoneBottomDockAndQsb(
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(28.dp))
                 .background(Color(0xA6101827))
-                .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(28.dp))
+                .border(
+                    width = if (editMode) 1.5.dp else 1.dp,
+                    color = if (editMode) MaterialTheme.colorScheme.primary else Color(0x2EFFFFFF),
+                    shape = RoundedCornerShape(28.dp),
+                )
+                .onPlaced { coords -> if (coords.isAttached) onDockBoundsChanged?.invoke(coords.boundsInRoot()) }
                 .padding(vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
@@ -189,63 +208,59 @@ fun PhoneBottomDockAndQsb(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
+        ExpressiveGlassDock(
+            horizontalPadding = 6.dp,
+            verticalPadding = 6.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .onPlaced { coords -> if (coords.isAttached) onDockBoundsChanged?.invoke(coords.boundsInRoot()) }
+                .let { m ->
+                    if (editMode) m.border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.8f), RoundedCornerShape(999.dp))
+                    else m
+                },
         ) {
             visibleSlots.forEach { slot -> renderSlot(slot) }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(Color(0xC4131D30))
-                .border(1.dp, Color(0x36FFFFFF), RoundedCornerShape(999.dp))
-                .padding(start = 16.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(
-                modifier = Modifier.weight(1f).height(44.dp).clickable(onClick = onOpenInstantSearch),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(Icons.Rounded.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(21.dp))
-                Text(stringResource(R.string.phone_qsb_search_placeholder), color = Color(0xCCFFFFFF), fontSize = 14.5.sp, fontWeight = FontWeight.Normal, maxLines = 1)
-            }
-            if (config.qsbShowLensQr) {
-                Box(
-                    modifier = Modifier.size(36.dp).clip(CircleShape).clickable(onClick = onOpenQrOrLens),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Rounded.QrCodeScanner, contentDescription = "QR / Lens", tint = Color(0xFFE2E8F0), modifier = Modifier.size(20.dp))
+        ExpressiveSearchPill(
+            text = "",
+            placeholder = stringResource(R.string.phone_qsb_search_placeholder),
+            onClick = onOpenInstantSearch,
+            leadingIcon = {
+                Icon(Icons.Rounded.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(20.dp))
+            },
+            trailingActions = {
+                if (config.qsbShowLensQr) {
+                    Box(
+                        modifier = Modifier.size(34.dp).clip(CircleShape).clickable(onClick = launchRealLens),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.CenterFocusWeak, contentDescription = "Google Lens", tint = Color(0xFFE2E8F0), modifier = Modifier.size(20.dp))
+                    }
                 }
-            }
-            if (config.qsbShowVoice) {
-                Box(
-                    modifier = Modifier.size(36.dp).clip(CircleShape).clickable(onClick = onOpenVoice),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Rounded.Mic, contentDescription = "Voice", tint = Color(0xFFE2E8F0), modifier = Modifier.size(20.dp))
+                if (config.qsbShowVoice) {
+                    Box(
+                        modifier = Modifier.size(34.dp).clip(CircleShape).clickable(onClick = onOpenVoice),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.Mic, contentDescription = "Voice", tint = Color(0xFFE2E8F0), modifier = Modifier.size(20.dp))
+                    }
                 }
-            }
-            if (config.qsbShowAi) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary)
-                        .combinedClickable(onClick = onOpenAi, onLongClick = onLongPressAi),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Rounded.AutoAwesome, contentDescription = aiLabel, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
+                if (config.qsbShowAi) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary)
+                            .combinedClickable(onClick = onOpenAi, onLongClick = onLongPressAi),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.AutoAwesome, contentDescription = aiLabel, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
+                    }
                 }
-            }
-        }
+            },
+        )
     }
 }
