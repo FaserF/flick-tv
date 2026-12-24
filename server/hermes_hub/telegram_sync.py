@@ -15,7 +15,7 @@ from typing import Any
 from aiohttp import web
 
 from .auth import request_user
-from .config import BOT_TOKEN, DATA_DIR
+from .config import DATA_DIR
 from .hermes_profiles import (
     get_session_profile,
     get_specialist_messages,
@@ -140,24 +140,22 @@ def _get_thread_messages_sync(thread_id: str, user_id: str, limit: int = 50) -> 
 
 
 async def _mirror_to_telegram(chat_id: str, topic_id: int, text: str) -> str:
-    if not BOT_TOKEN or not chat_id or chat_id.startswith("local_"):
+    if not chat_id or chat_id.startswith("local_"):
         return ""
-    payload: dict[str, Any] = {
-        "chat_id": chat_id,
-        "text": text[:4000],
-        "parse_mode": "HTML",
-        "disable_notification": True,
-    }
-    if topic_id > 0:
-        payload["message_thread_id"] = topic_id
+    from .aegisbot_client import send_via_aegisbot
+
     try:
-        async with upstream.http.post(f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage", json=payload) as resp:
-            if resp.status < 400:
-                data = await resp.json(content_type=None)
-                return str((data.get("result") or {}).get("message_id") or "")
+        res = await send_via_aegisbot(
+            text[:4000],
+            chat_id=chat_id,
+            thread_id=topic_id if topic_id > 0 else None,
+            disable_notification=True,
+            parse_mode="HTML",
+        )
+        return str((res.get("result") or {}).get("message_id") or res.get("message_id") or "")
     except Exception as exc:
         log.debug("Telegram mirror skipped: %s", exc)
-    return ""
+        return ""
 
 
 async def _stream_upstream_events(

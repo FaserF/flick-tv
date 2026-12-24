@@ -33,6 +33,7 @@ dependencies {
     implementation("de.faserf:privatedns-core:10.0.0")
     implementation("de.faserf:virtual-apps-core:10.0.0")
     implementation("de.faserf:hermes-virtual-apps:10.0.0")
+    implementation("de.faserf:notify-core:10.0.0")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.ui:ui")

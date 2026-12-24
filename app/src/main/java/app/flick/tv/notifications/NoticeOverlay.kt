@@ -88,12 +88,8 @@ internal class NoticeOverlay(private val context: Context, private val onNavigat
             notice.actions.forEach { action -> addButton(action.label, camera = action.camera != null) { onAction(action) } }
             card.addView(buttons, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(14) })
         }
-        val flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-            if (notice.interactive) 0 else (WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
-        val layout = WindowManager.LayoutParams(
-            width, ViewGroup.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, flags, PixelFormat.TRANSLUCENT,
-        ).apply {
+        val layout = UnifiedNoticeMapper.createWindowLayoutParams(context, notice).apply {
+            this.width = width
             gravity = Gravity.TOP or Gravity.END
             x = dp(32)
             y = dp(28)

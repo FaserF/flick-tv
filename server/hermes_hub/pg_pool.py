@@ -360,3 +360,18 @@ def get_pooled_pg(dbname: str = "hermes_memory", timeout: float = 2.5) -> WirePG
 
         _FAILED_AT[dbname] = now
         return None
+
+
+def __getattr__(name: str) -> Any:
+    if name in (
+        "close_shared_pg_pool",
+        "ensure_shared_pg_pool",
+        "get_shared_pg_pool",
+        "pg_execute",
+        "pg_fetch",
+        "resolve_postgres_dsn",
+    ):
+        from . import pg_async_pool
+
+        return getattr(pg_async_pool, name)
+    raise AttributeError(name)

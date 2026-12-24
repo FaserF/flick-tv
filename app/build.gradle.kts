@@ -130,6 +130,8 @@ dependencies {
     implementation("de.faserf:media-core:10.0.0")
     implementation("de.faserf:plugin-core:10.0.0")
     implementation("de.faserf:wallpaper-style-core:10.0.0")
+    implementation("de.faserf:notify-core:10.0.0")
+    implementation("de.faserf:notify-android:10.0.0")
     implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.32.0")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.activity:activity-compose:1.9.3")

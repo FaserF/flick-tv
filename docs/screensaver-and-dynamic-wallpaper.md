@@ -3,6 +3,7 @@
 The launcher provides an opt-out (enabled by default) dynamic wallpaper engine shared across **Android TV Screensaver (`DreamService`)**, **Smartphone Lockscreen (`WallpaperManager.FLAG_LOCK`)**, **Native Android Live Wallpaper (`WallpaperService`)**, and **Quick Settings Tiles**.
 
 Core policy logic and rich weather/calendar parsers are centralized in **`FaserF/repo-template`**:
+
 - `de.faserf:wallpaper-style-core` (`MediaWallpaperModels`, `MediaWallpaperPolicy`, `ScreensaverDimmingConfig`)
 - `de.faserf:integration-core` (`RichWeatherWarningParser`, `LiveIntegrationFormatter`)
 
@@ -19,10 +20,12 @@ Core policy logic and rich weather/calendar parsers are centralized in **`FaserF
 | 40 | Home Assistant `media_player.*` | Remote room/speaker playback via Hub or direct HA `/api/states` |
 
 ### Intelligent Artwork Composition
+
 - **Full-Bleed Fanart (`FULL_BLEED_FANART`)**: Selected when high-resolution fanart or backdrop artwork matches the target screen orientation (landscape TV or portrait phone).
 - **Ambient Blur Composite (`AMBIENT_BLUR_COMPOSITE`)**: Selected for square album covers or mismatched orientations. Renders a downscaled, multi-pass blurred, palette-tinted background with a softly shadowed cover frame positioned so the lockscreen clock and TV widgets remain unobstructed.
 
 ### Grace Periods & Guardrails
+
 - **Playing**: Overrides immediately (debounced by `3s` on rapid track skips for `FLAG_LOCK` writes).
 - **Paused**: Holds artwork for `5 min` before smoothly reverting to normal ambient wallpaper or the Home Assistant WebView dashboard.
 - **Stopped / Idle**: Reverts after `15 s`.
@@ -33,6 +36,7 @@ Core policy logic and rich weather/calendar parsers are centralized in **`FaserF
 ## Backend Endpoint (`server/hermes_hub`)
 
 `GET /api/v1/media/backdrop?artist=...&title=...&album=...&media_type=...&artwork_url=...&video_id=...`
+
 - 6-hour in-memory TTL cache (max 512 entries).
 - Resolution chain: YouTube `maxresdefault` → TheAudioDB artist fanart/wide thumb → Deezer `picture_xl` → iTunes 1200×1200 → direct `artwork_url`.
 

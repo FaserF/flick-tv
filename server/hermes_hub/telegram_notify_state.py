@@ -104,10 +104,20 @@ def upsert_tag(
         )
 
 
+_HTML_TAG_STRIP_RE = re.compile(r"<[^<>]+>")
+_HTML_DETECT_RE = re.compile(r"</?(?:b|i|u|s|code|pre|a|blockquote)(?:>|\s[^<>]*>)", re.IGNORECASE)
+_HTML_DETAIL_DETECT_RE = re.compile(r"</?(?:b|i|code|pre|a)(?:>|\s[^<>]*>)", re.IGNORECASE)
+
+
+def strip_html_tags(text: str) -> str:
+    """Strip HTML tags in linear time without polynomial regex backtracking."""
+    return _HTML_TAG_STRIP_RE.sub("", text or "")
+
+
 def normalize_du_and_html(text: str, expandable_details: str | None = None) -> str:
     """Apply informal Du-Form normalization and Telegram HTML conversion preserving expandable blockquotes."""
     raw = (text or "").replace("für Sie", "für dich").replace("an Sie", "an dich")
-    has_html = bool(re.search(r"</?(?:b|i|u|s|code|pre|a|blockquote)(?:\s+[^>]*)?>", raw, re.IGNORECASE))
+    has_html = bool(_HTML_DETECT_RE.search(raw))
     try:
         from faserf_ai_core.telegram.html_renderer import (
             enforce_du_form,
@@ -120,7 +130,7 @@ def normalize_du_and_html(text: str, expandable_details: str | None = None) -> s
             det_du = enforce_du_form(
                 expandable_details.replace("für Sie", "für dich").replace("für Ihnen", "für dich")
             )
-            det = det_du if re.search(r"</?(?:b|i|code|pre|a)(?:\s+[^>]*)?>", det_du, re.IGNORECASE) else markdown_to_telegram_html(det_du)
+            det = det_du if _HTML_DETAIL_DETECT_RE.search(det_du) else markdown_to_telegram_html(det_du)
             if "<blockquote expandable>" not in rendered:
                 rendered = f"{rendered}\n<blockquote expandable>{det}</blockquote>"
         return rendered
@@ -281,7 +291,7 @@ def record_sent_notification(
                 "app": "Hermes",
                 "package": "de.faserf.hermes",
                 "title": title[:160],
-                "text": re.sub(r"<[^>]+>", "", body)[:1200],
+                "text": strip_html_tags(body)[:1200],
                 "raw_ts": time.time(),
                 "topic_id": topic_id,
                 "tag": tag,
@@ -319,11 +329,11 @@ async def maybe_publish_tv_hud_mqtt(
     payload = {
         "id": notice_id,
         "title": title[:120],
-        "message": re.sub(r"<[^>]+>", "", message)[:360],
+        "message": strip_html_tags(message)[:360],
         "badge": badge,
         "triage_tier": triage_tier,
         "occurrence_count": occurrence_count,
-        "expandable_details": re.sub(r"<[^>]+>", "", expandable_details)[:600],
+        "expandable_details": strip_html_tags(expandable_details)[:600],
         "duration_s": 12 if triage_tier == "urgent" else 8,
         "actions": actions or [{"id": "fb:up", "label": "👍 OK"}, {"id": "fb:snooze_2h", "label": "⏰ 2h"}],
     }

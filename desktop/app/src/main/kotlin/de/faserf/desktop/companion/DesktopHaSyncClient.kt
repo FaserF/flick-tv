@@ -20,6 +20,7 @@ class DesktopHaSyncClient(
         .build(),
     private val onConnectedChanged: (Boolean) -> Unit = {},
     private val onSynergyEvent: (eventType: String, payload: JSONObject) -> Unit = { _, _ -> },
+    private val onNotifyCommand: (payload: JSONObject) -> Unit = {},
 ) {
     private val nextId = AtomicInteger(1)
     @Volatile private var ws: WebSocket? = null
@@ -68,6 +69,18 @@ class DesktopHaSyncClient(
         sendJson(msg)
     }
 
+    fun sendCommandResult(requestId: String, success: Boolean, error: String? = null) {
+        val msg = JSONObject()
+            .put("id", nextId.getAndIncrement())
+            .put("type", "smarthome_launcher/result")
+            .put("device_id", deviceId)
+            .put("device_secret", deviceSecret)
+            .put("request_id", requestId)
+            .put("success", success)
+        if (!error.isNullOrBlank()) msg.put("error", error)
+        sendJson(msg)
+    }
+
     private fun sendJson(obj: JSONObject) {
         ws?.send(obj.toString())
     }
@@ -101,6 +114,17 @@ class DesktopHaSyncClient(
                     val evType = ev.optString("event_type")
                     if (evType == "hermes_incoming_call" || evType == "hermes_call_ended") {
                         onSynergyEvent(evType, ev.optJSONObject("data") ?: JSONObject())
+                        return
+                    }
+                    val cmd = ev.optString("command").ifBlank { ev.optJSONObject("data")?.optString("command").orEmpty() }
+                    if (cmd == "notify") {
+                        val rawData = ev.optJSONObject("data")
+                        val notifyPayload = rawData?.optJSONObject("data") ?: rawData ?: ev
+                        val requestId = ev.optString("request_id").ifBlank { rawData?.optString("request_id").orEmpty() }
+                        runCatching { onNotifyCommand(notifyPayload) }
+                        if (requestId.isNotBlank()) {
+                            sendCommandResult(requestId, success = true)
+                        }
                     }
                 }
             }

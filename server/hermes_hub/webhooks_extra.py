@@ -27,6 +27,7 @@ from .webhooks_extra_helpers import (  # noqa: F401
     _komodo_call,
     _run_on_demand_pr_review,
     format_gitguardian_alert,
+    format_komodo_webhook_event,
     parse_youtube_webhook_payload,
     persist_and_format_openwrt_event,
     register_paperless_open_loop,
@@ -469,3 +470,29 @@ async def youtube_webhook(request: web.Request) -> web.Response:
         )
         _send_telegram(text, thread_id=TOPIC_MEDIA)
     return web.json_response({"ok": True, "videoId": video_id, "channelId": channel_id})
+
+
+@extra_webhook_routes.get("/api/webhook/komodo")
+@extra_webhook_routes.post("/api/webhook/komodo")
+async def komodo_webhook(request: web.Request) -> web.Response:
+    """Handle Komodo Core stack/container alert & deployment webhooks."""
+    if request.method == "GET":
+        return web.json_response({"ok": True, "service": "komodo-webhook"})
+    if err := _check_webhook_guard(request, "komodo"):
+        return err
+    expected = os.getenv("KOMODO_WEBHOOK_SECRET") or os.getenv("HUB_SHARED_SECRET", "")
+    token = (
+        request.headers.get("Authorization", "").replace("Bearer ", "").strip()
+        or request.headers.get("X-Komodo-Secret", "").strip()
+        or request.query.get("token", "").strip()
+    )
+    if expected and (not token or not hmac.compare_digest(token, expected)):
+        return web.json_response({"error": "unauthorized"}, status=401)
+    try:
+        data = _read_json_dict(await request.text())
+    except Exception:
+        return web.Response(text="Invalid JSON", status=400)
+    stack, tier, text, notify = format_komodo_webhook_event(data)
+    if notify:
+        _send_telegram(text, thread_id=TOPIC_INFRA, tag=f"komodo:{stack}", triage_tier=tier)
+    return web.json_response({"ok": True, "stack": stack, "triage_tier": tier, "notified": notify})

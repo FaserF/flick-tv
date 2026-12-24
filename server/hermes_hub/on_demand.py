@@ -27,6 +27,7 @@ logger = logging.getLogger("jarvis.on_demand")
 DELL_HOST = os.getenv("DELL_HOST", "127.0.0.1")
 DELL_LAN_HOST = os.getenv("DELL_LAN_HOST", "")
 DELL_MAC = os.getenv("DELL_MAC", "8c:04:ba:0d:87:31")
+ORACLE_HOST = os.getenv("ORACLE_HOST", os.getenv("ANDROID_VIRTUAL_HOST", "127.0.0.1"))
 HA_URL = os.getenv("HA_URL", "http://127.0.0.1:8123").rstrip("/")
 
 
@@ -144,16 +145,16 @@ async def _dell_android_ctl(host: str, cmd: str, arg: str = "", timeout_sec: int
     return json.loads(raw) if raw.startswith("{") else {"ok": True, "raw": raw}
 
 
-# Managed On-Demand Stacks (Name -> Komodo Stack ID or Dell SSH backend)
+# Managed On-Demand Stacks (Name -> Komodo Stack ID or Oracle-VM API backend)
 ON_DEMAND_STACKS: dict[str, dict[str, Any]] = {
     "android-virtual": {
-        "id": "dell-android-virtual",
-        "backend": "dell_ssh",
-        "host": DELL_HOST,
-        "adb_target": f"{DELL_HOST}:5555",
-        "scrcpy_url": f"http://{DELL_HOST}:8008",
+        "id": os.getenv("ANDROID_VIRTUAL_STACK_ID", "oracle-android-virtual"),
+        "backend": "oracle_vm",
+        "host": ORACLE_HOST,
+        "adb_target": f"{ORACLE_HOST}:5555",
+        "scrcpy_url": f"http://{ORACLE_HOST}:8008",
         "idle_timeout_minutes": 20,
-        "description": "Android 15 On-Demand Virtual Testbed on Dell Worker (Redroid & Web-Scrcpy)",
+        "description": "Android 15 Virtual Testbed on Oracle-VM (Redroid & Web-Scrcpy)",
         "service_ports": [5555, 8008],
     },
     "video-factory": {
@@ -220,46 +221,53 @@ async def get_stack_status(name: str) -> dict[str, Any]:
         raise ValueError(f"Unknown on-demand stack: {name}")
 
     sid = cfg["id"]
-    if cfg.get("backend") == "dell_ssh":
-        if not _tcp_up(cfg.get("host", DELL_HOST), 22, 1.5) and not _tcp_up(DELL_LAN_HOST, 22, 1.5):
-            _STACK_STATE[name]["status"] = "sleeping"
-            return {
-                "name": name,
-                "id": sid,
-                "description": cfg["description"],
-                "status": "sleeping",
-                "booted": False,
-                "adb_target": cfg.get("adb_target"),
-                "scrcpy_url": cfg.get("scrcpy_url"),
-                "last_activity": _STACK_STATE[name]["last_activity"],
-                "idle_timeout_minutes": cfg["idle_timeout_minutes"],
-            }
-        host = DELL_HOST if _tcp_up(DELL_HOST, 22, 1.5) else DELL_LAN_HOST
+    if cfg.get("backend") == "oracle_vm":
+        host = str(cfg.get("host") or ORACLE_HOST)
+        adb_up = _tcp_up(host, 5555, 1.5)
         try:
-            res = await _dell_android_ctl(host, "status", timeout_sec=15)
-            status = str(res.get("status") or "unknown")
+            res = await _dell_android_ctl(host, "status", timeout_sec=10)
+            status = str(res.get("status") or ("running" if adb_up else "stopped"))
             _STACK_STATE[name]["status"] = status
             return {
                 "name": name,
                 "id": sid,
+                "host": host,
                 "description": cfg["description"],
                 "status": status,
-                "booted": bool(res.get("booted")),
+                "booted": bool(res.get("booted", adb_up)),
                 "adb_target": res.get("adb_target", cfg.get("adb_target")),
                 "scrcpy_url": res.get("scrcpy_url", cfg.get("scrcpy_url")),
                 "last_activity": res.get("last_activity", _STACK_STATE[name]["last_activity"]),
                 "idle_timeout_minutes": cfg["idle_timeout_minutes"],
             }
         except Exception as exc:
-            logger.warning("Error querying Dell %s: %s", name, exc)
+            status = "running" if adb_up else "stopped"
+            _STACK_STATE[name]["status"] = status
             return {
                 "name": name,
                 "id": sid,
+                "host": host,
                 "description": cfg["description"],
-                "status": "unknown",
+                "status": status,
+                "booted": adb_up,
+                "adb_target": cfg.get("adb_target"),
+                "scrcpy_url": cfg.get("scrcpy_url"),
                 "error": str(exc),
                 "idle_timeout_minutes": cfg["idle_timeout_minutes"],
             }
+    if cfg.get("backend") == "dell_ssh":
+        if not _tcp_up(cfg.get("host", DELL_HOST), 22, 1.5) and not _tcp_up(DELL_LAN_HOST, 22, 1.5):
+            _STACK_STATE[name]["status"] = "sleeping"
+            return {"name": name, "id": sid, "description": cfg["description"], "status": "sleeping", "booted": False, "adb_target": cfg.get("adb_target"), "scrcpy_url": cfg.get("scrcpy_url"), "last_activity": _STACK_STATE[name]["last_activity"], "idle_timeout_minutes": cfg["idle_timeout_minutes"]}
+        host = DELL_HOST if _tcp_up(DELL_HOST, 22, 1.5) else DELL_LAN_HOST
+        try:
+            res = await _dell_android_ctl(host, "status", timeout_sec=15)
+            status = str(res.get("status") or "unknown")
+            _STACK_STATE[name]["status"] = status
+            return {"name": name, "id": sid, "description": cfg["description"], "status": status, "booted": bool(res.get("booted")), "adb_target": res.get("adb_target", cfg.get("adb_target")), "scrcpy_url": res.get("scrcpy_url", cfg.get("scrcpy_url")), "last_activity": res.get("last_activity", _STACK_STATE[name]["last_activity"]), "idle_timeout_minutes": cfg["idle_timeout_minutes"]}
+        except Exception as exc:
+            logger.warning("Error querying Dell %s: %s", name, exc)
+            return {"name": name, "id": sid, "description": cfg["description"], "status": "unknown", "error": str(exc), "idle_timeout_minutes": cfg["idle_timeout_minutes"]}
     try:
         data = await _komodo_request("/read", {"type": "ListStacks", "params": {}})
         stacks = data if isinstance(data, list) else data.get("data", [])
@@ -295,6 +303,15 @@ async def start_stack(name: str, inhibit_minutes: int | None = None) -> dict[str
         raise ValueError(f"Unknown on-demand stack: {name}")
 
     sid = cfg["id"]
+    if cfg.get("backend") == "oracle_vm":
+        inhib = int(inhibit_minutes or cfg["idle_timeout_minutes"])
+        host = str(cfg.get("host") or ORACLE_HOST)
+        res = await _dell_android_ctl(host, "start", str(inhib), timeout_sec=120)
+        now = time.time()
+        _STACK_STATE[name]["status"] = "running" if res.get("booted", True) else "starting"
+        _STACK_STATE[name]["last_activity"] = now
+        _STACK_STATE[name]["inhibit_until"] = now + (inhib * 60)
+        return {"name": name, "id": sid, "host": host, "action": "start", "inhibit_minutes": inhib, **res}
     if cfg.get("backend") == "dell_ssh":
         inhib = int(inhibit_minutes or cfg["idle_timeout_minutes"])
         host = await _ensure_dell_online_async(90)
@@ -338,6 +355,12 @@ async def stop_stack(name: str) -> dict[str, Any]:
         raise ValueError(f"Unknown on-demand stack: {name}")
 
     sid = cfg["id"]
+    if cfg.get("backend") == "oracle_vm":
+        host = str(cfg.get("host") or ORACLE_HOST)
+        res = await _dell_android_ctl(host, "stop", timeout_sec=30)
+        _STACK_STATE[name]["status"] = "stopped"
+        _STACK_STATE[name]["inhibit_until"] = 0.0
+        return {"name": name, "id": sid, "host": host, "action": "stop", **res}
     if cfg.get("backend") == "dell_ssh":
         host = (
             DELL_HOST if _tcp_up(DELL_HOST, 22, 1.5) else (DELL_LAN_HOST if _tcp_up(DELL_LAN_HOST, 22, 1.5) else None)
@@ -436,7 +459,9 @@ async def handle_action_ondemand(request: web.Request) -> web.Response:
         elif action == "touch":
             touch_stack_activity(stack_name)
             cfg = ON_DEMAND_STACKS[stack_name]
-            if cfg.get("backend") == "dell_ssh":
+            if cfg.get("backend") == "oracle_vm":
+                await _dell_android_ctl(str(cfg.get("host") or ORACLE_HOST), "touch", timeout_sec=10)
+            elif cfg.get("backend") == "dell_ssh":
                 host = (
                     DELL_HOST
                     if _tcp_up(DELL_HOST, 22, 1.5)

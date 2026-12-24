@@ -29,6 +29,7 @@ from .suggestions import query_live_ha_context
 
 log = logging.getLogger("hub.autopilot")
 autopilot_routes = web.RouteTableDef()
+_AUTOPILOT_MODE_STATE: dict[str, Any] = {"mode": "active", "updated_at": 0.0}
 
 
 async def get_autopilot_snapshot() -> dict[str, Any]:
@@ -147,9 +148,51 @@ async def get_autopilot_snapshot() -> dict[str, Any]:
 
 
 @autopilot_routes.get("/api/autopilot/status")
+@autopilot_routes.get("/api/v1/autopilot/status")
 async def autopilot_status(_request: web.Request) -> web.Response:
     """Return the unified 360-degree Life, Multi-Interface, Vector RAG & Passive Income Autopilot telemetry."""
     return web.json_response(await get_autopilot_snapshot())
+
+
+@autopilot_routes.get("/api/autopilot/badge")
+@autopilot_routes.get("/api/v1/autopilot/badge")
+async def autopilot_badge(_request: web.Request) -> web.Response:
+    """Return compact AutopilotStatusBadge JSON matching the unified notify-core contract."""
+    snap = await get_autopilot_snapshot()
+    pending = (
+        int(snap.get("passive_income", {}).get("youtube_shorts_factory", {}).get("pending_approval_count", 0))
+        + int(snap.get("passive_income", {}).get("gumroad_digital_studio", {}).get("pending_review_count", 0))
+        + int(snap.get("mail_and_office", {}).get("pending_reply_drafts_count", 0))
+    )
+    mode = str(_AUTOPILOT_MODE_STATE.get("mode") or "active")
+    active = mode == "active"
+    return web.json_response(
+        {
+            "ok": True,
+            "mode": mode,
+            "label": "Autopilot" if active else f"Autopilot ({mode})",
+            "active": active,
+            "pending_approvals": pending,
+            "summary": f"{pending} Freigaben" if pending else "Alle Systeme im Fluss",
+            "accent_hex": "#34D399" if active and pending == 0 else ("#FBBF24" if pending > 0 else "#94A3B8"),
+        }
+    )
+
+
+@autopilot_routes.post("/api/autopilot/mode")
+@autopilot_routes.post("/api/v1/autopilot/mode")
+async def autopilot_set_mode(request: web.Request) -> web.Response:
+    """Switch Autopilot mode (`active`, `paused`, `safe`) and return updated badge state."""
+    try:
+        body = await request.json()
+    except (ValueError, TypeError):
+        return web.json_response({"error": "Invalid JSON body"}, status=400)
+    mode = str((body or {}).get("mode") or "active").strip().lower()
+    if mode not in ("active", "paused", "safe"):
+        return web.json_response({"error": "Invalid autopilot mode"}, status=400)
+    _AUTOPILOT_MODE_STATE["mode"] = mode
+    _AUTOPILOT_MODE_STATE["updated_at"] = time.time()
+    return web.json_response({"ok": True, **_AUTOPILOT_MODE_STATE})
 
 
 @autopilot_routes.get("/api/autopilot/interfaces")

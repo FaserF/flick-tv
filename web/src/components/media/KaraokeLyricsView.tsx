@@ -18,7 +18,7 @@ export interface KaraokeLyricsViewProps {
 }
 
 /**
- * Apple Music / Revera Immersive synced lyrics view:
+ * Immersive synced lyrics view:
  * large editorial typography, luminous active line, subtle blur/fade on distant lines, and smooth auto-centering.
  */
 export function KaraokeLyricsView({

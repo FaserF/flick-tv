@@ -117,15 +117,91 @@ async def _compute_tv_screensaver_payload(
     pc_on = bool(ha_live.get("pc_power")) or states.get("gaming_pc_power") == "on"
 
     appliances: list[str] = []
+    appliance_cards: list[dict[str, Any]] = []
     wm = states.get("washing_machine", "unavailable")
     if wm not in ("unavailable", "unknown", "off", "idle", "stop", ""):
         appliances.append(f"🧺 Waschmaschine: {wm}")
+        appliance_cards.append(
+            {
+                "id": "washing_machine",
+                "name": "Waschmaschine",
+                "state_label": str(wm),
+                "icon": "🧺",
+                "accent_hex": "#38BDF8",
+                "urgent": str(wm).lower() in ("done", "finished", "fertig", "error", "alert"),
+            }
+        )
     af = states.get("airfryer_timer", "unavailable")
     if af not in ("unavailable", "unknown", "0", "0.0", "off", ""):
         appliances.append(f"🍟 Airfryer: {af}m")
+        eta_m = int(float(str(af))) if str(af).replace(".", "", 1).isdigit() else None
+        appliance_cards.append(
+            {
+                "id": "airfryer",
+                "name": "Airfryer",
+                "state_label": "Aktiv" if eta_m else str(af),
+                "eta_minutes": eta_m,
+                "eta_label": f"{eta_m}m übrig" if eta_m is not None else str(af),
+                "icon": "🍟",
+                "accent_hex": "#F59E0B",
+                "urgent": eta_m is not None and eta_m <= 2,
+            }
+        )
+    rice = states.get("rice_cooker", "unavailable")
+    if rice not in ("unavailable", "unknown", "off", "idle", ""):
+        appliances.append(f"🍚 Reiskocher: {rice}")
+        appliance_cards.append(
+            {
+                "id": "rice_cooker",
+                "name": "Reiskocher",
+                "state_label": str(rice),
+                "icon": "🍚",
+                "accent_hex": "#34D399",
+                "urgent": str(rice).lower() in ("warm", "keep_warm", "done", "fertig"),
+            }
+        )
     coal = states.get("shisha_coal_timer", "unavailable")
     if coal not in ("unavailable", "unknown", "0", "00:00", "off", ""):
         appliances.append(f"🔥 Kohleanzünder: {coal}")
+        appliance_cards.append(
+            {
+                "id": "shisha_coal_timer",
+                "name": "Kohleanzünder",
+                "state_label": "Heizt",
+                "eta_label": str(coal),
+                "icon": "🔥",
+                "accent_hex": "#EF4444",
+                "urgent": True,
+            }
+        )
+    try:
+        from .timers import _ACTIVE_TIMERS
+
+        now_ts = time.time()
+        for tid, t_rec in list(_ACTIVE_TIMERS.items()):
+            if t_rec.get("status") != "running":
+                continue
+            rem_s = max(0, int(float(t_rec.get("fires_at") or now_ts) - now_ts))
+            tot_s = max(1, int(t_rec.get("seconds") or rem_s or 1))
+            pct = max(0, min(100, round(100 * (1.0 - (rem_s / tot_s)))))
+            rem_m = max(0, round(rem_s / 60))
+            lbl = str(t_rec.get("label") or "Timer")
+            appliances.append(f"⏱️ {lbl}: {rem_m}m")
+            appliance_cards.append(
+                {
+                    "id": f"timer_{tid}",
+                    "name": lbl,
+                    "state_label": "Läuft",
+                    "progress_percent": pct,
+                    "eta_minutes": rem_m,
+                    "eta_label": f"{rem_m}m übrig" if rem_m > 0 else f"{rem_s}s",
+                    "icon": "⏱️",
+                    "accent_hex": "#06B6D4",
+                    "urgent": rem_s <= 60,
+                }
+            )
+    except Exception as exc:
+        log.debug("Active timers screensaver enrich skipped: %s", exc)
 
     ai_briefing = await _synthesize_gemini_ambient_briefing(
         weather=weather,
@@ -170,7 +246,17 @@ async def _compute_tv_screensaver_payload(
             "lights_on": lights_on[:6],
             "media_playing": media_playing[:3],
             "appliances": appliances,
+            "appliance_cards": appliance_cards,
             "gaming_pc_on": pc_on,
+        },
+        "appliances": appliance_cards,
+        "autopilot": {
+            "mode": "active",
+            "label": "Autopilot",
+            "active": True,
+            "pending_approvals": len(open_loops),
+            "summary": f"{len(appliance_cards)} Geräte aktiv" if appliance_cards else "Smart Home bereit",
+            "accent_hex": "#34D399" if not open_loops else "#FBBF24",
         },
         "fleet": {
             "headline": headline,

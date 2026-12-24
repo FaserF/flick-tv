@@ -72,6 +72,7 @@ class HermesTvDreamService : DreamService() {
     private var deckIdx = 0
     private var kpiPage = 0
     private var clockTickCount = 0
+    private var consecutiveRefreshFailures = 0
 
     private fun animatorScale(): Float = runCatching {
         android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
@@ -155,6 +156,7 @@ class HermesTvDreamService : DreamService() {
                 val fresh = HermesTvDreamConfig.fetchLiveDreamState(this@HermesTvDreamService)
                 handler.post {
                     val hasLive = !intelligence.isFallback && (intelligence.weatherFormatted.isNotBlank() || intelligence.insights.size > 1)
+                    if (fresh.isFallback) consecutiveRefreshFailures++ else consecutiveRefreshFailures = 0
                     if (!fresh.isFallback || !hasLive) {
                         intelligence = fresh
                         renderIntelligence()
@@ -163,9 +165,9 @@ class HermesTvDreamService : DreamService() {
                         hasFreshLiveWallpaper = true
                         loadAndSwapWallpaper(0)
                     }
+                    handler.postDelayed(this, HermesTvDreamLiveHelper.computeRefreshDelayMs(consecutiveRefreshFailures))
                 }
             }
-            handler.postDelayed(this, 60_000L)
         }
     }
 

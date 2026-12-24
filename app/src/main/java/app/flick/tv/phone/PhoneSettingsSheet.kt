@@ -201,7 +201,7 @@ fun PhoneSettingsSheet(
                     }
                     runCatching { ctx.startActivity(intent) }
                 },
-            ) { Text("Set as Native Live Wallpaper") } // i18n-ignore
+            ) { Text(stringResource(R.string.phone_settings_set_live_wallpaper)) }
 
             Text(
                 "All gesture, QSB, Smart Home & system options live in Settings.",

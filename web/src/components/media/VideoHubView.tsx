@@ -323,7 +323,7 @@ export function VideoHubView({ initialItems, initialSettings }: VideoHubViewProp
           </span>
           {(subTab === "for_you" || subTab === "subscriptions") && (
             <button type="button" onClick={() => void loadFeed(subTab)} aria-label="Refresh video feed" className="rounded-xl border border-white/10 bg-white/5 p-1.5 hover:bg-white/15">
-              <RefreshCw className={`h-3.5 w-3.5 ${loadingList ? "animate-spin" : ""}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingList ? "faserf-nonlinear-spin" : ""}`} />
             </button>
           )}
           <button type="button" onClick={() => setSettingsOpen(true)} className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 hover:bg-white/15">

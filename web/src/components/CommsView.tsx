@@ -5,7 +5,8 @@ import { WebPhoneLinkPanel } from "./phonelink/WebPhoneLinkPanel";
 import { HandoffActionButton } from "./handoff/HandoffActionButton";
 import type { UniversalHandoffPayload } from "../lib/handoffTypes";
 import type { HubHealth } from "../lib/api";
-import { fetchChatThreads, fetchThreadMessages, sendThreadMessage } from "../lib/chatApi";
+import { apiUrl } from "../lib/api";
+import { fetchChatThreads, fetchThreadMessages, sendThreadMessage, subscribeThreadStream } from "../lib/chatApi";
 import { CANONICAL_TOPICS, type ChatMessageDTO, type ChatThreadDTO } from "../lib/chatTypes";
 import {
   fetchNotifications,
@@ -88,6 +89,63 @@ export function CommsView({
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    const refreshActiveThread = (threadId?: string) => {
+      if (!threadId || threadId === activeThreadId) {
+        fetchThreadMessages(activeThreadId, 6)
+          .then((res) => setThreadMsgs(res.messages.slice(-4)))
+          .catch(() => undefined);
+      }
+    };
+    const unsubscribeSse = subscribeThreadStream({
+      onMessage: (msg) => {
+        if (!msg.thread_id || msg.thread_id === activeThreadId) {
+          setThreadMsgs((prev) =>
+            prev.some((existing) => existing.msg_id === msg.msg_id) ? prev : [...prev.slice(-3), msg],
+          );
+        }
+      },
+      onActionSync: (payload) => refreshActiveThread(payload.thread_id),
+      onPinUpdate: (payload) => refreshActiveThread(payload.thread_id),
+    });
+
+    let ws: WebSocket | null = null;
+    if (typeof window !== "undefined" && typeof WebSocket !== "undefined") {
+      try {
+        const httpUrl = apiUrl("/api/v1/sync/ws");
+        const wsUrl = httpUrl.replace(/^http:/, "ws:").replace(/^https:/, "wss:");
+        ws = new WebSocket(wsUrl);
+        ws.onmessage = (ev) => {
+          try {
+            const frame = JSON.parse(String(ev.data)) as { type?: string };
+            if (
+              frame.type === "notification.created" ||
+              frame.type === "notification.state_changed" ||
+              frame.type === "notifications.marked_all_read"
+            ) {
+              void loadAll();
+            }
+          } catch {
+            // ignore non-JSON frames
+          }
+        };
+      } catch {
+        // WebSocket unavailable in isolated environments
+      }
+    }
+
+    return () => {
+      unsubscribeSse();
+      if (ws) {
+        try {
+          ws.close();
+        } catch {
+          // ignore close errors
+        }
+      }
+    };
+  }, [activeThreadId, loadAll]);
 
   useEffect(() => {
     if (!activeThreadId) return;

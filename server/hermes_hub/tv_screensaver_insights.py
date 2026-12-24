@@ -165,6 +165,19 @@ def build_screensaver_insights_and_kpis(
             }
         )
 
+    if appliances:
+        insights.insert(
+            min(2, len(insights)),
+            {
+                "category": "KÜCHE & GERÄTE LIVE",
+                "icon": "🍳",
+                "title": " • ".join(appliances[:2]),
+                "subtitle": " • ".join(appliances[2:4]) if len(appliances) > 2 else f"Shelly 3EM: {power_str}",
+                "accent": "#F59E0B",
+                "accent_hex": "#F59E0B",
+            },
+        )
+
     if lights_on or appliances or pc_on:
         sh_parts = [f"Shelly 3EM: {power_str}"]
         if lights_on:
