@@ -2,16 +2,23 @@ package de.faserf.desktop
 
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import de.faserf.desktop.state.DesktopAppController
+import de.faserf.desktop.state.DesktopRoute
 import de.faserf.desktop.ui.DesktopShell
+import de.faserf.desktop.windows.DesktopSystemTray
 import de.faserf.desktop.windows.DisplayRecovery
 import de.faserf.desktop.windows.RegistryRecoveryBackend
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.launch
 import kotlin.system.exitProcess
 
 /**
@@ -51,18 +58,51 @@ fun main(args: Array<String>) {
     application {
         val controller = remember { DesktopAppController() }
         val windowState = rememberWindowState(width = 1280.dp, height = 760.dp)
+        var windowVisible by remember { mutableStateOf(true) }
+        val tray = remember {
+            DesktopSystemTray(
+                onShowWindow = { windowVisible = true },
+                onOpenPhoneLink = {
+                    controller.navigate(DesktopRoute.PHONE_LINK)
+                    windowVisible = true
+                },
+                onSyncClipboard = {
+                    @Suppress("OPT_IN_USAGE")
+                    GlobalScope.launch { controller.phoneLink.pullClipboard() }
+                },
+                onQuit = {
+                    controller.close()
+                    exitApplication()
+                },
+            )
+        }
 
         LaunchedEffect(cli.link) {
+            val installed = tray.install()
+            controller.onTrayNotification = { title, body ->
+                if (installed) tray.showNotification(title, body)
+            }
             controller.start(initialDeepLink = cli.link)
+            controller.phoneLink.startDiscovery()
         }
         DisposableEffect(Unit) {
-            onDispose { controller.close() }
+            onDispose {
+                tray.close()
+                controller.close()
+            }
         }
 
         Window(
+            visible = windowVisible,
             onCloseRequest = {
-                controller.close()
-                exitApplication()
+                if (System.getProperty("os.name").startsWith("Windows") && tray.install()) {
+                    windowVisible = false
+                    tray.showNotification("Smart Home Launcher", "Running in background for Phone Link")
+                } else {
+                    tray.close()
+                    controller.close()
+                    exitApplication()
+                }
             },
             title = "Smart Home Launcher",
             state = windowState,

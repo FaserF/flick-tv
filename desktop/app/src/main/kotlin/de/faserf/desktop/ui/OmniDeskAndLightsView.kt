@@ -14,8 +14,7 @@ import de.faserf.desktop.i18n.tr
 import de.faserf.desktop.state.DesktopAppController
 
 /**
- * Windows-exclusive hub uniting Spatial Room Ambilight & HA Lights with the full OmniDesk suite:
- * Monitor Adalight WS2812B & Desk Glow, Keyboard RGB/TFT/Hall-Effect, Logitech HID++, and Windows PC.
+ * Windows-exclusive hub uniting Spatial Room Ambilight & HA Lights with the full OmniDesk suite.
  */
 @Composable
 fun OmniDeskAndLightsView(controller: DesktopAppController) {
@@ -23,7 +22,13 @@ fun OmniDeskAndLightsView(controller: DesktopAppController) {
     val omni by controller.omnideskStatus.collectAsState()
     val sidecarOnline by controller.omnideskSidecar.running.collectAsState()
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Raum-Lichter", "Monitor & Case", "Tastatur", "Maus", "Windows PC")
+    val tabs = listOf(
+        tr("desk_omni_tab_lights"),
+        tr("desk_omni_tab_monitor"),
+        tr("desk_omni_tab_keyboard"),
+        tr("desk_omni_tab_mouse"),
+        tr("desk_omni_tab_pc"),
+    )
 
     Column(modifier = Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
@@ -34,7 +39,7 @@ fun OmniDeskAndLightsView(controller: DesktopAppController) {
             Column {
                 Text(tr("desk_omni_title"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (sidecarOnline || omni.daemonOnline) "OmniDesk Daemon verbunden (:17890)" else "Fallback-Modus (Daemon nicht aktiv)",
+                    if (sidecarOnline || omni.daemonOnline) tr("desk_omni_daemon_online") else tr("desk_omni_daemon_offline"),
                     color = if (sidecarOnline || omni.daemonOnline) DesktopColors.Accent else DesktopColors.TextMuted,
                 )
             }

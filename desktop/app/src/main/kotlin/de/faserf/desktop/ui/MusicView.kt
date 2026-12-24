@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.desktop.ui
 
-import de.faserf.desktop.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,12 +9,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,22 +27,46 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import de.faserf.desktop.i18n.tr
 import de.faserf.desktop.state.DesktopAppController
+import de.faserf.desktop.state.DesktopMusicApi
 import de.faserf.desktop.state.DesktopMusicProvider
 import de.faserf.desktop.state.DesktopUiState
 
 /**
- * 100% Native Multi-Provider Music view: Spotify, YouTube Music, Jellyfin & Emby, SoundCloud, Radio.
- * Plays streams natively through libmpv with synced lyrics and Cast Queue support — zero external apps.
+ * 100% Native Multi-Provider Music view with SponsorBlock auto-skip awareness,
+ * time-synced scrolling lyrics (`line.timeMs <= positionMs`), and an interactive Queue panel.
  */
 @Composable
 fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
     var query by remember(state.searchQuery) { mutableStateOf(state.searchQuery) }
+    var rightTab by remember { mutableStateOf("lyrics") }
+    val lyricsListState = rememberLazyListState()
+    val positionMs = ((state.playback?.positionSeconds ?: 0.0) * 1000.0).toLong()
+    val activeLyricIdx = remember(positionMs, state.musicLyrics) {
+        DesktopMusicApi.activeLyricIndex(positionMs, state.musicLyrics)
+    }
+
+    LaunchedEffect(activeLyricIdx) {
+        if (activeLyricIdx >= 0) {
+            lyricsListState.animateScrollToItem(activeLyricIdx)
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            SectionHeader("Music", "100% Native Spotify, YouTube Music, Jellyfin/Emby, SoundCloud & Radio")
-            OutlinedButton(onClick = controller::castCurrentMusicQueue) { Text(tr("desk_cast_queue")) }
+            SectionHeader(tr("desk_route_music"), tr("desk_music_subtitle"))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.musicSkipSegments.isNotEmpty()) {
+                    Text(
+                        tr("desk_sponsorblock_active", state.musicSkipSegments.size),
+                        color = DesktopColors.AccentSecondary,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.align(Alignment.CenterVertically),
+                    )
+                }
+                OutlinedButton(onClick = controller::castCurrentMusicQueue) { Text(tr("desk_cast_queue")) }
+            }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -63,15 +91,15 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
         }
 
         Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            LazyColumn(modifier = Modifier.weight(0.6f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(modifier = Modifier.weight(0.58f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (state.musicTracks.isEmpty()) {
                     item {
                         GlassCard(modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                if (state.preferences.mediaHubBaseUrl.isBlank()) {
-                                    "Set your Media Hub URL in Settings to search Spotify, YouTube Music, SoundCloud & Radio."
+                                text = if (state.preferences.mediaHubBaseUrl.isBlank()) {
+                                    tr("desk_music_configure_hint")
                                 } else {
-                                    "Search to stream tracks natively with synced lyrics and SponsorBlock skipping."
+                                    tr("desk_music_search_hint")
                                 },
                                 modifier = Modifier.padding(18.dp),
                                 color = DesktopColors.TextMuted,
@@ -97,19 +125,69 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
                 }
             }
 
-            GlassCard(modifier = Modifier.weight(0.4f).fillMaxSize()) {
+            GlassCard(modifier = Modifier.weight(0.42f).fillMaxSize()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tr("desk_synced_lyrics_queue"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
-                    if (state.musicLyrics.isEmpty()) {
-                        Text(
-                            state.activeTrack?.let { "Playing: ${it.title} — ${it.artist}" } ?: "No lyrics loaded.",
-                            color = DesktopColors.TextMuted,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ProviderPill(tr("desk_music_lyrics"), selected = rightTab == "lyrics") { rightTab = "lyrics" }
+                            ProviderPill("${tr("desk_music_queue")} (${state.musicQueue.size})", selected = rightTab == "queue") { rightTab = "queue" }
+                        }
+                        if (rightTab == "queue" && state.musicQueue.isNotEmpty()) {
+                            TextButton(onClick = controller::clearQueue) { Text(tr("desk_clear")) }
+                        }
+                    }
+
+                    if (rightTab == "lyrics") {
+                        if (state.musicLyrics.isEmpty()) {
+                            Text(
+                                state.activeTrack?.let { "${it.title} — ${it.artist}" } ?: tr("desk_no_lyrics"),
+                                color = DesktopColors.TextMuted,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        } else {
+                            LazyColumn(state = lyricsListState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                itemsIndexed(state.musicLyrics) { idx, line ->
+                                    val active = idx == activeLyricIdx
+                                    Text(
+                                        text = line.text,
+                                        color = if (active) DesktopColors.Accent else DesktopColors.TextMuted,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                                        style = if (active) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                            }
+                        }
                     } else {
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(state.musicLyrics) { line ->
-                                Text(line.text, color = DesktopColors.TextPrimary, style = MaterialTheme.typography.bodySmall)
+                        if (state.musicQueue.isEmpty()) {
+                            Text(tr("desk_queue_empty"), color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(state.musicQueue, key = { "q:${it.provider.wire}:${it.id}" }) { track ->
+                                    val isCurrent = state.activeTrack?.id == track.id && state.activeTrack?.provider == track.provider
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = track.title,
+                                                color = if (isCurrent) DesktopColors.Accent else DesktopColors.TextPrimary,
+                                                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                                                style = MaterialTheme.typography.bodySmall,
+                                            )
+                                            Text(track.artist, color = DesktopColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            TextButton(onClick = { controller.playMusicTrack(track) }) { Text(tr("desk_play")) }
+                                            TextButton(onClick = { controller.removeFromQueue(track) }) { Text(tr("desk_remove")) }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

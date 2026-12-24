@@ -31,18 +31,18 @@ import de.faserf.agy.client.HaAgyServiceClient
 import de.faserf.agy.client.HaAgyWsClient
 import de.faserf.agy.model.AgySnapshot
 import de.faserf.agy.quota.AgyQuotaSmartRanker
+import de.faserf.desktop.i18n.LocalDesktopI18n
 import de.faserf.desktop.i18n.tr
 import kotlinx.coroutines.launch
 
-/**
- * Native Windows Desktop Antigravity Agents panel sharing `de.faserf:agy-core` with Android TV & Pixel.
- */
+/** Native Windows Desktop Antigravity Agents panel sharing `de.faserf:agy-core` with Android TV & Pixel. */
 @Composable
 fun DesktopAgentsPanel(
     haUrl: String,
     haToken: String,
     modifier: Modifier = Modifier,
 ) {
+    val i18nBundle = LocalDesktopI18n.current
     val scope = rememberCoroutineScope()
     val wsClient = remember { HaAgyWsClient() }
     val serviceClient = remember { HaAgyServiceClient() }
@@ -60,7 +60,9 @@ fun DesktopAgentsPanel(
             Text(tr("desk_agents_title"), color = Color(0xFFEEF2F9), fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Button(onClick = {
                 scope.launch {
-                    wsClient.fetchSnapshot(haUrl, haToken).onSuccess { snapshot = it; status = "Refreshed" }.onFailure { status = it.message.orEmpty() }
+                    wsClient.fetchSnapshot(haUrl, haToken)
+                        .onSuccess { snapshot = it; status = i18nBundle.get("desk_refreshed") }
+                        .onFailure { status = it.message.orEmpty() }
                 }
             }) { Text(tr("desk_omni_refresh")) }
         }
@@ -70,7 +72,7 @@ fun DesktopAgentsPanel(
         }
         val best = snapshot.instances.firstOrNull()?.let { AgyQuotaSmartRanker.recommendBestSwitch(snapshot.accounts, it.activeAccount) }
         if (best != null) {
-            Text("Recommended switch: ${best.email} (${best.tierLabel} · ${best.effectivePct?.toInt() ?: 0}%)", color = Color(0xFF7DD3FC), fontSize = 12.sp)
+            Text(tr("desk_agents_recommended", best.email, best.tierLabel, best.effectivePct?.toInt() ?: 0), color = Color(0xFF7DD3FC), fontSize = 12.sp)
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(snapshot.instances, key = { it.entryId }) { node ->

@@ -28,8 +28,8 @@ class DesktopAmbilightControllerTest {
         val client = SpatialHaLightClient(authProvider = { "http://127.0.0.1:$port" to "tok" })
         val controller = DesktopAmbilightController(haClient = client)
         try {
-            controller.markActiveForTest("light.stehlampe_schlafzimmer")
-            controller.markActiveForTest("light.yeelink_bslamp2_22e2_light")
+            controller.markActiveForTest("light.bedroom_floor_lamp")
+            controller.markActiveForTest("light.bedroom_nightstand_lamp")
             val darkFrame = CapturedDesktopFrame(IntArray(100) { 0x050505 }, 10, 10)
             val updates = controller.processFrameOnce(darkFrame, nightModeActive = true)
             assertEquals(2, updates)

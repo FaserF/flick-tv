@@ -17,9 +17,15 @@ import de.faserf.desktop.companion.DesktopCompanionServer
 import de.faserf.desktop.omnidesk.OmniDeskClient
 import de.faserf.desktop.omnidesk.OmniDeskSidecarManager
 import de.faserf.desktop.omnidesk.OmniDeskStatus
+import de.faserf.desktop.phonelink.DesktopPhoneLinkClient
+import de.faserf.desktop.relay.DesktopMqttConfig
+import de.faserf.desktop.relay.DesktopRelayClient
 import de.faserf.desktop.secrets.desktopSecretStore
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
+import de.faserf.cinemaproto.settings.ShaderPreset
 import de.faserf.desktop.windows.DisplayRecovery
 import de.faserf.desktop.windows.RegistryRecoveryBackend
 import kotlinx.coroutines.CoroutineScope
@@ -43,10 +49,29 @@ class DesktopAppController(
     val musicApi = DesktopMusicApi(http)
     val tvRemote = DesktopTvCompanionClient(http)
     val downloads = DesktopDownloads()
+    val downloadQueue = DesktopDownloadQueue(downloads, http)
     val mpvHost = DesktopMpvHost.fromBundledLibrary()
     val trackMemory = settingsStore.loadTrackMemory()
     val pluginHost = DesktopPluginHost()
-    private val secretStore = desktopSecretStore()
+    val relayClient = DesktopRelayClient(http = http)
+    internal val secretStore = desktopSecretStore()
+    val okHttpClient: OkHttpClient get() = http
+    @Volatile var onTrayNotification: ((String, String) -> Unit)? = null
+    val phoneLink = DesktopPhoneLinkClient(
+        http = http,
+        hubUrlProvider = { _state.value.preferences.launcherAccountBaseUrl.ifBlank { _state.value.preferences.mediaHubBaseUrl } },
+        hubTokenProvider = { getSecret("launcher_bearer_token") },
+        secretGetter = { key -> getSecret(key) },
+        secretSetter = { key, value ->
+            scope.launch { runCatching { secretStore.put(key, value.toByteArray(Charsets.UTF_8)) } }
+        },
+        onToastNotify = { title, body -> onTrayNotification?.invoke(title, body) },
+    )
+    val hubApi = DesktopHubApiClient(
+        http = http,
+        baseUrlProvider = { _state.value.preferences.launcherAccountBaseUrl.ifBlank { _state.value.preferences.mediaHubBaseUrl } },
+        tokenProvider = { getSecret("launcher_bearer_token") },
+    )
 
     private val initialPrefs = settingsStore.loadPreferences()
     private val initialVault = settingsStore.loadVault()
@@ -101,19 +126,64 @@ class DesktopAppController(
             omnideskSidecar.ensureStarted()
             refreshOmniDeskStatus()
         }
+        scope.launch { reconnectRelay() }
+        scope.launch { pollPlaybackLoop() }
         if (initialPrefs.companionEnabled) startCompanionServer(initialPrefs)
         if (!initialDeepLink.isNullOrBlank()) handleDeepLink(initialDeepLink)
         refreshActiveServer()
     }
 
+    suspend fun reconnectRelay() {
+        val prefs = _state.value.preferences
+        val mqttPw = getSecret("mqtt_password")
+        val hubTok = getSecret("launcher_bearer_token")
+        relayClient.connect(
+            mqttConfig = DesktopMqttConfig(
+                host = prefs.mqttHost,
+                port = prefs.mqttPort,
+                username = prefs.mqttUsername,
+                password = mqttPw,
+                useTls = prefs.mqttUseTls,
+                topicPrefix = prefs.mqttTopicPrefix,
+            ),
+            hubUrl = prefs.launcherAccountBaseUrl.ifBlank { prefs.mediaHubBaseUrl },
+            hubToken = hubTok,
+        )
+    }
+
+    fun getSecret(key: String): String =
+        runCatching { runBlocking { secretStore.get(key)?.toString(Charsets.UTF_8) } }.getOrNull().orEmpty()
+
+    fun saveSecret(key: String, value: String) {
+        scope.launch {
+            runCatching {
+                if (value.isBlank()) secretStore.delete(key) else secretStore.put(key, value.trim().toByteArray(Charsets.UTF_8))
+            }.onFailure { err -> DesktopLog.w(TAG, err) { "Failed to persist secret '$key'" } }
+        }
+    }
+
+    fun saveHaToken(token: String) = saveSecret("ha_access_token", token)
+
     fun refreshOmniDeskStatus() {
         scope.launch { _omnideskStatus.value = omnideskClient.fetchFullStatus() }
     }
 
-    fun saveHaToken(token: String) {
-        scope.launch {
-            runCatching { secretStore.put("ha_access_token", token.trim().toByteArray(Charsets.UTF_8)) }
-                .onFailure { err -> DesktopLog.w(TAG, err) { "Failed to persist HA token" } }
+    private suspend fun pollPlaybackLoop() {
+        while (scope.isActive) {
+            delay(1_000L)
+            val current = _state.value.playback ?: continue
+            if (current.paused) continue
+            val pos = mpvHost.getProperty("time-pos")?.toDoubleOrNull()
+                ?: (current.positionSeconds + 1.0)
+            val posMs = (pos * 1000.0).toLong()
+            val seg = DesktopMusicApi.findSkipTarget(posMs, _state.value.musicSkipSegments)
+            if (seg != null) {
+                val targetSec = seg.endMs / 1000.0
+                mpvHost.seekAbsolute(targetSec)
+                _state.update { it.copy(playback = current.copy(positionSeconds = targetSec), toast = "Skipped ${seg.category} segment") }
+            } else {
+                _state.update { it.copy(playback = current.copy(positionSeconds = pos)) }
+            }
         }
     }
 
@@ -130,6 +200,41 @@ class DesktopAppController(
 
     fun toggleCastSheet(visible: Boolean) {
         _state.update { it.copy(showCastSheet = visible) }
+    }
+
+    fun toggleQuickSearch(visible: Boolean) {
+        _state.update { it.copy(showQuickSearch = visible) }
+    }
+
+    fun removeFromQueue(track: DesktopMusicTrack) {
+        _state.update { it.copy(musicQueue = it.musicQueue.filterNot { q -> q.id == track.id && q.provider == track.provider }) }
+    }
+
+    fun clearQueue() {
+        _state.update { it.copy(musicQueue = emptyList()) }
+    }
+
+    fun cycleShaderPreset() {
+        val all = ShaderPreset.entries
+        val cur = _state.value.preferences.cinema.shaderPreset
+        val next = all[(all.indexOf(cur) + 1) % all.size]
+        updateCinemaSettings { it.copy(shaderPreset = next) }
+        _state.update { s -> s.copy(playback = s.playback?.copy(shaderPreset = next)) }
+    }
+
+    fun toggleHdrOutput() {
+        val cur = _state.value.preferences.cinema
+        val nextEnabled = !(!cur.hdrToSdrToneMapping && cur.dolbyVisionEnabled)
+        updateCinemaSettings { it.copy(dolbyVisionEnabled = nextEnabled, hdrToSdrToneMapping = !nextEnabled) }
+        mpvHost.setHdrOutput(nextEnabled) {}
+        _state.update { s -> s.copy(playback = s.playback?.copy(hdrActive = nextEnabled)) }
+    }
+
+    fun toggleAudioPassthrough() {
+        val next = !_state.value.preferences.cinema.audioPassthroughEnabled
+        updateCinemaSettings { it.copy(audioPassthroughEnabled = next) }
+        mpvHost.setAudioPassthrough(next)
+        _state.update { s -> s.copy(playback = s.playback?.copy(passthroughActive = next)) }
     }
 
     fun toggleForceTvMode() {
@@ -211,14 +316,16 @@ class DesktopAppController(
         startMpvPlayback(url, "${track.title} — ${track.artist}")
         scope.launch {
             val lyrics = musicApi.fetchLyrics(baseUrl, track.title, track.artist, track.durationMs)
-            _state.update { it.copy(musicLyrics = lyrics) }
+            val skips = musicApi.fetchSkipSegments(baseUrl, track.id, track.provider)
+            _state.update { it.copy(musicLyrics = lyrics, musicSkipSegments = skips) }
         }
     }
 
-    fun playVideo(title: String, streamUrl: String, startSeconds: Double = 0.0) {
+    fun playVideo(title: String, streamUrl: String, startSeconds: Double = 0.0, tokenHeader: String? = null) {
         val cinema = _state.value.preferences.cinema
         _state.update {
             it.copy(
+                musicSkipSegments = emptyList(),
                 playback = ActivePlaybackState(
                     title = title,
                     streamUrl = streamUrl,
@@ -228,7 +335,7 @@ class DesktopAppController(
                 ),
             )
         }
-        startMpvPlayback(streamUrl, title, startSeconds)
+        startMpvPlayback(streamUrl, title, startSeconds, tokenHeader)
     }
 
     fun castCurrentMusicQueue() {
@@ -353,6 +460,9 @@ class DesktopAppController(
 
     override fun close() {
         companionServer?.stop()
+        phoneLink.close()
+        relayClient.close()
+        downloadQueue.close()
         roomAmbilight.close()
         omnideskSidecar.close()
         haLightClient.close()

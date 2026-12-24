@@ -115,6 +115,13 @@ data class DesktopPreferences(
     val lightingNightMaxBrightness: Int = 45,
     val lightingAutoTurnOnDark: Boolean = true,
     val omnideskPort: Int = 17890,
+    val mqttHost: String = "",
+    val mqttPort: Int = 1883,
+    val mqttUsername: String = "",
+    val mqttUseTls: Boolean = false,
+    val mqttTopicPrefix: String = "homeassistant",
+    val launcherAccountBaseUrl: String = "",
+    val seerrBaseUrl: String = "",
 ) {
     fun exportJson(): String = JSONObject().apply {
         put("schemaVersion", 1)
@@ -138,6 +145,13 @@ data class DesktopPreferences(
         put("lightingNightMaxBrightness", lightingNightMaxBrightness)
         put("lightingAutoTurnOnDark", lightingAutoTurnOnDark)
         put("omnideskPort", omnideskPort)
+        put("mqttHost", mqttHost)
+        put("mqttPort", mqttPort)
+        put("mqttUsername", mqttUsername)
+        put("mqttUseTls", mqttUseTls)
+        put("mqttTopicPrefix", mqttTopicPrefix)
+        put("launcherAccountBaseUrl", launcherAccountBaseUrl)
+        put("seerrBaseUrl", seerrBaseUrl)
     }.toString(2)
 
     companion object {
@@ -166,6 +180,13 @@ data class DesktopPreferences(
                 lightingNightMaxBrightness = obj.optInt("lightingNightMaxBrightness", 45).coerceIn(15, 100),
                 lightingAutoTurnOnDark = obj.optBoolean("lightingAutoTurnOnDark", true),
                 omnideskPort = obj.optInt("omnideskPort", 17890).coerceIn(1, 65535),
+                mqttHost = obj.optString("mqttHost", ""),
+                mqttPort = obj.optInt("mqttPort", 1883).coerceIn(1, 65535),
+                mqttUsername = obj.optString("mqttUsername", ""),
+                mqttUseTls = obj.optBoolean("mqttUseTls", false),
+                mqttTopicPrefix = obj.optString("mqttTopicPrefix", "homeassistant").ifBlank { "homeassistant" },
+                launcherAccountBaseUrl = obj.optString("launcherAccountBaseUrl", ""),
+                seerrBaseUrl = obj.optString("seerrBaseUrl", ""),
             )
         }
     }

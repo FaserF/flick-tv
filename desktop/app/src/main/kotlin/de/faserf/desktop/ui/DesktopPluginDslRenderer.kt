@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.desktop.ui
 
 import androidx.compose.foundation.layout.Arrangement
@@ -74,7 +75,10 @@ private fun RenderNode(node: PluginUiNode, onAction: (String, String?) -> Unit) 
                 }
             }
         }
-        is PluginUiNode.Badge -> AssistChip(onClick = {}, label = { Text(node.text) })
+        is PluginUiNode.Badge -> AssistChip(
+            onClick = { onAction("badge:${node.text}", null) },
+            label = { Text(node.text) },
+        )
         is PluginUiNode.MarkdownBlock -> Text(node.markdown, color = DesktopColors.TextPrimary, style = MaterialTheme.typography.bodySmall)
         is PluginUiNode.ThemeOverride -> Text("Theme accent: ${node.theme.accentHex ?: "default"}", color = DesktopColors.TextMuted, style = MaterialTheme.typography.labelSmall)
     }

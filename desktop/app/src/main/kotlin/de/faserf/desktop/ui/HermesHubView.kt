@@ -1,48 +1,112 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.desktop.ui
+
+import de.faserf.desktop.i18n.tr
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopRoute
+import de.faserf.desktop.ui.miniapps.MiniAppAutomationsPanel
+import de.faserf.desktop.ui.miniapps.MiniAppCodingFleetPanel
+import de.faserf.desktop.ui.miniapps.MiniAppFinancePanel
+import de.faserf.desktop.ui.miniapps.MiniAppGameSeerrPanel
+import de.faserf.desktop.ui.miniapps.MiniAppKnowledgePanel
+import de.faserf.desktop.ui.miniapps.MiniAppMonitorPanel
+import de.faserf.desktop.ui.miniapps.MiniAppNewsPanel
+import de.faserf.desktop.ui.miniapps.MiniAppShopStudioPanel
+import de.faserf.desktop.ui.miniapps.MiniAppSmartHomePanel
+import de.faserf.desktop.ui.miniapps.MiniAppTeamAgoraPanel
 
-private data class HubTile(val id: String, val title: String, val subtitle: String, val route: DesktopRoute)
-
-private val CoreSixTiles = listOf(
-    HubTile("cinema", "Cinema", "Movies, series, Live TV & Seerr requests", DesktopRoute.CINEMA),
-    HubTile("music", "Music", "Spotify, YouTube Music, SoundCloud & Radio", DesktopRoute.MUSIC),
-    HubTile("video", "Video", "Subscriptions, feeds & instant search", DesktopRoute.CINEMA),
-    HubTile("tv_remote", "TV Remote", "Control Android TVs over LAN/Tailscale", DesktopRoute.TV_REMOTE),
-    HubTile("hermes", "Hermes & Rules", "Automations, briefings & fleet status", DesktopRoute.HUB),
-    HubTile("settings", "Settings", "Display, HDR, shaders, Cast & updates", DesktopRoute.SETTINGS),
+private data class MiniAppTile(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val directRoute: DesktopRoute? = null,
 )
 
-/** Virtual Apps hub launcher mirroring the Core-6 ecosystem on Windows Desktop. */
+/** All 14 former Jarvis Mini-Apps + OmniDesk & ecosystem surfaces on Windows Desktop. */
+private val AllMiniApps = listOf(
+    MiniAppTile("chats", "Chats", "Main & specialist Telegram threads", DesktopRoute.HERMES_CHAT),
+    MiniAppTile("monitor", "Monitor & Cron", "Live services, watchdogs & scheduled jobs"),
+    MiniAppTile("remote_devices", "Remote & Phone Link", "Notifications, SMS, calls, photos, files & screen", DesktopRoute.PHONE_LINK),
+    MiniAppTile("agy_headless", "AGY Headless", "Antigravity agents, chat & fleet quota", DesktopRoute.AGENTS),
+    MiniAppTile("automations", "Automations", "Cross-device rules, scenes & triggers"),
+    MiniAppTile("briefings_news", "News & Briefings", "Personalized reader & daily briefing"),
+    MiniAppTile("central_settings", "Settings & Pairing", "Devices, pairing, themes & updates", DesktopRoute.SETTINGS),
+    MiniAppTile("smart_home_media", "Home & Media", "HA rooms, entity toggles & timers"),
+    MiniAppTile("coding_fleet", "Code Agents", "Paseo sessions & Conductor dispatch"),
+    MiniAppTile("team_agora", "Team Agora", "Specialists, Kanban board & motions"),
+    MiniAppTile("knowledge_memory", "Knowledge & Memory", "Hybrid RAG search & action receipts"),
+    MiniAppTile("finance", "Wealth & Finance", "Net worth, cashflow & bank sync"),
+    MiniAppTile("shop_studio", "Shop Studio", "Digital product drafts & publishing"),
+    MiniAppTile("game_seerr", "GameSeerr", "PC/Switch discovery & requests"),
+    MiniAppTile("omnidesk", "OmniDesk", "8000 Hz keyboard, Ambilight & Desk Glow", DesktopRoute.OMNIDESK),
+)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HermesHubView(controller: DesktopAppController) {
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
-        SectionHeader("Smart Home Hub", "Core-6 Virtual Apps & automations")
+    var activeMiniApp by remember { mutableStateOf<String?>(null) }
+
+    if (activeMiniApp != null) {
+        val current = AllMiniApps.firstOrNull { it.id == activeMiniApp }
+        Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                SectionHeader(current?.title ?: activeMiniApp!!, current?.subtitle.orEmpty())
+                OutlinedButton(onClick = { activeMiniApp = null }) { Text(tr("desk_pl_back_to_hub")) }
+            }
+            when (activeMiniApp) {
+                "monitor" -> MiniAppMonitorPanel(controller.hubApi)
+                "automations" -> MiniAppAutomationsPanel(controller.hubApi)
+                "briefings_news" -> MiniAppNewsPanel(controller.hubApi)
+                "smart_home_media" -> MiniAppSmartHomePanel(controller.hubApi)
+                "coding_fleet" -> MiniAppCodingFleetPanel(controller.hubApi)
+                "team_agora" -> MiniAppTeamAgoraPanel(controller.hubApi)
+                "knowledge_memory" -> MiniAppKnowledgePanel(controller.hubApi)
+                "finance" -> MiniAppFinancePanel(controller.hubApi)
+                "shop_studio" -> MiniAppShopStudioPanel(controller.hubApi)
+                "game_seerr" -> MiniAppGameSeerrPanel(controller.hubApi)
+            }
+        }
+        return
+    }
+
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
+        SectionHeader("Super-App Hub", "All 14 Jarvis Mini-Apps, Phone Link & OmniDesk")
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            for (tile in CoreSixTiles) {
+            for (tile in AllMiniApps) {
                 GlassCard(
-                    modifier = Modifier.width(260.dp),
-                    onClick = { controller.navigate(tile.route) },
+                    modifier = Modifier.width(250.dp),
+                    onClick = {
+                        if (tile.directRoute != null) controller.navigate(tile.directRoute)
+                        else activeMiniApp = tile.id
+                    },
                 ) {
-                    Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(tile.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
                         Text(tile.subtitle, style = MaterialTheme.typography.bodySmall, color = DesktopColors.TextMuted)
                     }

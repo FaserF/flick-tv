@@ -198,6 +198,34 @@ class DesktopCompanionServer(
                 val res = onOmniDeskCommand(action, params)
                 sendJson(ex, if (res.optBoolean("ok", false)) 200 else 400, res)
             }
+            method == "POST" && path == "/api/v1/remote/input" -> {
+                val body = readJson(ex)
+                val approved = body.optBoolean("telegram_approved", false)
+                if (!approved) {
+                    sendJson(ex, 403, JSONObject().put("ok", false).put("blocked", true).put("status", "TELEGRAM_APPROVAL_REQUIRED"))
+                    return
+                }
+                val ok = de.faserf.desktop.windows.WindowsInputInjector.inject(
+                    body.optString("action"),
+                    body.optJSONObject("params") ?: body,
+                )
+                sendJson(ex, if (ok) 200 else 400, JSONObject().put("ok", ok))
+            }
+            method == "GET" && path == "/api/v1/remote/frame" -> {
+                val approved = ex.requestURI.query.orEmpty().contains("approved=1")
+                if (!approved) {
+                    sendJson(ex, 403, JSONObject().put("ok", false).put("blocked", true).put("status", "TELEGRAM_APPROVAL_REQUIRED"))
+                    return
+                }
+                val bytes = de.faserf.desktop.windows.WindowsInputInjector.captureScreenJpeg()
+                if (bytes == null) {
+                    sendJson(ex, 501, JSONObject().put("ok", false).put("error", "Screen capture unavailable on this platform"))
+                    return
+                }
+                ex.responseHeaders.set("Content-Type", "image/jpeg")
+                ex.sendResponseHeaders(200, bytes.size.toLong())
+                ex.responseBody.use { it.write(bytes) }
+            }
             method == "GET" && path == "/api/v1/ambilight/status" ->
                 sendJson(ex, 200, onAmbilightStatus())
             method == "POST" && path == "/api/v1/ambilight/config" ->

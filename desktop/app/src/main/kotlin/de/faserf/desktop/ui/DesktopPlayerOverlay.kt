@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.desktop.ui
 
 import androidx.compose.foundation.background
@@ -27,10 +28,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import de.faserf.desktop.i18n.tr
 import de.faserf.desktop.state.ActivePlaybackState
 import de.faserf.desktop.state.DesktopAppController
 
-/** Native `DesktopMpvHost` playback overlay with OSD transport, shader/HDR/WASAPI status. */
+/** Native `DesktopMpvHost` playback overlay with interactive shader, HDR, and WASAPI controls. */
 @Composable
 fun DesktopPlayerOverlay(
     playback: ActivePlaybackState,
@@ -47,22 +49,31 @@ fun DesktopPlayerOverlay(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(playback.title, style = MaterialTheme.typography.titleLarge, color = DesktopColors.TextPrimary)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AssistChip(onClick = {}, label = { Text("Shader: ${playback.shaderPreset.label}") })
-                    AssistChip(onClick = {}, label = { Text(if (playback.hdrActive) "HDR: Auto" else "SDR") })
-                    AssistChip(onClick = {}, label = { Text(if (playback.passthroughActive) "WASAPI Passthrough" else "PCM") })
+                    AssistChip(
+                        onClick = controller::cycleShaderPreset,
+                        label = { Text(tr("desk_player_shader", playback.shaderPreset.label)) },
+                    )
+                    AssistChip(
+                        onClick = controller::toggleHdrOutput,
+                        label = { Text(if (playback.hdrActive) tr("desk_player_hdr_auto") else tr("desk_player_sdr")) },
+                    )
+                    AssistChip(
+                        onClick = controller::toggleAudioPassthrough,
+                        label = { Text(if (playback.passthroughActive) tr("desk_player_wasapi") else tr("desk_player_pcm")) },
+                    )
                 }
             }
             IconButton(onClick = controller::stopPlayback) {
-                Icon(Icons.Default.Close, contentDescription = "Close Player", tint = DesktopColors.TextPrimary)
+                Icon(Icons.Default.Close, contentDescription = tr("desk_close"), tint = DesktopColors.TextPrimary)
             }
         }
 
         Column(modifier = Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = playback.statusMessage.ifBlank { "Playing via libmpv (gpu-next / hardware decode)" },
+                text = playback.statusMessage.ifBlank { tr("desk_player_engine_status") },
                 color = DesktopColors.TextMuted,
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -76,26 +87,26 @@ fun DesktopPlayerOverlay(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 IconButton(onClick = { controller.seekBy(-10.0) }) {
-                    Icon(Icons.Default.FastRewind, contentDescription = "Rewind 10s", tint = DesktopColors.TextPrimary)
+                    Icon(Icons.Default.FastRewind, contentDescription = tr("desk_rewind"), tint = DesktopColors.TextPrimary)
                 }
                 IconButton(onClick = controller::togglePause) {
                     Icon(
                         if (playback.paused) Icons.Default.PlayArrow else Icons.Default.Pause,
-                        contentDescription = if (playback.paused) "Play" else "Pause",
+                        contentDescription = if (playback.paused) tr("desk_play") else tr("desk_pause"),
                         tint = DesktopColors.Accent,
                     )
                 }
                 IconButton(onClick = { controller.seekBy(30.0) }) {
-                    Icon(Icons.Default.FastForward, contentDescription = "Forward 30s", tint = DesktopColors.TextPrimary)
+                    Icon(Icons.Default.FastForward, contentDescription = tr("desk_forward"), tint = DesktopColors.TextPrimary)
                 }
                 IconButton(onClick = controller::toggleMute) {
                     Icon(
                         if (playback.muted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
-                        contentDescription = "Mute",
+                        contentDescription = tr("desk_mute"),
                         tint = DesktopColors.TextPrimary,
                     )
                 }
-                Text("Vol ${playback.volume.toInt()}%", color = DesktopColors.TextPrimary, style = MaterialTheme.typography.labelMedium)
+                Text(tr("desk_volume_pct", playback.volume.toInt()), color = DesktopColors.TextPrimary, style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.weight(1f))
                 Text("${playback.positionSeconds.toInt()}s", color = DesktopColors.TextMuted, style = MaterialTheme.typography.labelMedium)
             }

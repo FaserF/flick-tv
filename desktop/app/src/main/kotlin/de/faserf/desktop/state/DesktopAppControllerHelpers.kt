@@ -11,12 +11,20 @@ import de.faserf.cinemaproto.vault.MediaServerKind
 import de.faserf.cinemaproto.vault.MediaServerVault
 import de.faserf.desktop.DesktopLog
 import kotlinx.coroutines.flow.update
+import java.net.URLEncoder
 
 private const val TAG = "DesktopAppController"
 
 enum class DesktopRoute(val label: String) {
     CINEMA("Cinema"),
     MUSIC("Music"),
+    PHONE_LINK("Phone Link"),
+    STREAMING("Streaming"),
+    MESSAGING("Messages"),
+    GOOGLE_HOME("Google Home"),
+    STORE("Store"),
+    AGENTS("Agents"),
+    HERMES_CHAT("Hermes Chat"),
     OMNIDESK("Lights & PC"),
     TV_REMOTE("TV Remote"),
     HUB("Hub"),
@@ -45,20 +53,36 @@ data class DesktopUiState(
     val musicQueue: List<DesktopMusicTrack> = emptyList(),
     val activeTrack: DesktopMusicTrack? = null,
     val musicLyrics: List<DesktopLyricsLine> = emptyList(),
+    val musicSkipSegments: List<DesktopSkipSegment> = emptyList(),
     val selectedMusicProvider: DesktopMusicProvider = DesktopMusicProvider.ALL,
     val searchQuery: String = "",
     val playback: ActivePlaybackState? = null,
     val showCastSheet: Boolean = false,
+    val showQuickSearch: Boolean = false,
     val toast: String? = null,
     val isLoading: Boolean = false,
 )
 
-internal fun DesktopAppController.startMpvPlayback(url: String, title: String, startSeconds: Double = 0.0) {
+/**
+ * Builds an authenticated Jellyfin/Emby video stream URL carrying `api_key` and `X-Emby-Token` compatibility query params.
+ */
+fun buildAuthenticatedStreamUrl(server: MediaServerConfig, itemId: String): String {
+    val base = server.primaryBaseUrl.trim().trimEnd('/')
+    val tok = server.token?.takeIf { it.isNotBlank() } ?: return "$base/Videos/$itemId/stream"
+    val encoded = URLEncoder.encode(tok, Charsets.UTF_8)
+    val device = URLEncoder.encode(server.deviceId, Charsets.UTF_8)
+    return "$base/Videos/$itemId/stream?static=true&api_key=$encoded&X-Emby-Token=$encoded&DeviceId=$device"
+}
+
+internal fun DesktopAppController.startMpvPlayback(url: String, title: String, startSeconds: Double = 0.0, tokenHeader: String? = null) {
     try {
         if (!mpvHost.isInitialized) {
             mpvHost.initialize(extraOptions = mapOf("title" to title))
         }
         mpvHost.setAudioPassthrough(_state.value.preferences.cinema.audioPassthroughEnabled)
+        if (!tokenHeader.isNullOrBlank()) {
+            mpvHost.setProperty("http-header-fields", "X-Emby-Token: $tokenHeader")
+        }
         mpvHost.loadMedia(url, startSeconds = startSeconds)
     } catch (e: RuntimeException) {
         DesktopLog.w(TAG, e) { "libmpv unavailable; keeping overlay state only" }
@@ -76,8 +100,16 @@ internal suspend fun DesktopAppController.handleIncomingCastCommand(command: Cas
         is CastCommand.Seek -> mpvHost.seekAbsolute(command.positionMs / 1000.0)
         is CastCommand.SetVolume -> mpvHost.setVolume((command.volume * 100.0).coerceIn(0.0, 200.0))
         is CastCommand.Load -> when (val item = command.item) {
-            is CastItem.Video -> playVideo("Cast Video ${item.itemId}", "${command.access.baseUrls.firstOrNull().orEmpty()}/Videos/${item.itemId}/stream", item.startMs / 1000.0)
-            is CastItem.LiveTv -> playVideo("Live TV ${item.channelId}", "${command.access.baseUrls.firstOrNull().orEmpty()}/LiveTv/Channels/${item.channelId}/stream")
+            is CastItem.Video -> {
+                val base = command.access.baseUrls.firstOrNull().orEmpty().trimEnd('/')
+                val tok = command.access.token
+                playVideo("Cast Video ${item.itemId}", "$base/Videos/${item.itemId}/stream?static=true&api_key=$tok", item.startMs / 1000.0)
+            }
+            is CastItem.LiveTv -> {
+                val base = command.access.baseUrls.firstOrNull().orEmpty().trimEnd('/')
+                val tok = command.access.token
+                playVideo("Live TV ${item.channelId}", "$base/Videos/${item.channelId}/master.m3u8?api_key=$tok")
+            }
             is CastItem.MusicQueue -> _state.update { it.copy(route = DesktopRoute.MUSIC, toast = "Received cast queue (${item.trackIds.size} tracks)") }
             is CastItem.YouTubeVideo -> playVideo(item.title ?: "YouTube ${item.videoId}", "https://www.youtube.com/watch?v=${item.videoId}", item.startMs / 1000.0)
         }

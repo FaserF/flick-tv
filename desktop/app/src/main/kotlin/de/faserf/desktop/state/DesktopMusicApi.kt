@@ -103,6 +103,23 @@ class DesktopMusicApi(
         parseLyrics(json)
     }
 
+    suspend fun fetchSkipSegments(
+        baseUrl: String,
+        trackId: String,
+        provider: DesktopMusicProvider,
+        authToken: String? = null,
+    ): List<DesktopSkipSegment> = withContext(Dispatchers.IO) {
+        val base = baseUrl.trim().trimEnd('/')
+        if (base.isEmpty() || trackId.isBlank()) return@withContext emptyList()
+        val id = URLEncoder.encode(trackId, Charsets.UTF_8)
+        val json = try {
+            fetchJson("$base/api/v1/playback/skip-segments?id=$id&source=${provider.wire}", authToken)
+        } catch (_: IOException) {
+            return@withContext emptyList()
+        }
+        parseSkipSegments(json)
+    }
+
     fun filterByProvider(tracks: List<DesktopMusicTrack>, provider: DesktopMusicProvider): List<DesktopMusicTrack> =
         if (provider == DesktopMusicProvider.ALL) tracks else tracks.filter { it.provider == provider }
 
@@ -150,6 +167,32 @@ class DesktopMusicApi(
                     add(DesktopLyricsLine(timeMs = obj.optLong("time_ms", obj.optLong("timeMs", 0L)), text = text))
                 }
             }
+        }
+
+        fun parseSkipSegments(json: JSONObject): List<DesktopSkipSegment> {
+            val arr = json.optJSONArray("segments") ?: return emptyList()
+            return buildList {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val start = obj.optLong("start_ms", obj.optLong("startMs", -1L))
+                    val end = obj.optLong("end_ms", obj.optLong("endMs", -1L))
+                    if (start < 0L || end <= start) continue
+                    add(DesktopSkipSegment(start, end, obj.optString("category", "sponsor")))
+                }
+            }
+        }
+
+        /** Returns the segment endMs if [positionMs] falls inside a SponsorBlock skip segment, else null. */
+        fun findSkipTarget(positionMs: Long, segments: List<DesktopSkipSegment>): DesktopSkipSegment? =
+            segments.firstOrNull { positionMs >= it.startMs && positionMs < it.endMs - 500L }
+
+        /** Returns the index of the active synced lyric line for [positionMs], or -1 if before first line. */
+        fun activeLyricIndex(positionMs: Long, lines: List<DesktopLyricsLine>): Int {
+            var idx = -1
+            for (i in lines.indices) {
+                if (lines[i].timeMs <= positionMs) idx = i else break
+            }
+            return idx
         }
     }
 }

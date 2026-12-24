@@ -56,7 +56,7 @@ data class DesktopAmbilightConfig(
 
 /**
  * Windows Desktop Spatial Room Ambilight engine reusing `:core:ambilight-core`.
- * Default preset on Desktop is `schlafzimmer` (`light.stehlampe_schlafzimmer` + `light.yeelink_bslamp2_22e2_light`).
+ * Default preset on Desktop is `bedroom` (`light.bedroom_floor_lamp` + `light.bedroom_nightstand_lamp`).
  */
 class DesktopAmbilightController(
     private val haClient: SpatialHaLightClient,

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.desktop.ui
 
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -19,29 +21,69 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import de.faserf.cinemaproto.settings.ShaderPreset
+import de.faserf.desktop.DesktopCache
 import de.faserf.desktop.i18n.DesktopI18n
+import de.faserf.desktop.i18n.LocalDesktopI18n
 import de.faserf.desktop.i18n.tr
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopHotkeyConfig
+import de.faserf.desktop.state.DesktopPreferences
 import de.faserf.desktop.state.DesktopUiState
+import de.faserf.desktop.updates.AppcastItem
+import de.faserf.desktop.updates.WindowsUpdater
+import kotlinx.coroutines.launch
+import java.awt.FileDialog
+import java.awt.Frame
+import java.io.File
 
-/** Unified Desktop Settings covering V3 CinemaSettings, shaders, HDR/display, WASAPI, hotkeys, Cast, and updater. */
+/** Unified Desktop Settings: Cinema, shaders, HDR/WASAPI, interactive hotkeys, relay/account, JSON file dialog, and updater. */
 @Composable
 fun SettingsView(state: DesktopUiState, controller: DesktopAppController) {
     val cinema = state.preferences.cinema
     val pairedPeers by controller.cast.pairedPeers.collectAsState()
+    val i18nBundle = LocalDesktopI18n.current
+    val scope = rememberCoroutineScope()
     var mediaHubUrl by remember(state.preferences.mediaHubBaseUrl) { mutableStateOf(state.preferences.mediaHubBaseUrl) }
+    var accountUrl by remember(state.preferences.launcherAccountBaseUrl) { mutableStateOf(state.preferences.launcherAccountBaseUrl) }
+    var accountToken by remember { mutableStateOf(controller.getSecret("launcher_bearer_token")) }
+    var mqttHost by remember(state.preferences.mqttHost) { mutableStateOf(state.preferences.mqttHost) }
+    var mqttPort by remember(state.preferences.mqttPort) { mutableStateOf(state.preferences.mqttPort.toString()) }
+    var mqttUser by remember(state.preferences.mqttUsername) { mutableStateOf(state.preferences.mqttUsername) }
+    var mqttPass by remember { mutableStateOf(controller.getSecret("mqtt_password")) }
+    var seerrUrl by remember(state.preferences.seerrBaseUrl) { mutableStateOf(state.preferences.seerrBaseUrl) }
     var mpvConf by remember(cinema.mpvCustomConfig) { mutableStateOf(cinema.mpvCustomConfig) }
-    var exportPreview by remember { mutableStateOf<String?>(null) }
+    var capturingAction by remember { mutableStateOf<String?>(null) }
+    var backupStatus by remember { mutableStateOf("") }
+    var updateFeedUrl by remember(state.preferences.updateFeedUrl) { mutableStateOf(state.preferences.updateFeedUrl) }
+    var updateStatus by remember { mutableStateOf("") }
+    var availableUpdate by remember { mutableStateOf<AppcastItem?>(null) }
+    var updateProgress by remember { mutableStateOf<Float?>(null) }
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp)
+            .onPreviewKeyEvent { event ->
+                val target = capturingAction ?: return@onPreviewKeyEvent false
+                val combo = formatKeyCombo(event) ?: return@onPreviewKeyEvent false
+                if (combo == "ESCAPE") {
+                    capturingAction = null
+                } else {
+                    controller.updatePreferences { it.copy(hotkeys = it.hotkeys.withBinding(target, combo)) }
+                    capturingAction = null
+                }
+                true
+            },
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         SectionHeader(tr("desk_settings_title"), tr("desk_settings_subtitle"))
@@ -55,11 +97,9 @@ fun SettingsView(state: DesktopUiState, controller: DesktopAppController) {
                         DesktopI18n.MODE_EN to "desk_language_en",
                         DesktopI18n.MODE_DE to "desk_language_de",
                     )) {
-                        ProviderPill(
-                            label = tr(labelKey),
-                            selected = DesktopI18n.normalizeMode(state.preferences.language) == mode,
-                            onClick = { controller.updatePreferences { it.copy(language = mode) } },
-                        )
+                        ProviderPill(tr(labelKey), selected = DesktopI18n.normalizeMode(state.preferences.language) == mode) {
+                            controller.updatePreferences { it.copy(language = mode) }
+                        }
                     }
                 }
             }
@@ -73,49 +113,48 @@ fun SettingsView(state: DesktopUiState, controller: DesktopAppController) {
                 ToggleRow(tr("desk_toggle_res"), cinema.matchDisplayResolution) { v -> controller.updateCinemaSettings { it.copy(matchDisplayResolution = v) } }
                 ToggleRow(tr("desk_toggle_dv"), cinema.dolbyVisionEnabled) { v -> controller.updateCinemaSettings { it.copy(dolbyVisionEnabled = v) } }
                 ToggleRow(tr("desk_toggle_tonemap"), cinema.hdrToSdrToneMapping) { v -> controller.updateCinemaSettings { it.copy(hdrToSdrToneMapping = v) } }
-                ToggleRow(tr("desk_toggle_passthrough"), cinema.audioPassthroughEnabled) { v ->
-                    controller.updateCinemaSettings { it.copy(audioPassthroughEnabled = v) }
-                }
-                ToggleRow(tr("desk_toggle_downmix"), cinema.downmixNormalize) { v ->
-                    controller.updateCinemaSettings { it.copy(downmixNormalize = v) }
-                }
+                ToggleRow(tr("desk_toggle_passthrough"), cinema.audioPassthroughEnabled) { v -> controller.updateCinemaSettings { it.copy(audioPassthroughEnabled = v) } }
+                ToggleRow(tr("desk_toggle_downmix"), cinema.downmixNormalize) { v -> controller.updateCinemaSettings { it.copy(downmixNormalize = v) } }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (preset in ShaderPreset.entries) {
-                        ProviderPill(
-                            label = preset.label,
-                            selected = cinema.shaderPreset == preset,
-                            onClick = { controller.updateCinemaSettings { it.copy(shaderPreset = preset) } },
-                        )
+                        ProviderPill(preset.label, selected = cinema.shaderPreset == preset) {
+                            controller.updateCinemaSettings { it.copy(shaderPreset = preset) }
+                        }
                     }
                 }
-                OutlinedTextField(
-                    value = mpvConf,
-                    onValueChange = { mpvConf = it },
-                    label = { Text(tr("desk_custom_mpv_conf")) },
-                    modifier = Modifier.fillMaxWidth(),
-                    maxLines = 4,
-                )
-                Button(onClick = { controller.updateCinemaSettings { it.copy(mpvCustomConfig = mpvConf) } }) {
-                    Text(tr("desk_save_mpv"))
-                }
+                OutlinedTextField(value = mpvConf, onValueChange = { mpvConf = it }, label = { Text(tr("desk_custom_mpv_conf")) }, modifier = Modifier.fillMaxWidth(), maxLines = 4)
+                Button(onClick = { controller.updateCinemaSettings { it.copy(mpvCustomConfig = mpvConf) } }) { Text(tr("desk_save_mpv")) }
             }
         }
 
         GlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(tr("desk_media_hub_music"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = mediaHubUrl,
-                        onValueChange = { mediaHubUrl = it },
-                        label = { Text(tr("desk_media_hub_url")) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Button(onClick = { controller.updatePreferences { it.copy(mediaHubBaseUrl = mediaHubUrl.trim()) } }) {
-                        Text(tr("desk_save_url"))
-                    }
+                OutlinedTextField(value = mediaHubUrl, onValueChange = { mediaHubUrl = it }, label = { Text(tr("desk_media_hub_url")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = seerrUrl, onValueChange = { seerrUrl = it }, label = { Text(tr("desk_seerr_url")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = accountUrl, onValueChange = { accountUrl = it }, label = { Text(tr("desk_account_sync_url")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = accountToken, onValueChange = { accountToken = it }, label = { Text(tr("desk_account_bearer_token")) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = mqttHost, onValueChange = { mqttHost = it }, label = { Text(tr("desk_mqtt_host")) }, singleLine = true, modifier = Modifier.weight(0.5f))
+                    OutlinedTextField(value = mqttPort, onValueChange = { mqttPort = it }, label = { Text(tr("desk_mqtt_port")) }, singleLine = true, modifier = Modifier.weight(0.2f))
+                    OutlinedTextField(value = mqttUser, onValueChange = { mqttUser = it }, label = { Text(tr("desk_username")) }, singleLine = true, modifier = Modifier.weight(0.3f))
                 }
+                OutlinedTextField(value = mqttPass, onValueChange = { mqttPass = it }, label = { Text(tr("desk_mqtt_password")) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                Button(onClick = {
+                    controller.updatePreferences {
+                        it.copy(
+                            mediaHubBaseUrl = mediaHubUrl.trim(),
+                            seerrBaseUrl = seerrUrl.trim(),
+                            launcherAccountBaseUrl = accountUrl.trim(),
+                            mqttHost = mqttHost.trim(),
+                            mqttPort = mqttPort.toIntOrNull()?.coerceIn(1, 65535) ?: 1883,
+                            mqttUsername = mqttUser.trim(),
+                        )
+                    }
+                    controller.saveSecret("launcher_bearer_token", accountToken)
+                    controller.saveSecret("mqtt_password", mqttPass)
+                    scope.launch { controller.reconnectRelay() }
+                }) { Text(tr("desk_save_url")) }
             }
         }
 
@@ -123,17 +162,62 @@ fun SettingsView(state: DesktopUiState, controller: DesktopAppController) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(tr("desk_hotkeys_presets"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
                 val hk = state.preferences.hotkeys
-                Text("Play/Pause: ${hk.playPause}  •  Fullscreen: ${hk.toggleFullscreen}  •  Seek: ${hk.seekBackward}/${hk.seekForward}", color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
-                Text("Volume: ${hk.volumeUp}/${hk.volumeDown}  •  Mute: ${hk.toggleMute}  •  Search: ${hk.openSearch}  •  TV Mode: ${hk.toggleTvMode}", color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick = { controller.updatePreferences { it.copy(hotkeys = DesktopHotkeyConfig()) } }) {
-                    Text(tr("desk_reset_hotkeys"))
+                val currentBindings = mapOf(
+                    "playPause" to hk.playPause, "toggleFullscreen" to hk.toggleFullscreen,
+                    "seekBackward" to hk.seekBackward, "seekForward" to hk.seekForward,
+                    "volumeUp" to hk.volumeUp, "volumeDown" to hk.volumeDown,
+                    "toggleMute" to hk.toggleMute, "back" to hk.back,
+                    "openSearch" to hk.openSearch, "openSettings" to hk.openSettings,
+                    "toggleTvMode" to hk.toggleTvMode, "toggleCast" to hk.toggleCast,
+                )
+                for ((actionId, label) in DesktopHotkeyConfig.ACTION_IDS) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, color = DesktopColors.TextPrimary, style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = { capturingAction = if (capturingAction == actionId) null else actionId }) {
+                            Text(if (capturingAction == actionId) tr("desk_hotkey_press") else currentBindings[actionId].orEmpty())
+                        }
+                    }
                 }
+                OutlinedButton(onClick = { controller.updatePreferences { it.copy(hotkeys = DesktopHotkeyConfig()) } }) { Text(tr("desk_reset_hotkeys")) }
             }
         }
 
         GlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Paired Cast Devices (${pairedPeers.size})", fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
+                Text(tr("desk_updates_title"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(value = updateFeedUrl, onValueChange = { updateFeedUrl = it }, label = { Text(tr("desk_update_feed_url")) }, singleLine = true, modifier = Modifier.weight(1f))
+                    Button(enabled = updateFeedUrl.isNotBlank(), onClick = {
+                        controller.updatePreferences { it.copy(updateFeedUrl = updateFeedUrl.trim()) }
+                        scope.launch {
+                            runCatching {
+                                val updater = WindowsUpdater(controller.okHttpClient, 1L, updateFeedUrl.trim(), "", DesktopCache.dataDirectory().resolve("updates"))
+                                updater.check()
+                            }.onSuccess { item ->
+                                availableUpdate = item
+                                updateStatus = item?.let { i18nBundle.get("desk_update_found", it.version) } ?: i18nBundle.get("desk_update_up_to_date")
+                            }.onFailure { err -> updateStatus = err.message.orEmpty() }
+                        }
+                    }) { Text(tr("desk_check_updates")) }
+                }
+                availableUpdate?.let { upd ->
+                    Button(onClick = {
+                        scope.launch {
+                            runCatching {
+                                val updater = WindowsUpdater(controller.okHttpClient, 1L, updateFeedUrl.trim(), "", DesktopCache.dataDirectory().resolve("updates"))
+                                updater.install(upd) { p -> updateProgress = p }
+                            }.onFailure { err -> updateStatus = err.message.orEmpty() }
+                        }
+                    }) { Text(tr("desk_install_update", upd.version)) }
+                }
+                updateProgress?.let { p -> LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth()) }
+                if (updateStatus.isNotBlank()) Text(updateStatus, color = DesktopColors.AccentSecondary, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
+        GlassCard(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${tr("desk_paired_cast")} (${pairedPeers.size})", fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
                 if (pairedPeers.isEmpty()) {
                     Text(tr("desk_no_paired"), color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
                 } else {
@@ -153,11 +237,20 @@ fun SettingsView(state: DesktopUiState, controller: DesktopAppController) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr("desk_backup_credits"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = { exportPreview = state.preferences.exportJson() }) { Text(tr("desk_export_json")) }
+                    OutlinedButton(onClick = {
+                        backupStatus = exportSettingsWithDialog(state.preferences.exportJson())
+                    }) { Text(tr("desk_export_json")) }
+                    OutlinedButton(onClick = {
+                        val imported = importSettingsWithDialog()
+                        if (imported != null) {
+                            controller.updatePreferences { imported }
+                            backupStatus = i18nBundle.get("desk_import_ok")
+                        } else {
+                            backupStatus = i18nBundle.get("desk_import_cancelled")
+                        }
+                    }) { Text(tr("desk_import_json")) }
                 }
-                if (exportPreview != null) {
-                    Text(exportPreview!!.take(500), color = DesktopColors.TextMuted, style = MaterialTheme.typography.labelSmall)
-                }
+                if (backupStatus.isNotBlank()) Text(backupStatus, color = DesktopColors.AccentSecondary, style = MaterialTheme.typography.bodySmall)
                 Text(tr("desk_credits_line"), color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -171,3 +264,25 @@ private fun ToggleRow(label: String, checked: Boolean, onCheckedChange: (Boolean
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
+
+private fun exportSettingsWithDialog(json: String): String = runCatching {
+    val dialog = FileDialog(null as Frame?, "Export Settings JSON", FileDialog.SAVE).apply {
+        file = "smarthome-launcher-settings.json"
+        isVisible = true
+    }
+    val dir = dialog.directory ?: return "Export cancelled."
+    val name = dialog.file ?: return "Export cancelled."
+    val target = File(dir, name)
+    target.writeText(json, Charsets.UTF_8)
+    "Exported ${target.absolutePath}"
+}.getOrElse { err -> "Export failed: ${err.message}" }
+
+private fun importSettingsWithDialog(): DesktopPreferences? = runCatching {
+    val dialog = FileDialog(null as Frame?, "Import Settings JSON", FileDialog.LOAD).apply {
+        isVisible = true
+    }
+    val dir = dialog.directory ?: return null
+    val name = dialog.file ?: return null
+    val text = File(dir, name).readText(Charsets.UTF_8)
+    DesktopPreferences.importJson(text)
+}.getOrNull()
