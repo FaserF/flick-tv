@@ -129,8 +129,8 @@ export function useHandoffBus(options: UseHandoffBusOptions) {
   }, [refreshContext]);
 
   const sendRegistration = useCallback(
-    (ws: WebSocket) => {
-      if (ws.readyState !== WebSocket.OPEN) return;
+    (ws: WebSocket | null) => {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
       const activeState = exportRef.current ? exportRef.current() : undefined;
       ws.send(
         JSON.stringify({
@@ -160,8 +160,9 @@ export function useHandoffBus(options: UseHandoffBusOptions) {
   );
 
   useEffect(() => {
-    if (wsRef.current?.readyState === WebSocket.OPEN) {
-      sendRegistration(wsRef.current);
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      sendRegistration(ws);
     }
   }, [activeApp, room, sendRegistration]);
 
