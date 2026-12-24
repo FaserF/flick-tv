@@ -4,6 +4,7 @@ package de.faserf.hamqtt
 import android.content.Context
 import android.os.Build
 import de.faserf.common.EcosystemConfigStore
+import de.faserf.common.FaserfLogger
 import de.faserf.common.MqttClientManager
 import de.faserf.updater.BuiltInUpdateCatalog
 import de.faserf.updater.CustomUpdateSource
@@ -244,5 +245,9 @@ class FleetUpdateOrchestrator(
             morpheLastRun = _morpheLastRun.value,
         )
         mqtt.publish("${cfg.topicPrefix}/${cfg.deviceId}/updates/snapshot", snap.toJson().toString(), retained = true)
+    }
+
+    private companion object {
+        const val TAG = "FleetUpdateOrchestrator"
     }
 }
