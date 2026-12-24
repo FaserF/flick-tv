@@ -1,5 +1,7 @@
 package app.flick.tv
 
+import app.flick.tv.control.AndroidControlBridge
+
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -58,7 +60,7 @@ class FaserfConfigReceiver : BroadcastReceiver() {
             when (cmd) {
                 "control" -> {
                     val raw = intent.getStringExtra("json").orEmpty()
-                    app.flick.tv.control.AndroidControlBridge.dispatch(context, app, adapter, raw)
+                    AndroidControlBridge.dispatch(context, app, adapter, raw)
                 }
                 "apply_json" -> {
                     val raw = intent.getStringExtra("json").orEmpty()

@@ -183,7 +183,7 @@ compose.desktop {
             packageVersion = appVersion
             vendor = "FaserF"
             description = "Smart Home Launcher Desktop"
-            modules("java.management", "java.instrument", "jdk.unsupported")
+            modules("java.management", "java.instrument", "jdk.unsupported", "jdk.httpserver")
             if (isWindows) modules("jdk.crypto.mscapi")
             appResourcesRootDir.set(layout.buildDirectory.dir("app-resources"))
         }

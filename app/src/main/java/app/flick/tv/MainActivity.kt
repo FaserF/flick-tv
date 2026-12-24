@@ -156,11 +156,11 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides this@MainActivity) {
             val state by model.state.collectAsStateWithLifecycle()
             val ecoOverlay by ecosystem.overlay.collectAsStateWithLifecycle()
-            val reqTab by ecosystem.requestedTab.collectAsStateWithLifecycle(); LaunchedEffect(reqTab) { reqTab?.let { selectedTab = it; ecosystem.clearRequestedTab() } }
             val tuning by ecosystem.tuning.state.collectAsStateWithLifecycle()
             val ecoCfg by ecosystem.configStore.state.collectAsStateWithLifecycle()
             val djScope = rememberCoroutineScope()
             var selectedTab by remember { mutableStateOf(LauncherTab.ForYou) }
+            val reqTab by ecosystem.requestedTab.collectAsStateWithLifecycle(); LaunchedEffect(reqTab) { reqTab?.let { selectedTab = it; ecosystem.clearRequestedTab() } }
             var showNowPlaying by remember { mutableStateOf(false) }
             var showNotificationsDrawer by remember { mutableStateOf(false) }
             var pendingMusicAiMood by remember { mutableStateOf("") }
