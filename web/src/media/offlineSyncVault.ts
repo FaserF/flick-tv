@@ -3,9 +3,18 @@ import { fetchSyncRevision, fetchSyncSnapshot, pushSyncOutboxBatch } from "./med
 
 export type OfflineSyncStatus = "idle" | "syncing" | "synced" | "offline_cached" | "error";
 
+export type OutboxOpKind =
+  | "like"
+  | "unlike"
+  | "queue_set"
+  | "lyrics_offset"
+  | "stats_record"
+  | "content_filter_set"
+  | "sleep_timer_set";
+
 export interface OutboxOp {
   op_id: string;
-  kind: "like" | "unlike" | "queue_set" | "lyrics_offset" | "stats_record" | "content_filter_set" | "sleep_timer_set";
+  kind: OutboxOpKind;
   [key: string]: unknown;
 }
 
@@ -71,7 +80,7 @@ function writeOutbox(ops: OutboxOp[]): void {
   }
 }
 
-export function enqueueOutboxOp(op: Omit<OutboxOp, "op_id"> & { op_id?: string }): OutboxOp {
+export function enqueueOutboxOp(op: { kind: OutboxOpKind; op_id?: string; [key: string]: unknown }): OutboxOp {
   const existing = readOutbox();
   const id = op.op_id ?? (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `op-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
   const full: OutboxOp = { ...op, kind: op.kind, op_id: id };
