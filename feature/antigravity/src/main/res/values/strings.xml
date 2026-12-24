@@ -19,6 +19,7 @@
     <string name="agy_card_waiting_approval">Waiting for approval: %1$s</string>
     <string name="agy_card_running_ready">%1$d running · %2$d/%3$d ready</string>
     <string name="agy_card_connect_fleet">Tap to connect Home Assistant fleet</string>
+    <string name="agy_card_ha_connected_tap">Home Assistant connected · tap to open fleet</string>
     <string name="agy_card_nodes_idle">%1$d/%2$d nodes ready · idle</string>
     <string name="agy_card_title">Antigravity Agents</string>
     <string name="agy_card_open">Open →</string>

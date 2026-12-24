@@ -89,9 +89,12 @@ fun PluginShelvesSection(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     items(shelf.items.take(12), key = { "${shelf.id}:${it.id}" }) { item ->
-                        PluginShelfCard(item = item, isTv = isTv, onClick = {
-                            item.deepLink?.takeIf { it.isNotBlank() }?.let(onOpenDeepLink)
-                        })
+                        PluginShelfCard(
+                            item = item,
+                            isTv = isTv,
+                            isSquareIcon = shelf.id == "app_store_featured",
+                            onClick = { item.deepLink?.takeIf { it.isNotBlank() }?.let(onOpenDeepLink) },
+                        )
                     }
                 }
             }
@@ -100,7 +103,7 @@ fun PluginShelvesSection(
 }
 
 @Composable
-private fun PluginShelfCard(item: PluginShelfItem, isTv: Boolean, onClick: () -> Unit) {
+private fun PluginShelfCard(item: PluginShelfItem, isTv: Boolean, isSquareIcon: Boolean = false, onClick: () -> Unit) {
     val cardW = if (isTv) 188.dp else 156.dp
     val imgH = if (isTv) 104.dp else 88.dp
     Surface(
@@ -112,12 +115,12 @@ private fun PluginShelfCard(item: PluginShelfItem, isTv: Boolean, onClick: () ->
     ) {
         Column {
             if (!item.imageUrl.isNullOrBlank()) {
-                Box(modifier = Modifier.fillMaxWidth().height(imgH).background(Color(0xFF1E293B))) {
+                Box(modifier = Modifier.fillMaxWidth().height(imgH).background(Color(if (isSquareIcon) 0xFF111827 else 0xFF1E293B))) {
                     AsyncImage(
                         model = item.imageUrl,
                         contentDescription = item.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
+                        contentScale = if (isSquareIcon) ContentScale.Fit else ContentScale.Crop,
+                        modifier = if (isSquareIcon) Modifier.fillMaxSize().padding(14.dp) else Modifier.fillMaxSize(),
                     )
                     item.badge?.takeIf { it.isNotBlank() }?.let { badge ->
                         Text(

@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Robot / orbit agent head + antenna + bolt visor -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,2a1.25,1.25 0 0,1 1,2v1.2h2.5A4.5,4.5 0 0,1 20,9.7v5.6a4.5,4.5 0 0,1 -4.5,4.5h-7A4.5,4.5 0 0,1 4,15.3V9.7A4.5,4.5 0 0,1 8.5,5.2H11V4a1.25,1.25 0 0,1 1,-2zM8.5,7.4A2.3,2.3 0 0,0 6.2,9.7v5.6a2.3,2.3 0 0,0 2.3,2.3h7a2.3,2.3 0 0,0 2.3,-2.3V9.7a2.3,2.3 0 0,0 -2.3,-2.3zM12.9,8.7l-3.2,4.3h2.3l-0.9,3.3 3.2,-4.3h-2.3z" />
+    <path
+        android:fillColor="#CCF5D0FE"
+        android:pathData="M2.2,11.2h1.2v2.6H2.2zM20.6,11.2h1.2v2.6h-1.2z" />
+</vector>

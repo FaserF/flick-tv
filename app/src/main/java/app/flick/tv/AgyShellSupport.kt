@@ -94,6 +94,7 @@ internal fun AgyMinusOneCardHost(
         snapshot = agyState.snapshot,
         pendingAlert = agyState.pendingAlert,
         onOpenAgents = onOpenAgents,
+        haConfigured = ecosystem.agyController.haConfigured(ecoCfg),
     )
 }
 

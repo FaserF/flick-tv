@@ -3,6 +3,7 @@ package de.faserf.antigravity.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,11 +15,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
 import android.content.Context
 import android.os.PowerManager
 import androidx.compose.runtime.Composable
@@ -104,6 +108,11 @@ fun AgentsControlCenterScreen(
     LaunchedEffect(onBindFocusAction, isTabActive) {
         if (isTabActive) onBindFocusAction?.invoke { runCatching { entryFocus.requestFocus() } }
     }
+    LaunchedEffect(isTabActive, ecoCfg.haUrl, ecoCfg.haToken) {
+        if (isTabActive && controller.haConfigured(ecoCfg) && state.snapshot.instances.isEmpty()) {
+            controller.refreshSnapshot()
+        }
+    }
     LaunchedEffect(lifecycleOwner, isTabActive) {
         if (!isTabActive) {
             controller.wsClient.close()
@@ -116,7 +125,21 @@ fun AgentsControlCenterScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            background = Color(0xFF0B101D),
+            surface = Color(0xFF131B2E),
+            surfaceVariant = Color(0xFF1A243B),
+            primary = Color(0xFF3B82F6),
+            secondaryContainer = Color(0xFF1E293B),
+            onSecondaryContainer = Color(0xFFBAE6FD),
+            onBackground = Color(0xFFEEF2F9),
+            onSurface = Color(0xFFEEF2F9),
+            onSurfaceVariant = Color(0xFF94A3B8),
+            outline = Color(0xFF334155),
+        ),
+    ) {
+        Box(modifier = modifier.fillMaxSize()) {
         if (ecoCfg.agySkinMascotEnabled) {
             ZeroGBackdropCanvas(
                 season = state.season,
@@ -171,43 +194,79 @@ fun AgentsControlCenterScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (ecoCfg.agySkinMascotEnabled) {
-                            ZeroGMascotView(
-                                modifier = Modifier.size(64.dp).clickable { controller.setWardrobeOpen(true) },
-                                mood = state.soul.mood,
-                                hat = state.soul.equippedHat,
-                                season = state.season,
-                                weather = state.weather,
-                                reducedMotion = animationsPaused,
-                                patrolAmplitude = 0.14f,
-                            )
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(stringResource(R.string.agy_card_title), color = Color(0xFFEEF2F9), fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                            Text(
-                                "${greetings.first()} · ${state.snapshot.runningCount} active · ${state.snapshot.instances.size} node(s)",
-                                color = Color(0xFF7DD3FC),
-                                fontSize = 12.sp,
-                            )
+                val actionPills: @Composable () -> Unit = {
+                    OutlinedButton(
+                        onClick = { scope.launch { controller.refreshSnapshot() } },
+                        modifier = Modifier.focusRequester(entryFocus).faserfFocus(RoundedCornerShape(12.dp)),
+                    ) { Text(stringResource(R.string.agy_refresh), fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                    OutlinedButton(
+                        onClick = { controller.avfController.openExternalUrl(HaAgyServiceClient.buildHaPanelUrl(ecoCfg.haUrl, activeNode?.entryId)) },
+                        modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
+                    ) { Text(stringResource(R.string.agy_ha_panel), fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                    if (ecoCfg.agySkinMascotEnabled) {
+                        OutlinedButton(onClick = { controller.setWardrobeOpen(true) }, modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp))) {
+                            Text("Lv.${state.soul.level}", fontSize = 12.sp, maxLines = 1, softWrap = false)
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = { scope.launch { controller.refreshSnapshot() } },
-                            modifier = Modifier.focusRequester(entryFocus).faserfFocus(RoundedCornerShape(12.dp)),
-                        ) { Text(stringResource(R.string.agy_refresh), fontSize = 12.sp) }
-                        OutlinedButton(
-                            onClick = { controller.avfController.openExternalUrl(HaAgyServiceClient.buildHaPanelUrl(ecoCfg.haUrl, activeNode?.entryId)) },
-                            modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
-                        ) { Text(stringResource(R.string.agy_ha_panel), fontSize = 12.sp) }
-                        if (ecoCfg.agySkinMascotEnabled) {
-                            OutlinedButton(onClick = { controller.setWardrobeOpen(true) }, modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp))) {
-                                Text("Lv.${state.soul.level}", fontSize = 12.sp)
+                    if (onBack != null) {
+                        OutlinedButton(onClick = onBack, modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp))) {
+                            Text(stringResource(R.string.agy_back), fontSize = 12.sp, maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+                if (isTv) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
+                            if (ecoCfg.agySkinMascotEnabled) {
+                                ZeroGMascotView(
+                                    modifier = Modifier.size(64.dp).clickable { controller.setWardrobeOpen(true) },
+                                    mood = state.soul.mood,
+                                    hat = state.soul.equippedHat,
+                                    season = state.season,
+                                    weather = state.weather,
+                                    reducedMotion = animationsPaused,
+                                    patrolAmplitude = 0.14f,
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(stringResource(R.string.agy_card_title), color = Color(0xFFEEF2F9), fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                                Text(
+                                    "${greetings.first()} · ${state.snapshot.runningCount} active · ${state.snapshot.instances.size} node(s)",
+                                    color = Color(0xFF7DD3FC),
+                                    fontSize = 12.sp,
+                                )
                             }
                         }
-                        if (onBack != null) OutlinedButton(onClick = onBack, modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp))) { Text(stringResource(R.string.agy_back), fontSize = 12.sp) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actionPills() }
+                    }
+                } else {
+                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (ecoCfg.agySkinMascotEnabled) {
+                                ZeroGMascotView(
+                                    modifier = Modifier.size(48.dp).clickable { controller.setWardrobeOpen(true) },
+                                    mood = state.soul.mood,
+                                    hat = state.soul.equippedHat,
+                                    season = state.season,
+                                    weather = state.weather,
+                                    reducedMotion = animationsPaused,
+                                    patrolAmplitude = 0.14f,
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(stringResource(R.string.agy_card_title), color = Color(0xFFEEF2F9), fontWeight = FontWeight.Bold, fontSize = 19.sp, maxLines = 1)
+                                Text(
+                                    "${greetings.first()} · ${state.snapshot.runningCount} active · ${state.snapshot.instances.size} node(s)",
+                                    color = Color(0xFF7DD3FC),
+                                    fontSize = 12.sp,
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) { actionPills() }
                     }
                 }
             }
@@ -333,6 +392,7 @@ fun AgentsControlCenterScreen(
                 onPet = { controller.petCompanion(lang) }, onFeedCube = { controller.feedCodeCube(lang) },
                 onEquipHat = { controller.equipHat(it) }, onDismiss = { controller.setWardrobeOpen(false) },
             )
+        }
         }
     }
 }

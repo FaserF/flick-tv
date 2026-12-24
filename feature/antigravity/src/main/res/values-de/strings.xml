@@ -19,6 +19,7 @@
     <string name="agy_card_waiting_approval">Wartet auf Freigabe: %1$s</string>
     <string name="agy_card_running_ready">%1$d aktiv · %2$d/%3$d bereit</string>
     <string name="agy_card_connect_fleet">Tippe, um die Home-Assistant-Flotte zu verbinden</string>
+    <string name="agy_card_ha_connected_tap">Home Assistant verbunden · tippen zum Öffnen</string>
     <string name="agy_card_nodes_idle">%1$d/%2$d Knoten bereit · Leerlauf</string>
     <string name="agy_card_title">Antigravity-Agenten</string>
     <string name="agy_card_open">Öffnen →</string>

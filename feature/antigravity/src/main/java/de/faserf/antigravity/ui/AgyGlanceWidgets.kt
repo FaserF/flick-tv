@@ -80,6 +80,7 @@ fun AgyMinusOneCard(
     pendingAlert: AgyAlertEvent?,
     onOpenAgents: () -> Unit,
     modifier: Modifier = Modifier,
+    haConfigured: Boolean = false,
 ) {
     val onlineCount = snapshot.instances.count { it.online || it.sleepingIdle }
     val statusText = when {
@@ -90,6 +91,7 @@ fun AgyMinusOneCard(
             onlineCount,
             snapshot.instances.size,
         )
+        snapshot.instances.isEmpty() && haConfigured -> stringResource(R.string.agy_card_ha_connected_tap)
         snapshot.instances.isEmpty() -> stringResource(R.string.agy_card_connect_fleet)
         else -> stringResource(R.string.agy_card_nodes_idle, onlineCount, snapshot.instances.size)
     }

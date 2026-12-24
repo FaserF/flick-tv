@@ -90,24 +90,49 @@ object PixelPhoneDefaults {
     }
 
     fun resolveSuggested(apps: List<AppEntry>, hotseat: List<AppEntry>): List<AppEntry> {
-        val priority = listOf(
+        val realPriority = listOf(
+            "com.android.vending",
+            "com.android.chrome",
+            "com.google.android.gm",
+            "com.google.android.youtube",
+            "com.whatsapp",
+            "com.google.android.apps.photos",
+            "com.google.android.apps.maps",
+        )
+        val virtualFallback = listOf(
             VirtualApps.CINEMA_PKG,
             VirtualApps.MUSIC_PKG,
             VirtualApps.VIDEO_PKG,
             VirtualApps.TV_REMOTE_PKG,
-            "com.android.vending",
-            "com.whatsapp",
         )
+        fun isVirtual(pkg: String): Boolean =
+            pkg.startsWith("virtual.") || pkg.startsWith("de.faserf.virtual.")
         val byPkg = apps.associateBy { it.packageName }
         val out = mutableListOf<AppEntry>()
         val used = mutableSetOf<String>()
-        for (pkg in priority) {
+        for (entry in hotseat) {
+            if (out.size >= 4) break
+            if (!isVirtual(entry.packageName) && used.add(entry.packageName)) out.add(entry)
+        }
+        for (pkg in realPriority) {
+            if (out.size >= 4) break
             val entry = byPkg[pkg] ?: continue
             if (used.add(pkg)) out.add(entry)
         }
-        for (entry in hotseat) {
-            if (out.size >= 4) break
-            if (used.add(entry.packageName)) out.add(entry)
+        if (out.size < 4) {
+            for (entry in apps) {
+                if (out.size >= 4) break
+                if (!entry.isPrivateSpace && !isVirtual(entry.packageName) && used.add(entry.packageName)) {
+                    out.add(entry)
+                }
+            }
+        }
+        if (out.size < 4) {
+            for (pkg in virtualFallback) {
+                if (out.size >= 4) break
+                val entry = byPkg[pkg] ?: continue
+                if (used.add(pkg)) out.add(entry)
+            }
         }
         return out.take(4)
     }

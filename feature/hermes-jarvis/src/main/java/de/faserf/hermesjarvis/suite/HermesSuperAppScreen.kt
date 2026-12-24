@@ -5,6 +5,9 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -13,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import de.faserf.common.DeviceModeHelper
 import de.faserf.common.EcosystemConfigStore
@@ -85,87 +89,102 @@ fun HermesSuperAppScreen(
         isSyncing = false
     }
 
-    val currentApp = activeAppId
-    if (currentApp != null) {
-        BackHandler {
-            if (initialVirtualAppId != null && onExitHost != null) onExitHost()
-            else activeAppId = null
-        }
-        val env = remember(domainClient, capabilities, isTv, isOnline, pendingOutbox) {
-            HermesVirtualAppEnv(
-                client = domainClient,
-                capabilities = capabilities,
-                isTv = isTv,
-                glassTier = if (isTv) FaserfGlassTier.TV_TONAL_GLASS else FaserfGlassTier.FROST_BLUR,
-                isOnline = isOnline,
-                pendingOutboxCount = pendingOutbox,
-                onBack = {
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            background = Color(0xFF0B101D),
+            surface = Color(0xFF131B2E),
+            surfaceVariant = Color(0xFF1A243B),
+            secondaryContainer = Color(0xFF1E293B),
+            onSecondaryContainer = Color(0xFFBAE6FD),
+            primary = Color(0xFF7DD3FC),
+            onBackground = Color(0xFFEEF2F9),
+            onSurface = Color(0xFFEEF2F9),
+            onSurfaceVariant = Color(0xFF94A3B8),
+        ),
+    ) {
+        Surface(color = Color(0xFF0B101D), modifier = Modifier.fillMaxSize()) {
+            val currentApp = activeAppId
+            if (currentApp != null) {
+                BackHandler {
                     if (initialVirtualAppId != null && onExitHost != null) onExitHost()
                     else activeAppId = null
-                },
-                onOutboxChanged = { pendingOutbox = it },
-                onPinShortcut = { appId, title, _ ->
-                    val manifest = VirtualAppRegistry.findById(appId)
-                    if (manifest != null) {
-                        shortcutBridge.requestPinShortcut(manifest)
-                    } else {
-                        FaserfLogger.i("HermesSuperApp", "Pin shortcut requested for custom panel '$title'")
-                    }
-                },
-                onOpenExternalUrl = { url, _ ->
-                    runCatching {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        context.startActivity(intent)
-                    }.onFailure {
-                        FaserfLogger.w("HermesSuperApp", "Failed opening URL $url", it)
-                    }
-                },
-            )
-        }
-        if (currentApp == "remote_devices" || currentApp == "phone_link") {
-            de.faserf.hermesjarvis.phonelink.PhoneLinkCompanionScreen(
-                onBack = {
-                    if (initialVirtualAppId != null && onExitHost != null) onExitHost()
-                    else activeAppId = null
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else if (currentApp == de.faserf.hermes.apps.HermesVirtualAppId.AUTOMATIONS.id) {
-            de.faserf.hermes.apps.AutomationsApp(
-                env = env,
-                isFullFleet = isFullFleet,
-                onTvAutoGrantAdb = { de.faserf.hamqtt.AutomationRuntimeBridge.autoGrantTvPermissions() },
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            HermesVirtualAppRouter(appId = currentApp, env = env, modifier = Modifier.fillMaxSize())
-        }
-        return
-    }
-
-    VirtualAppsHubGrid(
-        apps = VirtualAppRegistry.hermesDomainApps,
-        availableCapabilities = capabilities.enabled,
-        isOnline = isOnline,
-        isTv = isTv,
-        title = "Hermes Apps",
-        isSyncing = isSyncing,
-        isAliasEnabled = { shortcutBridge.isAliasEnabled(it, isTv) },
-        onOpenApp = { manifest ->
-            when (manifest.id) {
-                VirtualAppRegistry.CORE_SETTINGS -> onOpenSettings()
-                VirtualAppRegistry.CORE_TV_REMOTE,
-                VirtualAppRegistry.CORE_CINEMA,
-                VirtualAppRegistry.CORE_MUSIC,
-                VirtualAppRegistry.CORE_VIDEO,
-                VirtualAppRegistry.CORE_HERMES,
-                -> onOpenCoreSurface?.invoke(manifest.id)
-                else -> activeAppId = manifest.id
+                }
+                val env = remember(domainClient, capabilities, isTv, isOnline, pendingOutbox) {
+                    HermesVirtualAppEnv(
+                        client = domainClient,
+                        capabilities = capabilities,
+                        isTv = isTv,
+                        glassTier = if (isTv) FaserfGlassTier.TV_TONAL_GLASS else FaserfGlassTier.FROST_BLUR,
+                        isOnline = isOnline,
+                        pendingOutboxCount = pendingOutbox,
+                        onBack = {
+                            if (initialVirtualAppId != null && onExitHost != null) onExitHost()
+                            else activeAppId = null
+                        },
+                        onOutboxChanged = { pendingOutbox = it },
+                        onPinShortcut = { appId, title, _ ->
+                            val manifest = VirtualAppRegistry.findById(appId)
+                            if (manifest != null) {
+                                shortcutBridge.requestPinShortcut(manifest)
+                            } else {
+                                FaserfLogger.i("HermesSuperApp", "Pin shortcut requested for custom panel '$title'")
+                            }
+                        },
+                        onOpenExternalUrl = { url, _ ->
+                            runCatching {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                context.startActivity(intent)
+                            }.onFailure {
+                                FaserfLogger.w("HermesSuperApp", "Failed opening URL $url", it)
+                            }
+                        },
+                    )
+                }
+                if (currentApp == "remote_devices" || currentApp == "phone_link") {
+                    de.faserf.hermesjarvis.phonelink.PhoneLinkCompanionScreen(
+                        onBack = {
+                            if (initialVirtualAppId != null && onExitHost != null) onExitHost()
+                            else activeAppId = null
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else if (currentApp == de.faserf.hermes.apps.HermesVirtualAppId.AUTOMATIONS.id) {
+                    de.faserf.hermes.apps.AutomationsApp(
+                        env = env,
+                        isFullFleet = isFullFleet,
+                        onTvAutoGrantAdb = { de.faserf.hamqtt.AutomationRuntimeBridge.autoGrantTvPermissions() },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    HermesVirtualAppRouter(appId = currentApp, env = env, modifier = Modifier.fillMaxSize())
+                }
+            } else {
+                VirtualAppsHubGrid(
+                    apps = VirtualAppRegistry.hermesDomainApps,
+                    availableCapabilities = capabilities.enabled,
+                    isOnline = isOnline,
+                    isTv = isTv,
+                    title = "Hermes Apps",
+                    isSyncing = isSyncing,
+                    isAliasEnabled = { shortcutBridge.isAliasEnabled(it, isTv) },
+                    onOpenApp = { manifest ->
+                        when (manifest.id) {
+                            VirtualAppRegistry.CORE_SETTINGS -> onOpenSettings()
+                            VirtualAppRegistry.CORE_TV_REMOTE,
+                            VirtualAppRegistry.CORE_CINEMA,
+                            VirtualAppRegistry.CORE_MUSIC,
+                            VirtualAppRegistry.CORE_VIDEO,
+                            VirtualAppRegistry.CORE_HERMES,
+                            -> onOpenCoreSurface?.invoke(manifest.id)
+                            else -> activeAppId = manifest.id
+                        }
+                    },
+                    onPinShortcut = { manifest -> shortcutBridge.requestPinShortcut(manifest) },
+                    onToggleAlias = { manifest, enabled -> shortcutBridge.setAliasEnabled(manifest, enabled) },
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
-        },
-        onPinShortcut = { manifest -> shortcutBridge.requestPinShortcut(manifest) },
-        onToggleAlias = { manifest, enabled -> shortcutBridge.setAliasEnabled(manifest, enabled) },
-        modifier = Modifier.fillMaxSize(),
-    )
+        }
+    }
 }

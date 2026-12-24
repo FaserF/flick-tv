@@ -23,10 +23,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -132,12 +134,25 @@ fun AgySessionsAndChatPane(
             }
         }
 
+        val darkFieldColors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = Color(0xFFEEF2F9),
+            unfocusedTextColor = Color(0xFFEEF2F9),
+            focusedContainerColor = Color(0xCC0E1422),
+            unfocusedContainerColor = Color(0x990E1422),
+            focusedBorderColor = Color(0xFF3B82F6),
+            unfocusedBorderColor = Color(0xFF334155),
+            cursorColor = Color(0xFF7DD3FC),
+            focusedPlaceholderColor = Color(0xFF94A3B8),
+            unfocusedPlaceholderColor = Color(0xFF64748B),
+        )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = search,
                 onValueChange = { search = it },
-                placeholder = { Text(if (de) "Sessions filtern…" else "Filter sessions…", fontSize = 12.sp) },
+                placeholder = { Text(if (de) "Sessions filtern…" else "Filter sessions…", fontSize = 12.sp, maxLines = 1) },
                 singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                colors = darkFieldColors,
                 modifier = Modifier.weight(1f),
             )
             OutlinedButton(
@@ -145,17 +160,17 @@ fun AgySessionsAndChatPane(
                 modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                Text(if (de) "Neu" else "New", fontSize = 12.sp)
+                Text(if (de) "Neu" else "New", fontSize = 12.sp, maxLines = 1, softWrap = false)
             }
             OutlinedButton(
                 onClick = { onOpenHaWebUi(HaAgyServiceClient.buildHaPanelUrl(haBaseUrl, entryId, "chat", activeSessionId)) },
                 modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
-            ) { Text(stringResource(R.string.agy_ha_web_ui), fontSize = 12.sp) }
+            ) { Text(stringResource(R.string.agy_ha_web_ui), fontSize = 12.sp, maxLines = 1, softWrap = false) }
             if (isTv) {
                 OutlinedButton(
                     onClick = { qrUri = HaAgyServiceClient.buildPhoneHandoffUri(entryId, activeSessionId) },
                     modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
-                ) { Text(if (de) "Auf Pixel weiter" else "Continue on Pixel", fontSize = 12.sp) }
+                ) { Text(if (de) "Auf Pixel weiter" else "Continue on Pixel", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             }
         }
 
@@ -236,9 +251,11 @@ fun AgySessionsAndChatPane(
             OutlinedTextField(
                 value = draft,
                 onValueChange = { draft = it },
-                placeholder = { Text(if (de) "Nachricht oder Task eingeben…" else "Send message or start a task…", fontSize = 12.sp) },
+                placeholder = { Text(if (de) "Nachricht oder Task eingeben…" else "Send message or start a task…", fontSize = 12.sp, maxLines = 1) },
+                shape = RoundedCornerShape(14.dp),
+                colors = darkFieldColors,
                 modifier = Modifier.weight(1f),
-                maxLines = 2,
+                maxLines = if (isTv) 3 else 2,
             )
             Button(
                 onClick = {
@@ -250,8 +267,15 @@ fun AgySessionsAndChatPane(
                     }
                 },
                 enabled = draft.isNotBlank() && !isSending,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF2563EB),
+                    contentColor = Color.White,
+                    disabledContainerColor = Color(0xFF1E293B),
+                    disabledContentColor = Color(0xFF94A3B8),
+                ),
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
-            ) { Text(if (isSending) "…" else (if (de) "Senden" else "Send"), fontSize = 12.sp) }
+            ) { Text(if (isSending) "…" else (if (de) "Senden" else "Send"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
         }
     }
 

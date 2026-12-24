@@ -4,7 +4,11 @@ package app.flick.tv.phone
 import android.app.ActivityManager
 import android.content.ComponentCallbacks2
 import android.content.Context
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.os.Build
 import android.os.Process
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
@@ -178,29 +182,40 @@ object PhoneIconCache {
 
     private fun resolvePhoneDrawable(context: Context, entry: AppEntry): Drawable? {
         val pkg = entry.packageName
-        val virtualRes = when {
-            pkg == VirtualApps.LAUNCHER_PKG || pkg == VirtualApps.SETTINGS_PKG || pkg == "de.faserf.virtual.settings" ->
-                R.drawable.ic_virtual_settings
-            pkg == VirtualApps.CINEMA_PKG || pkg == "de.faserf.virtual.cinema" ->
-                R.drawable.ic_virtual_cinema
-            pkg == VirtualApps.MUSIC_PKG || pkg == "de.faserf.virtual.music" ->
-                R.drawable.ic_virtual_music
-            pkg == VirtualApps.MEDIA_HUB_PKG ->
-                R.drawable.ic_virtual_mediahub
-            pkg == VirtualApps.VIDEO_PKG || pkg == "de.faserf.virtual.video" ->
-                R.drawable.ic_virtual_video
-            pkg == VirtualApps.HERMES_PKG || pkg == "de.faserf.virtual.hermes" || pkg.startsWith("de.faserf.virtual.hermes.") ->
-                R.drawable.ic_virtual_hermes
-            pkg == VirtualApps.TV_REMOTE_PKG || pkg == "de.faserf.virtual.tvremote" ->
-                R.drawable.ic_virtual_remote
-            pkg == "de.faserf.virtual.integrations" || pkg == "de.faserf.virtual.updates" ->
-                R.drawable.ic_virtual_settings
+        val virtualSpec: Triple<Int, Int, Int>? = when {
+            pkg == "de.faserf.virtual.agents" || pkg == "de.faserf.virtual.hermes.agy" ->
+                Triple(R.drawable.ic_virtual_agents, 0xFF2E1065.toInt(), 0xFF7C3AED.toInt())
+            pkg == "de.faserf.virtual.integrations" ->
+                Triple(R.drawable.ic_virtual_integrations, 0xFF172554.toInt(), 0xFF2563EB.toInt())
+            pkg == "de.faserf.virtual.updates" ->
+                Triple(R.drawable.ic_virtual_updates, 0xFF14532D.toInt(), 0xFF16A34A.toInt())
             pkg == VirtualApps.PLAY_STORE_PKG ->
-                R.drawable.flick_icon
+                Triple(R.drawable.ic_virtual_store, 0xFF0F172A.toInt(), 0xFF3B82F6.toInt())
+            pkg == VirtualApps.LAUNCHER_PKG || pkg == VirtualApps.SETTINGS_PKG || pkg == "de.faserf.virtual.settings" ->
+                Triple(R.drawable.ic_virtual_settings_fg, 0xFF0F172A.toInt(), 0xFF475569.toInt())
+            pkg == VirtualApps.CINEMA_PKG || pkg == "de.faserf.virtual.cinema" ->
+                Triple(R.drawable.ic_virtual_cinema_fg, 0xFF1E1B4B.toInt(), 0xFF4338CA.toInt())
+            pkg == VirtualApps.MUSIC_PKG || pkg == "de.faserf.virtual.music" ->
+                Triple(R.drawable.ic_virtual_music_fg, 0xFF064E3B.toInt(), 0xFF059669.toInt())
+            pkg == VirtualApps.MEDIA_HUB_PKG ->
+                Triple(R.drawable.ic_virtual_mediahub_fg, 0xFF064E3B.toInt(), 0xFF059669.toInt())
+            pkg == VirtualApps.VIDEO_PKG || pkg == "de.faserf.virtual.video" ->
+                Triple(R.drawable.ic_virtual_video_fg, 0xFF4C0519.toInt(), 0xFFE11D48.toInt())
+            pkg == VirtualApps.HERMES_PKG || pkg == "de.faserf.virtual.hermes" || pkg.startsWith("de.faserf.virtual.hermes.") ->
+                Triple(R.drawable.ic_virtual_hermes_fg, 0xFF0F172A.toInt(), 0xFF0284C7.toInt())
+            pkg == VirtualApps.TV_REMOTE_PKG || pkg == "de.faserf.virtual.tvremote" ->
+                Triple(R.drawable.ic_virtual_remote_fg, 0xFF083344.toInt(), 0xFF0891B2.toInt())
             else -> null
         }
-        if (virtualRes != null) {
-            return ContextCompat.getDrawable(context, virtualRes)
+        if (virtualSpec != null) {
+            val (fgRes, startColor, endColor) = virtualSpec
+            val fg = ContextCompat.getDrawable(context, fgRes)?.mutate() ?: return null
+            val bg = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(startColor, endColor))
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                AdaptiveIconDrawable(bg, InsetDrawable(fg, 0.20f))
+            } else {
+                fg
+            }
         }
         return entry.icon ?: entry.artwork
     }
