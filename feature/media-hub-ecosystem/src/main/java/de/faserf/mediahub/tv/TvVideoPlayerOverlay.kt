@@ -70,6 +70,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import de.faserf.ecosystem.http.FaserfHttpPool
 import kotlinx.coroutines.delay
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -98,8 +99,7 @@ fun TvVideoPlayerOverlay(
     var lastActivityMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     val exoPlayer = remember(url, retryKey, authHeaders) {
-        val client = OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build()
-        val dsFactory = OkHttpDataSource.Factory(client).apply { if (authHeaders.isNotEmpty()) setDefaultRequestProperties(authHeaders) }
+        val dsFactory = OkHttpDataSource.Factory(tvVideoPlayerHttp).apply { if (authHeaders.isNotEmpty()) setDefaultRequestProperties(authHeaders) }
         val mime = when {
             url.contains(".m3u8", ignoreCase = true) -> MimeTypes.APPLICATION_M3U8
             url.contains(".mpd", ignoreCase = true) -> MimeTypes.APPLICATION_MPD
@@ -284,6 +284,8 @@ private fun OverlayActionBtn(
         }
     }
 }
+
+private val tvVideoPlayerHttp = FaserfHttpPool.client(connectTimeoutMs = 8_000, readTimeoutMs = 15_000)
 
 private fun formatTime(ms: Long): String {
     val totalSec = (ms / 1000L).coerceAtLeast(0L)

@@ -5,7 +5,7 @@ import android.graphics.drawable.BitmapDrawable
 import android.os.Bundle
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
-import coil.ImageLoader
+import coil.imageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import de.faserf.cinemaproto.api.MusicBitratePreset
@@ -90,13 +90,12 @@ internal suspend fun sampleArtworkPalette(context: Context, artworkUrl: String):
     ArtworkPaletteExtractor.getCached(clean)?.let { return it }
     return withContext(Dispatchers.IO) {
         runCatching {
-            val loader = ImageLoader(context)
             val request = ImageRequest.Builder(context)
                 .data(clean)
                 .size(200, 200)
                 .allowHardware(false)
                 .build()
-            val result = loader.execute(request)
+            val result = context.imageLoader.execute(request)
             val bitmap = ((result as? SuccessResult)?.drawable as? BitmapDrawable)?.bitmap
                 ?: return@runCatching null
             ArtworkPaletteExtractor.fromBitmap(bitmap, cacheKey = clean)
@@ -195,36 +194,35 @@ internal fun FaserfPlaybackController.startSocketObserver() {
 }
 
 internal fun FaserfPlaybackController.launchTickerLoop() = scope.launch {
-    while (true) {
+    // Runs strictly while playing; exits cleanly when paused/stopped for 0 idle wakeups.
+    while (_uiState.value.isPlaying) {
         val ui = _uiState.value
-        if (ui.isPlaying) {
-            val isLocal = ui.outputMode == PlaybackOutputMode.LOCAL_MEDIA3
-            val mc = mediaController
-            val pos = (if (isLocal && mc != null) mc.currentPosition else progressClock.currentPositionMs()).coerceAtLeast(0L)
-            val dur = (if (isLocal && mc != null && mc.duration > 0L) mc.duration else ui.durationMs).coerceAtLeast(0L)
-            progressClock.update(pos, dur, true, ui.playbackSpeed)
-            _positionMsFlow.value = pos
-            drawSignal.invalidate()
-            if (dur > 0L && dur != ui.durationMs) {
-                _uiState.value = _uiState.value.copy(durationMs = dur)
-            }
-            if (isLocal && configStore.current.sponsorBlockEnabled && ui.sponsorSegments.isNotEmpty()) {
-                val skipTo = WaterfallStreamResolver.findSkipTargetMs(pos, ui.sponsorSegments)
-                if (skipTo != null && skipTo != lastSkippedTargetMs) {
-                    lastSkippedTargetMs = skipTo
-                    seekToMs(skipTo)
-                    _uiState.value = _uiState.value.copy(statusMessage = "Skipped SponsorBlock segment")
-                }
-            }
-            val cfMs = deckStateMachine.config.crossfadeSeconds.coerceIn(0, 12) * 1000L
-            if (isLocal && cfMs > 0L && dur > cfMs + 2_000L && ui.sleepTimerRemainingSec == 0) {
-                val remaining = dur - pos
-                if (remaining in 1L..cfMs) {
-                    sendVolumeCommand(mc, (remaining.toFloat() / cfMs.toFloat()).coerceIn(0.05f, 1f))
-                }
+        val isLocal = ui.outputMode == PlaybackOutputMode.LOCAL_MEDIA3
+        val mc = mediaController
+        val pos = (if (isLocal && mc != null) mc.currentPosition else progressClock.currentPositionMs()).coerceAtLeast(0L)
+        val dur = (if (isLocal && mc != null && mc.duration > 0L) mc.duration else ui.durationMs).coerceAtLeast(0L)
+        progressClock.update(pos, dur, true, ui.playbackSpeed)
+        _positionMsFlow.value = pos
+        drawSignal.invalidate()
+        if (dur > 0L && dur != ui.durationMs) {
+            _uiState.value = _uiState.value.copy(durationMs = dur)
+        }
+        if (isLocal && configStore.current.sponsorBlockEnabled && ui.sponsorSegments.isNotEmpty()) {
+            val skipTo = WaterfallStreamResolver.findSkipTargetMs(pos, ui.sponsorSegments)
+            if (skipTo != null && skipTo != lastSkippedTargetMs) {
+                lastSkippedTargetMs = skipTo
+                seekToMs(skipTo)
+                _uiState.value = _uiState.value.copy(statusMessage = "Skipped SponsorBlock segment")
             }
         }
-        delay(100L)
+        val cfMs = deckStateMachine.config.crossfadeSeconds.coerceIn(0, 12) * 1000L
+        if (isLocal && cfMs > 0L && dur > cfMs + 2_000L && ui.sleepTimerRemainingSec == 0) {
+            val remaining = dur - pos
+            if (remaining in 1L..cfMs) {
+                sendVolumeCommand(mc, (remaining.toFloat() / cfMs.toFloat()).coerceIn(0.05f, 1f))
+            }
+        }
+        delay(if (uiTickerForeground) 100L else 1_000L)
     }
 }
 

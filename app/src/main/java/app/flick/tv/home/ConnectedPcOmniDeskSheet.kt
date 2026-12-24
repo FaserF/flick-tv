@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.*
 import app.flick.tv.R
 import de.faserf.common.EcosystemConfigStore
+import de.faserf.ecosystem.http.FaserfHttpPool
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -36,6 +37,8 @@ data class ConnectedPcEndpoint(
     val bearerToken: String,
 )
 
+private val omniDeskHttp = FaserfHttpPool.client(connectTimeoutMs = 3_000, readTimeoutMs = 5_000)
+
 /**
  * Thin remote-control overlay for a paired Windows Desktop running SmartHomeLauncher.exe (`:8765`).
  * Contains ZERO Windows hardware code — dispatches JSON commands to `/api/v1/omnidesk/command`.
@@ -47,9 +50,7 @@ fun ConnectedPcOmniDeskSheet(
     onClose: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val http = remember {
-        OkHttpClient.Builder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(5, TimeUnit.SECONDS).build()
-    }
+    val http = omniDeskHttp
     var statusText by remember { mutableStateOf("Bereit") }
     var telemetry by remember { mutableStateOf<JSONObject?>(null) }
     val endpoint = discoveredEndpoints.firstOrNull()

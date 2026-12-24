@@ -42,7 +42,9 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import de.faserf.designsystem.tokens.FaserfTvTokens
 
 /**
@@ -178,8 +180,11 @@ internal fun VideoHomeCard(
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 if (item.thumbnailUrl.isNotBlank()) {
+                    val thumbCtx = LocalContext.current
                     AsyncImage(
-                        model = item.thumbnailUrl,
+                        model = remember(item.thumbnailUrl, thumbCtx) {
+                            ImageRequest.Builder(thumbCtx).data(item.thumbnailUrl).size(480, 270).build()
+                        },
                         contentDescription = item.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
