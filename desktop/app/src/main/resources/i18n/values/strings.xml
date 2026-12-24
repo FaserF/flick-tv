@@ -487,4 +487,19 @@
     <string name="desk_style_local_path">Local image path</string>
     <string name="desk_style_browse">Browse</string>
     <string name="desk_style_set_os_wallpaper">Set OS Wallpaper</string>
+    <string name="desk_vid_settings_title">Video Settings (SmartTube &amp; Morphe Parity)</string>
+    <string name="desk_vid_quality">Preferred Quality</string>
+    <string name="desk_vid_codec">Preferred Codec</string>
+    <string name="desk_vid_blocked_kw">Blocked keywords (comma-separated)</string>
+    <string name="desk_vid_blocked_ch">Blocked channels (comma-separated)</string>
+    <string name="desk_vid_apply_filters">Apply Filters</string>
+    <string name="desk_vid_sync_now">Sync Now</string>
+    <string name="desk_vid_start_tv_login">Start TV Login</string>
+    <string name="desk_vid_sign_out">Sign Out</string>
+    <string name="desk_vid_refresh_cfg">Refresh Config</string>
+    <string name="desk_vid_check_health">Check Health</string>
+    <string name="desk_vid_done">Done</string>
+    <string name="desk_vid_pull_server">Pull Server</string>
+    <string name="desk_vid_clear_queue">Clear Queue</string>
+    <string name="desk_vid_no_bookmarks">No bookmarks yet.</string>
 </resources>

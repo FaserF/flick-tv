@@ -6,7 +6,7 @@
     <string name="video_searching">Suche läuft</string>
     <string name="video_title">Video</string>
 
-    <string name="video_section_recommended">Für Sie</string>
+    <string name="video_section_recommended">Für dich</string>
     <string name="video_section_subscriptions">Abonnements</string>
     <string name="video_section_history">Verlauf</string>
     <string name="video_section_watch_later">Später ansehen</string>
@@ -111,7 +111,7 @@
     <string name="video_pinned_badge">Angepinnt</string>
     <string name="video_creator_badge">Kanal</string>
     <string name="video_auth_modal_title">YouTube-Anmeldung</string>
-    <string name="video_auth_modal_desc">Öffnen Sie die untenstehende Adresse auf Ihrem Smartphone oder PC und geben Sie diesen Code ein, um sich anzumelden.</string>
+    <string name="video_auth_modal_desc">Öffne die untenstehende Adresse auf deinem Smartphone oder PC und gib diesen Code ein, um dich anzumelden.</string>
     <string name="video_auth_sync_enabled">Geräteübergreifende Synchronisierung über Media Hub aktiviert</string>
     <string name="video_auth_sync_local">Nur lokaler Tresor (Synchronisierung deaktiviert)</string>
     <string name="video_auth_start_flow">Gerätecode-Anmeldung starten</string>

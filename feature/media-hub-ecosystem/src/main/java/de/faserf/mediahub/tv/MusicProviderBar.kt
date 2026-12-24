@@ -25,7 +25,9 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -124,6 +126,17 @@ internal fun JellyfinEmbyMusicTvSection(
     onPlay: (PlaybackTrack, List<PlaybackTrack>) -> Unit,
 ) {
     val server = ui.serverMusic
+    var selectedCollection by remember { androidx.compose.runtime.mutableStateOf<de.faserf.mediahub.ui.MusicCollectionDetail?>(null) }
+    selectedCollection?.let { detail ->
+        de.faserf.mediahub.ui.MusicCollectionDetailView(
+            collection = detail,
+            activeTrackId = ui.track?.id,
+            onPlayTrack = onPlay,
+            onPlayNext = controller::playNext,
+            onBack = { selectedCollection = null },
+        )
+        return
+    }
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = PaddingValues(bottom = 16.dp),
@@ -192,7 +205,18 @@ internal fun JellyfinEmbyMusicTvSection(
                                 subtitle = "Artist",
                                 imageUrl = artist.primaryImageUrl.orEmpty(),
                                 isArtist = true,
-                                onClick = { controller.playServerArtist(artist.id) },
+                                onClick = {
+                                    val matching = server.tracks.filter { it.artist.contains(artist.name, ignoreCase = true) }
+                                    if (matching.isNotEmpty()) {
+                                        selectedCollection = de.faserf.mediahub.ui.MusicCollectionDetail(
+                                            id = artist.id, title = artist.name, subtitle = "Artist · ${matching.size} tracks",
+                                            source = server.serverKind.name.lowercase(), artworkUrl = artist.primaryImageUrl.orEmpty(),
+                                            tracks = matching,
+                                        )
+                                    } else {
+                                        controller.playServerArtist(artist.id)
+                                    }
+                                },
                             )
                         }
                     }
@@ -210,7 +234,18 @@ internal fun JellyfinEmbyMusicTvSection(
                                 subtitle = album.artists.firstOrNull().orEmpty().ifBlank { "Album" },
                                 imageUrl = album.primaryImageUrl.orEmpty(),
                                 isArtist = false,
-                                onClick = { controller.playServerAlbum(album.id) },
+                                onClick = {
+                                    val matching = server.tracks.filter { it.album.equals(album.name, ignoreCase = true) }
+                                    if (matching.isNotEmpty()) {
+                                        selectedCollection = de.faserf.mediahub.ui.MusicCollectionDetail(
+                                            id = album.id, title = album.name, subtitle = album.artists.firstOrNull().orEmpty().ifBlank { "Album" },
+                                            source = server.serverKind.name.lowercase(), artworkUrl = album.primaryImageUrl.orEmpty(),
+                                            tracks = matching,
+                                        )
+                                    } else {
+                                        controller.playServerAlbum(album.id)
+                                    }
+                                },
                             )
                         }
                     }

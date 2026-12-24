@@ -217,6 +217,7 @@ class FaserfPlaybackController(
         )
         drawSignal.invalidate()
         launchPaletteSample(track)
+        StandbyDeckPreloader.prepareNextDeck(nextQueue, nextQueue.indexOfFirst { it.id == track.id }.coerceAtLeast(0))
         scope.launch {
             if (_uiState.value.outputMode == PlaybackOutputMode.LOCAL_MEDIA3) {
                 val resolved = resolvePlayableUrl(track, bitrate)

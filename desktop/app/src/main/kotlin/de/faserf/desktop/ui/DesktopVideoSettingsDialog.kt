@@ -48,14 +48,14 @@ fun DesktopVideoSettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Video Settings (SmartTube & Morphe Parity)", fontWeight = FontWeight.SemiBold) },
+        title = { Text(de.faserf.desktop.i18n.tr("desk_vid_settings_title"), fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 500.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 DialogSection("Playback & Quality")
-                Text("Preferred Quality", style = MaterialTheme.typography.labelMedium, color = DesktopColors.TextMuted)
+                Text(de.faserf.desktop.i18n.tr("desk_vid_quality"), style = MaterialTheme.typography.labelMedium, color = DesktopColors.TextMuted)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     DesktopVideoSettings.QUALITY_OPTIONS.forEach { q ->
                         ProviderPill(q.uppercase(Locale.US), s.preferredQuality == q) {
@@ -63,7 +63,7 @@ fun DesktopVideoSettingsDialog(
                         }
                     }
                 }
-                Text("Preferred Codec", style = MaterialTheme.typography.labelMedium, color = DesktopColors.TextMuted)
+                Text(de.faserf.desktop.i18n.tr("desk_vid_codec"), style = MaterialTheme.typography.labelMedium, color = DesktopColors.TextMuted)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     DesktopVideoSettings.CODEC_OPTIONS.forEach { c ->
                         ProviderPill(c.uppercase(Locale.US), s.preferredCodec == c) {
@@ -112,14 +112,14 @@ fun DesktopVideoSettingsDialog(
                 OutlinedTextField(
                     value = keywordsText,
                     onValueChange = { keywordsText = it },
-                    label = { Text("Blocked keywords (comma-separated)") },
+                    label = { Text(de.faserf.desktop.i18n.tr("desk_vid_blocked_kw")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = channelsText,
                     onValueChange = { channelsText = it },
-                    label = { Text("Blocked channels (comma-separated)") },
+                    label = { Text(de.faserf.desktop.i18n.tr("desk_vid_blocked_ch")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -132,7 +132,7 @@ fun DesktopVideoSettingsDialog(
                             )
                         }
                     },
-                ) { Text("Apply Filters") }
+                ) { Text(de.faserf.desktop.i18n.tr("desk_vid_apply_filters")) }
 
                 HorizontalDivider(color = DesktopColors.Border)
                 DialogSection("UI & Privacy")
@@ -156,11 +156,11 @@ fun DesktopVideoSettingsDialog(
                     color = if (auth.signedIn) DesktopColors.AccentSecondary else DesktopColors.TextMuted,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { videoController.triggerAuthAction("sync") }) { Text("Sync Now") }
+                    OutlinedButton(onClick = { videoController.triggerAuthAction("sync") }) { Text(de.faserf.desktop.i18n.tr("desk_vid_sync_now")) }
                     if (!auth.signedIn) {
-                        OutlinedButton(onClick = { videoController.triggerAuthAction("start") }) { Text("Start TV Login") }
+                        OutlinedButton(onClick = { videoController.triggerAuthAction("start") }) { Text(de.faserf.desktop.i18n.tr("desk_vid_start_tv_login")) }
                     } else {
-                        OutlinedButton(onClick = { videoController.triggerAuthAction("sign_out") }) { Text("Sign Out") }
+                        OutlinedButton(onClick = { videoController.triggerAuthAction("sign_out") }) { Text(de.faserf.desktop.i18n.tr("desk_vid_sign_out")) }
                     }
                 }
 
@@ -180,13 +180,13 @@ fun DesktopVideoSettingsDialog(
                     Text(ui.runtimeConfigSummary, style = MaterialTheme.typography.labelSmall, color = DesktopColors.TextMuted)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { videoController.refreshRuntimeConfig() }) { Text("Refresh Config") }
-                    OutlinedButton(onClick = { videoController.refreshHealth() }) { Text("Check Health") }
+                    OutlinedButton(onClick = { videoController.refreshRuntimeConfig() }) { Text(de.faserf.desktop.i18n.tr("desk_vid_refresh_cfg")) }
+                    OutlinedButton(onClick = { videoController.refreshHealth() }) { Text(de.faserf.desktop.i18n.tr("desk_vid_check_health")) }
                 }
             }
         },
-        confirmButton = { Button(onClick = onDismiss) { Text("Done") } },
-        dismissButton = { TextButton(onClick = { videoController.syncSettingsFromServer() }) { Text("Pull Server") } },
+        confirmButton = { Button(onClick = onDismiss) { Text(de.faserf.desktop.i18n.tr("desk_vid_done")) } },
+        dismissButton = { TextButton(onClick = { videoController.syncSettingsFromServer() }) { Text(de.faserf.desktop.i18n.tr("desk_vid_pull_server")) } },
     )
 }
 

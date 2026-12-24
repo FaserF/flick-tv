@@ -1,3 +1,9 @@
 readme:
   managed: true
   mode: auto
+keep_local_workflows:
+  - build.yml
+  - docker.yml
+  - pages.yml
+  - release.yml
+  - update-mediaservicecore.yml

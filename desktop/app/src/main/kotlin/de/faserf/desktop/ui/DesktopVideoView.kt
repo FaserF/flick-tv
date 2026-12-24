@@ -214,7 +214,7 @@ fun DesktopVideoView(controller: DesktopAppController) {
         } else {
             if (ui.activeTab == DesktopVideoTab.QUEUE && ui.queue.isNotEmpty()) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    OutlinedButton(onClick = { videoController.clearQueue() }) { Text("Clear Queue") }
+                    OutlinedButton(onClick = { videoController.clearQueue() }) { Text(de.faserf.desktop.i18n.tr("desk_vid_clear_queue")) }
                 }
             }
             if (visibleItems.isEmpty() && !ui.isLoading) {
@@ -311,7 +311,7 @@ private fun BookmarksList(
     onDelete: (DesktopVideoBookmark) -> Unit,
 ) {
     if (bookmarks.isEmpty()) {
-        Text("No bookmarks yet.", style = MaterialTheme.typography.bodyMedium, color = DesktopColors.TextMuted, modifier = Modifier.padding(top = 12.dp))
+        Text(de.faserf.desktop.i18n.tr("desk_vid_no_bookmarks"), style = MaterialTheme.typography.bodyMedium, color = DesktopColors.TextMuted, modifier = Modifier.padding(top = 12.dp))
         return
     }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {

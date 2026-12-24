@@ -487,4 +487,19 @@
     <string name="desk_style_local_path">Lokaler Bildpfad</string>
     <string name="desk_style_browse">Durchsuchen</string>
     <string name="desk_style_set_os_wallpaper">OS-Hintergrund setzen</string>
+    <string name="desk_vid_settings_title">Video-Einstellungen (SmartTube &amp; Morphe)</string>
+    <string name="desk_vid_quality">Bevorzugte Qualität</string>
+    <string name="desk_vid_codec">Bevorzugter Codec</string>
+    <string name="desk_vid_blocked_kw">Blockierte Stichwörter (kommagetrennt)</string>
+    <string name="desk_vid_blocked_ch">Blockierte Kanäle (kommagetrennt)</string>
+    <string name="desk_vid_apply_filters">Filter anwenden</string>
+    <string name="desk_vid_sync_now">Jetzt synchronisieren</string>
+    <string name="desk_vid_start_tv_login">TV-Login starten</string>
+    <string name="desk_vid_sign_out">Abmelden</string>
+    <string name="desk_vid_refresh_cfg">Konfig aktualisieren</string>
+    <string name="desk_vid_check_health">Status prüfen</string>
+    <string name="desk_vid_done">Fertig</string>
+    <string name="desk_vid_pull_server">Vom Server laden</string>
+    <string name="desk_vid_clear_queue">Warteschlange leeren</string>
+    <string name="desk_vid_no_bookmarks">Noch keine Lesezeichen.</string>
 </resources>
