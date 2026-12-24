@@ -144,26 +144,35 @@ class FleetUpdateOrchestrator(
             upsertLocal(sysUpdater.checkLauncherPlugins())
 
             for (spec in BuiltInUpdateCatalog.specs) {
-                when (spec.id) {
-                    BuiltInUpdateCatalog.ID_SYSTEM_OS,
-                    BuiltInUpdateCatalog.ID_PLAY_SYSTEM,
-                    BuiltInUpdateCatalog.ID_PLAY_STORE_APP,
-                    BuiltInUpdateCatalog.ID_PLAY_STORE_APPS,
-                    BuiltInUpdateCatalog.ID_LAUNCHER_PLUGINS,
-                    -> continue
-                    BuiltInUpdateCatalog.ID_LAUNCHER -> upsertLocal(checkers.checkLauncherSelf(channel))
-                    BuiltInUpdateCatalog.ID_EDEN -> upsertLocal(checkers.checkForgejoSpec(spec, byPkg, channel))
-                    BuiltInUpdateCatalog.ID_ANTIGRAVITY -> upsertLocal(checkers.checkStoreSpec(spec, byPkg))
-                    else -> upsertLocal(checkers.checkGitHubSpec(spec, byPkg, channel))
+                runCatching {
+                    when (spec.id) {
+                        BuiltInUpdateCatalog.ID_SYSTEM_OS,
+                        BuiltInUpdateCatalog.ID_PLAY_SYSTEM,
+                        BuiltInUpdateCatalog.ID_PLAY_STORE_APP,
+                        BuiltInUpdateCatalog.ID_PLAY_STORE_APPS,
+                        BuiltInUpdateCatalog.ID_LAUNCHER_PLUGINS,
+                        -> return@runCatching
+                        BuiltInUpdateCatalog.ID_LAUNCHER -> upsertLocal(checkers.checkLauncherSelf(channel))
+                        BuiltInUpdateCatalog.ID_EDEN -> upsertLocal(checkers.checkForgejoSpec(spec, byPkg, channel))
+                        BuiltInUpdateCatalog.ID_ANTIGRAVITY -> upsertLocal(checkers.checkStoreSpec(spec, byPkg))
+                        else -> upsertLocal(checkers.checkGitHubSpec(spec, byPkg, channel))
+                    }
+                }.onFailure { err ->
+                    FaserfLogger.w(TAG, "Update check failed for ${spec.id}: ${err.message}", err)
                 }
             }
 
-            val (morpheItems, run) = checkers.checkMorphe(byPkg)
-            morpheItems.forEach { upsertLocal(it) }
-            if (run != null) _morpheLastRun.value = run
+            runCatching {
+                val (morpheItems, run) = checkers.checkMorphe(byPkg)
+                morpheItems.forEach { upsertLocal(it) }
+                if (run != null) _morpheLastRun.value = run
+            }.onFailure { err ->
+                FaserfLogger.w(TAG, "Morphe update check failed: ${err.message}", err)
+            }
 
             CustomUpdateSource.decodeList(configStore.current.customUpdateSourcesJson).forEach { src ->
-                upsertLocal(checkers.checkCustom(src, installed, channel))
+                runCatching { upsertLocal(checkers.checkCustom(src, installed, channel)) }
+                    .onFailure { err -> FaserfLogger.w(TAG, "Custom update check failed for ${src.id}: ${err.message}", err) }
             }
 
             haItems = haClient.fetchUpdateEntities(excludedDeviceIds = remoteSnapshots.keys + configStore.current.deviceId)
