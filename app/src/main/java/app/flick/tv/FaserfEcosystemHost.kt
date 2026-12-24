@@ -403,10 +403,11 @@ class FaserfEcosystemHost(private val context: Context) {
     fun virtualEntries(installed: List<AppEntry>): List<AppEntry> {
         val pkgSet = installed.map { it.packageName }.toSet()
         val cfg = configStore.current
+        val isPhone = !BuildConfig.TV_ONLY && de.faserf.common.DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride)
         val baseEntries = VirtualApps.buildVisibleSpecs(
-            launcherTileHidden = cfg.launcherTileHidden,
+            launcherTileHidden = cfg.launcherTileHidden || isPhone,
             installedPackages = pkgSet,
-            includeTvRemote = !BuildConfig.TV_ONLY && de.faserf.common.DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride),
+            includeTvRemote = isPhone,
             mediaHubNativeEnabled = cfg.mediaHubNativeEnabled,
             mediaHubIconEnabled = cfg.mediaHubIconEnabled,
             hermesIconEnabled = cfg.hermesIconEnabled,

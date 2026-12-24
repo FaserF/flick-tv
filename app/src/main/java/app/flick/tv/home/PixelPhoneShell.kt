@@ -85,6 +85,11 @@ import app.flick.tv.phone.PhoneWorkspaceGrid
 import app.flick.tv.phone.PhoneWorkspaceOps
 import app.flick.tv.phone.PhoneWorkspaceStore
 import app.flick.tv.phone.oneHandPullDownTrigger
+import app.flick.tv.phone.HomeWallpaperZoomEffect
+import app.flick.tv.phone.PhoneIconCache
+import app.flick.tv.phone.pixelDrawerScrim
+import app.flick.tv.phone.pixelDrawerSheet
+import app.flick.tv.phone.pixelHomeLayer
 import app.flick.tv.phone.phoneHomeGestures
 import app.flick.tv.phone.rememberPhoneWidgetBinder
 import app.flick.tv.phone.resolvePhoneBackTarget
@@ -127,7 +132,7 @@ fun PixelPhoneShell(
     homeControls: List<HaControl> = emptyList(),
     onToggleHomeControl: (HaControl) -> Unit = {},
     onOpenWallpaperPicker: (() -> Unit)? = null,
-    onBackdropProgressChange: (Float) -> Unit = {},
+    onBindBackdropProgressProvider: (() -> Float) -> Unit = {},
     onLaunchApp: (AppEntry) -> Unit,
     onOpenHermes: () -> Unit,
     onOpenMediaHub: () -> Unit,
@@ -193,18 +198,23 @@ fun PixelPhoneShell(
     var widgetFilterPkg by remember { mutableStateOf<String?>(null) }; var showPhoneSettings by remember { mutableStateOf(false) }
     var showLockOptIn by remember { mutableStateOf(false) }; var oneHandPulledDown by remember { mutableStateOf(false) }
     var backProgress by remember { mutableFloatStateOf(0f) }; var dockRootRect by remember { mutableStateOf<Rect?>(null) }
-    val drawerOpen by remember { derivedStateOf { drawerMotion.currentFraction() > 0.08f } }
+    val drawerSettledOpen = drawerMotion.isSettledOpen
     val editScaleAnim by animateFloatAsState(if (editMode) 0.90f else 1f, FaserfMotion.spatialSnappy(), label = "phone_edit_scale")
     val reachOffsetPx by animateFloatAsState(
         targetValue = if (phoneCfg.oneHandReachability && oneHandPulledDown) screenHeightPx * 0.36f else 0f,
         animationSpec = FaserfMotion.spatialStandard(),
         label = "phone_reachability_offset",
     )
-    LaunchedEffect(drawerMotion, editMode, openFolder) {
-        snapshotFlow { maxOf(drawerMotion.currentFraction(), if (editMode || openFolder != null) 0.55f else 0f) }
-            .distinctUntilChanged()
-            .collect { onBackdropProgressChange(it) }
+    val backdropLambda = remember(drawerMotion) {
+        { maxOf(drawerMotion.currentFraction(), if (editMode || openFolder != null) 0.55f else 0f) }
     }
+    LaunchedEffect(backdropLambda) { onBindBackdropProgressProvider(backdropLambda) }
+    LaunchedEffect(displayApps, phoneCfg.iconShape, phoneCfg.themedIcons) {
+        if (displayApps.isNotEmpty()) {
+            PhoneIconCache.prewarmAll(context, displayApps, phoneCfg.iconShape, phoneCfg.themedIcons)
+        }
+    }
+    HomeWallpaperZoomEffect(context, view, drawerMotion)
     LaunchedEffect(phoneCfg.oneHandReachability) { if (!phoneCfg.oneHandReachability) oneHandPulledDown = false }
     val haEmptyFlow = remember { kotlinx.coroutines.flow.MutableStateFlow<List<de.faserf.ecosystem.ha.HaLiveEntity>>(emptyList()) }
     val haEntities by (ecosystem?.haLiveRepo?.state?.map { it.entities }?.distinctUntilChanged() ?: haEmptyFlow)
@@ -227,7 +237,7 @@ fun PixelPhoneShell(
     val backTarget = resolvePhoneBackTarget(
         hasPopup = popupTarget != null, hasFolder = openFolder != null,
         hasSheet = showWidgetPicker || showPhoneSettings || showLockOptIn || showSmartHomeSheet || playerExpanded,
-        isDrawerOpen = drawerOpen, isEditOrResize = editMode || resizingWidgetId != null,
+        isDrawerOpen = drawerSettledOpen, isEditOrResize = editMode || resizingWidgetId != null,
         currentPage = pagerState.currentPage, homePage = 1,
     )
     PredictiveBackHandler(enabled = oneHandPulledDown || backTarget != PhoneBackTarget.NONE) { progressFlow ->
@@ -248,7 +258,7 @@ fun PixelPhoneShell(
     }
     val edgePx = with(density) { 28.dp.toPx() }
     val bottomPx = maxOf(WindowInsets.navigationBars.getBottom(density).toFloat() + with(density) { 28.dp.toPx() }, with(density) { 54.dp.toPx() })
-    val homeGesturesActive = !drawerOpen && popupTarget == null && openFolder == null && !draggingTile && !editMode && !showWidgetPicker && !showPhoneSettings && !showSmartHomeSheet
+    val canStartHomeGesture = { !drawerMotion.isSettledOpen && popupTarget == null && openFolder == null && !draggingTile && !editMode && !showWidgetPicker && !showPhoneSettings && !showSmartHomeSheet }
     val dockBlock: @Composable (Boolean) -> Unit = { isRail ->
         PhoneBottomDockAndQsb(
             dockSlots = workspace.dock, appsByPkg = appsByPkg, predictedApps = predictedApps, badges = badges,
@@ -263,7 +273,10 @@ fun PixelPhoneShell(
             onLaunchShortcut = { sc, rect -> oneHandPulledDown = false; PhoneShortcuts.launchPinned(context, sc.packageName, sc.shortcutId, sc.intentUri, view, rect) },
             onOpenInstantSearch = openInstantSearch,
             onOpenVoice = { oneHandPulledDown = false; GeminiAppBridge.launch(context, GeminiLaunchAction.VOICE) },
-            onOpenQrOrLens = { oneHandPulledDown = false; onOpenQrLogin() },
+            onOpenQrOrLens = {
+                oneHandPulledDown = false
+                if (!GeminiAppBridge.launch(context, GeminiLaunchAction.CAMERA_LENS)) onOpenQrLogin()
+            },
             onOpenAi = { oneHandPulledDown = false; DeviceModeHelper.launchAiAssistant(context, cfg, onOpenHermes) },
             onLongPressAi = { oneHandPulledDown = false; GeminiAppBridge.launch(context, GeminiLaunchAction.LIVE) },
             modifier = if (isRail) Modifier else Modifier.oneHandPullDownTrigger(phoneCfg.oneHandReachability) { oneHandPulledDown = !oneHandPulledDown },
@@ -278,7 +291,7 @@ fun PixelPhoneShell(
             backdrop = {
                 Box(
                     modifier = Modifier.fillMaxSize().phoneHomeGestures(
-                        enabled = homeGesturesActive,
+                        canStartGesture = canStartHomeGesture,
                         scope = scope,
                         edgeExclusionPx = edgePx,
                         bottomExclusionPx = bottomPx,
@@ -303,14 +316,16 @@ fun PixelPhoneShell(
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .graphicsLayer {
-                                val p = drawerMotion.currentFraction()
-                                val editBack = if (backTarget == PhoneBackTarget.EDIT_OR_RESIZE) backProgress * 0.06f else 0f
-                                val pageBack = if (backTarget == PhoneBackTarget.NON_HOME_PAGE) backProgress * 0.04f else 0f
-                                val s = (1f - p * 0.06f) * editScaleAnim * (1f - editBack - pageBack)
-                                scaleX = s; scaleY = s; alpha = (1f - p * 0.85f).coerceIn(0f, 1f)
-                                translationY = reachOffsetPx
-                            }
+                            .pixelHomeLayer(
+                                motion = drawerMotion,
+                                screenHeightPx = screenHeightPx,
+                                scaleProvider = {
+                                    val editBack = if (backTarget == PhoneBackTarget.EDIT_OR_RESIZE) backProgress * 0.06f else 0f
+                                    val pageBack = if (backTarget == PhoneBackTarget.NON_HOME_PAGE) backProgress * 0.04f else 0f
+                                    editScaleAnim * (1f - editBack - pageBack)
+                                },
+                                reachOffsetPx = { reachOffsetPx },
+                            )
                             .statusBarsPadding().displayCutoutPadding().navigationBarsPadding()
                             .padding(horizontal = if (phoneCfg.compactMargins) 6.dp else 14.dp, vertical = if (viewportMetrics.isLandscape) 6.dp else 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -428,6 +443,7 @@ fun PixelPhoneShell(
                         if (viewportMetrics.useSideDockRail) dockBlock(true)
                     }
 
+                    Box(modifier = Modifier.fillMaxSize().pixelDrawerScrim(drawerMotion).background(Color(0xE8060A14)))
                     PhoneUniversalSearchDrawer(
                         apps = displayApps, suggestedApps = predictedApps, homeControls = homeControls, badges = badges, config = phoneCfg,
                         motion = drawerMotion, searchQuery = searchQuery, focusSearchTrigger = focusSearchTrigger,
@@ -437,12 +453,12 @@ fun PixelPhoneShell(
                         onToggleHaControl = onToggleHomeControl,
                         onAskAi = { _ -> searchQuery = ""; drawerMotion.close(); DeviceModeHelper.launchAiAssistant(context, cfg, onOpenHermes) },
                         onClose = { searchQuery = ""; drawerMotion.close() },
-                        modifier = Modifier.graphicsLayer {
-                            val p = drawerMotion.currentFraction()
-                            val backScale = if (backTarget == PhoneBackTarget.DRAWER_OR_SEARCH) 1f - backProgress * 0.08f else 1f
-                            translationY = (1f - p) * screenHeightPx + (if (backTarget == PhoneBackTarget.DRAWER_OR_SEARCH) backProgress * 90f else 0f)
-                            scaleX = backScale; scaleY = backScale; alpha = (p * 1.45f).coerceIn(0f, 1f)
-                        },
+                        modifier = Modifier.pixelDrawerSheet(
+                            motion = drawerMotion,
+                            screenHeightPx = screenHeightPx,
+                            isBackTarget = { backTarget == PhoneBackTarget.DRAWER_OR_SEARCH },
+                            backProgress = { backProgress },
+                        ),
                     )
                     PhoneShellOverlays(
                         context = context, view = view, apps = displayApps, appsByPkg = appsByPkg, badges = badges,

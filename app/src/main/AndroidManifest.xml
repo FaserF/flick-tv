@@ -120,10 +120,6 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
             <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
@@ -163,12 +159,24 @@
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
         <activity-alias
+            android:name=".BootstrapLauncherAlias"
+            android:targetActivity=".MainActivity"
+            android:label="@string/app_name"
+            android:icon="@mipmap/flick_launcher"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
             android:name=".LauncherSettingsAlias"
             android:targetActivity=".MainActivity"
             android:label="Launcher Settings"
             android:icon="@drawable/ic_virtual_settings"
             android:banner="@drawable/banner_virtual_settings"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true">
             <meta-data android:name="faserf.start_surface" android:value="settings" />
             <intent-filter>
@@ -183,7 +191,7 @@
             android:label="Remote Control"
             android:icon="@drawable/ic_virtual_remote"
             android:banner="@drawable/banner_virtual_remote"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true">
             <meta-data android:name="faserf.start_surface" android:value="tv_remote" />
             <intent-filter>
@@ -198,7 +206,7 @@
             android:label="@string/vapp_cinema_long"
             android:icon="@drawable/ic_virtual_cinema"
             android:banner="@drawable/banner_virtual_cinema"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true">
             <meta-data android:name="faserf.start_surface" android:value="cinema" />
             <intent-filter>
@@ -213,7 +221,7 @@
             android:label="@string/vapp_music_long"
             android:icon="@drawable/ic_virtual_music"
             android:banner="@drawable/banner_virtual_music"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true">
             <meta-data android:name="faserf.start_surface" android:value="music" />
             <intent-filter>
@@ -228,7 +236,7 @@
             android:label="@string/vapp_video_long"
             android:icon="@drawable/ic_virtual_video"
             android:banner="@drawable/banner_virtual_video"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true">
             <meta-data android:name="faserf.start_surface" android:value="video" />
             <intent-filter>
@@ -243,7 +251,7 @@
             android:label="Hermes"
             android:icon="@drawable/ic_virtual_hermes"
             android:banner="@drawable/banner_virtual_hermes"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true">
             <meta-data android:name="faserf.start_surface" android:value="hermes" />
             <intent-filter>

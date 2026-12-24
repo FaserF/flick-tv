@@ -14,6 +14,12 @@ import de.faserf.designsystem.launcher.IconCacheKey
 import de.faserf.designsystem.launcher.LauncherIconShape
 import de.faserf.launcherux.VirtualApps
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /**
  * High-speed off-thread rasterizer & cache delegating to `repo-template`
@@ -99,6 +105,31 @@ object PhoneIconCache {
     fun clear() {
         imageBitmapCache.clear()
         AdaptiveAppIconRenderer.bitmapCache.clear()
+    }
+
+    /** Pre-warms Drawer & Home icons off-thread with bounded concurrency for Frame-0 opens. */
+    suspend fun prewarmAll(
+        context: Context,
+        entries: List<AppEntry>,
+        shape: PhoneIconShape,
+        themed: Boolean,
+        bgTint: Int = 0xFF1E293B.toInt(),
+        fgTint: Int = 0xFFFFFFFF.toInt(),
+        targetPx: Int = DEFAULT_ICON_PX,
+        concurrency: Int = 4,
+    ) = coroutineScope {
+        val appCtx = context.applicationContext
+        val sem = Semaphore(concurrency.coerceAtLeast(1))
+        entries.map { entry ->
+            async(Dispatchers.Default) {
+                sem.withPermit {
+                    val key = cacheKeyFor(entry, shape, themed, bgTint, fgTint, targetPx)
+                    if (imageBitmapCache[key] == null) {
+                        runCatching { getOrRender(appCtx, entry, shape, themed, bgTint, fgTint, targetPx) }
+                    }
+                }
+            }
+        }.awaitAll()
     }
 
     private fun resolveVirtualDrawableHint(pkg: String): Boolean =

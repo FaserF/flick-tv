@@ -253,8 +253,8 @@ class MainActivity : ComponentActivity() {
                                 var seerrIdx by remember { mutableIntStateOf(0) }
                                 var focusedContinueBackdrop by remember { mutableStateOf<SeerrWallpaperItem?>(null) }
                                 var heroMetaVisible by remember { mutableStateOf(true) }
-                                // Held without delegate read inside MainActivity so 120Hz drags never recompose this scope.
-                                val phoneBackdropProgress = remember { mutableFloatStateOf(0f) }
+                                // Draw-phase provider updated once on mount so 120Hz drags never recompose MainActivity.
+                                var phoneBackdropProvider by remember { mutableStateOf<() -> Float>({ 0f }) }
 
                                 LaunchedEffect(unifiedWall.sourceMode, ecoCfg.seerrConnected, ecoCfg.seerrUserOverride) {
                                     if (unifiedWall.sourceMode == WallpaperSourceMode.Seerr && ecoCfg.seerrConnected) {
@@ -282,7 +282,7 @@ class MainActivity : ComponentActivity() {
                                     dynamicBackdrop = dynamicBackdrop, staticBgUrl = bgUrl, isPhoneMode = isPhoneMode,
                                     isFocusedContinue = focusedContinueBackdrop != null && !isPhoneMode,
                                     showHeroMeta = selectedTab == LauncherTab.ForYou && heroMetaVisible,
-                                    backdropProgress = { phoneBackdropProgress.floatValue },
+                                    backdropProgress = { phoneBackdropProvider() },
                                 )
                                 if (isPhoneMode) {
                                     val phoneHomeShortcut by homeShortcutVersion.collectAsStateWithLifecycle()
@@ -295,7 +295,7 @@ class MainActivity : ComponentActivity() {
                                         playbackController = ecosystem.playbackController, homeShortcutVersion = phoneHomeShortcut,
                                         weather = state.weather, homeControls = phoneHaControls,
                                         onToggleHomeControl = { ctrl -> model.setHomePower(ctrl, ctrl.state != "on") },
-                                        onBackdropProgressChange = { phoneBackdropProgress.floatValue = it },
+                                        onBindBackdropProgressProvider = { phoneBackdropProvider = it },
                                         onLaunchApp = actions.launchApp,
                                         onOpenHermes = { ecosystem.openOverlay(EcosystemOverlay.HermesAgent) },
                                         onOpenMediaHub = { ecosystem.openOverlay(EcosystemOverlay.Music) },
@@ -436,9 +436,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume() { super.onResume(); ecosystem.prewarmer.onForegroundChanged(true) }
+    override fun onResume() {
+        super.onResume()
+        ecosystem.prewarmer.onForegroundChanged(true)
+        AliasIconManager.sync(this, ecosystem.configStore.current)
+    }
     override fun onPause() { ecosystem.prewarmer.onForegroundChanged(false); if (::model.isInitialized) runtime.notifications.closeLauncherCamera(); super.onPause() }
-    override fun onStop() { if (::model.isInitialized) { model.setActive(false); runtime.pause() }; super.onStop() }
+    override fun onStop() {
+        if (::model.isInitialized) { model.setActive(false); runtime.pause() }
+        AliasIconManager.sync(this, ecosystem.configStore.current)
+        super.onStop()
+    }
     override fun finish() { if (isDefaultHomeLauncher()) { ecosystem.closeOverlay(); return }; super.finish() }
 
     private fun isDefaultHomeLauncher(): Boolean =

@@ -75,13 +75,15 @@ class AndroidCatalogue(context: Context) {
     suspend fun readCachedMetadata(): List<AppEntry> = withContext(Dispatchers.IO) {
         val file = File(context.filesDir, "app_catalogue_meta_v1.json")
         if (!file.exists()) return@withContext emptyList()
+        val homes = homePackages()
+        val ownPkg = context.packageName
         runCatching {
             val arr = JSONArray(file.readText(Charsets.UTF_8))
             val list = mutableListOf<AppEntry>()
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
                 val pkg = o.optString("p")
-                if (pkg.isBlank()) continue
+                if (pkg.isBlank() || shouldExcludeLauncherPackage(pkg, ownPkg, homes)) continue
                 list.add(
                     AppEntry(
                         packageName = pkg,
@@ -118,7 +120,7 @@ class AndroidCatalogue(context: Context) {
                 .distinctBy { it.activityInfo.packageName }
                 .filter {
                     val pkg = it.activityInfo.packageName
-                    pkg != context.packageName &&
+                    !shouldExcludeLauncherPackage(pkg, context.packageName, homes) &&
                         !(ecoPrefs.hideManagedMediaIcons && de.faserf.launcherux.DefaultAppLayoutPolicy.shouldHideManagedIcon(
                             packageName = pkg,
                             nativeVideoActive = ecoPrefs.videoIconEnabled,
@@ -160,7 +162,7 @@ class AndroidCatalogue(context: Context) {
                     .map { act -> profile to act }
             }.filter { (_, act) ->
                 val pkg = act.componentName.packageName
-                pkg != context.packageName &&
+                !shouldExcludeLauncherPackage(pkg, context.packageName, homes) &&
                     !(ecoPrefs.hideManagedMediaIcons && de.faserf.launcherux.DefaultAppLayoutPolicy.shouldHideManagedIcon(
                         packageName = pkg,
                         nativeVideoActive = ecoPrefs.videoIconEnabled,
@@ -480,4 +482,16 @@ class AndroidCatalogue(context: Context) {
 
     fun canUninstall(app: AppEntry): Boolean =
         !app.system && app.packageName != context.packageName && app.packageName !in homePackages()
+
+    companion object {
+        private val KNOWN_HOME_LAUNCHERS = setOf(
+            "com.google.android.apps.nexuslauncher",
+            "com.android.launcher3",
+            "com.android.launcher",
+            "com.google.android.tvlauncher",
+        )
+
+        fun shouldExcludeLauncherPackage(pkg: String, ownPackage: String, homePackages: Set<String>): Boolean =
+            pkg == ownPackage || pkg in homePackages || pkg in KNOWN_HOME_LAUNCHERS
+    }
 }

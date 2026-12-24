@@ -18,9 +18,10 @@ class PhoneGestureMotionTest {
     @Test
     fun snapDragTracksFingerAndClampsBounds() = runTest {
         val motion = PhoneDrawerMotion(this) { 1000f }
-        motion.snapDrag(-250f)
+        // Pixel shiftRangePx = max(280f, 1000f * 0.46f) = 460f
+        motion.snapDrag(-230f)
         advanceUntilIdle()
-        assertEquals(0.25f, motion.currentFraction(), 0.001f)
+        assertEquals(0.5f, motion.currentFraction(), 0.001f)
 
         motion.snapDrag(-2000f)
         advanceUntilIdle()
@@ -82,18 +83,18 @@ class PhoneGestureMotionTest {
         assertEquals(Offset.Zero, ignored)
         assertEquals(1.0f, motion.currentFraction(), 0.001f)
 
-        // At top: post-scroll down MUST consume and drag drawer closed
+        // At top: post-scroll down MUST consume and drag drawer closed (shiftRange = 460f)
         atTop = true
-        val consumed = conn.onPostScroll(Offset.Zero, Offset(0f, 300f), NestedScrollSource.UserInput)
+        val consumed = conn.onPostScroll(Offset.Zero, Offset(0f, 230f), NestedScrollSource.UserInput)
         advanceUntilIdle()
-        assertEquals(300f, consumed.y, 0.001f)
-        assertEquals(0.7f, motion.currentFraction(), 0.001f)
+        assertEquals(230f, consumed.y, 0.001f)
+        assertEquals(0.5f, motion.currentFraction(), 0.001f)
 
         // While partially open, pre-scroll consumes drag directly
-        val pre = conn.onPreScroll(Offset(0f, -100f), NestedScrollSource.UserInput)
+        val pre = conn.onPreScroll(Offset(0f, -115f), NestedScrollSource.UserInput)
         advanceUntilIdle()
-        assertEquals(-100f, pre.y, 0.001f)
-        assertEquals(0.8f, motion.currentFraction(), 0.001f)
+        assertEquals(-115f, pre.y, 0.001f)
+        assertEquals(0.75f, motion.currentFraction(), 0.001f)
     }
 
     @Test
@@ -126,5 +127,13 @@ class PhoneGestureMotionTest {
         assertEquals(true, isRecentsHoldProgress(0.25f))
         assertEquals(true, isRecentsHoldProgress(0.55f))
         assertEquals(false, isRecentsHoldProgress(0.85f))
+    }
+
+    @Test
+    fun settleDecisionMatchesPixelThresholds() {
+        assertEquals(true, shouldSettleDrawerOpen(fraction = 0.1f, velocityYPxPerSec = -1100f, flickThresholdPxPerSec = 950f))
+        assertEquals(false, shouldSettleDrawerOpen(fraction = 0.9f, velocityYPxPerSec = 1100f, flickThresholdPxPerSec = 950f))
+        assertEquals(true, shouldSettleDrawerOpen(fraction = 0.35f, velocityYPxPerSec = 0f, flickThresholdPxPerSec = 950f))
+        assertEquals(false, shouldSettleDrawerOpen(fraction = 0.33f, velocityYPxPerSec = 0f, flickThresholdPxPerSec = 950f))
     }
 }

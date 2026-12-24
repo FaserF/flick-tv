@@ -128,7 +128,12 @@ fun PhoneUniversalSearchDrawer(
     var scrollerHeightPx by remember { mutableIntStateOf(1) }
     var privateUnlocked by remember { mutableStateOf(false) }
 
-    val profiles = remember(apps.size) { PhoneProfileSupport.listProfiles(context) }
+    var profiles by remember { mutableStateOf<List<AndroidUserProfileInfo>>(emptyList()) }
+    LaunchedEffect(apps.size) {
+        profiles = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            PhoneProfileSupport.listProfiles(context)
+        }
+    }
     val workProfile = remember(profiles) { profiles.firstOrNull { it.kind == UserProfileKind.WORK } }
     val privateProfile = remember(profiles) { profiles.firstOrNull { it.kind == UserProfileKind.PRIVATE_SPACE } }
 
