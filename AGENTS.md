@@ -94,3 +94,21 @@ Mandatory operational guidelines and standards for AI coding agents (Antigravity
   * `catalog/` — sanitized script, plugin, and host catalog index
   * `assets/diagrams/` — architecture diagrams synced to Wiki.js
 * **Guardrail:** Keep this repository free of private domains, internal VPN/Tailscale IPs, and credentials. Store all secrets in Infisical / GitHub Secrets and all internal/personal docs in `FaserF/wiki-docs`.
+
+---
+
+## 8. Fast Access & Testing Environment
+
+Privacy-safe access patterns for fast launcher, Hub, and companion HA testing (no personal domains, private/Tailscale IPs, home paths, or secrets).
+
+| Target / Tool | Access Pattern | Best Used For |
+|---|---|---|
+| **SSH: `dell-worker`** | `ssh dell-worker` (often already local) | Gradle/Android builds, `web/` Playwright checks, and Python `pytest` runs |
+| **SSH: `oracle-vm`** | `ssh oracle-vm` | Hermes Hub server (`:8090`), live container logs, and 24/7 ARM64 Android testbed host |
+| **SSH: `ha`** | `ssh ha` | Home Assistant OS `/config` checks, MQTT bridge verification, and `ha-smarthome-launcher` dev tests |
+| **ADB via MCPHub** | MCPHub ADB toolset or testbed TCP `:5555` | Install debug APKs, capture screenshots, inspect UI hierarchy, and pull `logcat` on the virtual testbed |
+| **MCPHub Gateway** | `$MCPHUB_URL` (`Authorization: Bearer $MCPHUB_TOKEN`) | Unified MCP access (ADB, HA, GitHub, Playwright, docs) without local per-server secrets |
+| **HA Dev Add-on / Instance** | Dev add-on + `ha-api states --compact <filter>` / `ha-api logs --tail 30 --level error` | Fast state/entity/log verification for `ha-mqtt-bridge` and voice/launcher webhooks |
+| **Infisical** | `$INFISICAL_HOST` / `infisical run -- ...` | Inject API/bot tokens for local Hub (`server/hermes_hub`) and E2E tests; never write raw secrets to `.env` |
+
+* **Safety check:** Always run `python3 scripts/check-privacy.py` after editing docs, configs, or tests in this repository.
