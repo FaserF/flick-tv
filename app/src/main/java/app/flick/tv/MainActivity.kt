@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -146,6 +147,7 @@ class MainActivity : ComponentActivity() {
         choosingProfileWallpaper = savedInstanceState?.getBoolean("choosingProfileWallpaper") ?: false
 
         setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides this@MainActivity) {
             val state by model.state.collectAsStateWithLifecycle()
             val ecoOverlay by ecosystem.overlay.collectAsStateWithLifecycle()
             val tuning by ecosystem.tuning.state.collectAsStateWithLifecycle()
@@ -334,7 +336,8 @@ class MainActivity : ComponentActivity() {
             }
         }
         ecosystem.handleIncomingIntent(intent)
-    }
+            }
+        }
 
     private fun configureWindowMode(isPhoneMode: Boolean) {
         requestedOrientation = if (isPhoneMode) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
