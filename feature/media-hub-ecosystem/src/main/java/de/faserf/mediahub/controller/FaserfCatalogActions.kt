@@ -13,8 +13,17 @@ import org.json.JSONObject
  */
 fun FaserfPlaybackController.refreshHomeAndLibrary() {
     if (!configStore.current.mediaHubConfigured) {
-        _uiState.value = _uiState.value.copy(catalogError = "Media Hub URL not configured.")
-        if (serverMusicRepo.isConfigured) refreshServerMusic()
+        _uiState.value = _uiState.value.copy(isLoadingCatalog = true, catalogError = "")
+        scope.launch {
+            val fallbackShelves = loadSmartFallbackShelves(this@refreshHomeAndLibrary)
+            _uiState.value = _uiState.value.copy(
+                homeShelves = fallbackShelves,
+                isLoadingCatalog = false,
+                catalogError = if (fallbackShelves.isEmpty()) "Media Hub URL not configured." else "",
+                statusMessage = if (fallbackShelves.isNotEmpty()) "Media Hub not configured — showing AI picks." else _uiState.value.statusMessage,
+            )
+            if (serverMusicRepo.isConfigured) refreshServerMusic()
+        }
         return
     }
     _uiState.value = _uiState.value.copy(isLoadingCatalog = true, catalogError = "")
@@ -26,39 +35,20 @@ fun FaserfPlaybackController.refreshHomeAndLibrary() {
             .getOrDefault(emptyList())
         val shelves = if (homeRes.ok) MediaHubCatalogParser.parseHomeShelves(homeRes.body) else emptyList()
         val lib = if (libRes.ok) MediaHubCatalogParser.parseLibraryTracks(libRes.body) else emptyList()
-        val needsFallback = !homeRes.ok && shelves.isEmpty() && multiShelves.isEmpty()
-        val fallbackShelves = if (needsFallback) {
-            runCatching { SmartMusicRecommendationEngine.fetchRecommendations(configStore.current) }
-                .onFailure { FaserfLogger.w(FaserfPlaybackController.TAG, "Smart recommendation fallback failed", it) }
-                .getOrNull()
-                ?.shelves
-                ?.mapNotNull { recShelf ->
-                    val tracks = recShelf.items.map { item ->
-                        PlaybackTrack(
-                            id = item.id,
-                            uri = item.streamUrl,
-                            title = item.title,
-                            artist = item.artist,
-                            album = item.album,
-                            artworkUrl = item.artworkUrl,
-                            durationMs = 0L,
-                            source = item.source,
-                        )
-                    }
-                    if (tracks.isEmpty()) null else MediaShelf(id = recShelf.id, title = recShelf.title, items = tracks)
-                }
-                .orEmpty()
-        } else {
-            emptyList()
-        }
+        // Auto-populate AI/time-of-day fallback shelves whenever primary shelves are empty (HTTP error, 401, or empty 200).
+        val needsFallback = shelves.isEmpty() && multiShelves.isEmpty()
+        val fallbackShelves = if (needsFallback) loadSmartFallbackShelves(this@refreshHomeAndLibrary) else emptyList()
         val finalShelves = shelves.ifEmpty { fallbackShelves }
         val hasFallback = fallbackShelves.isNotEmpty()
         val err = if (!homeRes.ok && !libRes.ok && multiShelves.isEmpty() && !hasFallback) {
             "Could not reach Media Hub (HTTP ${homeRes.code})."
         } else ""
         val notice = if (needsFallback && hasFallback) {
-            if (homeRes.code == 401) "Media Hub auth needed — showing AI picks."
-            else "Media Hub offline (HTTP ${homeRes.code}) — showing AI picks."
+            when {
+                homeRes.ok -> "Showing AI picks while Media Hub library is empty."
+                homeRes.code == 401 -> "Media Hub auth needed — showing AI picks."
+                else -> "Media Hub offline (HTTP ${homeRes.code}) — showing AI picks."
+            }
         } else {
             _uiState.value.statusMessage
         }
@@ -73,6 +63,28 @@ fun FaserfPlaybackController.refreshHomeAndLibrary() {
         if (serverMusicRepo.isConfigured) refreshServerMusic()
     }
 }
+
+private suspend fun loadSmartFallbackShelves(controller: FaserfPlaybackController): List<MediaShelf> =
+    runCatching { SmartMusicRecommendationEngine.fetchRecommendations(controller.configStore.current) }
+        .onFailure { FaserfLogger.w(FaserfPlaybackController.TAG, "Smart recommendation fallback failed", it) }
+        .getOrNull()
+        ?.shelves
+        ?.mapNotNull { recShelf ->
+            val tracks = recShelf.items.map { item ->
+                PlaybackTrack(
+                    id = item.id,
+                    uri = item.streamUrl,
+                    title = item.title,
+                    artist = item.artist,
+                    album = item.album,
+                    artworkUrl = item.artworkUrl,
+                    durationMs = 0L,
+                    source = item.source,
+                )
+            }
+            if (tracks.isEmpty()) null else MediaShelf(id = recShelf.id, title = recShelf.title, items = tracks)
+        }
+        .orEmpty()
 
 fun FaserfPlaybackController.refreshServerMusic() {
     scope.launch {

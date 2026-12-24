@@ -337,8 +337,25 @@ class StreamingHubController(
         enabledServices: Set<StreamingService>,
     ): Pair<List<StreamingTitle>, List<StreamingTitle>> {
         val region = config.normalizedRegion()
-        val watchNext = queryPrograms(ctx, TvContractCompat.WatchNextPrograms.CONTENT_URI, StreamingSource.WATCH_NEXT, enabledServices, region)
-        val preview = queryPrograms(ctx, TvContractCompat.PreviewPrograms.CONTENT_URI, StreamingSource.PREVIEW_CHANNEL, enabledServices, region)
+        val watchNext = queryPrograms(
+            ctx,
+            TvContractCompat.WatchNextPrograms.CONTENT_URI,
+            StreamingSource.WATCH_NEXT,
+            enabledServices,
+            region,
+            TV_WATCH_NEXT_PROJECTION,
+            TV_SORT_ORDER,
+        )
+        // PreviewPrograms on Android TV 11+ does not expose last_engagement_time_utc_millis.
+        val preview = queryPrograms(
+            ctx,
+            TvContractCompat.PreviewPrograms.CONTENT_URI,
+            StreamingSource.PREVIEW_CHANNEL,
+            enabledServices,
+            region,
+            TV_PREVIEW_PROJECTION,
+            null,
+        )
         return watchNext to preview
     }
 
@@ -348,8 +365,10 @@ class StreamingHubController(
         source: StreamingSource,
         enabledServices: Set<StreamingService>,
         region: String,
+        projection: Array<String>,
+        sortOrder: String?,
     ): List<StreamingTitle> = try {
-        ctx.contentResolver.query(uri, TV_PROGRAM_PROJECTION, null, null, TV_SORT_ORDER)?.use { cursor ->
+        ctx.contentResolver.query(uri, projection, null, null, sortOrder)?.use { cursor ->
             buildList {
                 while (cursor.moveToNext()) {
                     mapCursorRow(cursor, source, enabledServices, region)?.let(::add)
@@ -375,7 +394,7 @@ class StreamingHubController(
             intentUri = cursor.getStringOrEmpty(6).ifBlank { null },
             positionMs = cursor.getLongOrDefault(7, 0L),
             durationMs = cursor.getLongOrDefault(8, 0L),
-            lastEngagementMs = cursor.getLongOrDefault(9, 0L),
+            lastEngagementMs = if (cursor.columnCount > 9) cursor.getLongOrDefault(9, 0L) else 0L,
             source = source,
             enabledServices = enabledServices,
             region = region,
@@ -389,7 +408,12 @@ class StreamingHubController(
         const val HISTORY_FILE_NAME = "streaming_history.json"
         private const val MAX_SESSION_HISTORY = 12
         private const val TV_SORT_ORDER = "last_engagement_time_utc_millis DESC"
-        private val TV_PROGRAM_PROJECTION = arrayOf(
+        private val TV_PREVIEW_PROJECTION = arrayOf(
+            "_id", "package_name", "title", "short_description", "poster_art_uri",
+            "thumbnail_uri", "intent_uri", "last_playback_position_millis",
+            "duration_millis",
+        )
+        private val TV_WATCH_NEXT_PROJECTION = arrayOf(
             "_id", "package_name", "title", "short_description", "poster_art_uri",
             "thumbnail_uri", "intent_uri", "last_playback_position_millis",
             "duration_millis", "last_engagement_time_utc_millis",
