@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: MIT
 package app.flick.tv.phone
 
+import android.app.ActivityManager
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.graphics.drawable.Drawable
 import android.os.Process
+import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
@@ -13,7 +16,6 @@ import de.faserf.designsystem.launcher.AdaptiveAppIconRenderer
 import de.faserf.designsystem.launcher.IconCacheKey
 import de.faserf.designsystem.launcher.LauncherIconShape
 import de.faserf.launcherux.VirtualApps
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -31,7 +33,27 @@ import kotlinx.coroutines.sync.withPermit
  */
 object PhoneIconCache {
     private const val DEFAULT_ICON_PX = 168
-    private val imageBitmapCache = ConcurrentHashMap<IconCacheKey, ImageBitmap>()
+    private const val LOW_RAM_LIMIT = 64
+    private const val DEFAULT_LIMIT = 160
+    private const val HIGH_RAM_LIMIT = 256
+    @Volatile private var cache = LruCache<IconCacheKey, ImageBitmap>(DEFAULT_LIMIT)
+    @Volatile private var cacheSized = false
+
+    private fun ensureSized(context: Context) {
+        if (cacheSized) return
+        synchronized(this) {
+            if (cacheSized) return
+            val am = context.applicationContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            val limit = when {
+                am == null -> DEFAULT_LIMIT
+                am.isLowRamDevice || am.memoryClass <= 128 -> LOW_RAM_LIMIT
+                am.memoryClass >= 256 -> HIGH_RAM_LIMIT
+                else -> DEFAULT_LIMIT
+            }
+            cache.resize(limit)
+            cacheSized = true
+        }
+    }
 
     fun toLauncherShape(shape: PhoneIconShape): LauncherIconShape = when (shape) {
         PhoneIconShape.SQUIRCLE -> LauncherIconShape.SQUIRCLE
@@ -62,7 +84,7 @@ object PhoneIconCache {
         )
     }
 
-    fun peek(key: IconCacheKey): ImageBitmap? = imageBitmapCache[key]
+    fun peek(key: IconCacheKey): ImageBitmap? = cache.get(key)
 
     fun getOrRender(
         context: Context,
@@ -73,8 +95,9 @@ object PhoneIconCache {
         fgTint: Int,
         targetPx: Int = DEFAULT_ICON_PX,
     ): ImageBitmap? {
+        ensureSized(context)
         val key = cacheKeyFor(entry, shape, themed, bgTint, fgTint, targetPx)
-        imageBitmapCache[key]?.let { return it }
+        cache.get(key)?.let { return it }
 
         val providedDrawable = resolvePhoneDrawable(context, entry)
         val userHandle = if (entry.userSerial > 0L) {
@@ -98,13 +121,31 @@ object PhoneIconCache {
 
         val imageBitmap = rendered.asImageBitmap()
         // Never cache when no real drawable existed (AdaptiveAppIconRenderer already guards too).
-        imageBitmapCache[key] = imageBitmap
+        cache.put(key, imageBitmap)
         return imageBitmap
     }
 
     fun clear() {
-        imageBitmapCache.clear()
+        cache.evictAll()
         AdaptiveAppIconRenderer.bitmapCache.clear()
+    }
+
+    /** Trims icon bitmaps proportionally under Android memory pressure. */
+    @Suppress("DEPRECATION")
+    fun trim(level: Int) {
+        when {
+            level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
+                level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> {
+                cache.evictAll()
+                AdaptiveAppIconRenderer.bitmapCache.clear()
+            }
+            level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> {
+                cache.trimToSize((cache.size() / 2).coerceAtLeast(16))
+            }
+            level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE -> {
+                cache.trimToSize(((cache.size() * 3) / 4).coerceAtLeast(32))
+            }
+        }
     }
 
     /** Pre-warms Drawer & Home icons off-thread with bounded concurrency for Frame-0 opens. */
@@ -124,7 +165,7 @@ object PhoneIconCache {
             async(Dispatchers.Default) {
                 sem.withPermit {
                     val key = cacheKeyFor(entry, shape, themed, bgTint, fgTint, targetPx)
-                    if (imageBitmapCache[key] == null) {
+                    if (cache.get(key) == null) {
                         runCatching { getOrRender(appCtx, entry, shape, themed, bgTint, fgTint, targetPx) }
                     }
                 }

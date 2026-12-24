@@ -51,7 +51,7 @@ class MultiTargetUpdateOrchestrator(
     private val adb: LoopbackAdbClient,
     private val onStatePublished: (UpdateEntityState) -> Unit,
 ) {
-    private val http = OkHttpClient.Builder()
+    private val http = BridgeHttpClient.newBuilder()
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .followRedirects(true)

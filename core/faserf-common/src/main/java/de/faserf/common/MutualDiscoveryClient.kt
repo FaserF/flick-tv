@@ -3,9 +3,15 @@ package de.faserf.common
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
@@ -43,6 +49,8 @@ class MutualDiscoveryClient(
     private val resolveLock = Any()
     private val resolveQueue = ArrayDeque<Pair<NsdServiceInfo, String>>()
     private val resolving = AtomicBoolean(false)
+    private val timeoutScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var scanTimeoutJob: Job? = null
 
     fun start() {
         stop()
@@ -53,6 +61,18 @@ class MutualDiscoveryClient(
         startMdns(MDNS_MEDIA_HUB, "media_hub")
         startMdns(MDNS_MEDIA_HUB_LEGACY, "media_hub")
         startMdns(MDNS_HERMES, "hermes")
+        scanTimeoutJob = timeoutScope.launch {
+            delay(SCAN_TIMEOUT_MS)
+            stopMdnsOnly()
+        }
+    }
+
+    private fun stopMdnsOnly() {
+        synchronized(resolveLock) { resolveQueue.clear() }
+        resolving.set(false)
+        val mgr = nsd ?: return
+        listeners.forEach { runCatching { mgr.stopServiceDiscovery(it) } }
+        listeners.clear()
     }
 
     private fun handleMqttAnnouncement(topic: String, payload: String) {
@@ -181,16 +201,13 @@ class MutualDiscoveryClient(
     }
 
     fun stop() {
-        synchronized(resolveLock) {
-            resolveQueue.clear()
-        }
-        resolving.set(false)
-        val mgr = nsd ?: return
-        listeners.forEach { runCatching { mgr.stopServiceDiscovery(it) } }
-        listeners.clear()
+        scanTimeoutJob?.cancel()
+        scanTimeoutJob = null
+        stopMdnsOnly()
     }
 
     companion object {
+        const val SCAN_TIMEOUT_MS = 15_000L
         const val MDNS_MEDIA_HUB = "_faserf-mediahub._tcp."
         const val MDNS_MEDIA_HUB_LEGACY = "_faserf-media._tcp."
         const val MDNS_HERMES = "_faserf-hermes._tcp."

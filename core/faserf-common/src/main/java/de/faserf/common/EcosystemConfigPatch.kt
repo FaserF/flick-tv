@@ -134,6 +134,7 @@ internal object EcosystemConfigPatch {
             tailscaleApiKey = obj.optString("tailscale_api_key", cur.tailscaleApiKey),
             pixelAiPreferLocal = obj.optBoolean("pixel_ai_prefer_local", cur.pixelAiPreferLocal),
             omniRouteFallbackEnabled = obj.optBoolean("omniroute_fallback_enabled", cur.omniRouteFallbackEnabled),
+            alwaysOnFleetBridge = obj.optBoolean("always_on_fleet_bridge", cur.alwaysOnFleetBridge),
         )
     }
 }

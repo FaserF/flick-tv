@@ -130,6 +130,7 @@ data class FaserfRuntimeConfig(
     val agyCompanionAiQuipsEnabled: Boolean = true,
     val agyProactiveAlertsEnabled: Boolean = true,
     val agyLocalAndroidNodeEnabled: Boolean = true,
+    val alwaysOnFleetBridge: Boolean = false,
 ) {
     val mqttConfigured: Boolean get() = mqttHost.isNotBlank()
     val haConfigured: Boolean get() = haUrl.isNotBlank()
@@ -158,25 +159,15 @@ data class FaserfRuntimeConfig(
 
 class EcosystemConfigStore(context: Context) {
     private val appContext = context.applicationContext
-    private val prefs: SharedPreferences = createEncryptedPrefs(appContext)
-    private val _state = MutableStateFlow(load())
+    private val prefs: SharedPreferences = EcosystemConfigBootstrap.getOrCreateEncryptedPrefs(appContext)
+    private val _state = MutableStateFlow(load().also { EcosystemConfigBootstrap.persistFast(appContext, it) })
     val state: StateFlow<FaserfRuntimeConfig> = _state.asStateFlow()
 
     val current: FaserfRuntimeConfig get() = _state.value
 
-    private fun createEncryptedPrefs(ctx: Context): SharedPreferences = runCatching {
-        val masterKey = MasterKey.Builder(ctx)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build()
-        EncryptedSharedPreferences.create(
-            ctx,
-            "faserf_ecosystem_secure",
-            masterKey,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-        )
-    }.getOrElse {
-        ctx.getSharedPreferences("faserf_ecosystem_fallback", Context.MODE_PRIVATE)
+    companion object {
+        fun get(context: Context): EcosystemConfigStore = EcosystemConfigBootstrap.getOrCreateStore(context)
+        fun readFastBootstrap(context: Context): EcosystemFastBootstrap = EcosystemConfigBootstrap.readFast(context)
     }
 
     private fun defaultDeviceId(): String {
@@ -315,132 +306,17 @@ class EcosystemConfigStore(context: Context) {
         agyCompanionAiQuipsEnabled = prefs.getBoolean("agy_companion_ai_quips_enabled", true),
         agyProactiveAlertsEnabled = prefs.getBoolean("agy_proactive_alerts_enabled", true),
         agyLocalAndroidNodeEnabled = prefs.getBoolean("agy_local_android_node_enabled", true),
+        alwaysOnFleetBridge = prefs.getBoolean("always_on_fleet_bridge", false),
     )
 
     fun update(transform: (FaserfRuntimeConfig) -> FaserfRuntimeConfig) {
-        val next = transform(_state.value)
-        prefs.edit()
-            .putString("device_id", next.deviceId)
-            .putString("device_name", next.deviceName)
-            .putString("topic_prefix", next.topicPrefix)
-            .putString("discovery_prefix", next.discoveryPrefix)
-            .putString("mqtt_host", next.mqttHost)
-            .putInt("mqtt_port", next.mqttPort)
-            .putString("mqtt_username", next.mqttUsername)
-            .putString("mqtt_password", next.mqttPassword)
-            .putBoolean("mqtt_tls", next.mqttTls)
-            .putString("ha_url", next.haUrl.trimEnd('/'))
-            .putString("ha_public_url", next.haPublicUrl.trimEnd('/'))
-            .putString("ha_token", next.haToken)
-            .putString("ha_dashboard_path", next.haDashboardPath)
-            .putString("ha_screensaver_path", next.haScreensaverPath)
-            .putBoolean("use_ha_webview_dream", next.useHaWebViewDream)
-            .putString("media_hub_url", next.mediaHubUrl.trimEnd('/'))
-            .putString("media_hub_public_url", next.mediaHubPublicUrl.trimEnd('/'))
-            .putString("media_hub_token", next.mediaHubToken)
-            .putString("hermes_url", next.hermesUrl.trimEnd('/'))
-            .putString("hermes_token", next.hermesToken)
-            .putString("hermes_hub_url", next.hermesHubUrl.trimEnd('/'))
-            .putBoolean("hermes_hub_enabled", next.hermesHubEnabled)
-            .putInt("idle_fade_seconds", next.idleFadeSeconds.coerceIn(0, 120))
-            .putString("jellyfin_url", next.jellyfinUrl.trimEnd('/'))
-            .putString("jellyfin_api_key", next.jellyfinApiKey)
-            .putString("seerr_url", next.seerrUrl.trimEnd('/'))
-            .putString("seerr_api_key", next.seerrApiKey)
-            .putString("seerr_user_override", next.seerrUserOverride)
-            .putBoolean("dynamic_color_enabled", next.dynamicColorEnabled)
-            .putString("phone_hotseat_packages", next.phoneHotseatPackages)
-            .putString("phone_home_packages", next.phoneHomePackages)
-            .putBoolean("phone_themed_icons", next.phoneThemedIcons)
-            .putString("paired_tv_device_id", next.pairedTvDeviceId)
-            .putBoolean("forward_phone_notifications", next.forwardPhoneNotificationsToTv)
-            .putString("forwarded_app_allowlist", next.forwardedAppAllowlist)
-            .putBoolean("phone_remote_haptics", next.phoneRemoteHaptics)
-            .putString("smarttube_pkg", next.smartTubePackage)
-            .putString("launcher_repo", next.launcherRepo)
-            .putInt("crossfade_s", next.crossfadeSeconds.coerceIn(0, 12))
-            .putBoolean("dj_mix_enabled", next.djMixEnabled)
-            .putBoolean("gapless_preload", next.gaplessPreload)
-            .putBoolean("normalize_volume", next.normalizeVolume)
-            .putString("local_adb_host", next.localAdbHost)
-            .putInt("local_adb_port", next.localAdbPort)
-            .putBoolean("local_adb_enabled", next.localAdbEnabled)
-            .putBoolean("auto_backup_enabled", next.autoBackupEnabled)
-            .putBoolean("launcher_tile_hidden", next.launcherTileHidden)
-            .putBoolean("setup_completed", next.setupCompleted)
-            .putString("form_factor_override", next.formFactorOverride)
-            .putString("app_language", FaserfLocaleManager.normalizeMode(next.appLanguage))
-            .putString("ai_assistant_provider", next.aiAssistantProvider)
-            .putBoolean("apps_only_mode", next.appsOnlyMode)
-            .putString("omniroute_url", next.omniRouteUrl.trimEnd('/'))
-            .putString("omniroute_api_key", next.omniRouteApiKey)
-            .putString("omniroute_model", next.omniRouteModel.trim().ifBlank { "auto/fast" })
-            .putString("home_row_order", next.homeRowOrder)
-            .putString("hidden_home_rows", next.hiddenHomeRows)
-            .putInt("home_top_spacer_dp", next.homeTopSpacerDp.coerceIn(48, 340))
-            .putString("jellyfin_client_package", next.jellyfinClientPackage)
-            .putBoolean("tv_media_tab_enabled", next.tvMediaTabEnabled)
-            .putBoolean("tv_home_tab_enabled", next.tvHomeTabEnabled)
-            .putBoolean("tv_hermes_tab_enabled", next.tvHermesTabEnabled)
-            .putBoolean("tv_widgets_tab_enabled", next.tvWidgetsTabEnabled)
-            .putString("wol_mac", next.wolMac)
-            .putBoolean("media_hub_native_enabled", next.mediaHubNativeEnabled)
-            .putBoolean("media_hub_tab_enabled", next.mediaHubTabEnabled)
-            .putBoolean("media_hub_icon_enabled", next.mediaHubIconEnabled)
-            .putBoolean("media_hub_mini_player_enabled", next.mediaHubMiniPlayerEnabled)
-            .putBoolean("media_hub_screensaver_lyrics_enabled", next.mediaHubScreensaverLyricsEnabled)
-            .putBoolean("media_hub_cover_ambilight_enabled", next.mediaHubCoverAmbilightEnabled)
-            .putString("media_hub_video_player_mode", FaserfRuntimeConfig.normalizeVideoPlayerMode(next.mediaHubVideoPlayerMode))
-            .putBoolean("hermes_icon_enabled", next.hermesIconEnabled)
-            .putBoolean("oled_blackout_enabled", next.oledBlackoutEnabled)
-            .putString("audio_transition_style", next.audioTransitionStyle)
-            .putString("eq_preset_name", next.eqPresetName)
-            .putBoolean("sponsorblock_enabled", next.sponsorBlockEnabled)
-            .putFloat("playback_speed", next.playbackSpeed.coerceIn(0.5f, 2.0f))
-            .putFloat("playback_pitch", next.playbackPitch.coerceIn(0.5f, 2.0f))
-            .putBoolean("skip_silence", next.skipSilence)
-            .putBoolean("shuffle_enabled", next.shuffleEnabled)
-            .putString("repeat_mode", next.repeatMode)
-            .putString("playback_output_mode", next.playbackOutputMode)
-            .putString("omdb_api_key", next.omdbApiKey)
-            .putString("mdblist_api_key", next.mdblistApiKey)
-            .putBoolean("cinema_icon_enabled", next.cinemaIconEnabled)
-            .putBoolean("video_icon_enabled", next.videoIconEnabled)
-            .putString("video_backend_preference", next.videoBackendPreference.ifBlank { "auto" })
-            .putBoolean("hide_managed_media_icons", next.hideManagedMediaIcons)
-            .putString("morphe_portal_url", next.morphePortalUrl.trimEnd('/'))
-            .putString("morphe_portal_token", next.morphePortalToken)
-            .putString("update_channel", next.updateChannel)
-            .putString("update_policy", next.updatePolicy)
-            .putBoolean("update_wifi_only", next.updateWifiOnly)
-            .putBoolean("update_shizuku_enabled", next.updateShizukuEnabled)
-            .putBoolean("update_root_enabled", next.updateRootEnabled)
-            .putBoolean("update_include_ha_fleet", next.updateIncludeHaFleet)
-            .putBoolean("update_show_all_ha_up_to_date", next.updateShowAllHaUpToDate)
-            .putString("custom_update_sources_json", next.customUpdateSourcesJson)
-            .putString("dbf_base_url", next.dbfBaseUrl.trimEnd('/'))
-            .putString("dbf_favorite_stations", next.dbfFavoriteStations)
-            .putString("paperless_url", next.paperlessUrl.trimEnd('/'))
-            .putString("paperless_token", next.paperlessToken)
-            .putString("shielddns_url", next.shieldDnsUrl.trimEnd('/'))
-            .putString("shielddns_token", next.shieldDnsToken)
-            .putString("shielddns_dot_host", next.shieldDnsDotHost.trim().lowercase())
-            .putString("aegisbot_url", next.aegisBotUrl.trimEnd('/'))
-            .putString("aegisbot_token", next.aegisBotToken)
-            .putString("tailscale_api_url", next.tailscaleApiUrl.trimEnd('/'))
-            .putString("tailscale_api_key", next.tailscaleApiKey)
-            .putBoolean("pixel_ai_prefer_local", next.pixelAiPreferLocal)
-            .putBoolean("omniroute_fallback_enabled", next.omniRouteFallbackEnabled)
-            .putBoolean("agy_plugin_enabled", next.agyPluginEnabled)
-            .putBoolean("agy_skin_mascot_enabled", next.agySkinMascotEnabled)
-            .putBoolean("agy_onboarding_tips_enabled", next.agyOnboardingTipsEnabled)
-            .putBoolean("agy_global_companion_enabled", next.agyGlobalCompanionEnabled)
-            .putBoolean("agy_companion_ai_quips_enabled", next.agyCompanionAiQuipsEnabled)
-            .putBoolean("agy_proactive_alerts_enabled", next.agyProactiveAlertsEnabled)
-            .putBoolean("agy_local_android_node_enabled", next.agyLocalAndroidNodeEnabled)
-            .apply()
-        FaserfLocaleManager.persistFastMode(appContext, next.appLanguage)
+        val prev = _state.value
+        val next = transform(prev)
+        if (next == prev) return
         _state.value = next
+        EcosystemConfigBootstrap.persistFast(appContext, next)
+        FaserfLocaleManager.persistFastMode(appContext, next.appLanguage)
+        EcosystemConfigBootstrap.writeDeltaAsync(prefs, prev, next)
     }
 
     fun applyJsonPatch(obj: JSONObject) = update { cur -> FaserfRuntimeConfig.applyJsonPatch(cur, obj) }

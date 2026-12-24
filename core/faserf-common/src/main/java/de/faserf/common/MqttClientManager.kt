@@ -1,5 +1,10 @@
 package de.faserf.common
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -19,13 +24,14 @@ import java.util.concurrent.ConcurrentHashMap
 enum class MqttLinkState { Disconnected, Connecting, Connected, Error }
 
 /**
- * Resilient Paho MQTT client with LWT availability, automatic reconnect,
- * dynamic subscription registry, and QoS-safe publishing.
+ * Resilient Paho MQTT client with LWT availability, event-driven reconnect (zero polling spin),
+ * ConnectivityManager gating, explicit client teardown, and adaptive keepalive (120s Wi-Fi / 300s cellular).
  */
 class MqttClientManager(
     private val configStore: EcosystemConfigStore,
     private val scope: CoroutineScope,
     private val onConnected: suspend () -> Unit = {},
+    private val context: Context? = null,
 ) {
     private val _state = MutableStateFlow(MqttLinkState.Disconnected)
     val state: StateFlow<MqttLinkState> = _state.asStateFlow()
@@ -33,8 +39,10 @@ class MqttClientManager(
     private val _lastError = MutableStateFlow("")
     val lastError: StateFlow<String> = _lastError.asStateFlow()
 
-    private var client: MqttClient? = null
+    @Volatile private var client: MqttClient? = null
     private var connectJob: Job? = null
+    private var wakeSignal = CompletableDeferred<Unit>()
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var lastAuthFailSig: String = ""
     private val handlers = ConcurrentHashMap<String, (topic: String, payload: String) -> Unit>()
 
@@ -47,6 +55,7 @@ class MqttClientManager(
     }
 
     fun start() {
+        registerNetworkObserver()
         connectJob?.cancel()
         connectJob = scope.launch(Dispatchers.IO) {
             var backoffMs = 2_000L
@@ -54,11 +63,16 @@ class MqttClientManager(
                 val cfg = configStore.current
                 if (!cfg.mqttConfigured) {
                     _state.value = MqttLinkState.Disconnected
-                    delay(5_000L)
+                    awaitWake(timeoutMs = 60_000L)
                     continue
                 }
                 if (client?.isConnected == true) {
-                    delay(10_000L)
+                    awaitWake(timeoutMs = 120_000L)
+                    continue
+                }
+                if (!isNetworkAvailable()) {
+                    _state.value = MqttLinkState.Disconnected
+                    awaitWake(timeoutMs = 120_000L)
                     continue
                 }
                 val sig = "${cfg.mqttHost}:${cfg.mqttPort}:${cfg.mqttUsername}:${cfg.mqttPassword.hashCode()}"
@@ -66,54 +80,107 @@ class MqttClientManager(
                     lastAuthFailSig = ""
                     backoffMs = 2_000L
                 }
+                if (lastAuthFailSig == sig) {
+                    awaitWake(timeoutMs = 15 * 60_000L)
+                    continue
+                }
                 val ok = connectOnce(cfg)
                 if (ok) {
                     lastAuthFailSig = ""
                     backoffMs = 2_000L
-                    delay(10_000L)
-                } else if (lastAuthFailSig == sig) {
-                    // Wait 15 minutes on rejected credentials (or until config changes).
-                    var waited = 0L
-                    while (waited < 15 * 60_000L) {
-                        delay(5_000L)
-                        waited += 5_000L
-                        val cur = configStore.current
-                        val curSig = "${cur.mqttHost}:${cur.mqttPort}:${cur.mqttUsername}:${cur.mqttPassword.hashCode()}"
-                        if (curSig != sig || !cur.mqttConfigured) break
-                    }
+                    awaitWake(timeoutMs = 300_000L)
                 } else {
-                    delay(backoffMs)
-                    backoffMs = (backoffMs * 2).coerceAtMost(60_000L)
+                    awaitWake(timeoutMs = backoffMs)
+                    backoffMs = (backoffMs * 2).coerceAtMost(120_000L)
                 }
             }
         }
     }
 
+    private fun signalWake() {
+        val current = wakeSignal
+        if (!current.isCompleted) current.complete(Unit)
+    }
+
+    private suspend fun awaitWake(timeoutMs: Long) {
+        val next = CompletableDeferred<Unit>()
+        wakeSignal = next
+        kotlinx.coroutines.withTimeoutOrNull(timeoutMs) { next.await() }
+    }
+
+    private fun isNetworkAvailable(): Boolean {
+        val ctx = context ?: return true
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return true
+        val net = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(net) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    private fun adaptiveKeepAliveSeconds(): Int {
+        val ctx = context ?: return KEEPALIVE_WIFI_SEC
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return KEEPALIVE_WIFI_SEC
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return KEEPALIVE_WIFI_SEC
+        return if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
+            !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+            !caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        ) {
+            KEEPALIVE_CELLULAR_SEC
+        } else {
+            KEEPALIVE_WIFI_SEC
+        }
+    }
+
+    private fun registerNetworkObserver() {
+        val ctx = context ?: return
+        if (networkCallback != null) return
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = signalWake()
+        }
+        networkCallback = cb
+        runCatching { cm.registerDefaultNetworkCallback(cb) }
+    }
+
+    private fun unregisterNetworkObserver() {
+        val cb = networkCallback ?: return
+        val cm = context?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        runCatching { cm?.unregisterNetworkCallback(cb) }
+        networkCallback = null
+    }
+
+    private fun closeExistingClient() {
+        val prev = client ?: return
+        client = null
+        runCatching { if (prev.isConnected) prev.disconnectForcibly(500, 500) }
+        runCatching { prev.close() }
+    }
+
     private suspend fun connectOnce(cfg: FaserfRuntimeConfig): Boolean {
+        closeExistingClient()
         _state.value = MqttLinkState.Connecting
         val scheme = if (cfg.mqttTls) "ssl" else "tcp"
         val uri = "$scheme://${cfg.mqttHost.trim()}:${cfg.mqttPort}"
         val clientId = "faserf_tv_${cfg.deviceId}"
         val availTopic = HaMqttDiscovery.availabilityTopic(cfg.topicPrefix, cfg.deviceId)
+        val keepAlive = adaptiveKeepAliveSeconds()
         return runCatching {
             val c = MqttClient(uri, clientId, MemoryPersistence())
             val opts = MqttConnectOptions().apply {
-                isAutomaticReconnect = true
+                isAutomaticReconnect = false
                 isCleanSession = true
                 connectionTimeout = 10
-                keepAliveInterval = 30
+                keepAliveInterval = keepAlive
                 if (cfg.mqttUsername.isNotBlank()) {
                     userName = cfg.mqttUsername
                     password = cfg.mqttPassword.toCharArray()
                 }
                 setWill(availTopic, "offline".toByteArray(Charsets.UTF_8), 1, true)
             }
-            FaserfLogger.i("Mqtt", "Connecting to $uri (auth=${cfg.mqttUsername.isNotBlank()}, device=${cfg.deviceId})")
+            FaserfLogger.i("Mqtt", "Connecting to $uri (keepalive=${keepAlive}s, device=${cfg.deviceId})")
             c.setCallback(object : MqttCallbackExtended {
                 override fun connectComplete(reconnect: Boolean, serverURI: String?) {
                     _state.value = MqttLinkState.Connected
                     _lastError.value = ""
-                    FaserfLogger.i("Mqtt", "Connected to $serverURI (reconnect=$reconnect, handlers=${handlers.size})")
                     handlers.keys.forEach { filter -> runCatching { c.subscribe(filter, 1) } }
                     publish(availTopic, "online", qos = 1, retained = true)
                     scope.launch(Dispatchers.IO) { onConnected() }
@@ -124,6 +191,7 @@ class MqttClientManager(
                     val msg = cause?.message ?: "Connection lost"
                     _lastError.value = msg
                     FaserfLogger.w("Mqtt", "Connection lost: $msg", cause)
+                    signalWake()
                 }
 
                 override fun messageArrived(topic: String, message: MqttMessage) {
@@ -148,7 +216,7 @@ class MqttClientManager(
                 val sig = "${cfg.mqttHost}:${cfg.mqttPort}:${cfg.mqttUsername}:${cfg.mqttPassword.hashCode()}"
                 if (lastAuthFailSig != sig) {
                     lastAuthFailSig = sig
-                    FaserfLogger.i("Mqtt", "Broker requires credentials for $uri — pausing retries until MQTT credentials are configured")
+                    FaserfLogger.i("Mqtt", "Broker requires credentials for $uri — pausing retries until credentials change")
                 }
             } else {
                 FaserfLogger.w("Mqtt", "Connect failed for $uri: $msg", err)
@@ -171,7 +239,9 @@ class MqttClientManager(
     }
 
     fun stop() {
+        unregisterNetworkObserver()
         connectJob?.cancel()
+        connectJob = null
         val c = client
         client = null
         if (c != null) {
@@ -189,6 +259,9 @@ class MqttClientManager(
     }
 
     companion object {
+        const val KEEPALIVE_WIFI_SEC = 120
+        const val KEEPALIVE_CELLULAR_SEC = 300
+
         fun topicMatches(filter: String, topic: String): Boolean {
             if (filter == topic) return true
             val f = filter.split('/')

@@ -29,23 +29,60 @@ data class PhoneSearchResults(
  * - Home Assistant quick-control matcher
  * - App category classifier for Drawer chips
  */
+data class PrecomputedSearchApp(
+    val entry: AppEntry,
+    val nameLower: String,
+    val pkgLower: String,
+    val words: List<String>,
+    val acronym: String,
+)
+
+class PhoneSearchIndex(apps: List<AppEntry>) {
+    val entries: List<PrecomputedSearchApp> = apps.map { app ->
+        val nameLower = app.name.lowercase()
+        val words = PhoneSearchEngine.WORD_SPLIT_REGEX.split(app.name)
+            .filter { it.isNotEmpty() }
+            .map { it.lowercase() }
+        PrecomputedSearchApp(
+            entry = app,
+            nameLower = nameLower,
+            pkgLower = app.packageName.lowercase(),
+            words = words,
+            acronym = words.mapNotNull { it.firstOrNull() }.joinToString(""),
+        )
+    }
+}
+
 object PhoneSearchEngine {
+    internal val WORD_SPLIT_REGEX = Regex("(?<=[a-z])(?=[A-Z])|[\\s\\-_.]")
+
     fun search(
         query: String,
         apps: List<AppEntry>,
         hiddenPackages: Set<String>,
         homeControls: List<HaControl>,
+        precomputed: PhoneSearchIndex? = null,
     ): PhoneSearchResults {
         val q = query.trim()
         if (q.isEmpty()) return PhoneSearchResults()
         val ql = q.lowercase()
-        val rankedApps = apps
-            .asSequence()
-            .filter { it.packageName !in hiddenPackages }
-            .mapNotNull { app -> scoreApp(app, ql)?.let { app to it } }
-            .sortedWith(compareByDescending<Pair<AppEntry, Int>> { it.second }.thenBy { it.first.name.lowercase() })
-            .map { it.first }
-            .toList()
+        val rankedApps = if (precomputed != null) {
+            precomputed.entries
+                .asSequence()
+                .filter { it.entry.packageName !in hiddenPackages }
+                .mapNotNull { item -> scorePrecomputed(item, ql)?.let { item to it } }
+                .sortedWith(compareByDescending<Pair<PrecomputedSearchApp, Int>> { it.second }.thenBy { it.first.nameLower })
+                .map { it.first.entry }
+                .toList()
+        } else {
+            apps
+                .asSequence()
+                .filter { it.packageName !in hiddenPackages }
+                .mapNotNull { app -> scoreApp(app, ql)?.let { app to it } }
+                .sortedWith(compareByDescending<Pair<AppEntry, Int>> { it.second }.thenBy { it.first.name.lowercase() })
+                .map { it.first }
+                .toList()
+        }
         val math = evaluateMath(q)
         val matchedHa = homeControls.filter {
             it.name.contains(ql, ignoreCase = true) || it.id.contains(ql, ignoreCase = true)
@@ -88,12 +125,22 @@ object PhoneSearchEngine {
         }
     }
 
+    private fun scorePrecomputed(item: PrecomputedSearchApp, ql: String): Int? {
+        if (item.nameLower == ql) return 100
+        if (item.nameLower.startsWith(ql)) return 90 - (item.nameLower.length - ql.length).coerceAtMost(20)
+        if (item.words.any { it.startsWith(ql) }) return 75
+        if (item.acronym.startsWith(ql) && ql.length >= 2) return 70
+        if (item.nameLower.contains(ql)) return 55
+        if (item.pkgLower.contains(ql)) return 35
+        return null
+    }
+
     private fun scoreApp(app: AppEntry, ql: String): Int? {
         val nl = app.name.lowercase()
         val pl = app.packageName.lowercase()
         if (nl == ql) return 100
         if (nl.startsWith(ql)) return 90 - (nl.length - ql.length).coerceAtMost(20)
-        val words = app.name.split(Regex("(?<=[a-z])(?=[A-Z])|[\\s\\-_.]")).filter { it.isNotEmpty() }.map { it.lowercase() }
+        val words = WORD_SPLIT_REGEX.split(app.name).filter { it.isNotEmpty() }.map { it.lowercase() }
         if (words.any { it.startsWith(ql) }) return 75
         val acronym = words.mapNotNull { it.firstOrNull() }.joinToString("")
         if (acronym.startsWith(ql) && ql.length >= 2) return 70

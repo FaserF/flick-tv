@@ -37,31 +37,57 @@ object PhoneAppSearchIndexer {
     private const val PROP_PKG = "packageName"
     private const val PROP_SHORTCUT_ID = "shortcutId"
     private val executor = Executors.newSingleThreadExecutor()
+    @Volatile private var cachedSession: AppSearchSession? = null
+    @Volatile private var schemaConfigured = false
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private suspend fun getOrOpenSession(context: Context): AppSearchSession? {
+        cachedSession?.let { return it }
+        val opened = openSession(context.applicationContext) ?: return null
+        synchronized(this) {
+            cachedSession?.let {
+                opened.close()
+                return it
+            }
+            cachedSession = opened
+            return opened
+        }
+    }
+
+    /** Closes the cached platform AppSearchSession when the search drawer is disposed. */
+    fun closeSession() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val session = synchronized(this) {
+            val s = cachedSession
+            cachedSession = null
+            schemaConfigured = false
+            s
+        }
+        runCatching { session?.close() }
+    }
 
     suspend fun indexApps(context: Context, apps: List<AppEntry>) = withContext(Dispatchers.IO) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@withContext
         runCatching {
-            val session = openSession(context.applicationContext) ?: return@withContext
-            try {
+            val session = getOrOpenSession(context.applicationContext) ?: return@withContext
+            if (!schemaConfigured) {
                 configureSchema(session)
-                val docs = apps.take(300).map { app ->
-                    GenericDocument.Builder<GenericDocument.Builder<*>>(
-                        "apps",
-                        "pkg_${app.userSerial}_${app.packageName}",
-                        SCHEMA_APP,
-                    )
-                        .setPropertyString(PROP_LABEL, app.name)
-                        .setPropertyString(PROP_PKG, app.packageName)
-                        .setPropertyString(PROP_SHORTCUT_ID, "")
-                        .build()
-                }
-                if (docs.isNotEmpty()) {
-                    putDocuments(session, docs)
-                }
-            } finally {
-                session.close()
+                schemaConfigured = true
             }
+            val docs = apps.take(300).map { app ->
+                GenericDocument.Builder<GenericDocument.Builder<*>>(
+                    "apps",
+                    "pkg_${app.userSerial}_${app.packageName}",
+                    SCHEMA_APP,
+                )
+                    .setPropertyString(PROP_LABEL, app.name)
+                    .setPropertyString(PROP_PKG, app.packageName)
+                    .setPropertyString(PROP_SHORTCUT_ID, "")
+                    .build()
+            }
+            if (docs.isNotEmpty()) putDocuments(session, docs)
         }.onFailure {
+            closeSession()
             FaserfLogger.d("AppSearch", "Indexing skipped: ${it.message}")
         }
     }
@@ -71,27 +97,24 @@ object PhoneAppSearchIndexer {
             val q = query.trim()
             if (q.isEmpty() || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@withContext emptyList()
             runCatching {
-                val session = openSession(context.applicationContext) ?: return@withContext emptyList()
-                try {
-                    val spec = SearchSpec.Builder()
-                        .setResultCountPerPage(limit.coerceIn(1, 20))
-                        .setTermMatch(SearchSpec.TERM_MATCH_PREFIX)
-                        .build()
-                    val results = session.search(q, spec)
-                    val page = nextPage(results)
-                    results.close()
-                    page.mapNotNull { hit ->
-                        val doc = hit.genericDocument
-                        val pkg = doc.getPropertyString(PROP_PKG).orEmpty()
-                        val label = doc.getPropertyString(PROP_LABEL).orEmpty()
-                        val scId = doc.getPropertyString(PROP_SHORTCUT_ID).orEmpty()
-                        if (pkg.isBlank() || label.isBlank()) null
-                        else IndexedSearchHit(pkg, label, isShortcut = scId.isNotBlank(), shortcutId = scId)
-                    }
-                } finally {
-                    session.close()
+                val session = getOrOpenSession(context.applicationContext) ?: return@withContext emptyList()
+                val spec = SearchSpec.Builder()
+                    .setResultCountPerPage(limit.coerceIn(1, 20))
+                    .setTermMatch(SearchSpec.TERM_MATCH_PREFIX)
+                    .build()
+                val results = session.search(q, spec)
+                val page = nextPage(results)
+                results.close()
+                page.mapNotNull { hit ->
+                    val doc = hit.genericDocument
+                    val pkg = doc.getPropertyString(PROP_PKG).orEmpty()
+                    val label = doc.getPropertyString(PROP_LABEL).orEmpty()
+                    val scId = doc.getPropertyString(PROP_SHORTCUT_ID).orEmpty()
+                    if (pkg.isBlank() || label.isBlank()) null
+                    else IndexedSearchHit(pkg, label, isShortcut = scId.isNotBlank(), shortcutId = scId)
                 }
             }.onFailure {
+                closeSession()
                 FaserfLogger.d("AppSearch", "Query failed: ${it.message}")
             }.getOrDefault(emptyList())
         }

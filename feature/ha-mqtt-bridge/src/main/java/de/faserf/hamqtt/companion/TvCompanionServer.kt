@@ -42,6 +42,7 @@ class TvCompanionServer(
     private var pushJob: Job? = null
     private var nsdManager: NsdManager? = null
     private var regListener: NsdManager.RegistrationListener? = null
+    private var launcherRegListener: NsdManager.RegistrationListener? = null
     private val wsClients = CopyOnWriteArraySet<OutputStream>()
 
     @Volatile
@@ -70,7 +71,6 @@ class TvCompanionServer(
                 isRunning = true
                 registerMdns()
                 FaserfLogger.i("Companion", "Server listening on :$port")
-                startVitalsPushLoop()
                 while (isActive && !ss.isClosed) {
                     val client = runCatching { ss.accept() }.getOrNull() ?: break
                     launch(Dispatchers.IO) { handleClient(client) }
@@ -114,14 +114,12 @@ class TvCompanionServer(
         TvCompanionWsHandler.broadcastText(wsClients, payload)
     }
 
-    private fun startVitalsPushLoop() {
-        pushJob?.cancel()
+    private fun ensureVitalsPushLoop() {
+        if (pushJob?.isActive == true || wsClients.isEmpty()) return
         pushJob = scope.launch(Dispatchers.IO) {
-            while (isActive) {
-                if (wsClients.isNotEmpty()) {
-                    val payload = JSONObject().put("type", "vitals").put("data", actions.getVitalsJson()).toString()
-                    TvCompanionWsHandler.broadcastText(wsClients, payload)
-                }
+            while (isActive && wsClients.isNotEmpty()) {
+                val payload = JSONObject().put("type", "vitals").put("data", actions.getVitalsJson()).toString()
+                TvCompanionWsHandler.broadcastText(wsClients, payload)
                 delay(2_000L)
             }
         }
@@ -151,7 +149,10 @@ class TvCompanionServer(
                 val wsKey = req.headers["sec-websocket-key"].orEmpty()
                 if (wsKey.isBlank()) return
                 if (path == "/ws/cast") TvCompanionWsHandler.handleCastWs(sock, input, output, wsKey)
-                else TvCompanionWsHandler.handleControlWs(sock, input, output, wsKey, actions, wsClients)
+                else {
+                    ensureVitalsPushLoop()
+                    TvCompanionWsHandler.handleControlWs(sock, input, output, wsKey, actions, wsClients)
+                }
                 return
             }
 
@@ -359,18 +360,22 @@ class TvCompanionServer(
             }
             regListener = listener
             mgr.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
-            runCatching { mgr.registerService(launcherInfo, NsdManager.PROTOCOL_DNS_SD, object : NsdManager.RegistrationListener {
+            val launcherListener = object : NsdManager.RegistrationListener {
                 override fun onServiceRegistered(serviceInfo: NsdServiceInfo) = Unit
                 override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
                 override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) = Unit
                 override fun onUnregistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
-            }) }
+            }
+            launcherRegListener = launcherListener
+            runCatching { mgr.registerService(launcherInfo, NsdManager.PROTOCOL_DNS_SD, launcherListener) }
         }
     }
 
     private fun unregisterMdns() {
         runCatching { regListener?.let { nsdManager?.unregisterService(it) } }
         regListener = null
+        runCatching { launcherRegListener?.let { nsdManager?.unregisterService(it) } }
+        launcherRegListener = null
     }
 
     private fun serveAsset(output: OutputStream, assetPath: String, contentType: String) {
