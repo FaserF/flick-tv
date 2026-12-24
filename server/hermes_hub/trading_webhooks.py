@@ -9,10 +9,11 @@ import json
 import logging
 import os
 
-import app.webhooks as _webhooks_mod
 from aiohttp import web
-from app.security import webhook_rate_limiter
-from app.webhooks import TOPIC_FINANCE, TOPIC_OFFICE  # noqa: F401
+
+from . import webhooks as _webhooks_mod
+from .security import webhook_rate_limiter
+from .webhooks import TOPIC_FINANCE, TOPIC_OFFICE  # noqa: F401
 
 
 def _send_telegram(text: str, thread_id: int) -> None:
@@ -48,8 +49,7 @@ def _verify_webhook_signature(
             sig_val = request.headers.get(hdr, "").strip()
             if not sig_val:
                 continue
-            if sig_val.startswith("sha256="):
-                sig_val = sig_val[7:]
+            sig_val = sig_val.removeprefix("sha256=")
             if hmac.compare_digest(sig_val.lower(), calc_sig.lower()):
                 return True
 
@@ -58,17 +58,13 @@ def _verify_webhook_signature(
         sig_val = request.headers.get(hdr, "").strip()
         if not sig_val:
             continue
-        if sig_val.startswith("sha256="):
-            sig_val = sig_val[7:]
+        sig_val = sig_val.removeprefix("sha256=")
         if hmac.compare_digest(sig_val, secret):
             return True
 
     # 4. Query param token fallback
     query_token = request.query.get("token", "").strip()
-    if query_token and hmac.compare_digest(query_token, secret):
-        return True
-
-    return False
+    return bool(query_token and hmac.compare_digest(query_token, secret))
 
 
 def _check_rate_limit(request: web.Request, source: str) -> web.Response | None:

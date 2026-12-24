@@ -41,8 +41,8 @@ class CompanyHeartbeatLoop:
                 await self.run_evolution_cycle()
             except asyncio.CancelledError:
                 break
-            except Exception as exc:
-                log.error("Error in company heartbeat cycle: %s", exc, exc_info=True)
+            except Exception:
+                log.exception("Error in company heartbeat cycle")
 
             await asyncio.sleep(self.interval_seconds)
 
@@ -57,7 +57,7 @@ class CompanyHeartbeatLoop:
         )
         open_loops: list[dict[str, Any]] = []
         try:
-            from app.telemetry import build_diagnostics_report
+            from ...telemetry import build_diagnostics_report
 
             diag = build_diagnostics_report()
             err_count = int(diag.get("error_count", 0))
@@ -67,7 +67,7 @@ class CompanyHeartbeatLoop:
             log.debug("Diagnostics snapshot skipped in evolution cycle: %s", exc)
 
         try:
-            from app.suggestions import load_active_open_loops
+            from ...suggestions import load_active_open_loops
 
             open_loops = load_active_open_loops()
         except Exception as exc:

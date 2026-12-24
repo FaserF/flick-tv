@@ -13,9 +13,16 @@ from typing import Any
 
 import aiohttp
 
+from .users_context import load_topic_thread_map
+
 log = logging.getLogger("hub.webhooks")
 
-TOPIC_CODE, TOPIC_MEDIA, TOPIC_INFRA, TOPIC_OFFICE, TOPIC_FINANCE = 305746, 305748, 312249, 312250, 307357
+_TOPIC_MAP = load_topic_thread_map()
+TOPIC_CODE = int(_TOPIC_MAP.get("code", 0) or 0)
+TOPIC_MEDIA = int(_TOPIC_MAP.get("smarthome", 0) or 0)
+TOPIC_INFRA = int(_TOPIC_MAP.get("infra", 0) or 0)
+TOPIC_OFFICE = int(_TOPIC_MAP.get("comms", 0) or 0)
+TOPIC_FINANCE = int(_TOPIC_MAP.get("finance", 0) or 0)
 _PASEO_ALERT_COOLDOWN: dict[str, float] = {}
 PASEO_ALERT_COOLDOWN_SEC = 1800.0
 
@@ -192,8 +199,8 @@ async def _post_finance_hub_paperless_sync(doc_id: Any) -> None:
 
 async def _run_paperless_pipeline(doc_id: Any) -> None:
     """Run OmniRoute beleg-ocr, AI tax classifier, then sync into HA Finance Hub."""
-    from app.beleg_ocr_bridge import run_beleg_ocr_for_document
-    from app.tax_classifier import classify_tax_document
+    from .beleg_ocr_bridge import run_beleg_ocr_for_document
+    from .tax_classifier import classify_tax_document
 
     await run_beleg_ocr_for_document(doc_id)
     await classify_tax_document(doc_id)
@@ -235,7 +242,7 @@ def format_shielddns_event(data: dict[str, Any]) -> tuple[str, bool]:
         )
         log.info("ShieldDNS client blocked (internal for Hermes only, Telegram suppressed): %s", text)
         try:
-            from app.telemetry_events import record_event
+            from .telemetry_events import record_event
 
             record_event(
                 app="shielddns",

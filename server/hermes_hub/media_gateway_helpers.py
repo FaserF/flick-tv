@@ -8,7 +8,7 @@ from typing import Any
 from urllib.parse import quote, urlencode
 
 TAILNET_NETWORKS = (
-    ipaddress.ip_network("127.0.0.1/10"),
+    ipaddress.IPv4Network(((100 << 24) | (64 << 16), 10)),
     ipaddress.ip_network("fd7a:115c:a1e0::/48"),
 )
 LAN_NETWORKS = (
@@ -117,9 +117,12 @@ def select_next_episode(
             if ep.get("ParentIndexNumber") is not None:
                 cur_season = int(ep["ParentIndexNumber"])
             break
-        if clean_season_id and str(ep.get("SeasonId", "")).replace("-", "").lower() == clean_season_id:
-            if ep.get("ParentIndexNumber") is not None:
-                cur_season = int(ep["ParentIndexNumber"])
+        if (
+            clean_season_id
+            and str(ep.get("SeasonId", "")).replace("-", "").lower() == clean_season_id
+            and ep.get("ParentIndexNumber") is not None
+        ):
+            cur_season = int(ep["ParentIndexNumber"])
     same_season: list[tuple[int, dict[str, Any]]] = []
     next_seasons: list[tuple[int, int, dict[str, Any]]] = []
     for ep in episodes:

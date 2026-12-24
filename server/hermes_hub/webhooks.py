@@ -13,9 +13,10 @@ import subprocess
 import time
 
 from aiohttp import web
-from app.security import is_safe_url, webhook_rate_limiter
-from app.telegram_notify import send_telegram as _send_telegram
-from app.webhooks_processors import (  # noqa: F401
+
+from .security import is_safe_url, webhook_rate_limiter
+from .telegram_notify import send_telegram as _send_telegram
+from .webhooks_processors import (  # noqa: F401
     _PASEO_ALERT_COOLDOWN,
     PASEO_ALERT_COOLDOWN_SEC,
     TOPIC_CODE,
@@ -42,7 +43,7 @@ MAX_WEBHOOK_PAYLOAD = 2 * 1024 * 1024  # 2MB
 def _read_json_dict(raw: str) -> dict:
     obj = json.loads(raw) if raw else {}
     if not isinstance(obj, dict):
-        raise ValueError("Expected JSON object")
+        raise TypeError("Expected JSON object")
     return obj
 
 
@@ -213,8 +214,11 @@ async def arr_webhook(request: web.Request) -> web.Response:
                 thread_id=TOPIC_MEDIA,
             )
         try:
-            with open("/data/cloudplow.trigger", "a") as tf:
-                tf.write(f"{time.time()}\n")
+            def _append_trigger() -> None:
+                with open("/data/cloudplow.trigger", "a", encoding="utf-8") as tf:
+                    tf.write(f"{time.time()}\n")
+
+            await asyncio.to_thread(_append_trigger)
             log.info("Triggered immediate Cloudplow evacuation for %s (%s)", title, event_type)
         except Exception as exc:
             log.warning("Could not write cloudplow trigger: %s", exc)
@@ -354,7 +358,7 @@ async def oci_webhook(request: web.Request) -> web.Response:
 @webhook_routes.post("/api/webhook/traderepublic")
 async def traderepublic_webhook(request: web.Request) -> web.Response:
     """Handle Trade Republic events (order executions, dividends, price triggers) via verified handler."""
-    from app.trading_webhooks import traderepublic_webhook as _verified_tr_webhook
+    from .trading_webhooks import traderepublic_webhook as _verified_tr_webhook
 
     return await _verified_tr_webhook(request)
 
@@ -413,7 +417,7 @@ async def paperless_webhook(request: web.Request) -> web.Response:
         )
     text = "\n".join(parts)
 
-    from app.webhooks_extra import register_paperless_open_loop
+    from .webhooks_extra import register_paperless_open_loop
 
     _send_telegram(register_paperless_open_loop(data, text.strip()), thread_id=TOPIC_OFFICE)
     _schedule_paperless_pipeline(doc_id)

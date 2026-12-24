@@ -14,7 +14,7 @@ try:
     from .upstream import upstream
 except ImportError:
     try:
-        from app.upstream import upstream
+        from .upstream import upstream
     except ImportError:
         upstream = None
 

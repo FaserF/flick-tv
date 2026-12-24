@@ -47,6 +47,7 @@ from .kanban_routes import kanban_routes
 from .live_sync import live_sync_routes
 from .media_converter import media_converter_routes
 from .media_gateway import media_gateway_routes
+from .media_music_routes import register_media_music_routes
 from .memory_routes import memory_routes
 from .mobile_link import mobile_routes
 from .news_engine import news_routes
@@ -457,6 +458,7 @@ def create_app() -> web.Application:
     app.router.add_routes(finance_market_routes)
     app.router.add_routes(media_converter_routes)
     app.router.add_routes(media_gateway_routes)
+    register_media_music_routes(app)
     app.router.add_routes(account_routes)
     if shop_studio_routes is not None:
         app.router.add_routes(shop_studio_routes)

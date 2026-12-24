@@ -12,16 +12,17 @@ import time
 
 import aiohttp
 from aiohttp import web
-from app.security import sanitize_prompt_input
-from app.telegram_notify import send_telegram as _send_telegram
-from app.webhooks import (
+
+from .security import sanitize_prompt_input
+from .telegram_notify import send_telegram as _send_telegram
+from .webhooks import (
     TOPIC_CODE,
     TOPIC_INFRA,
     TOPIC_MEDIA,
     _check_webhook_guard,
     _read_json_dict,
 )
-from app.webhooks_extra_helpers import (  # noqa: F401
+from .webhooks_extra_helpers import (  # noqa: F401
     _ACTIVE_PR_REVIEWS,
     _komodo_call,
     _run_on_demand_pr_review,
@@ -75,8 +76,11 @@ async def cloudplow_webhook(request: web.Request) -> web.Response:
     """Trigger immediate Cloudplow evacuation (local NVMe -> Google Drive)."""
     trigger_file = "/data/cloudplow.trigger"
     try:
-        with open(trigger_file, "a") as f:
-            f.write(f"{time.time()}\n")
+        def _append_cloudplow() -> None:
+            with open(trigger_file, "a", encoding="utf-8") as f:
+                f.write(f"{time.time()}\n")
+
+        await asyncio.to_thread(_append_cloudplow)
         log.info("Cloudplow immediate evacuation triggered via /api/webhook/cloudplow")
         return web.json_response({"ok": True, "service": "cloudplow-instant-trigger", "timestamp": time.time()})
     except Exception as exc:
@@ -163,8 +167,11 @@ async def whatsapp_webhook(request: web.Request) -> web.Response:
                 continue
             try:
                 if os.path.isdir(os.path.dirname(path)):
-                    with open(path, "a", encoding="utf-8") as fh:
-                        fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+                    def _append_wa(target: str = path) -> None:
+                        with open(target, "a", encoding="utf-8") as fh:
+                            fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+                    await asyncio.to_thread(_append_wa)
                     logged = True
                     break
             except Exception as exc:
