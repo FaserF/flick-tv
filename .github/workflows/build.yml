@@ -228,7 +228,7 @@ jobs:
           ref: main
           path: repo-template
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           pattern: apk-shard-*
           merge-multiple: true
@@ -302,7 +302,7 @@ jobs:
         shell: pwsh
         run: |
           ./gradlew.bat --parallel --build-cache :app-desktop:test :app-desktop:fetchMpvWindows :app-desktop:createDistributable
-          $appVersion = "8.6.0"
+          $appVersion = "0.5.0"
           $gradleText = Get-Content -Raw "desktop/app/build.gradle.kts"
           if ($gradleText -match 'smarthomelauncher\.version[\s\S]*?getOrElse\("([^"]+)"\)') {
             $appVersion = $Matches[1]

@@ -14,7 +14,7 @@ plugins {
 
 val appVersion = providers.gradleProperty("smarthomelauncher.version")
     .orElse(providers.environmentVariable("APP_VERSION"))
-    .getOrElse("8.6.0")
+    .getOrElse("0.5.0")
 val appBuild = providers.gradleProperty("smarthomelauncher.build")
     .orElse(providers.environmentVariable("APP_BUILD"))
     .getOrElse("1")

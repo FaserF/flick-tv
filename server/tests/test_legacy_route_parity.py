@@ -10,7 +10,7 @@ from server.gateway import resolve_upstream
 from server.hermes_hub.main import create_app
 
 EXPECTED_LEGACY_ROUTES: tuple[tuple[str, str], ...] = (
-    ("POST", "/api/v1/automations/import-tasker"),
+    ("POST", "/api/v1/automations/import-automation"),
     ("GET", "/api/v1/media/state"),
     ("POST", "/api/v1/media/command"),
     ("GET", "/api/v1/media/devices"),
@@ -88,7 +88,7 @@ def test_gateway_forwards_music_and_legacy_to_hermes_hub() -> None:
         "/api/v1/hermes_music/catalog",
         "/api/v1/media/state",
         "/api/v1/media/command",
-        "/api/v1/automations/import-tasker",
+        "/api/v1/automations/import-automation",
         "/api/v1/chats/threads",
     ):
         assert resolve_upstream(path, media, hermes) == ("hermes_hub", hermes)
