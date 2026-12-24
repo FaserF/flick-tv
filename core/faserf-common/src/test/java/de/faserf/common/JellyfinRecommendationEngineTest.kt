@@ -22,6 +22,7 @@ class JellyfinRecommendationEngineTest {
         val catalog = listOf(
             item("c_sci1", "Sci-Fi", imdb = "8.8", rt = "94%"),
             item("c_sci2", "Sci-Fi", imdb = "8.2", rt = "88%"),
+            item("c_sci3", "Sci-Fi", imdb = "8.1", rt = "84%"),
             item("c_com1", "Comedy", imdb = "7.0", rt = "72%"),
             item("c_hor1", "Horror", imdb = "6.5", rt = "60%"),
             item("n1", "Drama"), // duplicate should be skipped

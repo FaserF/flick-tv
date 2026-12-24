@@ -1,0 +1,45 @@
+slug: messaging-hub
+name: Messaging Hub
+version: 1.0.0
+schema_version: "1.0"
+author: FaserF
+description: Unified WhatsApp and Telegram inbox across Phone, Android TV, and Windows Desktop with inline reply, privacy blur, Kids-profile blocking, and optional standalone TDLib mode.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/messaging-hub
+builtin: true
+removable: false
+engine: native:messaging-hub
+capabilities:
+  - home_shelves
+  - search_provider
+  - automation_actions
+  - settings_panel
+permissions:
+  - notifications
+  - network
+  - secrets
+  - background_sync
+  - ui_overlay
+allowed_domains: []
+options:
+  enabled: true
+  enable_whatsapp: true
+  enable_telegram: true
+  enable_inline_reply: true
+  enable_cross_device_relay: false
+  tv_privacy_mode: true
+  block_in_kids_profile: true
+  enable_tdlib_standalone: false
+  allowed_relay_devices: ""
+schema:
+  enabled: bool
+  enable_whatsapp: bool
+  enable_telegram: bool
+  enable_inline_reply: bool
+  enable_cross_device_relay: bool
+  tv_privacy_mode: bool
+  block_in_kids_profile: bool
+  enable_tdlib_standalone: bool
+  allowed_relay_devices: str
+secrets:
+  - telegram_api_id
+  - telegram_api_hash

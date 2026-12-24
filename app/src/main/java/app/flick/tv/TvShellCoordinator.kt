@@ -117,6 +117,7 @@ internal fun TvShellCoordinator(
     cameraPipFlow: StateFlow<TvCameraPipAlert?>? = null,
     onDismissCameraPip: () -> Unit = {},
     onRunCameraPipAction: (TvCameraPipAlert) -> Unit = {},
+    heroBrowse: app.flick.tv.home.HeroWallpaperController? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -168,6 +169,11 @@ internal fun TvShellCoordinator(
     val jellyfinRecs = mediaTabSnap.jfRecs
     val seerrTrending = mediaTabSnap.seerrTrending
     val videoState by ecosystem.videoHubController.uiState.collectAsStateWithLifecycle()
+    val pluginShelves by ecosystem.pluginRuntime.shelves.collectAsStateWithLifecycle()
+    LaunchedEffect(activeProfile.id, ecoCfg.streamingHubEnabled, ecoCfg.messagingHubEnabled, ecoCfg.appStoreEnabled, ecoCfg.googleHomeEnabled) {
+        ecosystem.pluginRuntime.isKidsProfileProvider = { activeProfile.child }
+        ecosystem.pluginRuntime.refreshShelves()
+    }
     var selectedMediaDetail by remember { mutableStateOf<MediaDetailItem?>(null) }
     var mediaRequestStatus by remember { mutableStateOf("") }
     val jellyfinClientPkg = remember(ecoCfg.jellyfinClientPackage) { JellyfinRecommendationEngine.resolveClientPackage(ecoCfg, isPhone = false) }
@@ -207,11 +213,12 @@ internal fun TvShellCoordinator(
     }
 
     Box(
-        modifier = Modifier.fillMaxSize().onPreviewKeyEvent { ev ->
+        modifier = app.flick.tv.home.applyHeroWallpaperGlobalKeys(Modifier.fillMaxSize(), selectedTab == LauncherTab.ForYou && (heroBrowse?.count ?: 0) > 1 && selectedMediaDetail == null) { heroBrowse?.step(it) }.onPreviewKeyEvent { ev ->
             if (ev.type == KeyEventType.KeyDown) markUserActivity()
             false
         },
     ) {
+        heroBrowse?.TvHost(selectedTab == LauncherTab.ForYou && heroMetaVisible && selectedMediaDetail == null, markUserActivity) { item -> mediaRequestStatus = ""; selectedMediaDetail = app.flick.tv.home.seerrWallpaperToMediaDetail(item) }
         KeepAliveTabHost(
             selectedTab = selectedTab,
             trimMemoryEvents = (application as FlickApplication).trimMemoryEvents,
@@ -247,6 +254,11 @@ internal fun TvShellCoordinator(
                     onOpenVideoHub = { ecosystem.openOverlay(EcosystemOverlay.Video) },
                     onOpenUnifiedSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
                     onMoveToHeader = { headerFocusTrigger++ },
+                    pluginShelves = if (ecoCfg.appsOnlyMode) emptyList() else pluginShelves,
+                    onOpenPluginLink = { uri -> dispatchPluginDeepLink(context, ecosystem, uri) },
+                    pluginQuickBar = if (ecoCfg.appsOnlyMode) null else ({
+                        PluginOverlayQuickBar(ecoCfg, activeProfile.child, 56.dp, ecosystem::openOverlay)
+                    }),
                 )
             } else Box(Modifier.fillMaxSize()) {
                 val subTabTopInset = SUB_TAB_TOP_INSET_DP.dp

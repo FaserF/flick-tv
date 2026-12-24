@@ -44,6 +44,7 @@ internal fun LauncherBackdropHost(
     isFocusedContinue: Boolean,
     showHeroMeta: Boolean,
     backdropProgress: () -> Float,
+    browseDirection: Int = 1,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -99,6 +100,7 @@ internal fun LauncherBackdropHost(
                         isPhone = isPhoneMode,
                         isFocusedContinue = isFocusedContinue,
                         showHeroMeta = showHeroMeta,
+                        browseDirection = browseDirection,
                     )
                 } else {
                     val reqWidth = if (isPhoneMode) 1080 else 1920

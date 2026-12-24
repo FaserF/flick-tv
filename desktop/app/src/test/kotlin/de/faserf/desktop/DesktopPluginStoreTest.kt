@@ -3,8 +3,13 @@ package de.faserf.desktop
 import de.faserf.desktop.secrets.DesktopPluginSecretVault
 import de.faserf.desktop.secrets.InMemorySecretStore
 import de.faserf.desktop.state.DesktopPluginHost
+import de.faserf.desktop.state.DesktopPluginPersistence
+import de.faserf.desktop.state.DesktopPluginSecretsCipher
 import de.faserf.desktop.state.DesktopPreferences
+import de.faserf.plugin.PluginHook
 import de.faserf.plugin.PluginUiDslCodec
+import de.faserf.plugin.PluginYamlParser
+import kotlinx.coroutines.test.runTest
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,15 +29,27 @@ class DesktopPluginStoreTest {
 
             val state = host.state.value
             val slugs = state.officialPlugins.map { it.slug }.toSet()
-            assertEquals(setOf("media-hub", "jellyfin", "seerr", "homeassistant"), slugs)
+            assertEquals(
+                setOf(
+                    "media-hub",
+                    "jellyfin",
+                    "seerr",
+                    "homeassistant",
+                    "antigravity",
+                    "streaming-hub",
+                    "messaging-hub",
+                    "app-store",
+                    "google-home",
+                ),
+                slugs,
+            )
             assertTrue(state.audioExtensions.isNotEmpty())
             assertEquals("http://media.local:8080", state.configs["media-hub"]?.options?.get("server_url"))
 
             // Built-in official plugins must refuse uninstallation.
-            assertTrue(host.uninstallPlugin("media-hub").isFailure)
-            assertTrue(host.uninstallPlugin("jellyfin").isFailure)
-            assertTrue(host.uninstallPlugin("seerr").isFailure)
-            assertTrue(host.uninstallPlugin("homeassistant").isFailure)
+            slugs.forEach { slug ->
+                assertTrue(host.uninstallPlugin(slug).isFailure, "Expected built-in '$slug' to refuse uninstall")
+            }
 
             // Updating an option syncs back cleanly to DesktopPreferences.
             var syncedUrl = ""
@@ -73,5 +90,44 @@ class DesktopPluginStoreTest {
             """.trimIndent(),
         )
         assertEquals(2, doc.nodes.size)
+    }
+
+    @Test
+    fun persistsReloadsAndExecutesRhinoPluginHook() = runTest {
+        val dir = Files.createTempDirectory("shl-plugin-rhino-test")
+        try {
+            val yaml = """
+                name: "Demo Plugin"
+                version: "1.2.3"
+                slug: "demo-plugin"
+                description: "Rhino JS test"
+            """.trimIndent()
+            val js = """
+                function homeShelves(ctx) {
+                    return { title: "Hello Rhino", count: 3 };
+                }
+            """.trimIndent()
+            val manifest = PluginYamlParser.parseManifest(yaml, defaultSlug = "demo-plugin")
+            DesktopPluginPersistence(dir).save(manifest, yaml, js, null, "https://example.com/repo", "github")
+
+            val host = DesktopPluginHost(dataDir = dir, secretVault = DesktopPluginSecretVault(InMemorySecretStore()))
+            host.initialize(DesktopPreferences())
+            assertTrue(host.state.value.installedPlugins.any { it.slug == "demo-plugin" })
+
+            val hookRes = host.runPluginHook("demo-plugin", PluginHook.ON_HOME_SHELVES)
+            assertTrue(hookRes.isSuccess, "Expected Rhino hook success, got: ${hookRes.exceptionOrNull()}")
+            assertEquals("Hello Rhino", hookRes.getOrThrow().optString("title"))
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun e2eeSecretsCipherRoundtrips() {
+        val secrets = mapOf("api_key" to "super-secret-value", "token" to "abc123")
+        val blob = DesktopPluginSecretsCipher.encryptSecrets(secrets, "bearer-token-xyz")
+        assertFalse(blob.contains("super-secret-value"))
+        val decrypted = DesktopPluginSecretsCipher.decryptSecrets(blob, "bearer-token-xyz")
+        assertEquals(secrets, decrypted)
     }
 }

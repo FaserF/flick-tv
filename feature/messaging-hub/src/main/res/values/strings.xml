@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="messaging_hub_title">Messages</string>
+    <string name="messaging_hub_title_tv">Messages (TV Overlay)</string>
+    <string name="messaging_hub_kids_blocked">Messaging is hidden while Kids profile is active.</string>
+    <string name="messaging_hub_all">All</string>
+    <string name="messaging_hub_empty">No active WhatsApp or Telegram conversations.</string>
+    <string name="messaging_hub_contacts_banner">Allow Contacts access to enrich conversations with WhatsApp &amp; Telegram contact names.</string>
+    <string name="messaging_hub_contacts_allow">Allow Contacts</string>
+    <string name="messaging_hub_reveal_hint">%1$s — focus &amp; press OK to reveal</string>
+    <string name="messaging_hub_reveal">Reveal</string>
+    <string name="messaging_hub_mark_read">Mark Read</string>
+    <string name="messaging_hub_open_in_messenger">Open in Messenger</string>
+    <string name="messaging_hub_reply_placeholder">Reply to %1$s</string>
+    <string name="messaging_hub_send">Send</string>
+    <string name="messaging_hub_quick_ok">OK</string>
+    <string name="messaging_hub_quick_omw">On my way</string>
+    <string name="messaging_hub_quick_later">Call you later</string>
+    <string name="messaging_hub_quick_busy">Busy right now</string>
+</resources>

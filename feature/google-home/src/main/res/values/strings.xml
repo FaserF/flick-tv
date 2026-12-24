@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="google_home_title">Google Home</string>
+    <string name="google_home_subtitle">%1$s · %2$d devices</string>
+    <string name="google_home_help_create">Help me create</string>
+    <string name="google_home_add_device">Add Device</string>
+    <string name="google_home_source_merged">Merged</string>
+    <string name="google_home_source_google_home">Google Home</string>
+    <string name="google_home_source_home_assistant">Home Assistant</string>
+    <string name="google_home_favorites_all">Favorites / All</string>
+    <string name="google_home_devices">Devices</string>
+    <string name="google_home_automations">Automations</string>
+    <string name="google_home_run">Run</string>
+    <string name="google_home_create_title">Help me create automation</string>
+    <string name="google_home_create_placeholder">e.g. Turn off living room lights at 10 PM and lock front door</string>
+    <string name="google_home_trigger_label">Trigger: %1$s</string>
+    <string name="google_home_actions_label">Actions: %1$s</string>
+    <string name="google_home_save">Save</string>
+    <string name="google_home_preview_draft">Preview Draft</string>
+    <string name="google_home_cancel">Cancel</string>
+    <string name="google_home_gemini_title">Gemini for Home</string>
+    <string name="google_home_ask_placeholder">Ask Home or give a command…</string>
+    <string name="google_home_ask">Ask</string>
+    <string name="google_home_listening">Listening…</string>
+    <string name="google_home_mic">Mic</string>
+    <string name="google_home_mic_permission_needed">Microphone permission is required for voice commands.</string>
+    <string name="google_home_live">Gemini Live</string>
+    <string name="google_home_camera_lens">Camera Lens</string>
+    <string name="google_home_on">On</string>
+    <string name="google_home_off">Off</string>
+    <string name="google_home_locked">Locked</string>
+    <string name="google_home_unlocked">Unlocked</string>
+</resources>

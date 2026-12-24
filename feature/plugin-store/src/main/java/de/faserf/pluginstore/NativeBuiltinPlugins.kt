@@ -49,6 +49,10 @@ object BuiltinPluginConfigBridge {
     const val SLUG_SEERR = "seerr"
     const val SLUG_HOME_ASSISTANT = "homeassistant"
     const val SLUG_ANTIGRAVITY = "antigravity"
+    const val SLUG_STREAMING_HUB = "streaming-hub"
+    const val SLUG_MESSAGING_HUB = "messaging-hub"
+    const val SLUG_APP_STORE = "app-store"
+    const val SLUG_GOOGLE_HOME = "google-home"
 
     fun createBuiltinPlugin(
         manifest: PluginManifest,
@@ -127,6 +131,26 @@ object BuiltinPluginConfigBridge {
                 agyLocalAndroidNodeEnabled = options["local_android_node_enabled"] as? Boolean ?: current.agyLocalAndroidNodeEnabled,
             )
 
+            SLUG_STREAMING_HUB -> current.copy(
+                streamingHubEnabled = options["enabled"] as? Boolean ?: current.streamingHubEnabled,
+            )
+
+            SLUG_MESSAGING_HUB -> current.copy(
+                messagingHubEnabled = options["enabled"] as? Boolean ?: current.messagingHubEnabled,
+                messagingTvPrivacyMode = options["tv_privacy_mode"] as? Boolean ?: current.messagingTvPrivacyMode,
+            )
+
+            SLUG_APP_STORE -> current.copy(
+                appStoreEnabled = options["enabled"] as? Boolean ?: current.appStoreEnabled,
+                appStoreGplayApiEnabled = options["enable_gplayapi"] as? Boolean ?: current.appStoreGplayApiEnabled,
+            )
+
+            SLUG_GOOGLE_HOME -> current.copy(
+                googleHomeEnabled = options["enabled"] as? Boolean ?: current.googleHomeEnabled,
+                googleHomeGeminiVoiceEnabled = options["enable_gemini_voice"] as? Boolean ?: current.googleHomeGeminiVoiceEnabled,
+                googleHomeSourceMode = (options["source_mode"] as? String)?.trim()?.ifEmpty { null } ?: current.googleHomeSourceMode,
+            )
+
             else -> current
         }
     }
@@ -170,6 +194,26 @@ object BuiltinPluginConfigBridge {
             "local_android_node_enabled" to runtime.agyLocalAndroidNodeEnabled,
         ) to emptyMap()
 
+        SLUG_STREAMING_HUB -> mapOf(
+            "enabled" to runtime.streamingHubEnabled,
+        ) to emptyMap()
+
+        SLUG_MESSAGING_HUB -> mapOf(
+            "enabled" to runtime.messagingHubEnabled,
+            "tv_privacy_mode" to runtime.messagingTvPrivacyMode,
+        ) to emptyMap()
+
+        SLUG_APP_STORE -> mapOf(
+            "enabled" to runtime.appStoreEnabled,
+            "enable_gplayapi" to runtime.appStoreGplayApiEnabled,
+        ) to emptyMap()
+
+        SLUG_GOOGLE_HOME -> mapOf(
+            "enabled" to runtime.googleHomeEnabled,
+            "enable_gemini_voice" to runtime.googleHomeGeminiVoiceEnabled,
+            "source_mode" to runtime.googleHomeSourceMode,
+        ) to emptyMap()
+
         else -> emptyMap<String, Any?>() to emptyMap()
     }
 
@@ -206,6 +250,30 @@ object BuiltinPluginConfigBridge {
                 PluginHealthStatus.DEGRADED to "Requires Home Assistant plugin to be configured"
             } else {
                 PluginHealthStatus.HEALTHY to "Connected via Home Assistant"
+            }
+
+            SLUG_STREAMING_HUB -> if (runtime.streamingHubEnabled) {
+                PluginHealthStatus.HEALTHY to "Streaming Hub active"
+            } else {
+                PluginHealthStatus.DISABLED to "Streaming Hub disabled"
+            }
+
+            SLUG_MESSAGING_HUB -> if (runtime.messagingHubEnabled) {
+                PluginHealthStatus.HEALTHY to "Messaging Hub active"
+            } else {
+                PluginHealthStatus.DISABLED to "Messaging Hub disabled"
+            }
+
+            SLUG_APP_STORE -> if (runtime.appStoreEnabled) {
+                PluginHealthStatus.HEALTHY to "Unified Store active"
+            } else {
+                PluginHealthStatus.DISABLED to "Unified Store disabled"
+            }
+
+            SLUG_GOOGLE_HOME -> if (runtime.haUrl.isNotBlank() || runtime.googleHomeEnabled) {
+                PluginHealthStatus.HEALTHY to "Smart Home hub ready"
+            } else {
+                PluginHealthStatus.DEGRADED to "Configure Home Assistant or Google Home"
             }
 
             else -> PluginHealthStatus.HEALTHY to "Ready"

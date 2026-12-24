@@ -70,4 +70,5 @@ fun FaserfRuntimeConfig.toRedactedSummaryJson(): JSONObject = JSONObject().apply
     put("update_root_enabled", c.updateRootEnabled)
     put("update_include_ha_fleet", c.updateIncludeHaFleet)
     put("update_show_all_ha_up_to_date", c.updateShowAllHaUpToDate)
+    RecommendationConfig.putIntoJson(c.recommendation, this)
 }

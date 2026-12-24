@@ -10,23 +10,26 @@ import de.faserf.plugin.GeneratedPluginBundle
 import de.faserf.plugin.GitHubPluginRepositoryClient
 import de.faserf.plugin.PluginConfigStore
 import de.faserf.plugin.PluginHealthReport
+import de.faserf.plugin.PluginHealthStatus
 import de.faserf.plugin.PluginManifest
 import de.faserf.plugin.PluginRegistry
 import de.faserf.plugin.PluginTranslations
 import de.faserf.plugin.PluginYamlParser
 import de.faserf.plugin.RemotePluginPackage
 import de.faserf.plugin.SandboxedPluginRuntime
+import de.faserf.plugin.sync.PluginFleetSyncEngine
+import de.faserf.plugin.sync.PluginSyncKind
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.coroutines.launch
 import java.io.File
 
 /**
- * Coordinates all 4 SmartHome Launcher Store tabs:
- * Official Plugins, Audio Extensions, GitHub Plugins, and AI Plugin Studio.
+ * Coordinates the SmartHome Launcher Unified Store Hub tabs:
+ * Apps & Updates (slot), Official/Launcher Plugins, Audio Extensions, GitHub Plugins, and AI Plugin Studio.
  */
 class PluginStoreController(
     val registry: PluginRegistry,
@@ -38,6 +41,10 @@ class PluginStoreController(
     private val sandboxRuntime: SandboxedPluginRuntime = SandboxedPluginRuntime(),
     private val aiStudioClientFactory: (AiStudioConfig) -> AiPluginStudioClient = { AiPluginStudioClient(it) },
     private val thirdPartyStorageDir: File = File(System.getProperty("java.io.tmpdir"), "faserf_plugins_third_party"),
+    private val syncEngine: PluginFleetSyncEngine = PluginFleetSyncEngine(),
+    private val loginTokenProvider: () -> String = { runtimeConfigProvider().mediaHubToken },
+    private val deviceIdProvider: () -> String = { runtimeConfigProvider().deviceId },
+    private val autoSyncScope: CoroutineScope? = null,
 ) {
     constructor(
         ecosystemConfigStore: EcosystemConfigStore,
@@ -79,8 +86,36 @@ class PluginStoreController(
                 BuiltinPluginConfigBridge.createBuiltinPlugin(manifest, configStore, runtimeConfigProvider),
             )
         }
+        loadInstalledThirdPartyPlugins()
         _uiState.update { it.copy(audioCatalog = catalog.audioExtensions) }
         refreshPluginCards()
+    }
+
+    /**
+     * Reloads persisted GitHub & AI-generated plugin bundles from [thirdPartyStorageDir].
+     */
+    fun loadInstalledThirdPartyPlugins(): Int {
+        val loaded = PluginStoreRemoteAndAi.loadPersistedPackages(thirdPartyStorageDir)
+        var count = 0
+        loaded.forEach { bundle ->
+            try {
+                PluginStoreRemoteAndAi.validateSandboxSource(bundle.pluginJs)
+                docsBySlug[bundle.manifest.slug] = bundle.docsMarkdown
+                registry.register(
+                    PluginStoreRemoteAndAi.createSandboxedPlugin(
+                        manifest = bundle.manifest,
+                        configStore = configStore,
+                        source = bundle.pluginJs,
+                        sandboxRuntime = sandboxRuntime,
+                    ),
+                )
+                count++
+            } catch (e: RuntimeException) {
+                FaserfLogger.w(TAG, "Skipping invalid persisted plugin '${bundle.manifest.slug}'", e)
+            }
+        }
+        if (count > 0) refreshPluginCards()
+        return count
     }
 
     fun selectTab(tab: PluginStoreTab) {
@@ -96,6 +131,7 @@ class PluginStoreController(
         configStore.setEnabled(plugin.manifest, enabled)
         syncIfBuiltin(plugin.manifest)
         refreshPluginCards()
+        triggerBackgroundSync()
         return true
     }
 
@@ -123,6 +159,7 @@ class PluginStoreController(
             )
         }
         refreshPluginCards()
+        triggerBackgroundSync()
         return true
     }
 
@@ -137,6 +174,7 @@ class PluginStoreController(
             configStore.importConfigJson(plugin.manifest, rawJson)
             refreshPluginCards()
             _uiState.update { it.copy(statusMessage = "Imported config for ${plugin.manifest.name}.", errorMessage = null) }
+            triggerBackgroundSync()
             true
         } catch (e: RuntimeException) {
             FaserfLogger.w(TAG, "Failed importing config JSON for '$slug'", e)
@@ -150,12 +188,22 @@ class PluginStoreController(
         configStore.resetToDefaults(plugin.manifest, clearSecrets)
         refreshPluginCards()
         _uiState.update { it.copy(statusMessage = "Reset ${plugin.manifest.name} to defaults.", errorMessage = null) }
+        triggerBackgroundSync()
         return true
     }
 
     fun uninstallPlugin(slug: String): Result<PluginManifest> {
+        val meta = PluginStoreRemoteAndAi.loadMetaMap(thirdPartyStorageDir)[slug]
         val result = registry.uninstall(slug)
         result.onSuccess { removed ->
+            PluginStoreRemoteAndAi.deletePersistedPackage(thirdPartyStorageDir, removed.slug)
+            PluginStoreSyncHelper.recordTombstone(
+                storageDir = thirdPartyStorageDir,
+                slug = removed.slug,
+                kind = meta?.kind ?: PluginSyncKind.GITHUB,
+                version = removed.version,
+                deviceId = deviceIdProvider(),
+            )
             docsBySlug.remove(removed.slug)
             translationsBySlug.remove(removed.slug)
             healthBySlug.remove(removed.slug)
@@ -167,6 +215,7 @@ class PluginStoreController(
                 )
             }
             refreshPluginCards()
+            triggerBackgroundSync()
         }.onFailure { err ->
             _uiState.update { it.copy(errorMessage = err.message ?: "Built-in plugins cannot be uninstalled.") }
         }
@@ -185,12 +234,9 @@ class PluginStoreController(
             _uiState.update { it.copy(errorMessage = "Could not load live audio extensions from Media Hub.") }
             return emptyList()
         }
-        val parsed = try {
-            parseLiveExtensions(result.body)
-        } catch (e: RuntimeException) {
-            FaserfLogger.w(TAG, "Failed parsing live audio extensions payload", e)
-            emptyList()
-        }
+        val parsed = runCatching { PluginBundlePersistence.parseLiveExtensions(result.body) }
+            .onFailure { e -> FaserfLogger.w(TAG, "Failed parsing live audio extensions payload", e) }
+            .getOrDefault(emptyList())
         _uiState.update { it.copy(liveAudioExtensions = parsed, errorMessage = null) }
         return parsed
     }
@@ -198,7 +244,10 @@ class PluginStoreController(
     suspend fun toggleLiveAudioExtension(extId: String, enabled: Boolean): Boolean {
         val api = mediaHubApiProvider() ?: return false
         val ok = api.toggleExtension(extId, enabled).ok
-        if (ok) refreshLiveAudioExtensions()
+        if (ok) {
+            refreshLiveAudioExtensions()
+            triggerBackgroundSync()
+        }
         return ok
     }
 
@@ -238,21 +287,30 @@ class PluginStoreController(
         if (diff.hasEscalation) {
             _uiState.update { it.copy(pendingApproval = PendingInstallApproval(repoUrl, pkg, diff)) }
         } else {
-            installRemotePackage(pkg)
+            installRemotePackage(pkg, sourceUrl = repoUrl)
         }
     }
 
     fun confirmPendingInstall() {
         val pending = _uiState.value.pendingApproval ?: return
         _uiState.update { it.copy(pendingApproval = null) }
-        installRemotePackage(pending.pkg)
+        installRemotePackage(
+            pkg = pending.pkg,
+            sourceUrl = pending.repoUrl,
+            approvalToken = "approved_${System.currentTimeMillis()}",
+        )
     }
 
     fun dismissPendingInstall() {
         _uiState.update { it.copy(pendingApproval = null) }
     }
 
-    fun installRemotePackage(pkg: RemotePluginPackage): Boolean {
+    fun installRemotePackage(
+        pkg: RemotePluginPackage,
+        sourceUrl: String = pkg.repo.htmlUrl,
+        kind: PluginSyncKind = PluginSyncKind.GITHUB,
+        approvalToken: String? = null,
+    ): Boolean {
         val manifest = pkg.manifest.copy(builtin = false, removable = true)
         try {
             PluginStoreRemoteAndAi.validateSandboxSource(pkg.pluginJs)
@@ -260,17 +318,51 @@ class PluginStoreController(
             _uiState.update { it.copy(errorMessage = "Rejected unsafe plugin code: ${e.message}") }
             return false
         }
+        PluginStoreRemoteAndAi.persistPackage(
+            thirdPartyStorageDir, pkg.copy(manifest = manifest), sourceUrl, kind,
+            manifest.allowedDomains.map { it.lowercase() }.toSet(), approvalToken,
+        )
+        PluginStoreSyncHelper.clearTombstone(thirdPartyStorageDir, manifest.slug)
         docsBySlug[manifest.slug] = pkg.docsMd.orEmpty()
-        registry.register(PluginStoreRemoteAndAi.createSandboxedPlugin(manifest, configStore, pkg.pluginJs.orEmpty()))
-        _uiState.update {
-            it.copy(
-                activeDslDocument = pkg.uiDocument ?: it.activeDslDocument,
-                statusMessage = "Installed ${manifest.name} v${manifest.version}.",
-                errorMessage = null,
-            )
-        }
+        registry.register(PluginStoreRemoteAndAi.createSandboxedPlugin(manifest, configStore, pkg.pluginJs.orEmpty(), sandboxRuntime))
+        _uiState.update { it.copy(activeDslDocument = pkg.uiDocument ?: it.activeDslDocument, statusMessage = "Installed ${manifest.name} v${manifest.version}.", errorMessage = null) }
         refreshPluginCards()
+        triggerBackgroundSync()
         return true
+    }
+
+    /**
+     * Executes bidirectional fleet sync against `/api/v1/launcher/plugins/sync` via Media Hub.
+     * Applies highest SemVer upgrades, tombstone uninstalls, options, audio extensions, and E2EE secrets.
+     */
+    suspend fun syncWithMediaHub(loginTokenOverride: (() -> String)? = null): Result<Int> {
+        val url = runtimeConfigProvider().mediaHubUrl.trim()
+        val token = (loginTokenOverride?.invoke() ?: loginTokenProvider()).trim()
+        _uiState.update { it.copy(isSyncing = true, errorMessage = null) }
+        val result = PluginStoreSyncHelper.syncWithMediaHub(
+            url, token, deviceIdProvider(), syncEngine, repoClient, registry, configStore,
+            thirdPartyStorageDir, _uiState.value.liveAudioExtensions,
+            onInstallRemote = { src, manifest, kind, rec, ask ->
+                _uiState.value.availableRemotePackages.firstOrNull { it.manifest.slug == manifest.slug }?.let { pkg ->
+                    if (ask) requestInstallRemotePackage(src, pkg) else installRemotePackage(pkg, src, kind, rec.permissionApprovalToken)
+                }
+            },
+            onUninstallRemote = { slug -> uninstallPlugin(slug) },
+            onToggleAudio = { extId, en -> toggleLiveAudioExtension(extId, en) },
+            onFetchRemotePackage = { src, slug ->
+                runCatching {
+                    PluginStoreRemoteAndAi.fetchRemotePackages(repoClient, src).second.firstOrNull { it.manifest.slug == slug }?.also { fetched ->
+                        _uiState.update { st -> st.copy(availableRemotePackages = (st.availableRemotePackages + fetched).distinctBy { it.manifest.slug }) }
+                    }
+                }.onFailure { err -> FaserfLogger.w(TAG, "Failed fetching synced plugin '$slug' from $src", err) }.getOrNull()
+            },
+        )
+        return result.onSuccess { count ->
+            refreshPluginCards()
+            _uiState.update { it.copy(isSyncing = false, lastSyncEpochMs = System.currentTimeMillis(), statusMessage = "Plugin sync complete ($count updated).", errorMessage = null) }
+        }.onFailure { err ->
+            _uiState.update { it.copy(isSyncing = false, errorMessage = "Sync failed: ${err.message}") }
+        }
     }
 
     suspend fun generatePluginWithAi(prompt: String, preferredSlug: String? = null): GeneratedPluginBundle? {
@@ -323,7 +415,11 @@ class PluginStoreController(
         bundle: GeneratedPluginBundle? = _uiState.value.aiStudio.generatedBundle,
     ): Boolean {
         val target = bundle ?: return false
-        return installRemotePackage(PluginStoreRemoteAndAi.toRemotePackage(target))
+        return installRemotePackage(
+            pkg = PluginStoreRemoteAndAi.toRemotePackage(target),
+            sourceUrl = "local://ai-studio/${target.slug}",
+            kind = PluginSyncKind.AI_BUNDLE,
+        )
     }
 
     fun exportGeneratedBundleZip(targetZip: File? = null): File? {
@@ -351,6 +447,14 @@ class PluginStoreController(
         }
     }
 
+    private fun triggerBackgroundSync() {
+        val scope = autoSyncScope ?: return
+        if (runtimeConfigProvider().mediaHubUrl.isBlank() || loginTokenProvider().isBlank()) return
+        scope.launch {
+            syncWithMediaHub()
+        }
+    }
+
     private fun syncIfBuiltin(manifest: PluginManifest) {
         if (!manifest.isProtected) return
         val resolved = configStore.getResolvedOptions(manifest)
@@ -372,32 +476,10 @@ class PluginStoreController(
     private fun refreshPluginCards() {
         val cards = registry.list().map { plugin ->
             val deps = unmetDependencies(plugin.manifest.slug)
-            val health = if (deps.isNotEmpty()) {
-                PluginHealthReport(plugin.manifest.slug, de.faserf.plugin.PluginHealthStatus.DEGRADED, deps.first())
-            } else {
-                healthBySlug[plugin.manifest.slug]
-            }
-            PluginCardItem(
-                manifest = plugin.manifest,
-                config = configStore.load(plugin.manifest),
-                health = health,
-                docsMarkdown = docsBySlug[plugin.manifest.slug].orEmpty(),
-                translations = translationsBySlug[plugin.manifest.slug],
-            )
+            val health = if (deps.isNotEmpty()) PluginHealthReport(plugin.manifest.slug, PluginHealthStatus.DEGRADED, deps.first()) else healthBySlug[plugin.manifest.slug]
+            PluginCardItem(plugin.manifest, configStore.load(plugin.manifest), health, docsBySlug[plugin.manifest.slug].orEmpty(), translationsBySlug[plugin.manifest.slug])
         }
         _uiState.update { it.copy(plugins = cards) }
-    }
-
-    private fun parseLiveExtensions(raw: String): List<LiveAudioExtension> {
-        val arr = if (raw.trim().startsWith("[")) JSONArray(raw) else JSONObject(raw).optJSONArray("extensions") ?: JSONArray()
-        val out = mutableListOf<LiveAudioExtension>()
-        for (i in 0 until arr.length()) {
-            val obj = arr.optJSONObject(i) ?: continue
-            val id = obj.optString("id").trim()
-            if (id.isEmpty()) continue
-            out.add(LiveAudioExtension(id, obj.optString("name").ifBlank { id }, obj.optString("version"), obj.optString("description"), obj.optBoolean("enabled", true)))
-        }
-        return out
     }
 
     private companion object {

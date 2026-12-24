@@ -1,6 +1,16 @@
 package de.faserf.common
 
 import de.faserf.ecosystem.http.FaserfHttpPool
+import de.faserf.recommendation.RatioQuotaSelector
+import de.faserf.recommendation.RecommendationCandidate
+import de.faserf.recommendation.RecommendationFilter
+import de.faserf.recommendation.RecommendationGenreHelpers
+import de.faserf.recommendation.RecommendationProfileConfig
+import de.faserf.recommendation.RecommendationSourceMode
+import de.faserf.recommendation.StreamHubRecommendationClient
+import de.faserf.recommendation.TasteScorer
+import de.faserf.recommendation.WatchDepthAnalyzer
+import de.faserf.recommendation.WatchHistoryEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
@@ -20,6 +30,9 @@ data class SeerrWallpaperItem(
     val backdropUrl: String,
     val recommendedFor: String,
     val mediaType: String,
+    val tmdbId: Int? = null,
+    val reason: String = "",
+    val source: String = "seerr",
 )
 
 /**
@@ -33,6 +46,7 @@ object SeerrWallpaperEngine {
     private const val TMDB_BACKDROP_BASE = "https://image.tmdb.org/t/p/w1280"
 
     private val http = FaserfHttpPool.client(connectTimeoutMs = 6_000, readTimeoutMs = 10_000)
+    private val streamHubClient = StreamHubRecommendationClient(http)
 
     @Volatile
     private var cachedUser: String? = null
@@ -216,36 +230,140 @@ object SeerrWallpaperEngine {
         titleArtworkCache[key] = url
     }
 
-    private val genreLabels = mapOf(
-        28 to "Action", 12 to "Adventure", 16 to "Animation", 35 to "Comedy",
-        80 to "Crime", 99 to "Documentary", 18 to "Drama", 10751 to "Family",
-        14 to "Fantasy", 36 to "History", 27 to "Horror", 10402 to "Music",
-        9648 to "Mystery", 10749 to "Romance", 878 to "Sci-Fi", 53 to "Thriller",
-        10752 to "War", 37 to "Western", 10759 to "Action & Adventure",
-        10765 to "Sci-Fi & Fantasy",
-    )
-
     fun peekCached(): List<SeerrWallpaperItem> = cachedItems
+
+    /**
+     * Pure deterministic pipeline filtering, scoring, and quota-selecting recommendation candidates
+     * via `de.faserf:recommendation-core`.
+     */
+    fun rankCandidatesForWallpaper(
+        candidates: List<RecommendationCandidate>,
+        history: List<WatchHistoryEntry>,
+        profile: RecommendationProfileConfig,
+        count: Int = 20,
+        recommendedFor: String = "You",
+    ): List<SeerrWallpaperItem> {
+        val withArt = candidates.filter { !it.posterUrl.isNullOrBlank() }
+        if (withArt.isEmpty()) return emptyList()
+        val taste = WatchDepthAnalyzer.analyze(history, profile.excludedTags)
+        val filtered = RecommendationFilter.filter(withArt, taste, profile)
+        val ranked = TasteScorer.rank(filtered, taste, profile)
+        val selected = RatioQuotaSelector.select(
+            ranked = ranked,
+            totalCount = count.coerceIn(1, 40),
+            taste = taste,
+            seriesRatioPct = profile.seriesRatioPct,
+            animeRatioPct = profile.animeRatioPct,
+        )
+        return selected.map { r -> r.candidate.toWallpaperItem(recommendedFor, r.candidate.reason) }
+    }
 
     suspend fun fetchRecommendations(
         cfg: FaserfRuntimeConfig,
         forceRefresh: Boolean = false,
+        count: Int = 20,
     ): List<SeerrWallpaperItem> = withContext(Dispatchers.IO) {
-        if (!cfg.seerrConnected) return@withContext emptyList()
+        val jfBase = cfg.jellyfinUrl.trimEnd('/')
+        val jfKey = cfg.jellyfinApiKey.trim()
+        val hasJellyfin = jfBase.isNotBlank() && jfKey.isNotBlank()
+        if (!cfg.seerrConnected && !hasJellyfin) return@withContext emptyList()
         val now = System.currentTimeMillis()
         if (!forceRefresh && cachedItems.isNotEmpty() && (now - lastFetchMs) < CACHE_TTL_MS) {
             return@withContext cachedItems
         }
 
+        val profile = cfg.recommendation.toProfileConfig()
         val primaryUser = resolvePrimaryUser(cfg)
-        val fromDirect = fetchDirectSeerr(cfg, primaryUser)
-        val items = fromDirect.ifEmpty { fetchViaMediaHub(cfg, primaryUser) }
+        val targetCount = count.coerceIn(1, 40)
+        val jfUserId = if (hasJellyfin) JellyfinHistoryMapper.resolveUserId(http, jfBase, jfKey) else null
+
+        if (jfUserId != null && (profile.sourceMode == RecommendationSourceMode.HYBRID || profile.sourceMode == RecommendationSourceMode.STREAMHUB)) {
+            val streamHubItems = streamHubClient.generate(jfBase, jfUserId, targetCount, profile, jfKey)
+                .onFailure { err -> FaserfLogger.d("SeerrWallpaper", "StreamHub unavailable, falling back: ${err.message}") }
+                .getOrNull()
+                .orEmpty()
+                .mapNotNull { candidate ->
+                    val art = normalizeArtworkUrl(candidate.posterUrl.orEmpty())
+                    if (art.isBlank()) null else candidate.copy(posterUrl = art).toWallpaperItem(primaryUser, candidate.reason)
+                }
+            if (streamHubItems.isNotEmpty()) {
+                cachedItems = streamHubItems
+                lastFetchMs = now
+                FaserfLogger.i("SeerrWallpaper", "Loaded ${streamHubItems.size} StreamHub wallpaper picks for '$primaryUser'")
+                return@withContext streamHubItems
+            }
+            if (profile.sourceMode == RecommendationSourceMode.STREAMHUB) {
+                return@withContext cachedItems
+            }
+        }
+
+        val history = if (jfUserId != null && profile.sourceMode != RecommendationSourceMode.SEERR) {
+            JellyfinHistoryMapper.fetchWatchHistory(http, jfBase, jfKey, jfUserId)
+        } else {
+            emptyList()
+        }
+        val seerrItems = if (cfg.seerrConnected) {
+            fetchDirectSeerr(cfg, primaryUser).ifEmpty { fetchViaMediaHub(cfg, primaryUser) }
+        } else {
+            emptyList()
+        }
+        val seerrCandidates = seerrItems.map { it.toCandidate() }
+        val localCandidates = if (jfUserId != null && seerrCandidates.size < targetCount) {
+            val fields = "Genres,Tags,CommunityRating,ProductionYear,Overview,OriginalLanguage,Path,ProviderIds,RecursiveItemCount"
+            val arr = JellyfinHistoryMapper.getJsonObjectArray(
+                http,
+                "$jfBase/Users/$jfUserId/Items?Filters=IsUnplayed&Recursive=true&IncludeItemTypes=Movie,Series&SortBy=CommunityRating,Random&SortOrder=Descending&Limit=50&Fields=$fields",
+                jfKey,
+            )
+            JellyfinHistoryMapper.parseCandidates(arr, jfBase, jfKey, isNew = false)
+        } else {
+            emptyList()
+        }
+        val pool = (seerrCandidates + localCandidates).distinctBy { it.tmdbId?.let { id -> "${it.mediaType}:$id" } ?: it.id }
+        val items = rankCandidatesForWallpaper(pool, history, profile, targetCount, primaryUser)
+            .ifEmpty { seerrItems }
         if (items.isNotEmpty()) {
             cachedItems = items
             lastFetchMs = now
-            FaserfLogger.i("SeerrWallpaper", "Loaded ${items.size} recommendation wallpapers for '$primaryUser'")
+            FaserfLogger.i("SeerrWallpaper", "Loaded ${items.size} recommendation wallpapers for '$primaryUser' (mode=${profile.sourceMode.wireValue})")
         }
         items.ifEmpty { cachedItems }
+    }
+
+    private fun RecommendationCandidate.toWallpaperItem(user: String, reasonText: String): SeerrWallpaperItem =
+        SeerrWallpaperItem(
+            id = id,
+            title = title,
+            year = year?.toString().orEmpty(),
+            rating = rating?.takeIf { it > 0.0 }?.let { String.format(Locale.US, "%.1f", it) }.orEmpty(),
+            genres = genres.take(2),
+            overview = overview.orEmpty(),
+            backdropUrl = normalizeArtworkUrl(posterUrl.orEmpty()),
+            recommendedFor = user,
+            mediaType = mediaType,
+            tmdbId = tmdbId,
+            reason = reasonText,
+            source = metadataSource,
+        )
+
+    private fun SeerrWallpaperItem.toCandidate(): RecommendationCandidate = RecommendationCandidate(
+        id = id,
+        title = title,
+        mediaType = mediaType,
+        genres = genres,
+        tmdbId = tmdbId,
+        year = year.toIntOrNull(),
+        rating = rating.toDoubleOrNull(),
+        overview = overview.takeIf { it.isNotBlank() },
+        posterUrl = backdropUrl,
+        reason = reason,
+        metadataSource = source,
+    )
+
+    private fun normalizeArtworkUrl(raw: String): String = when {
+        raw.startsWith("http") -> raw
+        raw.startsWith("/") -> "$TMDB_BACKDROP_BASE$raw"
+        else -> ""
     }
 
     private fun resolvePrimaryUser(cfg: FaserfRuntimeConfig): String {
@@ -348,10 +466,12 @@ object SeerrWallpaperEngine {
                 val vote = o.optDouble("voteAverage", o.optDouble("rating", 0.0))
                 val rating = if (vote > 0.0) String.format(java.util.Locale.US, "%.1f", vote) else ""
                 val gIds = o.optJSONArray("genreIds") ?: JSONArray()
-                val genres = (0 until minOf(gIds.length(), 2)).mapNotNull { genreLabels[gIds.optInt(it)] }
+                val genreIntIds = (0 until gIds.length()).map { gIds.optInt(it) }
+                val genres = RecommendationGenreHelpers.mapTmdbGenreIds(genreIntIds).take(2)
+                val tmdbId = o.optInt("id", 0).takeIf { it > 0 }
                 add(
                     SeerrWallpaperItem(
-                        id = "${mediaType}_${o.optInt("id", i)}",
+                        id = "${mediaType}_${tmdbId ?: i}",
                         title = title,
                         year = year,
                         rating = rating,
@@ -360,6 +480,8 @@ object SeerrWallpaperEngine {
                         backdropUrl = backdropUrl,
                         recommendedFor = user,
                         mediaType = mediaType,
+                        tmdbId = tmdbId,
+                        source = "seerr",
                     ),
                 )
             }

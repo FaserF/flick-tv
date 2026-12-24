@@ -1,0 +1,48 @@
+slug: app-store
+name: Native App Store
+version: 1.0.0
+schema_version: "1.0"
+author: FaserF
+description: Unified Google TV-style native App Store combining Google Play intents, F-Droid, GitHub Releases, Windows WinGet, remote fleet installs, and an optional opt-in gplayapi power-user backend.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/app-store
+builtin: true
+removable: false
+engine: native:app-store
+capabilities:
+  - home_shelves
+  - search_provider
+  - automation_actions
+  - settings_panel
+permissions:
+  - network
+  - storage
+  - notifications
+  - secrets
+  - background_sync
+allowed_domains:
+  - f-droid.org
+  - api.github.com
+  - auroraoss.com
+options:
+  enabled: true
+  enable_play_intents: true
+  enable_fdroid: true
+  enable_github_releases: true
+  enable_gplayapi: false
+  gplayapi_tos_accepted: false
+  gplayapi_auth_mode: "anonymous"
+  prefer_silent_installer: true
+  enable_winget_desktop: true
+schema:
+  enabled: bool
+  enable_play_intents: bool
+  enable_fdroid: bool
+  enable_github_releases: bool
+  enable_gplayapi: bool
+  gplayapi_tos_accepted: bool
+  gplayapi_auth_mode: str
+  prefer_silent_installer: bool
+  enable_winget_desktop: bool
+secrets:
+  - gplay_email
+  - gplay_aas_token

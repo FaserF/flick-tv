@@ -74,6 +74,7 @@ fun UnifiedFaserfSettingsHost(
     val tuning by tuningStore.state.collectAsState()
     val isTv = BuildConfig.TV_ONLY || !DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride)
     var showCredits by remember { mutableStateOf(false) }
+    var editingRecFilter by remember { mutableStateOf<RecFilterField?>(null) }
 
     val clipboard = remember(context) { context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager }
     val exportCinemaJson: () -> Unit = {
@@ -106,6 +107,7 @@ fun UnifiedFaserfSettingsHost(
             onResetDefaultLayout = onResetDefaultLayout,
             onTriggerBackup = onTriggerBackup,
             onTriggerRestore = onTriggerRestore,
+            onEditRecFilterField = { editingRecFilter = it },
         )
         val cinemaSection = buildCinemaSection(cinemaSettings, onUpdateCinemaSettings, onOpenCinema, exportCinemaJson, importCinemaJson)
         val subtitlesSection = buildCinemaSubtitlesSection(cinemaSettings, onUpdateCinemaSettings)
@@ -265,5 +267,28 @@ fun UnifiedFaserfSettingsHost(
 
     if (showCredits) {
         OpenSourceCreditsDialog(onDismiss = { showCredits = false })
+    }
+    editingRecFilter?.let { field ->
+        val rec = cfg.recommendation
+        val initial = when (field) {
+            RecFilterField.EXCLUDED_TAGS -> rec.recExcludedTags
+            RecFilterField.EXCLUDED_GENRES -> rec.recExcludedGenres
+            RecFilterField.EXCLUDED_LANGUAGES -> rec.recExcludedLanguages
+        }
+        RecommendationFilterEditDialog(
+            field = field,
+            initialValue = initial,
+            onSave = { value ->
+                configStore.update { cur ->
+                    val nextRec = when (field) {
+                        RecFilterField.EXCLUDED_TAGS -> cur.recommendation.copy(recExcludedTags = value)
+                        RecFilterField.EXCLUDED_GENRES -> cur.recommendation.copy(recExcludedGenres = value)
+                        RecFilterField.EXCLUDED_LANGUAGES -> cur.recommendation.copy(recExcludedLanguages = value)
+                    }
+                    cur.copy(recommendation = nextRec)
+                }
+            },
+            onDismiss = { editingRecFilter = null },
+        )
     }
 }

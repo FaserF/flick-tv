@@ -63,6 +63,50 @@
       "builtin": true,
       "removable": false,
       "channel": "stable"
+    },
+    {
+      "slug": "streaming-hub",
+      "name": "Streaming Hub",
+      "version": "1.0.0",
+      "description": "Unified hub for Disney+, Prime Video, and Netflix with Watch Next integration, MediaSession continuity, TMDB/Seerr discovery, and deep-link launching across TV, Phone, and Desktop.",
+      "path": "streaming-hub",
+      "engine": "native:streaming-hub",
+      "builtin": true,
+      "removable": false,
+      "channel": "stable"
+    },
+    {
+      "slug": "messaging-hub",
+      "name": "Messaging Hub",
+      "version": "1.0.0",
+      "description": "Unified WhatsApp and Telegram inbox across Phone, Android TV, and Windows Desktop with inline reply, privacy blur, Kids-profile blocking, and optional standalone TDLib mode.",
+      "path": "messaging-hub",
+      "engine": "native:messaging-hub",
+      "builtin": true,
+      "removable": false,
+      "channel": "stable"
+    },
+    {
+      "slug": "app-store",
+      "name": "Native App Store",
+      "version": "1.0.0",
+      "description": "Unified Google TV-style native App Store combining Google Play intents, F-Droid, GitHub Releases, Windows WinGet, remote fleet installs, and an optional opt-in gplayapi power-user backend.",
+      "path": "app-store",
+      "engine": "native:app-store",
+      "builtin": true,
+      "removable": false,
+      "channel": "stable"
+    },
+    {
+      "slug": "google-home",
+      "name": "Google Home & Gemini",
+      "version": "1.0.0",
+      "description": "Google Home structures, devices, Matter commissioning, companion relay for TV/Desktop, and Gemini for Home natural-language control, automations, and Home Brief.",
+      "path": "google-home",
+      "engine": "native:google-home",
+      "builtin": true,
+      "removable": false,
+      "channel": "stable"
     }
   ]
 }

@@ -1,0 +1,35 @@
+configuration:
+  enabled:
+    name: Enable Native App Store
+    description: Show the unified App Store view, home shelves, and global app search provider.
+  enable_play_intents:
+    name: Google Play Intents
+    description: Open Google Play via market:// deep links with HTTPS fallback and track Play update notices.
+  enable_fdroid:
+    name: F-Droid Repository
+    description: Search and check updates for open-source Android apps from F-Droid.
+  enable_github_releases:
+    name: GitHub Releases
+    description: Discover and download the latest APK or desktop installer assets directly from GitHub Releases.
+  enable_gplayapi:
+    name: Power-User gplayapi Backend
+    description: Optional unofficial Google Play API client. Strictly disabled unless ToS warning is also accepted.
+  gplayapi_tos_accepted:
+    name: Accept gplayapi ToS Risk
+    description: Acknowledge that unofficial Google Play API access may violate Google Terms of Service.
+  gplayapi_auth_mode:
+    name: gplayapi Auth Mode
+    description: Choose "anonymous" for Aurora dispenser sessions or "google_account" for vault credentials.
+  prefer_silent_installer:
+    name: Prefer Silent Installer
+    description: Escalate APK/split installs via Shizuku, Root, or Loopback ADB before falling back to PackageInstaller prompts.
+  enable_winget_desktop:
+    name: Enable WinGet (Desktop)
+    description: Allow sanitized winget CLI installations and updates on Windows Desktop.
+secrets:
+  gplay_email:
+    name: Google Account Email (gplayapi)
+    description: Optional email used only when gplayapi_auth_mode is set to google_account.
+  gplay_aas_token:
+    name: Google AAS Token (gplayapi)
+    description: Optional AAS token stored in the encrypted vault for power-user gplayapi logins.

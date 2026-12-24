@@ -1,0 +1,26 @@
+configuration:
+  enabled:
+    name: Streaming Hub aktivieren
+    description: Zeigt den gemeinsamen Streaming-Hub-Tab, Startseiten-Regale und Suchergebnisse aller aktivierten Dienste.
+  enable_disney_plus:
+    name: Disney+ aktivieren
+    description: Disney+-Titel, Watch-Next-Einträge und Deep-Link-Starts einbeziehen.
+  enable_prime_video:
+    name: Prime Video aktivieren
+    description: Prime-Video-Titel, Watch-Next-Einträge und Deep-Link-Starts einbeziehen.
+  enable_netflix:
+    name: Netflix aktivieren
+    description: Netflix-Titel, Watch-Next-Einträge und Deep-Link-Starts einbeziehen.
+  region_code:
+    name: Regionscode
+    description: Zweistelliger ISO-Ländercode für die TMDB-Anbieterverfügbarkeit (zum Beispiel DE oder US).
+  use_seerr_proxy:
+    name: Seerr- / Media-Hub-Proxy nutzen
+    description: Bevorzugt den konfigurierten Seerr- oder Media-Hub-Proxy vor direkten TMDB-Anfragen.
+  enable_tv_contract:
+    name: Android-TV-Watch-Next lesen
+    description: Fasst Weiterschauen- und Vorschaukanal-Einträge von Streaming-Apps auf Android TV zusammen.
+secrets:
+  tmdb_api_token:
+    name: TMDB-API-Lesetoken
+    description: Optionales TMDB-v3-Bearer-Token als Fallback ohne konfigurierten Seerr- oder Media-Hub-Proxy.

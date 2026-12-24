@@ -1,0 +1,35 @@
+configuration:
+  enabled:
+    name: Nativen App Store aktivieren
+    description: Zeigt den einheitlichen App Store, Startseiten-Regale und die globale App-Suche an.
+  enable_play_intents:
+    name: Google-Play-Intents
+    description: Öffnet Google Play über market://-Deeplinks mit HTTPS-Fallback und erfasst Play-Update-Hinweise.
+  enable_fdroid:
+    name: F-Droid-Repository
+    description: Sucht und prüft Updates für Open-Source-Android-Apps aus F-Droid.
+  enable_github_releases:
+    name: GitHub Releases
+    description: Findet und lädt die neuesten APK- oder Desktop-Installer-Assets direkt aus GitHub Releases.
+  enable_gplayapi:
+    name: Power-User gplayapi-Backend
+    description: Optionaler inoffizieller Google-Play-API-Client. Strikt deaktiviert, solange die ToS-Warnung nicht akzeptiert wurde.
+  gplayapi_tos_accepted:
+    name: gplayapi-ToS-Risiko akzeptieren
+    description: Bestätigt, dass inoffizieller Google-Play-API-Zugriff gegen Googles Nutzungsbedingungen verstoßen kann.
+  gplayapi_auth_mode:
+    name: gplayapi-Anmeldemodus
+    description: Wähle "anonymous" für Aurora-Dispenser-Sitzungen oder "google_account" für Tresor-Zugangsdaten.
+  prefer_silent_installer:
+    name: Stille Installation bevorzugen
+    description: Eskaliert APK-/Split-Installationen über Shizuku, Root oder Loopback-ADB vor dem System-Dialog.
+  enable_winget_desktop:
+    name: WinGet aktivieren (Desktop)
+    description: Erlaubt bereinigte winget-CLI-Installationen und -Updates auf Windows-Desktop.
+secrets:
+  gplay_email:
+    name: Google-Konto E-Mail (gplayapi)
+    description: Optionale E-Mail, nur bei gplayapi_auth_mode = google_account verwendet.
+  gplay_aas_token:
+    name: Google-AAS-Token (gplayapi)
+    description: Optionales AAS-Token im verschlüsselten Tresor für Power-User-gplayapi-Anmeldungen.

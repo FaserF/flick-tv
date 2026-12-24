@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_store_title">App Store</string>
+    <string name="app_store_mode_direct">Play Direct Active</string>
+    <string name="app_store_mode_standard">Play Intents · F-Droid · GitHub</string>
+    <string name="app_store_power_user_api">Power-User API</string>
+    <string name="app_store_refresh">Refresh</string>
+    <string name="app_store_updates_checked">Checked updates: %1$d available</string>
+    <string name="app_store_tab_featured">Featured</string>
+    <string name="app_store_tab_categories">Categories</string>
+    <string name="app_store_tab_updates">Updates</string>
+    <string name="app_store_tab_search">Search</string>
+    <string name="app_store_all">All</string>
+    <string name="app_store_spotlight">Spotlight</string>
+    <string name="app_store_all_available">All Available Apps</string>
+    <string name="app_store_no_apps_found">No apps found.</string>
+    <string name="app_store_installed">Installed</string>
+    <string name="app_store_update">Update</string>
+    <string name="app_store_get">Get</string>
+    <string name="app_store_install">Install</string>
+    <string name="app_store_open_reinstall">Open / Reinstall</string>
+    <string name="app_store_open_in_play">Open in Google Play</string>
+    <string name="app_store_play_unavailable">Google Play Store is not installed on this device.</string>
+    <string name="app_store_up_to_date">All tracked apps are up to date.</string>
+    <string name="app_store_search_placeholder">Search apps, packages, or developers</string>
+    <string name="app_store_search_action">Search</string>
+    <string name="app_store_close">Close</string>
+    <string name="app_store_package_label">Package: %1$s</string>
+    <string name="app_store_developer_source">Developer: %1$s · Source: %2$s</string>
+    <string name="app_store_unknown">Unknown</string>
+    <string name="app_store_version_label">Version: %1$s</string>
+    <string name="app_store_installed_version_label">Installed: %1$s</string>
+    <string name="app_store_tos_title">Power-User gplayapi Warning</string>
+    <string name="app_store_tos_active">The unofficial gplayapi backend is currently enabled. You may disable it at any time in Plugins -&gt; Native App Store.</string>
+    <string name="app_store_tos_body">Enabling com.auroraoss:gplayapi uses an unofficial Google Play Store API client. Automated or third-party access may violate Google\'s Terms of Service and risk account suspension or rate limits. Anonymous dispenser mode is the default.</string>
+    <string name="app_store_tos_accept">Accept Risk &amp; Enable</string>
+    <string name="app_store_tos_accepted_status">Power-User gplayapi ToS acknowledged.</string>
+</resources>

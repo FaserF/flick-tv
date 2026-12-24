@@ -69,6 +69,7 @@ class LauncherNotificationListenerService : NotificationListenerService() {
         registerSessionsListener()
         refreshMediaSession(this)
         refreshBadges(this)
+        MessagingNotificationBridge.refreshFrom(this)
     }
 
     override fun onListenerDisconnected() {
@@ -118,11 +119,26 @@ class LauncherNotificationListenerService : NotificationListenerService() {
         val curMedia = _media.value
         if (curMedia.isActive) AutomationRuntimeBridge.dispatchMediaMetadata(curMedia.title, curMedia.artist)
         CallSynergyDetector.onNotificationPosted(sbn)
+        MessagingNotificationBridge.onNotificationPosted(sbn)
+        val plConfig = de.faserf.hamqtt.phonelink.PhoneLinkConfigStore(this)
+        if (pkg !in plConfig.mutedPackages) {
+            val obj = NotificationActionHelper.sbnToJson(this, sbn)
+            if (obj.optString("title").isNotBlank() || obj.optString("text").isNotBlank()) {
+                de.faserf.hamqtt.phonelink.PhoneLinkEventBus.emit("notification_posted", obj)
+            }
+        }
         maybeForwardToTv(sbn)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
-        if (sbn != null) CallSynergyDetector.onNotificationRemoved(sbn)
+        if (sbn != null) {
+            CallSynergyDetector.onNotificationRemoved(sbn)
+            MessagingNotificationBridge.onNotificationRemoved(sbn.key)
+            de.faserf.hamqtt.phonelink.PhoneLinkEventBus.emit(
+                "notification_removed",
+                org.json.JSONObject().put("key", sbn.key).put("pkg", sbn.packageName.orEmpty()),
+            )
+        }
         refreshBadges(this)
     }
 

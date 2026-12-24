@@ -84,18 +84,8 @@ internal fun FaserfOverlayHost(
         if (standalone) activity.finish()
     }
     val openDocsUrl: (String) -> Unit = { url ->
-        if (url.startsWith("faserf-app://")) {
-            val uri = Uri.parse(url)
-            val id = uri.host.orEmpty().ifBlank { url.removePrefix("faserf-app://").trim('/') }
-            if (id.equals("store", ignoreCase = true) || id.equals("plugins", ignoreCase = true)) {
-                val tab = uri.pathSegments.firstOrNull()?.takeIf { it.isNotBlank() }
-                    ?: uri.getQueryParameter("tab")?.takeIf { it.isNotBlank() }
-                ecosystem.openOverlay(EcosystemOverlay.StoreAndPlugins(initialTab = tab))
-            } else if (id.equals("agents", ignoreCase = true) || id.equals("agy", ignoreCase = true) || id.equals("antigravity", ignoreCase = true)) {
-                ecosystem.openOverlay(EcosystemOverlay.Agents(uri.getQueryParameter("entry_id"), uri.getQueryParameter("session_id")))
-            } else {
-                ecosystem.openSurfaceById(id, standalone = false)
-            }
+        if (url.startsWith("faserf-app://", ignoreCase = true)) {
+            EcosystemDeepLinkRouter.dispatch(context, Uri.parse(url), ecosystem, standalone = false)
         } else {
             runCatching {
                 activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -292,9 +282,44 @@ internal fun FaserfOverlayHost(
                         isTv = isTv,
                         tvOnly = BuildConfig.TV_ONLY,
                         onBackHome = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
-                        onExportedJson = { slug, _ -> onMessage("Exported $slug config JSON") },
+                        onSyncNow = { scope.launch { ecosystem.pluginStoreController.syncWithMediaHub() } },
+                        onExportedJson = { slug, jsonPayload ->
+                            val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                            cm?.setPrimaryClip(android.content.ClipData.newPlainText("$slug-config.json", jsonPayload))
+                            val share = Intent(Intent.ACTION_SEND).apply {
+                                type = "application/json"
+                                putExtra(Intent.EXTRA_SUBJECT, "$slug-config.json")
+                                putExtra(Intent.EXTRA_TEXT, jsonPayload)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            runCatching { context.startActivity(Intent.createChooser(share, "$slug-config.json").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                .onFailure { FaserfLogger.w("OverlayHost", "Share sheet failed for plugin JSON", it) }
+                            onMessage(context.getString(R.string.store_export_copied, slug))
+                        },
+                        appsTabContent = {
+                            de.faserf.appstore.AppStoreScreen(
+                                plugin = ecosystem.pluginRuntime.appStorePlugin,
+                                initialAppId = target.initialAppId,
+                                onAcceptGplayTos = {
+                                    val m = ecosystem.pluginRuntime.appStorePlugin.manifest
+                                    val opts = ecosystem.pluginStoreController.configStore.load(m).options.toMutableMap()
+                                    opts["gplayapi_tos_accepted"] = true
+                                    ecosystem.pluginStoreController.savePluginConfig(m.slug, opts)
+                                    onMessage(context.getString(R.string.store_gplay_tos_accepted))
+                                },
+                            )
+                        },
                     )
                 }
+                EcosystemOverlay.StreamingHub, is EcosystemOverlay.MessagingHub, is EcosystemOverlay.GoogleHome ->
+                    PluginOverlayScreenRouter(
+                        target = target,
+                        ecosystem = ecosystem,
+                        ecoCfg = ecoCfg,
+                        isTv = isTv,
+                        onBack = dismissOverlay,
+                        onMessage = onMessage,
+                    )
                 EcosystemOverlay.HermesAgent -> de.faserf.hermesjarvis.suite.HermesSuperAppScreen(
                     configStore = ecosystem.configStore,
                     onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
@@ -375,7 +400,14 @@ internal fun FaserfOverlayHost(
                                 onBack = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
                                 onCheckAll = { scope.launch { fleet.checkAll() } },
                                 onUpdateItem = { item -> scope.launch { fleet.runUpdate(item) } },
-                                onCancelItem = { onMessage("Cancellation requested") },
+                                onCancelItem = { item ->
+                                    updateController?.cancel()
+                                    scope.launch {
+                                        runCatching { fleet.haClient.callUpdateService("cancel", item.id) }
+                                            .onFailure { FaserfLogger.w("OverlayHost", "Cancel update failed for ${item.id}", it) }
+                                    }
+                                    onMessage(context.getString(R.string.update_cancelled, item.name))
+                                },
                                 onSkipItem = { item -> scope.launch { fleet.haClient.callUpdateService("skip", item.id) } },
                                 onUpdateAll = { pending -> scope.launch { pending.forEach { fleet.runUpdate(it) } } },
                                 onTriggerMorpheRebuild = { scope.launch { fleet.triggerMorpheRebuild(); onMessage("Morphe rebuild triggered") } },

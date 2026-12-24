@@ -147,6 +147,7 @@ class CrossDeviceSynergyBus(
     }
 
     fun handleIncomingTopic(topic: String, payload: String) {
+        if (PluginRelayRouter.dispatch(topic, payload)) return
         val obj = runCatching { JSONObject(payload) }.getOrNull() ?: return
         val selfId = configStore.current.deviceId
         when {
@@ -338,10 +339,14 @@ class CrossDeviceSynergyBus(
             activePrefix = prefix.trim('/').ifEmpty { "faserf" }
             activeSelfId = selfId
             activeSelfName = selfName
+            PluginRelayRouter.setPublisher { ns, sub, body ->
+                mqtt.publish("$activePrefix/synergy/$ns/$sub", body, qos = 1, retained = false)
+            }
         }
 
         internal fun unbindStatic() {
             activeMqtt = null
+            PluginRelayRouter.setPublisher(null)
         }
 
         fun sendTextToPeerTv(targetDeviceId: String, text: String): Boolean {

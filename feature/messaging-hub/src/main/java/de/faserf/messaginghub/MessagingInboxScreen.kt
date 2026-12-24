@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package de.faserf.messaginghub
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import de.faserf.messaginghub.core.ConversationThread
+import de.faserf.messaginghub.core.MessagingPrivacyPolicy
+import de.faserf.messaginghub.core.MessengerApp
+
+/**
+ * Adaptive Messaging Hub Inbox supporting:
+ * - Android TV Overlay with D-Pad quick-reply chips and focus+confirm Privacy Blur unlock.
+ * - Phone Unified Inbox with `READ_CONTACTS` runtime permission request, app filter chips,
+ *   deep-link [initialThreadId] auto-selection, "Open in Messenger", and inline reply bar.
+ */
+@Composable
+fun MessagingInboxScreen(
+    threads: List<ConversationThread>,
+    isTvMode: Boolean,
+    isKidsBlocked: Boolean,
+    enableInlineReply: Boolean,
+    onRevealThread: (String) -> Unit,
+    onSendReply: (threadId: String, text: String) -> Unit,
+    onMarkRead: (threadId: String) -> Unit,
+    onOpenConversation: (threadId: String) -> Unit,
+    initialThreadId: String? = null,
+    onContactsPermissionGranted: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    var selectedApp by remember { mutableStateOf<MessengerApp?>(null) }
+    var selectedThreadId by remember { mutableStateOf<String?>(initialThreadId) }
+    var replyDraft by remember { mutableStateOf("") }
+    var contactsGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    val contactsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        contactsGranted = granted
+        if (granted) onContactsPermissionGranted()
+    }
+
+    LaunchedEffect(initialThreadId, threads) {
+        val target = initialThreadId?.trim().orEmpty()
+        if (target.isNotEmpty() && threads.any { it.threadId == target }) {
+            selectedThreadId = target
+        }
+    }
+
+    val quickReplies = listOf(
+        stringResource(R.string.messaging_hub_quick_ok),
+        stringResource(R.string.messaging_hub_quick_omw),
+        stringResource(R.string.messaging_hub_quick_later),
+        stringResource(R.string.messaging_hub_quick_busy),
+    )
+
+    Column(
+        modifier = modifier.fillMaxSize().padding(if (isTvMode) 28.dp else 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = stringResource(if (isTvMode) R.string.messaging_hub_title_tv else R.string.messaging_hub_title),
+            color = Color(0xFFEEF2F9),
+            fontSize = if (isTvMode) 24.sp else 20.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        if (isKidsBlocked) {
+            Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF1F2937), border = BorderStroke(1.dp, Color(0xFFF59E0B))) {
+                Text(stringResource(R.string.messaging_hub_kids_blocked), color = Color(0xFFFDE68A), modifier = Modifier.fillMaxWidth().padding(16.dp))
+            }
+            return@Column
+        }
+        if (!contactsGranted && !isTvMode) {
+            Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF132238), border = BorderStroke(1.dp, Color(0x5538BDF8))) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(stringResource(R.string.messaging_hub_contacts_banner), color = Color(0xFFCBD5E1), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    Button(onClick = { contactsLauncher.launch(Manifest.permission.READ_CONTACTS) }) {
+                        Text(stringResource(R.string.messaging_hub_contacts_allow))
+                    }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = selectedApp == null, onClick = { selectedApp = null }, label = { Text(stringResource(R.string.messaging_hub_all)) })
+            MessengerApp.entries.forEach { app ->
+                FilterChip(
+                    selected = selectedApp == app,
+                    onClick = { selectedApp = if (selectedApp == app) null else app },
+                    label = { Text(app.displayName) },
+                )
+            }
+        }
+        val visible = remember(threads, selectedApp) {
+            if (selectedApp == null) threads else threads.filter { it.app == selectedApp }
+        }
+        if (visible.isEmpty()) {
+            Text(stringResource(R.string.messaging_hub_empty), color = Color(0xFF94A3B8))
+            return@Column
+        }
+        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(visible, key = { it.threadId }) { thread ->
+                var focused by remember { mutableStateOf(false) }
+                val isSelected = selectedThreadId == thread.threadId
+                val borderColor = if (focused || isSelected) Color(0xFF38BDF8) else Color(0x3364748B)
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isSelected) Color(0xFF132238) else Color(0xFF0E1422),
+                    border = BorderStroke(if (focused || isSelected) 2.dp else 1.dp, borderColor),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { focused = it.isFocused }
+                        .focusable()
+                        .clickable {
+                            selectedThreadId = thread.threadId
+                            if (thread.redacted && (!isTvMode || focused)) onRevealThread(thread.threadId)
+                        },
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(thread.title, color = Color(0xFFEEF2F9), fontWeight = FontWeight.SemiBold, fontSize = if (isTvMode) 17.sp else 15.sp)
+                            val badge = if (thread.unreadCount > 0) "${thread.app.displayName} · ${thread.unreadCount}" else thread.app.displayName
+                            Text(badge, color = Color(0xFF38BDF8), fontSize = 12.sp)
+                        }
+                        Text(
+                            text = if (thread.redacted) {
+                                stringResource(R.string.messaging_hub_reveal_hint, MessagingPrivacyPolicy.REDACTED_PREVIEW)
+                            } else {
+                                "${thread.sender}: ${thread.previewText}".trimStart(':', ' ')
+                            },
+                            color = if (thread.redacted) Color(0xFFFCD34D) else Color(0xFFCBD5E1),
+                            fontSize = if (isTvMode) 14.sp else 13.sp,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (thread.redacted) {
+                                OutlinedButton(onClick = { onRevealThread(thread.threadId) }) { Text(stringResource(R.string.messaging_hub_reveal)) }
+                            }
+                            if (thread.hasMarkRead) {
+                                OutlinedButton(onClick = { onMarkRead(thread.threadId) }) { Text(stringResource(R.string.messaging_hub_mark_read)) }
+                            }
+                            OutlinedButton(onClick = { onOpenConversation(thread.threadId) }) {
+                                Text(stringResource(R.string.messaging_hub_open_in_messenger))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val activeThread = visible.firstOrNull { it.threadId == selectedThreadId } ?: visible.first()
+        if (enableInlineReply && activeThread.hasInlineReply && !activeThread.redacted) {
+            if (isTvMode) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(quickReplies) { chip ->
+                        Button(onClick = { onSendReply(activeThread.threadId, chip) }) { Text(chip) }
+                    }
+                }
+            } else {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = replyDraft,
+                        onValueChange = { replyDraft = it },
+                        placeholder = { Text(stringResource(R.string.messaging_hub_reply_placeholder, activeThread.title)) },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        enabled = replyDraft.isNotBlank(),
+                        onClick = {
+                            onSendReply(activeThread.threadId, replyDraft.trim())
+                            replyDraft = ""
+                        },
+                    ) { Text(stringResource(R.string.messaging_hub_send)) }
+                }
+            }
+        }
+    }
+}

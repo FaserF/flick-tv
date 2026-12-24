@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="messaging_hub_title">Nachrichten</string>
+    <string name="messaging_hub_title_tv">Nachrichten (TV-Overlay)</string>
+    <string name="messaging_hub_kids_blocked">Nachrichten sind im Kinderprofil ausgeblendet.</string>
+    <string name="messaging_hub_all">Alle</string>
+    <string name="messaging_hub_empty">Keine aktiven WhatsApp- oder Telegram-Unterhaltungen.</string>
+    <string name="messaging_hub_contacts_banner">Erlaube den Kontaktzugriff, um Unterhaltungen mit WhatsApp- &amp; Telegram-Namen anzureichern.</string>
+    <string name="messaging_hub_contacts_allow">Kontakte erlauben</string>
+    <string name="messaging_hub_reveal_hint">%1$s — fokussieren &amp; OK drücken zum Anzeigen</string>
+    <string name="messaging_hub_reveal">Anzeigen</string>
+    <string name="messaging_hub_mark_read">Als gelesen</string>
+    <string name="messaging_hub_open_in_messenger">Im Messenger öffnen</string>
+    <string name="messaging_hub_reply_placeholder">Antwort an %1$s</string>
+    <string name="messaging_hub_send">Senden</string>
+    <string name="messaging_hub_quick_ok">OK</string>
+    <string name="messaging_hub_quick_omw">Bin unterwegs</string>
+    <string name="messaging_hub_quick_later">Rufe später zurück</string>
+    <string name="messaging_hub_quick_busy">Gerade beschäftigt</string>
+</resources>

@@ -1,0 +1,35 @@
+configuration:
+  enabled:
+    name: Enable Messaging Hub
+    description: Show the unified WhatsApp and Telegram inbox shelf, search hits, and reply panel.
+  enable_whatsapp:
+    name: WhatsApp Integration
+    description: Include WhatsApp and WhatsApp Business notifications, shortcuts, and deep links.
+  enable_telegram:
+    name: Telegram Integration
+    description: Include Telegram, Telegram X, and Nekogram notifications, shortcuts, and deep links.
+  enable_inline_reply:
+    name: Inline Reply Actions
+    description: Allow replying directly from the launcher inbox using Android RemoteInput actions.
+  enable_cross_device_relay:
+    name: Cross-Device Relay
+    description: Opt-in MQTT relay sharing inbox snapshots and reply commands between Phone, TV, and Desktop.
+  tv_privacy_mode:
+    name: TV Privacy Mode
+    description: Hide message previews and sender names on Android TV until a thread is focused and confirmed.
+  block_in_kids_profile:
+    name: Block in Kids Profile
+    description: Hide all messaging threads and reject relay commands whenever a Kids profile is active.
+  enable_tdlib_standalone:
+    name: Standalone TDLib Mode
+    description: Use the optional standalone Telegram TDLib driver when built with TDLib support enabled.
+  allowed_relay_devices:
+    name: Allowed Relay Devices
+    description: Comma-separated list of paired device IDs authorized for cross-device messaging relay.
+secrets:
+  telegram_api_id:
+    name: Telegram API ID
+    description: Developer API ID required only when standalone TDLib mode is enabled.
+  telegram_api_hash:
+    name: Telegram API Hash
+    description: Developer API hash required only when standalone TDLib mode is enabled.

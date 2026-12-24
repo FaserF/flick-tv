@@ -1,0 +1,32 @@
+configuration:
+  enabled:
+    name: Enable Google Home & Gemini
+    description: Show Google Home rooms, devices, automations, and Gemini for Home controls.
+  enable_native_sdk:
+    name: Native Home SDK Bridge
+    description: Use Google Play Services Home APIs and shortcuts on Android phones and tablets.
+  enable_companion_relay:
+    name: Companion Device Relay
+    description: Sync structures, devices, and camera events between Phone, Android TV, and Desktop.
+  enable_ha_fallback:
+    name: Home Assistant Fallback
+    description: Fall back to Home Assistant entities when the Phone relay is unreachable.
+  enable_gemini_voice:
+    name: Gemini Voice & Live Handoff
+    description: Enable microphone Ask Home input and Gemini VOICE, LIVE, and CAMERA_LENS handoff.
+  enable_gemini_automations:
+    name: Help Me Create Automations
+    description: Build validated automation drafts from natural-language prompts in EN and DE.
+  enable_camera_brief:
+    name: Camera Home Brief
+    description: Display summarized camera events and natural-language event search.
+  enable_matter_commissioning:
+    name: Matter Commissioning
+    description: Expose the Add Device button using Google Play Services Matter commissioning.
+secrets:
+  google_oauth_client_id:
+    name: Google OAuth 2.0 Client ID
+    description: Android OAuth 2.0 client ID for Google Home APIs authorization.
+  gemini_llm_api_key:
+    name: Gemini LLM API Key
+    description: Optional API key for OpenAI-compatible Gemini query escalation.

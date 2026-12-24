@@ -114,6 +114,8 @@ fun PhoneUniversalSearchDrawer(
     onAskAi: (String) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    pluginSearchProvider: (suspend (String) -> List<de.faserf.plugin.PluginSearchHit>)? = null,
+    onOpenPluginHit: ((de.faserf.plugin.PluginSearchHit) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -141,6 +143,14 @@ fun PhoneUniversalSearchDrawer(
     var contactMatches by remember { mutableStateOf<List<PhoneContactMatch>>(emptyList()) }
     var shortcutMatches by remember { mutableStateOf<List<PhoneShortcutMatch>>(emptyList()) }
     var appSearchHits by remember { mutableStateOf<List<IndexedSearchHit>>(emptyList()) }
+    var pluginHits by remember { mutableStateOf<List<de.faserf.plugin.PluginSearchHit>>(emptyList()) }
+    LaunchedEffect(searchQuery, pluginSearchProvider) {
+        val provider = pluginSearchProvider ?: run { pluginHits = emptyList(); return@LaunchedEffect }
+        val q = searchQuery.trim()
+        if (q.length < 2) { pluginHits = emptyList(); return@LaunchedEffect }
+        kotlinx.coroutines.delay(180)
+        pluginHits = runCatching { provider(q) }.getOrDefault(emptyList()).take(6)
+    }
 
     val unlockLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (res.resultCode == Activity.RESULT_OK) {
@@ -325,6 +335,9 @@ fun PhoneUniversalSearchDrawer(
                         Icon(Icons.Rounded.Shortcut, null, tint = Color(0xFFC4B5FD), modifier = Modifier.size(18.dp))
                         Text(sc.label, color = Color.White, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                }
+                if (pluginHits.isNotEmpty()) {
+                    PhonePluginSearchHitsList(pluginHits) { hit -> keyboard?.hide(); onOpenPluginHit?.invoke(hit) }
                 }
             }
 

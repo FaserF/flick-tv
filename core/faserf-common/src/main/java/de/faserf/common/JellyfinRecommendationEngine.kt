@@ -1,11 +1,18 @@
 package de.faserf.common
 
 import de.faserf.ecosystem.http.FaserfHttpPool
+import de.faserf.recommendation.RatioQuotaSelector
+import de.faserf.recommendation.RecommendationCandidate
+import de.faserf.recommendation.RecommendationFilter
+import de.faserf.recommendation.RecommendationProfileConfig
+import de.faserf.recommendation.RecommendationSourceMode
+import de.faserf.recommendation.StreamHubRecommendationClient
+import de.faserf.recommendation.TasteScorer
+import de.faserf.recommendation.WatchDepthAnalyzer
+import de.faserf.recommendation.WatchHistoryEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.Request
 import org.json.JSONArray
-import org.json.JSONObject
 import java.util.Locale
 
 data class JellyfinRecItem(
@@ -34,6 +41,7 @@ object JellyfinRecommendationEngine {
     const val DEFAULT_PHONE_CLIENT = "org.jellyfin.mobile"
 
     private val http = FaserfHttpPool.client(connectTimeoutMs = 5_000, readTimeoutMs = 8_000)
+    private val streamHubClient = StreamHubRecommendationClient(http)
 
     @Volatile
     private var cachedUserId: String? = null
@@ -143,81 +151,109 @@ object JellyfinRecommendationEngine {
             FaserfLogger.i("JellyfinRecs", "No Jellyfin user resolved from $base")
             return@withContext cachedItems
         }
-        val latestArr = getJsonArray(
-            "$base/Users/$userId/Items/Latest?Limit=15&IncludeItemTypes=Movie,Series&Fields=Genres,CommunityRating,CriticRating,ProductionYear,Overview,MediaStreams",
-            key,
-        ).let { arr ->
-            if (arr.length() > 0) arr else getJsonObjectArray(
-                "$base/Items?Recursive=true&IncludeItemTypes=Movie,Series&SortBy=DateCreated&SortOrder=Descending&Limit=16&Fields=Genres,CommunityRating,CriticRating,ProductionYear,Overview,MediaStreams",
-                key,
-            )
-        }
-        val playedArr = getJsonObjectArray(
-            "$base/Users/$userId/Items?Filters=IsPlayed&Recursive=true&IncludeItemTypes=Movie,Series&Limit=40&Fields=Genres",
-            key,
-        )
-        val catalogArr = getJsonObjectArray(
-            "$base/Users/$userId/Items?Filters=IsUnplayed&Recursive=true&IncludeItemTypes=Movie,Series&SortBy=CommunityRating,Random&SortOrder=Descending&Limit=50&Fields=Genres,CommunityRating,CriticRating,ProductionYear,Overview,MediaStreams",
-            key,
-        )
+        val profile = cfg.recommendation.toProfileConfig()
+        val targetLimit = limit.coerceIn(1, 30)
 
-        val watchedGenres = mutableMapOf<String, Int>()
-        for (i in 0 until playedArr.length()) {
-            val gArr = playedArr.optJSONObject(i)?.optJSONArray("Genres") ?: continue
-            for (j in 0 until gArr.length()) {
-                val g = gArr.optString(j).trim().lowercase(Locale.ROOT)
-                if (g.isNotBlank()) watchedGenres[g] = (watchedGenres[g] ?: 0) + 1
+        if (profile.sourceMode == RecommendationSourceMode.HYBRID || profile.sourceMode == RecommendationSourceMode.STREAMHUB) {
+            val remote = streamHubClient.generate(base, userId, targetLimit, profile, key)
+                .onFailure { err -> FaserfLogger.d("JellyfinRecs", "StreamHub API unavailable, using local fallback: ${err.message}") }
+                .getOrNull()
+                .orEmpty()
+                .map { it.toJellyfinRecItem() }
+            if (remote.isNotEmpty()) {
+                cachedItems = remote
+                lastFetchMs = now
+                FaserfLogger.i("JellyfinRecs", "Loaded ${remote.size} StreamHub recommendations")
+                return@withContext remote
+            }
+            if (profile.sourceMode == RecommendationSourceMode.STREAMHUB) {
+                return@withContext cachedItems
             }
         }
 
-        val latest = parseItems(latestArr, base, key, isNew = true)
-        val catalog = parseItems(catalogArr, base, key, isNew = false)
-        val blended = scoreAndBlend(latest, catalog, watchedGenres, limit)
-        if (blended.isNotEmpty()) {
-            cachedItems = blended
-            lastFetchMs = now
-            FaserfLogger.i("JellyfinRecs", "Loaded ${blended.size} personalized recommendations (${blended.count { it.isNew }} new)")
+        val fields = "Genres,Tags,CommunityRating,CriticRating,ProductionYear,Overview,MediaStreams,OriginalLanguage,Path,ProviderIds,RecursiveItemCount"
+        val latestArr = JellyfinHistoryMapper.getJsonArray(
+            http,
+            "$base/Users/$userId/Items/Latest?Limit=15&IncludeItemTypes=Movie,Series&Fields=$fields",
+            key,
+        ).let { arr ->
+            if (arr.length() > 0) arr else JellyfinHistoryMapper.getJsonObjectArray(
+                http,
+                "$base/Items?Recursive=true&IncludeItemTypes=Movie,Series&SortBy=DateCreated&SortOrder=Descending&Limit=16&Fields=$fields",
+                key,
+            )
         }
-        blended.ifEmpty { cachedItems }
+        val catalogArr = JellyfinHistoryMapper.getJsonObjectArray(
+            http,
+            "$base/Users/$userId/Items?Filters=IsUnplayed&Recursive=true&IncludeItemTypes=Movie,Series&SortBy=CommunityRating,Random&SortOrder=Descending&Limit=60&Fields=$fields",
+            key,
+        )
+        val history = JellyfinHistoryMapper.fetchWatchHistory(http, base, key, userId)
+        val candidates = (
+            JellyfinHistoryMapper.parseCandidates(latestArr, base, key, isNew = true) +
+                JellyfinHistoryMapper.parseCandidates(catalogArr, base, key, isNew = false)
+            ).distinctBy { it.id }
+
+        val localRanked = rankWithCore(candidates, history, profile, targetLimit)
+        if (localRanked.isNotEmpty()) {
+            cachedItems = localRanked
+            lastFetchMs = now
+            FaserfLogger.i("JellyfinRecs", "Loaded ${localRanked.size} local recommendation-core picks")
+        }
+        localRanked.ifEmpty { cachedItems }
+    }
+
+    internal fun rankWithCore(
+        candidates: List<RecommendationCandidate>,
+        history: List<WatchHistoryEntry>,
+        profile: RecommendationProfileConfig,
+        limit: Int,
+    ): List<JellyfinRecItem> {
+        val taste = WatchDepthAnalyzer.analyze(history, profile.excludedTags)
+        val filtered = RecommendationFilter.filter(candidates, taste, profile)
+        val ranked = TasteScorer.rank(filtered, taste, profile)
+        val selected = RatioQuotaSelector.select(
+            ranked = ranked,
+            totalCount = limit.coerceIn(1, 30),
+            taste = taste,
+            seriesRatioPct = profile.seriesRatioPct,
+            animeRatioPct = profile.animeRatioPct,
+        )
+        return selected.map { r ->
+            val topGenre = r.candidate.genres.firstOrNull()?.uppercase(Locale.ROOT)
+            val reason = when {
+                r.candidate.reason.equals("NEW", ignoreCase = true) -> "NEW"
+                r.genreAffinity >= 0.35 && topGenre != null -> "BECAUSE $topGenre"
+                else -> "FOR YOU"
+            }
+            r.candidate.toJellyfinRecItem(overrideReason = reason, score = r.score)
+        }
+    }
+
+    private fun RecommendationCandidate.toJellyfinRecItem(
+        overrideReason: String? = null,
+        score: Double = 0.0,
+    ): JellyfinRecItem {
+        val isNew = reason.equals("NEW", ignoreCase = true)
+        return JellyfinRecItem(
+            id = id,
+            title = title,
+            subtitle = overview.orEmpty().take(90),
+            year = year?.toString().orEmpty(),
+            imdb = rating?.takeIf { it > 0.0 }?.let { String.format(Locale.US, "%.1f", it) }.orEmpty(),
+            backdropUrl = posterUrl.orEmpty(),
+            reasonTag = overrideReason ?: reason.ifBlank { "FOR YOU" },
+            isNew = isNew,
+            mediaType = if (mediaType.equals("movie", ignoreCase = true)) "Movie" else "Series",
+            genres = genres,
+            score = score,
+        )
     }
 
     private fun resolveUserId(base: String, apiKey: String): String? {
         cachedUserId?.takeIf { it.isNotBlank() }?.let { return it }
-        return runCatching {
-            val req = Request.Builder().url("$base/Users").header("X-Emby-Token", apiKey).build()
-            http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@use null
-                val arr = JSONArray(resp.body?.string().orEmpty())
-                var firstId: String? = null
-                for (i in 0 until arr.length()) {
-                    val u = arr.optJSONObject(i) ?: continue
-                    val id = u.optString("Id").trim()
-                    if (id.isBlank()) continue
-                    if (firstId == null) firstId = id
-                    if (u.optJSONObject("Policy")?.optBoolean("IsAdministrator", false) == true) {
-                        cachedUserId = id
-                        return@use id
-                    }
-                }
-                cachedUserId = firstId
-                firstId
-            }
-        }.getOrNull()
+        return JellyfinHistoryMapper.resolveUserId(http, base, apiKey)?.also { cachedUserId = it }
     }
-
-    private fun getJsonArray(url: String, apiKey: String): JSONArray = runCatching {
-        val req = Request.Builder().url(url).header("X-Emby-Token", apiKey).build()
-        http.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) JSONArray() else JSONArray(resp.body?.string().orEmpty())
-        }
-    }.getOrDefault(JSONArray())
-
-    private fun getJsonObjectArray(url: String, apiKey: String): JSONArray = runCatching {
-        val req = Request.Builder().url(url).header("X-Emby-Token", apiKey).build()
-        http.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) JSONArray() else JSONObject(resp.body?.string().orEmpty()).optJSONArray("Items") ?: JSONArray()
-        }
-    }.getOrDefault(JSONArray())
 
     internal fun parseItems(arr: JSONArray, base: String, apiKey: String, isNew: Boolean): List<JellyfinRecItem> = buildList {
         for (i in 0 until arr.length()) {

@@ -69,7 +69,10 @@ sealed interface EcosystemOverlay {
     data object Tailscale : EcosystemOverlay
     data object DbfDepartures : EcosystemOverlay
     data class Agents(val entryId: String? = null, val sessionId: String? = null) : EcosystemOverlay
-    data class StoreAndPlugins(val initialTab: String? = null) : EcosystemOverlay
+    data class StoreAndPlugins(val initialTab: String? = null, val initialAppId: String? = null) : EcosystemOverlay
+    data object StreamingHub : EcosystemOverlay
+    data class MessagingHub(val initialThreadId: String? = null) : EcosystemOverlay
+    data class GoogleHome(val initialFocusId: String? = null, val initialKind: String? = null) : EcosystemOverlay
     data class VirtualApp(val appId: String) : EcosystemOverlay
 }
 
@@ -147,6 +150,10 @@ class FaserfEcosystemHost(private val context: Context) {
             configProvider = { configStore.current },
         )
     }
+    internal val pluginRuntime: PluginRuntimeBinder by lazy {
+        PluginRuntimeBinder(context = context.applicationContext, ecosystem = this)
+    }
+
     val pluginStoreController: PluginStoreController by lazy {
         PluginStoreController(
             ecosystemConfigStore = configStore,
@@ -217,6 +224,7 @@ class FaserfEcosystemHost(private val context: Context) {
                     bridgeStarted = false
                     FaserfLogger.w("EcosystemHost", "Bridge start skipped: ${it.message}", it)
                 }
+            pluginRuntime.startSyncAndMonitors()
         }
         startCastReceiver()
     }
@@ -292,7 +300,8 @@ class FaserfEcosystemHost(private val context: Context) {
         _pairedCastPeers.value = runCatching { castPeerStore.getAll() }.getOrDefault(emptyList())
     }
 
-    fun openOverlay(target: EcosystemOverlay) {
+    fun openOverlay(target: EcosystemOverlay, standalone: Boolean = launchedStandalone) {
+        launchedStandalone = standalone
         _overlay.value = target
     }
 
@@ -322,6 +331,11 @@ class FaserfEcosystemHost(private val context: Context) {
             "tailscale" -> EcosystemOverlay.Tailscale
             "dbf", "dbf_departures" -> EcosystemOverlay.DbfDepartures
             "store", "plugins", "plugin_store" -> EcosystemOverlay.StoreAndPlugins()
+            "app_store", "app-store", "appstore" -> EcosystemOverlay.StoreAndPlugins(initialTab = "apps")
+            "streaming_hub", "streaming-hub", "streaming" -> EcosystemOverlay.StreamingHub
+            "messaging_hub", "messaging-hub", "messaging", "messages" -> EcosystemOverlay.MessagingHub()
+            "google_home", "google-home", "googlehome" -> EcosystemOverlay.GoogleHome()
+            "agents", "agy", "antigravity" -> EcosystemOverlay.Agents()
             else -> {
                 val manifest = VirtualAppRegistry.findById(id) ?: return false
                 EcosystemOverlay.VirtualApp(manifest.id)
@@ -335,54 +349,8 @@ class FaserfEcosystemHost(private val context: Context) {
     fun handleIncomingIntent(intent: Intent?): Boolean {
         if (intent == null) return false
         val data = intent.data
-        if (data?.scheme == "faserf-app") {
-            val id = data.host.orEmpty().ifBlank { data.lastPathSegment.orEmpty() }
-            if (id.equals("store", ignoreCase = true) || id.equals("plugins", ignoreCase = true)) {
-                val tab = data.pathSegments.firstOrNull()?.takeIf { it.isNotBlank() }
-                    ?: data.getQueryParameter("tab")?.takeIf { it.isNotBlank() }
-                launchedStandalone = true
-                _overlay.value = EcosystemOverlay.StoreAndPlugins(initialTab = tab)
-                return true
-            }
-            if (id.equals("feed", ignoreCase = true)) {
-                launchedStandalone = true
-                return EcosystemGlueHelpers.dispatchFeedDeepLink(data, this)
-            }
-            if (id.equals("cinema", ignoreCase = true) && data.pathSegments.firstOrNull().equals("play", ignoreCase = true)) {
-                val itemId = data.getQueryParameter("id").orEmpty()
-                val startMs = data.getQueryParameter("startMs")?.toLongOrNull() ?: 0L
-                val serverId = data.getQueryParameter("server").orEmpty()
-                if (itemId.isNotBlank()) {
-                    val launch = de.faserf.cinema.player.CinemaPlayerIntentBuilder.playItem(
-                        context = context,
-                        serverId = serverId,
-                        itemId = itemId,
-                        startMs = startMs,
-                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    runCatching { context.startActivity(launch) }
-                        .onFailure { FaserfLogger.w("EcosystemHost", "Cinema direct play failed for $itemId", it) }
-                    return true
-                }
-            }
-            if (id.equals("video", ignoreCase = true) && data.pathSegments.firstOrNull().equals("play", ignoreCase = true)) {
-                val videoId = data.getQueryParameter("videoId") ?: data.getQueryParameter("id").orEmpty()
-                val startSec = (data.getQueryParameter("startMs")?.toLongOrNull() ?: 0L) / 1000L
-                if (videoId.isNotBlank()) {
-                    val backend = de.faserf.videobridge.VideoBridgeResolver.resolveActiveBackend(context, configStore.current.videoBackendPreference)
-                    if (backend != null) {
-                        val playIntent = de.faserf.videobridge.VideoBridgeIntentBuilder.buildVideoPlayIntent(
-                            backend = backend,
-                            urlOrId = videoId,
-                            startSeconds = startSec,
-                            finishOnEnded = true,
-                        )
-                        runCatching { context.startActivity(playIntent) }
-                            .onFailure { FaserfLogger.w("EcosystemHost", "Video direct play failed for $videoId", it) }
-                        return true
-                    }
-                }
-            }
-            if (id.isNotBlank()) return openSurfaceById(id, standalone = true)
+        if (data?.scheme.equals("faserf-app", ignoreCase = true)) {
+            if (EcosystemDeepLinkRouter.dispatch(context, data!!, this, standalone = true)) return true
         }
         val extraSurface = intent.getStringExtra(AliasIconManager.EXTRA_START_SURFACE)
         if (!extraSurface.isNullOrBlank()) return openSurfaceById(extraSurface, standalone = true)
@@ -463,11 +431,16 @@ class FaserfEcosystemHost(private val context: Context) {
             launchedStandalone = false; _overlay.value = EcosystemOverlay.TvRemote; true
         }
         VirtualApps.PLAY_STORE_PKG -> {
-            val intent = context.packageManager.getLeanbackLaunchIntentForPackage(VirtualApps.REAL_PLAY_STORE_PKG)
-                ?: Intent(Intent.ACTION_VIEW, Uri.parse("market://home"))
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            runCatching { context.startActivity(intent) }
-                .onFailure { FaserfLogger.w("EcosystemHost", "Play Store launch failed", it) }
+            launchedStandalone = false
+            if (configStore.current.appStoreEnabled) {
+                _overlay.value = EcosystemOverlay.StoreAndPlugins(initialTab = "apps")
+            } else {
+                val intent = context.packageManager.getLeanbackLaunchIntentForPackage(VirtualApps.REAL_PLAY_STORE_PKG)
+                    ?: Intent(Intent.ACTION_VIEW, Uri.parse("market://home"))
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                runCatching { context.startActivity(intent) }
+                    .onFailure { FaserfLogger.w("EcosystemHost", "Play Store launch failed", it) }
+            }
             true
         }
         else -> false
@@ -479,6 +452,7 @@ class FaserfEcosystemHost(private val context: Context) {
         val scheme = uri.scheme.orEmpty()
         if (scheme == "mediahub") {
             configStore.update { it.copy(mediaHubToken = token) }
+            pluginRuntime.triggerPluginSync()
         } else {
             configStore.update { it.copy(haToken = token) }
         }

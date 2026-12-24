@@ -116,6 +116,7 @@ fun PhoneMinusOneDashboard(
     modifier: Modifier = Modifier,
     ecoConfig: FaserfRuntimeConfig? = null,
     agentsCard: (@Composable () -> Unit)? = null,
+    pluginShelvesSlot: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var mode by remember { mutableStateOf(MinusOneMode.BENTO) }
@@ -224,6 +225,9 @@ fun PhoneMinusOneDashboard(
         // Smart Bento Mode
         if (agentsCard != null) {
             item(key = "antigravity_agents", span = { GridItemSpan(bentoCols) }) { agentsCard() }
+        }
+        if (pluginShelvesSlot != null) {
+            item(key = "plugin_shelves", span = { GridItemSpan(bentoCols) }) { pluginShelvesSlot() }
         }
         item(key = "music_deck", span = { GridItemSpan(bentoCols) }) {
             Surface(

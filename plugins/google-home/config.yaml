@@ -1,0 +1,42 @@
+slug: google-home
+name: Google Home & Gemini
+version: 1.0.0
+schema_version: "1.0"
+author: FaserF
+description: Google Home structures, devices, Matter commissioning, companion relay for TV/Desktop, and Gemini for Home natural-language control, automations, and Home Brief.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/google-home
+builtin: true
+removable: false
+engine: native:google-home
+capabilities:
+  - home_shelves
+  - search_provider
+  - automation_actions
+  - settings_panel
+permissions:
+  - network
+  - notifications
+  - background_sync
+  - secrets
+allowed_domains: []
+options:
+  enabled: true
+  enable_native_sdk: true
+  enable_companion_relay: true
+  enable_ha_fallback: true
+  enable_gemini_voice: true
+  enable_gemini_automations: true
+  enable_camera_brief: true
+  enable_matter_commissioning: true
+schema:
+  enabled: bool
+  enable_native_sdk: bool
+  enable_companion_relay: bool
+  enable_ha_fallback: bool
+  enable_gemini_voice: bool
+  enable_gemini_automations: bool
+  enable_camera_brief: bool
+  enable_matter_commissioning: bool
+secrets:
+  - google_oauth_client_id
+  - gemini_llm_api_key

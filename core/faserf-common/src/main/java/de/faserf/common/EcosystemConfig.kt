@@ -130,6 +130,16 @@ data class FaserfRuntimeConfig(
     val agyCompanionAiQuipsEnabled: Boolean = true,
     val agyProactiveAlertsEnabled: Boolean = true,
     val agyLocalAndroidNodeEnabled: Boolean = true,
+    val streamingHubEnabled: Boolean = true,
+    val messagingHubEnabled: Boolean = true,
+    val messagingTvPrivacyMode: Boolean = true,
+    val appStoreEnabled: Boolean = true,
+    val appStoreGplayApiEnabled: Boolean = false,
+    val googleHomeEnabled: Boolean = true,
+    val googleHomeGeminiVoiceEnabled: Boolean = true,
+    val googleHomeSourceMode: String = "merged",
+    val pluginAutoSyncEnabled: Boolean = true,
+    val recommendation: RecommendationSettings = RecommendationSettings(),
 ) {
     val mqttConfigured: Boolean get() = mqttHost.isNotBlank()
     val haConfigured: Boolean get() = haUrl.isNotBlank()
@@ -315,6 +325,16 @@ class EcosystemConfigStore(context: Context) {
         agyCompanionAiQuipsEnabled = prefs.getBoolean("agy_companion_ai_quips_enabled", true),
         agyProactiveAlertsEnabled = prefs.getBoolean("agy_proactive_alerts_enabled", true),
         agyLocalAndroidNodeEnabled = prefs.getBoolean("agy_local_android_node_enabled", true),
+        streamingHubEnabled = prefs.getBoolean("streaming_hub_enabled", true),
+        messagingHubEnabled = prefs.getBoolean("messaging_hub_enabled", true),
+        messagingTvPrivacyMode = prefs.getBoolean("messaging_tv_privacy_mode", true),
+        appStoreEnabled = prefs.getBoolean("app_store_enabled", true),
+        appStoreGplayApiEnabled = prefs.getBoolean("app_store_gplay_api_enabled", false),
+        googleHomeEnabled = prefs.getBoolean("google_home_enabled", true),
+        googleHomeGeminiVoiceEnabled = prefs.getBoolean("google_home_gemini_voice_enabled", true),
+        googleHomeSourceMode = prefs.getString("google_home_source_mode", "merged").orEmpty().ifBlank { "merged" },
+        pluginAutoSyncEnabled = prefs.getBoolean("plugin_auto_sync_enabled", true),
+        recommendation = RecommendationConfig.load(prefs),
     )
 
     fun update(transform: (FaserfRuntimeConfig) -> FaserfRuntimeConfig) {
@@ -438,6 +458,16 @@ class EcosystemConfigStore(context: Context) {
             .putBoolean("agy_companion_ai_quips_enabled", next.agyCompanionAiQuipsEnabled)
             .putBoolean("agy_proactive_alerts_enabled", next.agyProactiveAlertsEnabled)
             .putBoolean("agy_local_android_node_enabled", next.agyLocalAndroidNodeEnabled)
+            .putBoolean("streaming_hub_enabled", next.streamingHubEnabled)
+            .putBoolean("messaging_hub_enabled", next.messagingHubEnabled)
+            .putBoolean("messaging_tv_privacy_mode", next.messagingTvPrivacyMode)
+            .putBoolean("app_store_enabled", next.appStoreEnabled)
+            .putBoolean("app_store_gplay_api_enabled", next.appStoreGplayApiEnabled)
+            .putBoolean("google_home_enabled", next.googleHomeEnabled)
+            .putBoolean("google_home_gemini_voice_enabled", next.googleHomeGeminiVoiceEnabled)
+            .putString("google_home_source_mode", next.googleHomeSourceMode.ifBlank { "merged" })
+            .putBoolean("plugin_auto_sync_enabled", next.pluginAutoSyncEnabled)
+            .let { RecommendationConfig.save(it, next.recommendation) }
             .apply()
         FaserfLocaleManager.persistFastMode(appContext, next.appLanguage)
         _state.value = next

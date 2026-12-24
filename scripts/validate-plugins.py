@@ -12,7 +12,17 @@ from pathlib import Path
 from typing import Any
 
 REQUIRED_PLUGIN_FILES = ("config.yaml", "DOCS.md", "README.md", "icon.svg", "translations/en.yaml", "translations/de.yaml")
-REQUIRED_OFFICIAL_SLUGS = ("media-hub", "jellyfin", "seerr", "homeassistant", "antigravity")
+REQUIRED_OFFICIAL_SLUGS = (
+    "media-hub",
+    "jellyfin",
+    "seerr",
+    "homeassistant",
+    "antigravity",
+    "streaming-hub",
+    "messaging-hub",
+    "app-store",
+    "google-home",
+)
 
 
 def _parse_scalar(raw: str) -> Any:

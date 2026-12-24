@@ -46,6 +46,7 @@ import de.faserf.common.SmartFeedAction
 import de.faserf.common.SmartFeedCard
 import de.faserf.designsystem.glass.SkeletonAppRow
 import de.faserf.mediahub.SeerrDiscoverItem
+import de.faserf.plugin.PluginShelf
 import de.faserf.videohub.VideoHomeFeedRow
 import de.faserf.videohub.VideoHubItem
 
@@ -89,6 +90,9 @@ internal data class FlickHomeRowContext(
     val onSeerrItemClick: (SeerrDiscoverItem) -> Unit,
     val onVideoItemClick: (VideoHubItem) -> Unit,
     val onOpenVideoHub: () -> Unit,
+    val pluginShelves: List<PluginShelf> = emptyList(),
+    val onOpenPluginLink: (String) -> Unit = {},
+    val pluginQuickBar: (@androidx.compose.runtime.Composable () -> Unit)? = null,
 )
 
 /**
@@ -307,6 +311,20 @@ internal fun LazyListScope.renderFlickHomeRows(
         }
     }
     if (profile.child) return
+    ctx.pluginQuickBar?.let { bar ->
+        item(key = "plugin-quick-bar") { bar() }
+    }
+    if (ctx.pluginShelves.isNotEmpty()) {
+        item(key = "plugin-shelves") {
+            app.flick.tv.PluginShelvesSection(
+                shelves = ctx.pluginShelves,
+                isTv = true,
+                horizontalPadding = ctx.rowStartPad,
+                onOpenDeepLink = ctx.onOpenPluginLink,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+    }
 }
 
 @androidx.compose.runtime.Composable

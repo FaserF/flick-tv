@@ -1,0 +1,35 @@
+configuration:
+  enabled:
+    name: Messaging-Hub aktivieren
+    description: Zeigt den vereinten WhatsApp- und Telegram-Posteingang, Suchtreffer und die Antwortansicht.
+  enable_whatsapp:
+    name: WhatsApp-Integration
+    description: Bindet Benachrichtigungen, Verknüpfungen und Deep-Links von WhatsApp und WhatsApp Business ein.
+  enable_telegram:
+    name: Telegram-Integration
+    description: Bindet Benachrichtigungen, Verknüpfungen und Deep-Links von Telegram, Telegram X und Nekogram ein.
+  enable_inline_reply:
+    name: Direktantworten
+    description: Erlaubt das direkte Antworten im Launcher-Posteingang über Android-RemoteInput-Aktionen.
+  enable_cross_device_relay:
+    name: Geräteübergreifendes Relay
+    description: Opt-in MQTT-Relay zum Teilen von Posteingang und Antworten zwischen Smartphone, TV und Desktop.
+  tv_privacy_mode:
+    name: TV-Datenschutzmodus
+    description: Verbirgt Vorschauen und Absender auf Android TV bis ein Chat fokussiert und bestätigt wird.
+  block_in_kids_profile:
+    name: Im Kinderprofil sperren
+    description: Blendet alle Chats aus und lehnt Relay-Befehle ab solange ein Kinderprofil aktiv ist.
+  enable_tdlib_standalone:
+    name: Eigenständiger TDLib-Modus
+    description: Nutzt den optionalen Telegram-TDLib-Treiber wenn der Build mit TDLib-Unterstützung erstellt wurde.
+  allowed_relay_devices:
+    name: Erlaubte Relay-Geräte
+    description: Kommagetrennte Liste gekoppelter Geräte-IDs für das geräteübergreifende Nachrichten-Relay.
+secrets:
+  telegram_api_id:
+    name: Telegram-API-ID
+    description: Entwickler-API-ID die nur im eigenständigen TDLib-Modus benötigt wird.
+  telegram_api_hash:
+    name: Telegram-API-Hash
+    description: Entwickler-API-Hash der nur im eigenständigen TDLib-Modus benötigt wird.

@@ -1,0 +1,41 @@
+slug: streaming-hub
+name: Streaming Hub
+version: 1.0.0
+schema_version: "1.0"
+author: FaserF
+description: Unified hub for Disney+, Prime Video, and Netflix with Watch Next integration, MediaSession continuity, TMDB/Seerr discovery, and deep-link launching across TV, Phone, and Desktop.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/streaming-hub
+builtin: true
+removable: false
+engine: native:streaming-hub
+capabilities:
+  - home_shelves
+  - search_provider
+  - automation_actions
+  - settings_panel
+permissions:
+  - network
+  - media_playback
+  - notifications
+  - secrets
+allowed_domains:
+  - api.themoviedb.org
+  - image.tmdb.org
+options:
+  enabled: true
+  enable_disney_plus: true
+  enable_prime_video: true
+  enable_netflix: true
+  region_code: "DE"
+  use_seerr_proxy: true
+  enable_tv_contract: true
+schema:
+  enabled: bool
+  enable_disney_plus: bool
+  enable_prime_video: bool
+  enable_netflix: bool
+  region_code: str
+  use_seerr_proxy: bool
+  enable_tv_contract: bool
+secrets:
+  - tmdb_api_token

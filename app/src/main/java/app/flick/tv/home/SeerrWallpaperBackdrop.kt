@@ -1,8 +1,13 @@
 package app.flick.tv.home
 
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +55,7 @@ fun SeerrWallpaperBackdrop(
     isPhone: Boolean,
     isFocusedContinue: Boolean = false,
     showHeroMeta: Boolean = true,
+    browseDirection: Int = 1,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -76,11 +82,21 @@ fun SeerrWallpaperBackdrop(
     val targetW = if (isPhone) 1280 else 960
     val targetH = if (isPhone) 720 else 540
 
+    val transitionDuration = if (isOledZeroBlur) 0 else if (isPhone) 340 else 180
+    val slideSign = if (browseDirection < 0) -1 else 1
     Box(modifier = modifier.fillMaxSize()) {
-        Crossfade(
+        AnimatedContent(
             targetState = item,
-            animationSpec = tween(if (isOledZeroBlur) 0 else if (isPhone) 380 else 180),
-            label = "SeerrBackdropCrossfade",
+            transitionSpec = {
+                if (isOledZeroBlur) {
+                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                } else {
+                    (fadeIn(tween(transitionDuration)) + slideInHorizontally(tween(transitionDuration)) { slideSign * (it / 36) }) togetherWith
+                        (fadeOut(tween(transitionDuration)) + slideOutHorizontally(tween(transitionDuration)) { -slideSign * (it / 36) })
+                }
+            },
+            contentKey = { "${it.id}:${it.backdropUrl}" },
+            label = "SeerrBackdropSlideCrossfade",
             modifier = Modifier.fillMaxSize(),
         ) { current ->
             val req = remember(current.backdropUrl, targetW, targetH, context) {

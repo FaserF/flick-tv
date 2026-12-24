@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="streaming_hub_title">Streaming Hub</string>
+    <string name="streaming_hub_subtitle">Disney+ · Prime Video · Netflix</string>
+    <string name="streaming_hub_refresh">Aktualisieren</string>
+    <string name="streaming_hub_all">Alle</string>
+    <string name="streaming_hub_search_placeholder">Filme &amp; Serien dienstübergreifend suchen…</string>
+    <string name="streaming_hub_search_action">Suche starten</string>
+    <string name="streaming_hub_clear_search">Suche löschen</string>
+    <string name="streaming_hub_results_for">Ergebnisse für „%1$s“</string>
+    <string name="streaming_hub_continue_watching">Weiterschauen</string>
+    <string name="streaming_hub_trending_on">Beliebt bei %1$s</string>
+    <string name="streaming_hub_trending_all">Beliebt bei allen Diensten</string>
+    <string name="streaming_hub_empty_hint">Noch keine Titel verfügbar. Konfiguriere Seerr/Media-Hub oder füge in den Plugin-Einstellungen ein TMDB-Token hinzu.</string>
+</resources>

@@ -27,6 +27,7 @@ internal fun buildOsAndLauncherSections(
     onResetDefaultLayout: () -> Unit,
     onTriggerBackup: () -> Unit,
     onTriggerRestore: () -> Unit,
+    onEditRecFilterField: (RecFilterField) -> Unit = {},
 ): List<SettingsSection> {
     val cfg = configStore.current
     val tuning = tuningStore.current
@@ -316,6 +317,7 @@ internal fun buildOsAndLauncherSections(
                         iconTint = SettingsTone.PRIMARY,
                         onClick = onOpenCoreSettings,
                     ),
+                    buildRecommendationSettingsEntry(configStore, onEditRecFilterField),
                     SettingsEntry.Toggle(
                         id = "auto_backup",
                         title = "Auto Backup to Media Hub",

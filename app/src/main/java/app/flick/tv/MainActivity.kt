@@ -30,7 +30,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -68,7 +67,6 @@ import de.faserf.common.DeviceModeHelper
 import de.faserf.common.FaserfLocaleManager
 import de.faserf.common.FaserfLogger
 import de.faserf.common.FaserfRuntimeConfig
-import de.faserf.common.SeerrWallpaperEngine
 import de.faserf.common.SeerrWallpaperItem
 import de.faserf.common.UnifiedWallpaperStore
 import de.faserf.common.WallpaperSourceMode
@@ -249,31 +247,16 @@ class MainActivity : ComponentActivity() {
                                 val context = LocalContext.current
                                 val isPhoneMode = remember(ecoCfg.formFactorOverride) { DeviceModeHelper.isPhoneMode(context, ecoCfg.formFactorOverride) }
                                 val unifiedWall by UnifiedWallpaperStore.state.collectAsStateWithLifecycle()
-                                var seerrItems by remember { mutableStateOf(SeerrWallpaperEngine.peekCached()) }
-                                var seerrIdx by remember { mutableIntStateOf(0) }
+                                val heroBrowse = app.flick.tv.home.rememberHeroWallpaperController(ecoCfg, unifiedWall.sourceMode, unifiedWall.intervalSeconds) { UnifiedWallpaperStore.advanceFallback(context) }
                                 var focusedContinueBackdrop by remember { mutableStateOf<SeerrWallpaperItem?>(null) }
                                 var heroMetaVisible by remember { mutableStateOf(true) }
+                                heroBrowse.isFocusedContinue = focusedContinueBackdrop != null
                                 // Held without delegate read inside MainActivity so 120Hz drags never recompose this scope.
                                 val phoneBackdropProgress = remember { mutableFloatStateOf(0f) }
 
-                                LaunchedEffect(unifiedWall.sourceMode, ecoCfg.seerrConnected, ecoCfg.seerrUserOverride) {
-                                    if (unifiedWall.sourceMode == WallpaperSourceMode.Seerr && ecoCfg.seerrConnected) {
-                                        seerrItems = SeerrWallpaperEngine.fetchRecommendations(ecoCfg)
-                                    }
-                                }
-                                LaunchedEffect(unifiedWall.intervalSeconds, unifiedWall.sourceMode, seerrItems.size) {
-                                    while (true) {
-                                        delay(unifiedWall.intervalSeconds.coerceIn(15, 900) * 1000L)
-                                        if (unifiedWall.sourceMode == WallpaperSourceMode.Seerr && seerrItems.isNotEmpty()) {
-                                            seerrIdx = (seerrIdx + 1) % seerrItems.size
-                                        } else UnifiedWallpaperStore.advanceFallback(context)
-                                    }
-                                }
                                 LaunchedEffect(isPhoneMode) { configureWindowMode(isPhoneMode) }
 
-                                val activeSeerr = if (unifiedWall.sourceMode == WallpaperSourceMode.Seerr && ecoCfg.seerrConnected && seerrItems.isNotEmpty()) {
-                                    seerrItems[seerrIdx % seerrItems.size]
-                                } else null
+                                val activeSeerr = heroBrowse.activeItem
                                 val dynamicBackdrop = if (!isPhoneMode) focusedContinueBackdrop ?: activeSeerr else activeSeerr
                                 val bgUrl = if (unifiedWall.sourceMode == WallpaperSourceMode.Local) state.displayedWallpaperUri ?: unifiedWall.currentUrl
                                 else unifiedWall.currentUrl.ifBlank { state.displayedWallpaperUri }
@@ -283,6 +266,7 @@ class MainActivity : ComponentActivity() {
                                     isFocusedContinue = focusedContinueBackdrop != null && !isPhoneMode,
                                     showHeroMeta = selectedTab == LauncherTab.ForYou && heroMetaVisible,
                                     backdropProgress = { phoneBackdropProgress.floatValue },
+                                    browseDirection = heroBrowse.browse.direction,
                                 )
                                 if (isPhoneMode) {
                                     val phoneHomeShortcut by homeShortcutVersion.collectAsStateWithLifecycle()
@@ -302,6 +286,7 @@ class MainActivity : ComponentActivity() {
                                         onOpenCinemaItem = { itemId -> ecosystem.openOverlay(EcosystemOverlay.Cinema(initialItemId = itemId)) },
                                         onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
                                         onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                                        heroBrowse = heroBrowse,
                                     )
                                 } else {
                                     val tvHomeShortcut by homeShortcutVersion.collectAsStateWithLifecycle()
@@ -320,6 +305,7 @@ class MainActivity : ComponentActivity() {
                                         onMessage = model::message, onOpenHomeCamera = ::openHomeCamera,
                                         cameraPipFlow = app.flick.tv.homeassistant.HaCameraPipBus.alert,
                                         onDismissCameraPip = { app.flick.tv.homeassistant.HaCameraPipBus.dismiss() },
+                                        heroBrowse = heroBrowse,
                                     )
                                 }
                             }

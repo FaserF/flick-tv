@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="google_home_title">Google Home</string>
+    <string name="google_home_subtitle">%1$s · %2$d Geräte</string>
+    <string name="google_home_help_create">Erstellen helfen</string>
+    <string name="google_home_add_device">Gerät hinzufügen</string>
+    <string name="google_home_source_merged">Kombiniert</string>
+    <string name="google_home_source_google_home">Google Home</string>
+    <string name="google_home_source_home_assistant">Home Assistant</string>
+    <string name="google_home_favorites_all">Favoriten / Alle</string>
+    <string name="google_home_devices">Geräte</string>
+    <string name="google_home_automations">Automationen</string>
+    <string name="google_home_run">Ausführen</string>
+    <string name="google_home_create_title">Automation erstellen helfen</string>
+    <string name="google_home_create_placeholder">z. B. Abends um 22 Uhr Wohnzimmer aus und Haustür verriegeln</string>
+    <string name="google_home_trigger_label">Auslöser: %1$s</string>
+    <string name="google_home_actions_label">Aktionen: %1$s</string>
+    <string name="google_home_save">Speichern</string>
+    <string name="google_home_preview_draft">Entwurf prüfen</string>
+    <string name="google_home_cancel">Abbrechen</string>
+    <string name="google_home_gemini_title">Gemini für Zuhause</string>
+    <string name="google_home_ask_placeholder">Frag dein Zuhause oder gib einen Befehl…</string>
+    <string name="google_home_ask">Fragen</string>
+    <string name="google_home_listening">Höre zu…</string>
+    <string name="google_home_mic">Mikrofon</string>
+    <string name="google_home_mic_permission_needed">Für Sprachbefehle wird die Mikrofonberechtigung benötigt.</string>
+    <string name="google_home_live">Gemini Live</string>
+    <string name="google_home_camera_lens">Kamera-Lens</string>
+    <string name="google_home_on">Ein</string>
+    <string name="google_home_off">Aus</string>
+    <string name="google_home_locked">Verriegelt</string>
+    <string name="google_home_unlocked">Entriegelt</string>
+</resources>

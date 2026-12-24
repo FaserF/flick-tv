@@ -4,6 +4,7 @@ package de.faserf.hamqtt
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfRuntimeConfig
 import de.faserf.common.MqttClientManager
+import de.faserf.common.RecommendationConfig
 import de.faserf.common.TuningConfig
 import de.faserf.common.TuningConfigStore
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -159,6 +160,15 @@ class RemoteSettingsSyncBridge(
             "phone_qsb_voice",
             "phone_qsb_qr",
             "phone_qsb_ai",
+            "streaming_hub_enabled",
+            "messaging_hub_enabled",
+            "messaging_tv_privacy_mode",
+            "app_store_enabled",
+            "app_store_gplay_api_enabled",
+            "google_home_enabled",
+            "google_home_gemini_voice_enabled",
+            "google_home_source_mode",
+            "plugin_auto_sync_enabled",
         )
 
         val ALLOWED_TUNING_KEYS: Set<String> = setOf(
@@ -186,7 +196,16 @@ class RemoteSettingsSyncBridge(
             "phone_qsb_voice",
             "phone_qsb_qr",
             "phone_qsb_ai",
-        )
+            "streaming_hub_enabled",
+            "messaging_hub_enabled",
+            "messaging_tv_privacy_mode",
+            "app_store_enabled",
+            "app_store_gplay_api_enabled",
+            "google_home_enabled",
+            "google_home_gemini_voice_enabled",
+            "google_home_source_mode",
+            "plugin_auto_sync_enabled",
+        ) + RecommendationConfig.KEYS
 
         val ALLOWED_PHONE_KEYS: Set<String> = setOf(
             "phone_auto_dpi_grid",
@@ -207,6 +226,15 @@ class RemoteSettingsSyncBridge(
             "phone_qsb_voice",
             "phone_qsb_qr",
             "phone_qsb_ai",
+            "streaming_hub_enabled",
+            "messaging_hub_enabled",
+            "messaging_tv_privacy_mode",
+            "app_store_enabled",
+            "app_store_gplay_api_enabled",
+            "google_home_enabled",
+            "google_home_gemini_voice_enabled",
+            "google_home_source_mode",
+            "plugin_auto_sync_enabled",
         )
 
         @Volatile
@@ -272,6 +300,7 @@ class RemoteSettingsSyncBridge(
                     if (phonePrefs.has(key)) put(key, phonePrefs.opt(key))
                 }
             }
+            RecommendationConfig.putIntoJson(c.recommendation, this)
         }
     }
 }

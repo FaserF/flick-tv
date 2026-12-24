@@ -135,6 +135,7 @@ fun PixelPhoneShell(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenCinemaItem: ((String) -> Unit)? = null,
+    heroBrowse: HeroWallpaperController? = null,
 ) {
     val context = LocalContext.current; val view = LocalView.current; val density = LocalDensity.current
     val configuration = LocalConfiguration.current; val scope = rememberCoroutineScope()
@@ -316,17 +317,17 @@ fun PixelPhoneShell(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
-                            PhoneAtAGlanceHeader(
-                                weather = weather,
-                                haConfigured = cfg.haConfigured,
-                                aiLabel = aiLabel,
-                                playbackController = playbackController,
-                                haEntities = haEntities,
-                                onExpandPlayer = { oneHandPulledDown = false; playerExpanded = true },
-                                onOpenAtAGlance = { oneHandPulledDown = false; showSmartHomeSheet = true },
-                                onOpenSetup = { oneHandPulledDown = false; onOpenQrLogin() },
-                                extraPill = ecosystem?.let { eco -> { AgyConditionalAlertPill(eco, cfg) { eco.openOverlay(EcosystemOverlay.Agents()) } } },
-                            )
+                            val phoneHeader: @Composable () -> Unit = {
+                                PhoneAtAGlanceHeader(
+                                    weather = weather, haConfigured = cfg.haConfigured, aiLabel = aiLabel,
+                                    playbackController = playbackController, haEntities = haEntities,
+                                    onExpandPlayer = { oneHandPulledDown = false; playerExpanded = true },
+                                    onOpenAtAGlance = { oneHandPulledDown = false; showSmartHomeSheet = true },
+                                    onOpenSetup = { oneHandPulledDown = false; onOpenQrLogin() },
+                                    extraPill = ecosystem?.let { eco -> { AgyConditionalAlertPill(eco, cfg) { eco.openOverlay(EcosystemOverlay.Agents()) } } },
+                                )
+                            }
+                            if (heroBrowse != null) heroBrowse.PhoneHeader(!drawerOpen && !editMode, phoneHeader) else phoneHeader()
                             Column(modifier = Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.SpaceBetween) {
                                 HorizontalPager(state = pagerState, userScrollEnabled = !draggingTile, modifier = Modifier.fillMaxWidth().weight(1f)) { pageIdx ->
                                     if (pageIdx == 0) {
@@ -354,6 +355,16 @@ fun PixelPhoneShell(
                                             onRequestHandoff = { payload -> ecosystem?.universalHandoff?.openPicker(payload) },
                                             onOpenHomeAssistant = { showSmartHomeSheet = true },
                                             agentsCard = ecosystem?.let { eco -> { AgyMinusOneCardHost(eco, cfg) { eco.openOverlay(EcosystemOverlay.Agents()) } } },
+                                            pluginShelvesSlot = ecosystem?.let { eco ->
+                                                {
+                                                    val shelves by eco.pluginRuntime.shelves.collectAsStateWithLifecycle()
+                                                    LaunchedEffect(cfg.streamingHubEnabled, cfg.messagingHubEnabled, cfg.appStoreEnabled, cfg.googleHomeEnabled) { eco.pluginRuntime.refreshShelves() }
+                                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                        app.flick.tv.PluginOverlayQuickBar(cfg, false, 0.dp, eco::openOverlay)
+                                                        app.flick.tv.PluginShelvesSection(shelves, false, 0.dp, { uri -> app.flick.tv.dispatchPluginDeepLink(context, eco, uri) })
+                                                    }
+                                                }
+                                            },
                                         )
                                     } else {
                                         PhoneWorkspaceGrid(
@@ -437,6 +448,8 @@ fun PixelPhoneShell(
                         onToggleHaControl = onToggleHomeControl,
                         onAskAi = { _ -> searchQuery = ""; drawerMotion.close(); DeviceModeHelper.launchAiAssistant(context, cfg, onOpenHermes) },
                         onClose = { searchQuery = ""; drawerMotion.close() },
+                        pluginSearchProvider = ecosystem?.let { eco -> { q -> eco.pluginRuntime.searchAll(q) } },
+                        onOpenPluginHit = ecosystem?.let { eco -> { hit -> searchQuery = ""; drawerMotion.close(); hit.deepLink?.takeIf { it.isNotBlank() }?.let { app.flick.tv.dispatchPluginDeepLink(context, eco, it) } } },
                         modifier = Modifier.graphicsLayer {
                             val p = drawerMotion.currentFraction()
                             val backScale = if (backTarget == PhoneBackTarget.DRAWER_OR_SEARCH) 1f - backProgress * 0.08f else 1f

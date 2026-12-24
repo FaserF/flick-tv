@@ -104,7 +104,16 @@ object EcosystemConfigKeys {
         SettingSpec("agy_proactive_alerts_enabled", SettingType.Bool, "true", description = "Show proactive agent alerts (auto-muted during Cinema/Video)", store = "ecosystem"),
         SettingSpec("agy_local_android_node_enabled", SettingType.Bool, "true", description = "Enable local Android 17 AVF node control & onboarding", store = "ecosystem"),
         SettingSpec("omniroute_fallback_enabled", SettingType.Bool, "false", description = "Allow OmniRoute cloud fallback when local AI is unavailable", store = "ecosystem"),
-    )
+        SettingSpec("streaming_hub_enabled", SettingType.Bool, "true", description = "Enable unified Streaming Hub plugin", store = "ecosystem"),
+        SettingSpec("messaging_hub_enabled", SettingType.Bool, "true", description = "Enable unified Messaging Hub plugin", store = "ecosystem"),
+        SettingSpec("messaging_tv_privacy_mode", SettingType.Bool, "true", description = "Blur message previews on TV until explicitly revealed", store = "ecosystem"),
+        SettingSpec("app_store_enabled", SettingType.Bool, "true", description = "Enable unified native Store Hub", store = "ecosystem"),
+        SettingSpec("app_store_gplay_api_enabled", SettingType.Bool, "false", description = "Enable gplayapi backend in fullFleet builds", store = "ecosystem"),
+        SettingSpec("google_home_enabled", SettingType.Bool, "true", description = "Enable Google Home & Home Assistant unified hub", store = "ecosystem"),
+        SettingSpec("google_home_gemini_voice_enabled", SettingType.Bool, "true", description = "Enable Gemini for Home voice and natural-language control", store = "ecosystem"),
+        SettingSpec("google_home_source_mode", SettingType.String, "merged", description = "Smart home source filter: merged, google_home, or home_assistant", store = "ecosystem"),
+        SettingSpec("plugin_auto_sync_enabled", SettingType.Bool, "true", description = "Keep plugins and audio extensions synced via Launcher Login", store = "ecosystem"),
+    ) + RecommendationConfig.SPECS
 
     private val byKey: Map<String, SettingSpec> = SPECS.associateBy { it.key }
     fun specFor(key: String): SettingSpec? = byKey[key]
@@ -195,7 +204,23 @@ object EcosystemConfigKeys {
         "tailscale_api_key" -> c.tailscaleApiKey
         "pixel_ai_prefer_local" -> c.pixelAiPreferLocal
         "omniroute_fallback_enabled" -> c.omniRouteFallbackEnabled
-        else -> null
+        "agy_plugin_enabled" -> c.agyPluginEnabled
+        "agy_skin_mascot_enabled" -> c.agySkinMascotEnabled
+        "agy_onboarding_tips_enabled" -> c.agyOnboardingTipsEnabled
+        "agy_global_companion_enabled" -> c.agyGlobalCompanionEnabled
+        "agy_companion_ai_quips_enabled" -> c.agyCompanionAiQuipsEnabled
+        "agy_proactive_alerts_enabled" -> c.agyProactiveAlertsEnabled
+        "agy_local_android_node_enabled" -> c.agyLocalAndroidNodeEnabled
+        "streaming_hub_enabled" -> c.streamingHubEnabled
+        "messaging_hub_enabled" -> c.messagingHubEnabled
+        "messaging_tv_privacy_mode" -> c.messagingTvPrivacyMode
+        "app_store_enabled" -> c.appStoreEnabled
+        "app_store_gplay_api_enabled" -> c.appStoreGplayApiEnabled
+        "google_home_enabled" -> c.googleHomeEnabled
+        "google_home_gemini_voice_enabled" -> c.googleHomeGeminiVoiceEnabled
+        "google_home_source_mode" -> c.googleHomeSourceMode
+        "plugin_auto_sync_enabled" -> c.pluginAutoSyncEnabled
+        else -> RecommendationConfig.getValue(c.recommendation, key)
     }
 
     fun getRedacted(c: FaserfRuntimeConfig, key: String): Any? {

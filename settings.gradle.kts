@@ -39,6 +39,10 @@ include(
     ":feature:privatedns",
     ":feature:pixel-ai",
     ":feature:integrations",
+    ":feature:streaming-hub",
+    ":feature:messaging-hub",
+    ":feature:app-store",
+    ":feature:google-home",
 )
 
 if (file("desktop/app/build.gradle.kts").exists()) {
@@ -70,6 +74,11 @@ if (localPackagesDir.resolve("settings.gradle.kts").exists()) {
             substitute(module("de.faserf:integration-core")).using(project(":integration-core"))
             substitute(module("de.faserf:privatedns-core")).using(project(":privatedns-core"))
             substitute(module("de.faserf:pixel-ai-core")).using(project(":pixel-ai-core"))
+            substitute(module("de.faserf:streaming-hub-core")).using(project(":streaming-hub-core"))
+            substitute(module("de.faserf:messaging-hub-core")).using(project(":messaging-hub-core"))
+            substitute(module("de.faserf:app-store-core")).using(project(":app-store-core"))
+            substitute(module("de.faserf:google-home-core")).using(project(":google-home-core"))
+            substitute(module("de.faserf:recommendation-core")).using(project(":recommendation-core"))
         }
     }
 }

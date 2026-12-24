@@ -134,6 +134,16 @@ internal object EcosystemConfigPatch {
             tailscaleApiKey = obj.optString("tailscale_api_key", cur.tailscaleApiKey),
             pixelAiPreferLocal = obj.optBoolean("pixel_ai_prefer_local", cur.pixelAiPreferLocal),
             omniRouteFallbackEnabled = obj.optBoolean("omniroute_fallback_enabled", cur.omniRouteFallbackEnabled),
+            streamingHubEnabled = obj.optBoolean("streaming_hub_enabled", cur.streamingHubEnabled),
+            messagingHubEnabled = obj.optBoolean("messaging_hub_enabled", cur.messagingHubEnabled),
+            messagingTvPrivacyMode = obj.optBoolean("messaging_tv_privacy_mode", cur.messagingTvPrivacyMode),
+            appStoreEnabled = obj.optBoolean("app_store_enabled", cur.appStoreEnabled),
+            appStoreGplayApiEnabled = obj.optBoolean("app_store_gplay_api_enabled", cur.appStoreGplayApiEnabled),
+            googleHomeEnabled = obj.optBoolean("google_home_enabled", cur.googleHomeEnabled),
+            googleHomeGeminiVoiceEnabled = obj.optBoolean("google_home_gemini_voice_enabled", cur.googleHomeGeminiVoiceEnabled),
+            googleHomeSourceMode = obj.optString("google_home_source_mode", cur.googleHomeSourceMode).ifBlank { "merged" },
+            pluginAutoSyncEnabled = obj.optBoolean("plugin_auto_sync_enabled", cur.pluginAutoSyncEnabled),
+            recommendation = RecommendationConfig.applyPatch(cur.recommendation, obj),
         )
     }
 }

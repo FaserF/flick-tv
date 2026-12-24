@@ -30,11 +30,24 @@ class BuiltinPluginMigrationTest {
         val pluginsDir = resolveRepoPluginsDir()
         val catalog = BundledOfficialPluginsLoader.loadFromDirectory(pluginsDir)
         assertNotNull(catalog)
-        assertEquals(5, catalog!!.officialPlugins.size)
+        assertEquals(9, catalog!!.officialPlugins.size)
         assertTrue(catalog.audioExtensions.size >= 4)
 
         val slugs = catalog.officialPlugins.map { it.manifest.slug }.toSet()
-        assertEquals(setOf("media-hub", "jellyfin", "seerr", "homeassistant", "antigravity"), slugs)
+        assertEquals(
+            setOf(
+                "media-hub",
+                "jellyfin",
+                "seerr",
+                "homeassistant",
+                "antigravity",
+                "streaming-hub",
+                "messaging-hub",
+                "app-store",
+                "google-home",
+            ),
+            slugs,
+        )
         val agyManifest = catalog.officialPlugins.first { it.manifest.slug == "antigravity" }.manifest
         assertEquals(listOf("homeassistant"), agyManifest.requiresPlugins)
         assertEquals(false, agyManifest.options["enabled"])

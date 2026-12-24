@@ -89,7 +89,11 @@ fun HomeAssistantTabScreen(
     }
     var showSpatialConfig by remember { mutableStateOf(false) }
     var showPcOmniDesk by remember { mutableStateOf(false) }
+    var showGoogleHomeSource by remember { mutableStateOf(false) }
     val pcPeers = remember { mutableStateOf<List<ConnectedPcEndpoint>>(emptyList()) }
+    val ecosystemHost = remember(context) {
+        (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem
+    }
 
     LaunchedEffect(cfg.haUrl, cfg.haToken) { repo.configure(cfg.haUrl, cfg.haToken); repo.setForeground(true) }
     LaunchedEffect(refreshKey) { if (refreshKey > 0) repo.refreshNow() }
@@ -167,9 +171,15 @@ fun HomeAssistantTabScreen(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Home Assistant", style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (showGoogleHomeSource && cfg.googleHomeEnabled) "Google Home & Gemini" else "Home Assistant",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold,
+                )
                 Text(
                     when {
+                        showGoogleHomeSource && cfg.googleHomeEnabled -> "Rooms, Matter commissioning, and Gemini for Home."
                         liveEntities.isNotEmpty() -> "${liveEntities.count { it.state == "on" }} active · ${liveEntities.size} live entities"
                         loading -> "Syncing live entities…"
                         else -> "Control rooms, lights & scenes directly from your TV."
@@ -178,6 +188,12 @@ fun HomeAssistantTabScreen(
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (cfg.googleHomeEnabled && ecosystemHost != null) {
+                    HaActionPill(
+                        Icons.Default.Home,
+                        if (showGoogleHomeSource) "Home Assistant" else "Google Home",
+                    ) { showGoogleHomeSource = !showGoogleHomeSource }
+                }
                 SkeletonSyncBadge(syncing = loading && liveEntities.isNotEmpty(), label = if (snap.isConnected) "Live" else "Syncing")
                 HaActionPill(Icons.Default.Lightbulb, if (ambilightEnabled) "Ambilight ON" else "Ambilight OFF", onClick = onToggleAmbilight)
                 if (tuningStore != null) {
@@ -200,6 +216,17 @@ fun HomeAssistantTabScreen(
             }
         }
 
+        if (showGoogleHomeSource && cfg.googleHomeEnabled && ecosystemHost != null) {
+            val locale = cfg.appLanguage.takeIf { it != "system" } ?: "en"
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                de.faserf.googlehome.GoogleHomeScreen(
+                    driver = ecosystemHost.pluginRuntime.googleHomeRelayDriver,
+                    controller = ecosystemHost.pluginRuntime.geminiForHomeController,
+                    isTv = true,
+                    locale = locale,
+                )
+            }
+        } else {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(visibleFilters, key = { _, f -> f.key }) { idx, f ->
@@ -280,6 +307,7 @@ fun HomeAssistantTabScreen(
                     Text(stringResource(R.string.ui_tile_long_press_hint), color = Color(0xFFCBD5E1), fontSize = 13.sp)
                 }
             }
+        }
         }
     }
 
