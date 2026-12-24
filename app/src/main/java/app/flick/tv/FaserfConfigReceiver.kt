@@ -56,6 +56,10 @@ class FaserfConfigReceiver : BroadcastReceiver() {
         val cmd = intent.getStringExtra("cmd").orEmpty()
         val response = runCatching {
             when (cmd) {
+                "control" -> {
+                    val raw = intent.getStringExtra("json").orEmpty()
+                    app.flick.tv.control.AndroidControlBridge.dispatch(context, app, adapter, raw)
+                }
                 "apply_json" -> {
                     val raw = intent.getStringExtra("json").orEmpty()
                     ConfigCommandRouter.applyJson(adapter, JSONObject(raw))
