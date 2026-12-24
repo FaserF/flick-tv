@@ -129,7 +129,13 @@ internal class FleetUpdateCheckers(
             updateRepo.check(cfg.launcherRepo, inst, channel, force = true, abi = Build.SUPPORTED_ABIS.firstOrNull())
         }.getOrElse { err ->
             de.faserf.common.FaserfLogger.w("FleetUpdateCheckers", "Self update check failed: ${err.message}", err)
-            AppUpdateCheck.Failed(err.message ?: err::class.java.simpleName)
+            val now = System.currentTimeMillis()
+            AppUpdateCheck.Failed(
+                reason = err.message ?: err::class.java.simpleName,
+                retryable = true,
+                nextAllowedAtMs = now + 60_000L,
+                checkedAtMs = now,
+            )
         }
         return mapCheck(spec, context.packageName, inst, 0L, res)
     }
@@ -140,7 +146,13 @@ internal class FleetUpdateCheckers(
             updateRepo.check(spec.sourceRef, installed.versionName, channel, force = true, abi = null)
         }.getOrElse { err ->
             de.faserf.common.FaserfLogger.w("FleetUpdateCheckers", "GitHub update check failed for ${spec.id}: ${err.message}", err)
-            AppUpdateCheck.Failed(err.message ?: err::class.java.simpleName)
+            val now = System.currentTimeMillis()
+            AppUpdateCheck.Failed(
+                reason = err.message ?: err::class.java.simpleName,
+                retryable = true,
+                nextAllowedAtMs = now + 60_000L,
+                checkedAtMs = now,
+            )
         }
         return mapCheck(spec, installed.packageName, installed.versionName, installed.versionCode, res)
     }
