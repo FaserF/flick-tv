@@ -46,6 +46,8 @@ export function App() {
             <button
               key={item.id}
               type="button"
+              aria-label={item.label}
+              title={item.label}
               onClick={() => setRoute(item.id)}
               className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition ${
                 active ? "bg-sky-500/20 text-sky-300 ring-1 ring-sky-400/30" : "text-zinc-400 hover:bg-white/5 hover:text-zinc-100"

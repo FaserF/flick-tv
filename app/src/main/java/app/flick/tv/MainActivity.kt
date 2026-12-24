@@ -467,6 +467,7 @@ class MainActivity : ComponentActivity() {
                                                 .background(androidx.compose.ui.graphics.Color(0xFF020617).copy(alpha = subScrimAlpha)),
                                         )
                                     }
+                                    val headerFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
                                     androidx.compose.foundation.layout.Box(
                                         androidx.compose.ui.Modifier.fillMaxSize().onPreviewKeyEvent { ev ->
                                             if (ev.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
@@ -510,6 +511,7 @@ class MainActivity : ComponentActivity() {
                                                     selectedMediaDetail = de.faserf.mediahub.fromSeerrItem(item)
                                                 },
                                                 onOpenUnifiedSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                                                onMoveUpToHeader = { runCatching { headerFocusRequester.requestFocus() } },
                                             )
                                         } else androidx.compose.foundation.layout.Box(
                                             androidx.compose.ui.Modifier.fillMaxSize(),
@@ -676,6 +678,7 @@ class MainActivity : ComponentActivity() {
                                         showWeather = state.settings.showWeather,
                                         weather = state.weather,
                                         onMoveDown = { lastActivityMs = System.currentTimeMillis(); focusTabAction?.invoke() },
+                                        headerFocusRequester = headerFocusRequester,
                                         modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopCenter),
                                     )
                                     qrCard?.let { activeCard ->

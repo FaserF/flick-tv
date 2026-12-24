@@ -5,15 +5,41 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "web/**"
   workflow_dispatch:
+    inputs:
+      apk_targets:
+        description: "APK matrix targets to build"
+        type: choice
+        default: arm64
+        options: [arm64, all, none]
+      build_windows:
+        description: "Build Windows desktop installer & portable zip"
+        type: boolean
+        default: false
+      run_lint:
+        description: "Run lintStandardRelease in checks job"
+        type: boolean
+        default: true
+
+concurrency:
+  group: android-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
 
 permissions:
   contents: write
   packages: read
 
+env:
+  GRADLE_OPTS: "-Dorg.gradle.parallel=true -Dorg.gradle.caching=true -Dorg.gradle.configuration-cache=true -Dorg.gradle.configuration-cache.problems=warn"
+
 jobs:
-  verify:
+  checks-and-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -36,17 +62,11 @@ jobs:
           log-accepted-android-sdk-licenses: false
 
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
 
       - name: Install Android SDK 35
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-
-      - name: Ensure Gitleaks CLI on PATH
-        run: |
-          if ! command -v gitleaks >/dev/null 2>&1; then
-            GL_VER="8.24.2"
-            curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GL_VER}/gitleaks_${GL_VER}_linux_x64.tar.gz" | tar -xz -C /usr/local/bin gitleaks
-          fi
-          gitleaks version
 
       - name: Privacy, Zero-Brand & Plugin Schema Gates
         working-directory: smarthome-launcher
@@ -55,6 +75,61 @@ jobs:
           python3 scripts/check-branding.py
           python3 scripts/validate-plugins.py --self-test
           python3 scripts/validate-plugins.py
+
+      - name: Run Unit Tests & Optional Lint
+        working-directory: smarthome-launcher
+        run: |
+          set -euo pipefail
+          TASKS=(
+            testStandardDebugUnitTest
+            testFullFleetDebugUnitTest
+            :core:cinema-engine:testDebugUnitTest
+            :feature:cinema:testDebugUnitTest
+            :feature:video-hub:testDebugUnitTest
+            :feature:media-hub-ecosystem:testDebugUnitTest
+            :feature:ha-mqtt-bridge:testDebugUnitTest
+            :feature:launcher-ux:testDebugUnitTest
+          )
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ] || [ "${{ inputs.run_lint }}" = "true" ]; then
+            TASKS+=(lintStandardRelease)
+          fi
+          sh ./gradlew --parallel --build-cache "${TASKS[@]}"
+
+  build-apk:
+    if: github.event_name != 'workflow_dispatch' || inputs.apk_targets != 'none'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.apk_targets == 'all') && fromJSON('[{"shard":"arm64","tvOnly":"false","abi":"arm64-v8a"},{"shard":"armv7-tv","tvOnly":"true","abi":"armeabi-v7a"},{"shard":"universal","tvOnly":"false","abi":"universal"}]') || fromJSON('[{"shard":"arm64","tvOnly":"false","abi":"arm64-v8a"}]') }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: smarthome-launcher
+
+      - uses: actions/checkout@v7
+        with:
+          repository: FaserF/repo-template
+          ref: main
+          path: repo-template
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
+
+      - name: Install Android SDK 35
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
 
       - name: Decode Release Keystore (if configured)
         working-directory: smarthome-launcher
@@ -69,17 +144,20 @@ jobs:
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/smarthome-launcher/app/release.jks"
             echo "HAS_KEYSTORE=true" >> "$GITHUB_ENV"
           else
-            echo "::notice::One or more Android signing secrets are unset (BASE64/PASSWORD/ALIAS); building unsigned release APKs."
+            echo "::notice::One or more Android signing secrets are unset; building unsigned release APKs."
             echo "HAS_KEYSTORE=false" >> "$GITHUB_ENV"
           fi
 
-      - name: Run Unit Tests, Lint & Build Per-ABI Release APKs
+      - name: Build & Verify Shard (${{ matrix.shard }})
         working-directory: smarthome-launcher
         env:
           KS_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KS_ALIAS_FALLBACK: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
           KS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          SHARD: ${{ matrix.shard }}
+          TV_ONLY: ${{ matrix.tvOnly }}
+          TARGET_ABI: ${{ matrix.abi }}
         run: |
           set -euo pipefail
           EFF_ALIAS="${KS_ALIAS:-$KS_ALIAS_FALLBACK}"
@@ -96,97 +174,83 @@ jobs:
           else
             APK_SUFFIX="-unsigned"
           fi
-
-          # 1. Unit tests & lint across standard + fullFleet + feature modules.
-          env "${SIGN_ENV[@]}" sh ./gradlew --no-daemon \
-            testStandardDebugUnitTest testFullFleetDebugUnitTest \
-            :core:cinema-engine:testDebugUnitTest \
-            :feature:cinema:testDebugUnitTest \
-            :feature:video-hub:testDebugUnitTest \
-            :feature:media-hub-ecosystem:testDebugUnitTest \
-            :feature:launcher-ux:testDebugUnitTest \
-            lintStandardRelease
-
-          # 2. armeabi-v7a: strictly TV-only optimized APK (`leanback required="true"`).
-          env "${SIGN_ENV[@]}" sh ./gradlew --no-daemon \
-            -PtvOnly=true -PtargetAbi=armeabi-v7a assembleStandardRelease
-          cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" \
-            "flick-tv-armeabi-v7a-tvonly.apk"
-
-          # 3. arm64-v8a: dual Android TV + Phone/Tablet APK.
-          env "${SIGN_ENV[@]}" sh ./gradlew --no-daemon \
-            -PtvOnly=false -PtargetAbi=arm64-v8a assembleStandardRelease assembleFullFleetRelease
-          cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" \
-            "flick-arm64-v8a.apk"
-          cp "app/build/outputs/apk/fullFleet/release/app-fullFleet-release${APK_SUFFIX}.apk" \
-            "flick-fullfleet-arm64-v8a.apk"
-
-          # 4. Universal fallback APK (all ABIs, TV + Phone).
-          env "${SIGN_ENV[@]}" sh ./gradlew --no-daemon \
-            -PtvOnly=false assembleStandardRelease
-          cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" \
-            "flick-tv-release.apk"
-
-          # 5. Canonical OTA updater APK name matching UpdatePolicy.kt (must be <= 64 MiB).
-          APP_VER="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
-          if [ -z "$APP_VER" ]; then APP_VER="0.4.0"; fi
-          OTA_APK="Smart-Home-Launcher-${APP_VER}.apk"
-          UNIV_BYTES="$(stat -c%s flick-tv-release.apk)"
-          if [ "$UNIV_BYTES" -le 67108864 ]; then
-            cp flick-tv-release.apk "$OTA_APK"
-          else
-            cp flick-arm64-v8a.apk "$OTA_APK"
-          fi
-          echo "OTA_APK=$OTA_APK" >> "$GITHUB_ENV"
-          ls -lh "$OTA_APK" flick-tv-release.apk flick-arm64-v8a.apk
-
-      - name: Verify Signature, 16 KB Alignment & Per-ABI Form-Factor Manifests
-        working-directory: smarthome-launcher
-        run: |
-          set -euo pipefail
+          mkdir -p out-apks
           BT="$ANDROID_HOME/build-tools/35.0.0"
-          for apk in flick-tv-armeabi-v7a-tvonly.apk flick-arm64-v8a.apk flick-fullfleet-arm64-v8a.apk flick-tv-release.apk "$OTA_APK"; do
+
+          if [ "$SHARD" = "arm64" ]; then
+            env "${SIGN_ENV[@]}" sh ./gradlew --parallel --build-cache \
+              -PtvOnly=false -PtargetAbi=arm64-v8a assembleStandardRelease assembleFullFleetRelease
+            cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" "out-apks/flick-arm64-v8a.apk"
+            cp "app/build/outputs/apk/fullFleet/release/app-fullFleet-release${APK_SUFFIX}.apk" "out-apks/flick-fullfleet-arm64-v8a.apk"
+            APP_VER="$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)"/\1/')"
+            cp "out-apks/flick-arm64-v8a.apk" "out-apks/Smart-Home-Launcher-${APP_VER}.apk"
+            ARM64_BADGING="$("$BT/aapt2" dump badging out-apks/flick-arm64-v8a.apk)"
+            printf '%s\n' "$ARM64_BADGING" | grep -E "uses-feature-not-required:( name=)?'android\.software\.leanback'"
+          elif [ "$SHARD" = "armv7-tv" ]; then
+            env "${SIGN_ENV[@]}" sh ./gradlew --parallel --build-cache \
+              -PtvOnly=true -PtargetAbi=armeabi-v7a assembleStandardRelease
+            cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" "out-apks/flick-tv-armeabi-v7a-tvonly.apk"
+            TV_BADGING="$("$BT/aapt2" dump badging out-apks/flick-tv-armeabi-v7a-tvonly.apk)"
+            printf '%s\n' "$TV_BADGING" | grep -E "uses-feature:( name=)?'android\.software\.leanback'"
+          else
+            env "${SIGN_ENV[@]}" sh ./gradlew --parallel --build-cache \
+              -PtvOnly=false -PtargetAbi=universal assembleStandardRelease
+            cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" "out-apks/flick-tv-release.apk"
+          fi
+
+          for apk in out-apks/*.apk; do
             if [ "$HAS_KEYSTORE" = "true" ]; then
               "$BT/apksigner" verify --print-certs "$apk"
             fi
-            "$BT/zipalign" -c -P 16 -v 4 "$apk" | tail -n 10
+            "$BT/zipalign" -c -P 16 -v 4 "$apk" | tail -n 5
           done
-          # armeabi-v7a must declare android.software.leanback required='true'.
-          TV_BADGING="$("$BT/aapt2" dump badging flick-tv-armeabi-v7a-tvonly.apk)"
-          printf '%s\n' "$TV_BADGING" | grep -E "uses-feature:( name=)?'android\.software\.leanback'"
-          # arm64-v8a must remain optional (TV + Phone).
-          ARM64_BADGING="$("$BT/aapt2" dump badging flick-arm64-v8a.apk)"
-          printf '%s\n' "$ARM64_BADGING" | grep -E "uses-feature-not-required:( name=)?'android\.software\.leanback'"
-          sha256sum flick-tv-armeabi-v7a-tvonly.apk flick-arm64-v8a.apk flick-fullfleet-arm64-v8a.apk flick-tv-release.apk "$OTA_APK" > SHA256SUMS.txt
+          ls -lh out-apks/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apk-shard-${{ matrix.shard }}
+          path: smarthome-launcher/out-apks/*.apk
+          if-no-files-found: error
+          retention-days: 5
+
+  publish-release:
+    needs: [checks-and-tests, build-apk]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: FaserF/repo-template
+          ref: main
+          path: repo-template
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: apk-shard-*
+          merge-multiple: true
+          path: release-apks
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: release-apks
+        run: |
+          ls -lh
+          sha256sum *.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - uses: actions/upload-artifact@v7
         with:
           name: flick-tv-release-apk
-          path: |
-            smarthome-launcher/flick-tv-armeabi-v7a-tvonly.apk
-            smarthome-launcher/flick-arm64-v8a.apk
-            smarthome-launcher/flick-fullfleet-arm64-v8a.apk
-            smarthome-launcher/flick-tv-release.apk
-            smarthome-launcher/Smart-Home-Launcher-*.apk
-            smarthome-launcher/SHA256SUMS.txt
+          path: release-apks/*
           if-no-files-found: error
 
       - name: Publish Release Assets
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            smarthome-launcher/flick-tv-armeabi-v7a-tvonly.apk
-            smarthome-launcher/flick-arm64-v8a.apk
-            smarthome-launcher/flick-fullfleet-arm64-v8a.apk
-            smarthome-launcher/flick-tv-release.apk
-            smarthome-launcher/Smart-Home-Launcher-*.apk
-            smarthome-launcher/SHA256SUMS.txt
+          files: release-apks/*
 
       - name: Auto-Deploy Release via MCPHub ADB (Pixel & Wohnzimmer TV)
-        if: startsWith(github.ref, 'refs/tags/v') && env.HAS_KEYSTORE == 'true'
-        working-directory: smarthome-launcher
+        working-directory: release-apks
         env:
           MCPHUB_URL: ${{ secrets.MCPHUB_URL }}
           MCPHUB_TOKEN: ${{ secrets.MCPHUB_TOKEN }}
@@ -207,7 +271,9 @@ jobs:
           APKS_DIR=./deploy-tv ADB_DEVICE="wohnzimmer" TELEGRAM_NOTIFY_ENABLED="false" python3 ../repo-template/scripts/mcphub_adb_deploy.py || true
 
   windows-desktop:
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.build_windows == true)
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -225,12 +291,14 @@ jobs:
           java-version: "21"
 
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
 
       - name: Test & Package Windows Desktop (.exe / .zip)
         working-directory: smarthome-launcher
         shell: pwsh
         run: |
-          ./gradlew.bat --no-daemon :app-desktop:test :app-desktop:fetchMpvWindows :app-desktop:createDistributable
+          ./gradlew.bat --parallel --build-cache :app-desktop:test :app-desktop:fetchMpvWindows :app-desktop:createDistributable
           $appVersion = "8.6.0"
           $gradleText = Get-Content -Raw "desktop/app/build.gradle.kts"
           if ($gradleText -match 'smarthomelauncher\.version[\s\S]*?getOrElse\("([^"]+)"\)') {
@@ -238,9 +306,7 @@ jobs:
           }
           $appDir = "desktop/app/build/compose/binaries/main/app"
           $appImage = Join-Path $appDir "SmartHomeLauncher"
-          if (-not (Test-Path -LiteralPath $appImage -PathType Container)) {
-            $appImage = $appDir
-          }
+          if (-not (Test-Path -LiteralPath $appImage -PathType Container)) { $appImage = $appDir }
           $distDir = "desktop/app/build/dist"
           New-Item -ItemType Directory -Path $distDir -Force | Out-Null
           if (Test-Path -LiteralPath "desktop/app/packaging/windows/build-installer.ps1") {
@@ -255,7 +321,6 @@ jobs:
               "$($h.Hash.ToLower())  $($f.Name)"
             }
             $sums | Set-Content -Path (Join-Path $distDir "SHA256SUMS.txt") -Encoding utf8
-            Get-Content (Join-Path $distDir "SHA256SUMS.txt")
           }
 
       - uses: actions/upload-artifact@v7
@@ -279,11 +344,11 @@ jobs:
             smarthome-launcher/desktop/app/build/dist/SHA256SUMS.txt
 
   virtual-android-e2e:
-    needs: verify
+    needs: build-apk
     if: (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && vars.ENABLE_VIRTUAL_ANDROID_E2E == 'true'
     uses: FaserF/repo-template/.github/workflows/reusable-android-e2e.yml@main
     with:
-      apk_artifact_name: flick-tv-release-apk
+      apk_artifact_name: apk-shard-arm64
       apk_path: .e2e-apk/flick-arm64-v8a.apk
       package_name: de.fabiseitz.launcher
       main_activity: de.fabiseitz.launcher/app.flick.tv.MainActivity

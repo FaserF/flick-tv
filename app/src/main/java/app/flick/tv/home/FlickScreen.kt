@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.focus.FocusRequester
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -126,6 +127,7 @@ fun FlickScreen(
     seerrTrending: List<de.faserf.mediahub.SeerrDiscoverItem> = emptyList(),
     onSeerrItemClick: (de.faserf.mediahub.SeerrDiscoverItem) -> Unit = {},
     onOpenUnifiedSettings: (() -> Unit)? = null,
+    onMoveUpToHeader: (() -> Unit)? = null,
 ) {
     if (state.recoveryRequired) {
         RecoveryScreen(actions.openRecoverySettings)
@@ -170,8 +172,12 @@ fun FlickScreen(
     LaunchedEffect(activeRowKey) {
         if (activeRowKey != "continue_watching" && activeRowKey != "jellyfin_recs" && activeRowKey != "seerr_trending") onContinueFocus(null)
     }
-    LaunchedEffect(homeListState.firstVisibleItemIndex, homeListState.firstVisibleItemScrollOffset) {
-        onHeroMetaVisible(homeListState.firstVisibleItemIndex == 0 && homeListState.firstVisibleItemScrollOffset < 40)
+    LaunchedEffect(homeListState) {
+        snapshotFlow {
+            homeListState.firstVisibleItemIndex == 0 && homeListState.firstVisibleItemScrollOffset < 40
+        }
+            .distinctUntilChanged()
+            .collect { onHeroMetaVisible(it) }
     }
     var focusedIndexInRow by remember { mutableIntStateOf(0) }
     var lastBackPressMs by remember { mutableStateOf(0L) }
@@ -239,12 +245,15 @@ fun FlickScreen(
         if (moving != null && moving !in byPackage) moving = null
     }
     DisposableEffect(movePress) { onDispose { movePress.cancel() } }
+    val orderedRows = remember(rowOrder, hiddenRows) {
+        rowOrder.filter { it !in hiddenRows }.distinct().ifEmpty { listOf("your_apps") }
+    }
     SideEffect {
         val valid = displayedApps.map { "app:" + it.packageName }.toSet() +
             state.continueItems.map { "show:" + it.id } +
             smartFeed.map { "feed:" + it.id } +
             state.previewChannels.flatMap { ch -> ch.items.map { "channel:${ch.id}:${it.id}" } } +
-            setOf("home-assistant", "settings", "wallpaper", "all-apps")
+            setOf("feed:hero", "home-assistant", "settings", "wallpaper", "all-apps")
         requesters.keys.retainAll(valid)
     }
     fun openPanel(destination: HomePanel) {
@@ -439,6 +448,15 @@ fun FlickScreen(
                 if (event.type == KeyEventType.KeyDown && !child) openSettings()
                 return@onPreviewKeyEvent true
             }
+            if (moving == null && panel == null && backgroundEnabled &&
+                event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp &&
+                onMoveUpToHeader != null &&
+                homeListState.firstVisibleItemIndex == 0 &&
+                activeRowKey == orderedRows.firstOrNull()
+            ) {
+                onMoveUpToHeader()
+                return@onPreviewKeyEvent true
+            }
             val packageName = moving ?: return@onPreviewKeyEvent false
             if (panel != null || !backgroundEnabled) return@onPreviewKeyEvent false
             if (event.type == KeyEventType.KeyDown && event.key in listOf(Key.DirectionLeft, Key.DirectionRight)) {
@@ -466,9 +484,6 @@ fun FlickScreen(
         }) {
         key(profile.id) {
             // Live rotating 4K wallpaper is rendered edge-to-edge behind all tabs in MainActivity.
-        }
-        val orderedRows = remember(rowOrder, hiddenRows) {
-            rowOrder.filter { it !in hiddenRows }.distinct().ifEmpty { listOf("your_apps") }
         }
         val rowStartPad = TvLayout.SafeHorizontal + TvLayout.HomeRowPadding
         LazyColumn(

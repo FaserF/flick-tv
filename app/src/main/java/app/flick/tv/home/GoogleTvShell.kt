@@ -78,7 +78,7 @@ internal const val SUB_TAB_TOP_INSET_DP = 92
 
 internal fun subTabScrimAlpha(isSubTab: Boolean): Float = if (isSubTab) SUB_TAB_SCRIM_ALPHA else 0f
 
-internal fun shouldCollapseActiveTab(isActive: Boolean): Boolean = isActive
+internal fun shouldCollapseActiveTab(isActive: Boolean): Boolean = false
 
 internal fun topBarGradientStops(isScrolled: Boolean): Array<Pair<Float, Color>> =
     if (isScrolled) {
@@ -126,6 +126,7 @@ fun GoogleTvTopTabs(
     showWeather: Boolean = true,
     weather: WeatherReading? = null,
     onMoveDown: (() -> Unit)? = null,
+    headerFocusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier,
 ) {
     val navAlpha by animateFloatAsState(if (isIdle) 0.55f else 1f, tween(if (isIdle) 420 else 120), label = "navAlpha")
@@ -167,59 +168,53 @@ fun GoogleTvTopTabs(
             visibleTabs.forEach { tab ->
                 val isActive = tab == selected
                 val labelColor by animateColorAsState(
-                    targetValue = if (isActive) Color.White else Color(0xA6E2E8F0),
-                    animationSpec = tween(180),
+                    targetValue = if (isActive) Color.White else Color(0xB8E2E8F0),
+                    animationSpec = tween(160),
                     label = "tabColor_${tab.name}",
                 )
+                val bgColor by animateColorAsState(
+                    targetValue = if (isActive) Color(0x28FFFFFF) else Color.Transparent,
+                    animationSpec = tween(160),
+                    label = "tabBg_${tab.name}",
+                )
+                val pillShape = RoundedCornerShape(999.dp)
+                val tabModifier = if (isActive && headerFocusRequester != null) {
+                    Modifier.focusRequester(headerFocusRequester).focusRequester(tabRequesters.getValue(tab))
+                } else {
+                    Modifier.focusRequester(tabRequesters.getValue(tab))
+                }
                 Surface(
                     onClick = { onSelect(tab) },
-                    modifier = Modifier
-                        .focusRequester(tabRequesters.getValue(tab)),
-                    shape = ClickableSurfaceDefaults.shape(if (isActive) CircleShape else RoundedCornerShape(8.dp)),
+                    modifier = tabModifier,
+                    shape = ClickableSurfaceDefaults.shape(pillShape),
                     colors = ClickableSurfaceDefaults.colors(
-                        containerColor = if (isActive) Color(0x2EFFFFFF) else Color.Transparent,
+                        containerColor = bgColor,
                         contentColor = labelColor,
-                        focusedContainerColor = Color(0x3DFFFFFF),
-                        focusedContentColor = Color.White,
+                        focusedContainerColor = Color(0xFFE8EAED),
+                        focusedContentColor = Color(0xFF141820),
                     ),
                     border = ClickableSurfaceDefaults.border(
-                        border = if (isActive) Border(BorderStroke(0.8.dp, Color(0x40FFFFFF)), shape = CircleShape) else Border.None,
-                        focusedBorder = Border(BorderStroke(1.2.dp, Color(0x99FFFFFF)), shape = if (isActive) CircleShape else RoundedCornerShape(8.dp)),
+                        border = if (isActive) Border(BorderStroke(1.dp, Color(0x48FFFFFF)), shape = pillShape) else Border.None,
+                        focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = pillShape),
                     ),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
                 ) {
-                    if (shouldCollapseActiveTab(isActive)) {
-                        Box(
-                            modifier = Modifier.size(36.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = tab.icon,
-                                contentDescription = tab.label,
-                                tint = Color.White,
-                                modifier = Modifier.size(19.dp),
-                            )
-                        }
-                    } else {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            Text(
-                                tab.label,
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                            )
-                            Box(
-                                Modifier
-                                    .width(18.dp)
-                                    .height(2.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.Transparent),
-                            )
-                        }
+                    Row(
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        Icon(
+                            imageVector = tab.icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            tab.label,
+                            fontSize = 13.5.sp,
+                            fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                        )
                     }
                 }
             }
@@ -285,14 +280,14 @@ private fun HeaderNowPlayingPill(title: String, isPlaying: Boolean, onClick: () 
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(CircleShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color(0x40FFFFFF),
+            containerColor = Color(0x2EFFFFFF),
             contentColor = Color.White,
-            focusedContainerColor = Color(0x66FFFFFF),
-            focusedContentColor = Color.White,
+            focusedContainerColor = Color(0xFFE8EAED),
+            focusedContentColor = Color(0xFF141820),
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(0.8.dp, Color(0x33FFFFFF)), shape = CircleShape),
-            focusedBorder = Border(BorderStroke(1.2.dp, Color.White), shape = CircleShape),
+            border = Border(BorderStroke(0.8.dp, Color(0x38FFFFFF)), shape = CircleShape),
+            focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = CircleShape),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
         modifier = Modifier.height(34.dp).widthIn(max = 176.dp),
@@ -327,13 +322,13 @@ private fun MinimalIconButton(icon: ImageVector, desc: String, onClick: () -> Un
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent,
             contentColor = Color(0xDCE2E8F0),
-            focusedContainerColor = Color(0x33FFFFFF),
-            focusedContentColor = Color.White,
+            focusedContainerColor = Color(0xFFE8EAED),
+            focusedContentColor = Color(0xFF141820),
         ),
         border = ClickableSurfaceDefaults.border(
-            focusedBorder = Border(BorderStroke(1.dp, Color(0x66FFFFFF)), shape = CircleShape),
+            focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = CircleShape),
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
         modifier = Modifier.size(38.dp),
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

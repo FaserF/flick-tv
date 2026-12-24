@@ -46,9 +46,19 @@ class HomeHeaderTest {
         }
     }
 
-    @Test fun activeTabCollapsesToIconWhileInactiveStayText() {
-        assertEquals(true, shouldCollapseActiveTab(true))
+    @Test fun tabsStayStablePillsWithoutCollapsingToIcon() {
+        assertEquals(false, shouldCollapseActiveTab(true))
         assertEquals(false, shouldCollapseActiveTab(false))
         assertEquals("Media", LauncherTab.MoviesTv.label)
+    }
+
+    @Test fun rowVisualStyleKeepsConstantDimensionsAcrossFocusChanges() {
+        val active = resolveRowVisualStyle(isActive = true, isIdle = false, compactTiles = false)
+        val inactive = resolveRowVisualStyle(isActive = false, isIdle = false, compactTiles = false)
+        assertEquals(active.appTileWidthDp, inactive.appTileWidthDp)
+        assertEquals(active.mediaCardWidthDp, inactive.mediaCardWidthDp)
+        assertEquals(active.verticalPaddingDp, inactive.verticalPaddingDp)
+        assertEquals(active.headerSizeSp, inactive.headerSizeSp, 0.001f)
+        assertTrue(active.alpha > inactive.alpha)
     }
 }

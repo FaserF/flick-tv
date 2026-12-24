@@ -11,8 +11,9 @@ internal data class RowVisualStyle(
 )
 
 /**
- * Projectivy-inspired row sizing and contrast parameters.
- * Animating layout dp dimensions keeps card artwork razor sharp without bitmap upscaling blur.
+ * Stable row layout dimensions + Draw-phase contrast parameters.
+ * Keeping dp dimensions constant across active/inactive rows eliminates LazyColumn
+ * re-layout thrashing and D-Pad focus hangs when scrolling vertically.
  */
 internal fun resolveRowVisualStyle(
     isActive: Boolean,
@@ -21,20 +22,18 @@ internal fun resolveRowVisualStyle(
     fontScale: Float = 1f,
 ): RowVisualStyle {
     val activeAwake = isActive && !isIdle
-    val baseAppWidth = if (compactTiles) 112 else 132
-    val activeAppWidth = if (compactTiles) 134 else 158
     return RowVisualStyle(
         alpha = when {
             isIdle && !isActive -> 0.42f
             isIdle && isActive -> 0.82f
             isActive -> 1.0f
-            else -> 0.70f
+            else -> 0.72f
         },
-        headerSizeSp = (if (activeAwake) 17f else 14f) * fontScale,
+        headerSizeSp = 15.5f * fontScale,
         headerAlpha = if (activeAwake) 1.0f else 0.68f,
-        appTileWidthDp = if (activeAwake) activeAppWidth else baseAppWidth,
-        mediaCardWidthDp = if (activeAwake) 232 else 196,
-        verticalPaddingDp = if (activeAwake) 8 else 4,
-        cardFocusedScale = if (activeAwake) 1.12f else 1.06f,
+        appTileWidthDp = if (compactTiles) 120 else 142,
+        mediaCardWidthDp = 214,
+        verticalPaddingDp = 6,
+        cardFocusedScale = 1.08f,
     )
 }
