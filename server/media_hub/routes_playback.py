@@ -222,7 +222,7 @@ def build_playback_router(state: Any, get_user: Any) -> APIRouter:
         """Proxy upstream audio stream with HLS ffmpeg transcode and HTTP Range pass-through."""
         if not _is_safe_public_url(url):
             raise HTTPException(status_code=400, detail="Forbidden or invalid stream URL")
-        fwd_headers: dict[str, str] = {"User-Agent": "Media Hub-Media-Hub/1.0"}
+        fwd_headers: dict[str, str] = {"User-Agent": "SmartHomeLauncher-MediaHub/1.0"}
         fwd_headers.update(_get_cached_stream_headers(url))
         if _is_hls_url(url):
             return await _transcode_hls_stream(url, fwd_headers)

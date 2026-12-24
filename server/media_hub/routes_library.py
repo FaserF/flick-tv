@@ -140,9 +140,29 @@ def build_library_router(state: Any, get_user: Any, get_admin: Any) -> APIRouter
         await state.db.prune_expired_cache(0)
         return {"ok": True}
 
+    @router.get("/api/v1/user/likes", dependencies=user_auth)
+    async def list_user_likes() -> dict[str, Any]:
+        stats = await state.cache.get_liked_and_frequent()
+        return {"items": stats.get("liked") or []}
+
     @router.post("/api/v1/user/like", dependencies=user_auth)
     async def toggle_user_like(track: dict[str, Any], liked: bool = True) -> dict[str, Any]:
         ckey = await state.cache.set_liked(track, liked)
         return {"ok": True, "canonical_key": ckey, "liked": liked}
+
+    @router.delete("/api/v1/user/like", dependencies=user_auth)
+    async def remove_user_like(track_id: str = "", title: str = "", artist: str = "") -> dict[str, Any]:
+        ckey = await state.cache.set_liked({"id": track_id, "title": title, "artist": artist}, False)
+        return {"ok": True, "canonical_key": ckey, "liked": False}
+
+    @router.post("/api/v1/resolve/trackinfo", dependencies=user_auth)
+    async def resolve_track_info(track: dict[str, Any]) -> dict[str, Any]:
+        ext_info = await asyncio.to_thread(state.extensions.call_ordered, "trackinfo", track)
+        return {
+            "ok": True,
+            "track": track,
+            "metadata": ext_info.get("result") if isinstance(ext_info, dict) else None,
+            "extension_id": ext_info.get("extension_id") if isinstance(ext_info, dict) else None,
+        }
 
     return router

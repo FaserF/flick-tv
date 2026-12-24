@@ -251,6 +251,7 @@
   };
 
   Object.defineProperty(global, 'myspoti', { value: api, writable: false, configurable: false });
+  Object.defineProperty(global, 'orpheon', { value: api, writable: false, configurable: false });
   Object.defineProperty(global, 'mediahub', { value: api, writable: false, configurable: false });
   global.console = {
     log: api.log,

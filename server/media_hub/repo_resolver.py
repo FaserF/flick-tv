@@ -22,7 +22,7 @@ _DEFAULT_CACHE = ETagReleaseCache(
     ttl_seconds=1800.0,
     force_cooldown_seconds=60.0,
     timeout_seconds=15.0,
-    user_agent="Media Hub-Media-Hub/1.0",
+    user_agent="SmartHomeLauncher-MediaHub/1.0",
 )
 _SYNC_MUTEX = HeartbeatMutex(
     lock_path=_DATA_DIR / ".repo_sync.lock",
@@ -179,7 +179,7 @@ async def fetch_repo_feed(
     cache: ETagReleaseCache | None = None,
 ) -> dict[str, Any]:
     """Fetch a Media Hub/MediaHub index.json or auto-resolve a bare GitHub/GitLab extension repo."""
-    headers = {"User-Agent": "Media Hub-Media-Hub/1.0"}
+    headers = {"User-Agent": "SmartHomeLauncher-MediaHub/1.0"}
     if github_token:
         headers["Authorization"] = f"Bearer {github_token}"
     active_cache = cache or _DEFAULT_CACHE

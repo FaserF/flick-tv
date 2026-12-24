@@ -25,6 +25,7 @@ from .routes_auth_helpers import (
     ProviderCookieLoginRequest,
     ProviderLoginStartRequest,
     TvPairApproveRequest,
+    build_native_claim_response,
     build_native_intent_link,
     detect_cdp_profile,
     extract_native_handoff_next,
@@ -156,16 +157,9 @@ def build_auth_router(state: MediaHubState) -> APIRouter:
         )
 
     @router.get("/api/v1/auth/native-claim")
-    async def native_auth_claim(code: str = "") -> RedirectResponse:
-        """Consume a single-use handoff code inside the APK WebView and set the session cookie."""
-        claimed = native_handoff.consume(code)
-        if not claimed:
-            return RedirectResponse(url="/?oidc_error=handoff_expired", status_code=302, headers=NO_CACHE_HEADERS)
-        principal, next_path = claimed
-        cookie = state.auth.issue_session_cookie(principal)
-        resp = RedirectResponse(url=_sanitize_redirect_after(next_path), status_code=302, headers=NO_CACHE_HEADERS)
-        resp.set_cookie(SESSION_COOKIE_NAME, cookie, httponly=True, samesite="lax", path="/", max_age=30 * 86400)
-        return resp
+    async def native_auth_claim(code: str = "", format: str = "") -> Response:
+        """Consume a single-use handoff code and return a JSON device token or set session cookie."""
+        return build_native_claim_response(state, native_handoff.consume(code), fmt=format, cookie_name=SESSION_COOKIE_NAME)
 
     @router.get("/api/v1/auth/providers")
     async def auth_providers(request: Request) -> dict[str, Any]:

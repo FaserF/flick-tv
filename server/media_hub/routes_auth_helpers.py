@@ -36,7 +36,7 @@ def extract_native_handoff_next(redirect_after: str) -> str | None:
 def build_native_intent_link(code: str) -> str:
     """Build an Android Chrome `intent://` URI with custom-scheme fallback."""
     encoded = quote(code, safe="")
-    return f"intent://auth-callback?code={encoded}#Intent;scheme=mediahub;package=de.fabiseitz.mediahub;end"
+    return f"intent://auth-callback?code={encoded}#Intent;scheme=mediahub;package=de.fabiseitz.launcher;end"
 
 
 class LoginRequest(BaseModel):
@@ -262,3 +262,42 @@ async def detect_cdp_profile(state: MediaHubState, norm_prov: str) -> dict[str, 
         if res_info.get("id") or res_info.get("profile_url"):
             return res_info
     return None
+
+
+def build_native_claim_response(
+    state: Any,
+    claimed: tuple[Any, str] | None,
+    *,
+    fmt: str = "",
+    cookie_name: str = "mediahub_session",
+) -> Any:
+    """Build JSON token exchange or cookie-redirect response for `/api/v1/auth/native-claim`."""
+    from fastapi.responses import JSONResponse, RedirectResponse
+
+    want_json = fmt.lower() == "json"
+    if not claimed:
+        if want_json:
+            return JSONResponse({"ok": False, "error": "handoff_expired"}, status_code=401, headers=NO_CACHE_HEADERS)
+        return RedirectResponse(url="/?oidc_error=handoff_expired", status_code=302, headers=NO_CACHE_HEADERS)
+    principal, next_path = claimed
+    cookie = state.auth.issue_session_cookie(principal)
+    if want_json:
+        return JSONResponse(
+            {
+                "ok": True,
+                "access_token": cookie,
+                "token": cookie,
+                "next": sanitize_redirect_after(next_path),
+                "user": {
+                    "user_id": principal.user_id,
+                    "role": principal.role,
+                    "provider": principal.provider,
+                    "account_handle": principal.account_handle,
+                    "display_name": principal.display_name,
+                },
+            },
+            headers=NO_CACHE_HEADERS,
+        )
+    resp = RedirectResponse(url=sanitize_redirect_after(next_path), status_code=302, headers=NO_CACHE_HEADERS)
+    resp.set_cookie(cookie_name, cookie, httponly=True, samesite="lax", path="/", max_age=30 * 86400)
+    return resp

@@ -1,4 +1,4 @@
-"""Auto-installer/updater for FaserF/ha-mediahub custom integration in Home Assistant."""
+"""Auto-installer/updater for FaserF/ha-smarthome-launcher custom integration in Home Assistant."""
 
 from __future__ import annotations
 
@@ -11,9 +11,12 @@ from pathlib import Path
 
 import httpx
 
+from .ha_addon_base.github_api import async_httpx_addon_github_get
+
 _LOGGER = logging.getLogger("media_hub.integration_installer")
 
-_REPO = "FaserF/ha-mediahub"
+_REPO = "FaserF/ha-smarthome-launcher"
+_DOMAIN = "smarthome_launcher"
 _CANDIDATE_ROOTS = (Path("/config"), Path("/homeassistant"))
 
 
@@ -40,8 +43,8 @@ def _read_local_version(dest_dir: Path) -> str:
         return ""
 
 
-async def ensure_ha_mediahub_integration(*, enabled: bool = True) -> dict[str, str]:
-    """Install or update FaserF/ha-mediahub into /config/custom_components/mediahub when enabled."""
+async def ensure_ha_mediahub_integration(*, enabled: bool = True, github_token: str | None = None) -> dict[str, str]:
+    """Install or update FaserF/ha-smarthome-launcher into /config/custom_components/smarthome_launcher."""
     if not enabled:
         return {"status": "disabled"}
 
@@ -49,20 +52,26 @@ async def ensure_ha_mediahub_integration(*, enabled: bool = True) -> dict[str, s
     if cc_dir is None:
         return {"status": "skipped", "reason": "No writable /config or /homeassistant directory"}
 
-    dest_dir = cc_dir / "mediahub"
+    dest_dir = cc_dir / _DOMAIN
     local_ver = _read_local_version(dest_dir)
     headers: dict[str, str] = {
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "faserf-update/8.4.0 (media-hub)",
+        "User-Agent": "SmartHomeLauncher-MediaHub/2.0",
     }
 
     try:
         async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
-            rel_resp = await client.get(f"https://api.github.com/repos/{_REPO}/releases/latest", headers=headers)
-            if rel_resp.status_code == 200:
-                tag = str(rel_resp.json().get("tag_name") or "").lstrip("v").strip()
-                zip_url = str(rel_resp.json().get("zipball_url") or "")
+            status_code, body, _hdrs, _src = await async_httpx_addon_github_get(
+                client,
+                f"/repos/{_REPO}/releases/latest",
+                github_token=github_token,
+                user_agent="SmartHomeLauncher-MediaHub/2.0",
+            )
+            if status_code == 200 and body:
+                rel_json = json.loads(body.decode("utf-8"))
+                tag = str(rel_json.get("tag_name") or "").lstrip("v").strip()
+                zip_url = str(rel_json.get("zipball_url") or "")
             else:
                 tag = ""
                 zip_url = f"https://github.com/{_REPO}/archive/refs/heads/main.zip"
@@ -72,25 +81,29 @@ async def ensure_ha_mediahub_integration(*, enabled: bool = True) -> dict[str, s
 
             if not zip_url:
                 zip_url = f"https://github.com/{_REPO}/archive/refs/heads/main.zip"
-            dl = await client.get(zip_url, headers=headers)
+            dl_headers = dict(headers)
+            if github_token:
+                dl_headers["Authorization"] = f"Bearer {github_token}"
+            dl = await client.get(zip_url, headers=dl_headers)
             dl.raise_for_status()
 
+        marker = f"/custom_components/{_DOMAIN}/"
         with zipfile.ZipFile(io.BytesIO(dl.content), "r") as zf:
-            members = [n for n in zf.namelist() if "/custom_components/mediahub/" in n and not n.endswith("/")]
+            members = [n for n in zf.namelist() if marker in n and not n.endswith("/")]
             if not members:
-                return {"status": "skipped", "reason": "Archive missing custom_components/mediahub"}
-            tmp_dir = cc_dir / ".mediahub_tmp"
+                return {"status": "skipped", "reason": f"Archive missing custom_components/{_DOMAIN}"}
+            tmp_dir = cc_dir / f".{_DOMAIN}_tmp"
             if tmp_dir.exists():
                 shutil.rmtree(tmp_dir)
             tmp_dir.mkdir(parents=True, exist_ok=True)
             tmp_root = tmp_dir.resolve()
             for member in members:
-                rel_path = member.split("/custom_components/mediahub/", 1)[1]
+                rel_path = member.split(marker, 1)[1]
                 out_path = (tmp_dir / rel_path).resolve()
                 try:
                     out_path.relative_to(tmp_root)
                 except ValueError:
-                    _LOGGER.warning("Blocked unsafe zip member in ha-mediahub archive: %s", member)
+                    _LOGGER.warning("Blocked unsafe zip member in %s archive: %s", _DOMAIN, member)
                     continue
                 out_path.parent.mkdir(parents=True, exist_ok=True)
                 out_path.write_bytes(zf.read(member))
@@ -100,8 +113,8 @@ async def ensure_ha_mediahub_integration(*, enabled: bool = True) -> dict[str, s
             tmp_dir.rename(dest_dir)
 
         new_ver = _read_local_version(dest_dir)
-        _LOGGER.info("Installed/updated ha-mediahub integration (v%s) at %s", new_ver or "main", dest_dir)
+        _LOGGER.info("Installed/updated %s integration (v%s) at %s", _DOMAIN, new_ver or "main", dest_dir)
         return {"status": "installed", "version": new_ver or tag or "main"}
     except Exception as exc:  # noqa: BLE001
-        _LOGGER.debug("ha-mediahub auto-install skipped: %s", exc)
+        _LOGGER.debug("%s auto-install skipped: %s", _DOMAIN, exc)
         return {"status": "error", "detail": str(exc)}

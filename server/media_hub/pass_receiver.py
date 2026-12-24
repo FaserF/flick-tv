@@ -21,6 +21,8 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 _LOGGER = logging.getLogger("media_hub.pass")
 PASS_INFO = b"mediahub-pass-v1"
+PASS_INFO_ALIASES: tuple[bytes, ...] = (b"mediahub-pass-v1", b"orpheon-pass-v1")
+PASS_SCHEMES: frozenset[str] = frozenset({"mediahub", "orpheon"})
 
 
 def _b64url(data: bytes) -> str:
@@ -109,8 +111,17 @@ class PassReceiver:
         if not isinstance(peer_pub, ec.EllipticCurvePublicKey):
             raise ValueError("Invalid sender EC public key")
         shared = self.active.private_key.exchange(ec.ECDH(), peer_pub)
-        aes_key = _hkdf_sha256_expand_one(self.active.token, shared, PASS_INFO)
-        plaintext = AESGCM(aes_key).decrypt(nonce, box, self.active.token)
+        plaintext: bytes | None = None
+        last_err: Exception | None = None
+        for info_label in PASS_INFO_ALIASES:
+            aes_key = _hkdf_sha256_expand_one(self.active.token, shared, info_label)
+            try:
+                plaintext = AESGCM(aes_key).decrypt(nonce, box, self.active.token)
+                break
+            except Exception as exc:  # noqa: BLE001 — try next protocol HKDF label
+                last_err = exc
+        if plaintext is None:
+            raise ValueError(f"Failed to decrypt PassPayload with supported info labels: {last_err}") from last_err
         payload = json.loads(plaintext.decode("utf-8"))
         if not isinstance(payload, dict):
             raise ValueError("PassPayload must be a JSON object")

@@ -26,10 +26,33 @@ KEY_STATIC_DIR = web.AppKey("static_dir", Path)
 KEY_HTTP_SESSION = web.AppKey("http", aiohttp.ClientSession)
 
 MEDIA_HUB_PREFIXES: tuple[str, ...] = (
+    "/api/mcp",
     "/api/media/",
     "/api/playback/",
     "/api/extensions/",
     "/api/v1/extensions/",
+    "/api/v1/auth/",
+    "/api/v1/playback/",
+    "/api/v1/audio/",
+    "/api/v1/library/",
+    "/api/v1/home",
+    "/api/v1/history/",
+    "/api/v1/search",
+    "/api/v1/collection/",
+    "/api/v1/stream/",
+    "/api/v1/resolve/",
+    "/api/v1/lyrics/",
+    "/api/v1/radio/",
+    "/api/v1/user/",
+    "/api/v1/cache/",
+    "/api/v1/pass/",
+    "/api/v1/vault/",
+    "/api/v1/ecosystem/",
+    "/api/v1/sync/",
+    "/api/v1/video/",
+    "/api/v1/guides/",
+    "/api/v1/settings/",
+    "/api/v1/launcher/backups",
     "/api/cast/",
     "/api/v1/cast/",
     "/api/together/",
@@ -228,6 +251,8 @@ def create_gateway_app(
                 allow_redirects=False,
             ) as upstream_resp:
                 resp_headers = {k: v for k, v in upstream_resp.headers.items() if k.lower() not in HOP_BY_HOP_HEADERS}
+                if request.path.startswith("/api/v1/stream/"):
+                    resp_headers.setdefault("Access-Control-Expose-Headers", "Content-Range, Accept-Ranges, Content-Length")
                 stream = web.StreamResponse(status=upstream_resp.status, headers=resp_headers)
                 await stream.prepare(request)
                 async for chunk in upstream_resp.content.iter_chunked(64 * 1024):
