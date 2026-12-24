@@ -259,8 +259,9 @@ async def try_intercept_native_assistant_command(
     if is_reminder:
         seconds = parse_duration_seconds(lower)
         if seconds and seconds > 0:
-            rem_match = re.search(r"(?:an|dass|to|about)\s+(.+)$", text, re.IGNORECASE)
-            label = rem_match.group(1).strip() if rem_match else "Hermes Reminder"
+            rem_match = re.search(r"\b(?:an|dass|to|about)\s+", text, re.IGNORECASE)
+            raw_label = text[rem_match.end() :].splitlines()[0].strip() if rem_match else ""
+            label = raw_label or "Hermes Reminder"
             rec = schedule_cross_device_timer(
                 seconds=seconds,
                 label=label,

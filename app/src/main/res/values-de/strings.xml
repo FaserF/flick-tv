@@ -174,6 +174,7 @@
     <string name="phone_settings_swipe_down">Nach unten wischen</string>
     <string name="phone_settings_double_tap">Doppeltippen auf freie Fläche</string>
     <string name="phone_settings_unhide">Einblenden</string>
+    <string name="phone_settings_set_live_wallpaper">Als nativen Live-Hintergrund festlegen</string>
     <string name="phone_lock_title">Systemgesten aktivieren</string>
     <string name="phone_lock_open_accessibility">Bedienungshilfen öffnen</string>
     <string name="phone_lock_use_ai">Stattdessen Hermes / Gemini nutzen</string>

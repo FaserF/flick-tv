@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Download, X } from "lucide-react";
 import { APP_IDENTITY } from "../config/appIdentity";
 
-const DISMISS_KEY = "shl_pwa_banner_dismissed_v1";
+const DISMISS_STORAGE_ID = "shl_pwa_banner_dismissed_v1";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -22,7 +22,7 @@ export function isStandalonePwa(): boolean {
 
 function readDismissed(): boolean {
   try {
-    return window.localStorage.getItem(DISMISS_KEY) === "1";
+    return window.localStorage.getItem(DISMISS_STORAGE_ID) === "1";
   } catch {
     return false;
   }
@@ -30,7 +30,7 @@ function readDismissed(): boolean {
 
 function persistDismissed(): void {
   try {
-    window.localStorage.setItem(DISMISS_KEY, "1");
+    window.localStorage.setItem(DISMISS_STORAGE_ID, "1");
   } catch {
     // ignore storage errors
   }

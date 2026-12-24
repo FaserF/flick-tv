@@ -5,7 +5,9 @@ FROM node:24-alpine AS web-builder
 COPY app-identity.json /app-identity.json
 WORKDIR /web
 COPY web/package*.json web/.npmrc* ./
-RUN npm install --no-audit --no-fund --legacy-peer-deps
+COPY scripts/install_frontend_with_fallback.sh /usr/local/bin/install_frontend_with_fallback.sh
+RUN --mount=type=secret,id=NODE_AUTH_TOKEN \
+    sh /usr/local/bin/install_frontend_with_fallback.sh /web "$(cat /run/secrets/NODE_AUTH_TOKEN 2>/dev/null || true)"
 COPY web/ ./
 RUN npm run build
 

@@ -175,6 +175,7 @@
     <string name="phone_settings_swipe_down">Swipe Down</string>
     <string name="phone_settings_double_tap">Double Tap Empty Space</string>
     <string name="phone_settings_unhide">Unhide</string>
+    <string name="phone_settings_set_live_wallpaper">Set as Native Live Wallpaper</string>
     <string name="phone_lock_title">Enable System Gestures</string>
     <string name="phone_lock_open_accessibility">Open Accessibility Settings</string>
     <string name="phone_lock_use_ai">Use Hermes / Gemini instead</string>

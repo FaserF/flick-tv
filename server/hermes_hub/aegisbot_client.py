@@ -5,12 +5,13 @@ from __future__ import annotations
 import json
 import logging
 import os
-import re
 import urllib.error
 import urllib.request
 from typing import Any
 
 import aiohttp
+
+from .telegram_notify_state import strip_html_tags
 
 log = logging.getLogger("hub.aegisbot_client")
 
@@ -96,7 +97,7 @@ def _emergency_telegram_post_sync(
     except urllib.error.HTTPError as exc:
         if exc.code == 400 and payload.get("parse_mode"):
             payload.pop("parse_mode", None)
-            payload["text"] = re.sub(r"<[^>]+>", "", text)[:4096]
+            payload["text"] = strip_html_tags(text)[:4096]
             try:
                 fb_req = urllib.request.Request(
                     url,

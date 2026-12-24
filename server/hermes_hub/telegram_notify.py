@@ -18,6 +18,7 @@ from .telegram_notify_state import (
     maybe_publish_tv_hud_mqtt,
     normalize_du_and_html,
     record_sent_notification,
+    strip_html_tags,
     upsert_tag,
 )
 
@@ -137,7 +138,7 @@ def send_telegram(
             from .calls import broadcast_event, is_user_actively_present
 
             if is_user_actively_present():
-                clean_preview = re.sub(r"<[^>]+>", "", html_text).strip()
+                clean_preview = strip_html_tags(html_text).strip()
                 broadcast_event("notification.in_app", {"title": "Hermes Update", "message": clean_preview[:240], "thread_id": thread_id})
                 return
         except Exception as exc:
