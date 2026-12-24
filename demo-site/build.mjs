@@ -47,7 +47,7 @@ function main() {
 
   const webIndexPath = path.join(WEB_HUB_OUT, "index.html");
   if (fs.existsSync(webIndexPath)) {
-    const cfgScript = `<style>html.is-embedded #faserf-demo-bar{display:none!important}#faserf-demo-bar a{white-space:nowrap}</style><script>if(location.search.includes("embed=1"))document.documentElement.classList.add("is-embedded");window.__FASERF_DEMO_CONFIG__=${JSON.stringify({
+    const cfgScript = `<style>html.is-embedded #faserf-demo-bar{display:none!important}html:not(.is-embedded) body{padding-bottom:5.5rem}#faserf-demo-bar a{white-space:nowrap}</style><script>if(location.search.includes("embed=1"))document.documentElement.classList.add("is-embedded");window.__FASERF_DEMO_CONFIG__=${JSON.stringify({
       backUrl: "../",
       fixtures: fixtureJson.fixtures || {},
       initialState: fixtureJson.initialState || {},

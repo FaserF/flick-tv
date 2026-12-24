@@ -5,6 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark light" />
     <title>Smart Home Launcher — Multi-Device Live Demo Studio</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("faserf-theme");
+          var mode = (saved === "light" || saved === "dark")
+            ? saved
+            : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+          document.documentElement.dataset.faserfTheme = mode;
+        } catch (_) {}
+      })();
+    </script>
     <link rel="stylesheet" href="./studio.css" />
   </head>
   <body>
