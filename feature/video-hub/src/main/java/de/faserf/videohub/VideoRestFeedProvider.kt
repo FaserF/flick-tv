@@ -43,6 +43,7 @@ object VideoRestFeedProvider {
                         id = "rest_recommended",
                         title = "Recommended & Trending",
                         kind = VideoFeedKind.RECOMMENDED,
+                        sourcePackage = "mediahub",
                         items = fromHub,
                     ),
                 )
@@ -56,6 +57,7 @@ object VideoRestFeedProvider {
                 id = "piped_trending",
                 title = "Trending",
                 kind = VideoFeedKind.RECOMMENDED,
+                sourcePackage = "piped",
                 items = fromPiped,
             ),
         )
@@ -126,11 +128,13 @@ object VideoRestFeedProvider {
                     add(
                         VideoSearchResult(
                             id = vid,
+                            videoId = vid,
                             title = title,
-                            subtitle = o.optString("uploaderName"),
+                            description = o.optString("uploaderName"),
                             thumbnailUrl = o.optString("thumbnail"),
-                            durationMs = o.optLong("duration", 0L).coerceAtLeast(0L) * 1000L,
-                            watchUrl = "https://www.youtube.com/watch?v=$vid",
+                            durationMillis = o.optLong("duration", 0L).coerceAtLeast(0L) * 1000L,
+                            sourcePackage = "piped",
+                            playbackUrl = "https://www.youtube.com/watch?v=$vid",
                         ),
                     )
                 }
@@ -151,10 +155,11 @@ object VideoRestFeedProvider {
                     title = title,
                     channelName = o.optString("channel_name"),
                     thumbnailUrl = o.optString("thumbnail_url"),
-                    durationMs = o.optLong("duration_ms", 0L),
+                    durationMillis = o.optLong("duration_ms", 0L),
                     isLive = o.optBoolean("is_live", false),
-                    watchUrl = o.optString("watch_url", "https://www.youtube.com/watch?v=$vid"),
-                    sourceKind = VideoFeedKind.RECOMMENDED,
+                    playbackUrl = o.optString("watch_url", "https://www.youtube.com/watch?v=$vid"),
+                    kind = VideoFeedKind.RECOMMENDED,
+                    sourcePackage = "mediahub",
                 ),
             )
         }
@@ -169,11 +174,13 @@ object VideoRestFeedProvider {
             add(
                 VideoSearchResult(
                     id = vid,
+                    videoId = vid,
                     title = title,
-                    subtitle = o.optString("channel_name"),
+                    description = o.optString("channel_name"),
                     thumbnailUrl = o.optString("thumbnail_url"),
-                    durationMs = o.optLong("duration_ms", 0L),
-                    watchUrl = o.optString("watch_url", "https://www.youtube.com/watch?v=$vid"),
+                    durationMillis = o.optLong("duration_ms", 0L),
+                    sourcePackage = "mediahub",
+                    playbackUrl = o.optString("watch_url", "https://www.youtube.com/watch?v=$vid"),
                 ),
             )
         }
@@ -193,10 +200,11 @@ object VideoRestFeedProvider {
                     title = title,
                     channelName = o.optString("uploaderName"),
                     thumbnailUrl = o.optString("thumbnail"),
-                    durationMs = durSec.coerceAtLeast(0L) * 1000L,
+                    durationMillis = durSec.coerceAtLeast(0L) * 1000L,
                     isLive = durSec < 0L,
-                    watchUrl = "https://www.youtube.com/watch?v=$vid",
-                    sourceKind = VideoFeedKind.RECOMMENDED,
+                    playbackUrl = "https://www.youtube.com/watch?v=$vid",
+                    kind = VideoFeedKind.RECOMMENDED,
+                    sourcePackage = "piped",
                 ),
             )
         }

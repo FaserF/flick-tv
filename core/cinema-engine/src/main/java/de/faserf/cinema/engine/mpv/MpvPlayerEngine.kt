@@ -462,8 +462,10 @@ class MpvPlayerEngine(
         }
 
         fun isArm32BitAbi(): Boolean {
+            val allAbis = Build.SUPPORTED_ABIS ?: return false
+            if (allAbis.isEmpty()) return false
             val supported64 = Build.SUPPORTED_64_BIT_ABIS.orEmpty()
-            val primary = Build.SUPPORTED_ABIS.firstOrNull().orEmpty()
+            val primary = allAbis.firstOrNull().orEmpty()
             return supported64.isEmpty() || primary.equals("armeabi-v7a", ignoreCase = true)
         }
 
