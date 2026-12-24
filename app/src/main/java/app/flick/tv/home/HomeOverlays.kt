@@ -14,6 +14,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.tv.material3.Text
 import androidx.tv.material3.MaterialTheme
 import coil.compose.AsyncImage
+import de.faserf.common.FaserfLogger
 import app.flick.tv.apps.AppEntry
 import app.flick.tv.profiles.ProfilePicker
 import app.flick.tv.profiles.ProfilePin
@@ -58,8 +59,20 @@ internal fun HomeOverlays(panel: HomePanel, state: HomeState, actions: HomeActio
         }
         is HomePanel.ContinueOptions -> TvDialog("", onDismiss = onClose, width = 300.dp) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AsyncImage(model = panel.item.artwork, contentDescription = null, contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(88.dp, 49.5.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)))
+                val safeArtwork = panel.item.artwork?.takeIf { DeniedArtworkAuthorities.isAllowed(it) }
+                if (safeArtwork != null) {
+                    AsyncImage(
+                        model = safeArtwork,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        onError = { err ->
+                            DeniedArtworkAuthorities.recordDeniedIfPermissionError(safeArtwork, err.result.throwable) { auth ->
+                                FaserfLogger.d("HomeOverlays", "Skipped non-exported artwork provider '$auth'")
+                            }
+                        },
+                        modifier = Modifier.size(88.dp, 49.5.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)),
+                    )
+                }
                 Text(panel.item.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             TvSettingRow("Remove from Continue watching", icon = Icons.Default.VisibilityOff, onClick = onRemoveContinue)

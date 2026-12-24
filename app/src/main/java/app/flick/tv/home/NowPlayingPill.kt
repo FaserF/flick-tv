@@ -57,6 +57,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
+import de.faserf.common.FaserfLogger
 import de.faserf.hamqtt.LauncherNotificationListenerService
 import kotlinx.coroutines.delay
 
@@ -140,10 +141,15 @@ fun NowPlayingPill(
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.size(28.dp),
                                 )
-                                media.artworkUri.isNotBlank() -> AsyncImage(
+                                media.artworkUri.isNotBlank() && DeniedArtworkAuthorities.isAllowed(media.artworkUri) -> AsyncImage(
                                     model = media.artworkUri,
                                     contentDescription = media.title,
                                     contentScale = ContentScale.Crop,
+                                    onError = { err ->
+                                        DeniedArtworkAuthorities.recordDeniedIfPermissionError(media.artworkUri, err.result.throwable) { auth ->
+                                            FaserfLogger.d("NowPlayingPill", "Skipped non-exported artwork provider '$auth'")
+                                        }
+                                    },
                                     modifier = Modifier.size(28.dp),
                                 )
                                 else -> Icon(Icons.Default.MusicNote, null, tint = accent, modifier = Modifier.size(16.dp))

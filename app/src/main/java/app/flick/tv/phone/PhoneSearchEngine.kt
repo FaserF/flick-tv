@@ -1,19 +1,9 @@
 // SPDX-License-Identifier: MIT
 package app.flick.tv.phone
 
-import android.content.pm.ApplicationInfo
 import app.flick.tv.apps.AppEntry
 import app.flick.tv.homeassistant.HaControl
 import kotlin.math.pow
-
-enum class PhoneAppCategory(val label: String) {
-    ALL("All"),
-    SMART_HOME("Smart Home"),
-    MEDIA("Media"),
-    SOCIAL("Social"),
-    TOOLS("Tools"),
-    GAMES("Games"),
-}
 
 data class PhoneSearchResults(
     val apps: List<AppEntry> = emptyList(),
@@ -99,31 +89,20 @@ object PhoneSearchEngine {
         apps: List<AppEntry>,
         category: PhoneAppCategory,
         hiddenPackages: Set<String>,
+        resolvedCategories: Map<String, PhoneAppCategory>? = null,
     ): List<AppEntry> {
         val visible = apps.filter { it.packageName !in hiddenPackages }
         if (category == PhoneAppCategory.ALL) return visible
-        return visible.filter { classify(it) == category }
+        return visible.filter { app ->
+            (resolvedCategories?.get(app.packageName) ?: classify(app)) == category
+        }
     }
 
-    fun classify(app: AppEntry): PhoneAppCategory {
-        val pkg = app.packageName.lowercase()
-        val name = app.name.lowercase()
-        if (pkg.startsWith("virtual.faserf.") || pkg.contains("homeassistant") || name.contains("remote") || name.contains("hermes") || name.contains("smart home")) {
-            return PhoneAppCategory.SMART_HOME
-        }
-        return when (app.category) {
-            ApplicationInfo.CATEGORY_GAME -> PhoneAppCategory.GAMES
-            ApplicationInfo.CATEGORY_AUDIO, ApplicationInfo.CATEGORY_VIDEO, ApplicationInfo.CATEGORY_IMAGE -> PhoneAppCategory.MEDIA
-            ApplicationInfo.CATEGORY_SOCIAL -> PhoneAppCategory.SOCIAL
-            ApplicationInfo.CATEGORY_PRODUCTIVITY, ApplicationInfo.CATEGORY_MAPS, ApplicationInfo.CATEGORY_NEWS -> PhoneAppCategory.TOOLS
-            else -> when {
-                listOf("spotify", "youtube", "netflix", "jellyfin", "plex", "twitch", "cinema", "music", "video", "camera", "photos", "smarttube").any { pkg.contains(it) || name.contains(it) } -> PhoneAppCategory.MEDIA
-                listOf("whatsapp", "telegram", "signal", "discord", "instagram", "messag", "mail", "dialer", "phone", "reddit").any { pkg.contains(it) || name.contains(it) } -> PhoneAppCategory.SOCIAL
-                listOf("game", "craft", "roblox", "steam").any { pkg.contains(it) || name.contains(it) } -> PhoneAppCategory.GAMES
-                else -> PhoneAppCategory.TOOLS
-            }
-        }
-    }
+    fun classify(
+        app: AppEntry,
+        capabilities: CapabilitySnapshot = PhoneAppCategorizer.capabilities.value,
+        overrides: Map<String, PhoneAppCategory> = emptyMap(),
+    ): PhoneAppCategory = PhoneAppCategorizer.classify(app, capabilities, overrides)
 
     private fun scorePrecomputed(item: PrecomputedSearchApp, ql: String): Int? {
         if (item.nameLower == ql) return 100

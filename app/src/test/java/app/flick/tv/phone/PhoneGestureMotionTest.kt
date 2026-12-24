@@ -130,6 +130,36 @@ class PhoneGestureMotionTest {
     }
 
     @Test
+    fun recentsHoldEligibleRequiresSlowSettledVelocity() {
+        assertEquals(false, isRecentsHoldEligible(progress = 0.30f, velocityYPxPerSec = -900f))
+        assertEquals(false, isRecentsHoldEligible(progress = 0.30f, velocityYPxPerSec = 250f))
+        assertEquals(false, isRecentsHoldEligible(progress = 0.30f, velocityYPxPerSec = 220f))
+        assertEquals(true, isRecentsHoldEligible(progress = 0.30f, velocityYPxPerSec = -120f))
+        assertEquals(true, isRecentsHoldEligible(progress = 0.30f, velocityYPxPerSec = 0f))
+        assertEquals(false, isRecentsHoldEligible(progress = 0.04f, velocityYPxPerSec = 0f))
+        assertEquals(false, isRecentsHoldEligible(progress = 0.80f, velocityYPxPerSec = 0f))
+    }
+
+    @Test
+    fun resetIfPartialClearsMidDragAndPreservesSettledOpen() = runTest {
+        val motion = PhoneDrawerMotion(this) { 1000f }
+
+        // Partial drag must reset to closed (0f)
+        motion.snapDrag(-184f)
+        assertEquals(0.4f, motion.currentFraction(), 0.001f)
+        motion.resetIfPartial()
+        advanceUntilIdle()
+        assertEquals(0.0f, motion.currentFraction(), 0.001f)
+        assertEquals(false, motion.isDragging)
+
+        // Fully settled open drawer must be preserved
+        motion.progress.snapTo(1.0f)
+        motion.resetIfPartial()
+        advanceUntilIdle()
+        assertEquals(1.0f, motion.currentFraction(), 0.001f)
+    }
+
+    @Test
     fun settleDecisionMatchesPixelThresholds() {
         assertEquals(true, shouldSettleDrawerOpen(fraction = 0.1f, velocityYPxPerSec = -1100f, flickThresholdPxPerSec = 950f))
         assertEquals(false, shouldSettleDrawerOpen(fraction = 0.9f, velocityYPxPerSec = 1100f, flickThresholdPxPerSec = 950f))

@@ -19,6 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.runtime.State
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 
 private const val PHONE_WIDGET_HOST_ID = 0xFA5E
 
@@ -141,3 +144,18 @@ fun resolveEffectivePhoneBackTarget(
 
 /** Safe helper to read predictive back progress cleanly from Compose lambdas. */
 fun readBackProgress(state: State<Float>): Float = state.value.coerceIn(0f, 1f)
+
+/** Resets residual partial drawer drags across Recents/app-switch lifecycle transitions. */
+@Composable
+fun ObservePhoneLifecycleForRecents(drawerMotion: PhoneDrawerMotion) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, drawerMotion) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP || event == Lifecycle.Event.ON_RESUME) {
+                drawerMotion.resetIfPartial()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+}

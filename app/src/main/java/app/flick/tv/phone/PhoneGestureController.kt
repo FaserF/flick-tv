@@ -7,7 +7,9 @@ import android.os.Build
 import android.os.IBinder
 import android.view.View
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
@@ -118,6 +120,38 @@ class PhoneDrawerMotion(
         }
     }
 
+    /** Smoothly settles residual swipe state without overshoot while SystemUI opens Recents. */
+    fun pauseForRecents() {
+        val start = currentFraction()
+        isDragging = false
+        dragOverride.floatValue = -1f
+        if (start <= 0.001f) {
+            scope.launch { progress.snapTo(0f) }
+            return
+        }
+        scope.launch {
+            if (start != progress.value) progress.snapTo(start)
+            progress.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+            )
+        }
+    }
+
+    /** Snaps drawer state back to closed immediately (used on lifecycle stop/resume cleanup). */
+    fun resetImmediate() {
+        isDragging = false
+        dragOverride.floatValue = -1f
+        scope.launch { progress.snapTo(0f) }
+    }
+
+    /** Resets only a partial/aborted drag so a fully settled open drawer is preserved. */
+    fun resetIfPartial() {
+        if (!isSettledOpen && currentFraction() > 0f) {
+            resetImmediate()
+        }
+    }
+
     /** Zero coroutine allocation per 120Hz pointer frame. */
     fun snapDrag(deltaY: Float) {
         if (!isDragging) isDragging = true
@@ -164,6 +198,13 @@ class PhoneDrawerMotion(
 
 /** Pure helper checking if a held drag falls inside the Swipe-Up-and-Hold Recents zone. */
 fun isRecentsHoldProgress(progress: Float): Boolean = progress in 0.08f..0.62f
+
+/** Pure helper requiring both mid-swipe progress and settled finger velocity for Recents. */
+fun isRecentsHoldEligible(
+    progress: Float,
+    velocityYPxPerSec: Float,
+    maxHoldVelocityPxPerSec: Float = 220f,
+): Boolean = isRecentsHoldProgress(progress) && abs(velocityYPxPerSec) < maxHoldVelocityPxPerSec
 
 /** Pure settle decision matching Pixel Launcher flick & threshold feel. */
 fun shouldSettleDrawerOpen(
@@ -218,6 +259,7 @@ fun Modifier.phoneHomeGestures(
 
             if (pressed.size >= 2) {
                 holdJob?.cancel()
+                holdJob = null
                 if (!twoFingerFired) {
                     val zoom = event.calculateZoom()
                     if (zoom < 0.84f) {
@@ -249,14 +291,18 @@ fun Modifier.phoneHomeGestures(
             }
             if (draggingDrawer) {
                 motion.snapDrag(delta.y)
-                if (abs(delta.y) > 4f) {
+                val curVelY = tracker.calculateVelocity().y
+                if (abs(delta.y) > 4f || !isRecentsHoldEligible(motion.currentFraction(), curVelY)) {
                     holdJob?.cancel()
-                    if (isRecentsHoldProgress(motion.currentFraction())) {
-                        holdJob = scope.launch {
-                            delay(185L)
-                            if (isRecentsHoldProgress(motion.currentFraction())) {
-                                recentsTriggered = true; motion.close(); onSwipeUpAndHoldRecents()
-                            }
+                    holdJob = null
+                }
+                if (holdJob == null && isRecentsHoldEligible(motion.currentFraction(), curVelY)) {
+                    holdJob = scope.launch {
+                        delay(220L)
+                        if (isRecentsHoldEligible(motion.currentFraction(), tracker.calculateVelocity().y)) {
+                            recentsTriggered = true
+                            motion.pauseForRecents()
+                            onSwipeUpAndHoldRecents()
                         }
                     }
                 }

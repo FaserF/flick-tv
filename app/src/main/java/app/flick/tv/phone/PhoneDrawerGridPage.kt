@@ -1,0 +1,321 @@
+// SPDX-License-Identifier: MIT
+package app.flick.tv.phone
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.flick.tv.R
+import app.flick.tv.apps.AppEntry
+import de.faserf.feature.pixelai.PixelAppSuggestionsRow
+import de.faserf.hamqtt.PhoneNotificationBadge
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
+
+internal data class DrawerLetterSection(
+    val letter: Char,
+    val apps: List<AppEntry>,
+)
+
+internal fun drawerLetterFor(name: String): Char {
+    val first = name.trim().firstOrNull()?.uppercaseChar() ?: return '#'
+    return if (first in 'A'..'Z') first else '#'
+}
+
+internal fun groupAppsByLetter(apps: List<AppEntry>): List<DrawerLetterSection> =
+    apps.groupBy { drawerLetterFor(it.name) }
+        .entries
+        .sortedWith(compareBy<Map.Entry<Char, List<AppEntry>>> { it.key == '#' }.thenBy { it.key })
+        .map { (ch, list) -> DrawerLetterSection(letter = ch, apps = list) }
+
+internal fun buildDrawerAlphabetIndex(
+    apps: List<AppEntry>,
+    sections: List<DrawerLetterSection>,
+    showSuggestions: Boolean,
+    showCategoryChips: Boolean,
+    showAlphabetHeaders: Boolean,
+): Map<Char, Int> {
+    var cursor = 0
+    if (showSuggestions) cursor++
+    if (showCategoryChips) cursor++
+    val indexMap = LinkedHashMap<Char, Int>()
+    if (showAlphabetHeaders) {
+        for (sec in sections) {
+            indexMap[sec.letter] = cursor
+            cursor += 1 + sec.apps.size
+        }
+    } else {
+        for (i in apps.indices) {
+            indexMap.putIfAbsent(drawerLetterFor(apps[i].name), cursor + i)
+        }
+    }
+    return indexMap
+}
+
+/**
+ * Single profile page (Personal or Work) inside the App Drawer `HorizontalPager`:
+ * - Scrolling Suggested Apps row at top
+ * - Ultra-compact Category Micro-Chips right below suggestions
+ * - Optional grouped A–Z headers when browsing ALL with > 20 apps
+ * - Auto-hides software keyboard on scroll
+ * - Private Space vault footer (Personal) or Work quiet-mode banner (Work)
+ */
+@Composable
+internal fun PhoneDrawerGridPage(
+    gridState: LazyGridState,
+    apps: List<AppEntry>,
+    allProfileApps: List<AppEntry>,
+    suggestedApps: List<AppEntry>,
+    availableCategories: List<PhoneAppCategory>,
+    selectedCategory: PhoneAppCategory,
+    badges: Map<String, PhoneNotificationBadge>,
+    config: PhoneLauncherConfig,
+    isWorkPage: Boolean,
+    isSearchMode: Boolean,
+    hasPrivateVault: Boolean,
+    privateApps: List<AppEntry>,
+    privateUnlocked: Boolean,
+    workProfile: AndroidUserProfileInfo?,
+    onSelectCategory: (PhoneAppCategory) -> Unit,
+    onLaunchApp: (AppEntry, Rect?) -> Unit,
+    onLongPressApp: (AppEntry, Rect?) -> Unit,
+    onTogglePrivateVault: () -> Unit,
+    onToggleWorkPause: (() -> Unit)?,
+    onHideKeyboard: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val cols = config.gridColumns.coerceIn(4, 8)
+    val showSuggestions = !isSearchMode && !isWorkPage && selectedCategory == PhoneAppCategory.ALL
+    val showCategoryChips = !isSearchMode && config.drawerCategoryChips && availableCategories.size > 1
+    val showAlphabetHeaders = !isSearchMode && selectedCategory == PhoneAppCategory.ALL && apps.size > 20
+
+    val sections = remember(apps, showAlphabetHeaders) {
+        if (showAlphabetHeaders) groupAppsByLetter(apps) else emptyList()
+    }
+    val letterIndex = remember(apps, sections, showSuggestions, showCategoryChips, showAlphabetHeaders) {
+        buildDrawerAlphabetIndex(apps, sections, showSuggestions, showCategoryChips, showAlphabetHeaders)
+    }
+    val letters = remember(letterIndex) { letterIndex.keys.toList() }
+
+    // Auto-hide software keyboard as soon as the user scrolls the grid.
+    LaunchedEffect(gridState) {
+        snapshotFlow { gridState.isScrollInProgress }
+            .distinctUntilChanged()
+            .filter { it }
+            .collect { onHideKeyboard() }
+    }
+
+    // Reset scroll position to top when the active category changes (skip initial render).
+    var lastCategory by remember { mutableStateOf(selectedCategory) }
+    LaunchedEffect(selectedCategory) {
+        if (lastCategory != selectedCategory) {
+            lastCategory = selectedCategory
+            gridState.scrollToItem(0)
+        }
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        LazyVerticalGrid(
+            state = gridState,
+            columns = GridCells.Fixed(cols),
+            contentPadding = PaddingValues(start = 14.dp, end = if (letters.size > 3 && !isSearchMode) 26.dp else 14.dp, top = 6.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            if (showSuggestions) {
+                item(key = "dr_suggestions", span = { GridItemSpan(cols) }) {
+                    DrawerSuggestedSection(
+                        suggestedApps = suggestedApps,
+                        allProfileApps = allProfileApps,
+                        badges = badges,
+                        config = config,
+                        onLaunchApp = { entry, rect -> onHideKeyboard(); onLaunchApp(entry, rect) },
+                        onLongPressApp = onLongPressApp,
+                    )
+                }
+            }
+
+            if (showCategoryChips) {
+                item(key = "dr_category_chips", span = { GridItemSpan(cols) }) {
+                    PhoneDrawerCategoryStrip(
+                        categories = availableCategories,
+                        selectedCategory = selectedCategory,
+                        onSelect = onSelectCategory,
+                        modifier = Modifier.padding(top = if (showSuggestions) 2.dp else 0.dp, bottom = 2.dp),
+                    )
+                }
+            }
+
+            if (!isSearchMode && selectedCategory != PhoneAppCategory.ALL && apps.isEmpty()) {
+                item(key = "dr_empty_category", span = { GridItemSpan(cols) }) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.phone_drawer_empty_category),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 13.5.sp,
+                        )
+                    }
+                }
+            } else if (showAlphabetHeaders) {
+                sections.forEach { section ->
+                    item(key = "dr_hdr_${section.letter}", span = { GridItemSpan(cols) }) {
+                        Text(
+                            text = section.letter.toString(),
+                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.fillMaxWidth().padding(start = 6.dp, top = 8.dp, bottom = 2.dp),
+                        )
+                    }
+                    items(section.apps, key = { "dr_${it.userSerial}_${it.packageName}" }) { entry ->
+                        PhoneAdaptiveIconTile(
+                            entry = entry,
+                            config = config,
+                            showLabel = config.showDrawerLabels,
+                            badgeCount = badges[entry.packageName]?.count ?: 0,
+                            fillCellWidth = true,
+                            onClick = { rect -> onHideKeyboard(); onLaunchApp(entry, rect) },
+                            onLongClick = { rect -> onLongPressApp(entry, rect) },
+                        )
+                    }
+                }
+            } else {
+                items(apps, key = { "dr_${it.userSerial}_${it.packageName}" }) { entry ->
+                    PhoneAdaptiveIconTile(
+                        entry = entry,
+                        config = config,
+                        showLabel = config.showDrawerLabels,
+                        badgeCount = badges[entry.packageName]?.count ?: 0,
+                        fillCellWidth = true,
+                        onClick = { rect -> onHideKeyboard(); onLaunchApp(entry, rect) },
+                        onLongClick = { rect -> onLongPressApp(entry, rect) },
+                    )
+                }
+            }
+
+            if (!isSearchMode && !isWorkPage && hasPrivateVault) {
+                item(key = "private_space_card", span = { GridItemSpan(cols) }) {
+                    PrivateSpaceHeaderCard(unlocked = privateUnlocked, onToggle = onTogglePrivateVault)
+                }
+                if (privateUnlocked) {
+                    items(privateApps, key = { "priv_${it.userSerial}_${it.packageName}" }) { entry ->
+                        PhoneAdaptiveIconTile(
+                            entry = entry,
+                            config = config,
+                            showLabel = config.showDrawerLabels,
+                            fillCellWidth = true,
+                            onClick = { rect -> onHideKeyboard(); onLaunchApp(entry, rect) },
+                            onLongClick = { rect -> onLongPressApp(entry, rect) },
+                        )
+                    }
+                }
+            }
+
+            if (!isSearchMode && isWorkPage && workProfile != null && onToggleWorkPause != null) {
+                item(key = "work_pause_banner", span = { GridItemSpan(cols) }) {
+                    PhoneDrawerWorkPauseBanner(
+                        isPaused = workProfile.isQuietModeEnabled,
+                        onToggle = onToggleWorkPause,
+                    )
+                }
+            }
+        }
+
+        if (!isSearchMode && letters.size > 3) {
+            PhoneDrawerFastScroller(
+                letters = letters,
+                onSelectLetter = { letter ->
+                    letterIndex[letter]?.let { target -> scope.launch { gridState.scrollToItem(target) } }
+                },
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DrawerSuggestedSection(
+    suggestedApps: List<AppEntry>,
+    allProfileApps: List<AppEntry>,
+    badges: Map<String, PhoneNotificationBadge>,
+    config: PhoneLauncherConfig,
+    onLaunchApp: (AppEntry, Rect?) -> Unit,
+    onLongPressApp: (AppEntry, Rect?) -> Unit,
+) {
+    if (suggestedApps.isNotEmpty()) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = stringResource(R.string.phone_drawer_suggested),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = 6.dp),
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.54f))
+                    .padding(horizontal = 6.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                suggestedApps.take(4).forEach { entry ->
+                    PhoneAdaptiveIconTile(
+                        entry = entry,
+                        config = config,
+                        showLabel = config.showDrawerLabels,
+                        badgeCount = badges[entry.packageName]?.count ?: 0,
+                        isAiSuggestion = true,
+                        fillCellWidth = true,
+                        onClick = { rect -> onLaunchApp(entry, rect) },
+                        onLongClick = { rect -> onLongPressApp(entry, rect) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    } else {
+        PixelAppSuggestionsRow(
+            uiSurface = "drawer",
+            maxCount = 4,
+            onLaunchPackage = { pkg ->
+                allProfileApps.firstOrNull { it.packageName == pkg }?.let { onLaunchApp(it, null) }
+            },
+        )
+    }
+}

@@ -118,9 +118,6 @@ internal fun AppCard(
 private val fallbackArtworkCache = java.util.concurrent.ConcurrentHashMap<String, android.graphics.drawable.Drawable>()
 private val missingFallbackArtwork = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
-private val deniedArtworkAuthorities: MutableSet<String> =
-    java.util.concurrent.ConcurrentHashMap.newKeySet()
-
 @Composable
 internal fun ContinueCard(
     item: ContinueItem,
@@ -134,16 +131,12 @@ internal fun ContinueCard(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val candidates = remember(item.id, item.artwork, item.fallbackArtwork) {
-        listOfNotNull(
-            item.artwork?.takeIf { it.isNotBlank() },
-            item.fallbackArtwork?.takeIf { it.isNotBlank() && it != item.artwork },
-        ).filter { raw ->
-            if (!raw.startsWith("content://")) true
-            else {
-                val auth = runCatching { android.net.Uri.parse(raw).authority }.getOrNull()
-                auth == null || auth !in deniedArtworkAuthorities
-            }
-        }
+        DeniedArtworkAuthorities.filterAllowed(
+            listOfNotNull(
+                item.artwork?.takeIf { it.isNotBlank() },
+                item.fallbackArtwork?.takeIf { it.isNotBlank() && it != item.artwork },
+            ),
+        )
     }
     var attempt by remember(item.id, candidates) { mutableIntStateOf(0) }
     val activeUrl = candidates.getOrNull(attempt)
@@ -251,16 +244,10 @@ internal fun ContinueCard(
                 onError = { err ->
                     if (activeUrl != null) {
                         val t = err.result.throwable
-                        val isPerm = t is SecurityException || t.message?.contains("Permission Denial", ignoreCase = true) == true
-                        if (isPerm && activeUrl.startsWith("content://")) {
-                            runCatching { android.net.Uri.parse(activeUrl).authority }
-                                .getOrNull()
-                                ?.let { auth ->
-                                    if (deniedArtworkAuthorities.add(auth)) {
-                                        FaserfLogger.d("ContinueCard", "Skipped non-exported artwork provider '$auth'")
-                                    }
-                                }
-                        } else {
+                        val denied = DeniedArtworkAuthorities.recordDeniedIfPermissionError(activeUrl, t) { auth ->
+                            FaserfLogger.d("ContinueCard", "Skipped non-exported artwork provider '$auth'")
+                        }
+                        if (!denied && !DeniedArtworkAuthorities.isPermissionDenial(t)) {
                             FaserfLogger.d("ContinueCard", "Artwork failed title='${item.title}': ${t.message}")
                         }
                         attempt++

@@ -228,6 +228,7 @@ class AndroidCatalogue(context: Context) {
                 tmp.delete()
             }
         }.onFailure { de.faserf.common.FaserfLogger.w("AndroidCatalogue", "Meta cache save failed", it) }
+        runCatching { app.flick.tv.phone.PhoneAppCategorizer.refreshCapabilities(context) }
         entries
     }
 

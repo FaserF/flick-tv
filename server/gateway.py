@@ -20,6 +20,11 @@ from aiohttp import WSMsgType, web
 
 log = logging.getLogger("smarthome_hub.gateway")
 
+KEY_MEDIA_URL = web.AppKey("media_url", str)
+KEY_HERMES_URL = web.AppKey("hermes_url", str)
+KEY_STATIC_DIR = web.AppKey("static_dir", Path)
+KEY_HTTP_SESSION = web.AppKey("http", aiohttp.ClientSession)
+
 MEDIA_HUB_PREFIXES: tuple[str, ...] = (
     "/api/media/",
     "/api/playback/",
@@ -36,6 +41,7 @@ MEDIA_HUB_PREFIXES: tuple[str, ...] = (
     "/api/handoff/",
     "/api/pass/",
     "/api/v1/launcher/plugins/sync",
+    "/api/ws/playback",
     "/ws/playback",
 )
 
@@ -109,15 +115,15 @@ def create_gateway_app(
     resolved_static = static_dir or Path(os.environ.get("HUB_STATIC_DIR", str(Path(__file__).resolve().parent.parent / "web" / "dist")))
 
     app = web.Application(client_max_size=64 * 1024 * 1024)
-    app["media_url"] = resolved_media
-    app["hermes_url"] = resolved_hermes
-    app["static_dir"] = resolved_static
+    app[KEY_MEDIA_URL] = resolved_media
+    app[KEY_HERMES_URL] = resolved_hermes
+    app[KEY_STATIC_DIR] = resolved_static
 
     async def on_startup(application: web.Application) -> None:
-        application["http"] = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=120))
+        application[KEY_HTTP_SESSION] = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=120))
 
     async def on_cleanup(application: web.Application) -> None:
-        session: aiohttp.ClientSession | None = application.get("http")
+        session: aiohttp.ClientSession | None = application.get(KEY_HTTP_SESSION)
         if session and not session.closed:
             await session.close()
 
@@ -126,7 +132,7 @@ def create_gateway_app(
 
     async def handle_health(request: web.Request) -> web.Response:
         flags = get_feature_flags()
-        session: aiohttp.ClientSession = request.app["http"]
+        session: aiohttp.ClientSession = request.app[KEY_HTTP_SESSION]
         checks: dict[str, Any] = {}
         if flags["media"]:
             checks["media_hub"] = await _probe(session, f"{resolved_media}/api/health")
@@ -141,13 +147,34 @@ def create_gateway_app(
             }
         )
 
-    async def handle_ws_proxy(request: web.Request, target_url: str) -> web.WebSocketResponse:
-        ws_server = web.WebSocketResponse(heartbeat=25)
-        await ws_server.prepare(request)
+    async def handle_ws_proxy(request: web.Request, target_url: str) -> web.StreamResponse:
         ws_target = target_url.replace("http://", "ws://", 1).replace("https://", "wss://", 1)
-        headers = {k: v for k, v in request.headers.items() if k.lower() not in HOP_BY_HOP_HEADERS and not k.lower().startswith("sec-websocket-")}
-        session: aiohttp.ClientSession = request.app["http"]
-        async with session.ws_connect(ws_target, headers=headers, heartbeat=25) as ws_client:
+        headers = {
+            k: v
+            for k, v in request.headers.items()
+            if k.lower() not in HOP_BY_HOP_HEADERS and not k.lower().startswith("sec-websocket-")
+        }
+        session: aiohttp.ClientSession = request.app[KEY_HTTP_SESSION]
+        try:
+            ws_client = await session.ws_connect(ws_target, headers=headers, heartbeat=25)
+        except aiohttp.WSServerHandshakeError as exc:
+            if exc.status >= 500:
+                log.warning("Upstream WS %s rejected handshake (%s): %s", ws_target, exc.status, exc.message)
+            else:
+                log.debug("Upstream WS %s rejected handshake (%s): %s", ws_target, exc.status, exc.message)
+            return web.json_response({"error": exc.message or "upstream rejected websocket"}, status=exc.status)
+        except (aiohttp.ClientError, TimeoutError, OSError) as exc:
+            log.warning("Upstream WS %s unavailable (%s): %s", ws_target, type(exc).__name__, exc)
+            return web.json_response({"error": f"upstream websocket unavailable: {type(exc).__name__}"}, status=502)
+
+        async with ws_client:
+            ws_server = web.WebSocketResponse(heartbeat=25)
+            try:
+                await ws_server.prepare(request)
+            except (ConnectionResetError, OSError):
+                log.debug("Client disconnected before WS upgrade completed for %s", request.rel_url)
+                return web.Response(status=499)
+
             async def pump(src: Any, dst: Any) -> None:
                 async for msg in src:
                     if msg.type == WSMsgType.TEXT:
@@ -157,7 +184,16 @@ def create_gateway_app(
                     elif msg.type in (WSMsgType.CLOSE, WSMsgType.ERROR):
                         break
 
-            await asyncio.gather(pump(ws_server, ws_client), pump(ws_client, ws_server), return_exceptions=True)
+            tasks = [
+                asyncio.create_task(pump(ws_server, ws_client)),
+                asyncio.create_task(pump(ws_client, ws_server)),
+            ]
+            done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*done, *pending, return_exceptions=True)
+            if not ws_server.closed:
+                await ws_server.close()
         return ws_server
 
     async def handle_proxy(request: web.Request) -> web.StreamResponse:
@@ -179,7 +215,7 @@ def create_gateway_app(
             fwd_headers.setdefault("X-Forwarded-For", request.remote)
 
         body = await request.read() if request.can_read_body else None
-        session: aiohttp.ClientSession = request.app["http"]
+        session: aiohttp.ClientSession = request.app[KEY_HTTP_SESSION]
         try:
             async with session.request(
                 request.method,

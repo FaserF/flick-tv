@@ -122,6 +122,7 @@ fun PhoneAdaptiveIconTile(
     onDragMove: ((Offset) -> Unit)? = null,
     onDragEnd: (() -> Unit)? = null,
     onSwipeUp: ((Rect?) -> Unit)? = null,
+    fillCellWidth: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
@@ -143,7 +144,7 @@ fun PhoneAdaptiveIconTile(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = modifier
-            .width(resolvedTileWidth)
+            .then(if (fillCellWidth) Modifier.fillMaxWidth() else Modifier.width(resolvedTileWidth))
             .onPlaced { coords -> if (coords.isAttached) boundsHolder.rect = coords.boundsInRoot() }
             .graphicsLayer {
                 scaleX = scale

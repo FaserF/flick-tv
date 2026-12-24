@@ -45,10 +45,15 @@ import de.faserf.pluginstore.PluginStoreController
 import de.faserf.videohub.VideoHubController
 import de.faserf.virtualapps.VirtualAppRegistry
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 sealed interface EcosystemOverlay {
@@ -144,6 +149,7 @@ class FaserfEcosystemHost(private val context: Context) {
         PluginRuntimeBinder(context = context.applicationContext, ecosystem = this)
     }
 
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val bundledPluginsBootstrapped = java.util.concurrent.atomic.AtomicBoolean(false)
 
     val pluginStoreController: PluginStoreController by lazy {
@@ -154,16 +160,20 @@ class FaserfEcosystemHost(private val context: Context) {
         )
     }
 
-    /** Loads bundled YAML plugin manifests off the main thread to avoid startup frame drops. */
+    /** Schedules bundled YAML plugin manifest loading on [Dispatchers.IO] without blocking the main thread. */
     fun bootstrapBundledPlugins() {
         if (!bundledPluginsBootstrapped.compareAndSet(false, true)) return
-        val ctrl = pluginStoreController
-        runCatching { BundledOfficialPluginsLoader.loadFromAssets(context.applicationContext.assets) }
-            .onSuccess { catalog -> catalog?.let { ctrl.bootstrapCatalog(it) } }
-            .onFailure {
+        val appContext = context.applicationContext
+        ioScope.launch {
+            runCatching {
+                val ctrl = pluginStoreController
+                BundledOfficialPluginsLoader.loadFromAssets(appContext.assets)?.let { ctrl.bootstrapCatalog(it) }
+            }.onFailure { err ->
                 bundledPluginsBootstrapped.set(false)
-                FaserfLogger.w("EcosystemHost", "Failed loading bundled plugins: ${it.message}", it)
+                if (err is CancellationException) throw err
+                FaserfLogger.w("EcosystemHost", "Failed loading bundled plugins: ${err.message}", err)
             }
+        }
     }
 
     val castPeerStore: JsonFileCastPairedPeerStore by lazy {

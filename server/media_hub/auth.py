@@ -189,7 +189,7 @@ class AuthManager:
     def resolve_request(self, request: Request, *, supervisor_token: str = "") -> AuthPrincipal | None:
         """Resolve caller from HA Ingress, internal Bearer token, or signed session cookie."""
         client_host = request.client.host if request.client else ""
-        ingress_hdr = request.headers.get("X-Ingress-Path", "")
+        ingress_hdr = request.headers.get("X-Forwarded-Prefix", "") or request.headers.get("X-Ingress-Path", "")
         if ingress_hdr and client_host in ("127.0.0.1", "::1", "172." + "30.32.2"):
             return AuthPrincipal(
                 user_id="owner",
@@ -199,7 +199,9 @@ class AuthManager:
             )
 
         auth_hdr = request.headers.get("Authorization", "")
-        if supervisor_token and auth_hdr == f"Bearer {supervisor_token}":
+        x_auth_tok = request.headers.get("X-Auth-Token", "").strip()
+        bearer_tok = auth_hdr[7:].strip() if auth_hdr.startswith("Bearer ") else ""
+        if supervisor_token and bearer_tok and hmac.compare_digest(bearer_tok, supervisor_token):
             return AuthPrincipal(
                 user_id="owner",
                 role="owner",
@@ -207,9 +209,18 @@ class AuthManager:
                 via_ingress=True,
             )
 
-        cookie_tok = request.cookies.get(SESSION_COOKIE_NAME, "")
-        if not cookie_tok and auth_hdr.startswith("Bearer "):
-            cookie_tok = auth_hdr[7:].strip()
+        addon_api_token = os.environ.get("ADDON_API_TOKEN", "").strip()
+        if addon_api_token:
+            candidate = x_auth_tok or bearer_tok
+            if candidate and hmac.compare_digest(candidate, addon_api_token):
+                return AuthPrincipal(
+                    user_id="owner",
+                    role="owner",
+                    display_name="Home Assistant API",
+                    via_ingress=True,
+                )
+
+        cookie_tok = request.cookies.get(SESSION_COOKIE_NAME, "") or bearer_tok
         if cookie_tok:
             data = self.verify_token(cookie_tok)
             if data:

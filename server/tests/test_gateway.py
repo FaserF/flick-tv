@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import re
 from pathlib import Path
 
-from server.gateway import get_feature_flags, resolve_upstream
+import aiohttp
+from aiohttp import web
+from aiohttp.test_utils import TestClient, TestServer
+
+from server.gateway import create_gateway_app, get_feature_flags, resolve_upstream
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -21,6 +26,7 @@ def test_resolve_upstream_routes_media_and_hermes() -> None:
     assert resolve_upstream("/api/cast/peers", media, hermes) == ("media_hub", media)
     assert resolve_upstream("/api/together/rooms", media, hermes) == ("media_hub", media)
     assert resolve_upstream("/api/backups/list", media, hermes) == ("media_hub", media)
+    assert resolve_upstream("/api/ws/playback", media, hermes) == ("media_hub", media)
     assert resolve_upstream("/ws/playback", media, hermes) == ("media_hub", media)
 
     assert resolve_upstream("/api/hermes/chat", media, hermes) == ("hermes_hub", hermes)
@@ -63,3 +69,80 @@ def test_server_has_no_private_hostnames_or_domains() -> None:
         if pat.search(txt):
             hits.append(str(fp.relative_to(ROOT)))
     assert hits == [], f"Private tokens found in public server/: {hits}"
+
+
+def test_ws_proxy_upstream_401_returns_http_401_cleanly() -> None:
+    async def run() -> None:
+        upstream = web.Application()
+        seen_queries: list[str] = []
+
+        async def reject_ws(request: web.Request) -> web.Response:
+            seen_queries.append(request.query_string)
+            return web.json_response({"error": "unauthorized"}, status=401)
+
+        upstream.router.add_get("/api/ws/playback", reject_ws)
+
+        async with TestServer(upstream) as upstream_srv:
+            media_url = str(upstream_srv.make_url("")).rstrip("/")
+            gw = create_gateway_app(media_url=media_url, hermes_url=media_url)
+            async with TestClient(TestServer(gw)) as client:
+                resp = await client.get(
+                    "/api/ws/playback?token=bad",
+                    headers={
+                        "Connection": "Upgrade",
+                        "Upgrade": "websocket",
+                        "Sec-WebSocket-Version": "13",
+                        "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
+                    },
+                )
+                assert resp.status == 401
+                body = await resp.json()
+                assert "error" in body
+                assert seen_queries == ["token=bad"]
+
+    asyncio.run(run())
+
+
+def test_ws_proxy_upstream_unavailable_returns_502() -> None:
+    async def run() -> None:
+        gw = create_gateway_app(media_url="http://127.0.0.1:1", hermes_url="http://127.0.0.1:1")
+        async with TestClient(TestServer(gw)) as client:
+            resp = await client.get(
+                "/api/ws/playback",
+                headers={
+                    "Connection": "Upgrade",
+                    "Upgrade": "websocket",
+                    "Sec-WebSocket-Version": "13",
+                    "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
+                },
+            )
+            assert resp.status == 502
+            body = await resp.json()
+            assert "upstream websocket unavailable" in body["error"]
+
+    asyncio.run(run())
+
+
+def test_ws_proxy_bidirectional_relay() -> None:
+    async def run() -> None:
+        upstream = web.Application()
+
+        async def echo_ws(request: web.Request) -> web.WebSocketResponse:
+            ws = web.WebSocketResponse()
+            await ws.prepare(request)
+            async for msg in ws:
+                if msg.type == aiohttp.WSMsgType.TEXT:
+                    await ws.send_str(f"echo:{msg.data}")
+            return ws
+
+        upstream.router.add_get("/api/ws/playback", echo_ws)
+
+        async with TestServer(upstream) as upstream_srv:
+            media_url = str(upstream_srv.make_url("")).rstrip("/")
+            gw = create_gateway_app(media_url=media_url, hermes_url=media_url)
+            async with TestClient(TestServer(gw)) as client, client.ws_connect("/api/ws/playback") as ws:
+                await ws.send_str("ping")
+                reply = await ws.receive_str(timeout=2)
+                assert reply == "echo:ping"
+
+    asyncio.run(run())

@@ -4,6 +4,7 @@ package de.faserf.hamqtt
 import android.content.Context
 import android.os.Build
 import de.faserf.common.EcosystemConfigStore
+import de.faserf.common.FaserfLogger
 import de.faserf.updater.AppUpdateCheck
 import de.faserf.updater.AssetSelector
 import de.faserf.updater.BuiltInUpdateCatalog
@@ -23,6 +24,7 @@ import de.faserf.updater.UpdateChannel
 import de.faserf.updater.UpdateRepository
 import de.faserf.updater.UpdateTargetKind
 import de.faserf.updater.VersionPrecedence
+import kotlinx.coroutines.CancellationException
 
 /**
  * Source-specific update check runners for GitHub, Forgejo, Hybrid Store, Morphe Portal,
@@ -121,21 +123,27 @@ internal class FleetUpdateCheckers(
         }
     }
 
+    private fun failedCheck(err: Throwable): AppUpdateCheck.Failed {
+        val now = System.currentTimeMillis()
+        return AppUpdateCheck.Failed(
+            reason = err.message ?: err::class.java.simpleName,
+            retryable = true,
+            nextAllowedAtMs = now + 60_000L,
+            checkedAtMs = now,
+        )
+    }
+
     suspend fun checkLauncherSelf(channel: UpdateChannel): ManagedUpdateItem {
         val cfg = configStore.current
         val spec = BuiltInUpdateCatalog.byId(BuiltInUpdateCatalog.ID_LAUNCHER)!!.copy(sourceRef = cfg.launcherRepo)
         val inst = appVersion()
         val res = runCatching {
             updateRepo.check(cfg.launcherRepo, inst, channel, force = true, abi = Build.SUPPORTED_ABIS.firstOrNull())
+        }.onFailure { err ->
+            if (err is CancellationException) throw err
         }.getOrElse { err ->
-            de.faserf.common.FaserfLogger.w("FleetUpdateCheckers", "Self update check failed: ${err.message}", err)
-            val now = System.currentTimeMillis()
-            AppUpdateCheck.Failed(
-                reason = err.message ?: err::class.java.simpleName,
-                retryable = true,
-                nextAllowedAtMs = now + 60_000L,
-                checkedAtMs = now,
-            )
+            FaserfLogger.w("FleetUpdateCheckers", "Self update check failed: ${err.message}", err)
+            failedCheck(err)
         }
         return mapCheck(spec, context.packageName, inst, 0L, res)
     }
@@ -144,36 +152,63 @@ internal class FleetUpdateCheckers(
         val installed = spec.packageCandidates.firstNotNullOfOrNull { byPkg[it] } ?: return missingItem(spec)
         val res = runCatching {
             updateRepo.check(spec.sourceRef, installed.versionName, channel, force = true, abi = null)
+        }.onFailure { err ->
+            if (err is CancellationException) throw err
         }.getOrElse { err ->
-            de.faserf.common.FaserfLogger.w("FleetUpdateCheckers", "GitHub update check failed for ${spec.id}: ${err.message}", err)
-            val now = System.currentTimeMillis()
-            AppUpdateCheck.Failed(
-                reason = err.message ?: err::class.java.simpleName,
-                retryable = true,
-                nextAllowedAtMs = now + 60_000L,
-                checkedAtMs = now,
-            )
+            FaserfLogger.w("FleetUpdateCheckers", "GitHub update check failed for ${spec.id}: ${err.message}", err)
+            failedCheck(err)
         }
         return mapCheck(spec, installed.packageName, installed.versionName, installed.versionCode, res)
     }
 
     suspend fun checkForgejoSpec(spec: BuiltInUpdateSpec, byPkg: Map<String, InstalledAppSummary>, channel: UpdateChannel): ManagedUpdateItem {
         val installed = spec.packageCandidates.firstNotNullOfOrNull { byPkg[it] } ?: return missingItem(spec)
-        val res = forgejoSource.checkLatest(spec.sourceRef, installed.versionName, channel, isTvDevice, Build.SUPPORTED_ABIS.toList())
+        val res = runCatching {
+            forgejoSource.checkLatest(spec.sourceRef, installed.versionName, channel, isTvDevice, Build.SUPPORTED_ABIS.toList())
+        }.onFailure { err ->
+            if (err is CancellationException) throw err
+        }.getOrElse { err ->
+            FaserfLogger.w("FleetUpdateCheckers", "Forgejo update check failed for ${spec.id}: ${err.message}", err)
+            failedCheck(err)
+        }
         return mapCheck(spec, installed.packageName, installed.versionName, installed.versionCode, res)
     }
 
     suspend fun checkStoreSpec(spec: BuiltInUpdateSpec, byPkg: Map<String, InstalledAppSummary>): ManagedUpdateItem {
         val cfg = configStore.current
         val installed = spec.packageCandidates.firstNotNullOfOrNull { byPkg[it] } ?: return missingItem(spec)
-        val res = storeSource.lookup(
-            packageName = installed.packageName,
-            slugOrUrl = spec.sourceRef,
-            sourceHint = CustomSourceType.APKMIRROR,
-            arch = Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a",
-            hubResolverUrl = cfg.hermesHubUrl,
-            hubAuthToken = cfg.hermesToken,
-        )
+        val res = runCatching {
+            storeSource.lookup(
+                packageName = installed.packageName,
+                slugOrUrl = spec.sourceRef,
+                sourceHint = CustomSourceType.APKMIRROR,
+                arch = Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a",
+                hubResolverUrl = cfg.hermesHubUrl,
+                hubAuthToken = cfg.hermesToken,
+            )
+        }.onFailure { err ->
+            if (err is CancellationException) throw err
+        }.getOrElse { err ->
+            FaserfLogger.w("FleetUpdateCheckers", "Store update check failed for ${spec.id}: ${err.message}", err)
+            return ManagedUpdateItem(
+                id = spec.id,
+                deviceId = cfg.deviceId,
+                deviceName = cfg.deviceName,
+                title = spec.title,
+                subtitle = spec.subtitle,
+                packageName = installed.packageName,
+                kind = spec.kind,
+                category = spec.category,
+                sourceLabel = spec.sourceLabel,
+                sourceRef = spec.sourceRef,
+                detectionState = DetectionState.DETECTED,
+                installedVersion = installed.versionName,
+                installedVersionCode = installed.versionCode,
+                latestVersion = installed.versionName,
+                error = err.message ?: err::class.java.simpleName,
+                updatedAtMs = System.currentTimeMillis(),
+            )
+        }
         val newer = res.latestVersion.isNotBlank() && VersionPrecedence.isNewer(res.latestVersion, installed.versionName)
         return ManagedUpdateItem(
             id = spec.id,

@@ -258,6 +258,26 @@
     <string name="omnidesk_monitor_off">Monitor Aus</string>
     <string name="omnidesk_lock">Sperren</string>
     <string name="omnidesk_sleep">Ruhezustand</string>
+    <string name="phone_cat_all">Alle</string>
+    <string name="phone_cat_communication">Social &amp; Chat</string>
+    <string name="phone_cat_media">Medien</string>
+    <string name="phone_cat_photo_video">Kamera &amp; Fotos</string>
+    <string name="phone_cat_games">Spiele</string>
+    <string name="phone_cat_productivity">Produktivität</string>
+    <string name="phone_cat_navigation">Karten &amp; Reisen</string>
+    <string name="phone_cat_news">News &amp; Lesen</string>
+    <string name="phone_cat_browsers">Web</string>
+    <string name="phone_cat_smart_home">Smart Home</string>
+    <string name="phone_cat_system_tools">System &amp; Tools</string>
+    <string name="phone_cat_other">Sonstige</string>
+    <string name="phone_drawer_suggested">Vorgeschlagen</string>
+    <string name="phone_drawer_empty_category">Keine Apps in dieser Kategorie</string>
+    <string name="phone_work_pause">Arbeits-Apps pausieren</string>
+    <string name="phone_work_resume">Arbeits-Apps aktivieren</string>
+    <string name="phone_search_clear">Löschen</string>
+    <string name="phone_search_close">Schließen</string>
+    <string name="phone_search_ask_ai">KI fragen: „%1$s“</string>
+    <string name="phone_search_web">Web</string>
     <string name="action_save">Speichern</string>
     <string name="action_cancel">Abbrechen</string>
 </resources>

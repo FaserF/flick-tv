@@ -102,6 +102,8 @@ internal fun LauncherBackdropHost(
                         showHeroMeta = showHeroMeta,
                         browseDirection = browseDirection,
                     )
+                } else if (isPhoneMode && staticBgUrl.isNullOrBlank()) {
+                    // Leave transparent so the OS system wallpaper shows through cleanly.
                 } else {
                     val reqWidth = if (isPhoneMode) 720 else 960
                     val reqHeight = if (isPhoneMode) 1280 else 540

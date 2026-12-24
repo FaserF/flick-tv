@@ -215,7 +215,7 @@ fun PixelPhoneShell(
             PhoneIconCache.prewarmAll(context, displayApps, phoneCfg.iconShape, phoneCfg.themedIcons)
         }
     }
-    HomeWallpaperZoomEffect(context, view, drawerMotion)
+    HomeWallpaperZoomEffect(context, view, drawerMotion); app.flick.tv.phone.ObservePhoneLifecycleForRecents(drawerMotion)
     LaunchedEffect(phoneCfg.oneHandReachability) { if (!phoneCfg.oneHandReachability) oneHandPulledDown = false }
     val haEmptyFlow = remember { kotlinx.coroutines.flow.MutableStateFlow<List<de.faserf.ecosystem.ha.HaLiveEntity>>(emptyList()) }
     val haEntities by (ecosystem?.haLiveRepo?.state?.map { it.entities }?.distinctUntilChanged() ?: haEmptyFlow)

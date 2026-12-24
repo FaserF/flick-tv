@@ -46,6 +46,7 @@ data class PhoneLauncherConfig(
     val hybridHotseatEnabled: Boolean = true,
     val drawerAutoKeyboard: Boolean = false,
     val drawerCategoryChips: Boolean = true,
+    val drawerAiCategorization: Boolean = true,
     val hiddenPackages: Set<String> = emptySet(),
     val swipeDownAction: PhoneSwipeDownAction = PhoneSwipeDownAction.NOTIFICATIONS,
     val doubleTapAction: PhoneDoubleTapAction = PhoneDoubleTapAction.LOCK_SCREEN,
@@ -80,6 +81,7 @@ class PhoneLauncherPrefsStore(context: Context) {
         hybridHotseatEnabled = prefs.getBoolean(K_HYBRID_DOCK, true),
         drawerAutoKeyboard = prefs.getBoolean(K_AUTO_KB, false),
         drawerCategoryChips = prefs.getBoolean(K_CAT_CHIPS, true),
+        drawerAiCategorization = prefs.getBoolean(K_AI_CAT, true),
         hiddenPackages = prefs.getStringSet(K_HIDDEN, emptySet()).orEmpty().toSet(),
         swipeDownAction = parseEnum(prefs.getString(K_SWIPE_DOWN, null), PhoneSwipeDownAction.NOTIFICATIONS),
         doubleTapAction = parseEnum(prefs.getString(K_DOUBLE_TAP, null), PhoneDoubleTapAction.LOCK_SCREEN),
@@ -115,6 +117,7 @@ class PhoneLauncherPrefsStore(context: Context) {
             .putBoolean(K_HYBRID_DOCK, next.hybridHotseatEnabled)
             .putBoolean(K_AUTO_KB, next.drawerAutoKeyboard)
             .putBoolean(K_CAT_CHIPS, next.drawerCategoryChips)
+            .putBoolean(K_AI_CAT, next.drawerAiCategorization)
             .putStringSet(K_HIDDEN, next.hiddenPackages)
             .putString(K_SWIPE_DOWN, next.swipeDownAction.name)
             .putString(K_DOUBLE_TAP, next.doubleTapAction.name)
@@ -142,6 +145,7 @@ class PhoneLauncherPrefsStore(context: Context) {
             .put("phone_drawer_labels", c.showDrawerLabels)
             .put("phone_notif_dots", c.showNotificationDots)
             .put("phone_hybrid_dock", c.hybridHotseatEnabled)
+            .put("phone_drawer_ai_cat", c.drawerAiCategorization)
             .put("phone_swipe_down", c.swipeDownAction.name)
             .put("phone_double_tap", c.doubleTapAction.name)
             .put("phone_qsb_voice", c.qsbShowVoice)
@@ -164,6 +168,7 @@ class PhoneLauncherPrefsStore(context: Context) {
             showDrawerLabels = if (obj.has("phone_drawer_labels")) obj.optBoolean("phone_drawer_labels", cur.showDrawerLabels) else cur.showDrawerLabels,
             showNotificationDots = if (obj.has("phone_notif_dots")) obj.optBoolean("phone_notif_dots", cur.showNotificationDots) else cur.showNotificationDots,
             hybridHotseatEnabled = if (obj.has("phone_hybrid_dock")) obj.optBoolean("phone_hybrid_dock", cur.hybridHotseatEnabled) else cur.hybridHotseatEnabled,
+            drawerAiCategorization = if (obj.has("phone_drawer_ai_cat")) obj.optBoolean("phone_drawer_ai_cat", cur.drawerAiCategorization) else cur.drawerAiCategorization,
             swipeDownAction = if (obj.has("phone_swipe_down")) parseEnum(obj.optString("phone_swipe_down"), cur.swipeDownAction) else cur.swipeDownAction,
             doubleTapAction = if (obj.has("phone_double_tap")) parseEnum(obj.optString("phone_double_tap"), cur.doubleTapAction) else cur.doubleTapAction,
             qsbShowVoice = if (obj.has("phone_qsb_voice")) obj.optBoolean("phone_qsb_voice", cur.qsbShowVoice) else cur.qsbShowVoice,
@@ -192,6 +197,7 @@ class PhoneLauncherPrefsStore(context: Context) {
         private const val K_HYBRID_DOCK = "hybrid_dock"
         private const val K_AUTO_KB = "drawer_auto_kb"
         private const val K_CAT_CHIPS = "drawer_cat_chips"
+        private const val K_AI_CAT = "drawer_ai_categorization"
         private const val K_HIDDEN = "hidden_pkgs"
         private const val K_SWIPE_DOWN = "swipe_down"
         private const val K_DOUBLE_TAP = "double_tap"

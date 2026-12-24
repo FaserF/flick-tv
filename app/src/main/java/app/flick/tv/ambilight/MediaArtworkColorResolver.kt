@@ -9,6 +9,8 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.net.Uri
 import androidx.palette.graphics.Palette
+import app.flick.tv.home.DeniedArtworkAuthorities
+import de.faserf.common.FaserfLogger
 
 /**
  * Extracts a cached dominant/vibrant RGB color from the currently playing media session's
@@ -33,9 +35,17 @@ internal class MediaArtworkColorResolver(private val appContext: Context) {
                 val uriStr = md.getString(MediaMetadata.METADATA_KEY_ART_URI)
                     ?: md.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)
                     ?: return null
+                if (!DeniedArtworkAuthorities.isAllowed(uriStr)) return null
                 val uri = Uri.parse(uriStr)
                 if (uri.scheme == "content" || uri.scheme == "file") {
-                    appContext.contentResolver.openInputStream(uri)?.use(BitmapFactory::decodeStream)
+                    try {
+                        appContext.contentResolver.openInputStream(uri)?.use(BitmapFactory::decodeStream)
+                    } catch (err: Exception) {
+                        DeniedArtworkAuthorities.recordDeniedIfPermissionError(uriStr, err) { auth ->
+                            FaserfLogger.d("MediaArtworkColor", "Skipped non-exported artwork provider '$auth'")
+                        }
+                        null
+                    }
                 } else null
             } ?: return null
         val swatch = Palette.from(bmp).maximumColorCount(8).generate().let { it.vibrantSwatch ?: it.dominantSwatch }
