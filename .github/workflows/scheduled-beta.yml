@@ -22,8 +22,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  e2e-gate:
+    uses: ./.github/workflows/e2e.yml
+    with:
+      profile: "mock"
+      strict: true
+    secrets: inherit
+
   scheduled-beta:
-    uses: FaserF/repo-template/.github/workflows/reusable-scheduled-beta.yml@v8
+    needs: [e2e-gate]
+    uses: FaserF/repo-template/.github/workflows/reusable-scheduled-beta.yml@v10
     with:
       force: ${{ github.event.inputs.force || false }}
     secrets: inherit

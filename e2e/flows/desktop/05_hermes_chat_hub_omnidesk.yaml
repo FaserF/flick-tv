@@ -1,0 +1,26 @@
+name: desktop_hermes_chat_hub_omnidesk
+description: Hermes Chat, Hub miniapps, OmniDesk, Lights, and Ambilight controls
+platform: desktop
+steps:
+  - navigate:
+      route: hermes_chat
+  - snapshot:
+      name: desktop_hermes_chat
+  - navigate:
+      route: hub
+      sub: miniapps
+  - snapshot:
+      name: desktop_hub_miniapps
+  - navigate:
+      route: omnidesk
+      sub: lights
+  - snapshot:
+      name: desktop_omnidesk_lights
+  - navigate:
+      route: omnidesk
+      sub: ambilight
+  - snapshot:
+      name: desktop_omnidesk_ambilight
+  - expect_no_crash:
+      tail: 100
+      level: error

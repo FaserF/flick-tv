@@ -308,9 +308,15 @@ jobs:
           APKS_DIR=./deploy-tv ADB_DEVICE="tv" TELEGRAM_NOTIFY_ENABLED="false" python3 ../repo-template/scripts/mcphub_adb_deploy.py || true
 
   windows-desktop:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.build_windows == true)
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') ||
+      github.ref == 'refs/heads/main' ||
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'workflow_dispatch' && inputs.build_windows == true)
     runs-on: windows-latest
     timeout-minutes: 20
+    outputs:
+      artifact_name: smarthome-launcher-windows-x64
     steps:
       - uses: actions/checkout@v7
         with:
@@ -383,7 +389,7 @@ jobs:
   virtual-android-e2e:
     needs: build-apk
     if: (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && vars.ENABLE_VIRTUAL_ANDROID_E2E == 'true'
-    uses: FaserF/repo-template/.github/workflows/reusable-android-e2e.yml@main
+    uses: FaserF/repo-template/.github/workflows/reusable-android-e2e.yml@v10
     with:
       apk_artifact_name: apk-shard-arm64
       apk_path: ""
@@ -391,6 +397,10 @@ jobs:
       main_activity: de.fabiseitz.launcher/app.flick.tv.MainActivity
       dpad_smoke_keys: "22 20 19 4"
       verify_script: "scripts/e2e-verify-views.sh"
+      ctl_flows_dir: "e2e/flows/android"
+      common_flows_dir: "e2e/flows/common"
+      virtual_android_image: "redroid/redroid:15.0.0_64only-latest"
       runner: virtual-android
       continue_on_unavailable: true
+      template_ref: "v10"
     secrets: inherit

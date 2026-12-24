@@ -1,0 +1,31 @@
+name: android_resilience_and_crash_scan
+description: Process kill/restart recovery, offline mode, and ANR/crash logcat scan
+platform: android
+steps:
+  - action:
+      id: app.kill_and_restart
+      args: {}
+  - wait:
+      scope: app
+      path: ready
+      equals: true
+      timeout_ms: 15000
+  - action:
+      id: network.set_offline
+      args:
+        offline: true
+  - navigate:
+      route: cinema
+  - assert_state:
+      scope: app
+      path: offline
+      equals: true
+  - action:
+      id: network.set_offline
+      args:
+        offline: false
+  - snapshot:
+      name: android_post_restart
+  - expect_no_crash:
+      tail: 300
+      level: error

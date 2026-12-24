@@ -1,0 +1,50 @@
+name: common_ha_oidc_and_account_sync
+description: Unified HA OIDC SSO login and central account sync across external accounts
+platform: common
+skip_if_env_missing:
+  - FASERF_E2E_HUB_URL
+  - FASERF_E2E_HA_OIDC_ISSUER
+steps:
+  - navigate:
+      route: settings
+      sub: accounts
+  - action:
+      id: ha.sso.start
+      args:
+        hub_url: "${FASERF_E2E_HUB_URL}"
+        issuer_url: "${FASERF_E2E_HA_OIDC_ISSUER}"
+        username: "${FASERF_E2E_HA_TEST_USER:-e2e-test}"
+  - wait:
+      scope: auth
+      path: authenticated
+      equals: true
+      timeout_ms: 15000
+  - assert_state:
+      scope: auth
+      path: auth_method
+      equals: ha_oidc
+  - action:
+      id: accounts.sync
+      args:
+        direction: push_pull
+        skip_spotify: "${FASERF_E2E_SKIP_SPOTIFY:-true}"
+        providers:
+          - home_assistant
+          - jellyfin
+          - seerr
+          - youtube
+          - devices
+  - wait:
+      scope: accounts
+      path: synced
+      equals: true
+      timeout_ms: 10000
+  - assert_state:
+      scope: accounts
+      path: revision
+      exists: true
+  - snapshot:
+      name: ha_oidc_account_sync
+  - expect_no_crash:
+      tail: 100
+      level: error

@@ -1,0 +1,42 @@
+name: desktop_windows_lifecycle
+description: Windows lifecycle - install/upgrade/uninstall hooks, deeplink second instance, tray/autostart, display recovery
+platform: desktop
+steps:
+  - action:
+      id: deeplink.dispatch
+      args:
+        uri: "faserf-app://cinema/search?q=Sample"
+        second_instance: true
+  - wait:
+      scope: app
+      path: current_route
+      equals: cinema
+      timeout_ms: 8000
+  - action:
+      id: window.tray_minimize
+      args:
+        autostart: true
+  - assert_state:
+      scope: window
+      path: minimized_to_tray
+      equals: true
+  - action:
+      id: window.restore
+      args: {}
+  - action:
+      id: window.display_recovery
+      args:
+        simulate_monitor_disconnect: true
+  - assert_state:
+      scope: window
+      path: bounds_visible
+      equals: true
+  - action:
+      id: packaging.verify_lifecycle
+      args:
+        stages: ["install", "upgrade", "uninstall"]
+  - snapshot:
+      name: desktop_windows_lifecycle
+  - expect_no_crash:
+      tail: 150
+      level: error

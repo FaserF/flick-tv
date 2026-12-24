@@ -1,0 +1,40 @@
+name: common_navigation_and_offline
+description: All-route navigation sanity and offline mode resilience
+platform: common
+steps:
+  - navigate:
+      route: cinema
+  - snapshot:
+      name: route_cinema
+  - navigate:
+      route: music
+  - snapshot:
+      name: route_music
+  - navigate:
+      route: video
+  - snapshot:
+      name: route_video
+  - navigate:
+      route: store
+  - navigate:
+      route: settings
+  - action:
+      id: network.set_offline
+      args:
+        offline: true
+  - navigate:
+      route: cinema
+  - assert_state:
+      scope: app
+      path: offline
+      equals: true
+  - snapshot:
+      name: offline_mode
+  - action:
+      id: network.set_offline
+      args:
+        offline: false
+  - back: {}
+  - expect_no_crash:
+      tail: 100
+      level: error

@@ -1,0 +1,35 @@
+name: desktop_store_plugins_hubs
+description: Store, Plugins install/uninstall, Streaming, Messaging, and Google Home routes
+platform: desktop
+steps:
+  - navigate:
+      route: store
+      sub: plugins
+  - action:
+      id: plugin.install
+      args:
+        plugin_id: e2e-sample-plugin
+  - snapshot:
+      name: desktop_store_plugins
+  - action:
+      id: plugin.uninstall
+      args:
+        plugin_id: e2e-sample-plugin
+  - navigate:
+      route: store
+      sub: streaming
+  - snapshot:
+      name: desktop_store_streaming
+  - navigate:
+      route: store
+      sub: messaging
+  - snapshot:
+      name: desktop_store_messaging
+  - navigate:
+      route: store
+      sub: google_home
+  - snapshot:
+      name: desktop_store_google_home
+  - expect_no_crash:
+      tail: 100
+      level: error

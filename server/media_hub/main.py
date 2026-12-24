@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 
 from server.config import APP_DISPLAY_NAME, DEFAULT_PORT
 
+from .account_sync import AccountSyncStore
 from .audio_pipeline import AudioPipeline
 from .auth import AuthManager
 from .cache import MediaCacheService
@@ -90,6 +91,7 @@ class MediaHubState:
         )
         self.auth = AuthManager(DATA_DIR)
         self.vault = ProviderVault(DATA_DIR / "provider_vault.enc", self.auth._secret)
+        self.account_sync = AccountSyncStore(DATA_DIR / "account_sync.enc", self.auth._secret)
         self.together_rooms = TogetherRoomManager()
         self.lyrics_offsets = LyricsOffsetStore()
         self.users = UserStateManager(self.db)

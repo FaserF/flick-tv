@@ -1,0 +1,233 @@
+name: Unified E2E Suite (Desktop + Virtual Android + Coverage)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "desktop/**"
+      - "server/**"
+      - "e2e/**"
+      - ".github/workflows/e2e.yml"
+  pull_request:
+    paths:
+      - "app/**"
+      - "desktop/**"
+      - "server/**"
+      - "e2e/**"
+      - ".github/workflows/e2e.yml"
+  schedule:
+    - cron: "30 2 * * *"  # Nightly live/full E2E run on Dell runner
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "E2E profile (mock, docker, live)"
+        type: choice
+        default: mock
+        options: [mock, docker, live]
+      strict:
+        description: "Fail hard if Virtual Android runner is unavailable"
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      installer_artifact_name:
+        description: "Prebuilt Windows installer artifact name (optional)"
+        type: string
+        default: ""
+      apk_artifact_name:
+        description: "Prebuilt Android APK artifact name (optional)"
+        type: string
+        default: ""
+      profile:
+        description: "E2E profile (mock, docker, live)"
+        type: string
+        default: "mock"
+      strict:
+        description: "Hard gate mode (fail if Android/Desktop E2E cannot run)"
+        type: boolean
+        default: true
+
+concurrency:
+  group: e2e-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build-windows-e2e:
+    if: ${{ inputs.installer_artifact_name == '' }}
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: smarthome-launcher
+
+      - uses: actions/checkout@v7
+        with:
+          repository: FaserF/repo-template
+          ref: v10
+          path: repo-template
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
+
+      - name: Build Windows Desktop Installer for E2E
+        working-directory: smarthome-launcher
+        shell: pwsh
+        run: |
+          ./gradlew.bat --parallel --build-cache :app-desktop:createDistributable
+          $appDir = "desktop/app/build/compose/binaries/main/app"
+          $appImage = Join-Path $appDir "SmartHomeLauncher"
+          if (-not (Test-Path -LiteralPath $appImage -PathType Container)) { $appImage = $appDir }
+          $distDir = "desktop/app/build/dist"
+          New-Item -ItemType Directory -Path $distDir -Force | Out-Null
+          if (Test-Path -LiteralPath "desktop/app/packaging/windows/build-installer.ps1") {
+            pwsh -File desktop/app/packaging/windows/build-installer.ps1 -X64AppDir $appImage -Version "0.5.0-e2e" -OutputDir $distDir
+          }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: smarthome-launcher-windows-x64
+          path: smarthome-launcher/desktop/app/build/dist/*.exe
+          if-no-files-found: warn
+          retention-days: 3
+
+  build-android-e2e:
+    if: ${{ inputs.apk_artifact_name == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: smarthome-launcher
+
+      - uses: actions/checkout@v7
+        with:
+          repository: FaserF/repo-template
+          ref: v10
+          path: repo-template
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
+
+      - name: Build ARM64 Debug APK for E2E
+        working-directory: smarthome-launcher
+        run: |
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          sh ./gradlew --parallel --build-cache -PtvOnly=false -PtargetAbi=arm64-v8a assembleStandardDebug
+          mkdir -p out-apks
+          cp app/build/outputs/apk/standard/debug/*.apk out-apks/SmartHomeLauncher-e2e-arm64.apk
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apk-shard-arm64
+          path: smarthome-launcher/out-apks/*.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  desktop-e2e:
+    needs: [build-windows-e2e]
+    if: always() && (needs.build-windows-e2e.result == 'success' || needs.build-windows-e2e.result == 'skipped')
+    uses: FaserF/repo-template/.github/workflows/reusable-desktop-e2e.yml@v10
+    with:
+      installer_artifact_name: ${{ inputs.installer_artifact_name || 'smarthome-launcher-windows-x64' }}
+      installer_glob: "*.exe"
+      app_exe_relpath: "SmartHomeLauncher.exe"
+      flows_dir: "e2e/flows/desktop"
+      common_flows_dir: "e2e/flows/common"
+      mock_server_cmd: "python -m e2e.fixtures.mock_servers.run_mocks"
+      gradle_test_task: ":app-desktop:test"
+      docker_compose_file: "e2e/fixtures/docker-compose.yml"
+      run_windows: true
+      run_linux: true
+      template_ref: "v10"
+    secrets: inherit
+
+  android-e2e:
+    needs: [build-android-e2e]
+    if: always() && (needs.build-android-e2e.result == 'success' || needs.build-android-e2e.result == 'skipped')
+    uses: FaserF/repo-template/.github/workflows/reusable-android-e2e.yml@v10
+    with:
+      apk_artifact_name: ${{ inputs.apk_artifact_name || 'apk-shard-arm64' }}
+      package_name: de.fabiseitz.launcher
+      main_activity: de.fabiseitz.launcher/app.flick.tv.MainActivity
+      dpad_smoke_keys: "22 20 19 4"
+      verify_script: "scripts/e2e-verify-views.sh"
+      ctl_flows_dir: "e2e/flows/android"
+      common_flows_dir: "e2e/flows/common"
+      virtual_android_image: "redroid/redroid:15.0.0_64only-latest"
+      runner: ${{ github.event_name == 'schedule' && 'dell-worker' || 'auto' }}
+      continue_on_unavailable: ${{ !(inputs.strict == true || startsWith(github.ref, 'refs/tags/v')) }}
+      template_ref: "v10"
+    secrets: inherit
+
+  e2e-coverage-report:
+    needs: [desktop-e2e, android-e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/checkout@v7
+        with:
+          repository: FaserF/repo-template
+          ref: v10
+          path: .repo-template
+          sparse-checkout: packages/faserf-ctl
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Generate E2E Flow Coverage Report
+        run: |
+          pip install --quiet ./.repo-template/packages/faserf-ctl pyyaml
+          mkdir -p e2e-report
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          import yaml
+
+          flows = sorted(Path("e2e/flows").rglob("*.yaml"))
+          summary = {"total_flows": len(flows), "suites": {}, "flows": []}
+          for fp in flows:
+              doc = yaml.safe_load(fp.read_text(encoding="utf-8"))
+              suite = fp.parent.name
+              summary["suites"][suite] = summary["suites"].get(suite, 0) + 1
+              summary["flows"].append({
+                  "file": str(fp),
+                  "name": doc.get("name"),
+                  "platform": doc.get("platform"),
+                  "steps": len(doc.get("steps") or []),
+              })
+          Path("e2e-report/coverage.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+          print(f"Verified {len(flows)} E2E YAML flows across {summary['suites']}")
+          PY
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: e2e-coverage-report
+          path: e2e-report/coverage.json
+          retention-days: 14
