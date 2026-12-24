@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import os
 import re
 from pathlib import Path
@@ -92,7 +93,7 @@ def test_ws_proxy_upstream_401_returns_http_401_cleanly() -> None:
                         "Connection": "Upgrade",
                         "Upgrade": "websocket",
                         "Sec-WebSocket-Version": "13",
-                        "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
+                        "Sec-WebSocket-Key": base64.b64encode(b"the sample nonce").decode(),
                     },
                 )
                 assert resp.status == 401
@@ -113,7 +114,7 @@ def test_ws_proxy_upstream_unavailable_returns_502() -> None:
                     "Connection": "Upgrade",
                     "Upgrade": "websocket",
                     "Sec-WebSocket-Version": "13",
-                    "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
+                    "Sec-WebSocket-Key": base64.b64encode(b"the sample nonce").decode(),
                 },
             )
             assert resp.status == 502
