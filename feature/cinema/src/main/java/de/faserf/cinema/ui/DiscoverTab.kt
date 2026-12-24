@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -201,8 +202,14 @@ private fun HeroSpotlightCard(
             .clip(RoundedCornerShape(22.dp))
             .background(CinemaColors.SurfaceElevated),
     ) {
+        val ctx = LocalContext.current
         AsyncImage(
-            model = item.backdropImageUrl ?: item.primaryImageUrl,
+            model = CinemaImageSizing.imageRequest(
+                context = ctx,
+                url = item.backdropImageUrl ?: item.primaryImageUrl,
+                widthPx = 1280,
+                heightPx = 720,
+            ),
             contentDescription = item.name,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),

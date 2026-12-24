@@ -123,7 +123,17 @@ fun CinemaDetailScreen(
         LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 36.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item {
                 Box(modifier = Modifier.fillMaxWidth().height(260.dp)) {
-                    AsyncImage(model = detail.backdropImageUrl ?: detail.primaryImageUrl, contentDescription = detail.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    AsyncImage(
+                        model = CinemaImageSizing.imageRequest(
+                            context = context,
+                            url = detail.backdropImageUrl ?: detail.primaryImageUrl,
+                            widthPx = 1280,
+                            heightPx = 720,
+                        ),
+                        contentDescription = detail.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                     Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x660A0D14), Color(0xFF0A0D14)))))
                     IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(12.dp)) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White)

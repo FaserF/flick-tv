@@ -22,6 +22,7 @@ import de.faserf.cinema.engine.mpv.EngineState
 import de.faserf.cinema.engine.mpv.LoadRequest
 import de.faserf.cinema.engine.mpv.PlayerEngineListener
 import de.faserf.cinema.engine.mpv.TrackInfo
+import de.faserf.cinema.state.CinemaHttpClients
 import okhttp3.OkHttpClient
 
 /**
@@ -31,7 +32,7 @@ import okhttp3.OkHttpClient
 @OptIn(UnstableApi::class)
 class CinemaMedia3Player(
     context: Context,
-    private val httpClient: OkHttpClient = OkHttpClient(),
+    private val httpClient: OkHttpClient = CinemaHttpClients.base,
 ) {
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())

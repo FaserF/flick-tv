@@ -9,6 +9,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import de.faserf.cinema.state.CinemaHttpClients
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -24,7 +25,7 @@ import java.util.concurrent.TimeUnit
  */
 class SidecarSubtitleFetcher(
     context: Context,
-    baseClient: OkHttpClient = OkHttpClient(),
+    baseClient: OkHttpClient = CinemaHttpClients.base,
 ) {
     private val cacheDir = File(context.applicationContext.cacheDir, SUBTITLE_CACHE_DIR)
     private val unredirectedClient: OkHttpClient = baseClient.newBuilder()
