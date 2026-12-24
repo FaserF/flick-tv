@@ -1,22 +1,340 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { Bell, Check, Clock, Copy, MessageSquare, PhoneCall, RefreshCw, Send, Webhook, X } from "lucide-react";
 import { useI18n } from "../i18n";
+import { WebPhoneLinkPanel } from "./phonelink/WebPhoneLinkPanel";
+import type { HubHealth } from "../lib/api";
+import { fetchChatThreads, fetchThreadMessages, sendThreadMessage } from "../lib/chatApi";
+import { CANONICAL_TOPICS, type ChatMessageDTO, type ChatThreadDTO } from "../lib/chatTypes";
+import {
+  fetchNotifications,
+  fetchPendingCalls,
+  updateNotificationState,
+  type NotificationItem,
+  type PendingCall,
+} from "../lib/ecosystemApi";
 
-export function CommsView() {
+const WEBHOOK_ENDPOINTS = [
+  { id: "homeassistant", label: "Home Assistant", path: "/api/webhook/homeassistant" },
+  { id: "jellyfin", label: "Jellyfin", path: "/api/webhook/jellyfin" },
+  { id: "arr", label: "Sonarr / Radarr", path: "/api/webhook/arr" },
+  { id: "paperless", label: "Paperless-ngx", path: "/api/webhook/paperless" },
+  { id: "openwrt", label: "OpenWrt", path: "/api/webhook/openwrt" },
+  { id: "github", label: "GitHub", path: "/api/webhook/github" },
+  { id: "whatsapp", label: "WhatsApp", path: "/api/webhook/whatsapp" },
+  { id: "m365", label: "M365 / Gmail", path: "/api/webhook/m365" },
+];
+
+function fallbackThreads(): ChatThreadDTO[] {
+  return CANONICAL_TOPICS.slice(0, 6).map((topic) => ({
+    thread_id: `sp_local_${topic.slug}`,
+    title: topic.title,
+    topic_slug: topic.slug,
+    badge: topic.badge,
+    unread_count: 0,
+  }));
+}
+
+export function CommsView({ health }: { health?: HubHealth | null }) {
   const { t } = useI18n();
-  const cards = ["comms.calls", "comms.telegram", "comms.webhooks", "comms.notifications"];
+  const [threads, setThreads] = useState<ChatThreadDTO[]>(fallbackThreads);
+  const [activeThreadId, setActiveThreadId] = useState<string>(fallbackThreads()[0].thread_id);
+  const [threadMsgs, setThreadMsgs] = useState<ChatMessageDTO[]>([]);
+  const [quickMsg, setQuickMsg] = useState("");
+  const [sending, setSending] = useState(false);
+  const [statusNote, setStatusNote] = useState<string | null>(null);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [calls, setCalls] = useState<PendingCall[]>([]);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const callsEnabled = health?.features?.calls !== false;
+  const webhooksEnabled = health?.features?.webhooks !== false;
+  const activeThread = threads.find((th) => th.thread_id === activeThreadId) ?? threads[0];
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    const [threadsRes, notifsRes, callsRes] = await Promise.allSettled([
+      fetchChatThreads(),
+      fetchNotifications(15),
+      callsEnabled ? fetchPendingCalls() : Promise.resolve([]),
+    ]);
+    if (threadsRes.status === "fulfilled" && threadsRes.value.length > 0) {
+      setThreads(threadsRes.value);
+      setActiveThreadId((prev) =>
+        threadsRes.value.some((th) => th.thread_id === prev) ? prev : threadsRes.value[0].thread_id,
+      );
+    }
+    if (notifsRes.status === "fulfilled") {
+      setNotifications(notifsRes.value.filter((n) => n.state !== "dismissed"));
+    } else {
+      setNotifications([]);
+    }
+    if (callsRes.status === "fulfilled") {
+      setCalls(callsRes.value);
+    } else {
+      setCalls([]);
+    }
+    setLoading(false);
+  }, [callsEnabled]);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  useEffect(() => {
+    if (!activeThreadId) return;
+    fetchThreadMessages(activeThreadId, 6)
+      .then((res) => setThreadMsgs(res.messages.slice(-4)))
+      .catch(() => setThreadMsgs([]));
+  }, [activeThreadId]);
+
+  const handleSend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = quickMsg.trim();
+    if (!text || !activeThread || sending) return;
+    setSending(true);
+    setQuickMsg("");
+    try {
+      const reply = await sendThreadMessage(activeThread.thread_id, text);
+      setThreadMsgs((prev) => [
+        ...prev.slice(-3),
+        { msg_id: `u_${Date.now()}`, thread_id: activeThread.thread_id, role: "user", content: text },
+        ...(reply ? [reply] : []),
+      ]);
+      setStatusNote(t("comms.telegram_sent", { topic: activeThread.badge ?? activeThread.title }));
+    } catch {
+      setStatusNote(t("common.error"));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleNotifAction = async (id: string, state: "read" | "dismissed" | "snoozed") => {
+    if (state === "dismissed") {
+      setNotifications((prev) => prev.filter((n) => n.id !== id));
+    } else {
+      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, state } : n)));
+    }
+    try {
+      await updateNotificationState(id, state, state === "snoozed" ? 3600 : 0);
+    } catch {
+      // Keep optimistic UI state when offline
+    }
+  };
+
+  const copyWebhook = (id: string, path: string) => {
+    navigator.clipboard?.writeText(path).catch(() => {});
+    setCopiedId(id);
+    window.setTimeout(() => setCopiedId(null), 1600);
+  };
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold text-white">{t("comms.title")}</h1>
-        <p className="text-sm text-zinc-400">{t("comms.subtitle")}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold text-white">{t("comms.title")}</h1>
+          <p className="text-sm text-zinc-400">{t("comms.subtitle")}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void loadAll()}
+          aria-label={t("comms.refresh")}
+          title={t("comms.refresh")}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800"
+        >
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{t("comms.refresh")}</span>
+        </button>
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {cards.map((k) => (
-          <div key={k} className="rounded-2xl border border-white/10 bg-zinc-900/50 p-5 text-sm font-medium text-zinc-200">
-            {t(k)}
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <section className="rounded-2xl border border-white/10 bg-zinc-900/50 p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+              <MessageSquare className="h-4 w-4 text-sky-400" aria-hidden="true" />
+              {t("comms.telegram")}
+            </h2>
+            {statusNote && <span className="text-xs text-emerald-400">{statusNote}</span>}
           </div>
-        ))}
+
+          <div className="flex flex-wrap gap-1.5">
+            {threads.slice(0, 8).map((th) => {
+              const active = th.thread_id === activeThread?.thread_id;
+              return (
+                <button
+                  key={th.thread_id}
+                  type="button"
+                  onClick={() => setActiveThreadId(th.thread_id)}
+                  aria-pressed={active}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${
+                    active
+                      ? "bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/40"
+                      : "border border-white/10 bg-zinc-950/60 text-zinc-300 hover:bg-zinc-800"
+                  }`}
+                >
+                  {th.badge ?? th.title}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="space-y-1.5 rounded-xl border border-white/5 bg-zinc-950/50 p-3 min-h-[96px]">
+            {threadMsgs.length === 0 ? (
+              <p className="text-xs text-zinc-400">{t("comms.telegram_empty")}</p>
+            ) : (
+              threadMsgs.map((m) => (
+                <div key={m.msg_id} className="truncate text-xs text-zinc-200">
+                  <span className="mr-1.5 font-semibold text-sky-300">{m.role === "user" ? "›" : "◆"}</span>
+                  {m.content}
+                </div>
+              ))
+            )}
+          </div>
+
+          <form onSubmit={(e) => void handleSend(e)} className="flex gap-2">
+            <input
+              value={quickMsg}
+              onChange={(e) => setQuickMsg(e.target.value)}
+              placeholder={t("comms.telegram_placeholder")}
+              className="flex-1 rounded-xl border border-white/10 bg-zinc-950/70 px-3 py-2 text-xs text-white placeholder-zinc-500 focus:border-sky-400/50 focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={sending || !quickMsg.trim()}
+              aria-label={t("comms.telegram_send")}
+              className="inline-flex items-center gap-1 rounded-xl bg-sky-500 px-3 py-2 text-xs font-semibold text-zinc-950 hover:bg-sky-400 disabled:opacity-50"
+            >
+              <Send className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t("comms.telegram_send")}</span>
+            </button>
+          </form>
+        </section>
+
+        <section className="rounded-2xl border border-white/10 bg-zinc-900/50 p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+              <Bell className="h-4 w-4 text-amber-400" aria-hidden="true" />
+              {t("comms.notifications")}
+            </h2>
+            <span className="text-xs text-zinc-400">{notifications.length}</span>
+          </div>
+
+          {loading ? (
+            <p className="text-xs text-zinc-400">{t("common.loading")}</p>
+          ) : notifications.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-white/10 p-4 text-xs text-zinc-400">
+              {t("comms.notifications_empty")}
+            </p>
+          ) : (
+            <ul className="space-y-2 max-h-64 overflow-y-auto pr-1">
+              {notifications.map((n) => (
+                <li key={n.id} className="rounded-xl border border-white/5 bg-zinc-950/60 p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-zinc-100">{n.title ?? n.category ?? "Hermes"}</div>
+                      <p className="text-xs text-zinc-400">{n.body ?? n.message ?? ""}</p>
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => void handleNotifAction(n.id, "read")}
+                        aria-label={t("comms.notification_read")}
+                        title={t("comms.notification_read")}
+                        className="rounded-lg border border-white/10 bg-zinc-900 px-2 py-1 text-emerald-300 hover:bg-zinc-800"
+                      >
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleNotifAction(n.id, "snoozed")}
+                        aria-label={t("comms.notification_snooze")}
+                        title={t("comms.notification_snooze")}
+                        className="rounded-lg border border-white/10 bg-zinc-900 px-2 py-1 text-amber-300 hover:bg-zinc-800"
+                      >
+                        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleNotifAction(n.id, "dismissed")}
+                        aria-label={t("comms.notification_dismiss")}
+                        title={t("comms.notification_dismiss")}
+                        className="rounded-lg border border-white/10 bg-zinc-900 px-2 py-1 text-rose-300 hover:bg-zinc-800"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <section className="rounded-2xl border border-white/10 bg-zinc-900/50 p-5 space-y-2">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+            <PhoneCall className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+            {t("comms.calls")}
+          </h2>
+          {!callsEnabled ? (
+            <p className="text-xs text-zinc-400">{t("comms.calls_disabled")}</p>
+          ) : calls.length === 0 ? (
+            <p className="text-xs text-zinc-400">{t("comms.calls_idle")}</p>
+          ) : (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-emerald-300">{t("comms.calls_pending", { count: calls.length })}</p>
+              {calls.map((c) => (
+                <div key={c.id} className="rounded-xl border border-emerald-400/20 bg-emerald-950/30 px-3 py-2 text-xs text-emerald-100">
+                  {c.caller ?? c.id} {c.reason ? `· ${c.reason}` : ""}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="lg:col-span-2 rounded-2xl border border-white/10 bg-zinc-900/50 p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+              <Webhook className="h-4 w-4 text-violet-400" aria-hidden="true" />
+              {t("comms.webhooks")}
+            </h2>
+            <span className={`text-xs font-medium ${webhooksEnabled ? "text-emerald-400" : "text-zinc-500"}`}>
+              {webhooksEnabled ? t("comms.webhooks_active") : t("comms.webhooks_disabled")}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {WEBHOOK_ENDPOINTS.map((wh) => (
+              <div
+                key={wh.id}
+                className="flex items-center justify-between gap-2 rounded-xl border border-white/5 bg-zinc-950/60 px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-zinc-200">{wh.label}</div>
+                  <div className="truncate font-mono text-[11px] text-zinc-500">{wh.path}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => copyWebhook(wh.id, wh.path)}
+                  aria-label={`${t("comms.webhooks_copy")} ${wh.label}`}
+                  title={t("comms.webhooks_copy")}
+                  className="shrink-0 rounded-lg border border-white/10 bg-zinc-900 px-2.5 py-1 text-[11px] text-zinc-300 hover:bg-zinc-800"
+                >
+                  {copiedId === wh.id ? (
+                    <span className="inline-flex items-center gap-1 text-emerald-300">
+                      <Check className="h-3 w-3" aria-hidden="true" />
+                      {t("comms.webhooks_copied")}
+                    </span>
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+      <WebPhoneLinkPanel />
     </div>
   );
 }

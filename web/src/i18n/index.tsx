@@ -26,11 +26,18 @@ function lookup(dict: Record<string, unknown>, path: string): string | undefined
   return typeof cur === "string" ? cur : undefined;
 }
 
+function interpolate(template: string, vars?: Record<string, string | number>): string {
+  if (!vars) return template;
+  return template.replace(/\{(\w+)\}/g, (_match, k: string) =>
+    k in vars ? String(vars[k]) : `{${k}}`,
+  );
+}
+
 interface I18nCtx {
   mode: LangMode;
   lang: ResolvedLang;
   setMode: (m: LangMode) => void;
-  t: (key: string) => string;
+  t: (key: string, vars?: Record<string, string | number>) => string;
 }
 
 const Context = createContext<I18nCtx | null>(null);
@@ -61,7 +68,8 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const t = (key: string) => lookup(DICTS[lang], key) ?? lookup(DICTS.en, key) ?? key;
+  const t = (key: string, vars?: Record<string, string | number>) =>
+    interpolate(lookup(DICTS[lang], key) ?? lookup(DICTS.en, key) ?? key, vars);
 
   return <Context.Provider value={{ mode, lang, setMode, t }}>{children}</Context.Provider>;
 }

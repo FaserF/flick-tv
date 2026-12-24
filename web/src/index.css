@@ -21,6 +21,17 @@ body {
   min-height: 100vh;
 }
 
+html[data-theme="light"] {
+  color-scheme: light;
+}
+
+html[data-theme="light"] body {
+  background: radial-gradient(circle at top left, rgba(14, 165, 233, 0.1), transparent 40%),
+    radial-gradient(circle at bottom right, rgba(139, 92, 246, 0.08), transparent 40%),
+    #f4f6fb;
+  filter: invert(0.92) hue-rotate(180deg);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

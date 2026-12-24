@@ -17,7 +17,7 @@ import {
 } from "../lib/chatTypes";
 import { ThreadMessageBubble } from "./ThreadMessageBubble";
 
-function buildFallbackThreads(): ChatThreadDTO[] {
+function buildFallbackThreads(tr: (key: string) => string): ChatThreadDTO[] {
   return CANONICAL_TOPICS.map((t) => ({
     thread_id: `sp_local_${t.slug}`,
     title: t.title,
@@ -28,15 +28,15 @@ function buildFallbackThreads(): ChatThreadDTO[] {
     unread_count: 0,
     pinned_card: {
       badge: t.badge,
-      title: `${t.title} · Live-Status`,
-      lead: "Synchronisiert mit Telegram, Web & Android.",
+      title: `${t.title} · ${tr("hermes.pin_title_suffix")}`,
+      lead: tr("hermes.pin_lead"),
     },
   }));
 }
 
 export function HermesView() {
   const { t } = useI18n();
-  const [threads, setThreads] = useState<ChatThreadDTO[]>(() => buildFallbackThreads());
+  const [threads, setThreads] = useState<ChatThreadDTO[]>(() => buildFallbackThreads(t));
   const [activeId, setActiveId] = useState<string>("sp_local_assistant");
   const [messages, setMessages] = useState<ChatMessageDTO[]>([]);
   const [draftStream, setDraftStream] = useState<string>("");
@@ -194,7 +194,7 @@ export function HermesView() {
                 key={th.thread_id}
                 type="button"
                 onClick={() => setActiveId(th.thread_id)}
-                aria-label={`Open topic ${th.title}`}
+                aria-label={t("hermes.open_topic", { title: th.title })}
                 title={th.title}
                 aria-current={active ? "true" : undefined}
                 className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition ${
@@ -235,7 +235,7 @@ export function HermesView() {
           <div className="flex-1 space-y-3 overflow-y-auto pr-1">
             {messages.length === 0 && !draftStream && (
               <div className="rounded-xl border border-dashed border-white/10 p-6 text-center text-xs text-zinc-400">
-                Schreib Hermes in {activeThread?.badge ?? activeThread?.title} eine Nachricht.
+                {t("hermes.empty_thread", { topic: activeThread?.badge ?? activeThread?.title ?? "Hermes" })}
               </div>
             )}
             {messages.map((m) => (

@@ -1,22 +1,27 @@
 import React, { useEffect, useState } from "react";
-import { Home, Disc3, Tv, Bot, PhoneCall, Settings } from "lucide-react";
+import { Home, Disc3, LayoutGrid, Puzzle, Tv, Bot, PhoneCall, Settings } from "lucide-react";
 import { useI18n } from "./i18n";
 import { fetchHealth, type HubHealth } from "./lib/api";
+import { applyTheme, readStoredTheme } from "./lib/theme";
 import { OverviewView } from "./components/OverviewView";
 import { MediaView } from "./components/MediaView";
+import { PluginsSyncView } from "./components/PluginsSyncView";
 import { SmartHomeView } from "./components/SmartHomeView";
 import { HermesView } from "./components/HermesView";
 import { CommsView } from "./components/CommsView";
+import { SuiteAppsView } from "./components/miniapps/SuiteAppsView";
 import { SettingsView } from "./components/SettingsView";
 
-export type RouteId = "home" | "media" | "smarthome" | "hermes" | "comms" | "settings";
+export type RouteId = "home" | "media" | "apps" | "plugins" | "smarthome" | "hermes" | "comms" | "settings";
 
 export function App() {
   const { t } = useI18n();
   const [route, setRoute] = useState<RouteId>("home");
   const [health, setHealth] = useState<HubHealth | null>(null);
+  const [featureOverrides, setFeatureOverrides] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
+    applyTheme(readStoredTheme());
     fetchHealth().then(setHealth).catch(() => setHealth(null));
     const id = window.setInterval(() => {
       fetchHealth().then(setHealth).catch(() => setHealth(null));
@@ -24,9 +29,17 @@ export function App() {
     return () => window.clearInterval(id);
   }, []);
 
+  const mergedHealth: HubHealth | null = health
+    ? { ...health, features: { ...health.features, ...featureOverrides } }
+    : Object.keys(featureOverrides).length > 0
+      ? { status: "offline", service: "smarthome-launcher-hub", features: featureOverrides, upstreams: {} }
+      : null;
+
   const items: Array<{ id: RouteId; label: string; icon: React.ReactNode }> = [
     { id: "home", label: t("nav.home"), icon: <Home className="h-5 w-5" /> },
     { id: "media", label: t("nav.media"), icon: <Disc3 className="h-5 w-5" /> },
+    { id: "apps", label: t("nav.apps"), icon: <LayoutGrid className="h-5 w-5" /> },
+    { id: "plugins", label: t("nav.plugins"), icon: <Puzzle className="h-5 w-5" /> },
     { id: "smarthome", label: t("nav.smarthome"), icon: <Tv className="h-5 w-5" /> },
     { id: "hermes", label: t("nav.hermes"), icon: <Bot className="h-5 w-5" /> },
     { id: "comms", label: t("nav.comms"), icon: <PhoneCall className="h-5 w-5" /> },
@@ -35,7 +48,7 @@ export function App() {
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      <aside className="flex shrink-0 flex-row items-center gap-1 border-b border-white/10 bg-zinc-950/70 p-2 backdrop-blur-xl md:w-60 md:flex-col md:items-stretch md:border-r md:border-b-0 md:p-4">
+      <aside className="flex shrink-0 flex-row items-center gap-1 overflow-x-auto border-b border-white/10 bg-zinc-950/70 p-2 backdrop-blur-xl md:w-60 md:flex-col md:items-stretch md:border-r md:border-b-0 md:p-4">
         <div className="hidden px-2 pb-4 md:block">
           <div className="text-base font-semibold tracking-tight text-white">{t("app.title")}</div>
           <div className="text-xs text-zinc-400">{t("app.subtitle")}</div>
@@ -60,12 +73,21 @@ export function App() {
         })}
       </aside>
       <main className="flex-1 p-4 md:p-8">
-        {route === "home" && <OverviewView health={health} onNavigate={setRoute} />}
-        {route === "media" && <MediaView />}
+        {route === "home" && <OverviewView health={mergedHealth} onNavigate={setRoute} />}
+        {route === "media" && <MediaView onOpenPlugins={() => setRoute("plugins")} />}
+        {route === "apps" && <SuiteAppsView onNavigate={setRoute} />}
+        {route === "plugins" && <PluginsSyncView />}
         {route === "smarthome" && <SmartHomeView />}
         {route === "hermes" && <HermesView />}
-        {route === "comms" && <CommsView />}
-        {route === "settings" && <SettingsView health={health} />}
+        {route === "comms" && <CommsView health={mergedHealth} />}
+        {route === "settings" && (
+          <SettingsView
+            health={mergedHealth}
+            featureOverrides={featureOverrides}
+            onFeatureChange={(id, enabled) => setFeatureOverrides((prev) => ({ ...prev, [id]: enabled }))}
+            onOpenPlugins={() => setRoute("plugins")}
+          />
+        )}
       </main>
     </div>
   );

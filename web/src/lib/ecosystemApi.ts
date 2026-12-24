@@ -1,0 +1,260 @@
+import { apiJson, apiUrl } from "./api";
+
+export interface NotificationItem {
+  id: string;
+  title?: string;
+  body?: string;
+  message?: string;
+  category?: string;
+  priority?: number;
+  state?: string;
+  created_at?: number;
+}
+
+export interface PendingCall {
+  id: string;
+  caller?: string;
+  reason?: string;
+  created_at?: number;
+}
+
+export interface EcosystemSnapshot {
+  ok: boolean;
+  entities: Record<string, string>;
+  states: Record<string, string>;
+  custom_integrations?: string[];
+}
+
+export interface BackupEntry {
+  backup_id: string;
+  device_id?: string;
+  created_at?: number;
+  size_bytes?: number;
+  app_version?: string;
+  note?: string;
+}
+
+export interface UpdateStatus {
+  ok?: boolean;
+  platform?: string;
+  channel?: string;
+  current_version?: string;
+  latest_version?: string;
+  has_update?: boolean;
+  release_url?: string;
+  download_url?: string;
+  asset_name?: string;
+}
+
+export interface PlaybackState {
+  is_playing?: boolean;
+  title?: string;
+  artist?: string;
+  album?: string;
+  position_ms?: number;
+  duration_ms?: number;
+  volume?: number;
+  active_cast_target?: string | null;
+}
+
+export interface CastDevice {
+  id: string;
+  name: string;
+  model?: string;
+  kind?: "chromecast" | "home_assistant" | string;
+}
+
+export interface TogetherRoom {
+  room_id: string;
+  name: string;
+  host_user_id?: string;
+  queue_mode?: string;
+  playing?: boolean;
+  participant_count?: number;
+  participants?: string[];
+  invite_code?: string;
+}
+
+export async function fetchNotifications(limit = 20): Promise<NotificationItem[]> {
+  const res = await apiJson<{ notifications?: NotificationItem[] }>(`/api/v1/notifications?limit=${limit}`);
+  return res.notifications ?? [];
+}
+
+export async function updateNotificationState(
+  id: string,
+  state: "read" | "unread" | "dismissed" | "snoozed",
+  snoozeSeconds = 0,
+): Promise<{ ok?: boolean }> {
+  return apiJson<{ ok?: boolean }>(`/api/v1/notifications/${encodeURIComponent(id)}/state`, {
+    method: "POST",
+    body: JSON.stringify({ state, snooze_seconds: snoozeSeconds }),
+  });
+}
+
+export async function fetchPendingCalls(): Promise<PendingCall[]> {
+  const res = await apiJson<{ calls?: PendingCall[]; pending?: PendingCall[] }>("/api/calls/pending");
+  return res.calls ?? res.pending ?? [];
+}
+
+export async function fetchEcosystemSnapshot(): Promise<EcosystemSnapshot> {
+  return apiJson<EcosystemSnapshot>("/api/smarthome/ecosystem");
+}
+
+export async function toggleSmartHomeEntity(entityId: string): Promise<{ ok?: boolean }> {
+  return apiJson<{ ok?: boolean }>("/api/smarthome/toggle", {
+    method: "POST",
+    body: JSON.stringify({ entity_id: entityId }),
+  });
+}
+
+export async function callSmartHomeService(
+  entityId: string,
+  service: string,
+  data: Record<string, unknown>,
+): Promise<{ ok?: boolean }> {
+  return apiJson<{ ok?: boolean }>("/api/smarthome/service", {
+    method: "POST",
+    body: JSON.stringify({ entity_id: entityId, service, data }),
+  });
+}
+
+export async function sendTvRemoteCommand(command: string, entityId = "remote.smart_tv_pro"): Promise<{ ok?: boolean }> {
+  return apiJson<{ ok?: boolean }>("/api/smarthome/remote/command", {
+    method: "POST",
+    body: JSON.stringify({ command, entity_id: entityId }),
+  });
+}
+
+export async function listLauncherBackups(deviceId = "default"): Promise<BackupEntry[]> {
+  try {
+    const res = await apiJson<{ backups?: BackupEntry[] }>(
+      `/api/v1/launcher/backups?device_id=${encodeURIComponent(deviceId)}`,
+    );
+    return res.backups ?? [];
+  } catch {
+    const res = await apiJson<{ backups?: BackupEntry[] }>("/api/backups/list");
+    return res.backups ?? [];
+  }
+}
+
+export async function createLauncherBackupSnapshot(deviceId = "default", note = "Web Hub"): Promise<BackupEntry | null> {
+  const form = new FormData();
+  form.append("device_id", deviceId);
+  form.append("note", note);
+  form.append("app_version", "web");
+  const blob = new Blob([JSON.stringify({ source: "web-hub", created_at: Date.now(), device_id: deviceId })], {
+    type: "application/zip",
+  });
+  form.append("archive", blob, `snapshot_${Date.now()}.zip`);
+  const resp = await fetch(apiUrl("/api/v1/launcher/backups"), {
+    method: "POST",
+    credentials: "same-origin",
+    body: form,
+  });
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  const data = (await resp.json()) as { backup?: BackupEntry };
+  return data.backup ?? null;
+}
+
+export function getLauncherBackupDownloadUrl(backupId: string, deviceId = "default"): string {
+  return apiUrl(`/api/v1/launcher/backups/${encodeURIComponent(backupId)}?device_id=${encodeURIComponent(deviceId)}`);
+}
+
+export async function deleteLauncherBackup(backupId: string, deviceId = "default"): Promise<{ ok?: boolean }> {
+  return apiJson<{ ok?: boolean }>(
+    `/api/v1/launcher/backups/${encodeURIComponent(backupId)}?device_id=${encodeURIComponent(deviceId)}`,
+    { method: "DELETE" },
+  );
+}
+
+export async function fetchFleetUpdateStatus(): Promise<UpdateStatus> {
+  try {
+    return await apiJson<UpdateStatus>("/api/v1/updates/check?platform=web&channel=beta");
+  } catch {
+    return apiJson<UpdateStatus>("/api/updates/status");
+  }
+}
+
+export async function resolveFleetUpdate(platform = "web", channel = "beta"): Promise<UpdateStatus> {
+  return apiJson<UpdateStatus>("/api/v1/updates/resolve", {
+    method: "POST",
+    body: JSON.stringify({ platform, channel }),
+  });
+}
+
+export async function fetchPlaybackStateV1(): Promise<PlaybackState> {
+  try {
+    return await apiJson<PlaybackState>("/api/v1/playback/state");
+  } catch {
+    return apiJson<PlaybackState>("/api/playback/state");
+  }
+}
+
+export async function sendPlaybackCommand(payload: {
+  action: "play" | "pause" | "previous" | "next" | "seek" | "volume";
+  position_ms?: number;
+  volume?: number;
+}): Promise<{ ok?: boolean; state?: PlaybackState }> {
+  return apiJson<{ ok?: boolean; state?: PlaybackState }>("/api/v1/playback/command", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchCastDevices(refresh = false): Promise<CastDevice[]> {
+  const res = await apiJson<{ devices?: CastDevice[] }>(`/api/v1/cast/devices${refresh ? "?refresh=true" : ""}`);
+  return res.devices ?? [];
+}
+
+export async function castToTarget(device: CastDevice, title = "Smart Home Launcher Hub"): Promise<{ ok?: boolean }> {
+  if (device.kind === "home_assistant") {
+    return apiJson<{ ok?: boolean }>("/api/v1/cast/ha-play", {
+      method: "POST",
+      body: JSON.stringify({ entity_id: device.id, title }),
+    });
+  }
+  return apiJson<{ ok?: boolean }>("/api/v1/cast/play", {
+    method: "POST",
+    body: JSON.stringify({ device_id: device.id, title }),
+  });
+}
+
+export async function fetchTogetherRooms(): Promise<TogetherRoom[]> {
+  const res = await apiJson<{ rooms?: TogetherRoom[] }>("/api/v1/together/rooms");
+  return res.rooms ?? [];
+}
+
+export async function createTogetherRoom(name: string): Promise<TogetherRoom | null> {
+  const res = await apiJson<{ room?: TogetherRoom }>("/api/v1/together/rooms", {
+    method: "POST",
+    body: JSON.stringify({ name, queue_mode: "open_guest" }),
+  });
+  return res.room ?? null;
+}
+
+export async function joinTogetherRoom(roomId: string): Promise<TogetherRoom | null> {
+  const res = await apiJson<{ room?: TogetherRoom }>(
+    `/api/v1/together/rooms/${encodeURIComponent(roomId.trim().toUpperCase())}/join`,
+    { method: "POST" },
+  );
+  return res.room ?? null;
+}
+
+export async function reactTogetherRoom(roomId: string, emoji: string): Promise<{ ok?: boolean }> {
+  return apiJson<{ ok?: boolean }>(
+    `/api/v1/together/rooms/${encodeURIComponent(roomId.trim().toUpperCase())}/react`,
+    { method: "POST", body: JSON.stringify({ emoji }) },
+  );
+}
+
+export async function saveRuntimeFeatureFlag(featureId: string, enabled: boolean): Promise<boolean> {
+  try {
+    await apiJson("/api/v1/settings/features", {
+      method: "POST",
+      body: JSON.stringify({ feature: featureId, enabled }),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
