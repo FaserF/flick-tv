@@ -1,0 +1,33 @@
+name: android_phone_profile_mqtt
+description: Android Phone profile, HA MQTT bridge status/sync, and wallpaper/updater check
+platform: android
+steps:
+  - action:
+      id: profile.select
+      args:
+        profile: phone
+  - navigate:
+      route: home
+  - snapshot:
+      name: android_phone_home
+  - action:
+      id: mqtt.status
+      args: {}
+  - assert_state:
+      scope: mqtt
+      path: bridge_ready
+      exists: true
+  - action:
+      id: mqtt.sync
+      args: {}
+  - action:
+      id: updater.check
+      args: {}
+  - navigate:
+      route: settings
+      sub: wallpaper
+  - snapshot:
+      name: android_phone_settings
+  - expect_no_crash:
+      tail: 150
+      level: error

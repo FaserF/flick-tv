@@ -1,0 +1,31 @@
+name: desktop_video_youtube_mpv
+description: Video route covering YouTube, local video playback, and embedded mpv controls
+platform: desktop
+steps:
+  - navigate:
+      route: video
+      sub: youtube
+  - action:
+      id: video.open
+      args:
+        source: youtube
+        query: E2E Demo
+  - snapshot:
+      name: desktop_video_youtube
+  - navigate:
+      route: video
+      sub: local
+  - action:
+      id: video.open
+      args:
+        source: local
+        path: "${FASERF_E2E_LOCAL_VIDEO:-sample.mp4}"
+  - assert_state:
+      scope: video
+      path: mpv_ready
+      exists: true
+  - snapshot:
+      name: desktop_video_mpv
+  - expect_no_crash:
+      tail: 100
+      level: error

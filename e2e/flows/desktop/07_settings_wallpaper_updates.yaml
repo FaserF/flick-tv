@@ -1,0 +1,30 @@
+name: desktop_settings_wallpaper_updates
+description: Settings sub-tabs including Permissions, Wallpaper, and Signed Updates check
+platform: desktop
+steps:
+  - navigate:
+      route: settings
+      sub: permissions
+  - snapshot:
+      name: desktop_settings_permissions
+  - navigate:
+      route: settings
+      sub: wallpaper
+  - snapshot:
+      name: desktop_settings_wallpaper
+  - navigate:
+      route: settings
+      sub: updates
+  - action:
+      id: update.check
+      args:
+        verify_signature: true
+  - assert_state:
+      scope: updates
+      path: signature_verified
+      exists: true
+  - snapshot:
+      name: desktop_settings_updates
+  - expect_no_crash:
+      tail: 100
+      level: error

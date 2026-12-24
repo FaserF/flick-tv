@@ -1,0 +1,51 @@
+name: desktop_edge_cases_errors
+description: Edge cases - wrong password, server down, expired token, mpv missing, bad signature/downgrade
+platform: desktop
+steps:
+  - action:
+      id: jellyfin.connect
+      args:
+        server_url: "${FASERF_E2E_JELLYFIN_URL:-http://127.0.0.1:18096}"
+        username: e2e_user
+        password: wrong-password
+        expect_error: true
+  - assert_state:
+      scope: cinema
+      path: last_error
+      exists: true
+  - action:
+      id: jellyfin.connect
+      args:
+        server_url: "http://127.0.0.1:1"
+        username: e2e_user
+        password: test
+        expect_error: true
+  - action:
+      id: auth.simulate_expired_token
+      args: {}
+  - assert_state:
+      scope: auth
+      path: token_expired
+      equals: true
+  - action:
+      id: video.simulate_mpv_missing
+      args: {}
+  - assert_state:
+      scope: video
+      path: fallback_active
+      exists: true
+  - action:
+      id: update.verify_package
+      args:
+        bad_signature: true
+        downgrade: true
+        expect_rejected: true
+  - assert_state:
+      scope: updates
+      path: rejected_untrusted
+      equals: true
+  - snapshot:
+      name: desktop_edge_cases
+  - expect_no_crash:
+      tail: 150
+      level: error

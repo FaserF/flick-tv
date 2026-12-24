@@ -1,0 +1,28 @@
+name: desktop_remote_phonelink_handoff_cast
+description: TV Remote, Phone Link, Handoff, and Cast orchestration
+platform: desktop
+steps:
+  - navigate:
+      route: tv_remote
+  - snapshot:
+      name: desktop_tv_remote
+  - navigate:
+      route: tv_remote
+      sub: phone_link
+  - snapshot:
+      name: desktop_phone_link
+  - action:
+      id: handoff.send
+      args:
+        target: tv-living
+        url: "https://example.test/media/1"
+  - action:
+      id: cast.start
+      args:
+        target: tv-living
+        media_id: jf-movie-1
+  - snapshot:
+      name: desktop_cast_handoff
+  - expect_no_crash:
+      tail: 100
+      level: error

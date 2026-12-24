@@ -1,0 +1,41 @@
+name: common_settings_i18n_theme
+description: Settings roundtrip, de/en i18n switching, theme persistence, and reset
+platform: common
+steps:
+  - navigate:
+      route: settings
+  - set:
+      key: language
+      value: de
+  - assert_state:
+      scope: settings
+      path: language
+      equals: de
+  - snapshot:
+      name: settings_de
+  - set:
+      key: language
+      value: en
+  - assert_state:
+      scope: settings
+      path: language
+      equals: en
+  - set:
+      key: theme
+      value: dark
+  - assert_state:
+      scope: settings
+      path: theme
+      equals: dark
+  - set:
+      key: theme
+      value: light
+  - assert_state:
+      scope: settings
+      path: theme
+      equals: light
+  - reset:
+      key: theme
+  - expect_no_crash:
+      tail: 100
+      level: error

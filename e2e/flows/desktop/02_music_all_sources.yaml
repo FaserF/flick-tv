@@ -1,0 +1,43 @@
+name: desktop_music_all_sources
+description: Music route covering ALL, YT Music, Radio, Jellyfin music, and AudioLab (Spotify skipped in live)
+platform: desktop
+steps:
+  - navigate:
+      route: music
+      sub: all
+  - snapshot:
+      name: desktop_music_all
+  - navigate:
+      route: music
+      sub: youtube_music
+  - action:
+      id: music.play
+      args:
+        source: youtube_music
+        query: E2E Track
+  - action:
+      id: music.pause
+      args: {}
+  - action:
+      id: music.next
+      args: {}
+  - snapshot:
+      name: desktop_music_ytm
+  - navigate:
+      route: music
+      sub: radio
+  - snapshot:
+      name: desktop_music_radio
+  - navigate:
+      route: music
+      sub: jellyfin
+  - snapshot:
+      name: desktop_music_jellyfin
+  - navigate:
+      route: music
+      sub: audiolab
+  - snapshot:
+      name: desktop_music_audiolab
+  - expect_no_crash:
+      tail: 100
+      level: error

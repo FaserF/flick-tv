@@ -1,0 +1,45 @@
+name: desktop_cinema_jellyfin_seerr
+description: Cinema route covering Jellyfin connect, movies/shows, CJK subtitles, Seerr, EPG, Downloads
+platform: desktop
+steps:
+  - navigate:
+      route: cinema
+  - action:
+      id: jellyfin.connect
+      args:
+        server_url: "${FASERF_E2E_JELLYFIN_URL:-http://127.0.0.1:18096}"
+        username: "${FASERF_E2E_JELLYFIN_USER:-e2e_user}"
+        password: "${FASERF_E2E_JELLYFIN_PASSWORD:-e2e_pass}"
+  - wait:
+      scope: cinema
+      path: jellyfin_connected
+      equals: true
+      timeout_ms: 10000
+  - action:
+      id: cinema.search
+      args:
+        query: Sample
+  - snapshot:
+      name: desktop_cinema_jellyfin
+  - navigate:
+      route: cinema
+      sub: seerr
+  - action:
+      id: seerr.request
+      args:
+        query: Sample Movie
+  - snapshot:
+      name: desktop_cinema_seerr
+  - navigate:
+      route: cinema
+      sub: epg
+  - snapshot:
+      name: desktop_cinema_epg
+  - navigate:
+      route: cinema
+      sub: downloads
+  - snapshot:
+      name: desktop_cinema_downloads
+  - expect_no_crash:
+      tail: 100
+      level: error

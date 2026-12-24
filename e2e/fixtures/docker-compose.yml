@@ -1,0 +1,75 @@
+# Docker Compose E2E fixture stack for SmartHome Launcher
+# Usage: docker compose -f e2e/fixtures/docker-compose.yml up -d
+
+services:
+  media-seeder:
+    image: alpine:3.21
+    command: ["sh", "/seed/seed_media.sh", "/media"]
+    volumes:
+      - ./seed_media.sh:/seed/seed_media.sh:ro
+      - e2e_media:/media
+
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    ports:
+      - "${FASERF_E2E_JELLYFIN_PORT:-18096}:8096"
+    environment:
+      JELLYFIN_PublishedServerUrl: "http://127.0.0.1:${FASERF_E2E_JELLYFIN_PORT:-18096}"
+    volumes:
+      - e2e_media:/media:ro
+      - e2e_jellyfin_config:/config
+      - e2e_jellyfin_cache:/cache
+    depends_on:
+      media-seeder:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8096/System/Info/Public"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  ha-oidc:
+    image: python:3.14-slim
+    working_dir: /workspace
+    command: >
+      sh -c "pip install --no-cache-dir aiohttp cryptography &&
+      python -m e2e.fixtures.mock_servers.ha_oidc_server --host 0.0.0.0 --port 8123"
+    ports:
+      - "${FASERF_E2E_HA_PORT:-18123}:8123"
+    volumes:
+      - ../../:/workspace:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8123/oidc/.well-known/openid-configuration')"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  media-hub:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    ports:
+      - "${FASERF_E2E_HUB_PORT:-18198}:8198"
+    environment:
+      HUB_HOST: "0.0.0.0"
+      HUB_PORT: "8198"
+      DATA_DIR: "/data"
+      HA_URL: "http://ha-oidc:8123"
+      OIDC_ENABLED: "true"
+      OIDC_ISSUER_URL: "http://ha-oidc:8123/oidc"
+      OIDC_CLIENT_ID: "smarthome-launcher-e2e"
+      OIDC_CLIENT_SECRET: "e2e-client-secret"
+      OIDC_PROVIDER_NAME: "Home Assistant Dev OIDC"
+    depends_on:
+      ha-oidc:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8198/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  e2e_media:
+  e2e_jellyfin_config:
+  e2e_jellyfin_cache:
