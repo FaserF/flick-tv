@@ -127,9 +127,10 @@ fun SeerrDetailSheet(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (match.isInLibrary && match.localItem != null) {
+                    val localMatch = match.matchedLibraryItems.firstOrNull()
+                    if (localMatch != null) {
                         CinemaTvButton(label = "Play in Cinema", primary = true, modifier = Modifier.focusRequester(primaryFocus)) {
-                            onPlayLocal(match.localItem!!)
+                            onPlayLocal(localMatch)
                             onDismiss()
                         }
                     } else if (item.mediaType != SeerrMediaType.PERSON) {

@@ -162,8 +162,6 @@ class UnifiedContinueRepository(
             val prog = playedPercentage?.let { (it / 100.0).toFloat().coerceIn(0f, 1f) }
                 ?: if (dur > 0L && playbackPositionMs > 0L) (playbackPositionMs.toFloat() / dur.toFloat()).coerceIn(0f, 1f) else 0f
             val sub = when {
-                !seriesName.isNullOrBlank() && seasonNumber != null && episodeNumber != null ->
-                    "S${seasonNumber}E${episodeNumber} · $name"
                 !seriesName.isNullOrBlank() -> name
                 isNextUp -> "Next Up"
                 else -> productionYear?.toString().orEmpty()

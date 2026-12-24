@@ -302,7 +302,8 @@ class JellyfinEnhancedClient(
         http.newCall(authRequest(url, srv).get().build()).execute().use { it.isSuccessful }
     }.getOrDefault(false)
 
-    private fun parseMediaItems(arr: JSONArray, srv: MediaServerConfig, base: String): List<MediaItem> = buildList {
+    private fun parseMediaItems(arr: JSONArray, srv: MediaServerConfig, base: String): List<MediaItem> {
+        val out = mutableListOf<MediaItem>()
         val tokenQs = srv.token?.takeIf { it.isNotBlank() }?.let { "?api_key=$it" }.orEmpty()
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
@@ -312,17 +313,16 @@ class JellyfinEnhancedClient(
             val runtimeTicks = o.optLong("RunTimeTicks", 0L)
             val ud = o.optJSONObject("UserData")
             val posTicks = ud?.optLong("PlaybackPositionTicks", 0L) ?: 0L
-            add(
+            out.add(
                 MediaItem(
                     id = id,
                     serverId = srv.id,
+                    serverKind = srv.kind,
                     name = name,
                     type = o.optString("Type", "Movie"),
                     overview = o.optString("Overview").takeIf { it.isNotBlank() },
                     productionYear = o.optInt("ProductionYear", 0).takeIf { it in 1900..2100 },
                     seriesName = o.optString("SeriesName").takeIf { it.isNotBlank() },
-                    seasonNumber = o.optInt("ParentIndexNumber", -1).takeIf { it >= 0 },
-                    episodeNumber = o.optInt("IndexNumber", -1).takeIf { it >= 0 },
                     runTimeMs = if (runtimeTicks > 0L) runtimeTicks / 10_000L else null,
                     playbackPositionMs = posTicks / 10_000L,
                     played = ud?.optBoolean("Played", false) ?: false,
@@ -335,6 +335,7 @@ class JellyfinEnhancedClient(
                 ),
             )
         }
+        return out
     }
 
     companion object {
