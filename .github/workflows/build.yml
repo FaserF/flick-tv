@@ -232,8 +232,13 @@ jobs:
           retention-days: 5
 
   publish-release:
-    needs: [checks-and-tests, build-apk]
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [checks-and-tests, build-apk, virtual-android-e2e]
+    if: >-
+      always() &&
+      startsWith(github.ref, 'refs/tags/v') &&
+      needs.checks-and-tests.result == 'success' &&
+      needs.build-apk.result == 'success' &&
+      (needs.virtual-android-e2e.result == 'success' || needs.virtual-android-e2e.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -363,7 +368,7 @@ jobs:
 
   virtual-android-e2e:
     needs: build-apk
-    if: (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && vars.ENABLE_VIRTUAL_ANDROID_E2E == 'true'
+    if: (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && vars.ENABLE_VIRTUAL_ANDROID_E2E == 'true'
     uses: FaserF/repo-template/.github/workflows/reusable-android-e2e.yml@main
     with:
       apk_artifact_name: apk-shard-arm64

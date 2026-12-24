@@ -125,13 +125,23 @@ internal class FleetUpdateCheckers(
         val cfg = configStore.current
         val spec = BuiltInUpdateCatalog.byId(BuiltInUpdateCatalog.ID_LAUNCHER)!!.copy(sourceRef = cfg.launcherRepo)
         val inst = appVersion()
-        val res = updateRepo.check(cfg.launcherRepo, inst, channel, force = true, abi = Build.SUPPORTED_ABIS.firstOrNull())
+        val res = runCatching {
+            updateRepo.check(cfg.launcherRepo, inst, channel, force = true, abi = Build.SUPPORTED_ABIS.firstOrNull())
+        }.getOrElse { err ->
+            de.faserf.common.FaserfLogger.w("FleetUpdateCheckers", "Self update check failed: ${err.message}", err)
+            AppUpdateCheck.Failed(err.message ?: err::class.java.simpleName)
+        }
         return mapCheck(spec, context.packageName, inst, 0L, res)
     }
 
     suspend fun checkGitHubSpec(spec: BuiltInUpdateSpec, byPkg: Map<String, InstalledAppSummary>, channel: UpdateChannel): ManagedUpdateItem {
         val installed = spec.packageCandidates.firstNotNullOfOrNull { byPkg[it] } ?: return missingItem(spec)
-        val res = updateRepo.check(spec.sourceRef, installed.versionName, channel, force = true, abi = null)
+        val res = runCatching {
+            updateRepo.check(spec.sourceRef, installed.versionName, channel, force = true, abi = null)
+        }.getOrElse { err ->
+            de.faserf.common.FaserfLogger.w("FleetUpdateCheckers", "GitHub update check failed for ${spec.id}: ${err.message}", err)
+            AppUpdateCheck.Failed(err.message ?: err::class.java.simpleName)
+        }
         return mapCheck(spec, installed.packageName, installed.versionName, installed.versionCode, res)
     }
 

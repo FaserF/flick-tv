@@ -34,6 +34,10 @@ class LauncherPrewarmer(
         warmupJob = scope.launch {
             runCatching { awaitNextFrame() }
             delay(delayMs.coerceAtLeast(0L))
+            launch {
+                runCatching { ecosystem.bootstrapBundledPlugins() }
+                    .onFailure { FaserfLogger.w("Prewarmer", "Bundled plugin bootstrap skipped: ${it.message}", it) }
+            }
             val cfg = ecosystem.configStore.current
             launch {
                 runCatching {

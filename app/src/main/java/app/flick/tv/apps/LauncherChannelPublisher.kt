@@ -77,7 +77,6 @@ object LauncherChannelPublisher {
                     put("intent_uri", launch.toUri(Intent.URI_INTENT_SCHEME))
                     put("internal_provider_id", card.id)
                     put("weight", 100 - idx)
-                    put("browsable", 1)
                 }
                 card.id to pcv
             }
@@ -125,7 +124,6 @@ object LauncherChannelPublisher {
                     put("intent_uri", itemLaunch.toUri(Intent.URI_INTENT_SCHEME))
                     put("internal_provider_id", providerId)
                     put("weight", 200 - idx)
-                    put("browsable", 1)
                 }
                 providerId to pcv
             }
@@ -144,7 +142,6 @@ object LauncherChannelPublisher {
             put("type", "TYPE_PREVIEW")
             put("display_name", displayName)
             put("internal_provider_id", internalId)
-            put("browsable", 1)
             put("searchable", 0)
         }
         return context.contentResolver.insert(CHANNEL_URI, cv)

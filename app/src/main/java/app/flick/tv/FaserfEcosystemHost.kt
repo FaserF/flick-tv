@@ -144,16 +144,26 @@ class FaserfEcosystemHost(private val context: Context) {
         PluginRuntimeBinder(context = context.applicationContext, ecosystem = this)
     }
 
+    private val bundledPluginsBootstrapped = java.util.concurrent.atomic.AtomicBoolean(false)
+
     val pluginStoreController: PluginStoreController by lazy {
         PluginStoreController(
             ecosystemConfigStore = configStore,
             storageDir = File(context.applicationContext.filesDir, "plugins_config"),
             secretVault = AndroidPluginSecretVault(context.applicationContext),
-        ).also { ctrl ->
-            runCatching { BundledOfficialPluginsLoader.loadFromAssets(context.applicationContext.assets) }
-                .onSuccess { catalog -> catalog?.let { ctrl.bootstrapCatalog(it) } }
-                .onFailure { FaserfLogger.w("EcosystemHost", "Failed loading bundled plugins: ${it.message}", it) }
-        }
+        )
+    }
+
+    /** Loads bundled YAML plugin manifests off the main thread to avoid startup frame drops. */
+    fun bootstrapBundledPlugins() {
+        if (!bundledPluginsBootstrapped.compareAndSet(false, true)) return
+        val ctrl = pluginStoreController
+        runCatching { BundledOfficialPluginsLoader.loadFromAssets(context.applicationContext.assets) }
+            .onSuccess { catalog -> catalog?.let { ctrl.bootstrapCatalog(it) } }
+            .onFailure {
+                bundledPluginsBootstrapped.set(false)
+                FaserfLogger.w("EcosystemHost", "Failed loading bundled plugins: ${it.message}", it)
+            }
     }
 
     val castPeerStore: JsonFileCastPairedPeerStore by lazy {

@@ -121,9 +121,7 @@ class HaMqttBridgeService : Service() {
         )
         if (isTv || configStore.current.alwaysOnFleetBridge) {
             companionServer.start()
-        }
-        if (isTv || configStore.current.alwaysOnFleetBridge) {
-            scope.launch { fleetUpdater.checkAll() }
+            scope.launch { safeCheck("fleet update") { fleetUpdater.checkAll() } }
         }
         discovery.start()
         mqtt.start()
@@ -192,8 +190,8 @@ class HaMqttBridgeService : Service() {
             if (mac.isNotBlank()) configStore.update { it.copy(wolMac = mac) }
         }
         publishDiscoveryPayloads()
-        updater.checkAll()
-        scope.launch { fleetUpdater.checkAll() }
+        safeCheck("launcher update") { updater.checkAll() }
+        scope.launch { safeCheck("fleet update") { fleetUpdater.checkAll() } }
         val platform = if (packageManager.hasSystemFeature("android.software.leanback")) "android-tv" else "android"
         remoteSettings.publishLocalSnapshot(platform)
         publishTelemetry()
@@ -295,9 +293,13 @@ class HaMqttBridgeService : Service() {
         }
     }
 
+    private suspend fun safeCheck(label: String, block: suspend () -> Unit) {
+        runCatching { block() }.onFailure { de.faserf.common.FaserfLogger.w("BridgeService", "$label check failed: ${it.message}", it) }
+    }
+
     private suspend fun handleButtonPress(key: String) {
         when (key) {
-            "check_updates" -> updater.checkAll()
+            "check_updates" -> safeCheck("manual update") { updater.checkAll() }
             "screensaver" -> runCatching { startActivity(Intent(Intent.ACTION_MAIN).setClassName("com.android.systemui", "com.android.systemui.Somnambulator").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             "backup" -> sendBroadcast(Intent(ACTION_BACKUP_REQUEST).setPackage(packageName))
             "restore" -> sendBroadcast(Intent(ACTION_RESTORE_REQUEST).setPackage(packageName))
