@@ -52,7 +52,7 @@ internal fun buildCinemaSubtitlesSection(
                         onSelect = { v -> onUpdate { it.copy(subtitleAssOverride = SubtitleAssOverride.fromWire(v)) } },
                     ),
                     SettingsEntry.SliderStep(
-                        "sub_render_scale", "Subtitle Render Scale", value = cinema.subtitleRenderScale.toFloat(), valueRange = 0.5f..2.0f, steps = 15,
+                        "sub_render_scale", "Subtitle Render Scale", value = cinema.subtitleRenderScale.toFloat().coerceIn(0.5f, 1.0f), valueRange = 0.5f..1.0f, steps = 10,
                         valueFormatter = { "%.2fx".format(it) },
                         onValueChange = { v -> onUpdate { it.copy(subtitleRenderScale = v.toDouble()) } },
                     ),

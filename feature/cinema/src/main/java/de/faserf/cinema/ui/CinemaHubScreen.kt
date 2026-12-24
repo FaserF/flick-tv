@@ -42,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,6 +85,8 @@ enum class CinemaTab(val label: String, val icon: ImageVector) {
 fun CinemaHubScreen(
     coordinator: CinemaSessionCoordinator,
     offlineStore: CinemaOfflineStore,
+    initialItemId: String? = null,
+    initialServerId: String? = null,
     onBackToLauncher: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -94,9 +97,57 @@ fun CinemaHubScreen(
 
     var activeTab by remember { mutableStateOf(CinemaTab.DISCOVER) }
     var selectedItem by remember { mutableStateOf<MediaItem?>(null) }
-    var showVaultWizard by remember { mutableStateOf(vault.servers.isEmpty()) }
+    var showVaultWizard by remember { mutableStateOf(false) }
     var showCastSheet by remember { mutableStateOf(false) }
     var pinTargetServer by remember { mutableStateOf<MediaServerConfig?>(null) }
+
+    LaunchedEffect(Unit) {
+        coordinator.vaultManager.syncFromEcosystemConfig()
+        coordinator.vaultManager.ensureAllUserIdsResolved()
+        if (coordinator.vaultManager.vault.value.servers.isEmpty()) {
+            showVaultWizard = true
+        }
+    }
+
+    LaunchedEffect(initialItemId, initialServerId, vault.activeServerId) {
+        if (initialItemId.isNullOrBlank()) return@LaunchedEffect
+        val client = coordinator.vaultManager.clientForServerId(initialServerId) ?: return@LaunchedEffect
+        runCatching { client.browse.getItemDetails(initialItemId) }
+            .onSuccess { selectedItem = it }
+    }
+
+    val launchItem: (MediaItem, String?, Long, Boolean) -> Unit = { target, sourceId, startMs, forceExt ->
+        val srvJson = coordinator.vaultManager.vault.value.findById(target.serverId)?.toJson()?.toString()
+        val cfgJson = coordinator.settingsStore.current.exportJson(0)
+        context.startActivity(
+            CinemaPlayerIntentBuilder.playItem(
+                context = context,
+                serverId = target.serverId,
+                itemId = target.id,
+                title = target.name,
+                mediaSourceId = sourceId,
+                startMs = startMs,
+                serverSnapshotJson = srvJson,
+                settingsSnapshotJson = cfgJson,
+                forceExternal = forceExt,
+            ),
+        )
+    }
+
+    val launchChannel: (String, String, String) -> Unit = { serverId, channelId, title ->
+        val srvJson = coordinator.vaultManager.vault.value.findById(serverId)?.toJson()?.toString()
+        val cfgJson = coordinator.settingsStore.current.exportJson(0)
+        context.startActivity(
+            CinemaPlayerIntentBuilder.playLiveChannel(
+                context = context,
+                serverId = serverId,
+                channelId = channelId,
+                title = title,
+                serverSnapshotJson = srvJson,
+                settingsSnapshotJson = cfgJson,
+            ),
+        )
+    }
 
     val castConnected = castState is CastSessionState.Connected
 
@@ -131,20 +182,9 @@ fun CinemaHubScreen(
                             offlineStore = offlineStore,
                             onOpenItem = { selectedItem = it },
                             onPlayItem = { item, sourceId ->
-                                context.startActivity(
-                                    CinemaPlayerIntentBuilder.playItem(
-                                        context,
-                                        serverId = item.serverId,
-                                        itemId = item.id,
-                                        title = item.name,
-                                        mediaSourceId = sourceId,
-                                        startMs = item.playbackPositionMs,
-                                    ),
-                                )
+                                launchItem(item, sourceId, item.playbackPositionMs, false)
                             },
-                            onPlayChannel = { serverId, channelId, title ->
-                                context.startActivity(CinemaPlayerIntentBuilder.playLiveChannel(context, serverId, channelId, title))
-                            },
+                            onPlayChannel = launchChannel,
                         )
                     }
                 }
@@ -173,20 +213,9 @@ fun CinemaHubScreen(
                         offlineStore = offlineStore,
                         onOpenItem = { selectedItem = it },
                         onPlayItem = { item, sourceId ->
-                            context.startActivity(
-                                CinemaPlayerIntentBuilder.playItem(
-                                    context,
-                                    serverId = item.serverId,
-                                    itemId = item.id,
-                                    title = item.name,
-                                    mediaSourceId = sourceId,
-                                    startMs = item.playbackPositionMs,
-                                ),
-                            )
+                            launchItem(item, sourceId, item.playbackPositionMs, false)
                         },
-                        onPlayChannel = { serverId, channelId, title ->
-                            context.startActivity(CinemaPlayerIntentBuilder.playLiveChannel(context, serverId, channelId, title))
-                        },
+                        onPlayChannel = launchChannel,
                     )
                 }
             }
@@ -197,11 +226,8 @@ fun CinemaHubScreen(
                 item = detailItem,
                 coordinator = coordinator,
                 offlineStore = offlineStore,
-                onPlay = { target, sourceId, startMs ->
-                    context.startActivity(
-                        CinemaPlayerIntentBuilder.playItem(context, target.serverId, target.id, target.name, sourceId, startMs),
-                    )
-                },
+                onPlay = { target, sourceId, startMs -> launchItem(target, sourceId, startMs, false) },
+                onPlayExternally = { target, sourceId, startMs -> launchItem(target, sourceId, startMs, true) },
                 onOpenCast = { showCastSheet = true },
                 onBack = { selectedItem = null },
             )

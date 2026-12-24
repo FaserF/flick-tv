@@ -70,6 +70,7 @@ class MpvPlayerEngine(
     @Volatile private var appliedBudget: DemuxerBudget? = null
 
     private var audioState = AudioState()
+    private var centerChannelBoostDb: Double = 0.0
     private val engineDecoderOptions = linkedMapOf<String, String>()
 
     private val observer = MpvPropertyObserver(
@@ -274,8 +275,13 @@ class MpvPlayerEngine(
         p.setProperty("sub-border-size", style.borderSize.toString())
         p.setProperty("sub-pos", style.pos.toString())
         p.setProperty("sub-margin-y", style.marginY.toString())
+        style.marginX?.let { p.setProperty("sub-margin-x", it.toString()) }
+        style.alignY?.takeIf(String::isNotBlank)?.let { p.setProperty("sub-align-y", it) }
+        style.scale?.let { p.setProperty("sub-scale", it.coerceIn(0.25, 3.0).toString()) }
         p.setProperty("sub-bold", if (style.bold) "yes" else "no")
-        p.setProperty("sub-ass-override", if (style.overrideAssStyles) "force" else "no")
+        val assOverride = style.assOverride?.takeIf(String::isNotBlank)
+            ?: if (style.overrideAssStyles) "force" else "no"
+        p.setProperty("sub-ass-override", assOverride)
     }
 
     override fun setVideoLayout(layout: VideoLayout) = submit("video-layout") { p ->
@@ -309,9 +315,22 @@ class MpvPlayerEngine(
     }
 
     override fun setAudioNormalization(enabled: Boolean) = submit("audio-norm") { p ->
-        p.setProperty("af", if (enabled) "lavfi=[dynaudnorm=f=150:g=15]" else "")
         audioState = audioState.copy(normalization = enabled)
+        applyAudioFilters(p)
         options.events?.onAudioState(audioState)
+    }
+
+    fun setCenterChannelBoost(boostDb: Double) = submit("audio-center-boost") { p ->
+        centerChannelBoostDb = boostDb.coerceIn(0.0, 12.0)
+        applyAudioFilters(p)
+    }
+
+    private fun applyAudioFilters(p: MpvPlayer) {
+        val afValue = buildAudioFilterGraph(
+            normalization = audioState.normalization,
+            centerChannelBoostDb = centerChannelBoostDb,
+        )
+        p.setProperty("af", afValue)
     }
 
     override fun setAudioChannels(channels: AudioChannels, downmix: Downmix) = submit("audio-ch") { p ->
@@ -440,6 +459,26 @@ class MpvPlayerEngine(
         @Synchronized
         fun trimMemory(level: Int) {
             liveEngines.toList().forEach { it.onTrimMemory(level) }
+        }
+
+        fun isArm32BitAbi(): Boolean {
+            val supported64 = Build.SUPPORTED_64_BIT_ABIS.orEmpty()
+            val primary = Build.SUPPORTED_ABIS.firstOrNull().orEmpty()
+            return supported64.isEmpty() || primary.equals("armeabi-v7a", ignoreCase = true)
+        }
+
+        fun buildAudioFilterGraph(normalization: Boolean, centerChannelBoostDb: Double): String {
+            val filters = buildList {
+                if (centerChannelBoostDb > 0.0) {
+                    val linear = Math.pow(10.0, centerChannelBoostDb.coerceIn(0.0, 12.0) / 20.0)
+                    val gain = "%.3f".format(java.util.Locale.US, linear)
+                    add("pan=stereo|FL=0.5*FL+0.5*SL+0.5*BL+${gain}*FC|FR=0.5*FR+0.5*SR+0.5*BR+${gain}*FC")
+                }
+                if (normalization) {
+                    add("dynaudnorm=f=150:g=15")
+                }
+            }
+            return if (filters.isEmpty()) "" else "lavfi=[${filters.joinToString(",")}]"
         }
     }
 }

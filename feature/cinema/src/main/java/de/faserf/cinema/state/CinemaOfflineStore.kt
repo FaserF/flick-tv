@@ -19,8 +19,18 @@ import java.io.File
 import java.util.UUID
 
 /**
+ * Display metadata stored alongside [OfflineMediaRecord] for rich offline UI rendering.
+ */
+data class OfflineRecordMetadata(
+    val title: String,
+    val seriesName: String? = null,
+    val episodeLabel: String? = null,
+    val posterUrl: String? = null,
+)
+
+/**
  * Local persistent store backing offline downloads, per-show auto-download rules,
- * and the last-write-wins watched-state outbox synced when online.
+ * display metadata sidecars, and the last-write-wins watched-state outbox synced when online.
  */
 class CinemaOfflineStore(context: Context) {
     private val appContext = context.applicationContext
@@ -30,11 +40,24 @@ class CinemaOfflineStore(context: Context) {
     private val _records = MutableStateFlow(loadRecords())
     val records: StateFlow<List<OfflineMediaRecord>> = _records.asStateFlow()
 
+    private val _recordMetadata = MutableStateFlow(loadMetadata())
+    val recordMetadata: StateFlow<Map<String, OfflineRecordMetadata>> = _recordMetadata.asStateFlow()
+
     private val _rules = MutableStateFlow(loadRules())
     val rules: StateFlow<List<ShowSyncRule>> = _rules.asStateFlow()
 
     private val _outbox = MutableStateFlow(loadOutbox())
     val outbox: StateFlow<List<WatchedOutboxEntry>> = _outbox.asStateFlow()
+
+    fun setRecordMetadata(serverId: String, itemId: String, metadata: OfflineRecordMetadata) {
+        val key = metadataKey(serverId, itemId)
+        val next = _recordMetadata.value + (key to metadata)
+        _recordMetadata.value = next
+        saveMetadata(next)
+    }
+
+    fun metadataFor(serverId: String, itemId: String): OfflineRecordMetadata? =
+        _recordMetadata.value[metadataKey(serverId, itemId)]
 
     fun upsertRecord(record: OfflineMediaRecord) {
         val next = _records.value.filterNot {
@@ -53,6 +76,9 @@ class CinemaOfflineStore(context: Context) {
         val next = _records.value.filterNot { it.serverId == serverId && it.itemId == itemId }
         _records.value = next
         saveRecords(next)
+        val nextMeta = _recordMetadata.value - metadataKey(serverId, itemId)
+        _recordMetadata.value = nextMeta
+        saveMetadata(nextMeta)
     }
 
     fun upsertRule(rule: ShowSyncRule) {
@@ -254,10 +280,52 @@ class CinemaOfflineStore(context: Context) {
         }.onFailure { FaserfLogger.w(TAG, "Failed to parse $label", it) }.getOrDefault(emptyList())
     }
 
+    private fun metadataKey(serverId: String, itemId: String): String = "$serverId:$itemId"
+
+    private fun saveMetadata(map: Map<String, OfflineRecordMetadata>) {
+        val root = JSONObject()
+        map.forEach { (k, v) ->
+            root.put(
+                k,
+                JSONObject().apply {
+                    put("title", v.title)
+                    put("seriesName", v.seriesName)
+                    put("episodeLabel", v.episodeLabel)
+                    put("posterUrl", v.posterUrl)
+                },
+            )
+        }
+        prefs.edit().putString(KEY_METADATA, root.toString()).apply()
+    }
+
+    private fun loadMetadata(): Map<String, OfflineRecordMetadata> {
+        val raw = prefs.getString(KEY_METADATA, null) ?: return emptyMap()
+        return runCatching {
+            val root = JSONObject(raw)
+            buildMap {
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val o = root.optJSONObject(key) ?: continue
+                    put(
+                        key,
+                        OfflineRecordMetadata(
+                            title = o.optString("title").ifBlank { key.substringAfter(':') },
+                            seriesName = o.optString("seriesName").takeIf { it.isNotBlank() && it != "null" },
+                            episodeLabel = o.optString("episodeLabel").takeIf { it.isNotBlank() && it != "null" },
+                            posterUrl = o.optString("posterUrl").takeIf { it.isNotBlank() && it != "null" },
+                        ),
+                    )
+                }
+            }
+        }.onFailure { FaserfLogger.w(TAG, "Failed to parse offline metadata", it) }.getOrDefault(emptyMap())
+    }
+
     companion object {
         private const val TAG = "CinemaOfflineStore"
         private const val PREFS_NAME = "cinema_offline_store"
         private const val KEY_RECORDS = "records_json"
+        private const val KEY_METADATA = "records_metadata_json"
         private const val KEY_RULES = "rules_json"
         private const val KEY_OUTBOX = "outbox_json"
     }

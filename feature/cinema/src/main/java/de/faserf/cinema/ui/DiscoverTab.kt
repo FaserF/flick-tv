@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,15 +60,17 @@ fun DiscoverTab(
     onOpenItem: (MediaItem) -> Unit,
     onPlayItem: (MediaItem, String?) -> Unit,
 ) {
+    val vault by coordinator.vaultManager.vault.collectAsState()
     var continueWatching by remember { mutableStateOf<List<DeduplicatedItem<MediaItem>>>(emptyList()) }
     var nextUp by remember { mutableStateOf<List<DeduplicatedItem<MediaItem>>>(emptyList()) }
     var recommendations by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var multiCopyDialog by remember { mutableStateOf<DeduplicatedItem<MediaItem>?>(null) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(vault.activeServerId, vault.servers.size) {
         isLoading = true
         try {
+            coordinator.vaultManager.ensureAllUserIdsResolved()
             continueWatching = coordinator.loadContinueWatchingMerged(16)
             nextUp = coordinator.loadNextUpMerged(16)
             val client = coordinator.vaultManager.activeClient()

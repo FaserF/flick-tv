@@ -78,16 +78,50 @@ class CinemaDownloadWorker(
         quality: StreamQualityPreset,
         seriesId: String? = null,
     ): Boolean {
-        val client = vaultManager.clientForServerId(serverId) ?: return false
-        val targetFile = File(store.downloadsDir, "${serverId}_$itemId.mkv")
+        val resolvedServer = vaultManager.ensureUserIdResolved(serverId) ?: return false
+        val client = vaultManager.clientFor(resolvedServer)
+        val details = runCatching { client.browse.getItemDetails(itemId) }.getOrNull()
+        val displayTitle = details?.name ?: itemId
+        val epLabel = if (details?.parentIndexNumber != null && details.indexNumber != null) {
+            "S%02dE%02d".format(details.parentIndexNumber, details.indexNumber)
+        } else {
+            null
+        }
+        store.setRecordMetadata(
+            serverId,
+            itemId,
+            OfflineRecordMetadata(
+                title = displayTitle,
+                seriesName = details?.seriesName,
+                episodeLabel = epLabel,
+                posterUrl = details?.primaryImageUrl,
+            ),
+        )
+        val source = details?.mediaSources?.firstOrNull()
+        val mediaSourceId = source?.id?.takeIf { it.isNotBlank() } ?: itemId
+        val container = source?.container?.trim()?.lowercase()?.takeIf { it.isNotBlank() && it != "hls" } ?: "mkv"
+        val targetFile = File(store.downloadsDir, "${serverId}_$itemId.$container")
         val existingBytes = if (targetFile.exists()) targetFile.length() else 0L
         return try {
-            val resolved = client.playback.resolvePlayback(itemId = itemId, quality = quality)
-            val reqBuilder = Request.Builder().url(resolved.streamUrl)
+            // Always download direct static media (`Static=true`) instead of an HLS `.m3u8` playlist file.
+            val directUrl = client.playback.buildDirectStreamUrl(
+                itemId = itemId,
+                mediaSourceId = mediaSourceId,
+                container = container,
+            )
+            val reqBuilder = Request.Builder().url(directUrl)
+            resolvedServer.token?.takeIf { it.isNotBlank() }?.let { token ->
+                reqBuilder.header("X-Emby-Token", token)
+                reqBuilder.header("X-MediaBrowser-Token", token)
+            }
             if (existingBytes > 0L) reqBuilder.header("Range", "bytes=$existingBytes-")
             httpClient.newCall(reqBuilder.build()).execute().use { resp ->
                 if (!resp.isSuccessful && resp.code != 206) {
                     throw IllegalStateException("Download HTTP ${resp.code}")
+                }
+                val contentType = resp.header("Content-Type").orEmpty().lowercase()
+                if (contentType.contains("mpegurl") || contentType.contains("text/plain")) {
+                    throw IllegalStateException("Refusing playlist/text response ($contentType) for offline media")
                 }
                 val append = resp.code == 206 && existingBytes > 0L
                 val total = (resp.body?.contentLength()?.takeIf { it > 0 } ?: 0L) + if (append) existingBytes else 0L
@@ -108,7 +142,7 @@ class CinemaDownloadWorker(
                                 store.upsertRecord(
                                     OfflineMediaRecord(
                                         itemId = itemId,
-                                        seriesId = seriesId,
+                                        seriesId = seriesId ?: details?.seriesId,
                                         serverId = serverId,
                                         state = OfflineDownloadState.DOWNLOADING,
                                         progressPercent = pct,
@@ -118,7 +152,7 @@ class CinemaDownloadWorker(
                                         lastUpdatedEpochMs = System.currentTimeMillis(),
                                     ),
                                 )
-                                setForeground(createForegroundInfo("Downloading media ($pct%)", pct))
+                                setForeground(createForegroundInfo("Downloading $displayTitle ($pct%)", pct))
                             }
                         }
                     }
@@ -126,7 +160,7 @@ class CinemaDownloadWorker(
                 store.upsertRecord(
                     OfflineMediaRecord(
                         itemId = itemId,
-                        seriesId = seriesId,
+                        seriesId = seriesId ?: details?.seriesId,
                         serverId = serverId,
                         state = OfflineDownloadState.COMPLETED,
                         progressPercent = 100,
@@ -145,7 +179,7 @@ class CinemaDownloadWorker(
             store.upsertRecord(
                 OfflineMediaRecord(
                     itemId = itemId,
-                    seriesId = seriesId,
+                    seriesId = seriesId ?: details?.seriesId,
                     serverId = serverId,
                     state = OfflineDownloadState.FAILED,
                     localPath = targetFile.absolutePath,

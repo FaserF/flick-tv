@@ -8,6 +8,7 @@ import de.faserf.cinema.engine.mpv.Anime4kQuality
 import de.faserf.cinema.engine.mpv.ArtCnnModel
 import de.faserf.cinema.engine.mpv.ArtCnnVariant
 import de.faserf.cinema.engine.mpv.DolbyVisionConversion
+import de.faserf.cinema.engine.mpv.HdrToSdr
 import de.faserf.cinema.engine.mpv.ShaderPreset as EngineShaderPreset
 import de.faserf.cinemaproto.settings.CinemaSettings
 import de.faserf.cinemaproto.settings.DolbyVisionP7Mode
@@ -126,6 +127,19 @@ class CinemaSettingsStore(
         FaserfLogger.w(TAG, "Failed to import Cinema settings JSON", it)
     }
 
+    fun reloadFromPrefs() {
+        _settings.value = loadSettings()
+        _ambientLightingEnabled.value = prefs.getBoolean(KEY_AMBIENT_GLOW, false)
+        _debugLoggingEnabled.value = prefs.getBoolean(KEY_DEBUG_LOGGING, false)
+        _trailerBackendOverride.value = prefs.getString(KEY_TRAILER_BACKEND, "auto").orEmpty().ifBlank { "auto" }
+    }
+
+    fun applySnapshotJson(raw: String) {
+        runCatching { CinemaSettings.importJson(raw).normalized() }
+            .onSuccess { _settings.value = it }
+            .onFailure { FaserfLogger.w(TAG, "Failed applying CinemaSettings snapshot", it) }
+    }
+
     fun toEngineConfig(): CinemaEngineConfig = mapToEngineConfig(
         settings = _settings.value,
         ambientLightingEnabled = _ambientLightingEnabled.value,
@@ -165,7 +179,7 @@ class CinemaSettingsStore(
             ambientLightingEnabled: Boolean = false,
             debugLoggingEnabled: Boolean = false,
         ): CinemaEngineConfig = CinemaEngineConfig(
-            hdrEnabled = !settings.hdrToSdrToneMapping,
+            hdrEnabled = true,
             disableDolbyVision = !settings.dolbyVisionEnabled,
             dolbyVisionConversion = when (settings.dolbyVisionP7Mode) {
                 DolbyVisionP7Mode.AUTO -> DolbyVisionConversion.AUTO
@@ -173,6 +187,7 @@ class CinemaSettingsStore(
                 DolbyVisionP7Mode.FORCE_HDR10 -> DolbyVisionConversion.STRIP_TO_BASE_LAYER
                 DolbyVisionP7Mode.PASSTHROUGH -> DolbyVisionConversion.NATIVE
             },
+            hdrToSdrConversion = if (settings.hdrToSdrToneMapping) HdrToSdr.PLAYER else HdrToSdr.AUTO,
             matchFrameRate = settings.autoFrameRate,
             matchResolution = settings.matchDisplayResolution,
             matchDynamicRange = settings.dolbyVisionEnabled,
@@ -188,6 +203,11 @@ class CinemaSettingsStore(
                 ShaderPreset.NVSCALER -> EngineShaderPreset.NvScaler
             },
             ambientLightingEnabled = ambientLightingEnabled,
+            hwDecodeMode = settings.hwDecodeMode.wireName,
+            bufferDurationSeconds = settings.bufferDurationSeconds.coerceIn(5, 300),
+            bufferMaxSizeMb = settings.bufferMaxSizeMb.coerceIn(16, 1024),
+            deinterlaceMode = settings.deinterlaceMode.wireName,
+            centerChannelBoostDb = settings.centerChannelBoostDb.coerceIn(0.0, 12.0),
             mpvConfigText = settings.mpvCustomConfig,
             debugLogging = debugLoggingEnabled,
         )

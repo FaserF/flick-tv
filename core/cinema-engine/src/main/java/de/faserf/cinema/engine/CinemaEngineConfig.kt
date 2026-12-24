@@ -25,6 +25,11 @@ data class CinemaEngineConfig(
     val subtitleRenderScale: Double = 1.0,
     val shaderPreset: ShaderPreset = ShaderPreset.Off,
     val ambientLightingEnabled: Boolean = false,
+    val hwDecodeMode: String? = null,
+    val bufferDurationSeconds: Int? = null,
+    val bufferMaxSizeMb: Int? = null,
+    val deinterlaceMode: String? = null,
+    val centerChannelBoostDb: Double = 0.0,
     val mpvConfigText: String = "",
     val debugLogging: Boolean = false,
 ) {

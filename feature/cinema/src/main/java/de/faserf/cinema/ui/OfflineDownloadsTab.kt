@@ -9,9 +9,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Pause
@@ -48,6 +52,7 @@ fun OfflineDownloadsTab(
 ) {
     val context = LocalContext.current
     val records by offlineStore.records.collectAsState()
+    val metadataMap by offlineStore.recordMetadata.collectAsState()
     val rules by offlineStore.rules.collectAsState()
     val outbox by offlineStore.outbox.collectAsState()
 
@@ -90,16 +95,31 @@ fun OfflineDownloadsTab(
             }
         } else {
             items(records, key = { "${it.serverId}:${it.itemId}" }) { rec ->
+                val meta = metadataMap["${rec.serverId}:${rec.itemId}"]
+                val displayTitle = meta?.title?.takeIf { it.isNotBlank() } ?: rec.itemId
+                val subtitleLine = buildString {
+                    meta?.seriesName?.takeIf { it.isNotBlank() }?.let { append(it); append(" · ") }
+                    meta?.episodeLabel?.takeIf { it.isNotBlank() }?.let { append(it); append(" · ") }
+                    append("${rec.state.wireName.uppercase()} · ${rec.progressPercent}% · ${rec.qualityPreset.label}")
+                }
                 Surface(shape = RoundedCornerShape(12.dp), color = CinemaColors.SurfaceGlass, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            meta?.posterUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                                AsyncImage(
+                                    model = url,
+                                    contentDescription = displayTitle,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(width = 44.dp, height = 66.dp).clip(RoundedCornerShape(6.dp)),
+                                )
+                            }
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(rec.itemId, color = CinemaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
-                                Text("${rec.state.wireName.uppercase()} · ${rec.progressPercent}% · ${rec.qualityPreset.label}", color = CinemaColors.TextMuted, fontSize = 11.sp)
+                                Text(displayTitle, color = CinemaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                                Text(subtitleLine, color = CinemaColors.TextMuted, fontSize = 11.sp)
                             }
                             if (rec.state == OfflineDownloadState.COMPLETED && rec.localPath != null) {
                                 IconButton(onClick = {
-                                    context.startActivity(CinemaPlayerIntentBuilder.playOfflineFile(context, rec.localPath!!, rec.itemId, rec.serverId, rec.itemId))
+                                    context.startActivity(CinemaPlayerIntentBuilder.playOfflineFile(context, rec.localPath!!, displayTitle, rec.serverId, rec.itemId))
                                 }) { Icon(Icons.Rounded.PlayArrow, "Play Offline", tint = CinemaColors.Accent) }
                             } else if (rec.state == OfflineDownloadState.DOWNLOADING) {
                                 IconButton(onClick = { CinemaDownloadWorker.pauseOrCancel(context, rec.serverId, rec.itemId) }) {

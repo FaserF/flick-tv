@@ -22,49 +22,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
-import de.faserf.cast.model.CastItem
-import de.faserf.cinema.engine.*
-import de.faserf.cinema.engine.mpv.*
-import de.faserf.cinema.engine.mpv.ShaderPreset as EngineShaderPreset
-import de.faserf.cinema.state.*
+import de.faserf.cinema.engine.mpv.MpvPlayerEngine
+import de.faserf.cinema.state.CinemaOfflineStore
+import de.faserf.cinema.state.CinemaSessionCoordinator
+import de.faserf.cinema.state.CinemaSettingsStore
+import de.faserf.cinema.state.CinemaVaultManager
 import de.faserf.cinema.watchnext.CinemaWatchNextSyncWorker
-import de.faserf.cinemaproto.api.MediaServerApiClient
-import de.faserf.cinemaproto.api.TrickplayManifest
-import de.faserf.cinemaproto.settings.*
+import de.faserf.cinemaproto.settings.PlaybackEngine
+import de.faserf.cinemaproto.vault.MediaServerConfig
 import de.faserf.common.DeviceModeHelper
 import de.faserf.common.FaserfLogger
-import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 /**
- * Isolated `:player` process video entrypoint powering Cinema playback, Live TV,
- * offline files, platform [MediaSession], and `faserf-app://cinema/play` deep links.
+ * Isolated `:player` process video entrypoint delegating playback state & engine management
+ * to [CinemaPlayerController].
  */
 class CinemaPlayerActivity : ComponentActivity() {
-    private lateinit var vaultManager: CinemaVaultManager
-    private lateinit var settingsStore: CinemaSettingsStore
-    private lateinit var offlineStore: CinemaOfflineStore
-    private lateinit var coordinator: CinemaSessionCoordinator
-    private lateinit var engine: CinemaMpvEngine
-    private lateinit var mpvView: MpvVideoView
-    private lateinit var playbackOutput: CinemaPlaybackOutput
-    private lateinit var shaderManager: ShaderPresetManager
-    private lateinit var ambientLighting: AmbientLightingController
+    private lateinit var controller: CinemaPlayerController
     private lateinit var mediaSessionBridge: CinemaMediaSessionBridge
-
     private val uiState = MutableStateFlow(CinemaPlayerUiState())
-    private val dismissedSkipIds = mutableSetOf<String>()
-    private var activeRequest: CinemaPlayerLaunchRequest? = null
-    private var activeClient: MediaServerApiClient? = null
-    private var activeMediaSourceId: String? = null
-    private var activePlaySessionId: String? = null
-    private var activeSeriesId: String? = null
-    private var activeTrickplay: TrickplayManifest? = null
     private var isTvMode: Boolean = false
-    private var progressJob: Job? = null
-    private var sleepJob: Job? = null
-    private var lastReportedPaused: Boolean = false
 
     private val externalPlayerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -73,7 +54,7 @@ class CinemaPlayerActivity : ComponentActivity() {
             ?: result.data?.getLongExtra("position", -1L)?.takeIf { it >= 0L }
         if (posMs != null) {
             uiState.update { it.copy(positionMs = posMs) }
-            reportPlayState(stopped = true)
+            controller.reportPlayState(stopped = true)
         }
         finish()
     }
@@ -81,47 +62,93 @@ class CinemaPlayerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        vaultManager = CinemaVaultManager(this)
-        settingsStore = CinemaSettingsStore(this)
-        offlineStore = CinemaOfflineStore(this)
-        coordinator = CinemaSessionCoordinator(this, vaultManager, settingsStore)
+        val vaultManager = CinemaVaultManager(this)
+        val settingsStore = CinemaSettingsStore(this)
+        val offlineStore = CinemaOfflineStore(this)
+        val coordinator = CinemaSessionCoordinator(this, vaultManager, settingsStore)
         isTvMode = DeviceModeHelper.isTvHardware(this)
 
-        applyCutoutAndOrientation()
-        initEngine()
+        applySnapshotsFromIntent(intent, vaultManager, settingsStore)
+        val s = settingsStore.current
+        val useMedia3 = s.playbackEngine == PlaybackEngine.PLATFORM_NATIVE
+        uiState.update {
+            it.copy(
+                activeEngineLabel = if (useMedia3) "Media3" else "MPV",
+                doubleTapSeekEnabled = s.doubleTapSeekEnabled,
+                touchGesturesEnabled = s.touchGesturesEnabled,
+            )
+        }
+
+        applyCutoutAndOrientation(s.extendIntoDisplayCutout)
         mediaSessionBridge = CinemaMediaSessionBridge(
             context = this,
-            onPlay = { engine.setPaused(false) },
-            onPause = { engine.setPaused(true) },
-            onSeekTo = ::seekToMs,
+            onPlay = { controller.setPaused(false) },
+            onPause = { controller.setPaused(true) },
+            onSeekTo = { controller.seekToMs(it) },
             onStop = ::exitPlayer,
         )
+        controller = CinemaPlayerController(
+            context = this,
+            scope = lifecycleScope,
+            windowProvider = { window },
+            isTvMode = isTvMode,
+            useMedia3Engine = useMedia3,
+            vaultManager = vaultManager,
+            settingsStore = settingsStore,
+            offlineStore = offlineStore,
+            coordinator = coordinator,
+            uiState = uiState,
+            onLaunchExternal = { url, title, pkg ->
+                externalPlayerLauncher.launch(CinemaPlayerIntentBuilder.openExternalPlayer(url, title, pkg.takeIf { it.isNotBlank() }))
+            },
+            onUpdateMediaSession = { title, subtitle, isPlaying, isBuffering, posMs, speed, stopped ->
+                if (title.isNotBlank()) mediaSessionBridge.updateMetadata(title = title, subtitle = subtitle)
+                mediaSessionBridge.updatePlaybackState(isPlaying = isPlaying, isBuffering = isBuffering, positionMs = posMs, speed = speed, isStopped = stopped)
+            },
+        )
+        controller.initEngines()
+
         setContent {
             val state by uiState.collectAsState()
             Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-                AndroidView(factory = { FrameLayout(it).apply { addView(mpvView) } }, modifier = Modifier.fillMaxSize())
+                AndroidView(
+                    factory = { ctx ->
+                        FrameLayout(ctx).apply {
+                            val activeView = if (controller.useMedia3Engine) controller.media3View else controller.mpvView
+                            activeView?.let(::addView)
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
                 CinemaPlayerOverlayHost(
                     isTvMode = isTvMode,
                     state = state,
                     window = window,
                     callbacks = CinemaPlayerCallbacks(
-                        onTogglePlayPause = ::togglePlayPause,
-                        onSeekByMs = ::seekByMs,
-                        onSeekToMs = ::seekToMs,
-                        onScrubPreviewMs = ::updateScrubPreview,
-                        onDismissSkip = ::dismissActiveSkip,
-                        onExecuteSkip = ::executeActiveSkip,
-                        onSelectAudio = { id -> engine.selectAudioTrack(id); persistTrackChoice(audioIdx = id.toInt()) },
-                        onSelectSubtitle = { id -> engine.selectSubtitleTrack(id); persistTrackChoice(subIdx = id?.toInt()) },
-                        onSelectSpeed = ::setSpeed,
-                        onSelectShader = ::applyShader,
-                        onToggleAmbientGlow = { ambientLighting.toggle().let { on -> uiState.update { it.copy(ambientGlowEnabled = on) } } },
-                        onAdjustAudioOffset = ::adjustAudioOffset,
-                        onSelectZoom = ::applyZoom,
-                        onSetSleepTimer = ::startSleepTimer,
+                        onTogglePlayPause = controller::togglePlayPause,
+                        onSeekByMs = controller::seekByMs,
+                        onSeekToMs = controller::seekToMs,
+                        onScrubPreviewMs = controller::updateScrubPreview,
+                        onDismissSkip = controller::dismissActiveSkip,
+                        onExecuteSkip = controller::executeActiveSkip,
+                        onSelectAudio = controller::selectAudio,
+                        onSelectSubtitle = controller::selectSubtitle,
+                        onSelectSpeed = controller::setSpeed,
+                        onSelectShader = controller::applyShader,
+                        onToggleAmbientGlow = controller::toggleAmbientGlow,
+                        onAdjustAudioOffset = controller::adjustAudioOffset,
+                        onAdjustSubtitleOffset = controller::adjustSubtitleOffset,
+                        onSelectZoom = controller::applyZoom,
+                        onSetSleepTimer = controller::startSleepTimer,
+                        onJumpToChapter = { pos -> controller.seekToMs(pos) },
+                        onSearchRemoteSubtitles = controller::searchRemoteSubtitles,
+                        onDownloadRemoteSubtitle = controller::downloadRemoteSubtitle,
+                        onPlayNextEpisodeNow = controller::advanceToNextEpisode,
+                        onCancelNextEpisode = controller::cancelNextEpisode,
+                        onPlayExternally = controller::playCurrentExternally,
                         onEnterPip = ::tryEnterPip,
                         onToggleOsd = { uiState.update { it.copy(isOsdVisible = !it.isOsdVisible) } },
-                        onCastCurrent = ::openCastHandoff,
+                        onCastCurrent = controller::openCastHandoff,
                         onClose = ::exitPlayer,
                     ),
                 )
@@ -133,26 +160,50 @@ class CinemaPlayerActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        applySnapshotsFromIntent(intent, controller.vaultManager, controller.settingsStore)
         handleLaunchIntent(intent)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        MpvPlayerEngine.trimMemory(level)
     }
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (settingsStore.current.autoPipOnLeave && !uiState.value.isPaused && uiState.value.error == null) tryEnterPip()
+        if (controller.settingsStore.current.autoPipOnLeave && !uiState.value.isPaused && uiState.value.error == null) {
+            tryEnterPip()
+        }
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        if (isInPictureInPictureMode) ambientLighting.enterPictureInPicture() else ambientLighting.exitPictureInPicture()
+        if (::controller.isInitialized) {
+            if (isInPictureInPictureMode) controller.ambientLighting.enterPictureInPicture()
+            else controller.ambientLighting.exitPictureInPicture()
+        }
         uiState.update { it.copy(isInPip = isInPictureInPictureMode, isOsdVisible = !isInPictureInPictureMode) }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (isTvMode && event.action == KeyEvent.ACTION_DOWN) {
+            val s = controller.settingsStore.current
             when (event.keyCode) {
-                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { togglePlayPause(); return true }
-                KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { seekByMs(settingsStore.current.seekForwardSeconds * 1000L); return true }
-                KeyEvent.KEYCODE_MEDIA_REWIND -> { seekByMs(-settingsStore.current.seekBackwardSeconds * 1000L); return true }
+                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { controller.togglePlayPause(); return true }
+                KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { controller.seekByMs(s.seekForwardSeconds * 1000L); return true }
+                KeyEvent.KEYCODE_MEDIA_REWIND -> { controller.seekByMs(-s.seekBackwardSeconds * 1000L); return true }
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                    if (!uiState.value.isOsdVisible) { uiState.update { it.copy(isOsdVisible = true) }; return true }
+                }
+                KeyEvent.KEYCODE_DPAD_LEFT -> if (!uiState.value.isOsdVisible) {
+                    controller.seekByMs(-s.seekBackwardSeconds * 1000L); uiState.update { it.copy(isOsdVisible = true) }; return true
+                }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> if (!uiState.value.isOsdVisible) {
+                    controller.seekByMs(s.seekForwardSeconds * 1000L); uiState.update { it.copy(isOsdVisible = true) }; return true
+                }
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> if (!uiState.value.isOsdVisible) {
+                    uiState.update { it.copy(isOsdVisible = true) }; return true
+                }
                 KeyEvent.KEYCODE_BACK -> {
                     if (uiState.value.isOsdVisible) uiState.update { it.copy(isOsdVisible = false) } else exitPlayer()
                     return true
@@ -163,50 +214,30 @@ class CinemaPlayerActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        progressJob?.cancel(); sleepJob?.cancel()
-        reportPlayState(stopped = true)
         CinemaWatchNextSyncWorker.triggerNow(this)
         if (::mediaSessionBridge.isInitialized) {
-            mediaSessionBridge.updatePlaybackState(isPlaying = false, isBuffering = false, positionMs = uiState.value.positionMs, isStopped = true)
+            mediaSessionBridge.updatePlaybackState(false, false, uiState.value.positionMs, isStopped = true)
             mediaSessionBridge.release()
         }
-        playbackOutput.restore(); engine.release(); coordinator.close()
+        if (::controller.isInitialized) controller.release()
         super.onDestroy()
     }
 
-    private fun initEngine() {
-        val s = settingsStore.current
-        CinemaPlaybackDiagnostics.read(this)
-        engine = CinemaMpvEngine(context = this, config = settingsStore.toEngineConfig(), tv = isTvMode)
-        mpvView = MpvVideoView(this); engine.attach(mpvView)
-        playbackOutput = CinemaPlaybackOutput(this, engine.mpv, { window }) { sw -> uiState.update { it.copy(isDisplaySwitching = sw) } }
-        shaderManager = ShaderPresetManager.forAndroid(this, ShaderRenderer.OPENGL_ES)
-        ambientLighting = AmbientLightingController(engine, shaderManager.shaderFiles, settingsStore::setAmbientLightingEnabled, lifecycleScope)
-            .apply { saved = settingsStore.ambientLightingEnabled.value }
-        val channels = when (s.audioChannelLimit) {
-            AudioChannelLimit.AUTO -> AudioChannels.AUTO
-            AudioChannelLimit.SURROUND_5_1 -> AudioChannels.SURROUND_51
-            AudioChannelLimit.STEREO -> AudioChannels.STEREO
-        }
-        engine.setAudioChannels(channels, if (s.centerChannelBoostDb > 0.0) Downmix.CENTER_BOOST else Downmix.DEFAULT)
-        engine.setAudioNormalization(s.downmixNormalize)
-        engine.setSubtitleStyle(
-            SubtitleStyle(
-                fontSize = s.subtitleFontSize,
-                textColor = s.subtitleTextColorHex,
-                borderColor = s.subtitleBorderColorHex,
-                backgroundColor = s.subtitleBackgroundColorHex,
-                borderSize = s.subtitleBorderWidth,
-                pos = s.subtitlePositionPercent,
-                marginY = s.subtitleMarginVertical,
-            ),
-        )
-        engine.setListener(::onEngineState)
+    private fun applySnapshotsFromIntent(intent: Intent?, vaultManager: CinemaVaultManager, settingsStore: CinemaSettingsStore) {
+        settingsStore.reloadFromPrefs()
+        intent?.getStringExtra(CinemaPlayerIntentBuilder.EXTRA_SETTINGS_JSON)
+            ?.takeIf { it.isNotBlank() }?.let(settingsStore::applySnapshotJson)
+        intent?.getStringExtra(CinemaPlayerIntentBuilder.EXTRA_SERVER_JSON)
+            ?.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching { MediaServerConfig.fromJson(JSONObject(raw)) }
+                    .onSuccess { vaultManager.applyServerSnapshot(it, setActive = true) }
+                    .onFailure { FaserfLogger.w(TAG, "Ignored invalid server snapshot extra", it) }
+            }
     }
 
-    private fun applyCutoutAndOrientation() {
+    private fun applyCutoutAndOrientation(extendCutout: Boolean) {
         if (!isTvMode) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && settingsStore.current.extendIntoDisplayCutout) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && extendCutout) {
             window.attributes = window.attributes.apply {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
@@ -217,172 +248,7 @@ class CinemaPlayerActivity : ComponentActivity() {
         val req = CinemaPlayerIntentBuilder.fromIntent(intent) ?: run {
             uiState.update { it.copy(isLoading = false, error = "Invalid playback request") }; return
         }
-        activeRequest = req; dismissedSkipIds.clear()
-        uiState.update { it.copy(title = req.title.orEmpty(), isLive = req.isLive, isLoading = true, error = null) }
-        lifecycleScope.launch {
-            try {
-                if (!req.localFilePath.isNullOrBlank()) playLocalFile(req) else playRemote(req)
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                FaserfLogger.e(TAG, "Failed to start Cinema playback", ex)
-                uiState.update { it.copy(isLoading = false, error = ex.message ?: "Playback failed") }
-            }
-        }
-    }
-
-    private fun playLocalFile(req: CinemaPlayerLaunchRequest) {
-        val path = req.localFilePath ?: return
-        engine.load(LoadRequest(url = path, title = req.title, startSeconds = req.startMs / 1000.0))
-        mediaSessionBridge.updateMetadata(title = req.title.orEmpty())
-        uiState.update { it.copy(isLoading = false, fileInfoSummary = "Offline file: $path") }
-    }
-
-    private suspend fun playRemote(req: CinemaPlayerLaunchRequest) {
-        when (val outcome = CinemaPlayerMediaLoader.resolveRemote(req, vaultManager, settingsStore, playbackOutput, isTvMode)) {
-            is RemoteLoadOutcome.LaunchExternal -> launchExternal(outcome.url, outcome.title, outcome.packageName)
-            is RemoteLoadOutcome.LiveReady -> {
-                activeClient = outcome.client; engine.load(outcome.loadRequest)
-                mediaSessionBridge.updateMetadata(title = req.title.orEmpty(), subtitle = "Live TV")
-                uiState.update { it.copy(isLoading = false, isLive = true, fileInfoSummary = "Live TV HLS") }
-            }
-            is RemoteLoadOutcome.ItemReady -> {
-                activeClient = outcome.client; activeMediaSourceId = outcome.mediaSourceId
-                activePlaySessionId = outcome.playSessionId; activeSeriesId = outcome.seriesId
-                engine.load(outcome.loadRequest)
-                mediaSessionBridge.updateMetadata(title = outcome.title, subtitle = outcome.subtitle)
-                uiState.update {
-                    it.copy(
-                        title = outcome.title, subtitle = outcome.subtitle, isLoading = false,
-                        chapters = outcome.chapters, segments = outcome.segments,
-                        fileInfoSummary = outcome.fileInfoSummary, activeShader = settingsStore.current.shaderPreset,
-                    )
-                }
-                req.itemId?.let { itemId ->
-                    applyRememberedTracks(outcome.client.serverId, itemId, outcome.seriesId)
-                    outcome.client.playback.reportPlaying(itemId, outcome.mediaSourceId, outcome.playSessionId, req.startMs, isPaused = false)
-                }
-                startProgressLoop()
-            }
-        }
-    }
-
-    private fun launchExternal(url: String, title: String, pkg: String) {
-        externalPlayerLauncher.launch(CinemaPlayerIntentBuilder.openExternalPlayer(url, title, pkg.takeIf { it.isNotBlank() }))
-    }
-
-    private fun onEngineState(state: EngineState) {
-        val posMs = (state.positionSeconds * 1000.0).toLong().coerceAtLeast(0L)
-        val durMs = (state.durationSeconds * 1000.0).toLong().coerceAtLeast(0L)
-        if (state.loaded) ambientLighting.onFirstFrame()
-        val s = settingsStore.current
-        val skip = CinemaPlayerStateLogic.activeSkipPrompt(posMs, uiState.value.segments, dismissedSkipIds, s.skipIntroMode, s.skipCreditsMode)
-        if (CinemaPlayerStateLogic.shouldAutoSkipNow(skip) && skip != null) {
-            dismissedSkipIds.add(skip.segment.id); seekToMs(skip.segment.endPositionMs)
-        }
-        if (state.paused != lastReportedPaused) {
-            lastReportedPaused = state.paused
-            reportPlayState(stopped = false)
-            if (state.paused) CinemaWatchNextSyncWorker.triggerNow(this)
-        }
-        mediaSessionBridge.updatePlaybackState(isPlaying = !state.paused, isBuffering = state.buffering, positionMs = posMs, speed = state.speed.toFloat())
-        uiState.update {
-            it.copy(isPaused = state.paused, isBuffering = state.buffering, positionMs = posMs, durationMs = durMs, speed = state.speed, tracks = state.tracks, activeSkip = skip, error = state.error ?: it.error)
-        }
-    }
-
-    private fun togglePlayPause() = engine.setPaused(!uiState.value.isPaused)
-    private fun seekByMs(deltaMs: Long) = seekToMs((uiState.value.positionMs + deltaMs).coerceAtLeast(0L))
-    private fun seekToMs(positionMs: Long) = engine.seek(positionMs / 1000.0, exact = false)
-    private fun dismissActiveSkip() { uiState.value.activeSkip?.let { dismissedSkipIds.add(it.segment.id) }; uiState.update { it.copy(activeSkip = null) } }
-    private fun executeActiveSkip() { uiState.value.activeSkip?.let { dismissedSkipIds.add(it.segment.id); seekToMs(it.segment.endPositionMs) } }
-
-    private fun updateScrubPreview(previewMs: Long?) {
-        val url = previewMs?.let { CinemaPlayerIntentBuilder.buildTrickplayUrl(activeClient?.config?.primaryBaseUrl, activeTrickplay, it) }
-        uiState.update { it.copy(scrubPreviewMs = previewMs, trickplayUrl = url) }
-    }
-
-    private fun setSpeed(speed: Double) {
-        val clamped = CinemaPlayerStateLogic.clampSpeed(speed)
-        engine.setSpeed(clamped); uiState.update { it.copy(speed = clamped) }; persistTrackChoice(speed = clamped)
-    }
-
-    private fun applyShader(preset: ShaderPreset) {
-        lifecycleScope.launch {
-            val enginePreset = CinemaPlayerMediaLoader.toEngineShaderPreset(preset)
-            if (enginePreset != EngineShaderPreset.Off) ambientLighting.offForShader()
-            shaderManager.applyPreset(engine, enginePreset); uiState.update { it.copy(activeShader = preset) }
-        }
-    }
-
-    private fun adjustAudioOffset(deltaMs: Int) {
-        val next = uiState.value.audioOffsetMs + deltaMs
-        engine.setAudioDelay(next / 1000.0); uiState.update { it.copy(audioOffsetMs = next) }
-    }
-
-    private fun applyZoom(percent: Int, preset: CinemaZoomPreset) {
-        val clamped = CinemaPlayerStateLogic.clampZoomPercent(percent)
-        engine.setVideoLayout(VideoLayout(mode = preset.layoutMode, zoom = CinemaPlayerStateLogic.zoomPercentToMpvZoom(clamped)))
-        uiState.update { it.copy(zoomPercent = clamped, zoomPreset = preset) }
-    }
-
-    private fun startSleepTimer(minutes: Int?) {
-        sleepJob?.cancel()
-        if (minutes == null || minutes <= 0) { uiState.update { it.copy(sleepTimerRemainingMin = null) }; return }
-        sleepJob = lifecycleScope.launch {
-            var remaining = minutes
-            while (remaining > 0) { uiState.update { it.copy(sleepTimerRemainingMin = remaining) }; delay(60_000L); remaining-- }
-            engine.setPaused(true); uiState.update { it.copy(sleepTimerRemainingMin = null) }
-        }
-    }
-
-    private fun openCastHandoff() {
-        val peer = coordinator.castPeerRegistry.peers.value.firstOrNull() ?: return
-        val server = activeClient?.config ?: return
-        val req = activeRequest ?: return
-        val castItem = when {
-            req.isLive && !req.channelId.isNullOrBlank() -> CastItem.LiveTv(req.channelId, req.channelNumber)
-            !req.itemId.isNullOrBlank() -> CastItem.Video(req.itemId, uiState.value.positionMs, mediaSourceId = activeMediaSourceId)
-            else -> return
-        }
-        coordinator.castItemToPeer(peer, server, castItem).onSuccess { engine.setPaused(true) }
-    }
-
-    private fun applyRememberedTracks(serverId: String, itemId: String, seriesId: String?) {
-        val remembered = settingsStore.resolveTrackSelection(serverId, itemId, seriesId) ?: return
-        remembered.audioStreamIndex?.let { engine.selectAudioTrack(it.toLong()) }
-        remembered.subtitleStreamIndex?.let { engine.selectSubtitleTrack(it.toLong()) }
-        remembered.playbackSpeed?.let(::setSpeed)
-    }
-
-    private fun persistTrackChoice(audioIdx: Int? = null, subIdx: Int? = null, speed: Double? = null) {
-        val serverId = activeClient?.serverId ?: return
-        val itemId = activeRequest?.itemId ?: return
-        val prev = settingsStore.resolveTrackSelection(serverId, itemId, activeSeriesId) ?: TrackMemoryEntry()
-        settingsStore.rememberTrackSelection(serverId, itemId, activeSeriesId, prev.copy(audioStreamIndex = audioIdx ?: prev.audioStreamIndex, subtitleStreamIndex = subIdx ?: prev.subtitleStreamIndex, playbackSpeed = speed ?: prev.playbackSpeed, updatedAtEpochMs = System.currentTimeMillis()))
-    }
-
-    private fun startProgressLoop() {
-        progressJob?.cancel()
-        progressJob = lifecycleScope.launch { while (true) { delay(10_000L); reportPlayState(stopped = false) } }
-    }
-
-    private fun reportPlayState(stopped: Boolean) {
-        val client = activeClient ?: return
-        val itemId = activeRequest?.itemId ?: return
-        val mediaSourceId = activeMediaSourceId ?: itemId
-        val posMs = uiState.value.positionMs; val paused = uiState.value.isPaused
-        lifecycleScope.launch {
-            try {
-                if (stopped) client.playback.reportStopped(itemId, mediaSourceId, activePlaySessionId, posMs)
-                else client.playback.reportProgress(itemId, mediaSourceId, activePlaySessionId, posMs, paused)
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                FaserfLogger.w(TAG, "Queued offline progress fallback for $itemId", ex)
-                offlineStore.enqueueWatchedMutation(client.serverId, itemId, played = null, positionMs = posMs)
-            }
-        }
+        controller.handleLaunch(req)
     }
 
     private fun tryEnterPip() {
@@ -394,9 +260,9 @@ class CinemaPlayerActivity : ComponentActivity() {
 
     private fun exitPlayer() {
         lifecycleScope.launch {
-            reportPlayState(stopped = true)
+            controller.reportPlayState(stopped = true)
             CinemaWatchNextSyncWorker.triggerNow(this@CinemaPlayerActivity)
-            playbackOutput.restoreBeforeExit()
+            if (::controller.isInitialized) controller.playbackOutput.restoreBeforeExit()
             finish()
         }
     }
