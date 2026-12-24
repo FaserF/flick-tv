@@ -29,8 +29,8 @@ android {
         applicationId = "de.fabiseitz.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 274
-        versionName = "0.5.4"
+        versionCode = 275
+        versionName = "0.5.5"
         resourceConfigurations += listOf("en", "de")
         buildConfigField("Boolean", "TV_ONLY", tvOnly.toString())
         buildConfigField("String", "TARGET_ABI", "\"${targetAbi ?: "universal"}\"")

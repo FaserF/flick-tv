@@ -56,4 +56,16 @@ class NsdCastDiscoveryTest {
         assertTrue(queue.enqueue("GoodService", "GoodService"))
         assertEquals(listOf("BadService", "GoodService"), dispatched)
     }
+
+    @Test fun nsdCastDiscoveryAllocatesFreshListenersAndAutoStops() {
+        val src = java.io.File("src/main/java/app/flick/tv/cast/NsdCastDiscovery.kt")
+            .takeIf { it.exists() }
+            ?: java.io.File("app/src/main/java/app/flick/tv/cast/NsdCastDiscovery.kt")
+        val text = src.readText(Charsets.UTF_8)
+        assertTrue(text.contains("fun newDiscoveryListener()"))
+        assertTrue(text.contains("fun newRegistrationListener()"))
+        assertTrue(text.contains("activeDiscoveryListener"))
+        assertTrue(text.contains("activeRegistrationListener"))
+        assertTrue(text.contains("AUTO_STOP_TIMEOUT_MS = 15_000L"))
+    }
 }

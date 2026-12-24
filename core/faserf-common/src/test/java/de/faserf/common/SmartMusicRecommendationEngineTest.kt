@@ -135,6 +135,29 @@ class SmartMusicRecommendationEngineTest {
     }
 
     @Test
+    fun parseOmniRouteJsonStripsThinkBlocksAndFences() {
+        val withThinkAndFence = """
+            {
+              "choices": [
+                {
+                  "message": {
+                    "content": "<think>Let me pick {some} synth tracks first.\nDone.</think>\n```json\n{\"shelves\":[{\"id\":\"ai\",\"title\":\"For You · AI Picks\",\"items\":[{\"title\":\"Sunset\",\"artist\":\"The Midnight\",\"reason\":\"Warm retro synth\"}]}]}\n```"
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+        val parsed = SmartMusicRecommendationEngine.parseOmniRouteJson(withThinkAndFence, fallbackMood = "Night Drive", hourOfDay = 22)
+        assertNotNull(parsed)
+        assertEquals("Sunset", parsed!!.hero!!.title)
+
+        val unclosedThink = """<think>Analyzing mood... {"draft": true} now final: {"shelves":[{"id":"s1","title":"Focus","items":[{"title":"Time","artist":"Hans Zimmer","reason":"Steady build"}]}]}"""
+        val parsedUnclosed = SmartMusicRecommendationEngine.parseOmniRouteJson(unclosedThink, fallbackMood = "Focus", hourOfDay = 10)
+        assertNotNull(parsedUnclosed)
+        assertEquals("Time", parsedUnclosed!!.hero!!.title)
+    }
+
+    @Test
     fun buildTimeOfDayFallbackCoversAllWindowsAndCustomMood() {
         val morning = SmartMusicRecommendationEngine.buildTimeOfDayFallback(8)
         val afternoon = SmartMusicRecommendationEngine.buildTimeOfDayFallback(14)

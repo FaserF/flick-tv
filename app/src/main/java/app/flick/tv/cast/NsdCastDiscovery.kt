@@ -4,6 +4,8 @@ package app.flick.tv.cast
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.os.Handler
+import android.os.Looper
 import de.faserf.cast.discovery.CastDiscovery
 import de.faserf.cast.discovery.CastDiscoverySource
 import de.faserf.cast.discovery.CastPeerRegistry
@@ -152,16 +154,28 @@ class NsdCastDiscovery(
     }
 
     override val peers: StateFlow<List<CastServiceAnnouncement>> = registry.peers
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val autoStopRunnable = Runnable { stop() }
 
-    private val discoveryListener = object : NsdManager.DiscoveryListener {
+    @Volatile private var activeDiscoveryListener: NsdManager.DiscoveryListener? = null
+    @Volatile private var activeRegistrationListener: NsdManager.RegistrationListener? = null
+
+    private fun newDiscoveryListener(): NsdManager.DiscoveryListener = object : NsdManager.DiscoveryListener {
         override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
-            discovering.set(false)
+            mainHandler.removeCallbacks(autoStopRunnable)
+            if (activeDiscoveryListener === this) {
+                activeDiscoveryListener = null
+                discovering.set(false)
+            }
             resolveQueue.clearPending()
             FaserfLogger.w(TAG, "NSD start discovery failed ($serviceType): $errorCode")
         }
 
         override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
-            discovering.set(false)
+            if (activeDiscoveryListener === this) {
+                activeDiscoveryListener = null
+                discovering.set(false)
+            }
             resolveQueue.clearPending()
             FaserfLogger.w(TAG, "NSD stop discovery failed ($serviceType): $errorCode")
         }
@@ -189,15 +203,21 @@ class NsdCastDiscovery(
         }
     }
 
-    private val registrationListener = object : NsdManager.RegistrationListener {
+    private fun newRegistrationListener(): NsdManager.RegistrationListener = object : NsdManager.RegistrationListener {
         override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-            registered.set(false)
+            if (activeRegistrationListener === this) {
+                activeRegistrationListener = null
+                registered.set(false)
+            }
             resolveQueue.unregisterSelf(serviceInfo.serviceName.orEmpty())
             FaserfLogger.w(TAG, "NSD registration failed: $errorCode")
         }
 
         override fun onUnregistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-            registered.set(false)
+            if (activeRegistrationListener === this) {
+                activeRegistrationListener = null
+                registered.set(false)
+            }
             resolveQueue.unregisterSelf(serviceInfo.serviceName.orEmpty())
             FaserfLogger.w(TAG, "NSD unregistration failed: $errorCode")
         }
@@ -216,21 +236,32 @@ class NsdCastDiscovery(
     override fun start() {
         val manager = nsd ?: return
         if (!discovering.compareAndSet(false, true)) return
+        val listener = newDiscoveryListener()
+        activeDiscoveryListener = listener
+        mainHandler.removeCallbacks(autoStopRunnable)
+        mainHandler.postDelayed(autoStopRunnable, AUTO_STOP_TIMEOUT_MS)
         runCatching {
-            manager.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, discoveryListener)
+            manager.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, listener)
         }.onFailure {
+            mainHandler.removeCallbacks(autoStopRunnable)
+            if (activeDiscoveryListener === listener) activeDiscoveryListener = null
             discovering.set(false)
             FaserfLogger.w(TAG, "Failed starting NSD discovery: ${it.message}", it)
         }
     }
 
     override fun stop() {
+        mainHandler.removeCallbacks(autoStopRunnable)
         val manager = nsd ?: return
         if (!discovering.compareAndSet(true, false)) return
+        val listener = activeDiscoveryListener
+        activeDiscoveryListener = null
         resolveQueue.clearPending()
-        runCatching {
-            manager.stopServiceDiscovery(discoveryListener)
-        }.onFailure { FaserfLogger.w(TAG, "Failed stopping NSD discovery: ${it.message}", it) }
+        if (listener != null) {
+            runCatching {
+                manager.stopServiceDiscovery(listener)
+            }.onFailure { FaserfLogger.w(TAG, "Failed stopping NSD discovery: ${it.message}", it) }
+        }
     }
 
     override fun isRunning(): Boolean = discovering.get()
@@ -250,10 +281,13 @@ class NsdCastDiscovery(
             setAttribute("caps", announcement.capabilities.joinToString(","))
             setAttribute("v", CastProtocol.PROTOCOL_VERSION.toString())
         }
+        val listener = newRegistrationListener()
+        activeRegistrationListener = listener
         registered.set(true)
         runCatching {
-            manager.registerService(info, NsdManager.PROTOCOL_DNS_SD, registrationListener)
+            manager.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
         }.onFailure {
+            if (activeRegistrationListener === listener) activeRegistrationListener = null
             registered.set(false)
             resolveQueue.unregisterSelf(chosenName)
             FaserfLogger.w(TAG, "Failed advertising Cast receiver: ${it.message}", it)
@@ -263,13 +297,18 @@ class NsdCastDiscovery(
     override fun withdraw() {
         val manager = nsd ?: return
         if (!registered.compareAndSet(true, false)) return
+        val listener = activeRegistrationListener
+        activeRegistrationListener = null
         resolveQueue.clearSelf()
-        runCatching {
-            manager.unregisterService(registrationListener)
-        }.onFailure { FaserfLogger.w(TAG, "Failed withdrawing Cast receiver: ${it.message}", it) }
+        if (listener != null) {
+            runCatching {
+                manager.unregisterService(listener)
+            }.onFailure { FaserfLogger.w(TAG, "Failed withdrawing Cast receiver: ${it.message}", it) }
+        }
     }
 
     private companion object {
         const val TAG = "NsdCastDiscovery"
+        const val AUTO_STOP_TIMEOUT_MS = 15_000L
     }
 }

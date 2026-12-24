@@ -52,6 +52,8 @@ object SmartMusicRecommendationEngine {
     val MODEL_PRESETS: List<String> = listOf("auto/fast", "auto/smart", "auto/coding")
     private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
     private val FENCE_REGEX = Regex("""(?s)```(?:json)?\s*(.*?)\s*```""")
+    private val THINK_CLOSED_REGEX = Regex("""(?s)<think>.*?</think>""")
+    private val THINK_UNCLOSED_REGEX = Regex("""(?s)<think>.*?(?=\{\s*"shelves"|\{\s*"title"|\{\s*"items")""")
     private val ARTWORK_SIZE_REGEX = Regex("""/\d+x\d+(bb|sr)\.""")
     private const val MAX_ARTWORK_CACHE = 200
     private val artworkCache = ConcurrentHashMap<String, String>()
@@ -200,10 +202,10 @@ object SmartMusicRecommendationEngine {
     }
 
     private fun fetchFromOmniRoute(cfg: FaserfRuntimeConfig, mood: String, hourOfDay: Int): SmartMusicDiscovery? {
-        val system = "Return ONLY strict JSON matching {\"shelves\":[{\"id\":\"\",\"title\":\"\",\"badge\":\"\",\"items\":[{\"id\":\"\",\"title\":\"\",\"artist\":\"\",\"album\":\"\",\"reason\":\"\",\"mood\":\"\",\"spotify_query\":\"\"}]}]} with 3 shelves: 'For You · AI Picks', 'Spotify Discovery Mix', and '$mood' (4 tracks each)."
+        val system = "No markdown fences, no <think> blocks, concise <=6-word reasons. Return ONLY valid JSON matching {\"shelves\":[{\"id\":\"\",\"title\":\"\",\"badge\":\"\",\"items\":[{\"id\":\"\",\"title\":\"\",\"artist\":\"\",\"album\":\"\",\"reason\":\"\",\"mood\":\"\",\"spotify_query\":\"\"}]}]} with 3 shelves: 'For You · AI Picks', 'Spotify Discovery Mix', and '$mood' (4 tracks each)."
         val body = callOmniRoute(cfg, system, "Hour: $hourOfDay:00. Mood: $mood. Pick vibrant real songs with concise reasons.") ?: return null
         val parsed = parseOmniRouteJson(body, mood, hourOfDay)
-        if (parsed == null) FaserfLogger.w("SmartMusic", "OmniRoute recommendations JSON parse failed (len=${body.length})")
+        if (parsed == null) FaserfLogger.i("SmartMusic", "OmniRoute recommendations JSON parse failed (len=${body.length}); using fallback")
         return parsed
     }
 
@@ -219,6 +221,7 @@ object SmartMusicRecommendationEngine {
         val payload = JSONObject()
             .put("model", cfg.omniRouteModel.trim().ifBlank { "auto/fast" })
             .put("temperature", 0.7)
+            .put("max_tokens", 2048)
             .put("messages", JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt)).put(JSONObject().put("role", "user").put("content", userPrompt)))
             .toString()
             .toRequestBody(JSON_MEDIA)
@@ -326,7 +329,8 @@ object SmartMusicRecommendationEngine {
     }.getOrDefault(raw)
 
     private fun extractJsonPayload(text: String): String? {
-        val trimmed = (FENCE_REGEX.find(text)?.groupValues?.getOrNull(1) ?: text).trim()
+        val withoutThink = THINK_UNCLOSED_REGEX.replace(THINK_CLOSED_REGEX.replace(text, ""), "").trim()
+        val trimmed = (FENCE_REGEX.find(withoutThink)?.groupValues?.getOrNull(1) ?: withoutThink).trim()
         val start = listOf(trimmed.indexOf('{'), trimmed.indexOf('[')).filter { it >= 0 }.minOrNull() ?: return null
         val end = if (trimmed[start] == '[') trimmed.lastIndexOf(']') else trimmed.lastIndexOf('}')
         return if (end > start) trimmed.substring(start, end + 1) else null
