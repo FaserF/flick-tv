@@ -108,6 +108,12 @@ class TvCompanionServer(
             .put("ws_clients", wsClients.size)
     }
 
+    fun broadcastEvent(type: String, data: JSONObject) {
+        if (wsClients.isEmpty()) return
+        val payload = JSONObject().put("type", type).put("data", data).toString()
+        TvCompanionWsHandler.broadcastText(wsClients, payload)
+    }
+
     private fun startVitalsPushLoop() {
         pushJob?.cancel()
         pushJob = scope.launch(Dispatchers.IO) {
@@ -155,11 +161,13 @@ class TvCompanionServer(
                 req.method == "GET" && path == "/style.css" -> serveAsset(output, "companion/style.css", "text/css; charset=utf-8")
                 req.method == "GET" && path == "/api/v1/info" -> {
                     val isTv = context.packageManager.hasSystemFeature("android.software.leanback")
+                    val devId = actions.resolveDeviceId()
+                    val devName = actions.resolveDeviceName()
                     val info = JSONObject()
                         .put("ok", true)
-                        .put("device_id", actions.getVitalsJson().optString("device_id", Build.SERIAL.ifBlank { Build.MODEL }))
-                        .put("device_name", actions.getVitalsJson().optString("device_name", Build.MODEL))
-                        .put("name", actions.getVitalsJson().optString("device_name", Build.MODEL))
+                        .put("device_id", devId)
+                        .put("device_name", devName)
+                        .put("name", devName)
                         .put("device_class", if (isTv) "android_tv" else "android_mobile")
                         .put("launcher_version", runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrDefault("0.0.0"))
                         .put("protocol_version", 2)
@@ -250,7 +258,13 @@ class TvCompanionServer(
             req.method == "GET" && path == "/api/v1/tweaks" -> actions.getTweaksJson()
             req.method == "POST" && path == "/api/v1/tweaks" -> {
                 val b = readJsonBody(input, req.contentLength)
-                actions.applyTweak(b.optString("key"), b.optString("value"))
+                val (k, v) = if (b.has("key")) {
+                    b.optString("key") to b.optString("value")
+                } else {
+                    val firstKey = b.keys().asSequence().firstOrNull().orEmpty()
+                    firstKey to (b.opt(firstKey)?.toString().orEmpty())
+                }
+                actions.applyTweak(k, v)
             }
             req.method == "POST" && path == "/api/v1/shell" -> actions.runShell(readJsonBody(input, req.contentLength).optString("command"))
             req.method == "GET" && path == "/api/v1/access" ->

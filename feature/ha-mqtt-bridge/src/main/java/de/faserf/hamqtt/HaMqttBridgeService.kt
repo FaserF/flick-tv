@@ -105,7 +105,17 @@ class HaMqttBridgeService : Service() {
         val companionAuth = de.faserf.hamqtt.companion.CompanionAuthStore(this)
         val companionActions = de.faserf.hamqtt.companion.TvCompanionActions(this, configStore, adb, companionAuth)
         companionServer = de.faserf.hamqtt.companion.TvCompanionServer(this, scope, companionAuth, companionActions)
+        de.faserf.hamqtt.companion.CompanionUpdateBridge.bind(
+            context = this,
+            scope = scope,
+            server = companionServer,
+            configStore = configStore,
+            fleetUpdater = fleetUpdater,
+            remoteSettings = remoteSettings,
+            onConfigPatched = { registerMqttHandlers() },
+        )
         companionServer.start()
+        scope.launch { fleetUpdater.checkAll() }
         discovery.start()
         mqtt.start()
         AutomationRuntimeBridge.init(this, configStore, adb, mqtt, scope)

@@ -6,9 +6,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.media.AudioManager
 import android.net.Uri
-import android.os.Build
 import android.os.Environment
-import android.os.StatFs
 import android.view.KeyEvent
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.hamqtt.LauncherAccessibilityService
@@ -20,7 +18,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
-import java.io.RandomAccessFile
 import java.util.zip.ZipInputStream
 
 /**
@@ -35,8 +32,10 @@ class TvCompanionActions(
     private val auth: CompanionAuthStore,
 ) {
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    private var lastCpu: Pair<Long, Long>? = null
-    private var lastNet: Pair<Long, Long>? = null
+    private val vitals = TvCompanionVitals(context, configStore, adb, auth, audio)
+
+    fun resolveDeviceId(): String = vitals.resolveDeviceId()
+    fun resolveDeviceName(): String = vitals.resolveDeviceName()
 
     private fun adbHost(): String = configStore.current.localAdbHost.ifBlank { "127.0.0.1" }
     private fun adbPort(): Int = configStore.current.localAdbPort.takeIf { it > 0 } ?: 5555
@@ -92,51 +91,25 @@ class TvCompanionActions(
         else JSONObject().put("ok", false).put("error", res.exceptionOrNull()?.message ?: "Pointer failed")
     }
 
-    fun getVitalsJson(): JSONObject {
-        val out = JSONObject()
-        runCatching {
-            val stat = StatFs(Environment.getDataDirectory().absolutePath)
-            out.put("storage_free_gb", Math.round((stat.availableBytes / 1_073_741_824.0) * 10.0) / 10.0)
-                .put("storage_total_gb", Math.round((stat.totalBytes / 1_073_741_824.0) * 10.0) / 10.0)
-        }
-        runCatching {
-            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-            val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
-            val usedPct = if (mi.totalMem > 0) Math.round(((mi.totalMem - mi.availMem) * 100.0) / mi.totalMem) else 0
-            out.put("ram_used_pct", usedPct).put("ram_total_mb", mi.totalMem / 1_048_576L)
-        }
-        val media = LauncherNotificationListenerService.media.value
-        val nowPlaying = JSONObject()
-            .put("active", media.isActive)
-            .put("state", media.state)
-            .put("title", media.title)
-            .put("artist", media.artist)
-            .put("package", media.packageName)
-        return out
-            .put("cpu_percent", sampleCpuPercent())
-            .put("net_kbps", Math.round((sampleNetBytesPerSec() / 1024.0) * 10.0) / 10.0)
-            .put("manufacturer", Build.MANUFACTURER)
-            .put("model", Build.MODEL)
-            .put("android_version", Build.VERSION.RELEASE)
-            .put("device_name", configStore.current.deviceName)
-            .put("foreground", LauncherAccessibilityService.foregroundPackage)
-            .put("adb_ready", adb.connected)
-            .put("now_playing", nowPlaying)
-            .put("paired_devices", auth.deviceCount())
-    }
+    fun getVitalsJson(): JSONObject = vitals.getVitalsJson()
 
     fun listAppsJson(): JSONObject {
         val pm = context.packageManager
         val arr = JSONArray()
-        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
+        val intents = listOf(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER),
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
+        )
         val seen = mutableSetOf<String>()
-        pm.queryIntentActivities(intent, 0).forEach { ri ->
-            val pkg = ri.activityInfo.packageName
-            if (!seen.add(pkg)) return@forEach
-            val ai = ri.activityInfo.applicationInfo
-            val system = (ai.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0
-            val ver = runCatching { pm.getPackageInfo(pkg, 0).versionName.orEmpty() }.getOrDefault("")
-            arr.put(JSONObject().put("package", pkg).put("label", ri.loadLabel(pm).toString()).put("system", system).put("version", ver))
+        intents.forEach { intent ->
+            pm.queryIntentActivities(intent, 0).forEach { ri ->
+                val pkg = ri.activityInfo.packageName
+                if (!seen.add(pkg)) return@forEach
+                val ai = ri.activityInfo.applicationInfo
+                val system = (ai.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0
+                val ver = runCatching { pm.getPackageInfo(pkg, 0).versionName.orEmpty() }.getOrDefault("")
+                arr.put(JSONObject().put("package", pkg).put("label", ri.loadLabel(pm).toString()).put("system", system).put("version", ver))
+            }
         }
         return JSONObject().put("ok", true).put("apps", arr)
     }
@@ -391,35 +364,6 @@ class TvCompanionActions(
         return if (res.isSuccess) JSONObject().put("ok", true).put("output", res.getOrDefault("").take(32_768))
         else JSONObject().put("ok", false).put("error", res.exceptionOrNull()?.message ?: "Shell failed")
     }
-
-    private fun sampleCpuPercent(): Int = runCatching {
-        RandomAccessFile("/proc/stat", "r").use { raf ->
-            val parts = raf.readLine().trim().split(Regex("\\s+")).drop(1).mapNotNull { it.toLongOrNull() }
-            if (parts.size < 4) return@runCatching 0
-            val idle = parts[3]
-            val total = parts.sum()
-            val prev = lastCpu
-            lastCpu = idle to total
-            if (prev == null || total <= prev.second) return@runCatching 0
-            val dt = total - prev.second
-            val di = idle - prev.first
-            (((dt - di) * 100L) / dt).toInt().coerceIn(0, 100)
-        }
-    }.getOrDefault(0)
-
-    private fun sampleNetBytesPerSec(): Long = runCatching {
-        val now = System.currentTimeMillis()
-        var total = 0L
-        File("/proc/net/dev").forEachLine { line ->
-            if (!line.contains(":") || line.trimStart().startsWith("lo:")) return@forEachLine
-            val cols = line.substringAfter(":").trim().split(Regex("\\s+"))
-            if (cols.size >= 9) total += (cols[0].toLongOrNull() ?: 0L) + (cols[8].toLongOrNull() ?: 0L)
-        }
-        val prev = lastNet
-        lastNet = now to total
-        if (prev == null || now <= prev.first) return@runCatching 0L
-        ((total - prev.second) * 1000L) / (now - prev.first)
-    }.getOrDefault(0L)
 
     companion object {
         private val keyCodeMap = mapOf(

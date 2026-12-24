@@ -67,17 +67,25 @@ class SystemAndPlayUpdater(
     }
 
     suspend fun triggerSystemOsUpdate(current: ManagedUpdateItem) = withContext(Dispatchers.IO) {
-        onProgress(current.copy(phase = InstallPhase.INSTALLING, progressPct = 20))
-        runCatching {
-            context.startActivity(Intent("android.settings.SYSTEM_UPDATE_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.onFailure {
-            runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        }
-        delay(2_200L)
-        LauncherAccessibilityService.instance?.clickNodeByText(
-            listOf("Check for update", "Nach Updates suchen", "Download", "Herunterladen", "Install", "Installieren"),
+        monitorSystemTrigger(
+            current = current,
+            openScreen = {
+                runCatching {
+                    context.startActivity(Intent("android.settings.SYSTEM_UPDATE_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }.onFailure {
+                    runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }
+            },
+            clickCandidates = listOf("Check for update", "Nach Updates suchen", "Download", "Herunterladen", "Install", "Installieren"),
+            checkCompleted = {
+                val latest = checkSystemOs()
+                if (latest.installedVersion != current.installedVersion || (current.hasUpdate && !latest.hasUpdate)) {
+                    latest.copy(subtitle = "System OS update completed")
+                } else {
+                    null
+                }
+            },
         )
-        onProgress(current.copy(phase = InstallPhase.IDLE, progressPct = null))
     }
 
     fun checkPlaySystem(): ManagedUpdateItem {
@@ -106,23 +114,38 @@ class SystemAndPlayUpdater(
     }
 
     suspend fun triggerPlaySystemUpdate(current: ManagedUpdateItem) = withContext(Dispatchers.IO) {
-        onProgress(current.copy(phase = InstallPhase.INSTALLING, progressPct = 20))
-        val intents = listOf(
-            Intent("android.settings.MODULE_UPDATE_SETTINGS"),
-            Intent("com.google.android.gms.settings.MODULE_UPDATE_SETTINGS"),
-            Intent(Settings.ACTION_SECURITY_SETTINGS),
+        monitorSystemTrigger(
+            current = current,
+            openScreen = {
+                val intents = listOf(
+                    Intent("android.settings.MODULE_UPDATE_SETTINGS"),
+                    Intent("com.google.android.gms.settings.MODULE_UPDATE_SETTINGS"),
+                    Intent(Settings.ACTION_SECURITY_SETTINGS),
+                )
+                intents.firstOrNull { intent ->
+                    runCatching {
+                        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        true
+                    }.getOrDefault(false)
+                }
+            },
+            clickCandidates = listOf(
+                "Google Play system update",
+                "Google Play-Systemupdate",
+                "Check for update",
+                "Nach Updates suchen",
+                "Download & install",
+                "Herunterladen und installieren",
+            ),
+            checkCompleted = {
+                val latest = checkPlaySystem()
+                if (latest.installedVersion != current.installedVersion || latest.installedVersionCode > current.installedVersionCode) {
+                    latest.copy(subtitle = "Google Play System update completed")
+                } else {
+                    null
+                }
+            },
         )
-        intents.firstOrNull { intent ->
-            runCatching {
-                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                true
-            }.getOrDefault(false)
-        }
-        delay(2_200L)
-        LauncherAccessibilityService.instance?.clickNodeByText(
-            listOf("Google Play system update", "Google Play-Systemupdate", "Check for update", "Nach Updates suchen", "Download & install", "Herunterladen und installieren"),
-        )
-        onProgress(current.copy(phase = InstallPhase.IDLE, progressPct = null))
     }
 
     fun checkPlayStoreApp(): ManagedUpdateItem {
@@ -150,19 +173,27 @@ class SystemAndPlayUpdater(
     }
 
     suspend fun triggerPlayStoreSelfUpdate(current: ManagedUpdateItem) = withContext(Dispatchers.IO) {
-        onProgress(current.copy(phase = InstallPhase.INSTALLING, progressPct = 20))
-        runCatching {
-            context.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse("market://settings"))
-                    .setPackage(BuiltInUpdateCatalog.PKG_PLAY_STORE)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-        }
-        delay(2_200L)
-        LauncherAccessibilityService.instance?.clickNodeByText(
-            listOf("About", "Über", "Update Play Store", "Play Store aktualisieren"),
+        monitorSystemTrigger(
+            current = current,
+            openScreen = {
+                runCatching {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse("market://settings"))
+                            .setPackage(BuiltInUpdateCatalog.PKG_PLAY_STORE)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+            },
+            clickCandidates = listOf("About", "Über", "Update Play Store", "Play Store aktualisieren"),
+            checkCompleted = {
+                val latest = checkPlayStoreApp()
+                if (latest.installedVersion != current.installedVersion || latest.installedVersionCode > current.installedVersionCode) {
+                    latest.copy(subtitle = "Google Play Store updated to ${latest.installedVersion}")
+                } else {
+                    null
+                }
+            },
         )
-        onProgress(current.copy(phase = InstallPhase.IDLE, progressPct = null))
     }
 
     suspend fun checkPlayStoreApps(): ManagedUpdateItem = withContext(Dispatchers.IO) {
@@ -199,20 +230,73 @@ class SystemAndPlayUpdater(
     }
 
     suspend fun triggerPlayStoreUpdateAll(current: ManagedUpdateItem) = withContext(Dispatchers.IO) {
-        onProgress(current.copy(phase = InstallPhase.INSTALLING, progressPct = 10))
-        runCatching {
-            context.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse("market://myapps"))
-                    .setPackage(BuiltInUpdateCatalog.PKG_PLAY_STORE)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-        }
-        delay(2_800L)
-        LauncherAccessibilityService.instance?.clickNodeByText(
-            listOf("Update all", "Alle aktualisieren", "Updates"),
+        val initialNotice = LauncherNotificationListenerService.lastPlayStoreUpdateNotice
+        monitorSystemTrigger(
+            current = current,
+            openScreen = {
+                runCatching {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse("market://myapps"))
+                            .setPackage(BuiltInUpdateCatalog.PKG_PLAY_STORE)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+            },
+            clickCandidates = listOf("Update all", "Alle aktualisieren", "Updates"),
+            checkCompleted = {
+                val notice = LauncherNotificationListenerService.lastPlayStoreUpdateNotice
+                val cleared = initialNotice.isNotBlank() && notice.isBlank()
+                val doneNotice = notice.contains("updated", ignoreCase = true) || notice.contains("aktualisiert", ignoreCase = true)
+                if (cleared || doneNotice) {
+                    LauncherNotificationListenerService.lastPlayStoreUpdateNotice = ""
+                    checkPlayStoreApps().copy(hasUpdate = false, subtitle = "Play Store app updates completed")
+                } else {
+                    null
+                }
+            },
         )
-        LauncherNotificationListenerService.lastPlayStoreUpdateNotice = ""
-        onProgress(current.copy(phase = InstallPhase.DONE, progressPct = 100, hasUpdate = false))
+    }
+
+    private suspend fun monitorSystemTrigger(
+        current: ManagedUpdateItem,
+        openScreen: () -> Unit,
+        clickCandidates: List<String>,
+        checkCompleted: suspend () -> ManagedUpdateItem?,
+    ) {
+        onProgress(current.copy(phase = InstallPhase.INSTALLING, progressPct = 10, subtitle = "Opening update screen...", error = ""))
+        openScreen()
+        delay(2_200L)
+        val a11y = LauncherAccessibilityService.instance
+        val clicked = a11y?.clickNodeByText(clickCandidates) == true
+        val progressMsg = when {
+            a11y == null -> "Accessibility disabled — manual confirmation required"
+            clicked -> "Triggered update action; monitoring completion..."
+            else -> "Opened update screen; monitoring completion..."
+        }
+        onProgress(current.copy(phase = InstallPhase.INSTALLING, progressPct = 35, subtitle = progressMsg, error = ""))
+
+        for (step in 1..MONITOR_POLL_STEPS) {
+            delay(MONITOR_POLL_INTERVAL_MS)
+            val completed = runCatching { checkCompleted() }.getOrNull()
+            if (completed != null) {
+                onProgress(completed.copy(phase = InstallPhase.DONE, progressPct = 100, hasUpdate = false, error = ""))
+                return
+            }
+            val pct = (35 + step * 5).coerceAtMost(90)
+            onProgress(current.copy(phase = InstallPhase.INSTALLING, progressPct = pct, subtitle = progressMsg, error = ""))
+        }
+
+        val finalNote = if (a11y == null) {
+            "awaiting_confirmation: Accessibility disabled — manual confirmation required"
+        } else {
+            "awaiting_confirmation: Triggered on device; awaiting system/user completion"
+        }
+        onProgress(current.copy(phase = InstallPhase.IDLE, progressPct = null, subtitle = finalNote))
+    }
+
+    companion object {
+        private const val MONITOR_POLL_STEPS = 12
+        private const val MONITOR_POLL_INTERVAL_MS = 5_000L
     }
 
     suspend fun checkLauncherPlugins(): ManagedUpdateItem = withContext(Dispatchers.IO) {

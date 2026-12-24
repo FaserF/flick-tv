@@ -33,7 +33,7 @@ internal class FleetApkInstaller(
         val ext = if (item.isSplitBundle) "apkm" else "apk"
         val outDir = File(context.cacheDir, "fleet_updates").apply { mkdirs() }
         val file = File(outDir, "${item.id}.$ext")
-        onProgress(item.copy(phase = InstallPhase.DOWNLOADING, progressPct = 0, error = ""))
+        onProgress(item.copy(phase = InstallPhase.DOWNLOADING, progressPct = 0, subtitle = "Downloading package...", error = ""))
 
         val ok = runCatching {
             val req = Request.Builder().url(item.downloadUrl).apply {
@@ -59,7 +59,7 @@ internal class FleetApkInstaller(
                                 val pct = ((readTotal * 100L) / total).toInt().coerceIn(0, 99)
                                 if (pct != lastPct && pct % 5 == 0) {
                                     lastPct = pct
-                                    onProgress(item.copy(phase = InstallPhase.DOWNLOADING, progressPct = pct))
+                                    onProgress(item.copy(phase = InstallPhase.DOWNLOADING, progressPct = pct, subtitle = "Downloading ($pct%)..."))
                                 }
                             }
                         }
@@ -68,12 +68,14 @@ internal class FleetApkInstaller(
             }
             true
         }.getOrElse { err ->
-            onProgress(item.copy(phase = InstallPhase.FAILED, progressPct = null, error = err.message.orEmpty()))
+            val errMsg = err.message.orEmpty().ifBlank { "download failed" }
+            onProgress(item.copy(phase = InstallPhase.FAILED, progressPct = null, subtitle = "Download failed", error = "[download] $errMsg"))
             false
         }
         if (!ok) return@withContext
 
-        onProgress(item.copy(phase = InstallPhase.INSTALLING, progressPct = 95))
+        val method = resolveInstallMethod(cfg)
+        onProgress(item.copy(phase = InstallPhase.INSTALLING, progressPct = 95, subtitle = "Installing via $method...", error = ""))
         val installRes = if (cfg.localAdbEnabled) {
             val splitDir = File(outDir, "splits_${item.id}")
             val splits = runCatching {
@@ -91,9 +93,35 @@ internal class FleetApkInstaller(
         file.delete()
 
         if (installRes.isSuccess) {
-            onProgress(item.copy(installedVersion = item.latestVersion, hasUpdate = false, phase = InstallPhase.DONE, progressPct = 100, error = ""))
+            onProgress(
+                item.copy(
+                    installedVersion = item.latestVersion,
+                    hasUpdate = false,
+                    phase = InstallPhase.DONE,
+                    progressPct = 100,
+                    subtitle = "Installed via $method",
+                    error = "",
+                ),
+            )
         } else {
-            onProgress(item.copy(phase = InstallPhase.FAILED, progressPct = null, error = installRes.exceptionOrNull()?.message ?: "install failed"))
+            val errMsg = installRes.exceptionOrNull()?.message?.ifBlank { null } ?: "install failed"
+            onProgress(
+                item.copy(
+                    phase = InstallPhase.FAILED,
+                    progressPct = null,
+                    subtitle = "Install failed via $method",
+                    error = "[$method] $errMsg",
+                ),
+            )
+        }
+    }
+
+    companion object {
+        fun resolveInstallMethod(cfg: de.faserf.common.FaserfRuntimeConfig): String = when {
+            cfg.localAdbEnabled -> "adb"
+            cfg.updateShizukuEnabled -> "shizuku"
+            cfg.updateRootEnabled -> "root"
+            else -> "session"
         }
     }
 }

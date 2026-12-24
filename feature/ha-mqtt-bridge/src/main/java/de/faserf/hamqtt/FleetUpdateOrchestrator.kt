@@ -82,6 +82,10 @@ class FleetUpdateOrchestrator(
     private val _morpheLastRun = MutableStateFlow<MorpheBuildRunStatus?>(null)
     val morpheLastRun: StateFlow<MorpheBuildRunStatus?> = _morpheLastRun.asStateFlow()
 
+    var onLocalItemChanged: ((ManagedUpdateItem) -> Unit)? = null
+
+    fun localItemsSnapshot(): List<ManagedUpdateItem> = localItems.values.toList()
+
     fun installedAppSummaries(): List<InstalledAppSummary> = runCatching {
         val pm = context.packageManager
         pm.getInstalledPackages(0).mapNotNull { info ->
@@ -213,6 +217,7 @@ class FleetUpdateOrchestrator(
     private fun upsertLocal(item: ManagedUpdateItem) {
         localItems[item.id] = item
         emitCombined()
+        onLocalItemChanged?.invoke(item)
     }
 
     private fun emitCombined() {
