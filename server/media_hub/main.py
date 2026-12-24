@@ -33,9 +33,13 @@ from .ha_addon_base import (
 )
 from .integration_installer import ensure_ha_mediahub_integration
 from .lyrics_aggregator import LyricsOffsetStore
+from .listening_stats import ListeningStatsService
 from .mqtt_companion import MediaHubMqttCompanion
 from .pass_receiver import PassReceiver
+from .queue_history import ContentFilterStore, QueueHistoryStore, SleepTimerStore
 from .routes import build_router
+from .scrobbler import ScrobbleQueue
+from .sync_revision import SyncRevisionTracker
 from .routes_auth_helpers import (
     has_public_streaming_plugin as _has_public_streaming_plugin,
 )
@@ -91,7 +95,13 @@ class MediaHubState:
         self.auth = AuthManager(DATA_DIR)
         self.vault = ProviderVault(DATA_DIR / "provider_vault.enc", self.auth._secret)
         self.together_rooms = TogetherRoomManager()
-        self.lyrics_offsets = LyricsOffsetStore()
+        self.lyrics_offsets = LyricsOffsetStore(DATA_DIR)
+        self.listening_stats = ListeningStatsService(DATA_DIR)
+        self.queue_history = QueueHistoryStore(DATA_DIR)
+        self.content_filter = ContentFilterStore(DATA_DIR)
+        self.sleep_timers = SleepTimerStore()
+        self.scrobble_queue = ScrobbleQueue(DATA_DIR)
+        self.sync_revision = SyncRevisionTracker(DATA_DIR)
         self.users = UserStateManager(self.db)
         self.cast = HybridCastManager(self.auth, public_url=self.public_url, port=self.port)
         self.group_sessions = GroupSessionManager(

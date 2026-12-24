@@ -2,12 +2,16 @@ import { useEffect, useState } from "react";
 import { Disc3, Play } from "lucide-react";
 import { ArtworkCard, HorizontalShelf } from "@faserf/addon-ui";
 import { fetchMediaHome } from "../../media/mediaHubApi";
+import { fetchPersonalizedMixes, type MixesPayload } from "../../media/mediaProApi";
 import { useMediaPlayer } from "../../media/MediaPlayerContext";
 import type { MediaShelf, MediaTrack } from "../../media/mediaTypes";
+import { ListeningStatsModal } from "./ListeningStatsModal";
 
 export function MediaHomeView({ onOpenCollection }: { onOpenCollection: (item: MediaTrack) => void }) {
   const mp = useMediaPlayer();
   const [shelves, setShelves] = useState<MediaShelf[]>([]);
+  const [mixes, setMixes] = useState<MixesPayload | null>(null);
+  const [statsOpen, setStatsOpen] = useState(false);
   const [filter, setFilter] = useState<"all" | "tracks" | "albums" | "playlists">("all");
   const [loading, setLoading] = useState(true);
 
@@ -16,6 +20,9 @@ export function MediaHomeView({ onOpenCollection }: { onOpenCollection: (item: M
       .then((res) => setShelves(res.shelves ?? []))
       .catch(() => setShelves([]))
       .finally(() => setLoading(false));
+    void fetchPersonalizedMixes()
+      .then(setMixes)
+      .catch(() => setMixes(null));
   }, []);
 
   const speedDial = shelves.flatMap((s) => s.items ?? []).slice(0, 6);
@@ -27,6 +34,17 @@ export function MediaHomeView({ onOpenCollection }: { onOpenCollection: (item: M
 
   return (
     <div className="space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-2xl font-bold tracking-tight text-[var(--faserf-text)]">{mixes?.greeting ?? "Welcome back"}</h2>
+        <button
+          type="button"
+          onClick={() => setStatsOpen(true)}
+          className="min-h-[34px] rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-4 text-xs font-semibold text-[var(--faserf-text)] hover:bg-[var(--faserf-glass-surface-3)]"
+        >
+          Listening Stats
+        </button>
+      </div>
+      <ListeningStatsModal open={statsOpen} onClose={() => setStatsOpen(false)} />
       <div className="flex flex-wrap gap-2">
         {(["all", "tracks", "albums", "playlists"] as const).map((chip) => (
           <button

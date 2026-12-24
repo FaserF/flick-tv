@@ -3,6 +3,7 @@ import { useMediaPlayer } from "../../media/MediaPlayerContext";
 import type { DrawerTab } from "../../media/mediaTypes";
 import { AudioLabPanel } from "./AudioLabPanel";
 import { KaraokeLyricsView } from "./KaraokeLyricsView";
+import { QueueHistoryDrawerSection } from "./QueueHistoryDrawerSection";
 
 const TABS: ReadonlyArray<{ id: DrawerTab; label: string }> = [
   { id: "queue", label: "Queue" },
@@ -53,6 +54,7 @@ export function MediaRightDrawer() {
                 <button type="button" aria-label="Remove track" onClick={() => mp.removeQueueItem(idx)} className="rounded p-1 text-err hover:bg-rose-500/15"><Trash2 className="h-3.5 w-3.5" /></button>
               </div>
             ))}
+            <QueueHistoryDrawerSection onApplyQueue={(tracks) => { if (tracks[0]) void mp.playTrack(tracks[0], tracks); }} />
           </div>
         )}
 

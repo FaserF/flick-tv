@@ -98,10 +98,42 @@ async def apply_outbox_batch(
                 store.record_op(principal.user_id, op_id)
                 accepted.append(op_id)
                 results.append({"op_id": op_id, "ok": True, "offset_ms": saved})
+            elif kind == "stats_record" and hasattr(state, "listening_stats"):
+                state.listening_stats.record(
+                    track_id=str(op.get("track_id") or ""),
+                    title=str(op.get("title") or ""),
+                    artist=str(op.get("artist") or ""),
+                    album=str(op.get("album") or ""),
+                    artwork=str(op.get("artwork") or ""),
+                    listened_sec=float(op.get("listened_sec") or 0.0),
+                )
+                store.record_op(principal.user_id, op_id)
+                accepted.append(op_id)
+                results.append({"op_id": op_id, "ok": True})
+            elif kind == "content_filter_set" and hasattr(state, "content_filter"):
+                cf = state.content_filter.update(
+                    filtered_words=op.get("filtered_words") if isinstance(op.get("filtered_words"), list) else None,
+                    pure_music_mode=bool(op["pure_music_mode"]) if "pure_music_mode" in op else None,
+                )
+                store.record_op(principal.user_id, op_id)
+                accepted.append(op_id)
+                results.append({"op_id": op_id, "ok": True, **cf})
+            elif kind == "sleep_timer_set" and hasattr(state, "sleep_timers"):
+                st = state.sleep_timers.set_timer(
+                    principal.user_id,
+                    str(op.get("mode") or "off"),
+                    int(op.get("minutes") or 0),
+                )
+                store.record_op(principal.user_id, op_id)
+                accepted.append(op_id)
+                results.append({"op_id": op_id, "ok": True, **st})
             else:
                 results.append({"op_id": op_id, "ok": False, "error": f"unsupported op kind: {kind or 'empty'}"})
         except Exception as exc:  # noqa: BLE001
             results.append({"op_id": op_id, "ok": False, "error": str(exc)})
+
+    if accepted and hasattr(state, "sync_revision"):
+        state.sync_revision.bump("outbox_batch")
 
     return {
         "ok": True,

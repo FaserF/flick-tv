@@ -18,6 +18,7 @@ from pydantic import BaseModel
 
 from .audio_pipeline import MIME_TYPES
 from .auth import AuthPrincipal
+from .source_waterfall import SourceCandidate, resolve_waterfall_async
 
 _LOGGER = logging.getLogger("media_hub.routes_playback")
 
@@ -196,6 +197,37 @@ def build_playback_router(state: Any, get_user: Any) -> APIRouter:
     @router.post("/api/v1/resolve/audio", dependencies=user_auth)
     async def resolve_audio(track: dict[str, Any]) -> dict[str, Any]:
         ans = await asyncio.to_thread(state.extensions.call_ordered, "audio-source", track)
+        ext_cand: SourceCandidate | None = None
+        if ans and isinstance(ans.get("result"), dict):
+            res = ans["result"]
+            ext_cand = SourceCandidate(
+                tier="mediahub_extension",
+                provider=str(ans.get("extension_id") or "extension"),
+                stream_url=str(res.get("url") or ""),
+                codec=str(res.get("codec") or "opus"),
+                bitrate_kbps=int(res.get("bitrate") or res.get("bitrate_kbps") or 160),
+                lossless=str(res.get("quality") or "").lower() in ("flac", "lossless"),
+            )
+        prefs = getattr(state, "ui_prefs", {}) or {}
+        best = await resolve_waterfall_async(
+            track,
+            extension_candidate=ext_cand,
+            monochrome_enabled=bool(prefs.get("monochrome_enabled", True)),
+            jiosaavn_enabled=bool(prefs.get("jiosaavn_enabled", True)),
+            prefer_lossless=bool(prefs.get("prefer_lossless", True)),
+        )
+        if best and (not ext_cand or best.stream_url != ext_cand.stream_url):
+            ans = {
+                "extension_id": best.provider,
+                "result": {
+                    "url": best.stream_url,
+                    "quality": "lossless" if best.lossless else f"{best.bitrate_kbps}k",
+                    "codec": best.codec,
+                    "bitrate": best.bitrate_kbps,
+                    "lossless": best.lossless,
+                    "headers": {},
+                },
+            }
         if ans and isinstance(ans.get("result"), dict):
             url = str(ans["result"].get("url") or "")
             quality = str(ans["result"].get("quality") or "auto")
@@ -294,8 +326,13 @@ def build_playback_router(state: Any, get_user: Any) -> APIRouter:
         principal: AuthPrincipal = Depends(get_user),
     ) -> dict[str, Any]:
         user_st = await state.users.get_state(principal.user_id, role=principal.role)
+        if hasattr(state, "queue_history") and user_st.queue:
+            state.queue_history.push_undo(principal.user_id, user_st.queue)
+            state.queue_history.record_replaced(principal.user_id, user_st.queue)
         user_st.queue = items
         await state.users.persist_state(user_st)
+        if hasattr(state, "sync_revision"):
+            state.sync_revision.bump("queue_update")
         state.cache.schedule_precache(
             items,
             lambda t: _resolve_async_cache(state, t),

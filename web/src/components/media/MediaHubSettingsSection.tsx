@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Palette, Server, Trash2 } from "lucide-react";
 import { clearMediaServerCache, updateMediaSettings } from "../../media/mediaHubApi";
+import { offlineSyncCoordinator } from "../../media/offlineSyncVault";
 import { useOptionalMediaPlayer } from "../../media/MediaPlayerContext";
 import { DEFAULT_APPEARANCE_PREFS, type MediaAppearancePrefs } from "../../media/mediaTypes";
 
@@ -21,6 +22,9 @@ export function MediaHubSettingsSection() {
   const [allowGuest, setAllowGuest] = useState(false);
   const [novncEnabled, setNovncEnabled] = useState(true);
   const [groupDedup, setGroupDedup] = useState(true);
+  const [monochromeEnabled, setMonochromeEnabled] = useState(true);
+  const [jiosaavnEnabled, setJiosaavnEnabled] = useState(true);
+  const [pureMusicMode, setPureMusicMode] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const saveServerPrefs = async () => {
@@ -33,11 +37,19 @@ export function MediaHubSettingsSection() {
         allow_guest_mode: allowGuest,
         novnc_enabled: novncEnabled,
         group_dedup: groupDedup,
+        monochrome_enabled: monochromeEnabled,
+        jiosaavn_enabled: jiosaavnEnabled,
+        pure_music_mode: pureMusicMode,
       });
       setNotice("Media Hub server settings saved.");
     } catch {
       setNotice("Could not save settings to server.");
     }
+  };
+
+  const syncNow = async () => {
+    const res = await offlineSyncCoordinator.fullSync(true);
+    setNotice(res.status === "synced" ? `Synced (rev ${res.revision}).` : "Offline: using cached vault.");
   };
 
   const clearCache = async () => {
@@ -157,10 +169,16 @@ export function MediaHubSettingsSection() {
           <label className="flex items-center gap-2"><input type="checkbox" checked={allowGuest} onChange={(e) => setAllowGuest(e.target.checked)} /> Allow guest mode</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={novncEnabled} onChange={(e) => setNovncEnabled(e.target.checked)} /> Enable remote login (noVNC)</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={groupDedup} onChange={(e) => setGroupDedup(e.target.checked)} /> Deduplicate group playback</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={monochromeEnabled} onChange={(e) => setMonochromeEnabled(e.target.checked)} /> Monochrome lossless FLAC</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={jiosaavnEnabled} onChange={(e) => setJiosaavnEnabled(e.target.checked)} /> JioSaavn AAC fallback</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={pureMusicMode} onChange={(e) => setPureMusicMode(e.target.checked)} /> Pure Music (filter videos)</label>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => void saveServerPrefs()} className="min-h-[38px] rounded-full bg-[var(--faserf-accent,#fa233b)] px-4 font-semibold text-white hover:brightness-110">
             Save Media Settings
+          </button>
+          <button type="button" onClick={() => void syncNow()} className="min-h-[38px] rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-4 text-[var(--faserf-text)] hover:bg-[var(--faserf-glass-surface-3)]">
+            Sync Vault Now
           </button>
           <button type="button" onClick={() => void clearCache()} className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-4 text-[var(--faserf-text)] hover:bg-[var(--faserf-glass-surface-3)]">
             <Trash2 className="h-3.5 w-3.5" /> Clear Server Cache

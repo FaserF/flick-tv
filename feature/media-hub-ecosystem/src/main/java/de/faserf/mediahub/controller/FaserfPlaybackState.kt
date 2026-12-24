@@ -11,6 +11,7 @@ import de.faserf.mediacore.sync.MediaHubShelf
 import de.faserf.mediacore.sync.PlaybackTrack
 
 enum class PlayerVisualMode { AUDIO, VIDEO, CANVAS }
+enum class LyricsDisplayStyle { CLASSIC, SPICY, KARAOKE }
 
 data class NativePlayerUiState(
     val track: PlaybackTrack? = null,
@@ -29,6 +30,12 @@ data class NativePlayerUiState(
     val skipSilence: Boolean = false,
     val sleepTimerMinutes: Int = 0,
     val sleepTimerRemainingSec: Int = 0,
+    val sleepTimerEndOfTrack: Boolean = false,
+    val softLimiterEnabled: Boolean = true,
+    val lyricsStyle: LyricsDisplayStyle = LyricsDisplayStyle.SPICY,
+    val pureMusicMode: Boolean = false,
+    val queueHistoryCount: Int = 0,
+    val syncStatusLabel: String = "synced",
     val shuffle: Boolean = false,
     val repeatMode: String = "off",
     val likedTrackIds: Set<String> = emptySet(),

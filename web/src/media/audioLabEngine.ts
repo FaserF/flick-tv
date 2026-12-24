@@ -21,6 +21,8 @@ export interface AudioLabConfig {
   silenceTrimmerEnabled: boolean;
   abLoop: { startSec: number | null; endSec: number | null };
   sleepTimerMinutes: number | null;
+  sleepTimerEndOfTrack?: boolean;
+  softLimiterEnabled?: boolean;
 }
 
 export const EQ_PRESETS: Record<string, readonly number[]> = {
@@ -46,6 +48,8 @@ export function buildDefaultAudioLabConfig(): AudioLabConfig {
     silenceTrimmerEnabled: false,
     abLoop: { startSec: null, endSec: null },
     sleepTimerMinutes: null,
+    sleepTimerEndOfTrack: false,
+    softLimiterEnabled: true,
   };
 }
 
@@ -96,6 +100,17 @@ export function computeSleepFadeMultiplier(remainingSec: number, fadeWindowSec =
   if (remainingSec >= fadeWindowSec) return 1;
   const ratio = remainingSec / fadeWindowSec;
   return Number((ratio * ratio).toFixed(4));
+}
+
+/** Create a soft-knee look-ahead limiter node (-1 dB ceiling) for EQ headroom protection. */
+export function createSoftKneeLimiterNode(ctx: AudioContext): DynamicsCompressorNode {
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -1.0;
+  limiter.knee.value = 3.0;
+  limiter.ratio.value = 20.0;
+  limiter.attack.value = 0.005;
+  limiter.release.value = 0.05;
+  return limiter;
 }
 
 /** Resume a suspended Web AudioContext safely on user interaction. */

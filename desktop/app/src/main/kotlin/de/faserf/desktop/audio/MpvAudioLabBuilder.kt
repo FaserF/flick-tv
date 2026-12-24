@@ -20,6 +20,8 @@ data class DesktopAudioLabConfig(
     val abLoopStartSec: Double? = null,
     val abLoopEndSec: Double? = null,
     val sleepTimerMinutes: Int = 0,
+    val sleepTimerEndOfTrack: Boolean = false,
+    val softLimiterEnabled: Boolean = true,
 ) {
     companion object {
         val EQ_FREQUENCIES = listOf(31.25f, 62.5f, 125f, 250f, 500f, 1000f, 2000f, 4000f, 8000f, 16000f)
@@ -58,6 +60,9 @@ object MpvAudioLabBuilder {
         }
         val target = cfg.lufsTarget.coerceIn(-24, -5)
         parts += "loudnorm=I=$target:TP=-1.5:LRA=11"
+        if (cfg.softLimiterEnabled) {
+            parts += "alimiter=level_in=1:level_out=1:limit=0.95:attack=5:release=50:asc=1"
+        }
         return if (parts.isEmpty()) "" else "lavfi=[${parts.joinToString(",")}]"
     }
 
