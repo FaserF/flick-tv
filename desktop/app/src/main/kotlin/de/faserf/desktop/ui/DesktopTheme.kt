@@ -3,13 +3,21 @@ package de.faserf.desktop.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import de.faserf.desktop.style.DesktopWallpaperStyleStore
+import de.faserf.wallpaperstyle.MaterialYouThemeMode
+import de.faserf.wallpaperstyle.MaterialYouTonalEngine
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -43,7 +51,70 @@ private val DarkScheme = darkColorScheme(
 
 @Composable
 fun DesktopSuperAppTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = DarkScheme, content = content)
+    val styleState by DesktopWallpaperStyleStore.state.collectAsState()
+    val systemDark = isSystemInDarkTheme()
+    val isDark = when (styleState.style.themeMode) {
+        MaterialYouThemeMode.SYSTEM -> systemDark
+        MaterialYouThemeMode.DARK -> true
+        MaterialYouThemeMode.LIGHT -> false
+    }
+    val scheme = remember(styleState, isDark) {
+        if (!styleState.dynamicEnabled) {
+            DarkScheme
+        } else {
+            val seed = MaterialYouTonalEngine.resolveSeedArgb(styleState.style)
+            val p = MaterialYouTonalEngine.generate(seed, isDark, styleState.style.paletteStyle, styleState.style.contrast)
+            if (isDark) darkColorScheme(
+                primary = Color(p.primary),
+                onPrimary = Color(p.onPrimary),
+                primaryContainer = Color(p.primaryContainer),
+                onPrimaryContainer = Color(p.onPrimaryContainer),
+                secondary = Color(p.secondary),
+                onSecondary = Color(p.onSecondary),
+                secondaryContainer = Color(p.secondaryContainer),
+                onSecondaryContainer = Color(p.onSecondaryContainer),
+                tertiary = Color(p.tertiary),
+                background = Color(p.background),
+                onBackground = Color(p.onBackground),
+                surface = Color(p.surface),
+                onSurface = Color(p.onSurface),
+                surfaceVariant = Color(p.surfaceVariant),
+                onSurfaceVariant = Color(p.onSurfaceVariant),
+                surfaceContainerLowest = Color(p.surfaceContainerLowest),
+                surfaceContainerLow = Color(p.surfaceContainerLow),
+                surfaceContainer = Color(p.surfaceContainer),
+                surfaceContainerHigh = Color(p.surfaceContainerHigh),
+                surfaceContainerHighest = Color(p.surfaceContainerHighest),
+                outline = Color(p.outline),
+                outlineVariant = Color(p.outlineVariant),
+                error = DesktopColors.Danger,
+            ) else lightColorScheme(
+                primary = Color(p.primary),
+                onPrimary = Color(p.onPrimary),
+                primaryContainer = Color(p.primaryContainer),
+                onPrimaryContainer = Color(p.onPrimaryContainer),
+                secondary = Color(p.secondary),
+                onSecondary = Color(p.onSecondary),
+                secondaryContainer = Color(p.secondaryContainer),
+                onSecondaryContainer = Color(p.onSecondaryContainer),
+                tertiary = Color(p.tertiary),
+                background = Color(p.background),
+                onBackground = Color(p.onBackground),
+                surface = Color(p.surface),
+                onSurface = Color(p.onSurface),
+                surfaceVariant = Color(p.surfaceVariant),
+                onSurfaceVariant = Color(p.onSurfaceVariant),
+                surfaceContainerLowest = Color(p.surfaceContainerLowest),
+                surfaceContainerLow = Color(p.surfaceContainerLow),
+                surfaceContainer = Color(p.surfaceContainer),
+                surfaceContainerHigh = Color(p.surfaceContainerHigh),
+                surfaceContainerHighest = Color(p.surfaceContainerHighest),
+                outline = Color(p.outline),
+                outlineVariant = Color(p.outlineVariant),
+            )
+        }
+    }
+    MaterialTheme(colorScheme = scheme, content = content)
 }
 
 @Composable

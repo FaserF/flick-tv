@@ -75,7 +75,9 @@ object PhoneSearchEngine {
         }
         val math = evaluateMath(q)
         val matchedHa = homeControls.filter {
-            it.name.contains(ql, ignoreCase = true) || it.id.contains(ql, ignoreCase = true)
+            it.name.contains(ql, ignoreCase = true) ||
+                it.id.contains(ql, ignoreCase = true) ||
+                (ql.length >= 4 && damerauLevenshtein(ql, it.name.lowercase(), 1) <= 1)
         }.take(4)
         return PhoneSearchResults(
             apps = rankedApps,
@@ -104,28 +106,84 @@ object PhoneSearchEngine {
         overrides: Map<String, PhoneAppCategory> = emptyMap(),
     ): PhoneAppCategory = PhoneAppCategorizer.classify(app, capabilities, overrides)
 
-    private fun scorePrecomputed(item: PrecomputedSearchApp, ql: String): Int? {
-        if (item.nameLower == ql) return 100
-        if (item.nameLower.startsWith(ql)) return 90 - (item.nameLower.length - ql.length).coerceAtMost(20)
-        if (item.words.any { it.startsWith(ql) }) return 75
-        if (item.acronym.startsWith(ql) && ql.length >= 2) return 70
-        if (item.nameLower.contains(ql)) return 55
-        if (item.pkgLower.contains(ql)) return 35
-        return null
-    }
+    private fun scorePrecomputed(item: PrecomputedSearchApp, ql: String): Int? =
+        scoreFields(item.nameLower, item.pkgLower, item.words, item.acronym, ql)
 
     private fun scoreApp(app: AppEntry, ql: String): Int? {
         val nl = app.name.lowercase()
         val pl = app.packageName.lowercase()
+        val words = WORD_SPLIT_REGEX.split(app.name).filter { it.isNotEmpty() }.map { it.lowercase() }
+        val acronym = words.mapNotNull { it.firstOrNull() }.joinToString("")
+        return scoreFields(nl, pl, words, acronym, ql)
+    }
+
+    private fun scoreFields(
+        nl: String,
+        pl: String,
+        words: List<String>,
+        acronym: String,
+        ql: String,
+    ): Int? {
         if (nl == ql) return 100
         if (nl.startsWith(ql)) return 90 - (nl.length - ql.length).coerceAtMost(20)
-        val words = WORD_SPLIT_REGEX.split(app.name).filter { it.isNotEmpty() }.map { it.lowercase() }
         if (words.any { it.startsWith(ql) }) return 75
-        val acronym = words.mapNotNull { it.firstOrNull() }.joinToString("")
         if (acronym.startsWith(ql) && ql.length >= 2) return 70
         if (nl.contains(ql)) return 55
         if (pl.contains(ql)) return 35
+        if (ql.length >= 3) {
+            val maxDist = if (ql.length >= 5) 2 else 1
+            val fullDist = damerauLevenshtein(ql, nl, maxDist)
+            if (fullDist <= maxDist) return (48 - fullDist * 10).coerceAtLeast(22)
+            val bestWordDist = words.minOfOrNull { w ->
+                if (kotlin.math.abs(w.length - ql.length) > maxDist) maxDist + 1
+                else damerauLevenshtein(ql, w, maxDist)
+            } ?: (maxDist + 1)
+            if (bestWordDist <= maxDist) return (44 - bestWordDist * 10).coerceAtLeast(20)
+            if (isOrderedSubsequence(ql, nl)) return 26
+        }
         return null
+    }
+
+    /** Optimal string alignment (Damerau-Levenshtein) handling transpositions, inserts, deletes & substitutions. */
+    internal fun damerauLevenshtein(a: String, b: String, maxDistance: Int = 2): Int {
+        val m = a.length
+        val n = b.length
+        if (kotlin.math.abs(m - n) > maxDistance) return maxDistance + 1
+        if (m == 0) return n
+        if (n == 0) return m
+        val d = Array(m + 1) { IntArray(n + 1) }
+        for (i in 0..m) d[i][0] = i
+        for (j in 0..n) d[0][j] = j
+        for (i in 1..m) {
+            var rowMin = Int.MAX_VALUE
+            for (j in 1..n) {
+                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                var best = minOf(
+                    d[i - 1][j] + 1,
+                    d[i][j - 1] + 1,
+                    d[i - 1][j - 1] + cost,
+                )
+                if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) {
+                    best = minOf(best, d[i - 2][j - 2] + 1)
+                }
+                d[i][j] = best
+                if (best < rowMin) rowMin = best
+            }
+            if (rowMin > maxDistance) return maxDistance + 1
+        }
+        return d[m][n]
+    }
+
+    internal fun isOrderedSubsequence(query: String, target: String): Boolean {
+        if (query.isEmpty() || query.length > target.length) return false
+        var qi = 0
+        for (ch in target) {
+            if (ch == query[qi]) {
+                qi++
+                if (qi == query.length) return true
+            }
+        }
+        return false
     }
 
     /** Evaluates arithmetic expressions safely without any dynamic code execution. */

@@ -210,21 +210,35 @@ fun PhoneBottomDockAndQsb(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        ExpressiveGlassDock(
-            horizontalPadding = 6.dp,
-            verticalPadding = 6.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .onPlaced { coords -> if (coords.isAttached) onDockBoundsChanged?.invoke(coords.boundsInRoot()) }
-                .let { m ->
-                    if (editMode) m.border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.8f), RoundedCornerShape(999.dp))
-                    else m
-                },
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
+        val dockModifier = Modifier
+            .fillMaxWidth()
+            .onPlaced { coords -> if (coords.isAttached) onDockBoundsChanged?.invoke(coords.boundsInRoot()) }
+            .let { m ->
+                if (editMode) m.border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.8f), RoundedCornerShape(999.dp))
+                else m
+            }
+        when (config.dockStyle) {
+            PhoneDockStyle.PIXEL_TRANSPARENT -> Row(
+                modifier = dockModifier.padding(horizontal = 6.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
+            ) {
+                visibleSlots.forEach { slot -> renderSlot(slot) }
+            }
+            PhoneDockStyle.FLOATING_GLASS -> Row(
+                modifier = dockModifier
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f))
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                visibleSlots.forEach { slot -> renderSlot(slot) }
+            }
+            PhoneDockStyle.PILL_OUTLINE -> ExpressiveGlassDock(
+                horizontalPadding = 6.dp,
+                verticalPadding = 6.dp,
+                modifier = dockModifier,
             ) {
                 visibleSlots.forEach { slot -> renderSlot(slot) }
             }

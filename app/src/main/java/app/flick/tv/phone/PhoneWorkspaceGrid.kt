@@ -201,11 +201,13 @@ fun PhoneWorkspaceGrid(
                                     else onLaunchApp(entry, rect)
                                 },
                                 onLongClick = { rect -> onLongPressApp(entry, item, rect) },
-                                onDragStart = {
-                                    draggingId = item.id
-                                    dragOffset = Offset.Zero
-                                    hoverCell = item.cellX to item.cellY
-                                    onDragStateChanged(true)
+                                onDragStart = if (config.lockLayout) null else {
+                                    {
+                                        draggingId = item.id
+                                        dragOffset = Offset.Zero
+                                        hoverCell = item.cellX to item.cellY
+                                        onDragStateChanged(true)
+                                    }
                                 },
                                 onDragMove = { delta ->
                                     dragOffset += delta
@@ -270,7 +272,7 @@ fun PhoneWorkspaceGrid(
                                 config = config,
                                 showLabel = config.showHomeLabels,
                                 onClick = { rect -> onLaunchShortcut(item, rect) },
-                                onLongClick = { onRemoveItem(item.id) },
+                                onLongClick = { if (!config.lockLayout) onRemoveItem(item.id) },
                             )
                         }
                     }

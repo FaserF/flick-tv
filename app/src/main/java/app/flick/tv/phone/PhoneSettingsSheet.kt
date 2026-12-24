@@ -170,19 +170,20 @@ fun PhoneLockOptInSheet(
     onUseAiInstead: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF0F172A),
-        contentColor = Color.White,
+        containerColor = scheme.surfaceContainerLow,
+        contentColor = scheme.onSurface,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.phone_lock_title), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+            Text(stringResource(R.string.phone_lock_title), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
             Text(
                 "Enables Home-Screen Swipe-Up-&-Hold Recent Apps and Double-Tap Screen Lock (keeping fingerprint/face unlock intact) via the SmartHome Launcher Accessibility Service.",
-                color = Color(0xFFCBD5E1),
+                color = scheme.onSurfaceVariant,
                 fontSize = 13.5.sp,
             )
             Button(onClick = { onEnableAccessibility(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {

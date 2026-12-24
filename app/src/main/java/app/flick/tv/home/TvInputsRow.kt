@@ -7,7 +7,9 @@ import android.media.tv.TvContract
 import android.media.tv.TvInputInfo
 import android.media.tv.TvInputManager
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,6 +21,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cable
 import androidx.compose.material.icons.filled.Input
@@ -72,10 +78,80 @@ internal fun filterConnectedTvInputs(candidates: List<TvInputItem>): List<TvInpu
         .filter { item ->
             item.id.isNotBlank() &&
                 (item.isPassthrough || item.isTuner) &&
-                item.state == TvInputManager.INPUT_STATE_CONNECTED
+                (item.state == TvInputManager.INPUT_STATE_CONNECTED || item.state == TvInputManager.INPUT_STATE_CONNECTED_STANDBY)
         }
         .distinctBy { it.id }
         .sortedWith(compareBy({ tvInputSortRank(it.label, it.isTuner) }, { it.label.lowercase() }))
+
+internal fun launchTvInput(context: Context, input: TvInputItem, onMessage: ((String) -> Unit)? = null) {
+    val launch = Intent(Intent.ACTION_VIEW, buildTvInputLaunchUri(input.id))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val directOk = runCatching { context.startActivity(launch); true }
+        .onFailure { err -> FaserfLogger.w("TvInputsRow", "Failed launching input ${input.label}", err) }
+        .getOrDefault(false)
+    if (!directOk) {
+        val fallbackOk = runCatching {
+            val setupIntent = Intent("android.media.tv.action.SETUP_INPUTS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(setupIntent)
+            true
+        }.getOrDefault(false)
+        if (!fallbackOk) onMessage?.invoke("Could not switch to ${input.label}")
+    }
+}
+
+@Composable
+internal fun TvInputsQuickDialog(
+    inputs: List<TvInputItem>,
+    onDismiss: () -> Unit,
+    onMessage: ((String) -> Unit)? = null,
+) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF0F172A),
+        titleContentColor = Color.White,
+        textContentColor = Color(0xFFE2E8F0),
+        title = { Text("HDMI & TV Inputs") },
+        text = {
+            if (inputs.isEmpty()) {
+                Text("No connected HDMI or tuner inputs detected on this device.", fontSize = 13.sp, color = Color(0xFF94A3B8))
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    inputs.forEach { input ->
+                        val isStandby = input.state == TvInputManager.INPUT_STATE_CONNECTED_STANDBY
+                        TvFocusSurface(
+                            onClick = { launchTvInput(context, input, onMessage); onDismiss() },
+                            modifier = Modifier.fillMaxWidth().height(54.dp),
+                            focusedScale = 1.02f,
+                        ) {
+                            Row(
+                                modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Box(
+                                    Modifier.size(8.dp).clip(CircleShape)
+                                        .background(if (isStandby) Color(0xFFFBBF24) else Color(0xFF34D399)),
+                                )
+                                Text(input.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    when {
+                                        input.isTuner -> "Tuner"
+                                        isStandby -> "Standby (CEC)"
+                                        else -> "Connected"
+                                    },
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF94A3B8),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    )
+}
 
 internal fun buildTvInputLaunchUri(inputId: String): Uri =
     TvContract.buildChannelUriForPassthroughInput(inputId)
@@ -167,13 +243,9 @@ internal fun TvInputsRow(
                 input.label.contains("HDMI", ignoreCase = true) -> Icons.Default.Cable
                 else -> Icons.Default.Input
             }
+            val isStandby = input.state == TvInputManager.INPUT_STATE_CONNECTED_STANDBY
             TvFocusSurface(
-                onClick = {
-                    val launch = Intent(Intent.ACTION_VIEW, buildTvInputLaunchUri(input.id))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    runCatching { context.startActivity(launch) }
-                        .onFailure { err -> FaserfLogger.w("TvInputsRow", "Failed launching input ${input.label}", err) }
-                },
+                onClick = { launchTvInput(context, input) },
                 enabled = enabled,
                 focusedScale = focusedScale,
                 focusedBorderColor = Color.White,
@@ -194,7 +266,7 @@ internal fun TvInputsRow(
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = Color(0xFF7DD3FC),
+                        tint = if (isStandby) Color(0xFFFBBF24) else Color(0xFF7DD3FC),
                         modifier = Modifier.size(22.dp),
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -205,12 +277,22 @@ internal fun TvInputsRow(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Text(
-                            text = if (input.isTuner) "Tuner" else "Connected",
-                            fontSize = 9.5.sp,
-                            color = Color(0xFF94A3B8),
-                            maxLines = 1,
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Box(
+                                Modifier.size(6.dp).clip(CircleShape)
+                                    .background(if (isStandby) Color(0xFFFBBF24) else Color(0xFF34D399)),
+                            )
+                            Text(
+                                text = when {
+                                    input.isTuner -> "Tuner"
+                                    isStandby -> "Standby"
+                                    else -> "Connected"
+                                },
+                                fontSize = 9.5.sp,
+                                color = Color(0xFF94A3B8),
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }

@@ -68,6 +68,8 @@ fun UnifiedFaserfSettingsHost(
     onMessage: (String) -> Unit,
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
+    initialSectionId: String? = null,
+    onOpenWallpaperAndStyle: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val cfg by configStore.state.collectAsState()
@@ -75,6 +77,7 @@ fun UnifiedFaserfSettingsHost(
     val isTv = BuildConfig.TV_ONLY || !DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride)
     var showCredits by remember { mutableStateOf(false) }
     var editingRecFilter by remember { mutableStateOf<RecFilterField?>(null) }
+    var activeDeepLinkId by remember(initialSectionId) { mutableStateOf(initialSectionId) }
 
     val clipboard = remember(context) { context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager }
     val exportCinemaJson: () -> Unit = {
@@ -163,12 +166,46 @@ fun UnifiedFaserfSettingsHost(
                 ),
             ),
         )
+        val wallpaperStyleSection = SettingsSection(
+            id = "wallpaper_and_style",
+            title = "Wallpaper & style",
+            subtitle = "Material You palettes, wallpapers, icons, clock & backdrop",
+            iconKey = "palette",
+            iconTint = SettingsTone.PURPLE,
+            order = 0,
+            keywords = listOf("wallpaper", "style", "material you", "monet", "color", "theme", "icons", "clock", "blur", "dim"),
+            groups = listOf(
+                SettingsCardGroup(
+                    id = "wallpaper_style_open_group",
+                    title = "Personalization",
+                    entries = listOf(
+                        SettingsEntry.Action(
+                            id = "open_wallpaper_and_style",
+                            title = "Open Wallpaper & style",
+                            summary = "Live Home Screen preview, curated collections, Monet colors & contrast",
+                            iconKey = "palette",
+                            iconTint = SettingsTone.PURPLE,
+                            onClick = onOpenWallpaperAndStyle,
+                        ),
+                        SettingsEntry.Toggle(
+                            id = "ws_dynamic_color_quick",
+                            title = "Material You Dynamic Color",
+                            summary = "Tint surfaces and accents across Phone & TV",
+                            iconKey = "palette",
+                            iconTint = SettingsTone.PRIMARY,
+                            checked = cfg.dynamicColorEnabled,
+                            onCheckedChange = { v -> configStore.update { it.copy(dynamicColorEnabled = v) } },
+                        ),
+                    ),
+                ),
+            ),
+        )
         val sections = if (isTv) {
-            (osAndLauncher + cinemaSection + subtitlesSection + videoSection + serversSection + storeSection + remoteAndMedia + hermesAndAbout)
+            (listOf(wallpaperStyleSection) + osAndLauncher + cinemaSection + subtitlesSection + videoSection + serversSection + storeSection + remoteAndMedia + hermesAndAbout)
                 .sortedBy { it.order }
         } else {
             val hasUpdate = updateState.phase == UpdatePhase.Available || updateState.phase == UpdatePhase.Ready
-            val phoneHome = buildPhoneHomeSection(context, onMessage)
+            val phoneHome = buildPhoneHomeSection(context, onMessage, onOpenWallpaperAndStyle)
             val osSec = osAndLauncher.first()
             val launcherSec = osAndLauncher.getOrNull(1)
             val remoteSec = remoteAndMedia.first()
@@ -240,7 +277,7 @@ fun UnifiedFaserfSettingsHost(
                     ),
                 ),
             )
-            listOf(phoneHome, systemUpdates, smartHome, hermesSec.copy(order = 3), mediaAndApps, aboutSec.copy(order = 5))
+            listOf(wallpaperStyleSection, phoneHome, systemUpdates, smartHome, hermesSec.copy(order = 3), mediaAndApps, aboutSec.copy(order = 5))
         }
         SettingsSchema(
             sections = sections,
@@ -255,15 +292,27 @@ fun UnifiedFaserfSettingsHost(
         )
     }
 
-    AdaptiveFaserfSettingsHost(
-        schema = schema,
-        title = "Settings",
-        isTv = isTv,
-        isDark = isTv || isSystemInDarkTheme(),
-        followSystemTheme = !isTv,
-        onExit = onExit,
-        modifier = modifier,
-    )
+    val deepLinkedSection = activeDeepLinkId?.let { id -> schema.sections.firstOrNull { it.id == id } }
+    if (deepLinkedSection != null) {
+        DeepLinkedSettingsSectionHost(
+            section = deepLinkedSection,
+            isTv = isTv,
+            useDynamicColor = cfg.dynamicColorEnabled,
+            onOpenAllSettings = { activeDeepLinkId = null },
+            onExit = onExit,
+            modifier = modifier,
+        )
+    } else {
+        AdaptiveFaserfSettingsHost(
+            schema = schema,
+            title = "Settings",
+            isTv = isTv,
+            isDark = isTv || isSystemInDarkTheme(),
+            followSystemTheme = !isTv,
+            onExit = onExit,
+            modifier = modifier,
+        )
+    }
 
     if (showCredits) {
         OpenSourceCreditsDialog(onDismiss = { showCredits = false })

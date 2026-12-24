@@ -102,12 +102,13 @@ object PhoneIconCache {
         bgTint: Int,
         fgTint: Int,
         targetPx: Int = DEFAULT_ICON_PX,
+        iconPackPackage: String = "",
     ): ImageBitmap? {
         ensureSized(context)
         val key = cacheKeyFor(entry, shape, themed, bgTint, fgTint, targetPx)
         cache.get(key)?.let { return it }
 
-        val providedDrawable = resolvePhoneDrawable(context, entry)
+        val providedDrawable = resolvePhoneDrawable(context, entry, iconPackPackage)
         val userHandle = if (entry.userSerial > 0L) {
             PhoneProfileSupport.findUserHandle(context, entry.userSerial)
         } else {
@@ -256,8 +257,12 @@ object PhoneIconCache {
     private fun resolveVirtualDrawableHint(pkg: String): Boolean =
         pkg.startsWith("virtual.") || pkg.startsWith("de.faserf.virtual.")
 
-    private fun resolvePhoneDrawable(context: Context, entry: AppEntry): Drawable? {
+    private fun resolvePhoneDrawable(context: Context, entry: AppEntry, iconPackPackage: String = ""): Drawable? {
         val pkg = entry.packageName
+        if (iconPackPackage.isNotBlank() && !resolveVirtualDrawableHint(pkg)) {
+            PhoneIconPackManager.resolveIconDrawable(context, iconPackPackage, pkg, entry.componentName.ifBlank { null })
+                ?.let { return it }
+        }
         val virtualSpec: Triple<Int, Int, Int>? = when {
             pkg == "de.faserf.virtual.agents" || pkg == "de.faserf.virtual.hermes.agy" ->
                 Triple(R.drawable.ic_virtual_agents, 0xFF2E1065.toInt(), 0xFF7C3AED.toInt())

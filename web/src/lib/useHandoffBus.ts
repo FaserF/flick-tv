@@ -12,6 +12,12 @@ import {
   saveProximityRule,
 } from "./handoffApi";
 import {
+  normalizeApprovalRequest,
+  normalizeClipboardEntry,
+  normalizeHandoffTarget,
+  normalizeLiveActivity,
+} from "./handoffNormalize";
+import {
   getOrCreateWebDeviceId,
   type ActiveHandoffSession,
   type ClipboardEntry,
@@ -178,30 +184,52 @@ export function useHandoffBus(options: UseHandoffBusOptions) {
           if (payload?.kind) incomingRef.current?.(payload);
         }
       } else if (type === "handoff_approval_required") {
-        const req = (msg.approval ?? msg) as HandoffApprovalRequest;
-        if (req?.handoff_id) setPendingApproval(req);
+        const req = normalizeApprovalRequest(msg);
+        if (req) setPendingApproval(req);
       } else if (type === "handoff_ack") {
         setLastAck({
           ok: msg.ok !== false,
           message: typeof msg.message === "string" ? msg.message : undefined,
         });
       } else if (type === "pull_request") {
-        const requesterId = String(msg.requester_device_id ?? msg.target_device_id ?? "");
-        if (requesterId && exportRef.current) {
+        const reqObj =
+          msg.request && typeof msg.request === "object"
+            ? (msg.request as Record<string, unknown>)
+            : msg;
+        const requesterId = String(reqObj.requester_device_id ?? reqObj.target_device_id ?? "");
+        const sourceId = String(reqObj.source_device_id ?? "");
+        if (requesterId && requesterId !== deviceId && (!sourceId || sourceId === deviceId) && exportRef.current) {
           const snapshot = exportRef.current();
           void dispatchHandoff({ target_ids: [requesterId], source_device_id: deviceId, payload: snapshot });
         }
       } else if (type === "activity_snapshot") {
-        if (Array.isArray(msg.activities)) setLiveActivities(msg.activities as LiveActivityRecord[]);
-        if (Array.isArray(msg.targets)) setTargets(msg.targets as HandoffTargetInfo[]);
+        if (Array.isArray(msg.activities)) {
+          setLiveActivities(
+            msg.activities.map(normalizeLiveActivity).filter((x): x is LiveActivityRecord => x !== null),
+          );
+        }
+        const rawDevices = Array.isArray(msg.targets)
+          ? msg.targets
+          : Array.isArray(msg.devices)
+            ? msg.devices
+            : null;
+        if (rawDevices) {
+          const normTargets = rawDevices
+            .map(normalizeHandoffTarget)
+            .filter((x): x is HandoffTargetInfo => x !== null);
+          setTargets(normTargets);
+        }
       } else if (type === "live_activities") {
-        if (Array.isArray(msg.activities)) setLiveActivities(msg.activities as LiveActivityRecord[]);
+        if (Array.isArray(msg.activities)) {
+          setLiveActivities(
+            msg.activities.map(normalizeLiveActivity).filter((x): x is LiveActivityRecord => x !== null),
+          );
+        }
       } else if (type === "clipboard_sync") {
-        const entries = Array.isArray(msg.entries)
-          ? (msg.entries as ClipboardEntry[])
-          : msg.entry
-            ? [msg.entry as ClipboardEntry]
-            : [];
+        const rawList = Array.isArray(msg.entries) ? msg.entries : msg.entry ? [msg.entry] : [];
+        const entries = rawList
+          .map(normalizeClipboardEntry)
+          .filter((x): x is ClipboardEntry => x !== null);
         if (entries.length > 0) setWsClipboard(entries);
       } else if (type === "proximity_suggestion") {
         const suggestion = (msg.suggestion ?? msg) as ProximitySuggestion;
@@ -375,7 +403,12 @@ export function useHandoffBus(options: UseHandoffBusOptions) {
   }, [pendingApproval]);
 
   const setRoomAutoSwitch = useCallback(async (targetRoom: string, targetId: string | undefined, enabled: boolean) => {
-    const rule: RoomAutoHandoffRule = { room: targetRoom, target_id: targetId, auto_switch: enabled };
+    const rule: RoomAutoHandoffRule = {
+      room: targetRoom,
+      target_id: targetId,
+      primary_target_id: targetId,
+      auto_switch: enabled,
+    };
     setProximityRules((prev) => [...prev.filter((r) => r.room !== targetRoom), rule]);
     setProximitySuggestion((prev) => (prev && prev.room === targetRoom ? { ...prev, auto_switch: enabled } : prev));
     await saveProximityRule(rule);

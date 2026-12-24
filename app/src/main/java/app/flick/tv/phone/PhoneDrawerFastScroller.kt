@@ -70,10 +70,10 @@ internal fun PhoneDrawerFastScroller(
                             val frac = (y / trackHeightPx).coerceIn(0f, 0.999f)
                             val letter = letters[(frac * letters.size).toInt().coerceIn(0, letters.lastIndex)]
                             activeLetter = letter
-                            PhoneHaptics.tick(view)
+                            PhoneHaptics.segmentTick(view)
                             onSelectLetter(letter)
                         },
-                        onDragEnd = { activeLetter = null },
+                        onDragEnd = { activeLetter = null; PhoneHaptics.gestureEnd(view) },
                         onDragCancel = { activeLetter = null },
                     ) { change, _ ->
                         val y = change.position.y.coerceIn(0f, trackHeightPx.toFloat())
@@ -82,7 +82,7 @@ internal fun PhoneDrawerFastScroller(
                         val letter = letters[(frac * letters.size).toInt().coerceIn(0, letters.lastIndex)]
                         if (letter != activeLetter) {
                             activeLetter = letter
-                            PhoneHaptics.tick(view)
+                            PhoneHaptics.segmentTick(view)
                             onSelectLetter(letter)
                         }
                     }
@@ -109,16 +109,16 @@ internal fun PhoneDrawerFastScroller(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .offset { IntOffset(x = bubbleOffsetXPx, y = bubbleY) }
-                    .height(38.dp)
-                    .widthIn(min = 44.dp)
+                    .height(44.dp)
+                    .widthIn(min = 48.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.96f))
-                    .padding(horizontal = 12.dp),
+                    .background(MaterialTheme.colorScheme.primaryContainer)
+                    .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = ch.toString(),
-                    color = MaterialTheme.colorScheme.onPrimary,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                 )

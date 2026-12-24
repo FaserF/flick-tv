@@ -159,14 +159,23 @@ class DesktopHandoffBridge(
         postJson(
             "/api/v1/handoff/control",
             JSONObject().put("target_id", targetId).put("action", action).apply {
-                if (value != null) put("value", value)
+                when (action) {
+                    "seek" -> (value as? Number)?.let { put("position_ms", it.toLong().coerceAtLeast(0L)) }
+                    "volume" -> (value as? Number)?.let {
+                        val v = it.toDouble()
+                        put("volume", (if (v > 1.0) v / 100.0 else v).coerceIn(0.0, 1.0))
+                    }
+                }
             },
         )
 
     suspend fun requestPull(sourceDeviceId: String): JSONObject =
         postJson(
             "/api/v1/handoff/pull",
-            JSONObject().put("requester_device_id", deviceId).put("source_device_id", sourceDeviceId),
+            JSONObject()
+                .put("requester_device_id", deviceId)
+                .put("requester_device_name", deviceName)
+                .put("source_device_id", sourceDeviceId),
         )
 
     suspend fun decideApproval(handoffId: String, approve: Boolean, remember: Boolean = false): JSONObject {
@@ -187,7 +196,7 @@ class DesktopHandoffBridge(
     suspend fun setProximityRule(room: String, targetId: String, autoSwitch: Boolean): JSONObject =
         postJson(
             "/api/v1/handoff/proximity/rules",
-            JSONObject().put("room", room).put("target_id", targetId).put("auto_switch", autoSwitch),
+            JSONObject().put("room", room).put("primary_target_id", targetId).put("auto_switch", autoSwitch),
         )
 
     suspend fun pairAirPlay(deviceId: String, pin: String? = null): JSONObject =

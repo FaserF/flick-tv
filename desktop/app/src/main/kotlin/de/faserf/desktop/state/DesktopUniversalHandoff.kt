@@ -366,6 +366,7 @@ class DesktopUniversalHandoff(
                 )
             }
             "pull_request" -> onIncomingPullRequest((obj.optJSONObject("request") ?: obj).optString("requester_device_id"))
+            "activity_snapshot" -> obj.optJSONArray("devices")?.let { _ -> scope.launch { refreshTargets() } }
             "live_activities" -> _liveActivities.value = DesktopHandoffBridge.parseLiveActivities(obj.optJSONArray("activities"))
             "clipboard_sync" -> {
                 val entry = obj.optJSONObject("entry") ?: return

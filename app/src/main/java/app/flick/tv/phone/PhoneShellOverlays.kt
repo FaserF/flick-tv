@@ -53,7 +53,6 @@ fun PhoneShellOverlays(
     openFolder: PhoneOpenFolderTarget?,
     showWidgetPicker: Boolean,
     widgetFilterPkg: String?,
-    showPhoneSettings: Boolean,
     showLockOptIn: Boolean,
     prefsStore: PhoneLauncherPrefsStore,
     workspaceStore: PhoneWorkspaceStore,
@@ -62,9 +61,7 @@ fun PhoneShellOverlays(
     onOpenWidgetsForApp: (String?) -> Unit,
     onDismissWidgetPicker: () -> Unit,
     onPickWidget: (AppWidgetProviderInfo, Int, Int) -> Unit,
-    onDismissSettings: () -> Unit,
     onOpenFullSettings: () -> Unit,
-    onOpenUpdates: () -> Unit = onOpenFullSettings,
     onDismissLockOptIn: () -> Unit,
     onLaunchWithReveal: (AppEntry, Rect?) -> Unit,
     folderColumns: Int = 3,
@@ -230,16 +227,6 @@ fun PhoneShellOverlays(
             gridRows = phoneCfg.gridRows,
             onPickWidget = onPickWidget,
             onDismiss = onDismissWidgetPicker,
-        )
-    }
-    SharedContainerMorphHost(visible = showPhoneSettings, predictiveBackProgress = sheetBackProgress, maxScrimAlpha = 0.45f) {
-        PhoneSettingsSheet(
-            config = phoneCfg,
-            allApps = apps,
-            onUpdate = { fn -> prefsStore.update(fn) },
-            onOpenFullSettings = onOpenFullSettings,
-            onOpenUpdates = onOpenUpdates,
-            onDismiss = onDismissSettings,
         )
     }
     SharedContainerMorphHost(visible = showLockOptIn, predictiveBackProgress = sheetBackProgress, maxScrimAlpha = 0.45f) {

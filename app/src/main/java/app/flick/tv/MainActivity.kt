@@ -257,22 +257,22 @@ class MainActivity : ComponentActivity() {
                                 var focusedContinueBackdrop by remember { mutableStateOf<SeerrWallpaperItem?>(null) }
                                 var heroMetaVisible by remember { mutableStateOf(true) }
                                 heroBrowse.isFocusedContinue = focusedContinueBackdrop != null
-                                // Draw-phase provider updated once on mount so 120Hz drags never recompose MainActivity.
+                                // Draw-phase providers updated once on mount so 120Hz drags never recompose MainActivity.
                                 var phoneBackdropProvider by remember { mutableStateOf<() -> Float>({ 0f }) }
-
+                                var phoneParallaxProvider by remember { mutableStateOf<() -> Float>({ 0f }) }
                                 LaunchedEffect(isPhoneMode) { configureWindowMode(isPhoneMode) }
-
                                 val activeSeerr = heroBrowse.activeItem
                                 val dynamicBackdrop = if (!isPhoneMode) focusedContinueBackdrop ?: activeSeerr else activeSeerr
                                 val bgUrl = if (unifiedWall.sourceMode == WallpaperSourceMode.Local) state.displayedWallpaperUri ?: unifiedWall.currentUrl
                                 else unifiedWall.currentUrl.ifBlank { state.displayedWallpaperUri }
-
                                 LauncherBackdropHost(
                                     dynamicBackdrop = dynamicBackdrop, staticBgUrl = bgUrl, isPhoneMode = isPhoneMode,
                                     isFocusedContinue = focusedContinueBackdrop != null && !isPhoneMode,
                                     showHeroMeta = selectedTab == LauncherTab.ForYou && heroMetaVisible,
                                     backdropProgress = { phoneBackdropProvider() },
                                     browseDirection = heroBrowse.browse.direction,
+                                    dimAmount = state.wallpaperSettings.dimAmount, blurAmount = state.wallpaperSettings.blurAmount,
+                                    parallaxFraction = { phoneParallaxProvider() },
                                 )
                                 if (isPhoneMode) {
                                     val phoneHomeShortcut by homeShortcutVersion.collectAsStateWithLifecycle()
@@ -285,13 +285,16 @@ class MainActivity : ComponentActivity() {
                                         playbackController = ecosystem.playbackController, homeShortcutVersion = phoneHomeShortcut,
                                         weather = state.weather, homeControls = phoneHaControls,
                                         onToggleHomeControl = { ctrl -> model.setHomePower(ctrl, ctrl.state != "on") },
+                                        onOpenWallpaperPicker = { ecosystem.openOverlay(EcosystemOverlay.WallpaperAndStyle) },
+                                        onOpenHomeSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings(initialSectionId = "phone_home_gestures")) },
                                         onBindBackdropProgressProvider = { phoneBackdropProvider = it },
+                                        onBindParallaxProvider = { phoneParallaxProvider = it },
                                         onLaunchApp = actions.launchApp,
                                         onOpenHermes = { ecosystem.openOverlay(EcosystemOverlay.HermesAgent) },
                                         onOpenMediaHub = { ecosystem.openOverlay(EcosystemOverlay.Music) },
                                         onOpenCinemaItem = { itemId -> ecosystem.openOverlay(EcosystemOverlay.Cinema(initialItemId = itemId)) },
                                         onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
-                                        onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                                        onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
                                         heroBrowse = heroBrowse,
                                     )
                                 } else {
@@ -330,7 +333,7 @@ class MainActivity : ComponentActivity() {
                                             tier = activeGlassTier,
                                             configStore = ecosystem.configStore,
                                             onBack = { ecosystem.closeOverlay() },
-                                            onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                                            onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
                                         )
                                     } else {
                                         FaserfOverlayHost(
@@ -357,6 +360,11 @@ class MainActivity : ComponentActivity() {
                                             },
                                             onMessage = model::message, updateController = runtime.updates,
                                             pendingMusicAiMood = pendingMusicAiMood, onMusicAiMoodConsumed = { pendingMusicAiMood = "" },
+                                            wallpaperSettings = state.wallpaperSettings, currentWallpaperUri = state.displayedWallpaperUri,
+                                            onSaveWallpaperSettings = { b, n -> model.saveWallpaperSettings(b, n) {} },
+                                            onNextWallpaper = model::rotateWallpaper,
+                                            onChooseWallpaperPhotos = actions.chooseWallpaperPhotos,
+                                            onChooseWallpaperFolder = actions.chooseWallpaperFolder,
                                         )
                                     }
                                 }

@@ -65,15 +65,15 @@ object PhoneSystemActions {
 
     fun buildClipRevealOptions(view: View?, bounds: Rect?): Bundle? {
         if (view == null || bounds == null || bounds.width <= 0f || bounds.height <= 0f) return null
+        val x = bounds.left.roundToInt()
+        val y = bounds.top.roundToInt()
+        val w = bounds.width.roundToInt().coerceAtLeast(1)
+        val h = bounds.height.roundToInt().coerceAtLeast(1)
         return runCatching {
-            ActivityOptions.makeClipRevealAnimation(
-                view,
-                bounds.left.roundToInt(),
-                bounds.top.roundToInt(),
-                bounds.width.roundToInt(),
-                bounds.height.roundToInt(),
-            ).toBundle()
-        }.getOrNull()
+            ActivityOptions.makeClipRevealAnimation(view, x, y, w, h).toBundle()
+        }.getOrElse {
+            runCatching { ActivityOptions.makeScaleUpAnimation(view, x, y, w, h).toBundle() }.getOrNull()
+        }
     }
 
     fun launchPackageWithReveal(
@@ -90,6 +90,7 @@ object PhoneSystemActions {
         val opts = buildClipRevealOptions(view, bounds)
         return runCatching {
             if (opts != null) context.startActivity(intent, opts) else context.startActivity(intent)
+            PhoneRecentAppsTracker.recordLaunch(packageName)
             true
         }.onFailure {
             FaserfLogger.w("PhoneSystemActions", "Launch failed for $packageName", it)
@@ -133,6 +134,24 @@ object PhoneHaptics {
     fun gestureSnap(view: View) {
         val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             HapticFeedbackConstants.GESTURE_START
+        } else {
+            HapticFeedbackConstants.CLOCK_TICK
+        }
+        runCatching { view.performHapticFeedback(code) }
+    }
+
+    fun gestureEnd(view: View) {
+        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            HapticFeedbackConstants.GESTURE_END
+        } else {
+            HapticFeedbackConstants.CLOCK_TICK
+        }
+        runCatching { view.performHapticFeedback(code) }
+    }
+
+    fun segmentTick(view: View) {
+        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            HapticFeedbackConstants.SEGMENT_TICK
         } else {
             HapticFeedbackConstants.CLOCK_TICK
         }

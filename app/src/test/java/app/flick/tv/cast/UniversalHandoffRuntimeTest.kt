@@ -144,16 +144,31 @@ class UniversalHandoffRuntimeTest {
     }
 
     @Test fun serverHandoffJsonParserHandlesAllNineWsEvents() {
-        assertTrue(ServerHandoffJsonParser.parseWsEvent("""{"type":"handoff","data":{"title":"Song"}}""") is ServerHandoffEvent.HandoffReceived)
-        assertTrue(ServerHandoffJsonParser.parseWsEvent("""{"type":"handoff_approval_required","data":{"handoff_id":"h1","title":"Vid"}}""") is ServerHandoffEvent.ApprovalRequired)
+        val handoffEv = ServerHandoffJsonParser.parseWsEvent("""{"type":"handoff","handoff":{"title":"Song"}}""") as ServerHandoffEvent.HandoffReceived
+        assertEquals("Song", handoffEv.raw.optString("title"))
+        val approvalEv = ServerHandoffJsonParser.parseWsEvent("""{"type":"handoff_approval_required","handoff":{"handoff_id":"h1","source_device":"Pixel","payload":{"title":"Vid","kind":"cinema_video"}}}""") as ServerHandoffEvent.ApprovalRequired
+        assertEquals("h1", approvalEv.approval.handoffId)
+        assertEquals("Vid", approvalEv.approval.title)
         assertTrue(ServerHandoffJsonParser.parseWsEvent("""{"type":"handoff_ack","data":{"handoff_id":"h1","ok":true}}""") is ServerHandoffEvent.HandoffAck)
-        assertTrue(ServerHandoffJsonParser.parseWsEvent("""{"type":"pull_request","data":{"requester_device_id":"p1"}}""") is ServerHandoffEvent.PullRequest)
-        assertTrue(ServerHandoffJsonParser.parseWsEvent("""{"type":"activity_snapshot","data":{"activities":[]}}""") is ServerHandoffEvent.ActivitySnapshot)
-        assertTrue(ServerHandoffJsonParser.parseWsEvent("""{"type":"live_activities","data":{"activities":[]}}""") is ServerHandoffEvent.LiveActivitiesUpdated)
-        assertTrue(ServerHandoffJsonParser.parseWsEvent("""{"type":"clipboard_sync","data":{"entry_id":"c1","text":"hi"}}""") is ServerHandoffEvent.ClipboardSynced)
+        val pullEv = ServerHandoffJsonParser.parseWsEvent("""{"type":"pull_request","request":{"requester_device_id":"p1","requester_device_name":"Phone"}}""") as ServerHandoffEvent.PullRequest
+        assertEquals("p1", pullEv.requesterDeviceId)
+        val snapEv = ServerHandoffJsonParser.parseWsEvent("""{"type":"activity_snapshot","devices":[{"device_id":"d1","device_name":"TV","active_app":"cinema"}]}""") as ServerHandoffEvent.ActivitySnapshot
+        assertEquals(1, snapEv.entries.size)
+        assertTrue(ServerHandoffJsonParser.parseWsEvent("""{"type":"live_activities","activities":[]}""") is ServerHandoffEvent.LiveActivitiesUpdated)
+        val cbEv = ServerHandoffJsonParser.parseWsEvent("""{"type":"clipboard_sync","entry":{"entry_id":"c1","content":"hi","source_device_id":"pc1"}}""") as ServerHandoffEvent.ClipboardSynced
+        assertEquals("hi", cbEv.entry.text)
         assertTrue(ServerHandoffJsonParser.parseWsEvent("""{"type":"proximity_suggestion","data":{"room":"Bedroom","target_id":"tv2"}}""") is ServerHandoffEvent.ProximitySuggested)
-        assertTrue(ServerHandoffJsonParser.parseWsEvent("""{"type":"together_sync","data":{"room_id":"r1","media_kind":"video","item_id":"m1"}}""") is ServerHandoffEvent.TogetherSynced)
+        val tgEv = ServerHandoffJsonParser.parseWsEvent("""{"type":"together_sync","room":{"room_id":"r1","media_kind":"video","item_id":"m1"}}""") as ServerHandoffEvent.TogetherSynced
+        assertEquals("r1", tgEv.state.roomId)
+        val groups = ServerHandoffJsonParser.parseTargets(
+            org.json.JSONArray(
+                """[{"device_key":"living","name":"Living TV","device_type":"tv","room":"Living","preferred_protocol":"faserf_peer","preferred_target_id":"tv-peer","routes":[{"target_id":"tv-peer","protocol":"faserf_peer","supports_video":true},{"target_id":"tv-gc","protocol":"google_cast","host":"192.168.1.5"}]}]""",
+            ),
+        )
+        assertEquals(2, groups.size)
+        assertEquals("tv-peer", groups[0].id)
+        assertEquals("tv-gc", groups[1].id)
         assertNull(ServerHandoffJsonParser.parseWsEvent("""{"type":"unknown_event"}"""))
-        assertNotNull(ServerHandoffJsonParser.parseWsEvent("""{"type":"handoff","data":{}}"""))
+        assertNotNull(ServerHandoffJsonParser.parseWsEvent("""{"type":"handoff","handoff":{}}"""))
     }
 }

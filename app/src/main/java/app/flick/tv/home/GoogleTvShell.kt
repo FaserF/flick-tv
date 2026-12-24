@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.Input
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
@@ -144,6 +145,7 @@ fun GoogleTvTopTabs(
     weather: WeatherReading? = null,
     onMoveDown: (() -> Unit)? = null,
     onCastClick: (() -> Unit)? = null,
+    onOpenTvInputs: (() -> Unit)? = null,
     focusActiveTabTrigger: Int = 0,
     modifier: Modifier = Modifier,
 ) {
@@ -170,6 +172,16 @@ fun GoogleTvTopTabs(
     LaunchedEffect(focusActiveTabTrigger) {
         if (focusActiveTabTrigger > 0) {
             runCatching { activeRequester.requestFocus() }
+        }
+    }
+    // Live tab switching when D-Pad moves focus across top tabs (no OK press needed).
+    LaunchedEffect(focusedTab) {
+        val target = focusedTab ?: return@LaunchedEffect
+        if (target != selected) {
+            kotlinx.coroutines.delay(85L)
+            if (focusedTab == target && target != selected) {
+                onSelect(target)
+            }
         }
     }
 
@@ -290,6 +302,13 @@ fun GoogleTvTopTabs(
                     isPlaying = nowPlayingPlaying,
                     onClick = onOpenNowPlaying,
                     onCastClick = onCastClick,
+                )
+            }
+            if (onOpenTvInputs != null) {
+                MinimalIconButton(
+                    icon = Icons.Default.Input,
+                    desc = "HDMI / TV Inputs",
+                    onClick = onOpenTvInputs,
                 )
             }
             Box {

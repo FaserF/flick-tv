@@ -120,8 +120,9 @@ class ServerHandoffClient(
     suspend fun pullFrom(fromDeviceId: String? = null): Result<String> {
         val cfg = configStore.current
         val body = JSONObject()
-            .put("target_device_id", cfg.deviceId)
-            .apply { if (!fromDeviceId.isNullOrBlank()) put("from_device_id", fromDeviceId) }
+            .put("requester_device_id", cfg.deviceId.ifBlank { "launcher-android" })
+            .put("requester_device_name", cfg.deviceName)
+            .apply { if (!fromDeviceId.isNullOrBlank()) put("source_device_id", fromDeviceId) }
         return postJsonResult("/api/v1/handoff/pull", body)
     }
 
@@ -129,7 +130,13 @@ class ServerHandoffClient(
         val body = JSONObject()
             .put("target_id", targetId)
             .put("action", action)
-            .apply { value?.let { put("value", it) } }
+            .apply {
+                when (action.lowercase()) {
+                    "seek" -> (value as? Number)?.toLong()?.let { put("position_ms", it.coerceAtLeast(0L)) }
+                    "volume" -> (value as? Number)?.toDouble()?.let { put("volume", it.coerceIn(0.0, 1.0)) }
+                    else -> value?.let { put("value", it) }
+                }
+            }
         return postJsonResult("/api/v1/handoff/control", body).isSuccess
     }
 
@@ -151,7 +158,12 @@ class ServerHandoffClient(
 
     suspend fun postClipboard(text: String, kind: String = "text"): Boolean = postJsonResult(
         "/api/v1/handoff/clipboard",
-        JSONObject().put("text", text).put("kind", kind).put("source_device", configStore.current.deviceName),
+        JSONObject()
+            .put("content", text)
+            .put("text", text)
+            .put("kind", kind)
+            .put("source_device_id", configStore.current.deviceId)
+            .put("source_device", configStore.current.deviceName),
     ).isSuccess
 
     suspend fun fetchClipboardHistory(limit: Int = 20): List<ClipboardEntry> = withContext(Dispatchers.IO) {
@@ -166,9 +178,9 @@ class ServerHandoffClient(
         ServerHandoffJsonParser.parseLiveActivities(json.optJSONArray("activities") ?: json.optJSONArray("items"))
     }
 
-    suspend fun setProximityRule(room: String, autoSwitch: Boolean): Boolean = postJsonResult(
+    suspend fun setProximityRule(room: String, autoSwitch: Boolean, primaryTargetId: String = "default"): Boolean = postJsonResult(
         "/api/v1/handoff/proximity/rules",
-        JSONObject().put("room", room).put("auto_switch", autoSwitch),
+        JSONObject().put("room", room).put("primary_target_id", primaryTargetId.ifBlank { "default" }).put("auto_switch", autoSwitch),
     ).isSuccess
 
     suspend fun reportProximity(room: String, targetId: String? = null): Boolean = postJsonResult(
@@ -209,7 +221,7 @@ class ServerHandoffClient(
 
     suspend fun syncTogether(roomId: String, positionMs: Long, isPlaying: Boolean): Boolean = postJsonResult(
         "/api/v1/handoff/together/sync",
-        JSONObject().put("room_id", roomId).put("position_ms", positionMs).put("is_playing", isPlaying),
+        JSONObject().put("room_id", roomId).put("position_sec", positionMs / 1000.0).put("playing", isPlaying),
     ).isSuccess
 
     private fun sendRegister(ws: WebSocket) {

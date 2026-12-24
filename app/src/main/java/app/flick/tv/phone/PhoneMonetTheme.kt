@@ -10,13 +10,24 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.flick.tv.style.MaterialYouPrefsStore
+import app.flick.tv.style.toM3ColorScheme
 import de.faserf.designsystem.glass.FaserfGlassTier
+import de.faserf.wallpaperstyle.MaterialYouColorSource
+import de.faserf.wallpaperstyle.MaterialYouConfig
+import de.faserf.wallpaperstyle.MaterialYouThemeMode
+import de.faserf.wallpaperstyle.MaterialYouTonalEngine
 
 private val FallbackDark = darkColorScheme(
     primary = Color(0xFF93C5FD),
@@ -40,8 +51,49 @@ private val FallbackLight = lightColorScheme(
     onSurfaceVariant = Color(0xFF475569),
 )
 
+val LocalMaterialYouConfig = compositionLocalOf { MaterialYouConfig() }
+val LocalMaterialYouIsDark = compositionLocalOf { true }
+
 /**
- * Android 12-17+ Material You Monet wrapper for the Smartphone Launcher shell.
+ * Resolves the active Material 3 [ColorScheme] from the unified [MaterialYouConfig]
+ * (System Dynamic on API 31+, Wallpaper Extraction, or Basic Colors + Style/Contrast).
+ */
+@Composable
+fun rememberResolvedMaterialYouScheme(
+    useDynamicColor: Boolean,
+    systemDark: Boolean = isSystemInDarkTheme(),
+): Pair<ColorScheme, Boolean> {
+    val context = LocalContext.current
+    val store = remember(context) { MaterialYouPrefsStore.get(context) }
+    val styleCfg by store.state.collectAsState()
+    val darkTheme = when (styleCfg.themeMode) {
+        MaterialYouThemeMode.SYSTEM -> systemDark
+        MaterialYouThemeMode.DARK -> true
+        MaterialYouThemeMode.LIGHT -> false
+    }
+    val scheme: ColorScheme = remember(useDynamicColor, darkTheme, styleCfg, context) {
+        when {
+            !useDynamicColor -> if (darkTheme) FallbackDark else FallbackLight
+            styleCfg.colorSource == MaterialYouColorSource.SYSTEM_DYNAMIC &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+                if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            }
+            else -> {
+                val seed = MaterialYouTonalEngine.resolveSeedArgb(styleCfg)
+                MaterialYouTonalEngine.generate(
+                    seedArgb = seed,
+                    darkTheme = darkTheme,
+                    style = styleCfg.paletteStyle,
+                    contrast = styleCfg.contrast,
+                ).toM3ColorScheme(darkTheme)
+            }
+        }
+    }
+    return scheme to darkTheme
+}
+
+/**
+ * Android 12-17+ Material You Monet wrapper for the Smartphone Launcher shell & overlays.
  */
 @Composable
 fun PhoneMonetTheme(
@@ -50,14 +102,15 @@ fun PhoneMonetTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val scheme: ColorScheme = when {
-        useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> FallbackDark
-        else -> FallbackLight
+    val store = remember(context) { MaterialYouPrefsStore.get(context) }
+    val styleCfg by store.state.collectAsState()
+    val (scheme, resolvedDark) = rememberResolvedMaterialYouScheme(useDynamicColor, darkTheme)
+    CompositionLocalProvider(
+        LocalMaterialYouConfig provides styleCfg,
+        LocalMaterialYouIsDark provides resolvedDark,
+    ) {
+        MaterialTheme(colorScheme = scheme, content = content)
     }
-    MaterialTheme(colorScheme = scheme, content = content)
 }
 
 /**

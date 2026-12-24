@@ -3,8 +3,14 @@ package app.flick.tv.ui.theme
 import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.compositionLocalOf
+import app.flick.tv.style.MaterialYouPrefsStore
+import app.flick.tv.style.toTvColorScheme
+import de.faserf.wallpaperstyle.MaterialYouColorSource
+import de.faserf.wallpaperstyle.MaterialYouTonalEngine
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -118,11 +124,21 @@ fun FlickTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val colors = remember(appearance, useDynamicColor) {
-        if (useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            runCatching { dynamicMonetColorScheme(context) }.getOrElse { ThemeCatalog.resolve(appearance).colors.colorScheme() }
-        } else {
+    val styleStore = remember(context) { MaterialYouPrefsStore.get(context) }
+    val styleCfg by styleStore.state.collectAsState()
+    val colors = remember(appearance, useDynamicColor, styleCfg) {
+        if (!useDynamicColor) {
             ThemeCatalog.resolve(appearance).colors.colorScheme()
+        } else if (styleCfg.colorSource == MaterialYouColorSource.SYSTEM_DYNAMIC &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        ) {
+            runCatching { dynamicMonetColorScheme(context) }.getOrElse {
+                val seed = MaterialYouTonalEngine.resolveSeedArgb(styleCfg)
+                MaterialYouTonalEngine.generate(seed, true, styleCfg.paletteStyle, styleCfg.contrast).toTvColorScheme()
+            }
+        } else {
+            val seed = MaterialYouTonalEngine.resolveSeedArgb(styleCfg)
+            MaterialYouTonalEngine.generate(seed, true, styleCfg.paletteStyle, styleCfg.contrast).toTvColorScheme()
         }
     }
     val typography = remember(largeText) {

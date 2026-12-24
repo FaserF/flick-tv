@@ -29,6 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -185,6 +187,9 @@ fun TvHeroBrowseZone(
     onOpenDetail: (SeerrWallpaperItem) -> Unit,
     onHeroFocusChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     var recentlyStepped by remember { mutableStateOf(false) }
@@ -198,12 +203,13 @@ fun TvHeroBrowseZone(
     val highlighted = isFocused || recentlyStepped
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (isFocused) Color.White.copy(alpha = 0.05f) else Color.Transparent)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (isFocused) Color.White.copy(alpha = 0.09f) else Color.Transparent)
             .border(
-                width = if (isFocused) 1.dp else 0.dp,
-                color = if (isFocused) Color.White.copy(alpha = 0.24f) else Color.Transparent,
-                shape = RoundedCornerShape(14.dp),
+                width = if (isFocused) 1.5.dp else 0.dp,
+                color = if (isFocused) Color.White.copy(alpha = 0.55f) else Color.Transparent,
+                shape = RoundedCornerShape(16.dp),
             )
             .onFocusChanged { fs ->
                 isFocused = fs.isFocused
@@ -219,6 +225,12 @@ fun TvHeroBrowseZone(
                     Key.DirectionRight -> {
                         onStep(1)
                         true
+                    }
+                    Key.DirectionUp -> {
+                        if (onMoveUp != null) { onMoveUp(); true } else false
+                    }
+                    Key.DirectionDown -> {
+                        if (onMoveDown != null) { onMoveDown(); true } else false
                     }
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
                         onOpenDetail(item)
@@ -348,10 +360,12 @@ class HeroWallpaperController(
     var items by mutableStateOf<List<SeerrWallpaperItem>>(SeerrWallpaperEngine.peekCached())
     var isFocusedContinue by mutableStateOf(false)
     var sourceActive by mutableStateOf(false)
+    val focusRequester = FocusRequester()
 
     val count: Int get() = if (sourceActive) items.size else 0
     val activeItem: SeerrWallpaperItem?
         get() = if (sourceActive && items.isNotEmpty()) items[browse.index % items.size] else null
+    val canFocusTvHero: Boolean get() = activeItem != null && !isFocusedContinue && items.isNotEmpty()
 
     fun step(delta: Int) = browse.step(delta, items.size, pauseSecProvider())
 
@@ -359,6 +373,8 @@ class HeroWallpaperController(
     fun TvHost(
         visible: Boolean,
         onUserActivity: () -> Unit,
+        onMoveUp: (() -> Unit)? = null,
+        onMoveDown: (() -> Unit)? = null,
         onOpenDetail: (SeerrWallpaperItem) -> Unit,
     ) {
         val current = activeItem ?: return
@@ -372,6 +388,9 @@ class HeroWallpaperController(
             onStep = ::step,
             onOpenDetail = onOpenDetail,
             onHeroFocusChanged = { focused -> if (focused) onUserActivity() },
+            focusRequester = focusRequester,
+            onMoveUp = onMoveUp,
+            onMoveDown = onMoveDown,
             modifier = Modifier.padding(start = 42.dp, top = 104.dp).width(560.dp).height(106.dp),
         )
     }

@@ -207,6 +207,13 @@ internal fun FaserfPlaybackController.launchTickerLoop() = scope.launch {
         if (dur > 0L && dur != ui.durationMs) {
             _uiState.value = _uiState.value.copy(durationMs = dur)
         }
+        if (isLocal && ui.audioLab.abLoop.isActive) {
+            val loopStart = ui.audioLab.abLoop.loopJumpTarget(pos)
+            if (loopStart != null) {
+                seekToMs(loopStart)
+                continue
+            }
+        }
         if (isLocal && configStore.current.sponsorBlockEnabled && ui.sponsorSegments.isNotEmpty()) {
             val skipTo = WaterfallStreamResolver.findSkipTargetMs(pos, ui.sponsorSegments)
             if (skipTo != null && skipTo != lastSkippedTargetMs) {

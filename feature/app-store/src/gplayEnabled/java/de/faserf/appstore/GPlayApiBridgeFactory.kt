@@ -43,7 +43,7 @@ private class ReflectiveGPlayApiBridge(
                     check(e.isNotEmpty() && t.isNotEmpty()) { "Aurora dispenser returned incomplete session" }
                     e to t
                 }
-                val authData = buildAuthData(email, token)
+                val authData = buildAuthData(email, token, anonymous = true)
                 GPlayApiSession(email = email, authMode = StoreAuthMode.ANONYMOUS_DISPENSER, nativeAuthData = authData)
             }.onFailure { err ->
                 FaserfLogger.w(TAG, "Anonymous gplayapi auth failed: ${err.message}", err)
@@ -54,7 +54,7 @@ private class ReflectiveGPlayApiBridge(
         withContext(Dispatchers.IO) {
             runCatching {
                 require(email.isNotBlank() && aasToken.isNotBlank()) { "Google email and AAS token required" }
-                val authData = buildAuthData(email.trim(), aasToken.trim())
+                val authData = buildAuthData(email.trim(), aasToken.trim(), anonymous = false)
                 GPlayApiSession(email = email.trim(), authMode = StoreAuthMode.GOOGLE_ACCOUNT, nativeAuthData = authData)
             }.onFailure { err ->
                 FaserfLogger.w(TAG, "Account gplayapi auth failed: ${err.message}", err)
@@ -69,10 +69,17 @@ private class ReflectiveGPlayApiBridge(
         runCatching {
             val authData = checkNotNull(session.nativeAuthData) { "Missing gplayapi authData" }
             val helper = instantiateHelper("com.aurora.gplayapi.helpers.SearchHelper", authData)
-            val method = findMethod(helper.javaClass, "searchResults", 1)
-                ?: error("SearchHelper.searchResults not found")
-            val bundle = method.invoke(helper, query.trim())
-                ?: return@runCatching emptyList()
+            val twoArg = helper.javaClass.methods.firstOrNull {
+                it.name == "searchResults" && it.parameterCount == 2 &&
+                    it.parameterTypes[0] == String::class.java &&
+                    it.parameterTypes[1] == String::class.java
+            }
+            val oneArg = findMethod(helper.javaClass, "searchResults", 1)
+            val bundle = when {
+                twoArg != null -> twoArg.invoke(helper, query.trim(), "")
+                oneArg != null -> oneArg.invoke(helper, query.trim())
+                else -> error("SearchHelper.searchResults not found")
+            } ?: return@runCatching emptyList()
             val apps = readProperty(bundle, "appList") as? Iterable<*> ?: return@runCatching emptyList()
             apps.filterNotNull().take(limit.coerceAtLeast(1)).mapNotNull(::mapNativeApp)
         }.onFailure { err ->
@@ -107,16 +114,24 @@ private class ReflectiveGPlayApiBridge(
         runCatching {
             val authData = checkNotNull(session.nativeAuthData) { "Missing gplayapi authData" }
             val helper = instantiateHelper("com.aurora.gplayapi.helpers.PurchaseHelper", authData)
-            val method = helper.javaClass.methods.firstOrNull {
+            val fourArg = helper.javaClass.methods.firstOrNull {
+                it.name == "purchase" && it.parameterCount == 4
+            }
+            val threeArg = helper.javaClass.methods.firstOrNull {
                 it.name == "purchase" && it.parameterCount == 3
-            } ?: error("PurchaseHelper.purchase(pkg, ver, offer) not found")
+            }
+            val method = fourArg ?: threeArg ?: error("PurchaseHelper.purchase not found")
             val verArg: Any = if (method.parameterTypes[1] == Int::class.javaPrimitiveType) {
                 versionCode.toInt()
             } else {
                 versionCode
             }
-            val files = method.invoke(helper, packageName.trim(), verArg, offerType) as? Iterable<*>
-                ?: return@runCatching emptyList()
+            val rawResult = if (fourArg != null) {
+                fourArg.invoke(helper, packageName.trim(), verArg, offerType, "")
+            } else {
+                method.invoke(helper, packageName.trim(), verArg, offerType)
+            }
+            val files = rawResult as? Iterable<*> ?: return@runCatching emptyList()
             files.filterNotNull().mapNotNull { file ->
                 (readProperty(file, "url") as? String)?.takeIf { it.startsWith("https://") }
             }
@@ -125,8 +140,27 @@ private class ReflectiveGPlayApiBridge(
         }
     }
 
-    private fun buildAuthData(email: String, aasToken: String): Any {
+    private fun buildAuthData(email: String, aasToken: String, anonymous: Boolean = false): Any {
         val helperCls = Class.forName("com.aurora.gplayapi.helpers.AuthHelper")
+        // Kotlin object singleton (gplayapi 3.4.0+)
+        val instance = runCatching { helperCls.getField("INSTANCE").get(null) }.getOrNull()
+        if (instance != null) {
+            val sixArg = helperCls.methods.firstOrNull {
+                it.name == "build" && it.parameterCount == 6 &&
+                    it.parameterTypes[0] == String::class.java &&
+                    it.parameterTypes[1] == String::class.java
+            }
+            if (sixArg != null) {
+                val tokenEnumCls = sixArg.parameterTypes[2]
+                val tokenEnum = tokenEnumCls.enumConstants?.firstOrNull {
+                    (it as? Enum<*>)?.name == if (anonymous) "AUTH" else "AAS"
+                } ?: tokenEnumCls.enumConstants?.firstOrNull()
+                val props = loadDeviceProperties()
+                return checkNotNull(
+                    sixArg.invoke(instance, email, aasToken, tokenEnum, anonymous, props, java.util.Locale.getDefault()),
+                )
+            }
+        }
         val buildMethods = helperCls.methods.filter { it.name == "build" && it.parameterCount >= 2 }
         val twoArg = buildMethods.firstOrNull {
             it.parameterCount == 2 &&
@@ -143,7 +177,17 @@ private class ReflectiveGPlayApiBridge(
         if (companion != null && compTwoArg != null) {
             return checkNotNull(compTwoArg.invoke(companion, email, aasToken))
         }
-        error("Compatible AuthHelper.build(email, token) overload not found in gplayapi")
+        error("Compatible AuthHelper.build overload not found in gplayapi")
+    }
+
+    private fun loadDeviceProperties(): java.util.Properties {
+        val loaded = runCatching {
+            val dmCls = Class.forName("com.aurora.gplayapi.DeviceManager")
+            val dm = dmCls.getField("INSTANCE").get(null)
+            val m = dmCls.methods.firstOrNull { it.name == "loadProperties" && it.parameterCount == 1 }
+            m?.invoke(dm, "px_7a.properties") as? java.util.Properties
+        }.getOrNull()
+        return loaded ?: java.util.Properties()
     }
 
     private fun instantiateHelper(className: String, authData: Any): Any {

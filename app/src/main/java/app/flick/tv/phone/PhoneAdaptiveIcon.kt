@@ -79,6 +79,7 @@ fun rememberCachedPhoneIcon(
     entry: AppEntry,
     shape: PhoneIconShape,
     themed: Boolean,
+    iconPackPackage: String = "",
 ): ImageBitmap? {
     val context = LocalContext.current
     val bgTint = MaterialTheme.colorScheme.secondaryContainer.toArgb()
@@ -93,14 +94,15 @@ fun rememberCachedPhoneIcon(
         themed,
         bgTint,
         fgTint,
+        iconPackPackage,
     ) {
         PhoneIconCache.cacheKeyFor(entry, shape, themed, bgTint, fgTint)
     }
-    var bitmap by remember(key) { mutableStateOf(PhoneIconCache.peek(key)) }
-    LaunchedEffect(key) {
+    var bitmap by remember(key, iconPackPackage) { mutableStateOf(if (iconPackPackage.isBlank()) PhoneIconCache.peek(key) else null) }
+    LaunchedEffect(key, iconPackPackage) {
         if (bitmap == null) {
             bitmap = withContext(Dispatchers.Default) {
-                PhoneIconCache.getOrRender(context, entry, shape, themed, bgTint, fgTint)
+                PhoneIconCache.getOrRender(context, entry, shape, themed, bgTint, fgTint, iconPackPackage = iconPackPackage)
             }
         }
     }
@@ -127,7 +129,7 @@ fun PhoneAdaptiveIconTile(
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
-    val bitmap = rememberCachedPhoneIcon(entry, config.iconShape, config.themedIcons)
+    val bitmap = rememberCachedPhoneIcon(entry, config.iconShape, config.themedIcons, config.iconPackPackage)
     val shape = remember(config.iconShape) { phoneShapeFor(config.iconShape) }
     val boundsHolder = remember { TileBoundsHolder() }
     var pressed by remember { mutableStateOf(false) }
@@ -255,13 +257,24 @@ fun PhoneAdaptiveIconTile(
                     )
                 }
             }
-            if (config.showNotificationDots && badgeCount > 0) {
-                CountBadgePill(
-                    count = badgeCount,
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.align(Alignment.TopEnd),
-                )
+            if (config.showNotificationDots && config.badgeStyle != PhoneBadgeStyle.OFF && badgeCount > 0) {
+                if (config.badgeStyle == PhoneBadgeStyle.DOT) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary)
+                            .border(1.dp, MaterialTheme.colorScheme.surface, CircleShape),
+                    )
+                } else {
+                    CountBadgePill(
+                        count = badgeCount,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.align(Alignment.TopEnd),
+                    )
+                }
             }
         }
         if (showLabel) {

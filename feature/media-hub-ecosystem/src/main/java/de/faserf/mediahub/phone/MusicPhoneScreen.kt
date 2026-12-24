@@ -86,10 +86,7 @@ import de.faserf.mediahub.controller.searchCatalog
 import de.faserf.mediahub.controller.toPlaybackTrack
 
 private enum class MusicPhoneTab(val label: String) {
-    DISCOVER("Discover"),
-    SEARCH("Search"),
-    SERVER("JF & Emby"),
-    QUEUE("Queue"),
+    DISCOVER("Discover"), SEARCH("Search"), LIBRARY("Library"), RADIO("Radio"), SERVER("JF & Emby"), QUEUE("Queue"),
 }
 
 /**
@@ -329,6 +326,8 @@ fun MusicPhoneScreen(
                             onAddToQueue = controller::addToQueue,
                         )
                     }
+                    MusicPhoneTab.LIBRARY -> PhoneLibraryTab(controller = controller)
+                    MusicPhoneTab.RADIO -> PhoneRadioTab(controller = controller)
                     MusicPhoneTab.SERVER -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(MusicBitratePreset.entries, key = { it.wireName }) { preset ->

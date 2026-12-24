@@ -153,6 +153,7 @@ fun AudioLabSheet(controller: FaserfPlaybackController, onClose: () -> Unit) {
                 .clickable { controller.setSkipSilence(!ui.skipSilence) }
                 .padding(horizontal = 14.dp, vertical = 8.dp),
         )
+        AudioLabExtendedControls(controller = controller)
     }
 }
 

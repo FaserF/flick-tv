@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -119,6 +120,20 @@ fun DesktopShell(
                         true
                     },
             ) {
+                var showAudioLab by remember { mutableStateOf(false) }
+                val musicCtl = remember { de.faserf.desktop.state.DesktopMusicController() }
+                LaunchedEffect(state.activeTrack, state.playback?.paused) {
+                    state.activeTrack?.let { trk ->
+                        musicCtl.playTrack(
+                            de.faserf.desktop.state.DesktopMiniBarTrack(
+                                id = trk.id,
+                                title = trk.title,
+                                artist = trk.artist,
+                                provider = trk.provider.wire,
+                            ),
+                        )
+                    }
+                }
                 Row(modifier = Modifier.fillMaxSize()) {
                     NavigationRail(
                         modifier = Modifier
@@ -282,6 +297,17 @@ fun DesktopShell(
                             DesktopRoute.SETTINGS -> SettingsView(state, controller)
                         }
                         }
+                        de.faserf.desktop.ui.music.DesktopMusicMiniBar(
+                            music = musicCtl,
+                            onOpenAudioLab = { showAudioLab = !showAudioLab },
+                            onExpand = { controller.navigate(DesktopRoute.MUSIC) },
+                        )
+                        if (showAudioLab) {
+                            de.faserf.desktop.ui.music.DesktopAudioLabPanel(
+                                music = musicCtl,
+                                onApplyMpvProps = { /* MPV filter graph props ready */ },
+                            )
+                        }
                     }
                 }
 
@@ -295,6 +321,11 @@ fun DesktopShell(
                         action = { TextButton(onClick = controller::clearToast) { Text(tr("desk_ok")) } },
                     ) { Text(message) }
                 }
+
+                de.faserf.desktop.ui.music.DesktopShortcutsModal(
+                    open = musicCtl.state.collectAsState().value.shortcutsOpen,
+                    onClose = { musicCtl.setShortcutsOpen(false) },
+                )
 
                 if (state.showQuickSearch) {
                     QuickSearchDialog(

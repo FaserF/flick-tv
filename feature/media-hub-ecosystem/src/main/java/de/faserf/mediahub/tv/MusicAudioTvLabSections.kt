@@ -171,6 +171,9 @@ internal fun AudioLabSection(
                 ActionChip(if (ui.skipSilence) "Skip Silence: ON" else "Skip Silence: OFF", selected = ui.skipSilence) { controller.setSkipSilence(!ui.skipSilence) }
             }
         }
+        item {
+            TvAudioLabParityRow(controller = controller)
+        }
     }
 }
 
