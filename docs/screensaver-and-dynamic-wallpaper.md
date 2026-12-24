@@ -62,6 +62,8 @@ All settings are exposed in **Settings → Media & Screensaver**, **Phone Settin
 | `screensaver_auto_dim_start_minutes` | Int | `10` | `0–120` | Minutes before dimming starts |
 | `screensaver_auto_dim_ramp_minutes` | Int | `20` | `1–120` | Fade duration to reach minimum brightness |
 | `screensaver_auto_dim_min_percent` | Int | `30` | `10–80` | Minimum screensaver brightness floor (%) |
+| `time_format_mode` | Enum | `24h` | `24h`, `12h`, `system` | Clock format across screensaver, launcher & live wallpapers |
+| `date_format_mode` | Enum | `dd.MM.yyyy` | `dd.MM.yyyy`, `yyyy-MM-dd`, `MM/dd/yyyy`, `locale_long` | Date format across screensaver, launcher & live wallpapers |
 
 ---
 

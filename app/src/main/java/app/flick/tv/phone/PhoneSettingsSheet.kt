@@ -171,6 +171,26 @@ fun PhoneSettingsSheet(
                     }
                 }
             }
+            SectionLabel("Clock & Date Format")
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("24h" to "24h", "12h" to "12h", "system" to "System").forEach { (id, label) ->
+                    ChoicePill(label, dw.timeFormatMode == id) {
+                        ecoStore.update { it.copy(dynamicWallpaper = it.dynamicWallpaper.copy(timeFormatMode = id)) }
+                    }
+                }
+            }
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    "dd.MM.yyyy" to "DD.MM.YYYY",
+                    "yyyy-MM-dd" to "YYYY-MM-DD",
+                    "MM/dd/yyyy" to "MM/DD/YYYY",
+                    "locale_long" to "Locale",
+                ).forEach { (id, label) ->
+                    ChoicePill(label, dw.dateFormatMode == id) {
+                        ecoStore.update { it.copy(dynamicWallpaper = it.dynamicWallpaper.copy(dateFormatMode = id)) }
+                    }
+                }
+            }
             TextButton(
                 onClick = {
                     val intent = android.content.Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {

@@ -76,9 +76,6 @@ class LyricsLiveWallpaperService : WallpaperService() {
             textAlign = Paint.Align.CENTER
         }
 
-        private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
-        private val dateFormat = SimpleDateFormat("EEE, d MMM", Locale.getDefault())
-
         private var visible = false
         private var phase = 0.0
         private var currentSnap: DreamNowPlayingSnapshot? = NowPlayingDreamBus.state.value
@@ -228,8 +225,8 @@ class LyricsLiveWallpaperService : WallpaperService() {
             snap: DreamNowPlayingSnapshot?,
         ) {
             val now = Date()
-            canvas.drawText(timeFormat.format(now), w / 2f, h * 0.47f, clockPaint)
-            canvas.drawText(dateFormat.format(now), w / 2f, h * 0.53f, datePaint)
+            canvas.drawText(de.faserf.common.OsDateTimeFormat.formatTime(applicationContext, now), w / 2f, h * 0.47f, clockPaint)
+            canvas.drawText(de.faserf.common.OsDateTimeFormat.formatShortDate(applicationContext, now), w / 2f, h * 0.53f, datePaint)
             if (snap != null && snap.title.isNotBlank()) {
                 val subtitle = if (snap.artist.isNotBlank()) "${snap.title} · ${snap.artist}" else snap.title
                 canvas.drawText(subtitle, w / 2f, h * 0.80f, artistPaint)

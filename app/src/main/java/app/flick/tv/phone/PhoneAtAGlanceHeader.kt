@@ -87,7 +87,7 @@ fun PhoneAtAGlanceHeader(
 ) {
     val context = LocalContext.current
     var dateLabel by remember { mutableStateOf(OsDateTimeFormat.formatShortDate(context, Date())) }
-    var timeLabel by remember { mutableStateOf(java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())) }
+    var timeLabel by remember { mutableStateOf(OsDateTimeFormat.formatTime(context, Date())) }
     var calendarSummary by remember { mutableStateOf<SmartCalendarSummary?>(null) }
 
     DisposableEffect(context) {
@@ -101,7 +101,7 @@ fun PhoneAtAGlanceHeader(
             override fun onReceive(ctx: Context?, intent: Intent?) {
                 val now = Date()
                 dateLabel = OsDateTimeFormat.formatShortDate(context, now)
-                timeLabel = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
+                timeLabel = OsDateTimeFormat.formatTime(context, now)
             }
         }
         runCatching {

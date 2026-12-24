@@ -66,8 +66,9 @@ fun PhoneWallpaperStylePreview(
     phoneCfg: PhoneLauncherConfig,
     modifier: Modifier = Modifier,
 ) {
-    val timeText = remember { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()) }
-    val dateText = remember { SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date()) }
+    val previewCtx = androidx.compose.ui.platform.LocalContext.current
+    val timeText = remember(previewCtx) { de.faserf.common.OsDateTimeFormat.formatTime(previewCtx, Date()) }
+    val dateText = remember(previewCtx) { de.faserf.common.OsDateTimeFormat.formatShortDate(previewCtx, Date()) }
     val iconShape: Shape = remember(phoneCfg.iconShape) { previewIconShape(phoneCfg.iconShape) }
     val scheme = MaterialTheme.colorScheme
     val blurMod = if (blurAmount > 0.01f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -218,7 +219,8 @@ fun TvWallpaperStylePreview(
     blurAmount: Float,
     modifier: Modifier = Modifier,
 ) {
-    val timeText = remember { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()) }
+    val previewCtx = androidx.compose.ui.platform.LocalContext.current
+    val timeText = remember(previewCtx) { de.faserf.common.OsDateTimeFormat.formatTime(previewCtx, Date()) }
     val scheme = MaterialTheme.colorScheme
     val blurMod = if (blurAmount > 0.01f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         Modifier.blur((blurAmount.coerceIn(0f, 1f) * 14f).dp)

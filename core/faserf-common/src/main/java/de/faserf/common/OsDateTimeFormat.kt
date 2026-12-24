@@ -8,33 +8,60 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * OS-aware date and time formatting helpers that follow the device's
- * 12h/24h preference and active locale automatically.
+ * Configurable date and time formatting helpers across Screensaver, TV Launcher,
+ * Phone Launcher, and Live Wallpapers.
+ * Defaults to **24h** (`HH:mm`) and **DD.MM.YYYY** (`dd.MM.yyyy`).
  */
 object OsDateTimeFormat {
-    fun is24Hour(context: Context): Boolean = DateFormat.is24HourFormat(context)
+    fun timeFormatMode(context: Context): String = runCatching {
+        EcosystemConfigStore.get(context).current.dynamicWallpaper.timeFormatMode
+    }.getOrDefault("24h")
 
-    fun formatTime(context: Context, date: Date = Date()): String =
-        DateFormat.getTimeFormat(context).format(date)
+    fun dateFormatMode(context: Context): String = runCatching {
+        EcosystemConfigStore.get(context).current.dynamicWallpaper.dateFormatMode
+    }.getOrDefault("dd.MM.yyyy")
 
-    fun formatShortDate(context: Context, date: Date = Date()): String =
-        DateUtils.formatDateTime(
-            context,
-            date.time,
-            DateUtils.FORMAT_SHOW_WEEKDAY or
-                DateUtils.FORMAT_ABBREV_WEEKDAY or
-                DateUtils.FORMAT_SHOW_DATE or
-                DateUtils.FORMAT_ABBREV_MONTH,
-        )
+    fun is24Hour(context: Context): Boolean = when (timeFormatMode(context)) {
+        "12h" -> false
+        "system" -> DateFormat.is24HourFormat(context)
+        else -> true
+    }
 
-    fun formatFullDate(context: Context, date: Date = Date()): String =
-        DateUtils.formatDateTime(
-            context,
-            date.time,
-            DateUtils.FORMAT_SHOW_WEEKDAY or
-                DateUtils.FORMAT_SHOW_DATE or
-                DateUtils.FORMAT_SHOW_YEAR,
-        )
+    fun formatTime(context: Context, date: Date = Date(), locale: Locale = Locale.getDefault()): String =
+        SimpleDateFormat(if (is24Hour(context)) "HH:mm" else "h:mm a", locale).format(date)
+
+    fun formatShortDate(context: Context, date: Date = Date(), locale: Locale = Locale.getDefault()): String {
+        val pattern = when (dateFormatMode(context)) {
+            "yyyy-MM-dd" -> "EEE, yyyy-MM-dd"
+            "MM/dd/yyyy" -> "EEE, MM/dd/yyyy"
+            "locale_long" -> return DateUtils.formatDateTime(
+                context,
+                date.time,
+                DateUtils.FORMAT_SHOW_WEEKDAY or
+                    DateUtils.FORMAT_ABBREV_WEEKDAY or
+                    DateUtils.FORMAT_SHOW_DATE or
+                    DateUtils.FORMAT_ABBREV_MONTH,
+            )
+            else -> "EEE, dd.MM.yyyy"
+        }
+        return SimpleDateFormat(pattern, locale).format(date)
+    }
+
+    fun formatFullDate(context: Context, date: Date = Date(), locale: Locale = Locale.getDefault()): String {
+        val pattern = when (dateFormatMode(context)) {
+            "yyyy-MM-dd" -> "EEEE, yyyy-MM-dd"
+            "MM/dd/yyyy" -> "EEEE, MM/dd/yyyy"
+            "locale_long" -> return DateUtils.formatDateTime(
+                context,
+                date.time,
+                DateUtils.FORMAT_SHOW_WEEKDAY or
+                    DateUtils.FORMAT_SHOW_DATE or
+                    DateUtils.FORMAT_SHOW_YEAR,
+            )
+            else -> "EEEE, dd.MM.yyyy"
+        }
+        return SimpleDateFormat(pattern, locale).format(date)
+    }
 
     fun formatSecondsSuffix(date: Date = Date(), locale: Locale = Locale.getDefault()): String =
         SimpleDateFormat(":ss", locale).format(date)
@@ -47,5 +74,5 @@ object OsDateTimeFormat {
         }
 
     fun localeShortTime(date: Date = Date(), locale: Locale = Locale.getDefault()): String =
-        java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, locale).format(date)
+        SimpleDateFormat("HH:mm", locale).format(date)
 }

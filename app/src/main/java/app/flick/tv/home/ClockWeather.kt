@@ -34,17 +34,25 @@ internal fun ClockWeather(clock24: Boolean, showWeather: Boolean, weatherLocatio
     val configuration = LocalConfiguration.current
     val locale = configuration.locales[0]
     val effective24 = remember(configuration, clock24) {
-        android.text.format.DateFormat.is24HourFormat(context)
+        de.faserf.common.OsDateTimeFormat.is24Hour(context)
     }
+    val dateFormatMode = de.faserf.common.OsDateTimeFormat.dateFormatMode(context)
     val timeFormat = remember(effective24, locale) {
-        DateTimeFormatter.ofPattern(de.faserf.common.OsDateTimeFormat.timePattern(effective24, locale), locale)
+        DateTimeFormatter.ofPattern(if (effective24) "HH:mm" else "h:mm a", locale)
     }
     val periodFormat = remember(locale) { DateTimeFormatter.ofPattern("a", locale) }
-    val dateFormats = remember(locale) { listOf(
-        DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEdMMM"), locale),
-        DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "dMMM"), locale),
-        DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "Md"), locale),
-    ) }
+    val dateFormats = remember(locale, dateFormatMode) {
+        when (dateFormatMode) {
+            "dd.MM.yyyy" -> listOf(DateTimeFormatter.ofPattern("EEE, dd.MM.yyyy", locale), DateTimeFormatter.ofPattern("dd.MM.yyyy", locale))
+            "yyyy-MM-dd" -> listOf(DateTimeFormatter.ofPattern("EEE, yyyy-MM-dd", locale), DateTimeFormatter.ofPattern("yyyy-MM-dd", locale))
+            "MM/dd/yyyy" -> listOf(DateTimeFormatter.ofPattern("EEE, MM/dd/yyyy", locale), DateTimeFormatter.ofPattern("MM/dd/yyyy", locale))
+            else -> listOf(
+                DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEdMMM"), locale),
+                DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "dMMM"), locale),
+                DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "Md"), locale),
+            )
+        }
+    }
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
     val clockStyle = MaterialTheme.typography.headlineLarge.copy(
