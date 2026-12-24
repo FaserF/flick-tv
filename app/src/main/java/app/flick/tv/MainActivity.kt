@@ -169,7 +169,7 @@ class MainActivity : ComponentActivity() {
             var pendingMusicAiMood by remember { mutableStateOf("") }
             val musicEnabled = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubTabEnabled
             LaunchedEffect(
-                ecoCfg.tvMediaTabEnabled,
+                ecoCfg.modularNav,
                 musicEnabled,
                 ecoCfg.tvHomeTabEnabled,
                 ecoCfg.tvHermesTabEnabled,
@@ -178,7 +178,11 @@ class MainActivity : ComponentActivity() {
             ) {
                 val hidden = when (selectedTab) {
                     LauncherTab.ForYou -> false
-                    LauncherTab.MoviesTv -> !ecoCfg.tvMediaTabEnabled
+                    LauncherTab.Movies -> !ecoCfg.modularNav.moviesTabEnabled
+                    LauncherTab.Series -> !ecoCfg.modularNav.seriesTabEnabled
+                    LauncherTab.Collections -> !ecoCfg.modularNav.collectionsTabEnabled
+                    LauncherTab.Seerr -> !ecoCfg.modularNav.seerrTabEnabled
+                    LauncherTab.LiveTv -> !ecoCfg.modularNav.liveTvTabEnabled
                     LauncherTab.Music -> !musicEnabled
                     LauncherTab.HomeAssistant -> !ecoCfg.tvHomeTabEnabled
                     LauncherTab.Hermes -> !ecoCfg.tvHermesTabEnabled

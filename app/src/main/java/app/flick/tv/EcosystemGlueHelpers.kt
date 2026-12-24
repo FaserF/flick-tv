@@ -160,6 +160,18 @@ internal object EcosystemGlueHelpers {
         sendEvent(CastEvent.QueueUpdated(entries, activeIdx, st.shuffle))
     }
 
+    /** Launches the highest-priority installed external YouTube app (`SmartTube -> Morphe -> ReVanced -> YouTube`). */
+    fun launchExternalYouTube(context: Context, preference: String, urlOrId: String? = null): Boolean {
+        val backend = de.faserf.videobridge.VideoBridgeResolver.resolveActiveBackend(context, preference) ?: return false
+        val intent = if (!urlOrId.isNullOrBlank()) {
+            de.faserf.videobridge.VideoBridgeIntentBuilder.buildVideoPlayIntent(backend = backend, urlOrId = urlOrId, finishOnEnded = true)
+        } else {
+            de.faserf.videobridge.VideoBridgeIntentBuilder.buildSetupLaunchIntent(context, backend)
+        } ?: return false
+        return runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }
+            .onFailure { FaserfLogger.w("EcosystemGlue", "External YouTube launch failed", it) }.getOrDefault(false)
+    }
+
     /**
      * Handles `faserf-app://feed/<section>[/<itemId>]` deep links from Android TV channels / widgets.
      */
@@ -175,7 +187,7 @@ internal object EcosystemGlueHelpers {
                 true
             }
             "music", "audio" -> { ecosystem.openOverlay(EcosystemOverlay.Music); true }
-            "video", "youtube" -> { ecosystem.openOverlay(EcosystemOverlay.Video); true }
+            "video", "youtube" -> ecosystem.launchExternalYouTube()
             "hermes", "ai" -> { ecosystem.openOverlay(EcosystemOverlay.HermesAgent); true }
             "agents", "agy" -> { ecosystem.openOverlay(EcosystemOverlay.Agents()); true }
             "integrations" -> { ecosystem.openOverlay(EcosystemOverlay.IntegrationsHub); true }

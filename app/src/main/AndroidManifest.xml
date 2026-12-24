@@ -285,21 +285,6 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".VideoLauncherAlias"
-            android:targetActivity=".MainActivity"
-            android:label="@string/vapp_video_long"
-            android:icon="@drawable/ic_virtual_video"
-            android:banner="@drawable/banner_virtual_video"
-            android:enabled="false"
-            android:exported="true">
-            <meta-data android:name="faserf.start_surface" android:value="video" />
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
             android:name=".HermesLauncherAlias"
             android:targetActivity=".MainActivity"
             android:label="Hermes"

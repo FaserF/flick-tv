@@ -177,7 +177,7 @@ internal fun TvShellCoordinator(
                 onMessage("Ambilight ${if (next) "enabled" else "disabled"}")
             }
             "tab_ha" -> onSelectTab(LauncherTab.HomeAssistant)
-            "tab_media" -> onSelectTab(LauncherTab.MoviesTv)
+            "tab_media" -> onSelectTab(LauncherTab.Movies)
             "tab_music" -> onSelectTab(LauncherTab.Music)
             "tab_hermes" -> onSelectTab(LauncherTab.Hermes)
             "media_open_player" -> onShowNowPlaying(true)
@@ -241,7 +241,7 @@ internal fun TvShellCoordinator(
                     videoSubscriptions = videoState.subscriptionItems,
                     videoRecommended = videoState.recommendedItems,
                     onVideoItemClick = { vid -> scope.launch { ecosystem.videoHubController.playVideo(vid) } },
-                    onOpenVideoHub = { ecosystem.openOverlay(EcosystemOverlay.Video) },
+                    onOpenVideoHub = { ecosystem.launchExternalYouTube() },
                     onOpenUnifiedSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
                     onMoveToHeader = {
                         val focusedHero = heroBrowse?.canFocusTvHero == true && heroMetaVisible &&
@@ -258,31 +258,19 @@ internal fun TvShellCoordinator(
                 val subTabTopInset = SUB_TAB_TOP_INSET_DP.dp
                 when (tab) {
                     LauncherTab.ForYou -> Unit
-                    LauncherTab.MoviesTv -> {
-                        val mediaSnap by LauncherNotificationListenerService.media.collectAsStateWithLifecycle()
-                        val banner = if (mediaSnap.isActive) NowPlayingBannerState(
-                            isPlaying = mediaSnap.state == "playing", title = mediaSnap.title, artist = mediaSnap.artist,
-                            album = mediaSnap.album, sourceLabel = friendlyMediaSource(mediaSnap.packageName),
-                            artworkUri = mediaSnap.artworkUri, artworkBitmap = mediaSnap.artworkBitmap,
-                            durationMs = mediaSnap.durationMs, positionMs = mediaSnap.positionMs,
-                            canSkipPrev = mediaSnap.canSkipPrev, canSkipNext = mediaSnap.canSkipNext,
-                            isSpotify = mediaSnap.packageName.contains("spotify", true),
-                        ) else null
-                        MediaHubEcosystemScreen(
-                            configStore = ecosystem.configStore,
-                            onPlayStream = { _, u -> openExternalVideo(context, ecosystem.configStore, u, onMessage) },
-                            onBack = { onSelectTab(LauncherTab.ForYou) },
-                            nowPlaying = banner,
-                            onMediaTransport = { cmd -> LauncherNotificationListenerService.sendTransportCommand(context, cmd) },
-                            onOpenPlayingApp = { LauncherNotificationListenerService.openActiveApp(context) },
-                            onBindFocusAction = activeBinder,
-                            videoPlayerMode = ecoCfg.mediaHubVideoPlayerMode,
-                            onOpenExternalVideo = { _, u -> openExternalVideo(context, ecosystem.configStore, u, onMessage) },
-                            controller = ecosystem.playbackController,
-                            topContentInset = subTabTopInset,
-                            mediaTabRepo = ecosystem.mediaTabRepo,
-                        )
-                    }
+                    LauncherTab.Movies,
+                    LauncherTab.Series,
+                    LauncherTab.Collections,
+                    LauncherTab.Seerr,
+                    LauncherTab.LiveTv,
+                    -> app.flick.tv.home.TvModularMediaTabContent(
+                        tab = tab,
+                        context = context,
+                        ecosystem = ecosystem,
+                        topContentInset = subTabTopInset,
+                        onBindFocusAction = activeBinder,
+                        onOpenExternalStream = { _, u -> openExternalVideo(context, ecosystem.configStore, u, onMessage) },
+                    )
                     LauncherTab.Music -> MusicAudioTvScreen(
                         controller = ecosystem.playbackController,
                         onBackHome = { onSelectTab(LauncherTab.ForYou) },
@@ -327,7 +315,7 @@ internal fun TvShellCoordinator(
                         onLaunchApp = { pkg -> state.apps.firstOrNull { it.packageName == pkg }?.let(actions.launchApp) },
                         onOpenContinueUri = { uri -> state.continueItems.firstOrNull { it.intentUri == uri }?.let(actions.openContinue) },
                         onOpenHaTab = { onSelectTab(LauncherTab.HomeAssistant) },
-                        onOpenMediaTab = { onSelectTab(LauncherTab.MoviesTv) },
+                        onOpenMediaTab = { onSelectTab(LauncherTab.Movies) },
                         onBindFocusAction = activeBinder,
                         onMediaPlayQuery = djHandler::playQuery,
                         onMediaNext = djHandler::next,
@@ -355,7 +343,7 @@ internal fun TvShellCoordinator(
                             UniversalWidgetsGrid(
                                 cards = smartFeed, isPhone = false,
                                 onOpenHa = { onSelectTab(LauncherTab.HomeAssistant) },
-                                onOpenMedia = { onSelectTab(LauncherTab.MoviesTv) },
+                                onOpenMedia = { onSelectTab(LauncherTab.Movies) },
                                 onOpenRemote = { ecosystem.openOverlay(EcosystemOverlay.TvRemote) },
                                 onSnoozeAlert = { eid -> HaAlertInterpreter.snooze(eid); onMessage("Alert snoozed for 2 hours") },
                                 onOpenHermes = { onSelectTab(LauncherTab.Hermes) },
@@ -378,12 +366,17 @@ internal fun TvShellCoordinator(
         GoogleTvTopTabs(
             selected = selectedTab, onSelect = onSelectTab,
             onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
-            onOpenMediaHub = { onSelectTab(LauncherTab.MoviesTv) },
+            onOpenMediaHub = { onSelectTab(LauncherTab.Movies) },
             onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
             onOpenAiAssistant = { DeviceModeHelper.launchAiAssistant(context, ecoCfg) { onSelectTab(LauncherTab.Hermes) } },
             activeProfile = activeProfile, onOpenProfiles = { onSelectTab(LauncherTab.ForYou) },
             isIdle = isIdle, isScrolled = selectedTab == LauncherTab.ForYou && !heroMetaVisible,
-            showMediaTab = ecoCfg.tvMediaTabEnabled, showMusicTab = musicEnabled, showHomeTab = ecoCfg.tvHomeTabEnabled,
+            showMoviesTab = ecoCfg.modularNav.moviesTabEnabled,
+            showSeriesTab = ecoCfg.modularNav.seriesTabEnabled,
+            showCollectionsTab = ecoCfg.modularNav.collectionsTabEnabled,
+            showSeerrTab = ecoCfg.modularNav.seerrTabEnabled,
+            showLiveTvTab = ecoCfg.modularNav.liveTvTabEnabled,
+            showMusicTab = musicEnabled, showHomeTab = ecoCfg.tvHomeTabEnabled,
             showHermesTab = ecoCfg.tvHermesTabEnabled, showAgentsTab = ecoCfg.agyPluginEnabled, showWidgetsTab = ecoCfg.tvWidgetsTabEnabled,
             showMiniPlayer = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubMiniPlayerEnabled && miniPlayer.first,
             nowPlayingTitle = miniPlayer.second, nowPlayingPlaying = miniPlayer.third,
@@ -417,7 +410,7 @@ internal fun TvShellCoordinator(
                     when {
                         activeCard.id == "media_now_playing" -> onShowNowPlaying(true)
                         activeCard.id.startsWith("ha_") -> onSelectTab(LauncherTab.HomeAssistant)
-                        activeCard.id == "seerr_pick" || activeCard.id == "media_hub_smart" -> onSelectTab(LauncherTab.MoviesTv)
+                        activeCard.id == "seerr_pick" || activeCard.id == "media_hub_smart" -> onSelectTab(LauncherTab.Seerr)
                         activeCard.id == "ai_music_pick" -> onSelectTab(LauncherTab.Music)
                         else -> onSelectTab(LauncherTab.Hermes)
                     }
@@ -456,19 +449,24 @@ internal fun TvShellCoordinator(
                 item = detail, configStore = ecosystem.configStore,
                 onDismiss = { selectedMediaDetail = null; mediaRequestStatus = "" },
                 onPlayPrimary = {
-                    val target = resolvePreferredMediaTarget(detail.isLive, detail.streamUrl.isNotBlank(), true, ecoCfg.mediaHubVideoPlayerMode)
-                    launchMediaTarget(context, target, ecosystem.configStore, detail.streamUrl, detail.title,
-                        onNativePlay = {
-                            ecosystem.openOverlay(EcosystemOverlay.Cinema(initialItemId = detail.jellyfinItemId.ifBlank { detail.id }))
-                            selectedMediaDetail = null
-                        },
-                        onExternalPlay = { _, u -> openExternalVideo(context, ecosystem.configStore, u, onMessage) })
+                    val targetId = detail.jellyfinItemId.ifBlank { detail.id }
+                    if (detail.isAvailableInJellyfin && targetId.isNotBlank()) {
+                        app.flick.tv.home.launchNativeCinemaItem(context, ecosystem, itemId = targetId, title = detail.title)
+                        selectedMediaDetail = null
+                    } else if (detail.seerrId != null) {
+                        onSelectTab(LauncherTab.Seerr); selectedMediaDetail = null
+                    } else {
+                        val target = resolvePreferredMediaTarget(detail.isLive, detail.streamUrl.isNotBlank(), true, ecoCfg.mediaHubVideoPlayerMode)
+                        launchMediaTarget(context, target, ecosystem.configStore, detail.streamUrl, detail.title,
+                            onNativePlay = { ecosystem.openOverlay(EcosystemOverlay.Cinema(initialItemId = targetId)); selectedMediaDetail = null },
+                            onExternalPlay = { _, u -> openExternalVideo(context, ecosystem.configStore, u, onMessage) })
+                    }
                 },
                 onPlayJellyfin = {
                     ecosystem.openOverlay(EcosystemOverlay.Cinema(initialItemId = detail.jellyfinItemId.ifBlank { detail.id }))
                     selectedMediaDetail = null
                 },
-                onPlayNative = { onSelectTab(LauncherTab.MoviesTv); selectedMediaDetail = null },
+                onPlayNative = { onSelectTab(LauncherTab.Movies); selectedMediaDetail = null },
                 onRequestSeerr = {
                     val sid = detail.seerrId ?: return@MediaDetailOverlay
                     val req = SeerrDiscoverItem(sid, detail.mediaType, detail.title, detail.overview, detail.posterUrl, detail.seerrStatus, detail.backdropUrl, detail.year, detail.tmdb)

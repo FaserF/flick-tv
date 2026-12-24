@@ -23,11 +23,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.CollectionsBookmark
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Input
 import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Pause
@@ -78,8 +82,12 @@ import de.faserf.designsystem.dpad.SlidingFocusPillIndicator
 import de.faserf.designsystem.motion.FaserfMotion
 
 enum class LauncherTab(val label: String, val icon: ImageVector) {
-    ForYou("For you", Icons.Default.Home),
-    MoviesTv("Media", Icons.Default.Movie),
+    ForYou("Start", Icons.Default.Home),
+    Movies("Movies", Icons.Default.Movie),
+    Series("Series", Icons.Default.Tv),
+    Collections("Collections", Icons.Default.CollectionsBookmark),
+    Seerr("Seerr", Icons.Default.Explore),
+    LiveTv("Live TV", Icons.Default.LiveTv),
     Music("Music", Icons.Default.LibraryMusic),
     HomeAssistant("Home", Icons.Default.Hub),
     Hermes("Hermes", Icons.Default.SmartToy),
@@ -129,6 +137,11 @@ fun GoogleTvTopTabs(
     isIdle: Boolean = false,
     isScrolled: Boolean = false,
     showMediaTab: Boolean = true,
+    showMoviesTab: Boolean = showMediaTab,
+    showSeriesTab: Boolean = showMediaTab,
+    showCollectionsTab: Boolean = showMediaTab,
+    showSeerrTab: Boolean = showMediaTab,
+    showLiveTvTab: Boolean = showMediaTab,
     showMusicTab: Boolean = true,
     showHomeTab: Boolean = true,
     showHermesTab: Boolean = true,
@@ -150,11 +163,15 @@ fun GoogleTvTopTabs(
     modifier: Modifier = Modifier,
 ) {
     val navAlpha by animateFloatAsState(if (isIdle) 0.55f else 1f, tween(if (isIdle) 420 else 120), label = "navAlpha")
-    val visibleTabs = remember(showMediaTab, showMusicTab, showHomeTab, showHermesTab, showAgentsTab, showWidgetsTab) {
+    val visibleTabs = remember(showMoviesTab, showSeriesTab, showCollectionsTab, showSeerrTab, showLiveTvTab, showMusicTab, showHomeTab, showHermesTab, showAgentsTab, showWidgetsTab) {
         LauncherTab.entries.filter { tab ->
             when (tab) {
                 LauncherTab.ForYou -> true
-                LauncherTab.MoviesTv -> showMediaTab
+                LauncherTab.Movies -> showMoviesTab
+                LauncherTab.Series -> showSeriesTab
+                LauncherTab.Collections -> showCollectionsTab
+                LauncherTab.Seerr -> showSeerrTab
+                LauncherTab.LiveTv -> showLiveTvTab
                 LauncherTab.Music -> showMusicTab
                 LauncherTab.HomeAssistant -> showHomeTab
                 LauncherTab.Hermes -> showHermesTab
