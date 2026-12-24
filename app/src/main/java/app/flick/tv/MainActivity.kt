@@ -49,6 +49,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import app.flick.tv.home.CoverAmbilightEffect
 import app.flick.tv.home.DreamNowPlayingPublisherEffect
 import app.flick.tv.home.HermesDjHandler
@@ -263,7 +264,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 val wallLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
                                 LaunchedEffect(unifiedWall.intervalSeconds, unifiedWall.sourceMode, seerrItems.size, wallLifecycle) {
-                                    androidx.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                                    wallLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                                         while (true) {
                                             delay(unifiedWall.intervalSeconds.coerceIn(15, 900) * 1000L)
                                             if (unifiedWall.sourceMode == WallpaperSourceMode.Seerr && seerrItems.isNotEmpty()) {
