@@ -33,7 +33,7 @@ export function useArtworkPalette(artworkUrl: string | undefined, fallbackHex: s
         active = false;
       };
     }
-    void extractPaletteFromImageUrl(artworkUrl).then((next) => {
+    void extractPaletteFromImageUrl(artworkUrl).then((next: ArtworkPalette) => {
       if (active) setPalette(next);
     });
     return () => {
