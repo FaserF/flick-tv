@@ -21,7 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import coil.ImageLoader
+import coil.imageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import de.faserf.cinemaproto.api.TrickplayManifest
@@ -93,7 +93,7 @@ fun TrickplayTilePreview(
     var sheetBitmap by remember(crop.tileUrl) { mutableStateOf<Bitmap?>(null) }
 
     LaunchedEffect(crop.tileUrl, authHeaders) {
-        val loader = ImageLoader(context)
+        val loader = context.imageLoader
         val reqBuilder = ImageRequest.Builder(context)
             .data(crop.tileUrl)
             .allowHardware(false)

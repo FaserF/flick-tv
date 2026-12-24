@@ -195,9 +195,8 @@ class SeerrAdminAndIssuesClient(
 
     companion object {
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
-        private val defaultClient = OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(10, TimeUnit.SECONDS)
-            .build()
+        private val defaultClient: OkHttpClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+            de.faserf.cinema.state.CinemaHttpClients.apiClient(5, 10)
+        }
     }
 }

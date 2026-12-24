@@ -31,11 +31,7 @@ data class HaLightSnapshot(
  */
 class SpatialHaLightClient(
     private val authProvider: () -> Pair<String, String>?,
-    private val http: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(4, TimeUnit.SECONDS)
-        .readTimeout(6, TimeUnit.SECONDS)
-        .writeTimeout(6, TimeUnit.SECONDS)
-        .build(),
+    private val http: OkHttpClient = sharedHttpClient,
     private val onWarn: (String) -> Unit = {},
 ) : Closeable {
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
@@ -212,5 +208,18 @@ class SpatialHaLightClient(
 
     override fun close() {
         executor.shutdownNow()
+    }
+
+    companion object {
+        val sharedBaseHttp: OkHttpClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+            OkHttpClient.Builder()
+                .connectionPool(okhttp3.ConnectionPool(4, 5, TimeUnit.MINUTES))
+                .connectTimeout(4, TimeUnit.SECONDS)
+                .readTimeout(6, TimeUnit.SECONDS)
+                .writeTimeout(6, TimeUnit.SECONDS)
+                .build()
+        }
+
+        val sharedHttpClient: OkHttpClient get() = sharedBaseHttp
     }
 }

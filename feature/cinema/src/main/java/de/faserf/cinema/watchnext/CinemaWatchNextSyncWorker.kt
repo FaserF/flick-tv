@@ -5,8 +5,10 @@ import android.content.Intent
 import android.net.Uri
 import androidx.tvprovider.media.tv.TvContractCompat
 import androidx.tvprovider.media.tv.WatchNextProgram
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -109,14 +111,31 @@ class CinemaWatchNextSyncWorker(
         private const val UNIQUE_PERIODIC_NAME = "cinema_watch_next_periodic"
         private const val MAX_PROGRAMS = 20
 
+        fun shouldSchedule(context: Context): Boolean = DeviceModeHelper.isTvHardware(context)
+
+        private fun syncConstraints(): Constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .setRequiresBatteryNotLow(true)
+            .build()
+
         fun schedulePeriodic(context: Context) {
-            val req = PeriodicWorkRequestBuilder<CinemaWatchNextSyncWorker>(6, TimeUnit.HOURS).build()
-            WorkManager.getInstance(context)
-                .enqueueUniquePeriodicWork(UNIQUE_PERIODIC_NAME, ExistingPeriodicWorkPolicy.KEEP, req)
+            val wm = WorkManager.getInstance(context)
+            if (!shouldSchedule(context)) {
+                wm.cancelUniqueWork(UNIQUE_PERIODIC_NAME)
+                return
+            }
+            val req = PeriodicWorkRequestBuilder<CinemaWatchNextSyncWorker>(6, TimeUnit.HOURS)
+                .setConstraints(syncConstraints())
+                .build()
+            wm.enqueueUniquePeriodicWork(UNIQUE_PERIODIC_NAME, ExistingPeriodicWorkPolicy.KEEP, req)
         }
 
         fun triggerNow(context: Context) {
-            WorkManager.getInstance(context).enqueue(OneTimeWorkRequestBuilder<CinemaWatchNextSyncWorker>().build())
+            if (!shouldSchedule(context)) return
+            val req = OneTimeWorkRequestBuilder<CinemaWatchNextSyncWorker>()
+                .setConstraints(syncConstraints())
+                .build()
+            WorkManager.getInstance(context).enqueue(req)
         }
     }
 }

@@ -36,7 +36,7 @@ class CinemaDownloadWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(appContext, params) {
 
-    private val httpClient = OkHttpClient()
+    private val httpClient = CinemaHttpClients.downloadClient()
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val vaultManager = CinemaVaultManager(applicationContext, httpClient)

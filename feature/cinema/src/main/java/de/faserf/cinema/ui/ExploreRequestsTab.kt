@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -209,8 +210,14 @@ fun ExploreRequestsTab(
                                 if (local != null) onOpenLocalItem(local) else modalMatch = match
                             },
                     ) {
+                        val ctx = LocalContext.current
                         AsyncImage(
-                            model = match.seerrItem.posterUrl,
+                            model = CinemaImageSizing.imageRequest(
+                                context = ctx,
+                                url = match.seerrItem.posterUrl,
+                                widthPx = 320,
+                                heightPx = 480,
+                            ),
                             contentDescription = match.seerrItem.title,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f),
