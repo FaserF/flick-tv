@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Settings
@@ -93,6 +94,7 @@ fun DesktopShell(
                         val icon = when (route) {
                             DesktopRoute.CINEMA -> Icons.Default.Movie
                             DesktopRoute.MUSIC -> Icons.Default.MusicNote
+                            DesktopRoute.OMNIDESK -> Icons.Default.Lightbulb
                             DesktopRoute.TV_REMOTE -> Icons.Default.Tv
                             DesktopRoute.HUB -> Icons.Default.Home
                             DesktopRoute.SETTINGS -> Icons.Default.Settings
@@ -100,6 +102,7 @@ fun DesktopShell(
                         val routeLabel = when (route) {
                             DesktopRoute.CINEMA -> tr("desk_route_cinema")
                             DesktopRoute.MUSIC -> tr("desk_route_music")
+                            DesktopRoute.OMNIDESK -> "Lights & PC"
                             DesktopRoute.TV_REMOTE -> tr("desk_route_remote")
                             DesktopRoute.HUB -> tr("desk_route_hub")
                             DesktopRoute.SETTINGS -> tr("desk_route_settings")
@@ -124,6 +127,7 @@ fun DesktopShell(
                     when (state.route) {
                         DesktopRoute.CINEMA -> CinemaView(state, controller)
                         DesktopRoute.MUSIC -> MusicView(state, controller)
+                        DesktopRoute.OMNIDESK -> OmniDeskAndLightsView(controller)
                         DesktopRoute.TV_REMOTE -> TvRemoteView(state, controller)
                         DesktopRoute.HUB -> HermesHubView(controller)
                         DesktopRoute.SETTINGS -> SettingsView(state, controller)

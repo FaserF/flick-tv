@@ -108,23 +108,31 @@ class HaLightClient(private val configStore: EcosystemConfigStore) {
         }.getOrNull()
     }
 
-    /** Sends `light.turn_on` with only color (never alters user brightness). */
+    /** Sends `light.turn_on` with color and optional brightness_pct atomically. */
     suspend fun setColor(
         entities: List<String>,
         color: RgbColor,
         transitionSeconds: Double? = null,
+        brightnessPct: Int? = null,
     ): Boolean = withContext(dispatcher) {
         if (entities.isEmpty()) return@withContext true
         val payload = JSONObject().apply {
             put("entity_id", JSONArray(entities))
             put("rgb_color", JSONArray(listOf(color.r.coerceIn(0, 255), color.g.coerceIn(0, 255), color.b.coerceIn(0, 255))))
+            brightnessPct?.let { put("brightness_pct", it.coerceIn(1, 100)) }
             if (transitionSeconds != null && transitionSeconds > 0.0) put("transition", transitionSeconds)
         }
         postTurnOn(payload)
     }
 
     suspend fun restore(snapshot: LightSnapshot): Boolean = withContext(dispatcher) {
-        if (!snapshot.isOn) return@withContext true
+        if (!snapshot.isOn) {
+            return@withContext postService(
+                "light",
+                "turn_off",
+                JSONObject().put("entity_id", snapshot.entityId).put("transition", 1.5),
+            )
+        }
         val payload = JSONObject().apply {
             put("entity_id", snapshot.entityId)
             snapshot.brightness?.let { put("brightness", it.coerceIn(1, 255)) }
@@ -195,7 +203,57 @@ class HaLightClient(private val configStore: EcosystemConfigStore) {
         postService("light", "turn_off", payload)
     }
 
-    /** Turns a HA switch entity on/off (used to coordinate Govee DreamView). */
+    /** Sets `input_boolean.<id>` safely (quietly ignored if helper does not exist). */
+    suspend fun setInputBoolean(entityId: String, turnOn: Boolean): Boolean = withContext(dispatcher) {
+        if (entityId.isBlank()) return@withContext true
+        postService("input_boolean", if (turnOn) "turn_on" else "turn_off", JSONObject().put("entity_id", entityId))
+    }
+
+    /** Queries HA `binary_sensor.dark_outside`, falling back to local evening/night hours. */
+    suspend fun isDarkOutside(): Boolean = withContext(dispatcher) {
+        val (base, token) = auth() ?: return@withContext isEveningFallback()
+        runCatching {
+            val req = Request.Builder()
+                .url("$base/api/states/binary_sensor.dark_outside")
+                .header("Authorization", "Bearer $token")
+                .build()
+            http.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@use isEveningFallback()
+                JSONObject(resp.body?.string().orEmpty()).optString("state").equals("on", ignoreCase = true)
+            }
+        }.getOrElse { isEveningFallback() }
+    }
+
+    /** Queries HA sleep mode helper, falling back to local late-night hours (22:30..06:00). */
+    suspend fun isSleepModeActive(): Boolean = withContext(dispatcher) {
+        val (base, token) = auth() ?: return@withContext isNightFallback()
+        runCatching {
+            val req = Request.Builder()
+                .url("$base/api/states/input_boolean.sleep_mode_active")
+                .header("Authorization", "Bearer $token")
+                .build()
+            http.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@use isNightFallback()
+                val on = JSONObject(resp.body?.string().orEmpty()).optString("state").equals("on", ignoreCase = true)
+                on || isNightFallback()
+            }
+        }.getOrElse { isNightFallback() }
+    }
+
+    private fun isEveningFallback(): Boolean {
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        return hour >= 18 || hour < 7
+    }
+
+    private fun isNightFallback(): Boolean {
+        val cal = java.util.Calendar.getInstance()
+        return de.faserf.ambilight.DynamicBrightnessEngine.isNightHour(
+            cal.get(java.util.Calendar.HOUR_OF_DAY),
+            cal.get(java.util.Calendar.MINUTE),
+        )
+    }
+
+    /** Turns a HA switch entity on/off. */
     suspend fun setSwitch(entityId: String, turnOn: Boolean): Boolean = withContext(dispatcher) {
         val payload = JSONObject().apply { put("entity_id", entityId) }
         postService("switch", if (turnOn) "turn_on" else "turn_off", payload)

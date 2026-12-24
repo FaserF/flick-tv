@@ -93,6 +93,7 @@ android.sourceSets.getByName("main").assets.srcDir(bundledPluginsRoot)
 tasks.named("preBuild").configure { dependsOn(syncBundledPlugins) }
 
 dependencies {
+    implementation(project(":core:ambilight-core"))
     implementation(project(":core:faserf-common"))
     implementation(project(":core:cinema-engine"))
     implementation(project(":feature:ha-mqtt-bridge"))

@@ -84,9 +84,22 @@ fun HomeAssistantTabScreen(
     var refreshKey by remember { mutableIntStateOf(0) }
     var optionsTarget by remember { mutableStateOf<HaLiveEntity?>(null) }
 
+    val configuredLamps = remember(tuning.ambilightRoomProfile, tuning.ambilightLampsJson) {
+        de.faserf.ambilight.RoomPresets.resolveLamps(tuning.ambilightRoomProfile, tuning.ambilightLampsJson)
+    }
+    var showSpatialConfig by remember { mutableStateOf(false) }
+    var showPcOmniDesk by remember { mutableStateOf(false) }
+    val pcPeers = remember { mutableStateOf<List<ConnectedPcEndpoint>>(emptyList()) }
+
     LaunchedEffect(cfg.haUrl, cfg.haToken) { repo.configure(cfg.haUrl, cfg.haToken); repo.setForeground(true) }
     LaunchedEffect(refreshKey) { if (refreshKey > 0) repo.refreshNow() }
-    LaunchedEffect(liveEntities) { lightVisualCache.syncFromEntities(liveEntities) }
+    LaunchedEffect(liveEntities) {
+        lightVisualCache.syncFromEntities(liveEntities)
+        val visibleOnLights = liveEntities.filter { it.domain == "light" && it.state == "on" }.map { it.entityId }
+        if (visibleOnLights.isNotEmpty() && cfg.haConfigured) {
+            lightVisualCache.hydrateVisibleColors(visibleOnLights)
+        }
+    }
     LaunchedEffect(liveEntities.isNotEmpty()) {
         if (liveEntities.isNotEmpty() && filter == HaTabFilter.Pinned && liveEntities.none { it.entityId.lowercase() in pinnedSet }) {
             filter = HaTabFilter.Active
@@ -133,8 +146,11 @@ fun HomeAssistantTabScreen(
     }
 
     fun adjustLightBrightness(entity: HaLiveEntity, deltaPct: Int) {
-        val current = lightVisuals[entity.entityId]?.brightnessPct ?: if (entity.state == "on") 50 else 20
-        val nextPct = (current + deltaPct).coerceIn(5, 100)
+        val spec = configuredLamps.firstOrNull { it.entityId.equals(entity.entityId, ignoreCase = true) }
+        val minBri = spec?.minBrightnessPct ?: 10
+        val maxBri = spec?.maxBrightnessPct ?: 100
+        val current = lightVisuals[entity.entityId]?.brightnessPct ?: if (entity.state == "on") 50 else minBri
+        val nextPct = (current + deltaPct).coerceIn(minBri, maxBri)
         lightVisualCache.applyOptimistic(entity.entityId, isOn = true, brightnessPct = nextPct)
         scope.launch {
             if (lightClient.setLightState(entity.entityId, brightnessPct = nextPct, transitionSeconds = 0.4)) {
@@ -164,6 +180,10 @@ fun HomeAssistantTabScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 SkeletonSyncBadge(syncing = loading && liveEntities.isNotEmpty(), label = if (snap.isConnected) "Live" else "Syncing")
                 HaActionPill(Icons.Default.Lightbulb, if (ambilightEnabled) "Ambilight ON" else "Ambilight OFF", onClick = onToggleAmbilight)
+                if (tuningStore != null) {
+                    HaActionPill(Icons.Default.Tune, "Lampen") { showSpatialConfig = true }
+                }
+                HaActionPill(Icons.Default.Computer, "PC & OmniDesk") { showPcOmniDesk = true }
                 HaActionPill(Icons.Default.Refresh, "Refresh") { refreshKey++ }
                 HaActionPill(Icons.Default.QrCode2, "QR Sign-In", onClick = onOpenQrLogin)
                 Surface(
@@ -271,12 +291,15 @@ fun HomeAssistantTabScreen(
             val relatedLights = liveEntities.filter {
                 it.domain == "light" && (it.entityId == target.entityId || (groupToken.length >= 3 && groupToken !in IGNORED_HA_GROUP_TOKENS && it.name.contains(groupToken, true)))
             }.map { it.entityId }.ifEmpty { listOf(target.entityId) }
+            val targetSpec = configuredLamps.firstOrNull { it.entityId.equals(target.entityId, ignoreCase = true) }
             HaLightControlDialog(
                 target = target,
                 visual = lightVisuals[target.entityId],
                 isPinned = isPinned,
                 isHidden = isHidden,
                 canPinOrHide = tuningStore != null,
+                minBrightnessPct = targetSpec?.minBrightnessPct ?: 10,
+                maxBrightnessPct = targetSpec?.maxBrightnessPct ?: 100,
                 onToggle = {
                     scope.launch {
                         val currentlyOn = lightVisuals[target.entityId]?.isOn ?: (target.state == "on")
@@ -284,9 +307,10 @@ fun HomeAssistantTabScreen(
                     }
                 },
                 onSetBrightness = { pct ->
+                    val clamped = pct.coerceIn(targetSpec?.minBrightnessPct ?: 10, targetSpec?.maxBrightnessPct ?: 100)
                     scope.launch {
-                        if (lightClient.setLightState(target.entityId, brightnessPct = pct, transitionSeconds = 1.0)) {
-                            lightVisualCache.applyOptimistic(target.entityId, isOn = true, brightnessPct = pct)
+                        if (lightClient.setLightState(target.entityId, brightnessPct = clamped, transitionSeconds = 1.0)) {
+                            lightVisualCache.applyOptimistic(target.entityId, isOn = true, brightnessPct = clamped)
                             HaLightVisual.adaptiveLightingSwitchFor(target.entityId, adaptiveSwitches)?.let { sw ->
                                 lightClient.setAdaptiveLightingManualControl(sw, listOf(target.entityId), true)
                             }
@@ -305,12 +329,31 @@ fun HomeAssistantTabScreen(
                 },
                 onApplyScene = { mode ->
                     scope.launch {
-                        relatedLights.forEach { id ->
-                            when (mode) {
-                                "off" -> { lightClient.turnOffLight(id, 1.5); lightVisualCache.applyOptimistic(id, isOn = false) }
-                                "cinema" -> { lightClient.setLightState(id, brightnessPct = 20, colorTempKelvin = 2200, transitionSeconds = 1.5); lightVisualCache.applyOptimistic(id, true, 20, colorTempKelvin = 2200) }
-                                "tv_idle" -> { lightClient.setLightState(id, brightnessPct = 45, colorTempKelvin = 2700, transitionSeconds = 1.5); lightVisualCache.applyOptimistic(id, true, 45, colorTempKelvin = 2700) }
-                                else -> { lightClient.setLightState(id, brightnessPct = 85, colorTempKelvin = 3500, transitionSeconds = 1.5); lightVisualCache.applyOptimistic(id, true, 85, colorTempKelvin = 3500) }
+                        val room = tuning.ambilightRoomProfile.takeIf { it == "schlafzimmer" || it == "wohnzimmer" } ?: "wohnzimmer"
+                        val usedScript = mode != "off" && lightClient.callLightingContext(room, mode, transitionSeconds = 2, forceOverride = true)
+                        if (!usedScript) {
+                            relatedLights.forEach { id ->
+                                val spec = configuredLamps.firstOrNull { it.entityId.equals(id, ignoreCase = true) }
+                                val minB = spec?.minBrightnessPct ?: 10
+                                val maxB = spec?.maxBrightnessPct ?: 100
+                                when (mode) {
+                                    "off" -> { lightClient.turnOffLight(id, 1.5); lightVisualCache.applyOptimistic(id, isOn = false) }
+                                    "cinema" -> {
+                                        val b = 22.coerceIn(minB, maxB)
+                                        lightClient.setLightState(id, brightnessPct = b, colorTempKelvin = 2200, transitionSeconds = 1.5)
+                                        lightVisualCache.applyOptimistic(id, true, b, colorTempKelvin = 2200)
+                                    }
+                                    "tv_idle" -> {
+                                        val b = 45.coerceIn(minB, maxB)
+                                        lightClient.setLightState(id, brightnessPct = b, colorTempKelvin = 2700, transitionSeconds = 1.5)
+                                        lightVisualCache.applyOptimistic(id, true, b, colorTempKelvin = 2700)
+                                    }
+                                    else -> {
+                                        val b = 80.coerceIn(minB, maxB)
+                                        lightClient.setLightState(id, brightnessPct = b, colorTempKelvin = 3500, transitionSeconds = 1.5)
+                                        lightVisualCache.applyOptimistic(id, true, b, colorTempKelvin = 3500)
+                                    }
+                                }
                             }
                         }
                         refreshKey++
@@ -346,5 +389,21 @@ fun HomeAssistantTabScreen(
                 }
             }
         }
+    }
+
+    if (showSpatialConfig && tuningStore != null) {
+        app.flick.tv.settings.SpatialLampSettingsDialog(
+            tuningStore = tuningStore,
+            availableLights = liveEntities.filter { it.domain == "light" }.map { it.entityId to it.name },
+            onClose = { showSpatialConfig = false },
+        )
+    }
+
+    if (showPcOmniDesk) {
+        ConnectedPcOmniDeskSheet(
+            configStore = configStore,
+            discoveredEndpoints = pcPeers.value,
+            onClose = { showPcOmniDesk = false },
+        )
     }
 }

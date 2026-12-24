@@ -109,23 +109,48 @@ data class HaLightVisual(
 class HaLightVisualCache(private val client: HaLightClient) {
     private val _visuals = MutableStateFlow<Map<String, HaLightVisual>>(emptyMap())
     val visuals: StateFlow<Map<String, HaLightVisual>> = _visuals.asStateFlow()
+    private val optimisticUntilMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val lastColorFetchMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
-    /** Hydrates visuals directly from live WebSocket/cached entities with zero HTTP requests. */
-    fun syncFromEntities(entities: List<HaLiveEntity>) {
+    /** Hydrates visuals directly from live WebSocket/cached entities with zero HTTP storms. */
+    fun syncFromEntities(entities: List<HaLiveEntity>, nowMs: Long = System.currentTimeMillis()) {
         val lights = entities.filter { it.domain == "light" }
         if (lights.isEmpty()) return
         _visuals.update { current ->
             val next = current.toMutableMap()
             for (entity in lights) {
-                next[entity.entityId] = HaLightVisual.fromLiveEntity(entity, current[entity.entityId])
+                val lockUntil = optimisticUntilMs[entity.entityId] ?: 0L
+                val incoming = HaLightVisual.fromLiveEntity(entity, current[entity.entityId])
+                if (nowMs < lockUntil && current.containsKey(entity.entityId)) {
+                    // Keep optimistic state during in-flight WS echo window to avoid snapping back.
+                    continue
+                }
+                next[entity.entityId] = incoming
             }
             next
+        }
+    }
+
+    /** Lazily refreshes real RGB/Kelvin attributes for visible ON lights (throttled per entity). */
+    suspend fun hydrateVisibleColors(entityIds: List<String>, maxAgeMs: Long = 30_000L) {
+        val now = System.currentTimeMillis()
+        for (entityId in entityIds.take(12)) {
+            if (!entityId.startsWith("light.")) continue
+            if (now < (optimisticUntilMs[entityId] ?: 0L)) continue
+            if (now - (lastColorFetchMs[entityId] ?: 0L) < maxAgeMs) continue
+            lastColorFetchMs[entityId] = now
+            client.getState(entityId, quiet404 = true)?.let { snap ->
+                if (System.currentTimeMillis() >= (optimisticUntilMs[entityId] ?: 0L)) {
+                    _visuals.update { current -> current + (entityId to HaLightVisual.fromSnapshot(snap)) }
+                }
+            }
         }
     }
 
     /** Refreshes a single light on demand (e.g., when the user opens its detail dialog). */
     suspend fun refreshSingle(entityId: String) {
         if (!entityId.startsWith("light.")) return
+        lastColorFetchMs[entityId] = System.currentTimeMillis()
         client.getState(entityId, quiet404 = true)?.let { snap ->
             _visuals.update { current -> current + (entityId to HaLightVisual.fromSnapshot(snap)) }
         }
@@ -137,7 +162,9 @@ class HaLightVisualCache(private val client: HaLightClient) {
         brightnessPct: Int? = null,
         rgb: RgbColor? = null,
         colorTempKelvin: Int? = null,
+        lockWindowMs: Long = OPTIMISTIC_LOCK_MS,
     ) {
+        optimisticUntilMs[entityId] = System.currentTimeMillis() + lockWindowMs
         _visuals.update { current ->
             val prev = current[entityId] ?: HaLightVisual(
                 entityId = entityId,
@@ -171,5 +198,9 @@ class HaLightVisualCache(private val client: HaLightClient) {
                 )
             )
         }
+    }
+
+    companion object {
+        const val OPTIMISTIC_LOCK_MS = 1_800L
     }
 }

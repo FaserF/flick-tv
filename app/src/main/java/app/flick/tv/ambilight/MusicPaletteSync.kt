@@ -33,24 +33,45 @@ internal class MusicPaletteSync(private val haClient: HaLightClient) {
         if (prev != null && ColorMath.deltaE76(prev, calibrated) < cfg.ambilightDeltaE.coerceAtLeast(MIN_DELTA_E)) {
             return null
         }
-        val candidates = (cfg.wholeEntityList() + cfg.ambilightParentEntity)
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
+        val lamps = de.faserf.ambilight.RoomPresets.resolveLamps(cfg.ambilightRoomProfile, cfg.ambilightLampsJson)
+            .filter { it.enabled }
+        val candidates = lamps.map { it.entityId }
+            .ifEmpty { (cfg.wholeEntityList() + cfg.ambilightParentEntity).map { it.trim() }.filter { it.isNotBlank() } }
             .distinct()
         if (candidates.isEmpty()) return null
         val onTargets = candidates.filter { entity ->
             haClient.getState(entity, quiet404 = true)?.isOn == true
         }
         if (onTargets.isEmpty()) return null
-        if (onTargets.contains("light.fernseher_leds")) {
-            haClient.setSwitch(DREAMVIEW_SWITCH, turnOn = false)
+        val nightActive = haClient.isSleepModeActive()
+        val brEngine = de.faserf.ambilight.DynamicBrightnessEngine()
+        var sentAny = false
+        for (entity in onTargets) {
+            val spec = lamps.firstOrNull { it.entityId.equals(entity, ignoreCase = true) }
+            val bri = if (spec != null && cfg.ambilightDynamicBrightness) {
+                brEngine.computeTarget(
+                    spec = spec,
+                    zoneLuma = (0.2126f * calibrated.r + 0.7152f * calibrated.g + 0.0722f * calibrated.b),
+                    dynamicEnabled = true,
+                    nightModeActive = nightActive,
+                    nightMaxBrightnessPct = cfg.ambilightNightMaxBrightness,
+                    smoothing = 0.7f,
+                )
+            } else null
+            if (haClient.setColor(listOf(entity), calibrated, transitionSeconds = TRANSITION_SECONDS, brightnessPct = bri)) {
+                sentAny = true
+            }
         }
-        val ok = haClient.setColor(onTargets, calibrated, transitionSeconds = TRANSITION_SECONDS)
-        if (!ok) {
+        if (!sentAny) {
             FaserfLogger.d("Ambilight", "Cover-Ambilight push skipped: ${haClient.lastError}")
             return null
         }
-        haClient.setAdaptiveLightingManualControl(AL_SWITCH_WOHNZIMMER, onTargets, manualControl = true)
+        val alSwitch = cfg.ambilightAdaptiveLightingSwitch.ifBlank {
+            de.faserf.ambilight.RoomPresets.defaultAdaptiveLightingSwitch(cfg.ambilightRoomProfile)
+        }
+        if (alSwitch.isNotBlank()) {
+            haClient.setAdaptiveLightingManualControl(alSwitch, onTargets, manualControl = true)
+        }
         lastColor = calibrated
         lastSentMs = now
         return System.currentTimeMillis()
@@ -75,7 +96,5 @@ internal class MusicPaletteSync(private val haClient: HaLightClient) {
         private const val MIN_DELTA_E = 14.0f
         private const val GENTLE_DESATURATION = 0.85f
         private const val TRANSITION_SECONDS = 4.0
-        private const val AL_SWITCH_WOHNZIMMER = "switch.adaptive_lighting_wohnzimmer"
-        private const val DREAMVIEW_SWITCH = "switch.fernseher_leds_dreamview"
     }
 }

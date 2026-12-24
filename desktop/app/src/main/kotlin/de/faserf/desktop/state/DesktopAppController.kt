@@ -13,9 +13,21 @@ import de.faserf.cinemaproto.settings.ShaderPreset
 import de.faserf.cinemaproto.vault.MediaServerConfig
 import de.faserf.cinemaproto.vault.MediaServerKind
 import de.faserf.cinemaproto.vault.MediaServerVault
+import de.faserf.ambilight.SpatialHaLightClient
 import de.faserf.desktop.DesktopDownloads
 import de.faserf.desktop.DesktopLog
 import de.faserf.desktop.DesktopMpvHost
+import de.faserf.desktop.ambilight.DesktopAmbilightConfig
+import de.faserf.desktop.ambilight.DesktopAmbilightController
+import de.faserf.desktop.ambilight.DesktopCaptureMode
+import de.faserf.desktop.companion.DesktopCompanionServer
+import de.faserf.desktop.omnidesk.OmniDeskClient
+import de.faserf.desktop.omnidesk.OmniDeskLightingMode
+import de.faserf.desktop.omnidesk.OmniDeskSidecarManager
+import de.faserf.desktop.omnidesk.OmniDeskStatus
+import de.faserf.desktop.secrets.desktopSecretStore
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import de.faserf.desktop.windows.DisplayRecovery
 import de.faserf.desktop.windows.RegistryRecoveryBackend
 import kotlinx.coroutines.CoroutineScope
@@ -33,6 +45,7 @@ import java.io.Closeable
 enum class DesktopRoute(val label: String) {
     CINEMA("Cinema"),
     MUSIC("Music"),
+    OMNIDESK("Lights & PC"),
     TV_REMOTE("TV Remote"),
     HUB("Hub"),
     SETTINGS("Settings"),
@@ -80,9 +93,33 @@ class DesktopAppController(
     val mpvHost = DesktopMpvHost.fromBundledLibrary()
     val trackMemory = settingsStore.loadTrackMemory()
     val pluginHost = DesktopPluginHost()
+    private val secretStore = desktopSecretStore()
 
     private val initialPrefs = settingsStore.loadPreferences()
     private val initialVault = settingsStore.loadVault()
+
+    val haLightClient = SpatialHaLightClient(
+        authProvider = {
+            val url = _state.value.preferences.haUrl
+            val tok = runCatching { runBlocking { secretStore.get("ha_access_token")?.toString(Charsets.UTF_8) } }.getOrNull().orEmpty()
+            if (url.isNotBlank() && tok.isNotBlank()) url to tok else null
+        },
+        http = http,
+        onWarn = { msg -> DesktopLog.w(TAG) { msg } },
+    )
+    val omnideskSidecar = OmniDeskSidecarManager(port = initialPrefs.omnideskPort)
+    val omnideskClient = OmniDeskClient(
+        baseUrlProvider = { "http://127.0.0.1:${_state.value.preferences.omnideskPort}" },
+        tokenProvider = { runCatching { runBlocking { secretStore.get("omnidesk_api_token")?.toString(Charsets.UTF_8) } }.getOrNull().orEmpty() },
+        http = http,
+    )
+    val roomAmbilight = DesktopAmbilightController(
+        haClient = haLightClient,
+        isMediaPlaying = { _state.value.playback?.paused == false },
+    )
+    private val _omnideskStatus = MutableStateFlow(OmniDeskStatus())
+    val omnideskStatus: StateFlow<OmniDeskStatus> = _omnideskStatus.asStateFlow()
+    private var companionServer: DesktopCompanionServer? = null
 
     private val _state = MutableStateFlow(DesktopUiState(preferences = initialPrefs, vault = initialVault))
     val state: StateFlow<DesktopUiState> = _state.asStateFlow()
@@ -95,8 +132,138 @@ class DesktopAppController(
     fun start(initialDeepLink: String? = null) {
         pluginHost.initialize(initialPrefs, ::updatePreferences)
         cast.start()
+        roomAmbilight.updateConfig(
+            DesktopAmbilightConfig(
+                enabled = false,
+                roomProfile = initialPrefs.lightingRoomProfile,
+                lampsJson = initialPrefs.lightingLampsJson,
+                monitorIndex = initialPrefs.lightingMonitorIndex,
+                captureMode = DesktopCaptureMode.fromId(initialPrefs.lightingCaptureMode),
+                dynamicBrightness = initialPrefs.lightingDynamicBrightness,
+                nightMaxBrightness = initialPrefs.lightingNightMaxBrightness,
+                autoTurnOnDark = initialPrefs.lightingAutoTurnOnDark,
+            ),
+        )
+        scope.launch {
+            omnideskSidecar.ensureStarted()
+            refreshOmniDeskStatus()
+        }
+        if (initialPrefs.companionEnabled) startCompanionServer(initialPrefs)
         if (!initialDeepLink.isNullOrBlank()) handleDeepLink(initialDeepLink)
         refreshActiveServer()
+    }
+
+    fun refreshOmniDeskStatus() {
+        scope.launch { _omnideskStatus.value = omnideskClient.fetchFullStatus() }
+    }
+
+    fun saveHaToken(token: String) {
+        scope.launch {
+            runCatching { secretStore.put("ha_access_token", token.trim().toByteArray(Charsets.UTF_8)) }
+                .onFailure { err -> DesktopLog.w(TAG, err) { "Failed to persist HA token" } }
+        }
+    }
+
+    fun dispatchOmniDeskCommand(action: String, params: JSONObject): JSONObject {
+        val ok = runBlocking {
+            when (action.lowercase()) {
+                "room_ambilight_toggle" -> {
+                    if (params.optBoolean("enabled", !roomAmbilight.active.value)) roomAmbilight.start() else roomAmbilight.stopAndRestore()
+                    true
+                }
+                "monitor_ambilight_power" -> omnideskClient.setMonitorAmbilightPower(params.optBoolean("power", true))
+                "monitor_ambilight_mode" -> omnideskClient.setMonitorAmbilightMode(params.optString("mode", "ambilight"))
+                "monitor_desk_glow" -> omnideskClient.setMonitorDeskGlow(params.optBoolean("enabled", true))
+                "keyboard_source" -> omnideskClient.setLightingSource(OmniDeskLightingMode.fromId(params.optString("mode")))
+                "keyboard_main_light" -> omnideskClient.setMainLight(
+                    params.optString("effect", "static"),
+                    params.optString("color", "#38BDF8"),
+                    params.optInt("brightness", 80),
+                )
+                "keyboard_side_light" -> omnideskClient.setSideLight(
+                    params.optString("effect", "static"),
+                    params.optString("color", "#38BDF8"),
+                    params.optInt("brightness", 80),
+                )
+                "keyboard_tft_card" -> omnideskClient.pushScreenCard(
+                    params.optString("title", "Smart Home"),
+                    params.optString("message", ""),
+                    params.optString("color", "#38BDF8"),
+                )
+                "keyboard_profile" -> omnideskClient.setProfile(params.optInt("profile", 0))
+                "keyboard_overlay" -> omnideskClient.setZoneOverlay(
+                    params.optInt("overlay_id", 1),
+                    params.optString("zone", "all"),
+                    params.optString("color", "#FF5500"),
+                )
+                "pc_case_light" -> omnideskClient.setPcCaseLight(
+                    params.optBoolean("power", true),
+                    params.optString("color").ifBlank { null },
+                )
+                "pc_action" -> omnideskClient.sendPcAction(params.optString("command", params.optString("action", "lock")))
+                "logitech_dpi" -> omnideskClient.setLogitechDpi(params.optInt("dpi", 1000))
+                "logitech_smartshift" -> {
+                    val requested = params.optString("mode", "toggle")
+                    val nextMode = if (requested.equals("toggle", true)) {
+                        if (_omnideskStatus.value.logitech.smartShiftMode.equals("Ratchet", true)) "Free" else "Ratchet"
+                    } else requested
+                    omnideskClient.setLogitechSmartShift(nextMode, if (params.has("sensitivity")) params.optInt("sensitivity") else null)
+                }
+                else -> false
+            }
+        }
+        if (ok) refreshOmniDeskStatus()
+        return JSONObject().put("ok", ok).put("action", action)
+    }
+
+    private fun startCompanionServer(prefs: DesktopPreferences) {
+        val srv = DesktopCompanionServer(
+            port = prefs.companionPort,
+            deviceId = "windows-${prefs.receiverName.lowercase().replace(Regex("[^a-z0-9]+"), "-")}",
+            deviceName = prefs.receiverName,
+            onProvisionHa = { body ->
+                val url = body.optString("ha_url").ifBlank { body.optString("url") }
+                val tok = body.optString("ha_token").ifBlank { body.optString("token") }
+                if (url.isNotBlank()) updatePreferences { it.copy(haUrl = url) }
+                if (tok.isNotBlank()) saveHaToken(tok)
+            },
+            onOmniDeskStatus = {
+                JSONObject()
+                    .put("ok", true)
+                    .put("omnidesk", _omnideskStatus.value.toJson())
+                    .put("room_ambilight", roomAmbilight.statusJson())
+            },
+            onOmniDeskCommand = ::dispatchOmniDeskCommand,
+            onAmbilightStatus = { roomAmbilight.statusJson() },
+            onAmbilightConfig = { patch ->
+                val cur = roomAmbilight.config.value
+                val next = cur.copy(
+                    enabled = patch.optBoolean("enabled", cur.enabled),
+                    roomProfile = patch.optString("room_profile", cur.roomProfile),
+                    lampsJson = if (patch.has("lamps_json")) patch.optString("lamps_json") else cur.lampsJson,
+                    monitorIndex = patch.optInt("monitor_index", cur.monitorIndex),
+                    captureMode = DesktopCaptureMode.fromId(patch.optString("capture_mode", cur.captureMode.id)),
+                    dynamicBrightness = patch.optBoolean("dynamic_brightness", cur.dynamicBrightness),
+                    nightMaxBrightness = patch.optInt("night_max_brightness", cur.nightMaxBrightness).coerceIn(15, 100),
+                    autoTurnOnDark = patch.optBoolean("auto_turn_on_dark", cur.autoTurnOnDark),
+                )
+                roomAmbilight.updateConfig(next)
+                updatePreferences {
+                    it.copy(
+                        lightingRoomProfile = next.roomProfile,
+                        lightingLampsJson = next.lampsJson,
+                        lightingMonitorIndex = next.monitorIndex,
+                        lightingCaptureMode = next.captureMode.id,
+                        lightingDynamicBrightness = next.dynamicBrightness,
+                        lightingNightMaxBrightness = next.nightMaxBrightness,
+                        lightingAutoTurnOnDark = next.autoTurnOnDark,
+                    )
+                }
+                roomAmbilight.statusJson()
+            },
+        )
+        runCatching { srv.start(); companionServer = srv }
+            .onFailure { err -> DesktopLog.w(TAG, err) { "Could not start Desktop Companion server" } }
     }
 
     fun navigate(route: DesktopRoute) {
@@ -373,6 +540,10 @@ class DesktopAppController(
     }
 
     override fun close() {
+        companionServer?.stop()
+        roomAmbilight.close()
+        omnideskSidecar.close()
+        haLightClient.close()
         cast.close()
         mpvHost.close()
         scope.cancel()
