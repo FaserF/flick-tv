@@ -123,6 +123,7 @@ fun PhoneAdaptiveIconTile(
     onDragEnd: (() -> Unit)? = null,
     onSwipeUp: ((Rect?) -> Unit)? = null,
     fillCellWidth: Boolean = false,
+    labelColor: Color? = null,
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
@@ -267,12 +268,12 @@ fun PhoneAdaptiveIconTile(
             Text(
                 text = entry.name,
                 style = TextStyle(
-                    color = Color.White,
+                    color = labelColor ?: Color.White,
                     fontSize = resolvedLabelSp.sp,
                     lineHeight = (resolvedLabelSp + 2.5f).sp,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,
-                    shadow = PhoneWallpaperTextShadow,
+                    shadow = if (labelColor == null) PhoneWallpaperTextShadow else null,
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

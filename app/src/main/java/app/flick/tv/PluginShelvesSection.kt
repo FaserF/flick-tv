@@ -116,12 +116,29 @@ private fun PluginShelfCard(item: PluginShelfItem, isTv: Boolean, isSquareIcon: 
         Column {
             if (!item.imageUrl.isNullOrBlank()) {
                 Box(modifier = Modifier.fillMaxWidth().height(imgH).background(Color(if (isSquareIcon) 0xFF111827 else 0xFF1E293B))) {
-                    AsyncImage(
-                        model = item.imageUrl,
-                        contentDescription = item.title,
-                        contentScale = if (isSquareIcon) ContentScale.Fit else ContentScale.Crop,
-                        modifier = if (isSquareIcon) Modifier.fillMaxSize().padding(14.dp) else Modifier.fillMaxSize(),
-                    )
+                    if (isSquareIcon) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(top = 18.dp, bottom = 6.dp)
+                                .size(if (isTv) 62.dp else 52.dp)
+                                .clip(RoundedCornerShape(12.dp)),
+                        ) {
+                            AsyncImage(
+                                model = item.imageUrl,
+                                contentDescription = item.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    } else {
+                        AsyncImage(
+                            model = item.imageUrl,
+                            contentDescription = item.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                     item.badge?.takeIf { it.isNotBlank() }?.let { badge ->
                         Text(
                             text = badge,

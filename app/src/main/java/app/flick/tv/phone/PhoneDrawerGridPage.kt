@@ -209,6 +209,7 @@ internal fun PhoneDrawerGridPage(
                             showLabel = config.showDrawerLabels,
                             badgeCount = badges[entry.packageName]?.count ?: 0,
                             fillCellWidth = true,
+                            labelColor = MaterialTheme.colorScheme.onSurface,
                             onClick = { rect -> onHideKeyboard(); onLaunchApp(entry, rect) },
                             onLongClick = { rect -> onLongPressApp(entry, rect) },
                         )
@@ -222,6 +223,7 @@ internal fun PhoneDrawerGridPage(
                         showLabel = config.showDrawerLabels,
                         badgeCount = badges[entry.packageName]?.count ?: 0,
                         fillCellWidth = true,
+                        labelColor = MaterialTheme.colorScheme.onSurface,
                         onClick = { rect -> onHideKeyboard(); onLaunchApp(entry, rect) },
                         onLongClick = { rect -> onLongPressApp(entry, rect) },
                     )
@@ -239,6 +241,7 @@ internal fun PhoneDrawerGridPage(
                             config = config,
                             showLabel = config.showDrawerLabels,
                             fillCellWidth = true,
+                            labelColor = MaterialTheme.colorScheme.onSurface,
                             onClick = { rect -> onHideKeyboard(); onLaunchApp(entry, rect) },
                             onLongClick = { rect -> onLongPressApp(entry, rect) },
                         )
@@ -302,6 +305,7 @@ private fun DrawerSuggestedSection(
                         badgeCount = badges[entry.packageName]?.count ?: 0,
                         isAiSuggestion = true,
                         fillCellWidth = true,
+                        labelColor = MaterialTheme.colorScheme.onSurface,
                         onClick = { rect -> onLaunchApp(entry, rect) },
                         onLongClick = { rect -> onLongPressApp(entry, rect) },
                         modifier = Modifier.weight(1f),

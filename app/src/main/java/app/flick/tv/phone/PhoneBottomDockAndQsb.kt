@@ -221,7 +221,13 @@ fun PhoneBottomDockAndQsb(
                     else m
                 },
         ) {
-            visibleSlots.forEach { slot -> renderSlot(slot) }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                visibleSlots.forEach { slot -> renderSlot(slot) }
+            }
         }
 
         ExpressiveSearchPill(
