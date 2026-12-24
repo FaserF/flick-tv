@@ -35,7 +35,7 @@ class FleetUpdateCrashGuardTest {
             every { packageManager } returns pm
         }
         val configStore = mockk<EcosystemConfigStore> {
-            every { current } returns de.faserf.common.EcosystemConfig()
+            every { current } returns de.faserf.common.FaserfRuntimeConfig()
         }
         val updateRepo = mockk<UpdateRepository> {
             coEvery { check(any(), any(), any(), any(), any(), any(), any(), any()) } throws IllegalStateException("closed")
@@ -67,7 +67,7 @@ class FleetUpdateCrashGuardTest {
             every { packageManager } returns pm
         }
         val configStore = mockk<EcosystemConfigStore> {
-            every { current } returns de.faserf.common.EcosystemConfig()
+            every { current } returns de.faserf.common.FaserfRuntimeConfig()
         }
         val updateRepo = mockk<UpdateRepository> {
             coEvery { check(any(), any(), any(), any(), any(), any(), any(), any()) } throws CancellationException("cancelled")
