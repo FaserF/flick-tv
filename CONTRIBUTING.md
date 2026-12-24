@@ -40,8 +40,8 @@ fails the build. Signed output is `app-release.apk`.
 Updates must use the installed app's signing identity and a higher version code.
 Before publishing, verify the APK with Android's `apksigner`, check the package and
 version, and compare its certificate fingerprint with the previous release. Publish
-only that verified APK as `Flick-TV-<version>.apk`, with its SHA-256 checksum. GitHub's
-release-asset digest is also checked by Flick's updater. Never publish a CI artifact
+only that verified APK as `Smart-Home-Launcher-<version>.apk`, with its SHA-256 checksum. GitHub's
+release-asset digest is also checked by the updater. Never publish a CI artifact
 or a development APK as an update.
 
 ## Publishing releases

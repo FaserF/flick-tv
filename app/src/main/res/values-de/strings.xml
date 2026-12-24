@@ -181,4 +181,12 @@
     <string name="phone_search_tap_copy">Zum Kopieren tippen</string>
     <string name="phone_widgets_title">Widgets</string>
     <string name="phone_widgets_filter_hint">Widgets filtern…</string>
+    <string name="phone_dashboard_smart_home_live">Smart Home Live</string>
+    <string name="phone_dashboard_watch_continue">Weiterschauen &amp; Mehr</string>
+    <string name="phone_qsb_search_placeholder">Apps, Zuhause &amp; Web suchen</string>
+    <string name="tv_moving_hint">Links oder Rechts zum Verschieben. OK speichert. Zurück bricht ab.</string>
+    <string name="tv_row_trending_seerr">Im Trend · Seerr</string>
+    <string name="tv_row_for_you_jellyfin">Für dich · Jellyfin</string>
+    <string name="tv_row_your_apps">Deine Apps</string>
+    <string name="tv_row_smart_feed">Smart Feed</string>
 </resources>

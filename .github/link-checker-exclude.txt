@@ -1,2 +1,4 @@
 # Vendored SQLite license URLs (often rate-limited/blocked on CI runners)
 ^https?://sqlite\.org/
+# Vendored OSS license links blocked with 403 on CI runners (Vulkan-Headers, libjpeg-turbo)
+^https?://opensource\.org/licenses/

@@ -186,22 +186,22 @@ jobs:
           if [ "$SHARD" = "arm64" ]; then
             env "${SIGN_ENV[@]}" sh ./gradlew --parallel --build-cache \
               -PtvOnly=false -PtargetAbi=arm64-v8a assembleStandardRelease assembleFullFleetRelease
-            cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" "out-apks/flick-arm64-v8a.apk"
-            cp "app/build/outputs/apk/fullFleet/release/app-fullFleet-release${APK_SUFFIX}.apk" "out-apks/flick-fullfleet-arm64-v8a.apk"
+            cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" "out-apks/smarthome-launcher-arm64-v8a.apk"
+            cp "app/build/outputs/apk/fullFleet/release/app-fullFleet-release${APK_SUFFIX}.apk" "out-apks/smarthome-launcher-fullfleet-arm64-v8a.apk"
             APP_VER="$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)"/\1/')"
-            cp "out-apks/flick-arm64-v8a.apk" "out-apks/Smart-Home-Launcher-${APP_VER}.apk"
-            ARM64_BADGING="$("$BT/aapt2" dump badging out-apks/flick-arm64-v8a.apk)"
+            cp "out-apks/smarthome-launcher-arm64-v8a.apk" "out-apks/Smart-Home-Launcher-${APP_VER}.apk"
+            ARM64_BADGING="$("$BT/aapt2" dump badging out-apks/smarthome-launcher-arm64-v8a.apk)"
             printf '%s\n' "$ARM64_BADGING" | grep -E "uses-feature-not-required:( name=)?'android\.software\.leanback'"
           elif [ "$SHARD" = "armv7-tv" ]; then
             env "${SIGN_ENV[@]}" sh ./gradlew --parallel --build-cache \
               -PtvOnly=true -PtargetAbi=armeabi-v7a assembleStandardRelease
-            cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" "out-apks/flick-tv-armeabi-v7a-tvonly.apk"
-            TV_BADGING="$("$BT/aapt2" dump badging out-apks/flick-tv-armeabi-v7a-tvonly.apk)"
+            cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" "out-apks/smarthome-launcher-tv-armeabi-v7a-tvonly.apk"
+            TV_BADGING="$("$BT/aapt2" dump badging out-apks/smarthome-launcher-tv-armeabi-v7a-tvonly.apk)"
             printf '%s\n' "$TV_BADGING" | grep -E "uses-feature:( name=)?'android\.software\.leanback'"
           else
             env "${SIGN_ENV[@]}" sh ./gradlew --parallel --build-cache \
               -PtvOnly=false -PtargetAbi=universal assembleStandardRelease
-            cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" "out-apks/flick-tv-release.apk"
+            cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" "out-apks/smarthome-launcher-release.apk"
           fi
 
           for apk in out-apks/*.apk; do
@@ -246,7 +246,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: flick-tv-release-apk
+          name: smarthome-launcher-release-apk
           path: release-apks/*
           if-no-files-found: error
 
@@ -264,15 +264,15 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
-          APK_PACKAGE_MAP_JSON: '{"Smart-Home-Launcher":"de.fabiseitz.launcher","flick":"de.fabiseitz.launcher"}'
+          APK_PACKAGE_MAP_JSON: '{"Smart-Home-Launcher":"de.fabiseitz.launcher","smarthome-launcher":"de.fabiseitz.launcher"}'
         run: |
           if [ -z "$MCPHUB_URL" ] || [ -z "$MCPHUB_TOKEN" ]; then
             echo "::notice::MCPHUB_URL/MCPHUB_TOKEN not configured on repository; skipping CI ADB push."
             exit 0
           fi
           mkdir -p ./deploy-pixel ./deploy-tv
-          cp flick-fullfleet-arm64-v8a.apk ./deploy-pixel/
-          cp flick-arm64-v8a.apk ./deploy-tv/
+          cp smarthome-launcher-fullfleet-arm64-v8a.apk ./deploy-pixel/
+          cp smarthome-launcher-arm64-v8a.apk ./deploy-tv/
           APKS_DIR=./deploy-pixel ADB_DEVICE="pixel" python3 ../repo-template/scripts/mcphub_adb_deploy.py || true
           APKS_DIR=./deploy-tv ADB_DEVICE="wohnzimmer" TELEGRAM_NOTIFY_ENABLED="false" python3 ../repo-template/scripts/mcphub_adb_deploy.py || true
 
@@ -355,7 +355,7 @@ jobs:
     uses: FaserF/repo-template/.github/workflows/reusable-android-e2e.yml@main
     with:
       apk_artifact_name: apk-shard-arm64
-      apk_path: .e2e-apk/flick-arm64-v8a.apk
+      apk_path: .e2e-apk/smarthome-launcher-arm64-v8a.apk
       package_name: de.fabiseitz.launcher
       main_activity: de.fabiseitz.launcher/app.flick.tv.MainActivity
       dpad_smoke_keys: "22 20 19 4"

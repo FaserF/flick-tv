@@ -223,21 +223,21 @@ editions_or_downloads:
       icon: tv
       href: https://github.com/FaserF/smarthome-launcher/releases
       cta_label: Open Releases
-      meta: [flick-tv-armeabi-v7a-tvonly.apk, GPL-3.0-only]
+      meta: [smarthome-launcher-tv-armeabi-v7a-tvonly.apk, GPL-3.0-only]
     - title: Dual TV + Phone (arm64-v8a)
       subtitle: Full adaptive launcher combining 10-ft TV D-Pad UI and Material 3 Expressive smartphone mode.
       badge: Recommended
       icon: cpu
       href: https://github.com/FaserF/smarthome-launcher/releases
       cta_label: Open Releases
-      meta: [flick-arm64-v8a.apk, flick-fullfleet-arm64-v8a.apk]
+      meta: [smarthome-launcher-arm64-v8a.apk, smarthome-launcher-fullfleet-arm64-v8a.apk]
     - title: Universal Fallback APK
       subtitle: Broad compatibility APK covering multiple ABIs when you are unsure of device architecture.
       badge: Universal
       icon: download
       href: https://github.com/FaserF/smarthome-launcher/releases
       cta_label: Open Releases
-      meta: [flick-tv-release.apk, GitHub Releases]
+      meta: [smarthome-launcher-release.apk, GitHub Releases]
     - title: Windows Desktop (x64)
       subtitle: Compose Desktop app bundling libmpv-2.dll, XInput gamepad support, DPAPI secrets & JmDNS Cast.
       badge: Desktop

@@ -123,7 +123,7 @@ internal fun LazyListScope.renderFlickHomeRows(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.graphicsLayer { alpha = al }.onFocusChanged { if (it.hasFocus) ctx.onActiveRowChange("smart_feed") },
                     ) {
-                        Text("Smart feed", fontSize = (15 * ctx.fontScale).sp, color = Color.White.copy(alpha = 0.90f), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
+                        Text(stringResource(R.string.tv_row_smart_feed), fontSize = (15 * ctx.fontScale).sp, color = Color.White.copy(alpha = 0.90f), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
                         SmartFeedHeroRow(
                             cards = ctx.smartFeed,
                             rotateSeconds = ctx.smartFeedRotateSeconds,
@@ -149,7 +149,7 @@ internal fun LazyListScope.renderFlickHomeRows(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Your apps", fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha))
+                        Text(stringResource(R.string.tv_row_your_apps), fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha))
                         if (!ctx.child && ctx.state.settings.showHomeAssistant && ctx.state.haConfiguration.configured) {
                             TvAction(
                                 label = "Home Assistant",
@@ -216,7 +216,7 @@ internal fun LazyListScope.renderFlickHomeRows(
                         modifier = Modifier.graphicsLayer { alpha = rowAlpha }.padding(vertical = rowVPad)
                             .onFocusChanged { if (it.hasFocus) ctx.onActiveRowChange("jellyfin_recs") },
                     ) {
-                        Text("For You · Jellyfin", fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
+                        Text(stringResource(R.string.tv_row_for_you_jellyfin), fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
                         JellyfinRecsRow(
                             items = ctx.jellyfinRecs, scrollState = ctx.jellyfinRecsScroll, startPad = ctx.rowStartPad,
                             enabled = ctx.backgroundEnabled, cardWidth = mediaWidth, focusedScale = rowStyle.cardFocusedScale,
@@ -233,7 +233,7 @@ internal fun LazyListScope.renderFlickHomeRows(
                         modifier = Modifier.graphicsLayer { alpha = rowAlpha }.padding(vertical = rowVPad)
                             .onFocusChanged { if (it.hasFocus) ctx.onActiveRowChange("seerr_trending") },
                     ) {
-                        Text("Trending · Seerr", fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
+                        Text(stringResource(R.string.tv_row_trending_seerr), fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
                         SeerrHomeRow(
                             items = ctx.seerrTrending, scrollState = ctx.seerrHomeScroll, startPad = ctx.rowStartPad,
                             enabled = ctx.backgroundEnabled, cardWidth = mediaWidth, focusedScale = rowStyle.cardFocusedScale,

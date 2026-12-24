@@ -53,10 +53,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.flick.tv.R
 import coil.compose.AsyncImage
 import de.faserf.cast.handoff.HandoffContentKind
 import de.faserf.cast.handoff.UniversalHandoffPayload
@@ -217,7 +219,7 @@ fun PhoneMinusOneDashboard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(Icons.Rounded.OndemandVideo, contentDescription = null, tint = Color(0xFFFB7185), modifier = Modifier.size(16.dp))
-                        Text("Watch & Continue", color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.phone_dashboard_watch_continue), color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -282,7 +284,7 @@ fun PhoneMinusOneDashboard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Rounded.Hub, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(16.dp))
-                    Text("Smart Home Live", color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.phone_dashboard_smart_home_live), color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Text("${haEntities.size} entities", color = Color(0xFF94A3B8), fontSize = 11.5.sp)
             }

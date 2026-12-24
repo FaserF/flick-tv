@@ -32,9 +32,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.flick.tv.R
 import app.flick.tv.apps.AppEntry
 import de.faserf.hamqtt.PhoneNotificationBadge
 
@@ -214,7 +216,7 @@ fun PhoneBottomDockAndQsb(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(Icons.Rounded.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(21.dp))
-                Text("Search apps, home & web", color = Color(0xCCFFFFFF), fontSize = 14.5.sp, fontWeight = FontWeight.Normal, maxLines = 1)
+                Text(stringResource(R.string.phone_qsb_search_placeholder), color = Color(0xCCFFFFFF), fontSize = 14.5.sp, fontWeight = FontWeight.Normal, maxLines = 1)
             }
             if (config.qsbShowLensQr) {
                 Box(

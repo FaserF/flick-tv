@@ -40,9 +40,9 @@ Welcome to **Smart Home Launcher** (`de.fabiseitz.launcher`, `GPL-3.0-only`) —
 
 ## Per-ABI Downloads
 
-- `flick-tv-armeabi-v7a-tvonly.apk` — Android TV-only optimized build (`leanback required="true"`).
-- `flick-arm64-v8a.apk` / `flick-fullfleet-arm64-v8a.apk` — Dual Android TV + Smartphone/Tablet builds.
-- `flick-tv-release.apk` — Universal fallback APK.
+- `smarthome-launcher-tv-armeabi-v7a-tvonly.apk` — Android TV-only optimized build (`leanback required="true"`).
+- `smarthome-launcher-arm64-v8a.apk` / `smarthome-launcher-fullfleet-arm64-v8a.apk` — Dual Android TV + Smartphone/Tablet builds.
+- `smarthome-launcher-release.apk` — Universal fallback APK.
 - `SmartHomeLauncher-windows-x64.zip` / `.exe` — Windows Desktop build with bundled `libmpv-2.dll`.
 
 ## Setup
