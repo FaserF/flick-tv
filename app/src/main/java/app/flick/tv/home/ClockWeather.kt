@@ -19,6 +19,9 @@ import app.flick.tv.ui.theme.TvLayout
 import app.flick.tv.ui.theme.homeMetadataStyle
 import app.flick.tv.weather.WeatherReading
 import app.flick.tv.weather.icon
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
@@ -79,10 +82,13 @@ internal fun ClockWeather(clock24: Boolean, showWeather: Boolean, weatherLocatio
     } ?: dateCandidates.last()
     val clockLineHeight = with(density) { (TvLayout.ClockLineHeight * scale).toDp() }
     val metadataHeight = with(density) { metadataStyle.lineHeight.toDp() }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(60_000 - System.currentTimeMillis() % 60_000)
-            now = LocalDateTime.now()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                now = LocalDateTime.now()
+                delay((60_000L - System.currentTimeMillis() % 60_000L).coerceAtLeast(1_000L))
+            }
         }
     }
     // Width comes from a stable time template, never the date or a newly arrived weather reading.

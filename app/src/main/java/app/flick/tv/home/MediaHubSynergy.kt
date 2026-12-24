@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flick.tv.ambilight.AmbilightController
 import de.faserf.common.DreamNowPlayingSnapshot
 import de.faserf.common.EcosystemConfigStore
@@ -17,6 +19,7 @@ import de.faserf.common.FaserfRuntimeConfig
 import de.faserf.common.NowPlayingDreamBus
 import de.faserf.common.SmartMusicRecommendationEngine
 import de.faserf.common.TuningConfigStore
+import de.faserf.hermesjarvis.HermesTvDreamService
 import de.faserf.mediacore.engine.TransitionStyle
 import de.faserf.mediahub.controller.FaserfPlaybackController
 import de.faserf.mediahub.controller.MediaHubCatalogParser
@@ -58,10 +61,11 @@ internal fun DreamNowPlayingPublisherEffect(
     playerUi: NativePlayerUiState,
     controller: FaserfPlaybackController,
 ) {
-    LaunchedEffect(enabled, playerUi.track?.id, playerUi.track?.title, playerUi.track?.artist, playerUi.track?.artworkUrl, playerUi.isPlaying, playerUi.lyrics, playerUi.durationMs) {
+    val isDreaming by HermesTvDreamService.isDreaming.collectAsStateWithLifecycle()
+    LaunchedEffect(enabled, isDreaming, playerUi.track?.id, playerUi.track?.title, playerUi.track?.artist, playerUi.track?.artworkUrl, playerUi.isPlaying, playerUi.lyrics, playerUi.durationMs) {
         val track = playerUi.track
-        if (!enabled || track == null || !playerUi.isPlaying) {
-            NowPlayingDreamBus.clear()
+        if (!enabled || !isDreaming || track == null || !playerUi.isPlaying) {
+            if (!enabled || track == null || !playerUi.isPlaying) NowPlayingDreamBus.clear()
             return@LaunchedEffect
         }
         while (true) {

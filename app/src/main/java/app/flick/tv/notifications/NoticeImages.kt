@@ -17,10 +17,10 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import de.faserf.ecosystem.http.FaserfHttpPool
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Call
 import okhttp3.Callback
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 
@@ -28,12 +28,13 @@ import okhttp3.Response
 internal class NoticeImages {
     private val closed = AtomicBoolean()
     private val calls = ConcurrentHashMap.newKeySet<Call>()
-    private val client = OkHttpClient.Builder()
-        .followRedirects(false).followSslRedirects(false)
-        .callTimeout(5, TimeUnit.SECONDS)
-        .connectTimeout(3, TimeUnit.SECONDS)
-        .readTimeout(3, TimeUnit.SECONDS)
-        .build()
+    private val client = FaserfHttpPool.client(
+        connectTimeoutMs = 3_000L,
+        readTimeoutMs = 3_000L,
+        callTimeoutMs = 5_000L,
+        followRedirects = false,
+        followSslRedirects = false,
+    )
 
     suspend fun load(url: String): ByteArray? = withContext(Dispatchers.IO) {
         if (closed.get()) return@withContext null
