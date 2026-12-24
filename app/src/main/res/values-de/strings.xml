@@ -292,4 +292,7 @@
     <string name="handoff_clipboard_title">Zwischenablage 2.0</string>
     <string name="handoff_clipboard_empty">Noch keine synchronisierten Schnipsel.</string>
     <string name="handoff_protocol_override">Protokoll-Überschreibung</string>
+    <string name="tv_inputs_title">HDMI- &amp; TV-Eingänge</string>
+    <string name="tv_inputs_empty">Keine verbundenen HDMI- oder Tuner-Eingänge auf diesem Gerät erkannt.</string>
+    <string name="tv_inputs_close">Schließen</string>
 </resources>

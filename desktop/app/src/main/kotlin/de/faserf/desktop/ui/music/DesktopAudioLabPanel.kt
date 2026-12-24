@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.faserf.desktop.i18n.tr
 import de.faserf.desktop.state.DesktopMusicController
 
 @Composable
@@ -40,7 +41,7 @@ fun DesktopAudioLabPanel(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Desktop Audio Lab (MPV lavfi)", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(tr("desk_audio_lab_title"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         cfg.bands.forEachIndexed { idx, band ->
             val label = if (band.frequencyHz >= 1000f) "${(band.frequencyHz / 1000f).toInt()}k" else "${band.frequencyHz.toInt()}"
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -60,7 +61,7 @@ fun DesktopAudioLabPanel(
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Vocal Suppress (Mid-Side)", color = Color.White, fontSize = 12.sp)
+            Text(tr("desk_vocal_suppress"), color = Color.White, fontSize = 12.sp)
             Switch(
                 checked = cfg.vocalSuppress,
                 onCheckedChange = { v -> onApplyMpvProps(music.updateAudioLab { it.copy(vocalSuppress = v) }) },
@@ -73,7 +74,7 @@ fun DesktopAudioLabPanel(
                 }
             }
             Button(onClick = { onApplyMpvProps(music.updateAudioLab { it.copy(abLoopStartSec = null, abLoopEndSec = null) }) }) {
-                Text("Clear A-B", fontSize = 11.sp)
+                Text(tr("desk_clear_ab"), fontSize = 11.sp)
             }
         }
     }

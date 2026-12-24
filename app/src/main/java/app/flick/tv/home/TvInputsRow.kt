@@ -30,6 +30,8 @@ import androidx.compose.material.icons.filled.Cable
 import androidx.compose.material.icons.filled.Input
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import app.flick.tv.R
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -111,10 +113,10 @@ internal fun TvInputsQuickDialog(
         containerColor = Color(0xFF0F172A),
         titleContentColor = Color.White,
         textContentColor = Color(0xFFE2E8F0),
-        title = { Text("HDMI & TV Inputs") },
+        title = { Text(stringResource(R.string.tv_inputs_title)) },
         text = {
             if (inputs.isEmpty()) {
-                Text("No connected HDMI or tuner inputs detected on this device.", fontSize = 13.sp, color = Color(0xFF94A3B8))
+                Text(stringResource(R.string.tv_inputs_empty), fontSize = 13.sp, color = Color(0xFF94A3B8))
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     inputs.forEach { input ->
@@ -149,7 +151,7 @@ internal fun TvInputsQuickDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.tv_inputs_close)) } },
     )
 }
 

@@ -293,4 +293,7 @@
     <string name="handoff_clipboard_title">Clipboard 2.0</string>
     <string name="handoff_clipboard_empty">No synced snippets yet.</string>
     <string name="handoff_protocol_override">Protocol Override</string>
+    <string name="tv_inputs_title">HDMI &amp; TV Inputs</string>
+    <string name="tv_inputs_empty">No connected HDMI or tuner inputs detected on this device.</string>
+    <string name="tv_inputs_close">Close</string>
 </resources>

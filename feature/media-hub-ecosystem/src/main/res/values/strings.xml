@@ -25,4 +25,8 @@
     <string name="media_new_room_name">New room name</string>
     <string name="media_enter_room_code">Enter room code</string>
     <string name="mh_together">Together</string>
+    <string name="media_eq_10_band">10-Band Parametric EQ (±12 dB)</string>
+    <string name="media_lufs_target">EBU R128 Target</string>
+    <string name="media_vocal_suppress">Karaoke Vocal Suppress (Mid-Side)</string>
+    <string name="media_sponsorblock_skip">SponsorBlock Skip</string>
 </resources>

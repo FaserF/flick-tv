@@ -25,4 +25,8 @@
     <string name="media_new_room_name">Neuer Raumname</string>
     <string name="media_enter_room_code">Raumcode eingeben</string>
     <string name="mh_together">Zusammen</string>
+    <string name="media_eq_10_band">10-Band Parametrischer EQ (±12 dB)</string>
+    <string name="media_lufs_target">EBU R128 Ziel</string>
+    <string name="media_vocal_suppress">Karaoke-Gesangsreduktion (Mid-Side)</string>
+    <string name="media_sponsorblock_skip">SponsorBlock überspringen</string>
 </resources>

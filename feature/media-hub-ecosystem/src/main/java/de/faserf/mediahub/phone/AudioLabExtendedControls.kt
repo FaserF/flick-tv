@@ -20,7 +20,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
+import de.faserf.mediahub.R
 import de.faserf.mediahub.controller.AudioLabDefaults
 import de.faserf.mediahub.controller.FaserfPlaybackController
 import de.faserf.mediahub.controller.setAbLoopPoint
@@ -49,7 +51,7 @@ fun AudioLabExtendedControls(controller: FaserfPlaybackController, modifier: Mod
                 .padding(horizontal = 12.dp, vertical = 6.dp),
         )
 
-        Text("10-Band Parametric EQ (±12 dB)", color = Color(0xFF94A3B8), fontSize = 12.sp)
+        Text(stringResource(R.string.media_eq_10_band), color = Color(0xFF94A3B8), fontSize = 12.sp)
         cfg.bands.forEachIndexed { idx, band ->
             val label = if (band.frequencyHz >= 1000f) "${(band.frequencyHz / 1000f).toInt()}k" else "${band.frequencyHz.toInt()}"
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -65,7 +67,7 @@ fun AudioLabExtendedControls(controller: FaserfPlaybackController, modifier: Mod
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("EBU R128 Target", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+            Text(stringResource(R.string.media_lufs_target), color = Color(0xFFCBD5E1), fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 AudioLabDefaults.LUFS_TARGETS.forEach { target ->
                     val sel = cfg.lufsTarget == target
@@ -85,11 +87,11 @@ fun AudioLabExtendedControls(controller: FaserfPlaybackController, modifier: Mod
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Karaoke Vocal Suppress (Mid-Side)", color = Color.White, fontSize = 12.sp)
+            Text(stringResource(R.string.media_vocal_suppress), color = Color.White, fontSize = 12.sp)
             Switch(checked = cfg.vocalSuppress, onCheckedChange = { v -> controller.updateAudioLab { it.copy(vocalSuppress = v) } })
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("SponsorBlock Skip", color = Color.White, fontSize = 12.sp)
+            Text(stringResource(R.string.media_sponsorblock_skip), color = Color.White, fontSize = 12.sp)
             Switch(checked = cfg.sponsorBlockEnabled, onCheckedChange = { v -> controller.updateAudioLab { it.copy(sponsorBlockEnabled = v) } })
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

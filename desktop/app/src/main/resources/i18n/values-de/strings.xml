@@ -460,4 +460,9 @@
     <string name="desk_ho_pin_hint">AirPlay-PIN oder Matter-Code eingeben</string>
     <string name="desk_ho_pair">Koppeln</string>
     <string name="desk_ho_cancel">Abbrechen</string>
+    <string name="desk_audio_lab_title">Desktop Audio-Lab (MPV lavfi)</string>
+    <string name="desk_vocal_suppress">Gesangsreduktion (Mid-Side)</string>
+    <string name="desk_clear_ab">A-B löschen</string>
+    <string name="desk_shortcuts_title">Tastaturkürzel</string>
+    <string name="desk_close">Schließen</string>
 </resources>

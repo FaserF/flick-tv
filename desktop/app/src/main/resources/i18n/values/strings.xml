@@ -460,4 +460,9 @@
     <string name="desk_ho_pin_hint">Enter AirPlay PIN or Matter setup code</string>
     <string name="desk_ho_pair">Pair</string>
     <string name="desk_ho_cancel">Cancel</string>
+    <string name="desk_audio_lab_title">Desktop Audio Lab (MPV lavfi)</string>
+    <string name="desk_vocal_suppress">Vocal Suppress (Mid-Side)</string>
+    <string name="desk_clear_ab">Clear A-B</string>
+    <string name="desk_shortcuts_title">Keyboard Shortcuts</string>
+    <string name="desk_close">Close</string>
 </resources>
