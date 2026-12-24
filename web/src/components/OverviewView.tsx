@@ -208,7 +208,7 @@ export function OverviewView({
         />
         <button
           type="submit"
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--faserf-accent,#fa233b)] px-4 text-xs font-semibold text-white transition hover:brightness-110"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-rose-700 px-4 text-xs font-semibold text-white transition hover:bg-rose-600"
         >
           <span>Ask</span>
           <ArrowRight className="h-3.5 w-3.5" />
