@@ -9,7 +9,8 @@ from __future__ import annotations
 from typing import Any
 
 import aiohttp
-from app.ha_addon_base.addon_auth import (
+
+from .ha_addon_base.addon_auth import (
     AddonAuthConfig,
     AddonAuthManager,
     _parse_str_tuple,

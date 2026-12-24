@@ -8,7 +8,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.db import DatabaseManager
+from .db import DatabaseManager
 
 
 @dataclass

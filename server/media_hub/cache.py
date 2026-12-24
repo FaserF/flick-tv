@@ -11,7 +11,7 @@ import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from app.db import DatabaseManager
+from .db import DatabaseManager
 
 logger = logging.getLogger("media_hub.cache")
 

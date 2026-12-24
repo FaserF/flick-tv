@@ -9,9 +9,9 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.auth import AuthManager
-from app.cache import canonical_track_key
-from app.db import DatabaseManager
+from .auth import AuthManager
+from .cache import canonical_track_key
+from .db import DatabaseManager
 
 logger = logging.getLogger("media_hub.group_sessions")
 
