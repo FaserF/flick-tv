@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit
 /**
  * Tiered Video Extractor orchestrator:
  * - Tier 0: Built-in InnerTube client
- * - Tier 1: Media Hub `/api/v1/video/*` sidecar
+ * - Tier 1: Media Hub `/api/v1/video/` sidecar
  * - Tier 2: Piped REST fallback instances
  * Plus SponsorBlock, DeArrow, RYD, and ContentFilter enrichment.
  */

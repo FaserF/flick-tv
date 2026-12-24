@@ -29,7 +29,7 @@ import java.nio.file.Path
 import java.time.Instant
 import java.util.UUID
 
-/** Pure-JVM controller for Desktop Video Hub (SmartTube/Morphe parity over Media Hub `/api/v1/video/*`). */
+/** Pure-JVM controller for Desktop Video Hub (SmartTube/Morphe parity over Media Hub `/api/v1/video/`). */
 class DesktopVideoController(
     private val http: OkHttpClient,
     private val scope: CoroutineScope,

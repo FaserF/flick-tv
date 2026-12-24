@@ -197,19 +197,19 @@ fun LibraryBrowseTab(
                     MediaCardContextMenu(
                         item = target,
                         actions = MediaContextActions(
-                            onToggleWatched = { it, watched ->
+                            onToggleWatched = { mediaItem, watched ->
                                 scope.launch {
                                     val client = coordinator.vaultManager.activeClient() ?: return@launch
-                                    runCatching { client.browse.setPlayed(it.id, watched) }
-                                        .onSuccess { items = items.map { cur -> if (cur.id == it.id) cur.copy(played = watched) else cur } }
+                                    runCatching { client.browse.setPlayed(mediaItem.id, watched) }
+                                        .onSuccess { items = items.map { cur -> if (cur.id == mediaItem.id) cur.copy(played = watched) else cur } }
                                 }
                             },
                             onPlayFromBeginning = { onShufflePlay(it.copy(playbackPositionMs = 0L)) },
-                            onToggleWatchlist = { it ->
+                            onToggleWatchlist = { mediaItem ->
                                 scope.launch {
                                     val client = coordinator.vaultManager.activeClient() ?: return@launch
-                                    runCatching { client.browse.setFavorite(it.id, !it.isFavorite) }
-                                        .onSuccess { items = items.map { cur -> if (cur.id == it.id) cur.copy(isFavorite = !it.isFavorite) else cur } }
+                                    runCatching { client.browse.setFavorite(mediaItem.id, !mediaItem.isFavorite) }
+                                        .onSuccess { items = items.map { cur -> if (cur.id == mediaItem.id) cur.copy(isFavorite = !mediaItem.isFavorite) else cur } }
                                 }
                             },
                         ),
