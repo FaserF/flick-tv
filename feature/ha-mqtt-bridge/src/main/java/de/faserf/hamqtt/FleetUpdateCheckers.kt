@@ -61,6 +61,9 @@ internal class FleetUpdateCheckers(
         )
     }
 
+    private fun isCommitHashVersion(v: String): Boolean =
+        v.trim().matches(Regex("^[0-9a-fA-F]{7,40}$"))
+
     private fun mapCheck(
         spec: BuiltInUpdateSpec,
         pkg: String,
@@ -88,6 +91,15 @@ internal class FleetUpdateCheckers(
         )
         return when (res) {
             is AppUpdateCheck.Available -> {
+                val latestTag = res.target.tagName.removePrefix("v")
+                if (isCommitHashVersion(installedVer) && !isCommitHashVersion(latestTag)) {
+                    return base.copy(
+                        latestVersion = installedVer,
+                        hasUpdate = false,
+                        subtitle = "Nightly build ($installedVer) · latest stable $latestTag",
+                        releaseUrl = res.target.htmlUrl,
+                    )
+                }
                 val chosen = AssetSelector.selectAssetForDevice(
                     res.target,
                     isTv = isTvDevice,
@@ -95,7 +107,7 @@ internal class FleetUpdateCheckers(
                     assetHint = spec.assetHint,
                 )
                 base.copy(
-                    latestVersion = res.target.tagName.removePrefix("v"),
+                    latestVersion = latestTag,
                     hasUpdate = chosen.asset != null,
                     changelogMarkdown = res.target.body,
                     releaseUrl = res.target.htmlUrl,

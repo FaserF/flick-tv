@@ -9,11 +9,28 @@ import signal
 import subprocess
 import sys
 import time
+from dataclasses import dataclass
 from typing import Any
 
 from server.gateway import env_bool
 
 log = logging.getLogger("smarthome_hub.entrypoint")
+
+RESTART_BASE_DELAY_S = 2.0
+RESTART_MAX_DELAY_S = 60.0
+STABLE_UPTIME_RESET_S = 60.0
+
+
+@dataclass
+class _ManagedChild:
+    name: str
+    cmd: list[str]
+    env: dict[str, str]
+    proc: subprocess.Popen[Any]
+    started_at: float
+    critical: bool = False
+    restart_delay: float = RESTART_BASE_DELAY_S
+    next_restart_at: float = 0.0
 
 
 def _spawn(cmd: list[str], env: dict[str, str], name: str) -> subprocess.Popen[Any]:
@@ -24,28 +41,22 @@ def _spawn(cmd: list[str], env: dict[str, str], name: str) -> subprocess.Popen[A
 def main() -> int:
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO").upper())
     base_env = os.environ.copy()
-    children: list[tuple[str, subprocess.Popen[Any]]] = []
+    children: list[_ManagedChild] = []
 
     media_port = base_env.get("MEDIA_HUB_INTERNAL_PORT", "8199")
     hermes_port = base_env.get("HERMES_HUB_INTERNAL_PORT", "8091")
     gateway_port = base_env.get("HUB_PORT", "8198")
+    now = time.monotonic()
 
     if env_bool("HUB_ENABLE_MEDIA", True):
         env_m = dict(base_env, PORT=media_port)
-        children.append(
-            (
-                "media_hub",
-                _spawn(
-                    [sys.executable, "-m", "uvicorn", "server.media_hub.main:app", "--host", "127.0.0.1", "--port", media_port],
-                    env_m,
-                    "media_hub",
-                ),
-            )
-        )
+        cmd_m = [sys.executable, "-m", "uvicorn", "server.media_hub.main:app", "--host", "127.0.0.1", "--port", media_port]
+        children.append(_ManagedChild("media_hub", cmd_m, env_m, _spawn(cmd_m, env_m, "media_hub"), now))
 
     if env_bool("HUB_ENABLE_HERMES", True):
         env_h = dict(base_env, PORT=hermes_port, HUB_PORT=hermes_port)
-        children.append(("hermes_hub", _spawn([sys.executable, "-m", "server.hermes_hub.main"], env_h, "hermes_hub")))
+        cmd_h = [sys.executable, "-m", "server.hermes_hub.main"]
+        children.append(_ManagedChild("hermes_hub", cmd_h, env_h, _spawn(cmd_h, env_h, "hermes_hub"), now))
 
     env_g = dict(
         base_env,
@@ -53,7 +64,8 @@ def main() -> int:
         MEDIA_HUB_INTERNAL_URL=f"http://127.0.0.1:{media_port}",
         HERMES_HUB_INTERNAL_URL=f"http://127.0.0.1:{hermes_port}",
     )
-    children.append(("gateway", _spawn([sys.executable, "-m", "server.gateway"], env_g, "gateway")))
+    cmd_g = [sys.executable, "-m", "server.gateway"]
+    children.append(_ManagedChild("gateway", cmd_g, env_g, _spawn(cmd_g, env_g, "gateway"), now, critical=True))
 
     stopping = False
 
@@ -61,30 +73,43 @@ def main() -> int:
         nonlocal stopping
         stopping = True
         log.info("Received signal %s; shutting down child processes", signum)
-        for name, proc in children:
-            if proc.poll() is None:
-                log.info("Terminating %s (pid=%s)", name, proc.pid)
-                proc.terminate()
+        for child in children:
+            if child.proc.poll() is None:
+                log.info("Terminating %s (pid=%s)", child.name, child.proc.pid)
+                child.proc.terminate()
 
     signal.signal(signal.SIGTERM, _handle_stop)
     signal.signal(signal.SIGINT, _handle_stop)
 
     try:
         while not stopping:
-            for name, proc in children:
-                code = proc.poll()
-                if code is not None and name == "gateway":
+            now = time.monotonic()
+            for child in children:
+                code = child.proc.poll()
+                if code is None:
+                    if now - child.started_at >= STABLE_UPTIME_RESET_S and child.restart_delay != RESTART_BASE_DELAY_S:
+                        child.restart_delay = RESTART_BASE_DELAY_S
+                    continue
+                if child.critical:
                     log.error("Gateway exited with code %s; stopping supervisor", code)
                     _handle_stop(signal.SIGTERM, None)
                     return code
+                if child.next_restart_at == 0.0:
+                    log.warning("%s exited with code %s; restarting in %.1fs", child.name, code, child.restart_delay)
+                    child.next_restart_at = now + child.restart_delay
+                elif now >= child.next_restart_at:
+                    child.proc = _spawn(child.cmd, child.env, child.name)
+                    child.started_at = now
+                    child.next_restart_at = 0.0
+                    child.restart_delay = min(child.restart_delay * 2.0, RESTART_MAX_DELAY_S)
             time.sleep(1.0)
     finally:
-        for _, proc in children:
-            if proc.poll() is None:
+        for child in children:
+            if child.proc.poll() is None:
                 try:
-                    proc.wait(timeout=10)
+                    child.proc.wait(timeout=10)
                 except subprocess.TimeoutExpired:
-                    proc.kill()
+                    child.proc.kill()
     return 0
 
 
