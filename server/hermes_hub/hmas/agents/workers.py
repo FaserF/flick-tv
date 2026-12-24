@@ -36,12 +36,12 @@ class WorkerAgent(BaseAgent):
         tools = await self.discover_tools(query=self.domain_tag, limit=3)
         log.debug("Discovered %d relevant tools for %s", len(tools), self.domain_tag)
 
-        # 2. Check if this is a coding task requiring Paseo or Jules
+        # 2. Check if this is a coding task requiring Paseo / AGY Fleet
         artifacts: list[dict[str, Any]] = []
         summary = f"Worker {self.name} successfully executed task: {task_prompt[:120]}"
         p_low = task_prompt.lower()
 
-        if any(w in p_low for w in ("code", "refactor", "bug", "script", "repo", "test", "github", "jules")):
+        if any(w in p_low for w in ("code", "refactor", "bug", "script", "repo", "test", "github", "paseo", "agy")):
             paseo_res = await paseo_adapter.spawn_session(prompt=task_prompt, repo="Jarvis")
             artifacts.append({"type": "paseo_session", "details": paseo_res})
             summary += f" Delegated coding implementation to Paseo worktree ({paseo_res.get('branch')})."

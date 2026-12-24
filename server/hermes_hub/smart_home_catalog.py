@@ -9,7 +9,6 @@ IGNORED_SWITCH_PATTERNS = (
     "internetzugang",
     "physical_radio",
     "adaptive_lighting",
-    "google_jules",
     "group_",
     "cloudflare",
     "github_runners",

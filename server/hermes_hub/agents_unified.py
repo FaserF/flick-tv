@@ -1,14 +1,13 @@
-"""Unified Agent & Task Gateway service for OmniRoute, Paseo and Jules fleets.
+"""Unified Agent & Task Gateway service for OmniRoute, Paseo and AGY fleets.
 
 Provides cached, single-hop agent status, load-based quota synthesis, and intelligent
-auto-cascade dispatching across compute nodes (Oracle VM, Dell Precision, HA, Jules).
+auto-cascade dispatching across compute nodes (Oracle VM, Dell Precision, HA, Gaming PC, Lenovo).
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
-import os
 import time
 from typing import Any
 
@@ -25,21 +24,12 @@ _cached_data: dict[str, Any] = {}
 _cached_time: float = 0.0
 
 # Node priority weights & constraints based on fleet topology
-# Note: Google Jules is scheduled for deprecation/sunset on November 11, 2026.
-JULES_SUNSET_ENABLED = os.getenv("JULES_SUNSET_ENABLED", "true").lower() == "true"
-
 NODE_CAPACITIES = {
-    "oracle": {"max_tasks": 3, "power_cost": "free", "ram_gb": 24, "priority": 1 if JULES_SUNSET_ENABLED else 2},
-    "dell": {"max_tasks": 10, "power_cost": "medium", "ram_gb": 32, "priority": 1 if JULES_SUNSET_ENABLED else 2},
+    "oracle": {"max_tasks": 3, "power_cost": "free", "ram_gb": 24, "priority": 1},
+    "dell": {"max_tasks": 10, "power_cost": "medium", "ram_gb": 32, "priority": 1},
     "gaming": {"max_tasks": 4, "power_cost": "high", "ram_gb": 16, "priority": 2},
     "lenovo": {"max_tasks": 2, "power_cost": "low", "ram_gb": 8, "priority": 2},
     "ha": {"max_tasks": 2, "power_cost": "low", "ram_gb": 4, "priority": 3},
-    "jules": {
-        "max_tasks": 0 if JULES_SUNSET_ENABLED else 12,
-        "power_cost": "free",
-        "ram_gb": 64,
-        "priority": 99 if JULES_SUNSET_ENABLED else 1,
-    },
 }
 
 
@@ -125,11 +115,11 @@ async def get_unified_agents_snapshot(include_archived: bool = False) -> dict[st
             return _cached_data
 
         paseo_task = upstream.paseo("list_agents", {"limit": 30, "includeArchived": include_archived})
-        jules_task = get_omniroute_cloud_agents()
+        cloud_agents_task = get_omniroute_cloud_agents()
         cloud_tasks = get_omniroute_cloud_tasks(limit=15)
 
-        paseo_res, jules_res, tasks_res = await asyncio.gather(
-            paseo_task, jules_task, cloud_tasks, return_exceptions=True
+        paseo_res, cloud_res, tasks_res = await asyncio.gather(
+            paseo_task, cloud_agents_task, cloud_tasks, return_exceptions=True
         )
 
         agents: list[dict[str, Any]] = []
@@ -153,12 +143,9 @@ async def get_unified_agents_snapshot(include_archived: bool = False) -> dict[st
                         running_by_node[target] += 1
                     agents.append(item)
 
-        jules_health: dict[str, Any] = {}
-        if isinstance(jules_res, list):
-            for p in jules_res:
+        if isinstance(cloud_res, list):
+            for p in cloud_res:
                 pid = p.get("id")
-                if pid == "jules":
-                    jules_health = p
                 agents.append(
                     {
                         "id": f"cloud_{pid}",
@@ -177,42 +164,9 @@ async def get_unified_agents_snapshot(include_archived: bool = False) -> dict[st
             for node in ("oracle", "dell", "gaming", "lenovo", "ha")
         }
 
-        # Derive Jules quota from real upstream health, active cloud tasks and API probe latency
-        jules_connected = bool(jules_health.get("connected", False))
-        jules_latency = int(jules_health.get("latencyMs", 0))
-
-        active_jules_tasks = 0
-        if isinstance(tasks_res, list):
-            for t in tasks_res:
-                if t.get("provider_id") == "jules" and t.get("status") in ("running", "planning", "awaiting_approval"):
-                    active_jules_tasks += 1
-
-        jules_max_capacity = NODE_CAPACITIES["jules"]["max_tasks"]
-        if not jules_connected:
-            jules_free_pct = 0
-            jules_available = False
-        elif active_jules_tasks >= jules_max_capacity:
-            jules_free_pct = 0
-            jules_available = False
-        else:
-            jules_free_pct = max(0, int(((jules_max_capacity - active_jules_tasks) / jules_max_capacity) * 100))
-            jules_available = True
-
-        quotas["jules"] = {
-            "tokens_free": jules_free_pct,
-            "token_limit": 100,
-            "utilization_pct": 100 - jules_free_pct,
-            "is_available": jules_available,
-            "running_tasks": active_jules_tasks,
-            "max_capacity": jules_max_capacity,
-            "connected": jules_connected,
-            "latencyMs": jules_latency,
-            "error": jules_health.get("error"),
-        }
-
         snapshot = {
             "agents": agents,
-            "cloud_providers": jules_res if isinstance(jules_res, list) else [],
+            "cloud_providers": cloud_res if isinstance(cloud_res, list) else [],
             "cloud_tasks": tasks_res if isinstance(tasks_res, list) else [],
             "quotas": quotas,
             "timestamp": time.time(),
@@ -229,7 +183,7 @@ async def select_optimal_agent_target(
 ) -> tuple[str, str]:
     """Smart cascade decision: picks the optimal node based on prompt, load & electricity costs.
 
-    Returns: (target_node: "oracle" | "dell" | "gaming" | "lenovo" | "ha" | "jules", role: "code" | "plan")
+    Returns: (target_node: "oracle" | "dell" | "gaming" | "lenovo" | "ha", role: "code" | "plan")
     """
     snap = await get_unified_agents_snapshot()
     quotas = snap.get("quotas", {})
@@ -258,14 +212,6 @@ async def select_optimal_agent_target(
     if is_large:
         # Large workloads must always be dispatched to Dell Precision (DinD + 32GB RAM)
         return "dell", "code"
-
-    is_cloud_fit = (
-        not JULES_SUNSET_ENABLED
-        and task_size != "small"
-        and any(k in prompt_lower for k in ("pull request", "github issue", "pr review", "jules"))
-    )
-    if is_cloud_fit and quotas.get("jules", {}).get("is_available"):
-        return "jules", "code"
 
     # Default cascade: Prefer Oracle VM (24/7 free cloud compute) if load allows
     oracle_quota = quotas.get("oracle", {})

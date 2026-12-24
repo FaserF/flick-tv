@@ -1,7 +1,5 @@
-"""Hermes cron-job and Jules session routes (split out of routes.py)."""
+"""Hermes cron-job routes (split out of routes.py)."""
 
-import contextlib
-import json
 import logging
 import time
 from typing import Any
@@ -46,45 +44,3 @@ async def hermes_job_action(request: web.Request):
         return web.json_response(await upstream.hermes("POST", f"/api/jobs/{jid}/{action}", {}))
     except UpstreamError as exc:
         return _err(exc)
-
-
-# ---------------- Paseo / Jules ----------------
-@jobs_routes.get("/api/jules/sessions")
-async def jules_sessions(request: web.Request):
-    """List recent Jules coding sessions via MCPHub google-jules tool or OmniRoute/HMAS."""
-    if not has_perm(_uid(request), "manage_paseo"):
-        return web.json_response({"sessions": []})
-    sessions: list = []
-    try:
-        data = await upstream.mcphub_call_tool("google-jules", "jules_list_sessions", {})
-        if isinstance(data, dict):
-            for item in data.get("content", []):
-                if isinstance(item, dict) and item.get("type") == "text":
-                    with contextlib.suppress(Exception):
-                        parsed = json.loads(item.get("text", "{}"))
-                        sessions.extend(parsed.get("sessions", []) if isinstance(parsed, dict) else parsed)
-            if "sessions" in data and isinstance(data["sessions"], list):
-                sessions.extend(data["sessions"])
-        elif isinstance(data, list):
-            sessions.extend(data)
-    except Exception as exc:
-        log.debug("MCPHub google-jules list_sessions fallback: %s", exc)
-
-    if not sessions:
-        try:
-            from .agents_unified import get_omniroute_cloud_tasks
-
-            for t in await get_omniroute_cloud_tasks(limit=15):
-                if t.get("provider_id") == "jules" or "jules" in str(t.get("model", "")).lower():
-                    sessions.append(
-                        {
-                            "id": t.get("id") or t.get("task_id"),
-                            "title": t.get("title") or t.get("prompt", "Jules Coding Session")[:60],
-                            "status": t.get("status", "active"),
-                            "repo": t.get("repo", "Google Cloud Swarm"),
-                            "updatedAt": t.get("updated_at") or t.get("created_at", ""),
-                        }
-                    )
-        except Exception as exc:
-            log.debug("OmniRoute cloud tasks fallback: %s", exc)
-    return web.json_response({"sessions": sessions})

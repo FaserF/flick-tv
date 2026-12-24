@@ -18,7 +18,6 @@ INTENT_CONVERSATIONAL_RAG = "CONVERSATIONAL_RAG"
 HW_DELL = "build-worker"
 HW_GAMING_PC = "gaming-pc"
 HW_LENOVO = "lenovo-laptop"
-HW_JULES = "build-worker"  # Google Jules sunset -> routed to Dell Precision Worker
 HW_LOCAL_ORACLE = "primary-node"
 
 TASK_CODE_REFACTORING = "code_refactoring"
@@ -35,11 +34,11 @@ Analyze the user's input and classify across:
    - MINI_APP: user asks to open, show, or navigate to a Hermes Mini App (smart_home_media, finance, hermes_music, coding_fleet, briefings_news, knowledge_memory, game_seerr, shop_studio, automations, control_center, remote_devices, team_agora, omnidesk, central_settings).
 2. Task Category: code_refactoring, sre_diagnostics, smart_home_control, media_streaming, financial_analysis, general_rag
 3. Urgency: sync (interactive response <=10s) or async_dag (heavy background execution)
-4. Hardware Placement: build-worker (heavy Docker/pytest/DinD), gaming-pc (GPU training/Win32/UIA), lenovo-laptop (portable ThinkPad work notebook), google-jules (cross-repo refactoring/PRs), primary-node (fast state/RAG/control)
+4. Hardware Placement: build-worker (heavy Docker/pytest/DinD & cross-repo PRs), gaming-pc (GPU training/Win32/UIA), lenovo-laptop (portable ThinkPad work notebook), ha-agy (Home Assistant & AGY Fleet), primary-node (fast state/RAG/control)
 5. Mini-App Routing: target_app_id (empty unless MINI_APP or clearly linked) and auto_navigate (true ONLY when user explicitly asks to open/show/switch to an app).
 
 Respond with a strictly valid JSON object in this exact format:
-{"intent": "CATEGORY_NAME", "task_category": "code_refactoring|sre_diagnostics|smart_home_control|media_streaming|financial_analysis|general_rag", "confidence": 0.95, "urgency": "sync|async_dag", "target_node": "primary-node|build-worker|gaming-pc|lenovo-laptop|google-jules", "target_app_id": "", "auto_navigate": false, "room_hint": "", "extracted_target": "summary of core subject"}"""
+{"intent": "CATEGORY_NAME", "task_category": "code_refactoring|sre_diagnostics|smart_home_control|media_streaming|financial_analysis|general_rag", "confidence": 0.95, "urgency": "sync|async_dag", "target_node": "primary-node|build-worker|gaming-pc|lenovo-laptop|ha-agy", "target_app_id": "", "auto_navigate": false, "room_hint": "", "extracted_target": "summary of core subject"}"""
 
 
 def classify_data_sensitivity(query: str) -> str:
@@ -116,7 +115,7 @@ def _determine_task_category(q: str, intent: str) -> str:
     ):
         return TASK_SMART_HOME_CONTROL
     if intent == INTENT_CODING or any(
-        k in lower for k in ("code", "refactor", "pytest", "git", "bugfix", "pr", "pull request", "jules")
+        k in lower for k in ("code", "refactor", "pytest", "git", "bugfix", "pr", "pull request", "paseo", "agy")
     ):
         return TASK_CODE_REFACTORING
     return TASK_GENERAL_RAG
@@ -137,8 +136,8 @@ def _determine_target_node(q: str, intent: str) -> str:
         for k in ("lenovo", "thinkpad", "latitude", "laptop-worker", "notebook-worker", "lenovo-laptop", "notebook")
     ):
         return HW_LENOVO
-    if any(k in lower for k in ("jules", "refactor across", "github repo", "pull request", "open pr")):
-        return HW_JULES
+    if any(k in lower for k in ("refactor across", "github repo", "pull request", "open pr")):
+        return HW_DELL
     if intent == INTENT_CODING and any(k in lower for k in ("docker", "test", "benchmark")):
         return HW_DELL
     return HW_LOCAL_ORACLE
@@ -160,7 +159,7 @@ def _fallback_semantic_intent(q: str) -> str:
             "bugfix",
             "refactor",
             "pytest",
-            "jules",
+            "paseo",
             "pull request",
         )
     ):

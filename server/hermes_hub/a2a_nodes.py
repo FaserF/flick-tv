@@ -6,26 +6,6 @@ import os
 from typing import Any
 
 A2A_NODES: dict[str, dict[str, Any]] = {
-    "jules": {
-        "name": "Google Jules Cloud Agent Fleet (Deprecated - Nov 11)",
-        "description": "Deprecated: Google Jules sunset effective November 11, 2026. Tasks auto-divert to Dell Precision Worker or Paseo.",
-        "skills": [
-            {
-                "id": "jules.code",
-                "name": "Cloud Coding & Refactoring (Deprecated)",
-                "description": "Deprecated - diverts to Dell Worker",
-                "tags": ["deprecated", "cloud"],
-            },
-            {
-                "id": "jules.pr",
-                "name": "Pull Request Generation (Deprecated)",
-                "description": "Deprecated - diverts to Dell Worker",
-                "tags": ["deprecated", "pr"],
-            },
-        ],
-        "default_workspace": "FaserF/smarthome-launcher",
-        "capabilities": ["deprecated"],
-    },
     "dell": {
         "name": "Dell Precision 7520 Worker",
         "description": "Dell Precision Worker (x86_64, 4-core i5-6300HQ, 32GB RAM, uncapped DinD, auto-WoL via Home Assistant). Designated for heavy test runs, Docker multi-arch builds, and DinD workloads.",

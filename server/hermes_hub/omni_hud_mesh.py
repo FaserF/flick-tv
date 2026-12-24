@@ -24,8 +24,6 @@ def build_omni_hud_nodes_and_edges(
     paseo_running: list[Any],
     paseo_agents: list[Any],
     paseo_m: dict[str, Any],
-    jules_running: list[Any],
-    jules_sessions: list[Any],
     mcp_connected: list[Any],
     mcphub_servers: list[Any],
     total_mcp_tools: int,
@@ -41,7 +39,6 @@ def build_omni_hud_nodes_and_edges(
 
     latest_hermes = hermes_sessions[0] if hermes_sessions else {}
     latest_paseo = paseo_running[0] if paseo_running else (paseo_agents[0] if paseo_agents else {})
-    latest_jules = jules_running[0] if jules_running else (jules_sessions[0] if jules_sessions else {})
 
     def _mk_node(
         nid: str,
@@ -171,23 +168,23 @@ def build_omni_hud_nodes_and_edges(
             },
         ),
         _mk_node(
-            "jules",
-            "Google Jules Swarm",
-            "10-ACCOUNT CLOUD GITHUB WORKER",
+            "agy-fleet",
+            "AGY Fleet (HA-Centralized)",
+            "A2A & HEADLESS FLEET COORDINATOR",
             "service",
             1,
             71,
             71,
-            "EXECUTING TOOL" if jules_running else "IDLE",
-            "processing" if jules_running else "healthy",
-            str(latest_jules.get("title") or "Autonomous multi-repo GitHub PR worker & 10-account cloud coding fleet"),
+            "ONLINE",
+            "healthy",
+            "HA-centralized AgyFleetSupervisorCoordinator dispatching A2A & Paseo tasks across ha, oracle, and dell",
             48.5,
             36.4,
             2048,
             26,
-            "localhost:3000/mcp/google-jules",
-            "Google-Cloud-MCP",
-            {"cloud_accounts": 10, "sessions": len(jules_sessions) or 4, "repo": "FaserF/smarthome-launcher"},
+            "localhost:8099/a2a",
+            "A2A / Paseo-WS",
+            {"coordinator": "AgyFleetSupervisorCoordinator", "nodes": "ha/oracle/dell", "protocol": "A2A /a2a"},
         ),
         _mk_node(
             "mcphub",

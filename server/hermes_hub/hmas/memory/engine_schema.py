@@ -29,7 +29,7 @@ DEFAULT_SEED_PREFERENCES: tuple[tuple[str, str, str, str, float], ...] = (
     (
         "compute_devices",
         "gaming_pc_selective_wake",
-        "Keep desktop-node (RTX 3060) powered off by default; use Dell Worker (auto-WoL) or Jules 10-account fleet first, and require Telegram confirmation before waking desktop-node.",
+        "Keep desktop-node (RTX 3060) powered off by default; use Dell Worker (auto-WoL) or Oracle VM / AGY Fleet first, and require Telegram confirmation before waking desktop-node.",
         "system_seed",
         0.99,
     ),

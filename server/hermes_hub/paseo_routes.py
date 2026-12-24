@@ -258,25 +258,6 @@ async def paseo_create(request: web.Request):
         role = "code"
         provider = PASEO_DEFAULT_PROVIDER
 
-    if resolved_target == "jules":
-        base = OMNIROUTE_URL.rsplit("/v1", 1)[0]
-        headers = {"Authorization": f"Bearer {OMNIROUTE_ADMIN_KEY}"} if OMNIROUTE_ADMIN_KEY else {}
-        try:
-            async with upstream.http.post(
-                f"{base}/api/v1/agents/tasks",
-                headers=headers,
-                json={
-                    "providerId": "jules",
-                    "description": prompt,
-                    "source": {"repository": f"https://github.com/FaserF/{repo}"},
-                },
-            ) as r:
-                res = await r.json(content_type=None)
-                return web.json_response({"ok": True, "target": "jules", "result": res})
-        except Exception as exc:
-            log.warning("Jules spawn error: %s, fallback to local Paseo", exc)
-            resolved_target = "oracle"
-
     args = {
         "title": str(body.get("title") or prompt)[:60],
         "provider": body.get("provider") or provider,

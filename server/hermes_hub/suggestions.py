@@ -315,7 +315,10 @@ def build_smart_suggestions(
                     "prompt": "Check M365, Gmail, and Yahoo for urgent emails and pending reply drafts",
                 },
                 {"text": "🍲 Recipes & Deals", "prompt": "Suggest a recipe and check local grocery store deals"},
-                {"text": "🐙 GitHub & Jules", "prompt": "Check FaserF GitHub repos, open PRs, and Google Jules quota"},
+                {
+                    "text": "🐙 GitHub & Fleet",
+                    "prompt": "Check FaserF GitHub repos, open PRs, and AGY Fleet / Paseo status",
+                },
             ],
         }
     )

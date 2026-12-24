@@ -118,8 +118,8 @@ def build_container_mcp_provider_layers(
             add_edge(mid, "runner-ha-paseo", "Home Assistant Core", "mcp", True)
         elif "build-worker" in m_name and "node-worker-nb" in seen_nodes:
             add_edge(mid, "node-worker-nb", "SSH / RPC", "mcp", True)
-        elif "jules" in m_name and "runner-jules-cloud" in seen_nodes:
-            add_edge(mid, "runner-jules-cloud", "Google AI Fleet", "mcp", True)
+        elif "agy" in m_name and "runner-ha-agy" in seen_nodes:
+            add_edge(mid, "runner-ha-agy", "AGY Fleet A2A", "mcp", True)
         elif "spotube" in m_name and "cont-spotube" in seen_nodes:
             add_edge(mid, "cont-spotube", "Spotube Connect WS", "mcp", True)
 

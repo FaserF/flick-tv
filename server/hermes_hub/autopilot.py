@@ -99,8 +99,8 @@ async def get_autopilot_snapshot() -> dict[str, Any]:
     recommendations.append(
         {
             "category": "github_and_ha",
-            "title": "GitHub Repos, Jules Fleet & 21 HA Custom Integrations überwacht",
-            "action_prompt": "Prüfe den Status meiner FaserF GitHub-Repos, Google Jules Quota und Home Assistant Integrationen (Rezepte, Deals, Geräte).",
+            "title": "GitHub Repos, AGY Fleet & 21 HA Custom Integrations überwacht",
+            "action_prompt": "Prüfe den Status meiner FaserF GitHub-Repos, AGY Fleet / Paseo Status und Home Assistant Integrationen (Rezepte, Deals, Geräte).",
         }
     )
 
@@ -164,7 +164,7 @@ async def autopilot_interfaces(_request: web.Request) -> web.Response:
             "ha_custom_integrations": list(HA_CUSTOM_INTEGRATIONS),
             "mail_providers": snap["mail_and_office"]["mail_providers"],
             "office_integrations": snap["mail_and_office"]["office_integrations"],
-            "github_and_jules": snap["github_and_coding"],
+            "github_and_coding": snap["github_and_coding"],
             "passive_income_streams": snap["passive_income"],
             "vector_domains": snap["vector_intelligence"]["domains"],
         }

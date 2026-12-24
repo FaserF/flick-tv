@@ -1,11 +1,11 @@
 """Dynamic Visio-style infrastructure topology aggregator and graph builder.
 
 Discovers 100% of the user's infrastructure with zero hardcoded services:
-- Physical and virtual worker nodes (Oracle VM, Dell Precision, HA OS, Jules Cloud)
+- Physical and virtual worker nodes (Oracle VM, Dell Precision, HA OS, AGY Fleet)
 - Docker Compose stacks and all containers with real-time ports, networks, and CPU/RAM stats
-- Agent software programs (Hermes, Paseo instances, Conductor Fleet, Jules accounts)
+- Agent software programs (Hermes, Paseo instances, Conductor Fleet, AGY Headless)
 - MCP tool connectors from MCPHub (Home Assistant, ShieldDNS, AegisBot, M365, Paperless, etc.)
-- External AI providers and upstreams from OmniRoute (Gemini, AGY, Jules, Groq, Mistral, Azure, etc.)
+- External AI providers and upstreams from OmniRoute (Gemini, AGY, Groq, Mistral, Azure, etc.)
 - Gateways, ingress endpoints, and webhook bridges (Cloudflare Tunnel, Headscale, Telegram, Teams)
 """
 
@@ -212,7 +212,7 @@ def build_graph(raw: dict[str, Any]) -> dict[str, Any]:
         rid = runner["id"]
         node_id = f"runner-{rid}"
         if not any(n["id"] == node_id for n in nodes):
-            is_cloud = "cloud" in rid or "jules" in rid
+            is_cloud = "cloud" in rid or "colab" in rid
             sublabel = "Online" if runner["online"] else "Offline"
             meta: dict[str, Any] = {
                 "url": runner["url"],

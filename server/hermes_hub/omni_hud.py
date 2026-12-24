@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import random
 import time
@@ -141,12 +140,12 @@ def _seed_initial_stream() -> None:
         ),
         (
             "OMNI-ROUTE",
-            "JULES",
-            "Synchronized Google Jules autonomous GitHub swarm (10 cloud accounts)",
+            "AGY-FLEET",
+            "Synchronized HA-centralized AGY Fleet & A2A compute mesh",
             "INFO",
             164,
             38.0,
-            "REST/MCP",
+            "A2A/MCP",
         ),
         (
             "HERMES",
@@ -185,22 +184,8 @@ async def build_omni_hud_snapshot() -> dict[str, Any]:
     _seed_initial_stream()
     now = time.time()
 
-    raw_topo, jules_res = await asyncio.gather(
-        collect_raw_topology(),
-        asyncio.wait_for(
-            upstream.mcphub_call_tool("google-jules", "jules_list_sessions", {}),
-            timeout=1.8,
-        )
-        if upstream.http
-        else asyncio.sleep(0, result={}),
-        return_exceptions=True,
-    )
+    raw_topo = await collect_raw_topology()
     topo = raw_topo if isinstance(raw_topo, dict) else {}
-    jules_sessions = (
-        jules_res.get("sessions", [])
-        if isinstance(jules_res, dict)
-        else (jules_res if isinstance(jules_res, list) else [])
-    )
 
     paseo_agents: list[dict[str, Any]] = []
     if upstream.http:
@@ -236,7 +221,6 @@ async def build_omni_hud_snapshot() -> dict[str, Any]:
     paseo_running = [
         a for a in paseo_agents if str(a.get("status", "")).lower() in ("running", "working", "initializing")
     ]
-    jules_running = [s for s in jules_sessions if str(s.get("status", "")).lower() in ("running", "active", "working")]
     conductor_running = [t for t in TASKS.values() if t.get("status") == "working"]
     mcp_connected = [m for m in mcphub_servers if m.get("status") == "connected"]
     total_mcp_tools = sum(int(m.get("tools_count", 0)) for m in mcphub_servers if isinstance(m, dict)) or 942
@@ -257,8 +241,6 @@ async def build_omni_hud_snapshot() -> dict[str, Any]:
         paseo_running=paseo_running,
         paseo_agents=paseo_agents,
         paseo_m=paseo_m,
-        jules_running=jules_running,
-        jules_sessions=jules_sessions,
         mcp_connected=mcp_connected,
         mcphub_servers=mcphub_servers,
         total_mcp_tools=total_mcp_tools,
@@ -381,7 +363,9 @@ async def api_simulate_omni_hud(request: web.Request) -> web.Response:
         body = {}
 
     action = str(body.get("action") or "task_injection").lower()
-    target = str(body.get("target") or random.choice(["paseo", "jules", "conductor", "mcphub", "gaming-pc"])).lower()
+    target = str(
+        body.get("target") or random.choice(["paseo", "agy-fleet", "conductor", "mcphub", "gaming-pc"])
+    ).lower()
     _SIMULATION_STATE["last_sim_ts"] = time.time()
 
     if action == "task_injection":
@@ -431,7 +415,7 @@ async def api_simulate_omni_hud(request: web.Request) -> web.Response:
                 "KOMODO-API",
             )
         else:
-            fail_tgt = target if target else "jules"
+            fail_tgt = target if target else "agy-fleet"
             _SIMULATION_STATE["failed_node"] = fail_tgt
             push_omni_event(
                 "AEGIS-GUARDIAN",

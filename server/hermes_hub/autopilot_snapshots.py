@@ -43,7 +43,7 @@ HA_CUSTOM_INTEGRATIONS = (
 
 MCPHUB_DOMAIN_SERVERS = {
     "infrastructure_secops": ["komodo", "shielddns", "cloudflare", "openwrt", "gitguardian", "infisical"],
-    "coding_and_repos": ["github", "google-jules", "paseo", "compute-workers", "build-worker", "ha-paseo", "openwiki"],
+    "coding_and_repos": ["github", "agy-fleet", "paseo", "compute-workers", "build-worker", "ha-paseo", "openwiki"],
     "smart_home_and_lifestyle": [
         "home-assistant",
         "dwd-weather",
@@ -246,9 +246,8 @@ def _load_mail_and_office_snapshot() -> dict[str, Any]:
 
 
 def _load_github_and_coding_snapshot() -> dict[str, Any]:
-    """Aggregate FaserF GitHub repositories, CI auto-fixer, Google Jules 10-account fleet, and 5-tier compute."""
+    """Aggregate FaserF GitHub repositories, CI auto-fixer, HA-centralized AGY Fleet, and Paseo compute."""
     from personal.hermes.scripts.autonomous_repo_engine import PRIORITY_REPOS
-    from personal.hermes.scripts.jules_manager import ACCOUNT_TOKENS
 
     repo_state = _read_json_candidates(
         (
@@ -257,22 +256,21 @@ def _load_github_and_coding_snapshot() -> dict[str, Any]:
         ),
         {"dispatched_tasks": {}, "reviewed_prs": {}},
     )
-    total_jules_daily_limit = sum(int(v.get("limit", 0)) for v in ACCOUNT_TOKENS.values())
     return {
         "priority_repos": PRIORITY_REPOS,
         "ha_custom_component_repos": list(HA_CUSTOM_INTEGRATIONS),
         "reviewed_prs_count": len(repo_state.get("reviewed_prs", {})) if isinstance(repo_state, dict) else 0,
         "dispatched_tasks_count": len(repo_state.get("dispatched_tasks", {})) if isinstance(repo_state, dict) else 0,
-        "google_jules_fleet": {
-            "accounts_count": len(ACCOUNT_TOKENS),
-            "daily_task_capacity": total_jules_daily_limit,
-            "plans": ["Google AI Ultra (300/d)", "6x Google AI Pro (100/d)", "Plus/Free (45/d)"],
+        "agy_fleet": {
+            "coordinator": "AgyFleetSupervisorCoordinator",
+            "nodes": ["ha", "oracle", "dell"],
+            "protocols": ["A2A", "Paseo", "agy_headless.route_task"],
         },
         "compute_tiers": [
-            "Tier 1: Google Jules Cloud Swarm (10 accounts)",
+            "Tier 1: HA-Centralized AGY Fleet (ha / oracle / dell via A2A & AgyFleetSupervisorCoordinator)",
             "Tier 2: Online Low-Load Paseo Worker (Oracle / Dell / Gaming PC)",
             "Tier 3: Dell Precision 32GB DinD Auto-WoL (ha-openwrt switch-chip)",
-            "Tier 4: Oracle Ampere A1 ARM64 / Micro VM Edge",
+            "Tier 4: Oracle Ampere A1 ARM64 Gateway & Edge",
             "Tier 5: Smart Priority Queue + Colab GPU Swarm",
         ],
     }

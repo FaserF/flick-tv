@@ -37,9 +37,6 @@ _paseo_url = os.getenv("PASEO_SERVER_URL") or os.getenv("PASEO_INTERNAL_URL") or
 PASEO_SERVER_URL = _paseo_url.rstrip("/")
 PASEO_API_KEY = os.getenv("PASEO_API_KEY", "")
 
-JULES_API_KEY = os.getenv("JULES_API_KEY", "")
-JULES_DEFAULT_AUTO_APPROVE = os.getenv("JULES_DEFAULT_AUTO_APPROVE", "false").lower() == "true"
-
 # Watchdog limits
 WATCHDOG_HOURLY_TOKEN_BUDGET = int(os.getenv("WATCHDOG_HOURLY_TOKEN_BUDGET", "500000"))
 WATCHDOG_DAILY_COST_BUDGET = float(os.getenv("WATCHDOG_DAILY_COST_BUDGET", "25.0"))

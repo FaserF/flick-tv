@@ -32,7 +32,6 @@ from .decisions_client import evaluate_decisions
 from .intent_router_rules import (  # noqa: F401
     HW_DELL,
     HW_GAMING_PC,
-    HW_JULES,
     HW_LENOVO,
     HW_LOCAL_ORACLE,
     INTENT_CODING,
