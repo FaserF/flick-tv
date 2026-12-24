@@ -78,13 +78,13 @@ jobs:
         env: { UPSTREAM_SHA: "${{ steps.check.outputs.latest_sha }}", UPSTREAM_BRANCH: "${{ steps.check.outputs.default_branch }}" }
         run: |
           set -euo pipefail
-          git clone --depth 1 --branch "$UPSTREAM_BRANCH" --recurse-submodules --shallow-submodules \
+          timeout 120 git clone --depth 1 --branch "$UPSTREAM_BRANCH" --recurse-submodules --shallow-submodules \
             "https://github.com/${UPSTREAM_OWNER}/${UPSTREAM_REPO}.git" upstream/MediaServiceCore
           echo "Cloned $(git -C upstream/MediaServiceCore rev-parse HEAD) (expected ${UPSTREAM_SHA})"
           if [ -d upstream/MediaServiceCore/SharedModules ]; then
             ln -sfn "$(pwd)/upstream/MediaServiceCore/SharedModules" upstream/SharedModules
           else
-            git clone --depth 1 "https://github.com/${SUBMODULE_REPO}.git" upstream/SharedModules
+            timeout 60 git clone --depth 1 "https://github.com/${SUBMODULE_REPO}.git" upstream/SharedModules
           fi
 
       - name: Patch youtubeapi to strip j2v8 and modernize SDK settings
