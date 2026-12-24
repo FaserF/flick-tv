@@ -61,10 +61,10 @@ class HaMqttBridgeService : Service() {
             return
         }
         instance = this
-        configStore = EcosystemConfigStore(this)
+        configStore = EcosystemConfigStore.get(this)
         audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         adb = LoopbackAdbClient(File(filesDir, "adb_keys"))
-        mqtt = MqttClientManager(configStore, scope) { onMqttConnected() }
+        mqtt = MqttClientManager(configStore, scope, onConnected = { onMqttConnected() }, context = this)
         discovery = MutualDiscoveryClient(this, configStore, mqtt)
         dualNotify = DualNotificationEngine(
             context = this,
@@ -119,8 +119,12 @@ class HaMqttBridgeService : Service() {
             remoteSettings = remoteSettings,
             onConfigPatched = { registerMqttHandlers() },
         )
-        companionServer.start()
-        scope.launch { fleetUpdater.checkAll() }
+        if (isTv || configStore.current.alwaysOnFleetBridge) {
+            companionServer.start()
+        }
+        if (isTv || configStore.current.alwaysOnFleetBridge) {
+            scope.launch { fleetUpdater.checkAll() }
+        }
         discovery.start()
         mqtt.start()
         AutomationRuntimeBridge.init(this, configStore, adb, mqtt, scope)
@@ -239,52 +243,8 @@ class HaMqttBridgeService : Service() {
     }
 
     private fun publishDiscoveryPayloads() {
-        if (::companionServer.isInitialized && companionServer.nativeHaConnected) {
-            return
-        }
-        val cfg = configStore.current
-        val base = HaMqttDiscovery.baseTopic(cfg.topicPrefix, cfg.deviceId)
-        val avail = HaMqttDiscovery.availabilityTopic(cfg.topicPrefix, cfg.deviceId)
-        val ver = runCatching { packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0.0" }.getOrDefault("1.0.0")
-        val dev = HaMqttDiscovery.deviceObject(
-            cfg.deviceId, cfg.deviceName, Build.MANUFACTURER, Build.MODEL,
-            "Android ${Build.VERSION.RELEASE} / Launcher $ver",
-            cfg.wolMac.takeIf { it.isNotBlank() }, cfg.mediaHubUrl.takeIf { it.isNotBlank() },
-        )
-
-        fun pub(component: String, key: String, name: String, extra: JSONObject.() -> Unit) {
-            val topic = HaMqttDiscovery.configTopic(component, "${cfg.deviceId}_$key", cfg.discoveryPrefix)
-            val body = HaMqttDiscovery.entityConfig(cfg.deviceId, key, name, dev, avail, extra)
-            mqtt.publish(topic, body.toString(), retained = true)
-        }
-
-        pub("notify", "notify", "TV Notification") {
-            put("command_topic", "$base/notify/command")
-        }
-        pub("media_player", "media", "TV Media Player") {
-            put("state_topic", "$base/media_player/state")
-            put("command_topic", "$base/media_player/command")
-            put("json_attributes_topic", "$base/media_player/attributes")
-        }
-        pub("remote", "remote", "TV Remote") {
-            put("state_topic", "$base/remote/state")
-            put("command_topic", "$base/remote/command")
-        }
-        listOf("os" to "Android TV OS Update", "launcher" to "Launcher Update", "smarttube" to "SmartTube Update", "play_store" to "Google Play Store Updates").forEach { (id, label) ->
-            pub("update", "update_$id", label) {
-                put("state_topic", "$base/update/$id/state"); put("command_topic", "$base/update/$id/install"); put("payload_install", "INSTALL")
-            }
-        }
-        pub("text", "home_banner", "Home Screen Banner") {
-            put("state_topic", "$base/text/home_banner/state")
-            put("command_topic", "$base/text/home_banner/set")
-        }
-        listOf("check_updates" to "Check Updates", "screensaver" to "Start Screensaver", "backup" to "Backup Launcher", "restore" to "Restore Launcher").forEach { (k, lbl) ->
-            pub("button", k, lbl) { put("command_topic", "$base/button/$k/press") }
-        }
-        pub("sensor", "foreground_app", "Foreground App") { put("state_topic", "$base/sensor/foreground_app/state") }
-        pub("binary_sensor", "local_adb", "Local ADB Loopback") { put("state_topic", "$base/binary_sensor/local_adb/state") }
-        pub("binary_sensor", "accessibility", "Accessibility Service") { put("state_topic", "$base/binary_sensor/accessibility/state") }
+        if (::companionServer.isInitialized && companionServer.nativeHaConnected) return
+        HaMqttDiscoveryPublisher.publish(this, configStore.current, mqtt)
     }
 
     private suspend fun handleMediaCommand(raw: String) {
@@ -355,6 +315,7 @@ class HaMqttBridgeService : Service() {
 
     private fun currentForegroundPackage(): String {
         LauncherAccessibilityService.foregroundPackage.takeIf { it.isNotBlank() }?.let { return it }
+        if (!packageManager.hasSystemFeature("android.software.leanback")) return ""
         val usm = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return ""
         val now = System.currentTimeMillis()
         return runCatching {
@@ -405,8 +366,41 @@ class HaMqttBridgeService : Service() {
         return refreshed
     }
 
+    private var batteryReceiver: android.content.BroadcastReceiver? = null
+
     private fun startTelemetryLoop() {
-        scope.launch { while (true) { publishTelemetry(); delay(15_000L) } }
+        val isTv = packageManager.hasSystemFeature("android.software.leanback")
+        val intervalMs = if (isTv) 60_000L else 5 * 60_000L
+        scope.launch {
+            while (true) {
+                if ((getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive) {
+                    publishTelemetry()
+                }
+                delay(intervalMs)
+            }
+        }
+    }
+
+    private fun registerBatteryReceiver() {
+        if (batteryReceiver != null) return
+        val rx = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val level = intent.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
+                val scale = intent.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+                val status = intent.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
+                val charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING ||
+                    status == android.os.BatteryManager.BATTERY_STATUS_FULL
+                if (level >= 0) AutomationRuntimeBridge.dispatchBatteryState((level * 100) / scale, charging)
+            }
+        }
+        batteryReceiver = rx
+        runCatching { registerReceiver(rx, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }
+            .onFailure { de.faserf.common.FaserfLogger.w("BridgeService", "Battery receiver registration failed", it) }
+    }
+
+    private fun unregisterBatteryReceiver() {
+        batteryReceiver?.let { rx -> runCatching { unregisterReceiver(rx) } }
+        batteryReceiver = null
     }
 
     private fun registerSystemEventObservers() {
@@ -430,28 +424,31 @@ class HaMqttBridgeService : Service() {
         val rx = object : android.content.BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 when (intent.action) {
-                    Intent.ACTION_SCREEN_ON -> AutomationRuntimeBridge.dispatchScreenState(true)
-                    Intent.ACTION_SCREEN_OFF -> AutomationRuntimeBridge.dispatchScreenState(false)
-                    Intent.ACTION_BATTERY_CHANGED -> {
-                        val level = intent.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
-                        val scale = intent.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
-                        val status = intent.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
-                        val charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING ||
-                            status == android.os.BatteryManager.BATTERY_STATUS_FULL
-                        if (level >= 0) AutomationRuntimeBridge.dispatchBatteryState((level * 100) / scale, charging)
+                    Intent.ACTION_SCREEN_ON -> {
+                        AutomationRuntimeBridge.dispatchScreenState(true)
+                        registerBatteryReceiver()
+                        scope.launch { publishTelemetry() }
+                    }
+                    Intent.ACTION_SCREEN_OFF -> {
+                        AutomationRuntimeBridge.dispatchScreenState(false)
+                        unregisterBatteryReceiver()
                     }
                 }
             }
         }
         deviceEventReceiver = rx
         val filter = android.content.IntentFilter().apply {
-            addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_BATTERY_CHANGED)
+            addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF)
         }
         runCatching { registerReceiver(rx, filter) }
             .onFailure { de.faserf.common.FaserfLogger.w("BridgeService", "Device event receiver registration failed", it) }
+        if ((getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive == true) {
+            registerBatteryReceiver()
+        }
     }
 
     private fun unregisterSystemEventObservers() {
+        unregisterBatteryReceiver()
         val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
         networkCallback?.let { cb -> runCatching { cm?.unregisterNetworkCallback(cb) }.onFailure { de.faserf.common.FaserfLogger.w("BridgeService", "NetworkCallback unregister warning", it) } }
         networkCallback = null
@@ -483,7 +480,13 @@ class HaMqttBridgeService : Service() {
         const val ACTION_BACKUP_REQUEST = "de.faserf.launcher.BACKUP_REQUEST"
         const val ACTION_RESTORE_REQUEST = "de.faserf.launcher.RESTORE_REQUEST"
 
-        fun start(context: Context, configPatchJson: String? = null) {
+        fun shouldRunOnDevice(context: Context): Boolean {
+            val isTv = context.packageManager.hasSystemFeature("android.software.leanback")
+            return isTv || EcosystemConfigStore.readFastBootstrap(context).alwaysOnFleetBridge
+        }
+
+        fun start(context: Context, configPatchJson: String? = null, force: Boolean = false) {
+            if (!force && !shouldRunOnDevice(context)) return
             val intent = Intent(context, HaMqttBridgeService::class.java).apply {
                 if (!configPatchJson.isNullOrBlank()) putExtra("config_patch_json", configPatchJson)
             }

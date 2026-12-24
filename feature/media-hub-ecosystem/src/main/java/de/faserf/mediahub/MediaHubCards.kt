@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -37,6 +39,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 
 @Composable
 internal fun MediaRowHeader(title: String, meta: String) {
@@ -69,7 +72,15 @@ internal fun CinemaWideCard(
         modifier = modifier.width(228.dp).aspectRatio(16f / 9f),
     ) {
         Box(Modifier.fillMaxSize()) {
-            if (imageUrl.isNotBlank()) AsyncImage(model = imageUrl, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            if (imageUrl.isNotBlank()) {
+                val ctx = LocalContext.current
+                AsyncImage(
+                    model = remember(imageUrl, ctx) { ImageRequest.Builder(ctx).data(imageUrl).size(456, 256).build() },
+                    contentDescription = title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.62f).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE020617)))))
             Text(badge, fontSize = 8.5.sp, color = Color(0xFF020617), fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopStart).padding(7.dp).background(Color(0xFF38BDF8), RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
             if (meta.isNotBlank()) {
@@ -102,7 +113,15 @@ internal fun SeerrPosterTile(item: SeerrDiscoverItem, modifier: Modifier = Modif
         modifier = modifier.width(136.dp).aspectRatio(2f / 3f),
     ) {
         Box(Modifier.fillMaxSize()) {
-            if (item.posterUrl.isNotBlank()) AsyncImage(model = item.posterUrl, contentDescription = item.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            if (item.posterUrl.isNotBlank()) {
+                val ctx = LocalContext.current
+                AsyncImage(
+                    model = remember(item.posterUrl, ctx) { ImageRequest.Builder(ctx).data(item.posterUrl).size(272, 408).build() },
+                    contentDescription = item.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.55f).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE020617)))))
             val chipLabel = seerrStatusLabel(item.status)
             val chipColor = when (item.status) { 5 -> Color(0xFF22C55E); 2, 3 -> Color(0xFFF59E0B); else -> Color(0xFF38BDF8) }
@@ -129,7 +148,15 @@ internal fun LiveChannelTile(ch: IptvChannelItem, modifier: Modifier = Modifier,
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
     ) {
         Row(Modifier.fillMaxSize().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (ch.logoUrl.isNotBlank()) AsyncImage(model = ch.logoUrl, contentDescription = ch.name, modifier = Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Fit)
+            if (ch.logoUrl.isNotBlank()) {
+                val ctx = LocalContext.current
+                AsyncImage(
+                    model = remember(ch.logoUrl, ctx) { ImageRequest.Builder(ctx).data(ch.logoUrl).size(120, 120).build() },
+                    contentDescription = ch.name,
+                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)),
+                    contentScale = ContentScale.Fit,
+                )
+            }
             Column(Modifier.weight(1f)) {
                 Text("${ch.number} ${ch.name}".trim(), color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
                 Text(ch.currentProgram.ifBlank { "Live TV" }, color = Color(0xFF94A3B8), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

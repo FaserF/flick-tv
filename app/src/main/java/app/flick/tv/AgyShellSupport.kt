@@ -3,8 +3,8 @@ package app.flick.tv
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.faserf.antigravity.ui.AgentsControlCenterScreen
 import de.faserf.antigravity.ui.AgyHomeAlertPill
 import de.faserf.antigravity.ui.AgyMinusOneCard
@@ -26,21 +26,22 @@ internal fun AgyCompanionHost(
     weatherCondition: String? = null,
     onOpenAgents: () -> Unit,
 ) {
+    // Early return BEFORE touching ecosystem.agyController so disabled plugin avoids Keystore/client boot.
+    if (!ecoCfg.agyPluginEnabled && !ecoCfg.agyGlobalCompanionEnabled) return
+
     val controller = ecosystem.agyController
-    val agyState by controller.state.collectAsState()
-    val mediaState by ecosystem.playbackController.uiState.collectAsState()
-    val sysMedia by LauncherNotificationListenerService.media.collectAsState()
+    val agyState by controller.state.collectAsStateWithLifecycle()
+    val mediaState by ecosystem.playbackController.uiState.collectAsStateWithLifecycle()
+    val sysMedia by LauncherNotificationListenerService.media.collectAsStateWithLifecycle()
     val musicPlaying = mediaState.isPlaying || sysMedia.state == "playing"
 
     LaunchedEffect(musicPlaying, cinemaPlaying, weatherCondition, ecoCfg.agyPluginEnabled, ecoCfg.agyGlobalCompanionEnabled) {
-        if (ecoCfg.agyPluginEnabled || ecoCfg.agyGlobalCompanionEnabled) {
-            controller.startRealtimeListeners()
-            controller.updateMediaContext(
-                musicPlaying = musicPlaying,
-                cinemaPlaying = cinemaPlaying,
-                weatherCondition = weatherCondition,
-            )
-        }
+        controller.startRealtimeListeners()
+        controller.updateMediaContext(
+            musicPlaying = musicPlaying,
+            cinemaPlaying = cinemaPlaying,
+            weatherCondition = weatherCondition,
+        )
     }
 
     if (ecoCfg.agyGlobalCompanionEnabled) {
@@ -73,7 +74,7 @@ internal fun AgyConditionalAlertPill(
     onClick: () -> Unit,
 ) {
     if (!ecoCfg.agyPluginEnabled) return
-    val agyState by ecosystem.agyController.state.collectAsState()
+    val agyState by ecosystem.agyController.state.collectAsStateWithLifecycle()
     AgyHomeAlertPill(
         snapshot = agyState.snapshot,
         pendingAlert = agyState.pendingAlert,
@@ -88,7 +89,7 @@ internal fun AgyMinusOneCardHost(
     onOpenAgents: () -> Unit,
 ) {
     if (!ecoCfg.agyPluginEnabled) return
-    val agyState by ecosystem.agyController.state.collectAsState()
+    val agyState by ecosystem.agyController.state.collectAsStateWithLifecycle()
     AgyMinusOneCard(
         snapshot = agyState.snapshot,
         pendingAlert = agyState.pendingAlert,
@@ -103,6 +104,7 @@ internal fun AgyControlCenterOverlay(
     isTv: Boolean,
     onBack: (() -> Unit)?,
     onBindFocusAction: ((() -> Unit) -> Unit)? = null,
+    isTabActive: Boolean = true,
 ) {
     val lang = ecoCfg.appLanguage.takeIf { it != "system" } ?: "en"
     AgentsControlCenterScreen(
@@ -116,5 +118,6 @@ internal fun AgyControlCenterOverlay(
         },
         onBack = onBack,
         onBindFocusAction = onBindFocusAction,
+        isTabActive = isTabActive,
     )
 }

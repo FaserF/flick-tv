@@ -4,6 +4,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+composeCompiler {
+    stabilityConfigurationFile = rootProject.layout.projectDirectory.file("compose_stability.conf")
+}
+
 android {
     namespace = "de.faserf.launcherux"
     compileSdk = 35

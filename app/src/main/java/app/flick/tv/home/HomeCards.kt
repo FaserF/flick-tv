@@ -211,24 +211,24 @@ internal fun ContinueCard(
                 }
             },
     ) {
-        val fallbackArtwork by produceState<Pair<android.graphics.drawable.Drawable?, android.graphics.drawable.Drawable?>?>(
-            initialValue = null,
-            key1 = item.packageName,
-            key2 = displayUrl == null,
-        ) {
+        val fallbackArtworkState = remember(item.packageName, displayUrl == null) {
+            mutableStateOf<Pair<android.graphics.drawable.Drawable?, android.graphics.drawable.Drawable?>?>(null)
+        }
+        val fallbackArtwork = fallbackArtworkState.value
+        LaunchedEffect(item.packageName, displayUrl == null) {
             if (displayUrl != null || item.packageName.isBlank()) {
-                value = null
-                return@produceState
+                fallbackArtworkState.value = null
+                return@LaunchedEffect
             }
             val bannerKey = "b:${item.packageName}"
             val iconKey = "i:${item.packageName}"
             val cachedBanner = fallbackArtworkCache[bannerKey]
             val cachedIcon = fallbackArtworkCache[iconKey]
             if (cachedBanner != null || cachedIcon != null || (bannerKey in missingFallbackArtwork && iconKey in missingFallbackArtwork)) {
-                value = cachedBanner to cachedIcon
-                return@produceState
+                fallbackArtworkState.value = cachedBanner to cachedIcon
+                return@LaunchedEffect
             }
-            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            fallbackArtworkState.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 val pm = context.packageManager
                 val b = cachedBanner ?: if (bannerKey in missingFallbackArtwork) null else runCatching { pm.getApplicationBanner(item.packageName) }.getOrNull()?.also { fallbackArtworkCache[bannerKey] = it } ?: run { missingFallbackArtwork.add(bannerKey); null }
                 val ic = cachedIcon ?: if (b != null || iconKey in missingFallbackArtwork) null else runCatching { pm.getApplicationIcon(item.packageName) }.getOrNull()?.also { fallbackArtworkCache[iconKey] = it } ?: run { missingFallbackArtwork.add(iconKey); null }

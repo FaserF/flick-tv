@@ -7,8 +7,8 @@ import app.flick.tv.homeassistant.HaCredentials
 import app.flick.tv.homeassistant.HaPolicy
 import app.flick.tv.platform.closeAsync
 import app.flick.tv.hometext.*
+import de.faserf.ecosystem.http.FaserfHttpPool
 import java.security.SecureRandom
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
@@ -43,9 +42,16 @@ class FlickBridgeClient(
     private val worker = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]) + Dispatchers.IO)
     private val store = BridgeStore(context.applicationContext)
     private val credentialsStore = HaCredentialStore(context.applicationContext)
-    private val client = OkHttpClient.Builder().connectTimeout(2, TimeUnit.SECONDS).writeTimeout(4, TimeUnit.SECONDS)
-        .readTimeout(0, TimeUnit.MILLISECONDS).callTimeout(0, TimeUnit.MILLISECONDS).pingInterval(20, TimeUnit.SECONDS)
-        .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build()
+    private val client = FaserfHttpPool.client(
+        connectTimeoutMs = 2_000L,
+        readTimeoutMs = 0L,
+        writeTimeoutMs = 4_000L,
+        callTimeoutMs = 0L,
+        pingIntervalMs = 20_000L,
+        followRedirects = false,
+        followSslRedirects = false,
+        retryOnConnectionFailure = false,
+    )
     private val mutable = MutableStateFlow(BridgeState())
     val state: StateFlow<BridgeState> = mutable.asStateFlow()
     private val homeTextLock = Any()
@@ -58,6 +64,7 @@ class FlickBridgeClient(
     private val connectionLock = Any()
     private var generation = 0L
     @Volatile private var closed = false
+    @Volatile private var paused = false
     private var session: Job? = null
     private var expiry: Job? = null
     private var pairingDeadline = 0L
@@ -174,6 +181,7 @@ class FlickBridgeClient(
 
     private suspend fun reconnectLocked() {
         stopLocked()
+        if (paused) return
         val saved = store.state()
         val credentials = credentialsStore.credentials()
         if (credentials == null) {
@@ -435,6 +443,31 @@ class FlickBridgeClient(
     }
     private fun isCurrent(epoch: Long) = synchronized(connectionLock) { !closed && generation == epoch }
     private suspend fun ready() { check(!closed) { "Integration is closed" }; initialized.await(); check(!closed) { "Integration is closed" } }
+    fun pause() {
+        synchronized(connectionLock) {
+            if (closed || paused) return
+            paused = true
+            generation++
+            active = null
+            clearHomeText()
+        }
+        session?.cancel()
+        session = null
+    }
+
+    fun resume() {
+        synchronized(connectionLock) {
+            if (closed || !paused) return
+            paused = false
+        }
+        worker.launch {
+            runCatching {
+                ready()
+                changes.withLock { reconnectLocked() }
+            }
+        }
+    }
+
     fun close() {
         synchronized(connectionLock) {
             if (closed) return

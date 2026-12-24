@@ -1,6 +1,7 @@
 package de.faserf.mediahub.controller
 
 import de.faserf.common.FaserfLogger
+import de.faserf.ecosystem.http.FaserfHttpPool
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,9 +31,8 @@ class TogetherRoomClient(
     private val tokenProvider: () -> String,
     private val onSync: (TogetherSyncEvent) -> Unit,
     private val onReaction: (String) -> Unit = {},
-    private val httpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(0, TimeUnit.MILLISECONDS)
+    private val httpClient: OkHttpClient = FaserfHttpPool.client(connectTimeoutMs = 8_000, readTimeoutMs = 0)
+        .newBuilder()
         .pingInterval(20, TimeUnit.SECONDS)
         .build(),
 ) {

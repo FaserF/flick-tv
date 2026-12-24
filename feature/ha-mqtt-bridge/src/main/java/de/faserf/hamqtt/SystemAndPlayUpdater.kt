@@ -317,7 +317,7 @@ class SystemAndPlayUpdater(
         }
         runCatching {
             val req = Request.Builder()
-                .url("${cfg.mediaHubUrl.trimEnd('/')}/api/extensions")
+                .url("${cfg.mediaHubUrl.trimEnd('/')}/api/v1/extensions")
                 .apply { if (cfg.mediaHubToken.isNotBlank()) header("Authorization", "Bearer ${cfg.mediaHubToken}") }
                 .build()
             http.newCall(req).execute().use { resp ->
@@ -367,7 +367,7 @@ class SystemAndPlayUpdater(
         onProgress(current.copy(phase = InstallPhase.INSTALLING, progressPct = 40))
         runCatching {
             val req = Request.Builder()
-                .url("${cfg.mediaHubUrl.trimEnd('/')}/api/extensions/update-all")
+                .url("${cfg.mediaHubUrl.trimEnd('/')}/api/v1/extensions/update-all")
                 .apply { if (cfg.mediaHubToken.isNotBlank()) header("Authorization", "Bearer ${cfg.mediaHubToken}") }
                 .post("{}".toRequestBody("application/json".toMediaType()))
                 .build()

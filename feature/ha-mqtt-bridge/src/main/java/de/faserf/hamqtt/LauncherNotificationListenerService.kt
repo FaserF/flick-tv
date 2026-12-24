@@ -111,13 +111,15 @@ class LauncherNotificationListenerService : NotificationListenerService() {
                 lastPlayStoreUpdateNotice = "$title $text".trim()
             }
         }
-        refreshMediaSession(this)
         refreshBadges(this)
         val notifExtras = sbn.notification?.extras
         val notifBody = "${notifExtras?.getCharSequence("android.title")?.toString().orEmpty()} ${notifExtras?.getCharSequence("android.text")?.toString().orEmpty()}".trim()
         if (notifBody.isNotBlank()) AutomationRuntimeBridge.dispatchNotification(pkg, notifBody)
         val curMedia = _media.value
-        if (curMedia.isActive) AutomationRuntimeBridge.dispatchMediaMetadata(curMedia.title, curMedia.artist)
+        if (curMedia.isActive && sbn.notification?.category == android.app.Notification.CATEGORY_TRANSPORT) {
+            refreshMediaSession(this)
+            AutomationRuntimeBridge.dispatchMediaMetadata(curMedia.title, curMedia.artist)
+        }
         CallSynergyDetector.onNotificationPosted(sbn)
         MessagingNotificationBridge.onNotificationPosted(sbn)
         val plConfig = de.faserf.hamqtt.phonelink.PhoneLinkConfigStore(this)
@@ -143,7 +145,7 @@ class LauncherNotificationListenerService : NotificationListenerService() {
     }
 
     private fun maybeForwardToTv(sbn: android.service.notification.StatusBarNotification) {
-        val cfg = de.faserf.common.EcosystemConfigStore(this).current
+        val cfg = de.faserf.common.EcosystemConfigStore.get(this).current
         if (!cfg.forwardPhoneNotificationsToTv || cfg.pairedTvDeviceId.isBlank()) return
         if (!de.faserf.common.DeviceModeHelper.isPhoneMode(this, cfg.formFactorOverride)) return
         val pkg = sbn.packageName ?: return

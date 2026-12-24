@@ -3,11 +3,16 @@ package de.faserf.hamqtt
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import de.faserf.common.EcosystemConfigStore
 
 class MqttBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
-            runCatching { HaMqttBridgeService.start(context) }
+            val isTv = context.packageManager.hasSystemFeature("android.software.leanback")
+            val alwaysOn = EcosystemConfigStore.readFastBootstrap(context).alwaysOnFleetBridge
+            if (isTv || alwaysOn) {
+                runCatching { HaMqttBridgeService.start(context) }
+            }
         }
     }
 }

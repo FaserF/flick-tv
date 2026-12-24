@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.videohub
 
+import android.content.Context
+import android.os.PowerManager
 import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedContent
@@ -71,6 +73,9 @@ fun InlineVideoFocusPreview(
 ) {
     val tier = LocalFaserfGlassTier.current
     val ctx = LocalContext.current
+    val powerSaveMode = remember(ctx) {
+        (ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isPowerSaveMode == true
+    }
     var previewActive by remember(videoUrlOrId) { mutableStateOf(false) }
     var frameIdx by remember(videoUrlOrId) { mutableIntStateOf(0) }
     var streamFailed by remember(videoUrlOrId) { mutableStateOf(false) }
@@ -85,12 +90,13 @@ fun InlineVideoFocusPreview(
         )
     }
     val useExoStream = previewActive &&
+        !powerSaveMode &&
         spec?.kind == VideoPreviewKind.DIRECT_STREAM &&
         !streamFailed &&
         tier != FaserfGlassTier.OLED_ZERO_BLUR
 
-    LaunchedEffect(focused, spec?.videoId) {
-        if (!focused || spec == null || tier == FaserfGlassTier.OLED_ZERO_BLUR) {
+    LaunchedEffect(focused, spec?.videoId, powerSaveMode) {
+        if (!focused || spec == null || powerSaveMode || tier == FaserfGlassTier.OLED_ZERO_BLUR) {
             previewActive = false
             videoReady = false
             frameIdx = 0

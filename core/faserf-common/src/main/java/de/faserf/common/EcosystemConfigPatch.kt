@@ -144,6 +144,7 @@ internal object EcosystemConfigPatch {
             googleHomeSourceMode = obj.optString("google_home_source_mode", cur.googleHomeSourceMode).ifBlank { "merged" },
             pluginAutoSyncEnabled = obj.optBoolean("plugin_auto_sync_enabled", cur.pluginAutoSyncEnabled),
             recommendation = RecommendationConfig.applyPatch(cur.recommendation, obj),
+            alwaysOnFleetBridge = obj.optBoolean("always_on_fleet_bridge", cur.alwaysOnFleetBridge),
         )
     }
 }

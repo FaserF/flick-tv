@@ -40,16 +40,21 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import kotlinx.coroutines.delay
 
 data class NowPlayingBannerState(
@@ -79,13 +84,18 @@ fun NowPlayingStudioCard(
     modifier: Modifier = Modifier,
 ) {
     val accent = if (state.isSpotify) Color(0xFF22C55E) else Color(0xFF38BDF8)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val ctx = LocalContext.current
     var livePosMs by remember(state.title, state.positionMs, state.isPlaying) { mutableLongStateOf(state.positionMs) }
 
-    LaunchedEffect(state.title, state.positionMs, state.isPlaying, state.durationMs) {
+    LaunchedEffect(lifecycleOwner, state.title, state.positionMs, state.isPlaying, state.durationMs) {
         livePosMs = state.positionMs
-        while (state.isPlaying && state.durationMs > 0L && livePosMs < state.durationMs) {
-            delay(1_000L)
-            livePosMs = (livePosMs + 1_000L).coerceAtMost(state.durationMs)
+        if (!state.isPlaying || state.durationMs <= 0L) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (livePosMs < state.durationMs) {
+                delay(1_000L)
+                livePosMs = (livePosMs + 1_000L).coerceAtMost(state.durationMs)
+            }
         }
     }
 
@@ -117,7 +127,9 @@ fun NowPlayingStudioCard(
                     modifier = Modifier.fillMaxSize(),
                 )
                 state.artworkUri.isNotBlank() -> AsyncImage(
-                    model = state.artworkUri,
+                    model = remember(state.artworkUri, ctx) {
+                        ImageRequest.Builder(ctx).data(state.artworkUri).size(172, 172).build()
+                    },
                     contentDescription = state.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),

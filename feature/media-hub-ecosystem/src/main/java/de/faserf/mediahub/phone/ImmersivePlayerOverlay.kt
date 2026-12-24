@@ -51,7 +51,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import de.faserf.designsystem.components.ElasticThinScrubber
 import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.designsystem.lyrics.SweptKaraokeLyricsView
@@ -157,8 +159,10 @@ fun ImmersivePlayerOverlay(
                             .background(Color(0xFF141822)),
                     ) {
                         if (!ui.track?.artworkUrl.isNullOrBlank()) {
+                            val artCtx = LocalContext.current
+                            val artUrl = ui.track?.artworkUrl.orEmpty()
                             AsyncImage(
-                                model = ui.track?.artworkUrl,
+                                model = remember(artUrl, artCtx) { ImageRequest.Builder(artCtx).data(artUrl).size(720, 720).build() },
                                 contentDescription = ui.track?.title,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize(),

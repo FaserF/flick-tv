@@ -67,7 +67,13 @@ import org.json.JSONObject
 
 private enum class SmartHomeTab { PINNED, LIGHTS, CLIMATE, SCENES, AMBILIGHT, WIDGETS }
 
-private val haHttpClient = OkHttpClient()
+private val haHttpClient: OkHttpClient by lazy {
+    OkHttpClient.Builder()
+        .connectionPool(okhttp3.ConnectionPool(4, 5, java.util.concurrent.TimeUnit.MINUTES))
+        .connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+        .build()
+}
 private val jsonMedia = "application/json".toMediaType()
 
 /** Touch-native Smart Home & Smart Widgets Control Center bottom sheet. */

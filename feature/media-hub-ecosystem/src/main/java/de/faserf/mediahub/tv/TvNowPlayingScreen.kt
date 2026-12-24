@@ -64,7 +64,9 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import de.faserf.designsystem.components.ElasticThinScrubber
 import de.faserf.designsystem.glass.TvAntiBandingBackdrop
 import de.faserf.designsystem.lyrics.SweptKaraokeLyricsView
@@ -156,8 +158,10 @@ fun TvNowPlayingScreen(
             ) {
                 Box(Modifier.size(260.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF141822))) {
                     if (!ui.track?.artworkUrl.isNullOrBlank()) {
+                        val artCtx = LocalContext.current
+                        val artUrl = ui.track?.artworkUrl.orEmpty()
                         AsyncImage(
-                            model = ui.track?.artworkUrl,
+                            model = remember(artUrl, artCtx) { ImageRequest.Builder(artCtx).data(artUrl).size(520, 520).build() },
                             contentDescription = ui.track?.title,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),

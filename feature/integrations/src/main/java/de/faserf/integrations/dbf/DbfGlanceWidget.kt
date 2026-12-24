@@ -24,7 +24,7 @@ import de.faserf.feature.integrations.R
 
 class DbfGlanceWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val cfg = EcosystemConfigStore(context).current
+        val cfg = EcosystemConfigStore.get(context).current
         val station = cfg.dbfFavoriteStations.split(",").map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
         val board = if (station.isNotBlank()) {
             DbfApiClient(baseUrlProvider = { cfg.dbfBaseUrl }).fetchDepartures(station, limit = 3).getOrNull()

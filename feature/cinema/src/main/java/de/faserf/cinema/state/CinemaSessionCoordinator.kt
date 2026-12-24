@@ -99,11 +99,14 @@ class CinemaSessionCoordinator(
     private val context: Context,
     val vaultManager: CinemaVaultManager,
     val settingsStore: CinemaSettingsStore,
-    val httpClient: OkHttpClient = OkHttpClient(),
+    val httpClient: OkHttpClient = CinemaHttpClients.base,
     val castPeerRegistry: CastPeerRegistry = CastPeerRegistry(),
     private val pairedStore: CastPairedPeerStore = InMemoryCastPairedPeerStore(),
 ) {
     private val appContext = context.applicationContext
+    private val ecosystemConfigStore: EcosystemConfigStore by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        EcosystemConfigStore.get(appContext)
+    }
 
     private val _pendingPairing = MutableStateFlow<CastSessionState.PairingRequired?>(null)
     val pendingPairing: StateFlow<CastSessionState.PairingRequired?> = _pendingPairing.asStateFlow()
@@ -157,7 +160,7 @@ class CinemaSessionCoordinator(
     }
 
     fun seerrClient(server: MediaServerConfig? = vaultManager.activeServer): SeerrClient? {
-        val runtime = runCatching { EcosystemConfigStore(appContext).current }.getOrNull()
+        val runtime = runCatching { ecosystemConfigStore.current }.getOrNull()
         val url = server?.seerrUrl?.takeIf { it.isNotBlank() }
             ?: runtime?.seerrUrl?.takeIf { it.isNotBlank() }
             ?: return null
@@ -167,7 +170,7 @@ class CinemaSessionCoordinator(
     }
 
     fun seerrAdminClient(server: MediaServerConfig? = vaultManager.activeServer): SeerrAdminAndIssuesClient {
-        val runtime = { runCatching { EcosystemConfigStore(appContext).current }.getOrNull() }
+        val runtime = { runCatching { ecosystemConfigStore.current }.getOrNull() }
         return SeerrAdminAndIssuesClient(
             baseUrlProvider = {
                 server?.seerrUrl?.takeIf { it.isNotBlank() }
@@ -182,7 +185,7 @@ class CinemaSessionCoordinator(
     }
 
     fun ratingsAggregator(): RatingsAggregator {
-        val runtime = runCatching { EcosystemConfigStore(appContext).current }.getOrNull()
+        val runtime = runCatching { ecosystemConfigStore.current }.getOrNull()
         return RatingsAggregator(
             config = RatingsConfig(mdbListApiKey = runtime?.mdblistApiKey?.takeIf { it.isNotBlank() }),
             httpClient = httpClient,

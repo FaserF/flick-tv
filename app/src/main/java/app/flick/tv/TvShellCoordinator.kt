@@ -351,6 +351,7 @@ internal fun TvShellCoordinator(
                         isTv = true,
                         onBack = { onSelectTab(LauncherTab.ForYou) },
                         onBindFocusAction = activeBinder,
+                        isTabActive = isTabActive,
                     )
                     LauncherTab.Widgets -> {
                         LaunchedEffect(isTabActive) {

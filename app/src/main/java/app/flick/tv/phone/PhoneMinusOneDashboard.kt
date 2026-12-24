@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flick.tv.R
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import de.faserf.cast.handoff.HandoffContentKind
 import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.common.FaserfRuntimeConfig
@@ -248,7 +249,10 @@ fun PhoneMinusOneDashboard(
                             contentAlignment = Alignment.Center,
                         ) {
                             if (deck.artworkUrl.isNotBlank()) {
-                                AsyncImage(model = deck.artworkUrl, contentDescription = deck.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                val deckReq = remember(deck.artworkUrl) {
+                                    ImageRequest.Builder(context).data(deck.artworkUrl).size(156, 156).crossfade(false).build()
+                                }
+                                AsyncImage(model = deckReq, contentDescription = deck.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                             } else {
                                 Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color(0xFF93C5FD))
                             }
@@ -407,7 +411,11 @@ private fun DashboardMediaCard(
         Column {
             Box(modifier = Modifier.fillMaxWidth().height(106.dp).background(Color(0xFF1E293B))) {
                 if (!thumbUrl.isNullOrBlank()) {
-                    AsyncImage(model = thumbUrl, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    val thumbCtx = LocalContext.current
+                    val thumbReq = remember(thumbUrl) {
+                        ImageRequest.Builder(thumbCtx).data(thumbUrl).size(512, 288).crossfade(false).build()
+                    }
+                    AsyncImage(model = thumbReq, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
                 if (!videoIdForPreview.isNullOrBlank()) {
                     InlineVideoFocusPreview(focused = previewArmed, videoUrlOrId = videoIdForPreview, thumbnailUrl = thumbUrl)

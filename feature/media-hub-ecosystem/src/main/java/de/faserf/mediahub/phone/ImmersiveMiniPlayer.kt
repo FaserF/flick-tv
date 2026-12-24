@@ -44,7 +44,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import de.faserf.designsystem.components.BeatReactiveBars
 import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.designsystem.glass.faserfLiquidGlass
@@ -109,8 +111,9 @@ fun ImmersiveMiniPlayer(
             ) {
                 Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFF1E293B)), contentAlignment = Alignment.Center) {
                     if (track.artworkUrl.isNotBlank()) {
+                        val artCtx = LocalContext.current
                         AsyncImage(
-                            model = track.artworkUrl,
+                            model = remember(track.artworkUrl, artCtx) { ImageRequest.Builder(artCtx).data(track.artworkUrl).size(120, 120).build() },
                             contentDescription = track.title,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),

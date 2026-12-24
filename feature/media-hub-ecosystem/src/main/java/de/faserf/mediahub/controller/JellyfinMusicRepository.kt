@@ -9,6 +9,7 @@ import de.faserf.cinemaproto.vault.MediaServerKind
 import de.faserf.common.FaserfLogger
 import de.faserf.common.FaserfRuntimeConfig
 import de.faserf.designsystem.lyrics.LyricLine
+import de.faserf.ecosystem.http.FaserfHttpPool
 import de.faserf.designsystem.lyrics.LyricWord
 import de.faserf.mediacore.sync.PlaybackTrack
 import kotlinx.coroutines.CancellationException
@@ -37,10 +38,7 @@ data class ServerMusicSnapshot(
  */
 class JellyfinMusicRepository(
     private val configProvider: () -> MediaServerConfig?,
-    private val httpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .build(),
+    private val httpClient: OkHttpClient = FaserfHttpPool.client(connectTimeoutMs = 8_000, readTimeoutMs = 20_000),
 ) {
     private var cachedKey: String = ""
     private var cachedMusicApi: MusicApi? = null

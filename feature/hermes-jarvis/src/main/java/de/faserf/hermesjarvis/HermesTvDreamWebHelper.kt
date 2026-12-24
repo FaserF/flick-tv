@@ -171,7 +171,7 @@ internal fun createConfiguredHaWebView(
     onLoaded: () -> Unit,
     onNativeFallback: () -> Unit,
 ): WebView {
-    val auth = HaAuthManager(EcosystemConfigStore(context))
+    val auth = HaAuthManager(EcosystemConfigStore.get(context))
     var readyEmitted = false
     var pollToken = 0
 

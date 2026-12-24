@@ -3,25 +3,37 @@ package app.flick.tv.homeassistant
 import android.content.Context
 import app.flick.tv.platform.closeAsync
 import de.faserf.common.FaserfLogger
+import de.faserf.ecosystem.http.FaserfHttpPool
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.*
-import okhttp3.OkHttpClient
 import org.json.JSONObject
 
 /** Selected Home Assistant controls with live state updates and private credentials. */
 class HomeAssistantRepository(context: Context, scope: CoroutineScope) {
     private val worker = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]) + Dispatchers.IO)
     private val store = HaCredentialStore(context.applicationContext)
-    private val client = OkHttpClient.Builder().connectTimeout(1500, TimeUnit.MILLISECONDS)
-        .readTimeout(2500, TimeUnit.MILLISECONDS).writeTimeout(2500, TimeUnit.MILLISECONDS)
-        .callTimeout(4, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false)
-        .retryOnConnectionFailure(false).build()
-    private val eventsClient = client.newBuilder().readTimeout(0, TimeUnit.MILLISECONDS)
-        .callTimeout(0, TimeUnit.MILLISECONDS).pingInterval(20, TimeUnit.SECONDS).build()
+    private val client = FaserfHttpPool.client(
+        connectTimeoutMs = 1500L,
+        readTimeoutMs = 2500L,
+        writeTimeoutMs = 2500L,
+        callTimeoutMs = 4000L,
+        followRedirects = false,
+        followSslRedirects = false,
+        retryOnConnectionFailure = false,
+    )
+    private val eventsClient = FaserfHttpPool.client(
+        connectTimeoutMs = 1500L,
+        readTimeoutMs = 0L,
+        writeTimeoutMs = 2500L,
+        callTimeoutMs = 0L,
+        pingIntervalMs = 20_000L,
+        followRedirects = false,
+        followSslRedirects = false,
+        retryOnConnectionFailure = false,
+    )
     private val transport = HaTransport(client)
     private val initialized = CompletableDeferred<Unit>()
     private val settingsLock = Mutex()
@@ -48,6 +60,7 @@ class HomeAssistantRepository(context: Context, scope: CoroutineScope) {
     val controls: StateFlow<List<HaControl>> = mutableControls.asStateFlow()
     @Volatile private var credentials: HaCredentials? = null
     @Volatile private var closed = false
+    @Volatile private var paused = false
     private var session: Job? = null
     private var stream: HaEventStream? = null
 
@@ -273,6 +286,7 @@ class HomeAssistantRepository(context: Context, scope: CoroutineScope) {
         displayMonitor.select(configuration.value.displayPowerEntity?.entityId); publishDisplayPower()
         val connection = credentials ?: run { mutableConnectionState.value = HaConnectionState.NotConfigured; return }
         if (closed) { mutableConnectionState.value = HaConnectionState.NotConfigured; return }
+        if (paused) return
         val epoch = generation.get()
         health = HaConnectionHealth(httpAvailable = authenticatedHttp || (keepHttp && health.httpAvailable))
         mutableConnectionState.value = health.state
@@ -290,8 +304,10 @@ class HomeAssistantRepository(context: Context, scope: CoroutineScope) {
             if (!health.httpAvailable) checkConnection(connection, epoch)
             if (connectionState.value == HaConnectionState.Connected) refresh()
             while (isActive) {
-                delay(15_000); checkConnection(connection, epoch)
-                if (events?.connected != true && connectionState.value == HaConnectionState.Connected) refresh()
+                delay(15_000)
+                if (events?.connected == true) continue
+                checkConnection(connection, epoch)
+                if (connectionState.value == HaConnectionState.Connected) refresh()
             }
         }
     }
@@ -342,6 +358,21 @@ class HomeAssistantRepository(context: Context, scope: CoroutineScope) {
     private fun requireCredentials() = credentials ?: throw HaException("Connect Home Assistant first")
     @Synchronized private fun snapshot() = requireCredentials() to generation.get()
     private suspend fun ready() { if (closed) throw HaException("Home Assistant is closed"); initialized.await(); if (closed) throw HaException("Home Assistant is closed") }
+
+    @Synchronized fun pause() {
+        if (closed || paused) return
+        paused = true
+        session?.cancel()
+        session = null
+        stream?.close()
+        stream = null
+    }
+
+    @Synchronized fun resume() {
+        if (closed || !paused) return
+        paused = false
+        restartSession(keepHttp = true)
+    }
 
     @Synchronized fun close() {
         if (closed) return

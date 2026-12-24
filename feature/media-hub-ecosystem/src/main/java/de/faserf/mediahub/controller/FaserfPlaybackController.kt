@@ -110,7 +110,19 @@ class FaserfPlaybackController(
     internal var pendingMove: QueueDragMath.PendingMove? = null
     private var sleepTimerJob: Job? = null
     private var tickerJob: Job? = null
+    @Volatile internal var uiTickerForeground: Boolean = true
     internal var lastSkippedTargetMs: Long = -1L
+
+    internal fun syncTickerState() {
+        val playing = _uiState.value.isPlaying
+        de.faserf.mediahub.wallpaper.LyricsLiveWallpaperService.externalPlaying = playing
+        if (playing) {
+            if (tickerJob?.isActive != true) tickerJob = launchTickerLoop()
+        } else {
+            tickerJob?.cancel()
+            tickerJob = null
+        }
+    }
 
     init {
         val cfg = configStore.current
@@ -135,8 +147,9 @@ class FaserfPlaybackController(
         bindMediaControllerAsync()
         startSocketObserver()
         observeTogetherConnection()
-        tickerJob?.cancel()
-        tickerJob = launchTickerLoop()
+        scope.launch {
+            uiState.collect { syncTickerState() }
+        }
     }
 
     private fun observeTogetherConnection() {
@@ -434,8 +447,21 @@ class FaserfPlaybackController(
     }
 
     fun transitionFrame(progress01: Float) = TransitionEngine.evaluate(_uiState.value.transitionStyle, progress01)
-    fun connect() { socket.connect() }
-    fun disconnect() { togetherClient.disconnect(); socket.close() }
+    fun connect() { resumeSocket() }
+    fun disconnect() { togetherClient.disconnect(); pauseSocket() }
+
+    /** Disconnects `PlaybackSocket` and throttles UI ticker to 1s while activity is stopped. */
+    fun pauseSocket() {
+        uiTickerForeground = false
+        socket.close()
+    }
+
+    /** Reconnects `PlaybackSocket` and restores 100ms foreground ticker cadence while playing. */
+    fun resumeSocket() {
+        uiTickerForeground = true
+        socket.connect()
+        syncTickerState()
+    }
 
     companion object {
         internal const val TAG = "FaserfPlaybackCtrl"

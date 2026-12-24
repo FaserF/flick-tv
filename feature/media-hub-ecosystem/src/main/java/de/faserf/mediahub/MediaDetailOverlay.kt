@@ -52,7 +52,9 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.MediaRatings
 import de.faserf.common.MediaRatingsEngine
@@ -113,8 +115,9 @@ fun MediaDetailOverlay(
 
     Box(Modifier.fillMaxSize().background(Color(0xF5020617))) {
         if (item.heroImageUrl.isNotBlank()) {
+            val heroCtx = LocalContext.current
             AsyncImage(
-                model = item.heroImageUrl,
+                model = remember(item.heroImageUrl, heroCtx) { ImageRequest.Builder(heroCtx).data(item.heroImageUrl).size(1280, 720).build() },
                 contentDescription = item.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -296,8 +299,9 @@ fun MediaDetailOverlay(
 
             // Right poster preview card
             if (item.posterUrl.isNotBlank() && !item.isLive) {
+                val posterCtx = LocalContext.current
                 AsyncImage(
-                    model = item.posterUrl,
+                    model = remember(item.posterUrl, posterCtx) { ImageRequest.Builder(posterCtx).data(item.posterUrl).size(400, 600).build() },
                     contentDescription = item.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier

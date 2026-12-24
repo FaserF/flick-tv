@@ -120,9 +120,8 @@ class JellyfinExtendedClient(
     private fun userId(): String = userIdProvider().trim()
 
     companion object {
-        private val defaultClient = OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(10, TimeUnit.SECONDS)
-            .build()
+        private val defaultClient: OkHttpClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+            de.faserf.cinema.state.CinemaHttpClients.apiClient(5, 10)
+        }
     }
 }

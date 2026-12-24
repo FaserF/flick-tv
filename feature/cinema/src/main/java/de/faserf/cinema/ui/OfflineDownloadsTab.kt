@@ -107,7 +107,12 @@ fun OfflineDownloadsTab(
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             meta?.posterUrl?.takeIf { it.isNotBlank() }?.let { url ->
                                 AsyncImage(
-                                    model = url,
+                                    model = CinemaImageSizing.imageRequest(
+                                        context = context,
+                                        url = url,
+                                        widthPx = 132,
+                                        heightPx = 198,
+                                    ),
                                     contentDescription = displayTitle,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.size(width = 44.dp, height = 66.dp).clip(RoundedCornerShape(6.dp)),

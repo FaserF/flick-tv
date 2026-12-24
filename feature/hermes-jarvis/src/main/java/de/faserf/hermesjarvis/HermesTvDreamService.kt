@@ -21,6 +21,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.Date
@@ -33,6 +36,11 @@ import java.util.concurrent.Executors
  * - 1:1 ambient fallback UI with conditional HA-offline pill, 30s health probe & flash-free recovery.
  */
 class HermesTvDreamService : DreamService() {
+    companion object {
+        private val _isDreaming = MutableStateFlow(false)
+        val isDreaming: StateFlow<Boolean> = _isDreaming.asStateFlow()
+    }
+
     private val handler = Handler(Looper.getMainLooper())
     private val dreamScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val refreshPool = Executors.newSingleThreadExecutor()
@@ -404,6 +412,7 @@ class HermesTvDreamService : DreamService() {
 
     override fun onDreamingStarted() {
         super.onDreamingStarted()
+        _isDreaming.value = true
         window?.decorView?.animate()?.cancel()
         window?.decorView?.let { v ->
             if (animatorScale() <= 0f) {
@@ -439,6 +448,7 @@ class HermesTvDreamService : DreamService() {
     }
 
     override fun onDreamingStopped() {
+        _isDreaming.value = false
         nowPlayingJob?.cancel(); nowPlayingJob = null
         kenBurnsAnim?.cancel()
         window?.decorView?.animate()?.alpha(0f)?.setDuration(220L)?.start()
@@ -452,6 +462,7 @@ class HermesTvDreamService : DreamService() {
     }
 
     override fun onDestroy() {
+        _isDreaming.value = false
         dreamScope.cancel()
         runCatching { haWebView?.destroy() }; haWebView = null
         refreshPool.shutdownNow(); wallpaperPool.shutdownNow(); super.onDestroy()

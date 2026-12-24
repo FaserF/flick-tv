@@ -140,6 +140,7 @@ data class FaserfRuntimeConfig(
     val googleHomeSourceMode: String = "merged",
     val pluginAutoSyncEnabled: Boolean = true,
     val recommendation: RecommendationSettings = RecommendationSettings(),
+    val alwaysOnFleetBridge: Boolean = false,
 ) {
     val mqttConfigured: Boolean get() = mqttHost.isNotBlank()
     val haConfigured: Boolean get() = haUrl.isNotBlank()
@@ -168,25 +169,15 @@ data class FaserfRuntimeConfig(
 
 class EcosystemConfigStore(context: Context) {
     private val appContext = context.applicationContext
-    private val prefs: SharedPreferences = createEncryptedPrefs(appContext)
-    private val _state = MutableStateFlow(load())
+    private val prefs: SharedPreferences = EcosystemConfigBootstrap.getOrCreateEncryptedPrefs(appContext)
+    private val _state = MutableStateFlow(load().also { EcosystemConfigBootstrap.persistFast(appContext, it) })
     val state: StateFlow<FaserfRuntimeConfig> = _state.asStateFlow()
 
     val current: FaserfRuntimeConfig get() = _state.value
 
-    private fun createEncryptedPrefs(ctx: Context): SharedPreferences = runCatching {
-        val masterKey = MasterKey.Builder(ctx)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build()
-        EncryptedSharedPreferences.create(
-            ctx,
-            "faserf_ecosystem_secure",
-            masterKey,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-        )
-    }.getOrElse {
-        ctx.getSharedPreferences("faserf_ecosystem_fallback", Context.MODE_PRIVATE)
+    companion object {
+        fun get(context: Context): EcosystemConfigStore = EcosystemConfigBootstrap.getOrCreateStore(context)
+        fun readFastBootstrap(context: Context): EcosystemFastBootstrap = EcosystemConfigBootstrap.readFast(context)
     }
 
     private fun defaultDeviceId(): String {
@@ -335,10 +326,13 @@ class EcosystemConfigStore(context: Context) {
         googleHomeSourceMode = prefs.getString("google_home_source_mode", "merged").orEmpty().ifBlank { "merged" },
         pluginAutoSyncEnabled = prefs.getBoolean("plugin_auto_sync_enabled", true),
         recommendation = RecommendationConfig.load(prefs),
+        alwaysOnFleetBridge = prefs.getBoolean("always_on_fleet_bridge", false),
     )
 
     fun update(transform: (FaserfRuntimeConfig) -> FaserfRuntimeConfig) {
-        val next = transform(_state.value)
+        val prev = _state.value
+        val next = transform(prev)
+        if (next == prev) return
         prefs.edit()
             .putString("device_id", next.deviceId)
             .putString("device_name", next.deviceName)
@@ -467,10 +461,14 @@ class EcosystemConfigStore(context: Context) {
             .putBoolean("google_home_gemini_voice_enabled", next.googleHomeGeminiVoiceEnabled)
             .putString("google_home_source_mode", next.googleHomeSourceMode.ifBlank { "merged" })
             .putBoolean("plugin_auto_sync_enabled", next.pluginAutoSyncEnabled)
+            .putBoolean("always_on_fleet_bridge", next.alwaysOnFleetBridge)
             .let { RecommendationConfig.save(it, next.recommendation) }
             .apply()
         FaserfLocaleManager.persistFastMode(appContext, next.appLanguage)
         _state.value = next
+        EcosystemConfigBootstrap.persistFast(appContext, next)
+        FaserfLocaleManager.persistFastMode(appContext, next.appLanguage)
+        EcosystemConfigBootstrap.writeDeltaAsync(prefs, prev, next)
     }
 
     fun applyJsonPatch(obj: JSONObject) = update { cur -> FaserfRuntimeConfig.applyJsonPatch(cur, obj) }

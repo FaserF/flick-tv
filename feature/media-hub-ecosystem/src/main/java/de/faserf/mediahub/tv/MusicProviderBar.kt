@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,7 +40,9 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import de.faserf.cinemaproto.api.MusicBitratePreset
 import de.faserf.designsystem.tokens.FaserfTvTokens
 import de.faserf.mediacore.sync.PlaybackTrack
@@ -255,7 +258,13 @@ private fun ServerTile(
                 contentAlignment = Alignment.Center,
             ) {
                 if (imageUrl.isNotBlank()) {
-                    AsyncImage(model = imageUrl, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    val ctx = LocalContext.current
+                    AsyncImage(
+                        model = remember(imageUrl, ctx) { ImageRequest.Builder(ctx).data(imageUrl).size(240, 240).build() },
+                        contentDescription = title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 } else {
                     Icon(if (isArtist) Icons.Default.Person else Icons.Default.Album, null, tint = Color(0xFF7DD3FC), modifier = Modifier.size(32.dp))
                 }

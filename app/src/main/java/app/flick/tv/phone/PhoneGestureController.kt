@@ -1,27 +1,42 @@
 // SPDX-License-Identifier: MIT
 package app.flick.tv.phone
 
+import android.app.WallpaperManager
+import android.content.Context
+import android.os.Build
+import android.os.IBinder
+import android.view.View
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -65,6 +80,9 @@ class PhoneDrawerMotion(
 ) {
     private var dragOverride = mutableFloatStateOf(-1f)
     val progress = Animatable(0f)
+    var isDragging by mutableStateOf(false)
+        private set
+    val isSettledOpen: Boolean by derivedStateOf { !isDragging && currentFraction() >= 0.96f }
 
     /** Zero-allocation read of drawer progress (0f..1f) during 120Hz drags & settles. */
     fun currentFraction(): Float {
@@ -74,51 +92,44 @@ class PhoneDrawerMotion(
 
     fun open(initialVelocity: Float = 0f) {
         val start = currentFraction()
+        isDragging = false
         dragOverride.floatValue = -1f
         scope.launch {
             if (start != progress.value) progress.snapTo(start)
             progress.animateTo(
                 targetValue = 1f,
                 initialVelocity = initialVelocity,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
+                animationSpec = spring(dampingRatio = 0.94f, stiffness = 580f),
             )
         }
     }
 
     fun close(initialVelocity: Float = 0f) {
         val start = currentFraction()
+        isDragging = false
         dragOverride.floatValue = -1f
         scope.launch {
             if (start != progress.value) progress.snapTo(start)
             progress.animateTo(
                 targetValue = 0f,
                 initialVelocity = initialVelocity,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMedium,
-                ),
+                animationSpec = spring(dampingRatio = 0.96f, stiffness = 650f),
             )
         }
     }
 
     /** Zero coroutine allocation per 120Hz pointer frame. */
     fun snapDrag(deltaY: Float) {
-        val h = screenHeightPx().coerceAtLeast(320f)
+        if (!isDragging) isDragging = true
+        val shiftRangePx = (screenHeightPx() * 0.46f).coerceAtLeast(280f)
         val cur = currentFraction()
-        dragOverride.floatValue = (cur - deltaY / h).coerceIn(0f, 1f)
+        dragOverride.floatValue = (cur - deltaY / shiftRangePx).coerceIn(0f, 1f)
     }
 
-    fun settle(velocityYPxPerSec: Float) {
-        val h = screenHeightPx().coerceAtLeast(320f)
-        val normalizedVel = -velocityYPxPerSec / h
-        val shouldOpen = when {
-            normalizedVel > 0.65f -> true
-            normalizedVel < -0.65f -> false
-            else -> currentFraction() > 0.42f
-        }
+    fun settle(velocityYPxPerSec: Float, flickThresholdPxPerSec: Float = 950f) {
+        val shiftRangePx = (screenHeightPx() * 0.46f).coerceAtLeast(280f)
+        val normalizedVel = -velocityYPxPerSec / shiftRangePx
+        val shouldOpen = shouldSettleDrawerOpen(currentFraction(), velocityYPxPerSec, flickThresholdPxPerSec)
         if (shouldOpen) open(normalizedVel) else close(normalizedVel)
     }
 
@@ -154,17 +165,23 @@ class PhoneDrawerMotion(
 /** Pure helper checking if a held drag falls inside the Swipe-Up-and-Hold Recents zone. */
 fun isRecentsHoldProgress(progress: Float): Boolean = progress in 0.08f..0.62f
 
+/** Pure settle decision matching Pixel Launcher flick & threshold feel. */
+fun shouldSettleDrawerOpen(
+    fraction: Float,
+    velocityYPxPerSec: Float,
+    flickThresholdPxPerSec: Float = 950f,
+): Boolean = when {
+    -velocityYPxPerSec > flickThresholdPxPerSec -> true
+    velocityYPxPerSec > flickThresholdPxPerSec -> false
+    else -> fraction > 0.34f
+}
+
 /**
- * Edge-safe multi-touch gesture detector for the smartphone home screen:
- * - Excludes left/right system Back-Swipe edges and bottom QuickStep Recents/Home bar
- * - 1-finger vertical swipe up -> 1:1 finger-tracking App Drawer drag
- * - 1-finger swipe up & hold (185ms in mid zone) -> Recent Apps Overview
- * - 1-finger vertical swipe down -> Notification Shade / configured action
- * - 2-finger vertical swipe down -> Quick Settings
- * - 2-finger pinch-in -> Home Edit Overview
+ * Edge-safe multi-touch gesture detector permanently mounted (`pointerInput(Unit)`) so
+ * `isSettledOpen` / state updates never cancel an in-flight 120Hz swipe.
  */
 fun Modifier.phoneHomeGestures(
-    enabled: Boolean,
+    canStartGesture: () -> Boolean,
     scope: CoroutineScope,
     edgeExclusionPx: Float,
     bottomExclusionPx: Float,
@@ -174,15 +191,18 @@ fun Modifier.phoneHomeGestures(
     onSwipeUpAndHoldRecents: () -> Unit,
     onPinchIn: () -> Unit,
     onDrawerDragStart: () -> Unit,
-): Modifier = if (!enabled) this else this.pointerInput(enabled) {
+): Modifier = this.pointerInput(Unit) {
+    val flickThresholdPx = 380.dp.toPx()
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
+        if (!canStartGesture()) return@awaitEachGesture
         val w = size.width.toFloat()
         val h = size.height.toFloat()
-        // Strictly yield system edge Back-Swipe & bottom QuickStep Recents/Home zones to SystemUI!
         if (down.position.x < edgeExclusionPx || down.position.x > w - edgeExclusionPx) return@awaitEachGesture
         if (down.position.y > h - bottomExclusionPx) return@awaitEachGesture
 
+        val tracker = VelocityTracker()
+        tracker.addPosition(down.uptimeMillis, down.position)
         var totalDy = 0f
         var totalDx = 0f
         var draggingDrawer = false
@@ -190,9 +210,6 @@ fun Modifier.phoneHomeGestures(
         var twoFingerFired = false
         var swipeDownFired = false
         var holdJob: Job? = null
-        var lastMoveTime = down.uptimeMillis
-        var lastDy = 0f
-        var velocityY = 0f
 
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Main)
@@ -204,46 +221,30 @@ fun Modifier.phoneHomeGestures(
                 if (!twoFingerFired) {
                     val zoom = event.calculateZoom()
                     if (zoom < 0.84f) {
-                        twoFingerFired = true
-                        onPinchIn()
-                        pressed.forEach { it.consume() }
-                        break
+                        twoFingerFired = true; onPinchIn(); pressed.forEach { it.consume() }; break
                     }
-                    val avgDy = pressed.map { it.positionChange().y }.average().toFloat()
-                    totalDy += avgDy
+                    totalDy += pressed.map { it.positionChange().y }.average().toFloat()
                     if (totalDy > 90f) {
-                        twoFingerFired = true
-                        onTwoFingerSwipeDown()
-                        pressed.forEach { it.consume() }
-                        break
+                        twoFingerFired = true; onTwoFingerSwipeDown(); pressed.forEach { it.consume() }; break
                     }
                 }
                 continue
             }
 
-            if (recentsTriggered) {
-                pressed.first().consume()
-                continue
-            }
+            if (recentsTriggered) { pressed.first().consume(); continue }
 
             val change = pressed.first()
+            tracker.addPosition(change.uptimeMillis, change.position)
             val delta = change.positionChange()
-            val dt = (change.uptimeMillis - lastMoveTime).coerceAtLeast(1L)
-            lastMoveTime = change.uptimeMillis
             totalDx += delta.x
             totalDy += delta.y
-            lastDy = delta.y
-            velocityY = (lastDy / dt) * 1000f
 
             if (!draggingDrawer && !swipeDownFired && abs(totalDy) > 26f && abs(totalDy) > abs(totalDx) * 1.25f) {
                 if (totalDy < 0f) {
                     draggingDrawer = true
                     onDrawerDragStart()
                 } else if (totalDy > 72f) {
-                    swipeDownFired = true
-                    onSwipeDown()
-                    change.consume()
-                    break
+                    swipeDownFired = true; onSwipeDown(); change.consume(); break
                 }
             }
             if (draggingDrawer) {
@@ -254,9 +255,7 @@ fun Modifier.phoneHomeGestures(
                         holdJob = scope.launch {
                             delay(185L)
                             if (isRecentsHoldProgress(motion.currentFraction())) {
-                                recentsTriggered = true
-                                motion.close()
-                                onSwipeUpAndHoldRecents()
+                                recentsTriggered = true; motion.close(); onSwipeUpAndHoldRecents()
                             }
                         }
                     }
@@ -266,7 +265,67 @@ fun Modifier.phoneHomeGestures(
         }
         holdJob?.cancel()
         if (draggingDrawer && !recentsTriggered) {
-            motion.settle(velocityY)
+            motion.settle(tracker.calculateVelocity().y, flickThresholdPx)
         }
     }
 }
+
+/** Drives Android OS WallpaperManager zoom-out quantized to 0.02f steps (API 30+, reflection for hidden SystemApi). */
+@Composable
+fun HomeWallpaperZoomEffect(context: Context, view: View, motion: PhoneDrawerMotion) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+    LaunchedEffect(motion, view) {
+        var lastQ = -1f
+        val wm = runCatching { WallpaperManager.getInstance(context) }.getOrNull() ?: return@LaunchedEffect
+        val zoomMethod = runCatching {
+            WallpaperManager::class.java.getMethod("setWallpaperZoomOut", IBinder::class.java, Float::class.javaPrimitiveType)
+        }.getOrNull() ?: return@LaunchedEffect
+        snapshotFlow { (motion.currentFraction() * 50f).toInt() / 50f }.distinctUntilChanged().collect { q ->
+            val token = view.windowToken
+            if (q != lastQ && token != null) {
+                lastQ = q
+                runCatching { zoomMethod.invoke(wm, token, q.coerceIn(0f, 1f)) }
+            }
+        }
+    }
+}
+
+/** Pixel-staged Home layer transform (ModulateAlpha during active 120Hz transition only). */
+fun Modifier.pixelHomeLayer(
+    motion: PhoneDrawerMotion,
+    screenHeightPx: Float,
+    scaleProvider: () -> Float,
+    reachOffsetPx: () -> Float,
+): Modifier = graphicsLayer {
+    val p = motion.currentFraction()
+    val s = scaleProvider() * (1f - p * 0.05f)
+    scaleX = s; scaleY = s
+    alpha = (1f - (p / 0.42f)).coerceIn(0f, 1f)
+    translationY = reachOffsetPx() - (p * screenHeightPx * 0.07f)
+    compositingStrategy = if (p in 0.002f..0.998f) CompositingStrategy.ModulateAlpha else CompositingStrategy.Auto
+}
+
+/** Pixel-staged Drawer scrim skipping GPU draw completely when closed. */
+fun Modifier.pixelDrawerScrim(motion: PhoneDrawerMotion): Modifier =
+    drawWithContent { if (motion.currentFraction() > 0.002f) drawContent() }
+        .graphicsLayer { alpha = (motion.currentFraction() / 0.55f).coerceIn(0f, 0.95f) }
+
+/** Pixel-staged Drawer sheet skipping GPU draw completely when closed. */
+fun Modifier.pixelDrawerSheet(
+    motion: PhoneDrawerMotion,
+    screenHeightPx: Float,
+    isBackTarget: () -> Boolean,
+    backProgress: () -> Float,
+): Modifier = drawWithContent { if (motion.currentFraction() > 0.002f) drawContent() }
+    .graphicsLayer {
+        val p = motion.currentFraction()
+        if (p <= 0.002f) {
+            translationY = screenHeightPx; alpha = 0f
+        } else {
+            val bp = if (isBackTarget()) backProgress() else 0f
+            val backScale = 1f - bp * 0.08f
+            translationY = (1f - p) * (screenHeightPx * 0.24f) + bp * 90f
+            scaleX = backScale; scaleY = backScale
+            alpha = ((p - 0.12f) / 0.56f).coerceIn(0f, 1f)
+        }
+    }

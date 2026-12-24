@@ -3,6 +3,7 @@ package de.faserf.integrations.dbf
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import de.faserf.ecosystem.http.FaserfHttpPool
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -41,10 +42,7 @@ class DbfApiClient(
 
     companion object {
         const val DEFAULT_PUBLIC_DBF_URL = "https://dbf.finalrewind.org"
-        private val defaultClient = OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(8, TimeUnit.SECONDS)
-            .build()
+        private val defaultClient = FaserfHttpPool.client(connectTimeoutMs = 5_000, readTimeoutMs = 8_000)
 
         internal fun parseBoard(station: String, json: String, limit: Int = 12): DbfStationBoard {
             val root = JSONObject(json)

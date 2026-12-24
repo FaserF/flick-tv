@@ -3,12 +3,15 @@ package app.flick.tv.home
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import de.faserf.common.FaserfRuntimeConfig
 import de.faserf.common.MusicRecItem
 import de.faserf.common.SmartFeedAction
@@ -53,13 +56,15 @@ internal fun rememberSmartFeedCards(
             }
         }
     }
-    val playerUi = playerBadgeFlow?.collectAsState(initial = null)?.value
+    val playerUi = playerBadgeFlow?.collectAsStateWithLifecycle(initialValue = null)?.value
     var haCards by remember { mutableStateOf(loadCachedHaCards(context)) }
     var aiMusicCard by remember { mutableStateOf(loadCachedAiMusicCard(context)) }
     var hermesHubCard by remember { mutableStateOf<SmartFeedCard?>(null) }
     var omniTip by remember { mutableStateOf<String?>(null) }
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     LaunchedEffect(
+        lifecycleOwner,
         ecoCfg.haUrl,
         ecoCfg.haToken,
         ecoCfg.hermesHubEnabled,
@@ -73,29 +78,31 @@ internal fun rememberSmartFeedCards(
         ecoCfg.mediaHubTabEnabled,
         isPhoneMode,
     ) {
-        while (true) {
-            val freshHa = SmartFeedEngine.fetchHaBriefingCards(ecoCfg, isPhone = isPhoneMode)
-            if (freshHa != haCards && (freshHa.isNotEmpty() || !ecoCfg.haConfigured)) {
-                haCards = freshHa
-                saveCachedHaCards(context, freshHa)
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val freshHa = SmartFeedEngine.fetchHaBriefingCards(ecoCfg, isPhone = isPhoneMode)
+                if (freshHa != haCards && (freshHa.isNotEmpty() || !ecoCfg.haConfigured)) {
+                    haCards = freshHa
+                    saveCachedHaCards(context, freshHa)
+                }
+                val musicEnabled = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubTabEnabled
+                val freshMusic = if (musicEnabled) {
+                    runCatching { SmartMusicRecommendationEngine.fetchRecommendations(ecoCfg) }
+                        .getOrNull()
+                        ?.let { buildAiMusicPickCard(ecoCfg, it.hero) }
+                } else {
+                    null
+                }
+                if (freshMusic != aiMusicCard && (freshMusic != null || !musicEnabled)) {
+                    aiMusicCard = freshMusic
+                    saveCachedAiMusicCard(context, freshMusic)
+                }
+                val freshHub = SmartFeedEngine.fetchHermesHubTip(ecoCfg, isPhoneMode)
+                if (freshHub != hermesHubCard) hermesHubCard = freshHub
+                val freshOmni = SmartFeedEngine.fetchOmniRouteTip(ecoCfg, isPhoneMode)
+                if (freshOmni != omniTip) omniTip = freshOmni
+                delay(5 * 60 * 1000L)
             }
-            val musicEnabled = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubTabEnabled
-            val freshMusic = if (musicEnabled) {
-                runCatching { SmartMusicRecommendationEngine.fetchRecommendations(ecoCfg) }
-                    .getOrNull()
-                    ?.let { buildAiMusicPickCard(ecoCfg, it.hero) }
-            } else {
-                null
-            }
-            if (freshMusic != aiMusicCard && (freshMusic != null || !musicEnabled)) {
-                aiMusicCard = freshMusic
-                saveCachedAiMusicCard(context, freshMusic)
-            }
-            val freshHub = SmartFeedEngine.fetchHermesHubTip(ecoCfg, isPhoneMode)
-            if (freshHub != hermesHubCard) hermesHubCard = freshHub
-            val freshOmni = SmartFeedEngine.fetchOmniRouteTip(ecoCfg, isPhoneMode)
-            if (freshOmni != omniTip) omniTip = freshOmni
-            delay(5 * 60 * 1000L)
         }
     }
 

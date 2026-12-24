@@ -3,6 +3,7 @@ package de.faserf.integrations.tailscale
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import de.faserf.ecosystem.http.FaserfHttpPool
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -57,10 +58,7 @@ class TailscaleApiClient(
     }
 
     companion object {
-        private val defaultClient = OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(8, TimeUnit.SECONDS)
-            .build()
+        private val defaultClient = FaserfHttpPool.client(connectTimeoutMs = 5_000, readTimeoutMs = 8_000)
 
         internal fun parseNodes(json: String, isHeadscale: Boolean): TailnetSummary {
             val root = JSONObject(json)

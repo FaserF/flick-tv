@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package app.flick.tv
 
+import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
+import de.faserf.common.DeviceModeHelper
 import de.faserf.common.FaserfLogger
 import de.faserf.common.FaserfRuntimeConfig
 import de.faserf.virtualapps.VirtualAppManifest
@@ -15,6 +19,7 @@ import de.faserf.virtualapps.VirtualAppShortcutBridge
  * Android shortcuts via [VirtualAppShortcutBridge].
  */
 object AliasIconManager {
+    const val ALIAS_BOOTSTRAP = "app.flick.tv.BootstrapLauncherAlias"
     const val ALIAS_SETTINGS = "app.flick.tv.LauncherSettingsAlias"
     const val ALIAS_TV_REMOTE = "app.flick.tv.RemoteControlLauncherAlias"
     const val ALIAS_CINEMA = "app.flick.tv.CinemaLauncherAlias"
@@ -69,17 +74,85 @@ object AliasIconManager {
 
     private const val PREFS_NAME = "faserf_alias_prefs"
     private const val KEY_TV_REMOTE_ENABLED = "tv_remote_alias_enabled"
+    private const val KEY_ALIAS_EXPLICIT_PREFIX = "alias_explicit_"
+
+    data class AliasDesiredStates(
+        val bootstrap: Boolean,
+        val settings: Boolean,
+        val tvRemote: Boolean,
+        val cinema: Boolean,
+        val music: Boolean,
+        val video: Boolean,
+        val hermes: Boolean,
+    )
+
+    /** Pure policy resolver (unit-tested): hides launcher & module aliases on active phone Home. */
+    fun resolveAliasStates(
+        isTv: Boolean,
+        isDefaultHome: Boolean,
+        config: FaserfRuntimeConfig,
+        explicitOverrides: Map<String, Boolean>,
+    ): AliasDesiredStates {
+        if (isTv) {
+            return AliasDesiredStates(
+                bootstrap = false,
+                settings = !config.launcherTileHidden,
+                tvRemote = explicitOverrides[VirtualAppRegistry.CORE_TV_REMOTE] ?: false,
+                cinema = config.cinemaIconEnabled,
+                music = config.mediaHubIconEnabled,
+                video = config.videoIconEnabled,
+                hermes = config.hermesIconEnabled,
+            )
+        }
+        fun moduleOn(appId: String, configEnabled: Boolean): Boolean =
+            if (isDefaultHome) explicitOverrides[appId] == true else configEnabled
+        return AliasDesiredStates(
+            bootstrap = !isDefaultHome,
+            settings = moduleOn(VirtualAppRegistry.CORE_SETTINGS, !config.launcherTileHidden),
+            tvRemote = explicitOverrides[VirtualAppRegistry.CORE_TV_REMOTE] == true,
+            cinema = moduleOn(VirtualAppRegistry.CORE_CINEMA, config.cinemaIconEnabled),
+            music = moduleOn(VirtualAppRegistry.CORE_MUSIC, config.mediaHubIconEnabled),
+            video = moduleOn(VirtualAppRegistry.CORE_VIDEO, config.videoIconEnabled),
+            hermes = moduleOn(VirtualAppRegistry.CORE_HERMES, config.hermesIconEnabled),
+        )
+    }
+
+    fun isDefaultHomeLauncher(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val held = runCatching {
+                context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_HOME) == true
+            }.getOrDefault(false)
+            if (held) return true
+        }
+        return runCatching {
+            context.packageManager.resolveActivity(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+                PackageManager.MATCH_DEFAULT_ONLY,
+            )?.activityInfo?.packageName == context.packageName
+        }.getOrDefault(false)
+    }
 
     fun sync(context: Context, config: FaserfRuntimeConfig) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val tvRemoteDefault = !BuildConfig.TV_ONLY && !de.faserf.common.DeviceModeHelper.isTvHardware(context)
-        val tvRemoteEnabled = prefs.getBoolean(KEY_TV_REMOTE_ENABLED, tvRemoteDefault)
-        setEnabled(context, ALIAS_SETTINGS, !config.launcherTileHidden)
-        setEnabled(context, ALIAS_TV_REMOTE, tvRemoteEnabled)
-        setEnabled(context, ALIAS_CINEMA, config.cinemaIconEnabled)
-        setEnabled(context, ALIAS_MUSIC, config.mediaHubIconEnabled)
-        setEnabled(context, ALIAS_VIDEO, config.videoIconEnabled)
-        setEnabled(context, ALIAS_HERMES, config.hermesIconEnabled)
+        val isTv = BuildConfig.TV_ONLY || DeviceModeHelper.isTvHardware(context)
+        val isDefaultHome = isDefaultHomeLauncher(context)
+        val overrides = buildMap {
+            if (prefs.contains(KEY_TV_REMOTE_ENABLED)) {
+                put(VirtualAppRegistry.CORE_TV_REMOTE, prefs.getBoolean(KEY_TV_REMOTE_ENABLED, false))
+            }
+            aliasMap.keys.forEach { id ->
+                val k = "$KEY_ALIAS_EXPLICIT_PREFIX$id"
+                if (prefs.contains(k)) put(id, prefs.getBoolean(k, false))
+            }
+        }
+        val desired = resolveAliasStates(isTv, isDefaultHome, config, overrides)
+        setEnabled(context, ALIAS_BOOTSTRAP, desired.bootstrap)
+        setEnabled(context, ALIAS_SETTINGS, desired.settings)
+        setEnabled(context, ALIAS_TV_REMOTE, desired.tvRemote)
+        setEnabled(context, ALIAS_CINEMA, desired.cinema)
+        setEnabled(context, ALIAS_MUSIC, desired.music)
+        setEnabled(context, ALIAS_VIDEO, desired.video)
+        setEnabled(context, ALIAS_HERMES, desired.hermes)
         val coreManifests = VirtualAppRegistry.coreApps.map(::manifestWithResources)
         shortcutBridge(context).publishDynamicShortcuts(coreManifests)
     }
@@ -100,13 +173,14 @@ object AliasIconManager {
     }
 
     fun setAliasEnabled(context: Context, appId: String, enabled: Boolean): Boolean {
-        val className = aliasClassFor(appId) ?: return false
-        if (appId.trim().lowercase() == VirtualAppRegistry.CORE_TV_REMOTE) {
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .putBoolean(KEY_TV_REMOTE_ENABLED, enabled)
-                .apply()
+        val normalized = appId.trim().lowercase()
+        val className = aliasClassFor(normalized) ?: return false
+        val editor = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putBoolean("$KEY_ALIAS_EXPLICIT_PREFIX$normalized", enabled)
+        if (normalized == VirtualAppRegistry.CORE_TV_REMOTE) {
+            editor.putBoolean(KEY_TV_REMOTE_ENABLED, enabled)
         }
+        editor.apply()
         return setEnabled(context, className, enabled)
     }
 

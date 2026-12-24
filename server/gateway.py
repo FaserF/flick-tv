@@ -24,6 +24,7 @@ MEDIA_HUB_PREFIXES: tuple[str, ...] = (
     "/api/media/",
     "/api/playback/",
     "/api/extensions/",
+    "/api/v1/extensions/",
     "/api/cast/",
     "/api/together/",
     "/api/backups/",

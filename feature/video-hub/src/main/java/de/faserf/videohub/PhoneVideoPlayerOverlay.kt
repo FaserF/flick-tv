@@ -69,6 +69,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import de.faserf.ecosystem.http.FaserfHttpPool
 import kotlinx.coroutines.delay
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -125,8 +126,7 @@ fun PhoneVideoPlayerOverlay(
     val activeStream = resolved
     val exoPlayer = remember(activeStream?.streamUrl, retryKey) {
         if (activeStream == null) return@remember null
-        val http = OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build()
-        val dsFactory = OkHttpDataSource.Factory(http).apply {
+        val dsFactory = OkHttpDataSource.Factory(phoneVideoPlayerHttp).apply {
             if (activeStream.headers.isNotEmpty()) setDefaultRequestProperties(activeStream.headers)
         }
         val mime = when {
@@ -315,6 +315,8 @@ fun PhoneVideoPlayerOverlay(
         }
     }
 }
+
+private val phoneVideoPlayerHttp = FaserfHttpPool.client(connectTimeoutMs = 8_000, readTimeoutMs = 15_000)
 
 private fun formatVideoMs(ms: Long): String {
     val total = (ms / 1000L).coerceAtLeast(0L)

@@ -1,6 +1,7 @@
 package de.faserf.videohub
 
 import de.faserf.common.FaserfLogger
+import de.faserf.ecosystem.http.FaserfHttpPool
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -42,10 +43,7 @@ object VideoStreamResolver {
     private val VIDEO_ID_RE = Regex("^[A-Za-z0-9_-]{11}$")
     private val URL_ID_RE = Regex("(?:v=|youtu\\.be/|/shorts/|/embed/)([A-Za-z0-9_-]{11})")
 
-    private val defaultHttp = OkHttpClient.Builder()
-        .connectTimeout(7, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
-        .build()
+    private val defaultHttp = FaserfHttpPool.client(connectTimeoutMs = 7_000, readTimeoutMs = 10_000)
 
     fun extractVideoId(raw: String): String? {
         val clean = raw.trim()

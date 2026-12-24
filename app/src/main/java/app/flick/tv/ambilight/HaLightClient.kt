@@ -5,8 +5,8 @@ import de.faserf.common.FaserfLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
+import de.faserf.ecosystem.http.FaserfHttpPool
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
@@ -35,11 +35,11 @@ class HaLightClient(private val configStore: EcosystemConfigStore) {
         Thread(r, "ambilight-ha").apply { isDaemon = true }
     }
     private val dispatcher = singleThread.asCoroutineDispatcher()
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(4, TimeUnit.SECONDS)
-        .readTimeout(6, TimeUnit.SECONDS)
-        .writeTimeout(6, TimeUnit.SECONDS)
-        .build()
+    private val http = FaserfHttpPool.client(
+        connectTimeoutMs = 4_000L,
+        readTimeoutMs = 6_000L,
+        writeTimeoutMs = 6_000L,
+    )
 
     @Volatile
     private var lastTimeoutWarnMs: Long = 0L

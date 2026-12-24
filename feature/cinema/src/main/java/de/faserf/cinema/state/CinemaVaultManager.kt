@@ -33,9 +33,12 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class CinemaVaultManager(
     context: Context,
-    private val httpClient: OkHttpClient = OkHttpClient(),
+    private val httpClient: OkHttpClient = CinemaHttpClients.base,
 ) {
     private val appContext = context.applicationContext
+    private val ecosystemConfigStore: EcosystemConfigStore by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        EcosystemConfigStore.get(appContext)
+    }
     private val prefs: SharedPreferences = createEncryptedPrefs(appContext)
     private val clients = ConcurrentHashMap<String, MediaServerApiClient>()
 
@@ -104,7 +107,7 @@ class CinemaVaultManager(
 
     /** Re-reads [EcosystemConfigStore] and upserts/refreshes the legacy Jellyfin entry if configured. */
     fun syncFromEcosystemConfig(): Boolean {
-        val legacy = runCatching { EcosystemConfigStore(appContext).current }.getOrNull() ?: return false
+        val legacy = runCatching { ecosystemConfigStore.current }.getOrNull() ?: return false
         if (legacy.jellyfinUrl.isBlank()) return false
         val normalizedUrl = legacy.jellyfinUrl.trim().trimEnd('/')
         val existing = _vault.value.servers.firstOrNull {
@@ -140,7 +143,7 @@ class CinemaVaultManager(
         val primaryUrl = server.primaryBaseUrl.trim()
         if (primaryUrl.isBlank()) return
         runCatching {
-            val store = EcosystemConfigStore(appContext)
+            val store = ecosystemConfigStore
             store.update { current ->
                 current.copy(
                     jellyfinUrl = primaryUrl,
@@ -318,7 +321,7 @@ class CinemaVaultManager(
 
     private fun migrateFromEcosystemConfig(): MediaServerVault {
         return runCatching {
-            val legacy = EcosystemConfigStore(appContext).current
+            val legacy = ecosystemConfigStore.current
             if (legacy.jellyfinUrl.isBlank()) return MediaServerVault()
             buildLegacyServerVault(
                 jellyfinUrl = legacy.jellyfinUrl,

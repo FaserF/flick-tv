@@ -103,8 +103,8 @@ internal fun LauncherBackdropHost(
                         browseDirection = browseDirection,
                     )
                 } else {
-                    val reqWidth = if (isPhoneMode) 1080 else 1920
-                    val reqHeight = if (isPhoneMode) 1920 else 1080
+                    val reqWidth = if (isPhoneMode) 720 else 960
+                    val reqHeight = if (isPhoneMode) 1280 else 540
                     val bgReq = remember(staticBgUrl, reqWidth, reqHeight, context) {
                         ImageRequest.Builder(context)
                             .data(staticBgUrl)

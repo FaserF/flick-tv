@@ -18,6 +18,7 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
+import de.faserf.ecosystem.http.FaserfHttpPool
 import de.faserf.mediacore.engine.BiquadFilterMath
 import de.faserf.mediacore.engine.CrossfadeFilterAudioProcessor
 import de.faserf.mediahub.controller.FaserfPlaybackController
@@ -41,10 +42,9 @@ class FaserfMediaLibraryService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
-        configStore = EcosystemConfigStore(this)
-        val okHttp = OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
+        configStore = EcosystemConfigStore.get(this)
+        val okHttp = FaserfHttpPool.client(connectTimeoutMs = 10_000, readTimeoutMs = 30_000)
+            .newBuilder()
             .addInterceptor { chain ->
                 val reqUrl = chain.request().url.toString()
                 val builder = chain.request().newBuilder()

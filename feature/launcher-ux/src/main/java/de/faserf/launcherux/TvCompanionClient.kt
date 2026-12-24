@@ -3,6 +3,8 @@ package de.faserf.launcherux
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.os.Handler
+import android.os.Looper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,11 +49,13 @@ class TvCompanionClient(
 
     private var nsdManager: NsdManager? = null
     private var discoveryListener: NsdManager.DiscoveryListener? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val autoStopDiscoveryRunnable = Runnable { stopDiscovery() }
     private var ws: WebSocket? = null
     private var activeBaseUrl: String = ""
     private var activeToken: String = ""
 
-    fun startDiscovery() {
+    fun startDiscovery(timeoutMs: Long = DISCOVERY_TIMEOUT_MS) {
         stopDiscovery()
         runCatching {
             val mgr = context.getSystemService(Context.NSD_SERVICE) as NsdManager
@@ -80,10 +84,12 @@ class TvCompanionClient(
             }
             discoveryListener = listener
             mgr.discoverServices("_faserf-tv._tcp.", NsdManager.PROTOCOL_DNS_SD, listener)
+            mainHandler.postDelayed(autoStopDiscoveryRunnable, timeoutMs.coerceAtLeast(1_000L))
         }
     }
 
     fun stopDiscovery() {
+        mainHandler.removeCallbacks(autoStopDiscoveryRunnable)
         runCatching { discoveryListener?.let { nsdManager?.stopServiceDiscovery(it) } }
         discoveryListener = null
     }
@@ -181,8 +187,13 @@ class TvCompanionClient(
     }
 
     fun disconnect() {
+        stopDiscovery()
         runCatching { ws?.close(1000, "closed") }
         ws = null
         _connected.value = false
+    }
+
+    companion object {
+        const val DISCOVERY_TIMEOUT_MS = 15_000L
     }
 }

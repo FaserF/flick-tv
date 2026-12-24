@@ -31,11 +31,14 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,14 +72,18 @@ fun NowPlayingPill(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val media by LauncherNotificationListenerService.media.collectAsState()
+    val media by LauncherNotificationListenerService.media.collectAsStateWithLifecycle()
     var livePosMs by remember(media.title, media.positionMs, media.state) { mutableLongStateOf(media.positionMs) }
+    val lifecycleOwner = LocalLifecycleOwner.current
 
-    LaunchedEffect(media.title, media.positionMs, media.state, media.durationMs) {
+    LaunchedEffect(lifecycleOwner, media.title, media.positionMs, media.state, media.durationMs) {
         livePosMs = media.positionMs
-        while (media.state == "playing" && media.durationMs > 0L && livePosMs < media.durationMs) {
-            delay(1_000L)
-            livePosMs = (livePosMs + 1_000L).coerceAtMost(media.durationMs)
+        if (media.state != "playing" || media.durationMs <= 0L) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (livePosMs < media.durationMs) {
+                delay(1_000L)
+                livePosMs = (livePosMs + 1_000L).coerceAtMost(media.durationMs)
+            }
         }
     }
 

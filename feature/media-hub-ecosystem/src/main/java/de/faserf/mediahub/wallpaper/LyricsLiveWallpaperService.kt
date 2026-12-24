@@ -7,8 +7,10 @@ import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.service.wallpaper.WallpaperService
 import android.text.Layout
 import android.text.StaticLayout
@@ -32,7 +34,6 @@ import kotlin.math.sin
 /**
  * Live ambient lyrics wallpaper wired to [NowPlayingDreamBus]:
  * - Animates at ~30fps with dynamic track accent palette and synced lyric line ONLY when visible and playing.
- * - Drops to a calm low-power clock/ambient fallback when paused or idle.
  * - Drops strictly to 0fps on `onVisibilityChanged(false)` or `onSurfaceDestroyed`.
  */
 class LyricsLiveWallpaperService : WallpaperService() {
@@ -42,6 +43,8 @@ class LyricsLiveWallpaperService : WallpaperService() {
         private val handler = Handler(Looper.getMainLooper())
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         private var busJob: Job? = null
+        private val powerManager by lazy { getSystemService(PowerManager::class.java) }
+        private val audioManager by lazy { getSystemService(AudioManager::class.java) }
 
         private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val orbPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -80,12 +83,16 @@ class LyricsLiveWallpaperService : WallpaperService() {
         private var phase = 0.0
         private var currentSnap: DreamNowPlayingSnapshot? = NowPlayingDreamBus.state.value
 
+        private fun shouldAnimate(): Boolean =
+            visible &&
+                (externalPlaying || audioManager?.isMusicActive == true) &&
+                powerManager?.isPowerSaveMode != true
+
         private val drawLoop = object : Runnable {
             override fun run() {
                 if (!visible) return
                 drawFrame()
-                val isPlaying = currentSnap?.isPlaying == true
-                if (isPlaying) {
+                if (currentSnap?.isPlaying == true) {
                     phase += 0.018
                     handler.postDelayed(this, FRAME_ACTIVE_MS)
                 } else {
@@ -246,5 +253,9 @@ class LyricsLiveWallpaperService : WallpaperService() {
     private companion object {
         const val FRAME_ACTIVE_MS = 33L
         const val FRAME_IDLE_MS = 15_000L
+    }
+
+    companion object {
+        @Volatile var externalPlaying: Boolean = false
     }
 }
