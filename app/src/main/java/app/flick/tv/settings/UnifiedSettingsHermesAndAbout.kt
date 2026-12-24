@@ -4,6 +4,8 @@ package app.flick.tv.settings
 import android.content.Context
 import app.flick.tv.AliasIconManager
 import app.flick.tv.BuildConfig
+import app.flick.tv.updates.UpdatePhase
+import app.flick.tv.updates.UpdateState
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.settingsui.SettingsBadge
 import de.faserf.settingsui.SettingsCardGroup
@@ -18,6 +20,7 @@ import de.faserf.virtualapps.VirtualAppRegistry
 internal fun buildHermesAndAboutSections(
     context: Context,
     configStore: EcosystemConfigStore,
+    updateState: UpdateState = UpdateState(),
     onOpenHermes: () -> Unit,
     onOpenQrLogin: () -> Unit,
     onOpenUpdates: () -> Unit,
@@ -140,14 +143,21 @@ internal fun buildHermesAndAboutSections(
         ),
     )
 
+    val hasUpdate = updateState.phase == UpdatePhase.Available || updateState.phase == UpdatePhase.Ready
+    val updateBadge = if (hasUpdate) {
+        SettingsBadge("v${updateState.release?.version ?: "New"}", SettingsTone.PRIMARY)
+    } else {
+        null
+    }
     val aboutSection = SettingsSection(
         id = SettingsSchema.SECTION_UPDATES_ABOUT,
         title = "Updates & About",
-        subtitle = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · ${BuildConfig.TARGET_ABI}",
+        subtitle = if (hasUpdate) "Update v${updateState.release?.version.orEmpty()} ready · Installed v${BuildConfig.VERSION_NAME}" else "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · ${BuildConfig.TARGET_ABI}",
         iconKey = "info",
-        iconTint = SettingsTone.SUCCESS,
+        iconTint = if (hasUpdate) SettingsTone.PRIMARY else SettingsTone.SUCCESS,
+        badge = updateBadge,
         order = 9,
-        keywords = listOf("update", "version", "about", "license", "gpl", "credits", "docs"),
+        keywords = listOf("update", "ota", "version", "about", "license", "gpl", "credits", "docs"),
         groups = listOf(
             SettingsCardGroup(
                 id = "updates_meta",
@@ -162,11 +172,11 @@ internal fun buildHermesAndAboutSections(
                     ),
                     SettingsEntry.Action(
                         id = "check_updates",
-                        title = "Check for Updates",
-                        summary = "Query GitHub Releases (${cfg.launcherRepo})",
+                        title = "In-App OTA Updates",
+                        summary = if (hasUpdate) "Update v${updateState.release?.version.orEmpty()} available — download & install directly" else "Check, download & install signed releases directly (${cfg.launcherRepo})",
                         iconKey = "update",
                         iconTint = SettingsTone.INFO,
-                        badge = SettingsBadge("OTA", SettingsTone.INFO),
+                        badge = updateBadge ?: SettingsBadge("OTA", SettingsTone.INFO),
                         onClick = onOpenUpdates,
                     ),
                     SettingsEntry.Action(

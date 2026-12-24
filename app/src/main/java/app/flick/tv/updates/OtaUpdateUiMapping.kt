@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package app.flick.tv.updates
+
+import de.faserf.updater.ui.OtaUiPhase
+import de.faserf.updater.ui.OtaUpdateUiModel
+
+/**
+ * Pure JVM-testable mapper from [UpdateState] to centralized [OtaUpdateUiModel].
+ */
+fun mapUpdateStateToOtaModel(
+    state: UpdateState,
+    buildLabel: String,
+    downloadSizeLabel: String? = null,
+    permissionNeeded: Boolean = false,
+): OtaUpdateUiModel {
+    val phase = when (state.phase) {
+        UpdatePhase.Idle -> OtaUiPhase.Idle
+        UpdatePhase.Checking -> OtaUiPhase.Checking
+        UpdatePhase.Current -> OtaUiPhase.Current
+        UpdatePhase.Available -> OtaUiPhase.Available
+        UpdatePhase.Downloading -> OtaUiPhase.Downloading
+        UpdatePhase.Verifying -> OtaUiPhase.Verifying
+        UpdatePhase.Ready -> OtaUiPhase.Ready
+        UpdatePhase.Installing -> OtaUiPhase.Installing
+    }
+    return OtaUpdateUiModel(
+        currentVersion = state.currentVersion,
+        buildLabel = buildLabel,
+        phase = phase,
+        availableVersion = state.release?.version,
+        downloadSizeLabel = downloadSizeLabel,
+        progressPercent = state.progress,
+        statusMessage = state.message,
+        changelogMarkdown = state.changelog,
+        permissionNeeded = permissionNeeded,
+    )
+}

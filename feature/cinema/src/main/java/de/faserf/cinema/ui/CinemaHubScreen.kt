@@ -62,6 +62,10 @@ import de.faserf.cinema.state.CinemaSessionCoordinator
 import de.faserf.cinemaproto.api.MediaItem
 import de.faserf.cinemaproto.vault.MediaServerConfig
 import de.faserf.common.DeviceModeHelper
+import de.faserf.designsystem.components.TvStreamerAmbientBackdrop
+import de.faserf.designsystem.components.TvStreamerCategoryHeader
+import de.faserf.designsystem.components.TvStreamerPillTabBar
+import de.faserf.designsystem.components.TvStreamerTabItem
 
 enum class CinemaTab(val label: String, val icon: ImageVector) {
     DISCOVER("Discover", Icons.Rounded.Home),
@@ -98,37 +102,51 @@ fun CinemaHubScreen(
 
     Box(modifier = Modifier.fillMaxSize().background(CinemaColors.Bg)) {
         if (isTv) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                TvLeftRail(
-                    activeTab = activeTab,
-                    activeServerName = vault.activeServer?.name ?: "No Server",
-                    castConnected = castConnected,
-                    onSelectTab = { activeTab = it; selectedItem = null },
-                    onOpenServers = { showVaultWizard = true },
-                    onOpenCast = { showCastSheet = true },
-                )
-                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    CinemaTabContent(
-                        activeTab = activeTab,
-                        coordinator = coordinator,
-                        offlineStore = offlineStore,
-                        onOpenItem = { selectedItem = it },
-                        onPlayItem = { item, sourceId ->
-                            context.startActivity(
-                                CinemaPlayerIntentBuilder.playItem(
-                                    context,
-                                    serverId = item.serverId,
-                                    itemId = item.id,
-                                    title = item.name,
-                                    mediaSourceId = sourceId,
-                                    startMs = item.playbackPositionMs,
-                                ),
-                            )
-                        },
-                        onPlayChannel = { serverId, channelId, title ->
-                            context.startActivity(CinemaPlayerIntentBuilder.playLiveChannel(context, serverId, channelId, title))
+            TvStreamerAmbientBackdrop(accentColor = CinemaColors.Accent) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 44.dp, vertical = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    TvStreamerCategoryHeader(
+                        title = "Cinema",
+                        subtitle = vault.activeServer?.name ?: "No Server Configured",
+                        statusPill = if (castConnected) "Casting" else "TV Streamer",
+                        accentColor = CinemaColors.Accent,
+                        trailingContent = {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = { showVaultWizard = true }) { Text("Servers") }
+                                TextButton(onClick = { showCastSheet = true }) { Text(if (castConnected) "Cast Active" else "Cast") }
+                            }
                         },
                     )
+                    TvStreamerPillTabBar(
+                        tabs = CinemaTab.entries.map { TvStreamerTabItem(it.name, it.label) },
+                        selectedIndex = activeTab.ordinal,
+                        onSelect = { idx -> activeTab = CinemaTab.entries[idx]; selectedItem = null },
+                    )
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        CinemaTabContent(
+                            activeTab = activeTab,
+                            coordinator = coordinator,
+                            offlineStore = offlineStore,
+                            onOpenItem = { selectedItem = it },
+                            onPlayItem = { item, sourceId ->
+                                context.startActivity(
+                                    CinemaPlayerIntentBuilder.playItem(
+                                        context,
+                                        serverId = item.serverId,
+                                        itemId = item.id,
+                                        title = item.name,
+                                        mediaSourceId = sourceId,
+                                        startMs = item.playbackPositionMs,
+                                    ),
+                                )
+                            },
+                            onPlayChannel = { serverId, channelId, title ->
+                                context.startActivity(CinemaPlayerIntentBuilder.playLiveChannel(context, serverId, channelId, title))
+                            },
+                        )
+                    }
                 }
             }
         } else {

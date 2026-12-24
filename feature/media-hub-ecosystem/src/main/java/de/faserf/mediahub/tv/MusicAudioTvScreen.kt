@@ -58,6 +58,10 @@ import de.faserf.common.MusicRecItem
 import de.faserf.common.MusicRecShelf
 import de.faserf.common.SmartMusicDiscovery
 import de.faserf.common.SmartMusicRecommendationEngine
+import de.faserf.designsystem.components.TvStreamerAmbientBackdrop
+import de.faserf.designsystem.components.TvStreamerCategoryHeader
+import de.faserf.designsystem.components.TvStreamerPillTabBar
+import de.faserf.designsystem.components.TvStreamerTabItem
 import de.faserf.designsystem.tokens.FaserfTvTokens
 import de.faserf.mediacore.sync.PlaybackTrack
 import de.faserf.mediahub.cast.MusicCastBar
@@ -199,62 +203,42 @@ fun MusicAudioTvScreen(
         return
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.radialGradient(
-                        colorStops = arrayOf(
-                            0.0f to ui.palette.vibrant.copy(alpha = 0.16f),
-                            0.45f to ui.palette.dominant.copy(alpha = 0.08f),
-                            1.0f to Color.Transparent,
-                        ),
-                        center = Offset(1400f, 80f),
-                        radius = 1400f,
-                    ),
-                ),
-        )
+    TvStreamerAmbientBackdrop(accentColor = ui.palette.vibrant) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 44.dp, end = 44.dp, top = topContentInset + 8.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(start = 44.dp, end = 44.dp, top = topContentInset + 14.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        stringResource(R.string.media_music_audio),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = Color.White,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    val subtitle = ui.statusMessage.ifBlank {
-                        "${ui.activeProviderFilter.label} • ${ui.musicBitratePreset.label} • ${ui.transitionStyle.name} • EQ ${ui.eqPreset.name}"
-                    }
-                    Text(subtitle, color = Color(0xCCCBD5E1), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        onClick = { showCastPicker = true },
-                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                        colors = ClickableSurfaceDefaults.colors(
-                            containerColor = Color(0x661C1C22),
-                            contentColor = Color(0xFF38BDF8),
-                            focusedContainerColor = FaserfTvTokens.FocusFill,
-                            focusedContentColor = FaserfTvTokens.FocusInverseText,
-                        ),
-                    ) {
-                        Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Cast, "Cast", modifier = Modifier.size(15.dp))
-                            Text("Cast", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                    ActionChip("Now Playing", selected = true) { showFullNowPlaying = true }
-                }
+            val subtitle = ui.statusMessage.ifBlank {
+                "${ui.activeProviderFilter.label} • ${ui.musicBitratePreset.label} • ${ui.transitionStyle.name} • EQ ${ui.eqPreset.name}"
             }
+            TvStreamerCategoryHeader(
+                title = stringResource(R.string.media_music_audio),
+                subtitle = subtitle,
+                statusPill = ui.activeProviderFilter.label,
+                accentColor = Color(0xFF7DD3FC),
+                trailingContent = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            onClick = { showCastPicker = true },
+                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                            colors = ClickableSurfaceDefaults.colors(
+                                containerColor = Color(0x661C1C22),
+                                contentColor = Color(0xFF38BDF8),
+                                focusedContainerColor = FaserfTvTokens.FocusFill,
+                                focusedContentColor = FaserfTvTokens.FocusInverseText,
+                            ),
+                        ) {
+                            Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Cast, "Cast", modifier = Modifier.size(15.dp))
+                                Text("Cast", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        ActionChip("Now Playing", selected = true) { showFullNowPlaying = true }
+                    }
+                },
+            )
 
             MusicCastBar(bridge = controller.castBridge, onOpenPicker = { showCastPicker = true })
 
@@ -266,30 +250,15 @@ fun MusicAudioTvScreen(
                 },
             )
 
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
-                itemsIndexed(MusicTvSection.entries) { idx, item ->
-                    val active = item == section
-                    Surface(
-                        onClick = { if (item == MusicTvSection.NowPlaying) showFullNowPlaying = true else section = item },
-                        modifier = if (idx == 0) Modifier.focusRequester(entryFocus) else Modifier,
-                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                        colors = ClickableSurfaceDefaults.colors(
-                            containerColor = if (active) FaserfTvTokens.FocusFill else Color(0x55141822),
-                            contentColor = if (active) FaserfTvTokens.FocusInverseText else Color(0xFFE2E8F0),
-                            focusedContainerColor = FaserfTvTokens.FocusFill,
-                            focusedContentColor = FaserfTvTokens.FocusInverseText,
-                        ),
-                        border = ClickableSurfaceDefaults.border(
-                            focusedBorder = Border(BorderStroke(FaserfTvTokens.FocusBorderDp.dp, Color.White), shape = RoundedCornerShape(999.dp)),
-                        ),
-                    ) {
-                        Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(item.icon, item.label, modifier = Modifier.size(15.dp))
-                            Text(item.label, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                        }
-                    }
-                }
-            }
+            TvStreamerPillTabBar(
+                tabs = MusicTvSection.entries.map { TvStreamerTabItem(it.name, it.label) },
+                selectedIndex = section.ordinal,
+                onSelect = { idx ->
+                    val item = MusicTvSection.entries[idx]
+                    if (item == MusicTvSection.NowPlaying) showFullNowPlaying = true else section = item
+                },
+                firstTabFocusRequester = entryFocus,
+            )
 
             when (section) {
                 MusicTvSection.Shelves, MusicTvSection.Library -> ShelvesAndLibrarySection(

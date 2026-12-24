@@ -47,13 +47,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -61,7 +61,10 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.flick.tv.R
+import de.faserf.common.DeviceModeHelper
 import de.faserf.common.EcosystemConfigStore
+import de.faserf.settingsui.FaserfSetupWizardShell
+import de.faserf.settingsui.SetupWizardStepSpec
 import java.util.Locale
 
 /**
@@ -108,157 +111,119 @@ fun SetupWizardDialog(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.radialGradient(listOf(Color(0xF50B1628), Color(0xFC020617))))
-            .statusBarsPadding()
-            .displayCutoutPadding()
-            .navigationBarsPadding(),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 700.dp)
-                .padding(horizontal = 16.dp, vertical = 16.dp)
-                .clip(RoundedCornerShape(26.dp))
-                .background(Color(0xCC0F172A))
-                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(26.dp))
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            // Step progress indicator
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SetupStep.entries.forEachIndexed { idx, s ->
-                        Box(
-                            Modifier
-                                .size(width = if (s == step) 28.dp else 8.dp, height = 8.dp)
-                                .background(
-                                    if (idx <= step.ordinal) Color(0xFF38BDF8) else Color(0x38FFFFFF),
-                                    CircleShape,
-                                ),
-                        )
-                    }
-                }
-                Text(
-                    "${step.ordinal + 1} / ${SetupStep.entries.size}",
-                    color = Color(0xFF94A3B8),
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-
-            AnimatedContent(
-                targetState = step,
-                transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(110)) },
-                label = "WizardStep",
-            ) { current ->
-                when (current) {
-                    SetupStep.WELCOME -> WizardHeader(
-                        icon = Icons.Default.Home,
-                        accent = Color(0xFF38BDF8),
-                        title = stringResource(R.string.setup_welcome_title),
-                        body = stringResource(R.string.setup_welcome_body),
-                    )
-                    SetupStep.PERMISSIONS -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        WizardHeader(
-                            icon = Icons.Default.Security,
-                            accent = if (progress.allEssentialGranted) Color(0xFF34D399) else Color(0xFFFBBF24),
-                            title = stringResource(R.string.setup_perms_title),
-                            body = if (isDe) {
-                                "${progress.essentialGranted}/${progress.essentialTotal} wichtig · aktualisiert sich automatisch nach dem Zurückkehren."
-                            } else {
-                                "${progress.essentialGranted}/${progress.essentialTotal} essential ready · refreshes automatically when you return."
-                            },
-                        )
-                        val essential = permissions.filter { it.isEssential }
-                        val optional = permissions.filterNot { it.isEssential }
-                        SectionLabel(if (isDe) "Wichtig" else "Essential")
-                        essential.forEach { item ->
-                            PermissionRow(item, isDe) {
-                                runCatching { context.startActivity(buildSetupPermissionIntent(context, item.id)) }
-                            }
-                        }
-                        Spacer(Modifier.height(2.dp))
-                        SectionLabel(if (isDe) "Empfohlen" else "Recommended")
-                        optional.forEach { item ->
-                            PermissionRow(item, isDe) {
-                                runCatching { context.startActivity(buildSetupPermissionIntent(context, item.id)) }
-                            }
-                        }
-                    }
-                    SetupStep.PAIR_HUB -> WizardHeader(
-                        icon = Icons.Default.QrCode2,
-                        accent = Color(0xFF818CF8),
-                        title = stringResource(R.string.setup_pair_title),
-                        body = stringResource(R.string.setup_pair_body),
-                    )
-                    SetupStep.READY -> WizardHeader(
-                        icon = Icons.Default.CloudDownload,
-                        accent = Color(0xFF34D399),
-                        title = stringResource(R.string.setup_ready_title),
-                        body = stringResource(R.string.setup_ready_body),
-                    )
+    val isTv = remember(context) {
+        app.flick.tv.BuildConfig.TV_ONLY || !DeviceModeHelper.isPhoneMode(context, configStore.current.formFactorOverride)
+    }
+    val stepSpecs = remember(step, progress, isDe) {
+        listOf(
+            SetupWizardStepSpec(
+                id = SetupStep.WELCOME.name,
+                title = context.getString(R.string.setup_welcome_title),
+                subtitle = context.getString(R.string.setup_welcome_body),
+                iconKey = "home",
+                completed = step.ordinal > SetupStep.WELCOME.ordinal,
+            ),
+            SetupWizardStepSpec(
+                id = SetupStep.PERMISSIONS.name,
+                title = context.getString(R.string.setup_perms_title),
+                subtitle = if (isDe) {
+                    "${progress.essentialGranted}/${progress.essentialTotal} wichtig · aktualisiert sich automatisch."
+                } else {
+                    "${progress.essentialGranted}/${progress.essentialTotal} essential ready · refreshes automatically."
+                },
+                iconKey = "shield",
+                completed = progress.allEssentialGranted && step.ordinal > SetupStep.PERMISSIONS.ordinal,
+            ),
+            SetupWizardStepSpec(
+                id = SetupStep.PAIR_HUB.name,
+                title = context.getString(R.string.setup_pair_title),
+                subtitle = context.getString(R.string.setup_pair_body),
+                iconKey = "qr",
+                completed = configStore.current.hermesConfigured || step.ordinal > SetupStep.PAIR_HUB.ordinal,
+            ),
+            SetupWizardStepSpec(
+                id = SetupStep.READY.name,
+                title = context.getString(R.string.setup_ready_title),
+                subtitle = context.getString(R.string.setup_ready_body),
+                iconKey = "check",
+                completed = false,
+            ),
+        )
+    }
+    val primaryLabel = when (step) {
+        SetupStep.WELCOME -> stringResource(R.string.setup_continue)
+        SetupStep.PERMISSIONS -> if (progress.allEssentialGranted) stringResource(R.string.setup_continue) else stringResource(R.string.setup_skip_for_now)
+        SetupStep.PAIR_HUB -> stringResource(R.string.setup_open_qr)
+        SetupStep.READY -> stringResource(R.string.setup_finish)
+    }
+    val skipLabel = when (step) {
+        SetupStep.WELCOME -> stringResource(R.string.setup_skip)
+        SetupStep.PAIR_HUB -> stringResource(R.string.setup_skip)
+        SetupStep.READY -> stringResource(R.string.setup_restore_backup)
+        SetupStep.PERMISSIONS -> null
+    }
+    FaserfSetupWizardShell(
+        steps = stepSpecs,
+        activeIndex = step.ordinal,
+        primaryLabel = primaryLabel,
+        onPrimary = {
+            when (step) {
+                SetupStep.WELCOME -> setStep(SetupStep.PERMISSIONS)
+                SetupStep.PERMISSIONS -> setStep(resolveNextSetupStep(step))
+                SetupStep.PAIR_HUB -> onOpenQrLogin()
+                SetupStep.READY -> {
+                    configStore.update { it.copy(setupCompleted = true) }
+                    onFinish()
                 }
             }
-
-            // Action Footer
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (step != SetupStep.WELCOME) {
-                    SecondaryPill(stringResource(R.string.setup_back)) {
-                        setStep(resolveBackSetupStep(step))
+        },
+        backLabel = if (step != SetupStep.WELCOME) stringResource(R.string.setup_back) else null,
+        onBack = if (step != SetupStep.WELCOME) ({ setStep(resolveBackSetupStep(step)) }) else null,
+        skipLabel = skipLabel,
+        onSkip = when (step) {
+            SetupStep.WELCOME -> ({ configStore.update { it.copy(setupCompleted = true) }; onFinish() })
+            SetupStep.PAIR_HUB -> ({ setStep(SetupStep.READY) })
+            SetupStep.READY -> ({ onRestoreBackup(); configStore.update { it.copy(setupCompleted = true) }; onFinish() })
+            SetupStep.PERMISSIONS -> null
+        },
+        isTv = isTv,
+    ) { activeSpec ->
+        when (SetupStep.entries.firstOrNull { it.name == activeSpec.id } ?: SetupStep.WELCOME) {
+            SetupStep.WELCOME -> Text(
+                if (isDe) "Pixel 11 Pro / Android 18 Design auf dem Handy, Google TV Streamer Oberfläche auf dem TV."
+                else "Pixel 11 Pro / Android 18 design on Phone, Google TV Streamer experience on TV.",
+                color = Color(0xFF94A3B8),
+                fontSize = 13.5.sp,
+            )
+            SetupStep.PERMISSIONS -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val essential = permissions.filter { it.isEssential }
+                val optional = permissions.filterNot { it.isEssential }
+                SectionLabel(if (isDe) "Wichtig" else "Essential")
+                essential.forEach { item ->
+                    PermissionRow(item, isDe) {
+                        runCatching { context.startActivity(buildSetupPermissionIntent(context, item.id)) }
                     }
                 }
-                when (step) {
-                    SetupStep.WELCOME -> {
-                        SecondaryPill(stringResource(R.string.setup_skip)) {
-                            configStore.update { it.copy(setupCompleted = true) }
-                            onFinish()
-                        }
-                        PrimaryPill(stringResource(R.string.setup_continue)) {
-                            setStep(SetupStep.PERMISSIONS)
-                        }
-                    }
-                    SetupStep.PERMISSIONS -> {
-                        PrimaryPill(
-                            if (progress.allEssentialGranted) stringResource(R.string.setup_continue)
-                            else stringResource(R.string.setup_skip_for_now),
-                        ) {
-                            setStep(resolveNextSetupStep(step))
-                        }
-                    }
-                    SetupStep.PAIR_HUB -> {
-                        SecondaryPill(stringResource(R.string.setup_skip)) {
-                            setStep(SetupStep.READY)
-                        }
-                        PrimaryPill(stringResource(R.string.setup_open_qr)) {
-                            onOpenQrLogin()
-                        }
-                    }
-                    SetupStep.READY -> {
-                        SecondaryPill(stringResource(R.string.setup_restore_backup)) {
-                            onRestoreBackup()
-                            configStore.update { it.copy(setupCompleted = true) }
-                            onFinish()
-                        }
-                        PrimaryPill(stringResource(R.string.setup_finish)) {
-                            configStore.update { it.copy(setupCompleted = true) }
-                            onFinish()
-                        }
+                Spacer(Modifier.height(2.dp))
+                SectionLabel(if (isDe) "Empfohlen" else "Recommended")
+                optional.forEach { item ->
+                    PermissionRow(item, isDe) {
+                        runCatching { context.startActivity(buildSetupPermissionIntent(context, item.id)) }
                     }
                 }
             }
+            SetupStep.PAIR_HUB -> Text(
+                if (isDe) "Scanne den QR-Code, um Home Assistant, Hermes, Medien & Updates über alle Geräte zu synchronisieren."
+                else "Scan the QR code to sync Home Assistant, Hermes, Media & Updates across all devices.",
+                color = Color(0xFF94A3B8),
+                fontSize = 13.5.sp,
+            )
+            SetupStep.READY -> Text(
+                if (isDe) "Alles bereit! Du kannst später jederzeit in den Einstellungen Backups einspielen oder OTA-Updates prüfen."
+                else "You're all set! Restore backups or check OTA updates anytime inside Settings.",
+                color = Color(0xFF94A3B8),
+                fontSize = 13.5.sp,
+            )
         }
     }
 }

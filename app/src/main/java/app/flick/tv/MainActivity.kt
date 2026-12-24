@@ -805,6 +805,7 @@ class MainActivity : ComponentActivity() {
                                         onTriggerBackup = { model.prepareBackup(); model.message("Backup queued for Media Hub sync") },
                                         onTriggerRestore = { model.message("Checking latest Media Hub backup...") },
                                         onMessage = model::message,
+                                        updateController = runtime.updates,
                                         pendingMusicAiMood = pendingMusicAiMood,
                                         onMusicAiMoodConsumed = { pendingMusicAiMood = "" },
                                     )

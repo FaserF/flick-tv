@@ -50,12 +50,15 @@ internal fun FaserfOverlayHost(
     onTriggerBackup: () -> Unit,
     onTriggerRestore: () -> Unit,
     onMessage: (String) -> Unit,
+    updateController: app.flick.tv.updates.UpdateController? = null,
+    onOpenUpdatesFromSheet: (() -> Unit)? = null,
     pendingMusicAiMood: String = "",
     onMusicAiMoodConsumed: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val cinemaSettings by ecosystem.cinemaSettingsStore.settings.collectAsState()
+    val updateState by (updateController?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(app.flick.tv.updates.UpdateState()) }).collectAsState()
     val castBoundPort by ecosystem.castBoundPort.collectAsState()
     val pairedCastPeers by ecosystem.pairedCastPeers.collectAsState()
     val pendingPairing by ecosystem.pendingCastPairing.collectAsState()
@@ -99,6 +102,7 @@ internal fun FaserfOverlayHost(
                 ambilightStatusText = ambiStatus,
                 cinemaSettings = cinemaSettings,
                 onUpdateCinemaSettings = { transform -> ecosystem.cinemaSettingsStore.update(transform) },
+                updateState = updateState,
                 castBoundPort = castBoundPort,
                 pairedCastPeers = pairedCastPeers,
                 onUnpairCastPeer = { peerId -> ecosystem.unpairCastPeer(peerId) },
@@ -263,29 +267,64 @@ internal fun FaserfOverlayHost(
             val checking by (fleet?.isChecking ?: remember { kotlinx.coroutines.flow.MutableStateFlow(false) }).collectAsState()
             val morpheRun by (fleet?.morpheLastRun ?: remember { kotlinx.coroutines.flow.MutableStateFlow(null) }).collectAsState()
             val installedApps = remember(fleet) { fleet?.installedAppSummaries().orEmpty() }
+            LaunchedEffect(updateController) {
+                if (updateController != null && updateState.phase == app.flick.tv.updates.UpdatePhase.Idle) {
+                    updateController.check()
+                }
+            }
             LaunchedEffect(fleet) {
                 if (fleet != null && items.isEmpty()) fleet.checkAll()
             }
-            de.faserf.updater.ui.CentralizedUpdateScreen(
-                items = items,
-                localDeviceId = ecoCfg.deviceId,
-                isChecking = checking,
-                morpheConfigured = ecoCfg.morpheConfigured,
-                morpheLastRun = morpheRun,
-                installedApps = installedApps,
+            val sizeLabel = updateState.release?.let { android.text.format.Formatter.formatShortFileSize(context, it.size) }
+            val permNeeded = updateState.phase == app.flick.tv.updates.UpdatePhase.Ready &&
+                !context.packageManager.canRequestPackageInstalls()
+            val otaModel = app.flick.tv.updates.mapUpdateStateToOtaModel(
+                state = updateState,
+                buildLabel = "${BuildConfig.TARGET_ABI}${if (BuildConfig.FULL_FLEET) " · fullFleet" else ""}",
+                downloadSizeLabel = sizeLabel,
+                permissionNeeded = permNeeded,
+            )
+            val fleetContent: (@Composable () -> Unit)? = if (fleet != null) {
+                {
+                    de.faserf.updater.ui.CentralizedUpdateScreen(
+                        items = items,
+                        localDeviceId = ecoCfg.deviceId,
+                        isChecking = checking,
+                        morpheConfigured = ecoCfg.morpheConfigured,
+                        morpheLastRun = morpheRun,
+                        installedApps = installedApps,
+                        onBack = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                        onCheckAll = { scope.launch { fleet.checkAll() } },
+                        onUpdateItem = { item -> scope.launch { fleet.runUpdate(item) } },
+                        onCancelItem = { onMessage("Cancellation requested") },
+                        onSkipItem = { item -> scope.launch { fleet.haClient.callUpdateService("skip", item.id) } },
+                        onUpdateAll = { pending -> scope.launch { pending.forEach { fleet.runUpdate(it) } } },
+                        onTriggerMorpheRebuild = { scope.launch { fleet.triggerMorpheRebuild(); onMessage("Morphe rebuild triggered") } },
+                        onAddCustomSource = { src ->
+                            fleet.addAndSyncCustomSource(src)
+                            scope.launch { fleet.checkAll() }
+                            onMessage("Added ${src.name} and synced across fleet")
+                        },
+                        onOpenUrl = openDocsUrl,
+                    )
+                }
+            } else {
+                null
+            }
+            de.faserf.updater.ui.FaserfOtaUpdateScreen(
+                model = otaModel,
                 onBack = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
-                onCheckAll = { scope.launch { fleet?.checkAll() } },
-                onUpdateItem = { item -> scope.launch { fleet?.runUpdate(item) } },
-                onCancelItem = { onMessage("Cancellation requested") },
-                onSkipItem = { item -> scope.launch { fleet?.haClient?.callUpdateService("skip", item.id) } },
-                onUpdateAll = { pending -> scope.launch { pending.forEach { fleet?.runUpdate(it) } } },
-                onTriggerMorpheRebuild = { scope.launch { fleet?.triggerMorpheRebuild(); onMessage("Morphe rebuild triggered") } },
-                onAddCustomSource = { src ->
-                    fleet?.addAndSyncCustomSource(src)
-                    scope.launch { fleet?.checkAll() }
-                    onMessage("Added ${src.name} and synced across fleet")
+                onCheck = { updateController?.check() },
+                onDownload = { updateController?.download() },
+                onInstall = { updateController?.install(onPermissionRequired = openAndroid) },
+                onCancel = { updateController?.cancel() },
+                onRequestPermission = {
+                    openAndroid(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
                 },
-                onOpenUrl = openDocsUrl,
+                onOpenReleasePage = {
+                    openDocsUrl("https://github.com/${ecoCfg.launcherRepo}/releases/latest")
+                },
+                fleetTabContent = fleetContent,
             )
         }
         EcosystemOverlay.PrivateDns -> {

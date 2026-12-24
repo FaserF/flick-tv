@@ -61,14 +61,18 @@ class HaMqttBridgeService : Service() {
         adb = LoopbackAdbClient(File(filesDir, "adb_keys"))
         mqtt = MqttClientManager(configStore, scope) { onMqttConnected() }
         discovery = MutualDiscoveryClient(this, configStore, mqtt)
-        dualNotify = DualNotificationEngine(this, scope) { noticeId, actionId ->
-            if (actionId == "resume_now") {
-                LauncherNotificationListenerService.sendTransportCommand(this, "play")
-            }
-            val cfg = configStore.current
-            val base = HaMqttDiscovery.baseTopic(cfg.topicPrefix, cfg.deviceId)
-            mqtt.publish("$base/notify/action", JSONObject().put("id", noticeId).put("action", actionId).toString())
-        }
+        dualNotify = DualNotificationEngine(
+            context = this,
+            scope = scope,
+            onActionCallback = { noticeId, actionId ->
+                if (actionId == "resume_now") {
+                    LauncherNotificationListenerService.sendTransportCommand(this, "play")
+                }
+                val cfg = configStore.current
+                val base = HaMqttDiscovery.baseTopic(cfg.topicPrefix, cfg.deviceId)
+                mqtt.publish("$base/notify/action", JSONObject().put("id", noticeId).put("action", actionId).toString())
+            },
+        )
         val isTv = packageManager.hasSystemFeature("android.software.leanback")
         synergyBus = CrossDeviceSynergyBus(
             configStore = configStore,

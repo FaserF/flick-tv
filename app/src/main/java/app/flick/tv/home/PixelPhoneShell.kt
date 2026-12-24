@@ -443,6 +443,7 @@ fun PixelPhoneShell(
                         onPickWidget = placeWidget,
                         onDismissSettings = { showPhoneSettings = false },
                         onOpenFullSettings = onOpenSettings,
+                        onOpenUpdates = { (context.applicationContext as? FlickApplication)?.ecosystem?.openOverlay(EcosystemOverlay.Updates) },
                         onDismissLockOptIn = { showLockOptIn = false },
                         onLaunchWithReveal = launchWithReveal,
                     )

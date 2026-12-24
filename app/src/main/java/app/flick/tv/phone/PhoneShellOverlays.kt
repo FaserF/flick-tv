@@ -51,6 +51,7 @@ fun PhoneShellOverlays(
     onPickWidget: (AppWidgetProviderInfo, Int, Int) -> Unit,
     onDismissSettings: () -> Unit,
     onOpenFullSettings: () -> Unit,
+    onOpenUpdates: () -> Unit = onOpenFullSettings,
     onDismissLockOptIn: () -> Unit,
     onLaunchWithReveal: (AppEntry, Rect?) -> Unit,
 ) {
@@ -200,6 +201,7 @@ fun PhoneShellOverlays(
             allApps = apps,
             onUpdate = { fn -> prefsStore.update(fn) },
             onOpenFullSettings = onOpenFullSettings,
+            onOpenUpdates = onOpenUpdates,
             onDismiss = onDismissSettings,
         )
     }

@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
+import de.faserf.designsystem.components.TvStreamerAmbientBackdrop
+import de.faserf.designsystem.components.TvStreamerCategoryHeader
 import de.faserf.designsystem.tokens.FaserfTvTokens
 
 /**
@@ -72,14 +74,9 @@ fun VideoHubTvScreen(
         runCatching { initialFocus.requestFocus() }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(Color(0xFF060D1D), VideoHubDesign.SurfaceBase, Color(0xFF0B1325)),
-                ),
-            ),
+    TvStreamerAmbientBackdrop(
+        accentColor = VideoHubDesign.AccentRed,
+        modifier = modifier,
     ) {
         Column(
             modifier = Modifier
@@ -191,49 +188,34 @@ private fun VideoTvHeaderBar(
     onToggleIncognito: () -> Unit,
     onOpenSetup: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = FaserfTvTokens.ShelfStartDp.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            VideoTvIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBackHome)
-            Icon(
-                imageVector = Icons.Default.OndemandVideo,
-                contentDescription = null,
-                tint = VideoHubDesign.AccentRed,
-                modifier = Modifier.size(28.dp),
-            )
-            Column {
-                Text(text = stringResource(R.string.video_title), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text(text = state.activeTierBadge, color = VideoHubDesign.AccentBlue, fontSize = 11.sp)
+    TvStreamerCategoryHeader(
+        title = stringResource(R.string.video_title),
+        subtitle = state.activeTierBadge,
+        statusPill = if (state.incognitoMode) "Incognito" else "Google TV Streamer",
+        accentColor = if (state.incognitoMode) VideoHubDesign.AccentAmber else Color(0xFF7DD3FC),
+        modifier = Modifier.padding(horizontal = FaserfTvTokens.ShelfStartDp.dp),
+        trailingContent = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                VideoTvIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBackHome)
+                VideoTvActionPill(
+                    label = if (state.isRefreshing) "Refreshing..." else "Refresh",
+                    icon = Icons.Default.Refresh,
+                    selected = false,
+                    onClick = onRefreshFeeds,
+                )
+                VideoTvActionPill(
+                    label = if (state.incognitoMode) "Incognito ON" else "Incognito",
+                    icon = Icons.Default.VisibilityOff,
+                    selected = state.incognitoMode,
+                    onClick = onToggleIncognito,
+                )
+                VideoTvIconButton(Icons.Default.Settings, state.setupButtonLabel, onOpenSetup)
             }
-        }
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            VideoTvActionPill(
-                label = if (state.isRefreshing) "Refreshing..." else "Refresh",
-                icon = Icons.Default.Refresh,
-                selected = false,
-                onClick = onRefreshFeeds,
-            )
-            VideoTvActionPill(
-                label = if (state.incognitoMode) "Incognito ON" else "Incognito",
-                icon = Icons.Default.VisibilityOff,
-                selected = state.incognitoMode,
-                onClick = onToggleIncognito,
-            )
-            VideoTvIconButton(Icons.Default.Settings, state.setupButtonLabel, onOpenSetup)
-        }
-    }
+        },
+    )
 }
 
 @Composable

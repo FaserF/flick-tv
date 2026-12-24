@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -15,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import app.flick.tv.BuildConfig
 import app.flick.tv.R
+import app.flick.tv.updates.UpdatePhase
+import app.flick.tv.updates.UpdateState
 import de.faserf.cast.crypto.CastPairedPeer
 import de.faserf.cinemaproto.settings.CinemaSettings
 import de.faserf.common.DeviceModeHelper
@@ -23,7 +26,10 @@ import de.faserf.common.TuningConfigStore
 import de.faserf.settingsui.AdaptiveFaserfSettingsHost
 import de.faserf.settingsui.SettingsAccountHeader
 import de.faserf.settingsui.SettingsBadge
+import de.faserf.settingsui.SettingsCardGroup
+import de.faserf.settingsui.SettingsEntry
 import de.faserf.settingsui.SettingsSchema
+import de.faserf.settingsui.SettingsSection
 import de.faserf.settingsui.SettingsTone
 
 /**
@@ -38,6 +44,7 @@ fun UnifiedFaserfSettingsHost(
     ambilightStatusText: String,
     cinemaSettings: CinemaSettings = CinemaSettings(),
     onUpdateCinemaSettings: ((CinemaSettings) -> CinemaSettings) -> Unit = {},
+    updateState: UpdateState = UpdateState(),
     castBoundPort: Int = -1,
     pairedCastPeers: List<CastPairedPeer> = emptyList(),
     onUnpairCastPeer: (String) -> Unit = {},
@@ -88,7 +95,7 @@ fun UnifiedFaserfSettingsHost(
         }
     }
 
-    val schema = remember(context, cfg, tuning, ambilightStatusText, isTv, cinemaSettings, castBoundPort, pairedCastPeers) {
+    val schema = remember(context, cfg, tuning, ambilightStatusText, isTv, cinemaSettings, castBoundPort, pairedCastPeers, updateState) {
         val osAndLauncher = buildOsAndLauncherSections(
             context = context,
             configStore = configStore,
@@ -116,6 +123,7 @@ fun UnifiedFaserfSettingsHost(
         val hermesAndAbout = buildHermesAndAboutSections(
             context = context,
             configStore = configStore,
+            updateState = updateState,
             onOpenHermes = onOpenHermes,
             onOpenQrLogin = onOpenQrLogin,
             onOpenUpdates = onOpenUpdates,
@@ -128,7 +136,7 @@ fun UnifiedFaserfSettingsHost(
         } else {
             cfg.deviceName
         }
-        val storeSection = de.faserf.settingsui.SettingsSection(
+        val storeSection = SettingsSection(
             id = "section_store_plugins",
             title = "Store & Plugins",
             subtitle = "Official plugins, Audio Extensions, GitHub plugins & AI Studio",
@@ -137,11 +145,11 @@ fun UnifiedFaserfSettingsHost(
             order = 7,
             keywords = listOf("store", "plugins", "extensions", "marketplace", "github", "studio", "ai"),
             groups = listOf(
-                de.faserf.settingsui.SettingsCardGroup(
+                SettingsCardGroup(
                     id = "store_plugins_group",
                     title = "Marketplace & Configuration",
                     entries = listOf(
-                        de.faserf.settingsui.SettingsEntry.Action(
+                        SettingsEntry.Action(
                             id = "open_store_plugins",
                             title = "Open Store & Plugins",
                             summary = "Configure Media Hub, Jellyfin/Emby, Seerr & Home Assistant built-ins or install third-party plugins",
@@ -153,9 +161,87 @@ fun UnifiedFaserfSettingsHost(
                 ),
             ),
         )
+        val sections = if (isTv) {
+            (osAndLauncher + cinemaSection + subtitlesSection + videoSection + serversSection + storeSection + remoteAndMedia + hermesAndAbout)
+                .sortedBy { it.order }
+        } else {
+            val hasUpdate = updateState.phase == UpdatePhase.Available || updateState.phase == UpdatePhase.Ready
+            val phoneHome = buildPhoneHomeSection(context, onMessage)
+            val osSec = osAndLauncher.first()
+            val launcherSec = osAndLauncher.getOrNull(1)
+            val remoteSec = remoteAndMedia.first()
+            val mediaHubSec = remoteAndMedia.last()
+            val hermesSec = hermesAndAbout.first()
+            val aboutSec = hermesAndAbout.last()
+            val systemUpdates = SettingsSection(
+                id = SettingsSchema.SECTION_ANDROID_OS,
+                title = "System & Updates",
+                subtitle = if (hasUpdate) "Update v${updateState.release?.version.orEmpty()} ready to install" else "OTA v${BuildConfig.VERSION_NAME}, Android OS & Backup",
+                iconKey = "update",
+                iconTint = if (hasUpdate) SettingsTone.PRIMARY else SettingsTone.INFO,
+                badge = if (hasUpdate) SettingsBadge("Update", SettingsTone.PRIMARY) else SettingsBadge("v${BuildConfig.VERSION_NAME}", SettingsTone.SUCCESS),
+                order = 1,
+                groups = listOf(
+                    SettingsCardGroup(
+                        id = "phone_ota_top",
+                        title = "In-App OTA Updater",
+                        entries = listOf(
+                            SettingsEntry.Action(
+                                id = "open_native_ota",
+                                title = "System Update (OTA)",
+                                summary = if (hasUpdate) "v${updateState.release?.version.orEmpty()} available — download & install directly" else "Check directly for signed releases (no MQTT required)",
+                                iconKey = "update",
+                                iconTint = SettingsTone.PRIMARY,
+                                badge = if (hasUpdate) SettingsBadge("New", SettingsTone.PRIMARY) else SettingsBadge("OTA", SettingsTone.INFO),
+                                onClick = onOpenUpdates,
+                            ),
+                        ),
+                    ),
+                ) + osSec.groups + (launcherSec?.groups.orEmpty()),
+            )
+            val smartHome = SettingsSection(
+                id = "phone_smarthome",
+                title = "Smart Home & Devices",
+                subtitle = if (cfg.haConfigured) "Home Assistant connected · Servers & Cast" else "Pair Home Assistant, Servers & Cast",
+                iconKey = "devices",
+                iconTint = SettingsTone.TEAL,
+                order = 2,
+                groups = serversSection.groups + listOf(
+                    SettingsCardGroup(
+                        id = "phone_tv_bridge",
+                        title = "TV Bridge & Continuity",
+                        entries = remoteSec.groups.firstOrNull()?.entries.orEmpty(),
+                    ),
+                ),
+            )
+            val mediaAndApps = SettingsSection(
+                id = SettingsSchema.SECTION_MEDIA_HUB,
+                title = "Media, Store & Apps",
+                subtitle = "Music Hub, Store & Plugins, Cinema & Video",
+                iconKey = "music",
+                iconTint = SettingsTone.PURPLE,
+                order = 4,
+                groups = mediaHubSec.groups + storeSection.groups + listOf(
+                    SettingsCardGroup(
+                        id = "phone_advanced_tv_media",
+                        title = "Advanced",
+                        entries = listOf(
+                            SettingsEntry.SubPage(
+                                id = "sub_advanced_cinema_tv",
+                                title = "Advanced · Cinema, Video & TV",
+                                summary = "Cinema V3 player, subtitles, video bridge & Ambilight",
+                                iconKey = "tune",
+                                iconTint = SettingsTone.AMBER,
+                                groups = cinemaSection.groups + subtitlesSection.groups + videoSection.groups + remoteSec.groups.drop(1),
+                            ),
+                        ),
+                    ),
+                ),
+            )
+            listOf(phoneHome, systemUpdates, smartHome, hermesSec.copy(order = 3), mediaAndApps, aboutSec.copy(order = 5))
+        }
         SettingsSchema(
-            sections = (osAndLauncher + cinemaSection + subtitlesSection + videoSection + serversSection + storeSection + remoteAndMedia + hermesAndAbout)
-                .sortedBy { it.order },
+            sections = sections,
             accountHeader = SettingsAccountHeader(
                 displayName = displayDevice,
                 subtitle = if (cfg.hermesConfigured) "Connected to Hermes Hub" else "Offline / Local Mode",
@@ -171,7 +257,8 @@ fun UnifiedFaserfSettingsHost(
         schema = schema,
         title = "Settings",
         isTv = isTv,
-        isDark = true,
+        isDark = isTv || isSystemInDarkTheme(),
+        followSystemTheme = !isTv,
         onExit = onExit,
         modifier = modifier,
     )

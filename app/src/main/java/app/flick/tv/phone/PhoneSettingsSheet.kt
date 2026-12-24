@@ -7,14 +7,17 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
@@ -42,28 +45,44 @@ fun PhoneSettingsSheet(
     allApps: List<AppEntry>,
     onUpdate: ((PhoneLauncherConfig) -> PhoneLauncherConfig) -> Unit,
     onOpenFullSettings: () -> Unit,
+    onOpenUpdates: () -> Unit = onOpenFullSettings,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF0F172A),
-        contentColor = Color.White,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 560.dp)
+                .heightIn(max = 540.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp)
-                .padding(bottom = 28.dp),
+                .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.phone_settings_title), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                TextButton(onClick = { onDismiss(); onOpenFullSettings() }) { Text(stringResource(R.string.phone_settings_all)) }
+            Text(
+                stringResource(R.string.phone_settings_title),
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FilledTonalButton(
+                    onClick = { onDismiss(); onOpenUpdates() },
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier.weight(1f),
+                ) { Text("Updates (OTA)", maxLines = 1) }
+                Button(
+                    onClick = { onDismiss(); onOpenFullSettings() },
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier.weight(1f),
+                ) { Text(stringResource(R.string.phone_settings_all), maxLines = 1) }
             }
 
-            SectionLabel("Grid & Adaptive Icons")
+            SectionLabel("Style & Grid")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(4 to 4, 4 to 5, 5 to 5, 5 to 6).forEach { (c, r) ->
                     ChoicePill("${c}×${r}", config.gridColumns == c && config.gridRows == r) {
@@ -109,16 +128,22 @@ fun PhoneSettingsSheet(
             ToggleRow("Show QR / Lens Button", config.qsbShowLensQr) { v -> onUpdate { it.copy(qsbShowLensQr = v) } }
             ToggleRow("Show AI Button", config.qsbShowAi) { v -> onUpdate { it.copy(qsbShowAi = v) } }
 
+            Text(
+                "All gesture, QSB, Smart Home & system options live in Settings.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 4.dp),
+            )
             if (config.hiddenPackages.isNotEmpty()) {
                 SectionLabel("Hidden Apps (${config.hiddenPackages.size})")
                 val byPkg = allApps.associateBy { it.packageName }
                 config.hiddenPackages.forEach { pkg ->
                     Row(
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF1E293B)).padding(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 14.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(byPkg[pkg]?.name ?: pkg, color = Color.White, fontSize = 13.sp)
+                        Text(byPkg[pkg]?.name ?: pkg, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp)
                         TextButton(onClick = { onUpdate { it.copy(hiddenPackages = it.hiddenPackages - pkg) } }) { Text(stringResource(R.string.phone_settings_unhide)) }
                     }
                 }
@@ -168,25 +193,25 @@ private fun SectionLabel(text: String) {
 private fun ChoicePill(label: String, selected: Boolean, onClick: () -> Unit) {
     Text(
         text = label,
-        color = if (selected) MaterialTheme.colorScheme.onPrimary else Color(0xFFE2E8F0),
+        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
         fontSize = 12.sp,
         fontWeight = FontWeight.Medium,
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(if (selected) MaterialTheme.colorScheme.primary else Color(0xFF1E293B))
+            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
     )
 }
 
 @Composable
 private fun ToggleRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF1E293B)).padding(horizontal = 14.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 14.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(label, color = Color.White, fontSize = 13.5.sp)
+        Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
