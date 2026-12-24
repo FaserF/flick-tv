@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import de.faserf.desktop.i18n.tr
 import de.faserf.desktop.state.DesktopAppController
 
 /**
@@ -31,13 +32,13 @@ fun OmniDeskAndLightsView(controller: DesktopAppController) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column {
-                Text("Lights, Ambilight & OmniDesk", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                Text(tr("desk_omni_title"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                 Text(
                     if (sidecarOnline || omni.daemonOnline) "OmniDesk Daemon verbunden (:17890)" else "Fallback-Modus (Daemon nicht aktiv)",
                     color = if (sidecarOnline || omni.daemonOnline) DesktopColors.Accent else DesktopColors.TextMuted,
                 )
             }
-            OutlinedButton(onClick = controller::refreshOmniDeskStatus) { Text("Aktualisieren") }
+            OutlinedButton(onClick = controller::refreshOmniDeskStatus) { Text(tr("desk_omni_refresh")) }
         }
 
         TabRow(selectedTabIndex = selectedTab) {

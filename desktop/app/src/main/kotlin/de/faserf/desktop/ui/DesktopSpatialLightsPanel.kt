@@ -14,6 +14,7 @@ import de.faserf.ambilight.RoomPresets
 import de.faserf.ambilight.SpatialLampSpec
 import de.faserf.desktop.ambilight.DesktopCaptureMode
 import de.faserf.desktop.ambilight.WindowsScreenCapture
+import de.faserf.desktop.i18n.tr
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopUiState
 
@@ -44,7 +45,7 @@ fun DesktopSpatialLightsPanel(state: DesktopUiState, controller: DesktopAppContr
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
-                    Text("Raum-Ambilight (Home Assistant)", fontWeight = FontWeight.SemiBold)
+                    Text(tr("desk_ambilight_title"), fontWeight = FontWeight.SemiBold)
                     Text(
                         "Aktiv: ${if (ambActive) "JA" else "NEIN"} · Profil: ${ambCfg.roomProfile} · Modus: ${ambCfg.captureMode.label}",
                         color = DesktopColors.TextMuted,
@@ -75,7 +76,7 @@ fun DesktopSpatialLightsPanel(state: DesktopUiState, controller: DesktopAppContr
 
             if (monitors.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Monitor:", color = DesktopColors.TextMuted)
+                    Text(tr("desk_ambilight_monitor"), color = DesktopColors.TextMuted)
                     monitors.forEach { m ->
                         FilterChip(
                             selected = ambCfg.monitorIndex == m.index,
@@ -89,11 +90,11 @@ fun DesktopSpatialLightsPanel(state: DesktopUiState, controller: DesktopAppContr
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = ambCfg.dynamicBrightness, onCheckedChange = { applyConfig(ambCfg.copy(dynamicBrightness = it)) })
-                    Text("Dynamische Helligkeit")
+                    Text(tr("desk_ambilight_dynamic_brightness"))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = ambCfg.autoTurnOnDark, onCheckedChange = { applyConfig(ambCfg.copy(autoTurnOnDark = it)) })
-                    Text("Bei Dunkelheit automatisch einschalten")
+                    Text(tr("desk_ambilight_auto_dark"))
                 }
                 Text("Nacht-Limit: ${ambCfg.nightMaxBrightness}%")
                 OutlinedButton(onClick = {
@@ -106,7 +107,7 @@ fun DesktopSpatialLightsPanel(state: DesktopUiState, controller: DesktopAppContr
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Konfigurierte Lampen (Zone, Entfernung & Min/Max)", fontWeight = FontWeight.SemiBold)
+            Text(tr("desk_ambilight_lamps"), fontWeight = FontWeight.SemiBold)
             lamps.forEachIndexed { idx, lamp ->
                 fun updateLamp(next: SpatialLampSpec) {
                     val list = lamps.toMutableList().apply { set(idx, next.normalized()) }

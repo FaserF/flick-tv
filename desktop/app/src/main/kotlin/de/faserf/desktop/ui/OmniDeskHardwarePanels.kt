@@ -8,6 +8,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import de.faserf.desktop.i18n.tr
 import de.faserf.desktop.omnidesk.HallEffectConfig
 import de.faserf.desktop.omnidesk.OmniDeskLightingMode
 import de.faserf.desktop.omnidesk.OmniDeskStatus
@@ -21,7 +22,7 @@ fun OmniDeskMonitorAndCasePanel(status: OmniDeskStatus, controller: DesktopAppCo
     val ambi = status.ambilight
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Monitor Adalight / WS2812B & Desk Glow", fontWeight = FontWeight.SemiBold)
+            Text(tr("desk_omni_monitor_strip"), fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = { scope.launch { controller.omnideskClient.setMonitorAmbilightPower(!ambi.power); controller.refreshOmniDeskStatus() } }) {
                     Text(if (ambi.power) "Strip ausschalten" else "Strip einschalten")
@@ -32,7 +33,7 @@ fun OmniDeskMonitorAndCasePanel(status: OmniDeskStatus, controller: DesktopAppCo
                 OutlinedButton(onClick = { scope.launch { controller.omnideskClient.setMonitorAmbilightTuning(blackBarRemoval = !ambi.blackBarRemoval); controller.refreshOmniDeskStatus() } }) {
                     Text("Black-Bar Removal: ${if (ambi.blackBarRemoval) "AN" else "AUS"}")
                 }
-                OutlinedButton(onClick = { scope.launch { controller.omnideskClient.identifyMonitorStrip() } }) { Text("Identifizieren") }
+                OutlinedButton(onClick = { scope.launch { controller.omnideskClient.identifyMonitorStrip() } }) { Text(tr("desk_omni_identify")) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("ambilight", "rainbow", "audio_rhythm", "moodlight", "win_accent").forEach { mode ->
@@ -48,14 +49,14 @@ fun OmniDeskMonitorAndCasePanel(status: OmniDeskStatus, controller: DesktopAppCo
                     Text("Solar-Zeitplan: ${if (ambi.daylightAutoSchedule) "AN" else "AUS"}")
                 }
                 OutlinedButton(onClick = { scope.launch { controller.omnideskClient.notifyMonitorStrip("#FF5500", 3, false) } }) {
-                    Text("Alert-Flash")
+                    Text(tr("desk_omni_alert_flash"))
                 }
             }
         }
     }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("PC Case LEDs", fontWeight = FontWeight.SemiBold)
+            Text(tr("desk_omni_case_leds"), fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { scope.launch { controller.omnideskClient.setPcCaseLight(!ambi.casePower, sync = ambi.caseSync); controller.refreshOmniDeskStatus() } }) {
                     Text(if (ambi.casePower) "Case LED Aus" else "Case LED An")
@@ -63,8 +64,8 @@ fun OmniDeskMonitorAndCasePanel(status: OmniDeskStatus, controller: DesktopAppCo
                 OutlinedButton(onClick = { scope.launch { controller.omnideskClient.setPcCaseLight(ambi.casePower, sync = !ambi.caseSync); controller.refreshOmniDeskStatus() } }) {
                     Text("Sync mit Monitor: ${if (ambi.caseSync) "AN" else "AUS"}")
                 }
-                OutlinedButton(onClick = { scope.launch { controller.omnideskClient.setPcCaseLight(true, colorHex = "#38BDF8") } }) { Text("Blau") }
-                OutlinedButton(onClick = { scope.launch { controller.omnideskClient.setPcCaseLight(true, colorHex = "#FF8C28") } }) { Text("Warm") }
+                OutlinedButton(onClick = { scope.launch { controller.omnideskClient.setPcCaseLight(true, colorHex = "#38BDF8") } }) { Text(tr("desk_omni_blue")) }
+                OutlinedButton(onClick = { scope.launch { controller.omnideskClient.setPcCaseLight(true, colorHex = "#FF8C28") } }) { Text(tr("desk_omni_warm")) }
             }
         }
     }
@@ -82,7 +83,7 @@ fun OmniDeskKeyboardPanel(status: OmniDeskStatus, controller: DesktopAppControll
             status.keyboards.forEach { kb ->
                 Text("• ${kb.modelName} (${kb.layout}) · ${if (kb.online) "Online" else "Offline"} ${kb.batteryPct?.let { "· $it%" }.orEmpty()}")
             }
-            Text("RGB-Quelle", color = DesktopColors.TextMuted)
+            Text(tr("desk_omni_rgb_source"), color = DesktopColors.TextMuted)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OmniDeskLightingMode.entries.forEach { mode ->
                     FilterChip(
@@ -101,23 +102,23 @@ fun OmniDeskKeyboardPanel(status: OmniDeskStatus, controller: DesktopAppControll
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(value = cardText, onValueChange = { cardText = it }, label = { Text("TFT Text / Notification") }, modifier = Modifier.weight(1f))
-                Button(onClick = { scope.launch { controller.omnideskClient.pushScreenCard("Launcher", cardText) } }) { Text("Senden") }
-                OutlinedButton(onClick = { scope.launch { controller.omnideskClient.setScreenLiveCard("pc") } }) { Text("Live PC") }
-                OutlinedButton(onClick = { scope.launch { controller.omnideskClient.syncScreenClock() } }) { Text("Uhr Sync") }
+                OutlinedTextField(value = cardText, onValueChange = { cardText = it }, label = { Text(tr("desk_omni_tft_label")) }, modifier = Modifier.weight(1f))
+                Button(onClick = { scope.launch { controller.omnideskClient.pushScreenCard("Launcher", cardText) } }) { Text(tr("desk_send")) }
+                OutlinedButton(onClick = { scope.launch { controller.omnideskClient.setScreenLiveCard("pc") } }) { Text(tr("desk_omni_live_pc")) }
+                OutlinedButton(onClick = { scope.launch { controller.omnideskClient.syncScreenClock() } }) { Text(tr("desk_omni_clock_sync")) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Hall-Effect Auslösepunkt: ${"%.1f".format(actuationMm)} mm")
                 Slider(value = actuationMm, onValueChange = { actuationMm = it }, valueRange = 0.2f..3.8f, modifier = Modifier.weight(1f))
                 Button(onClick = { scope.launch { controller.omnideskClient.setHallEffectConfig(HallEffectConfig(actuationMm, rapidTriggerEnabled = true)) } }) {
-                    Text("Übernehmen")
+                    Text(tr("desk_omni_apply"))
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { scope.launch { controller.omnideskClient.setMainLight("static", "#38BDF8", 80) } }) { Text("Main Cyan") }
-                OutlinedButton(onClick = { scope.launch { controller.omnideskClient.setSideLight("breathing", "#FF8C28", 75) } }) { Text("Side Warm") }
-                OutlinedButton(onClick = { scope.launch { controller.omnideskClient.setZoneOverlay(1, "wasd", "#FF3333", "pulse", 8) } }) { Text("HA Alert WASD") }
-                OutlinedButton(onClick = { scope.launch { controller.omnideskClient.toggleAllLights(false) } }) { Text("Alle LEDs Aus") }
+                OutlinedButton(onClick = { scope.launch { controller.omnideskClient.setMainLight("static", "#38BDF8", 80) } }) { Text(tr("desk_omni_main_cyan")) }
+                OutlinedButton(onClick = { scope.launch { controller.omnideskClient.setSideLight("breathing", "#FF8C28", 75) } }) { Text(tr("desk_omni_side_warm")) }
+                OutlinedButton(onClick = { scope.launch { controller.omnideskClient.setZoneOverlay(1, "wasd", "#FF3333", "pulse", 8) } }) { Text(tr("desk_omni_ha_alert_wasd")) }
+                OutlinedButton(onClick = { scope.launch { controller.omnideskClient.toggleAllLights(false) } }) { Text(tr("desk_omni_all_leds_off")) }
             }
         }
     }
@@ -134,11 +135,11 @@ fun OmniDeskLogitechPanel(status: OmniDeskStatus, controller: DesktopAppControll
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("DPI: ${dpi.toInt()}")
                 Slider(value = dpi, onValueChange = { dpi = it }, valueRange = logi.minDpi.toFloat()..logi.maxDpi.toFloat(), modifier = Modifier.weight(1f))
-                Button(onClick = { scope.launch { controller.omnideskClient.setLogitechDpi(dpi.toInt()); controller.refreshOmniDeskStatus() } }) { Text("Setzen") }
+                Button(onClick = { scope.launch { controller.omnideskClient.setLogitechDpi(dpi.toInt()); controller.refreshOmniDeskStatus() } }) { Text(tr("desk_omni_set")) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { scope.launch { controller.omnideskClient.setLogitechSmartShift("Ratchet"); controller.refreshOmniDeskStatus() } }) { Text("Ratchet") }
-                OutlinedButton(onClick = { scope.launch { controller.omnideskClient.setLogitechSmartShift("Free"); controller.refreshOmniDeskStatus() } }) { Text("Free-Spin") }
+                OutlinedButton(onClick = { scope.launch { controller.omnideskClient.setLogitechSmartShift("Ratchet"); controller.refreshOmniDeskStatus() } }) { Text(tr("desk_omni_ratchet")) }
+                OutlinedButton(onClick = { scope.launch { controller.omnideskClient.setLogitechSmartShift("Free"); controller.refreshOmniDeskStatus() } }) { Text(tr("desk_omni_free_spin")) }
                 OutlinedButton(onClick = { scope.launch { controller.omnideskClient.setLogitechScrollInversion(!logi.scrollInverted); controller.refreshOmniDeskStatus() } }) {
                     Text("Scroll Invert: ${if (logi.scrollInverted) "AN" else "AUS"}")
                 }
@@ -152,14 +153,14 @@ fun OmniDeskPcPanel(status: OmniDeskStatus, controller: DesktopAppController) {
     val pc = status.pc
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Windows PC Telemetrie & Steuerung", fontWeight = FontWeight.SemiBold)
+            Text(tr("desk_omni_pc_title"), fontWeight = FontWeight.SemiBold)
             Text("CPU: ${pc.cpuUsagePct.toInt()}% · RAM: ${pc.ramUsagePct.toInt()}% · Disk C frei: ${pc.diskFreeGb.toInt()} GB")
             Text("GPU: ${pc.gpuTempC?.let { "${it.toInt()}°C" } ?: "-"} · ${pc.gpuPowerW?.let { "${it.toInt()} W" } ?: "-"} · Fenster: ${pc.activeWindow.ifBlank { "-" }}", color = DesktopColors.TextMuted)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { controller.dispatchOmniDeskCommand("pc_action", JSONObject().put("command", "lock")) }) { Text("Sperren") }
-                OutlinedButton(onClick = { controller.dispatchOmniDeskCommand("pc_action", JSONObject().put("command", "monitor_off")) }) { Text("Monitor Aus") }
-                OutlinedButton(onClick = { controller.dispatchOmniDeskCommand("pc_action", JSONObject().put("command", "sleep")) }) { Text("Ruhezustand") }
-                OutlinedButton(onClick = { controller.dispatchOmniDeskCommand("pc_action", JSONObject().put("command", "media_play_pause")) }) { Text("Play/Pause") }
+                Button(onClick = { controller.dispatchOmniDeskCommand("pc_action", JSONObject().put("command", "lock")) }) { Text(tr("desk_omni_lock")) }
+                OutlinedButton(onClick = { controller.dispatchOmniDeskCommand("pc_action", JSONObject().put("command", "monitor_off")) }) { Text(tr("desk_omni_monitor_off")) }
+                OutlinedButton(onClick = { controller.dispatchOmniDeskCommand("pc_action", JSONObject().put("command", "sleep")) }) { Text(tr("desk_omni_sleep")) }
+                OutlinedButton(onClick = { controller.dispatchOmniDeskCommand("pc_action", JSONObject().put("command", "media_play_pause")) }) { Text(tr("desk_omni_play_pause")) }
             }
         }
     }
