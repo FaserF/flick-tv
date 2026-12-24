@@ -50,7 +50,7 @@ class HomeHeaderTest {
         assertEquals(true, shouldCollapseActiveTab(isActive = true, isFocused = false))
         assertEquals(false, shouldCollapseActiveTab(isActive = true, isFocused = true))
         assertEquals(false, shouldCollapseActiveTab(isActive = false, isFocused = false))
-        assertEquals("Media", LauncherTab.MoviesTv.label)
+        assertEquals("Movies", LauncherTab.Movies.label)
         assertEquals("Agents", LauncherTab.Agents.label)
     }
 

@@ -5,7 +5,7 @@ import android.graphics.drawable.Drawable
 data class AppEntry(
     val packageName: String,
     val name: String,
-    val artwork: Drawable?,
+    val artwork: Drawable? = null,
     val system: Boolean = false,
     val artworkIsBanner: Boolean = false,
     val canUninstall: Boolean = false,
