@@ -34,7 +34,7 @@ permissions:
   packages: read
 
 env:
-  GRADLE_OPTS: "-Dorg.gradle.parallel=true -Dorg.gradle.caching=true -Dorg.gradle.configuration-cache=true -Dorg.gradle.configuration-cache.problems=warn"
+  GRADLE_OPTS: "-Dorg.gradle.parallel=true -Dorg.gradle.caching=true"
 
 jobs:
   checks-and-tests:
@@ -110,7 +110,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.apk_targets == 'all') && fromJSON('[{"shard":"arm64","tvOnly":"false","abi":"arm64-v8a"},{"shard":"armv7-tv","tvOnly":"true","abi":"armeabi-v7a"},{"shard":"universal","tvOnly":"false","abi":"universal"}]') || fromJSON('[{"shard":"arm64","tvOnly":"false","abi":"arm64-v8a"}]') }}
+        include: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.apk_targets == 'all') && fromJSON('[{"shard":"arm64"},{"shard":"armv7-tv"},{"shard":"universal"}]') || fromJSON('[{"shard":"arm64"}]') }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -164,8 +164,6 @@ jobs:
           KS_ALIAS_FALLBACK: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
           KS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           SHARD: ${{ matrix.shard }}
-          TV_ONLY: ${{ matrix.tvOnly }}
-          TARGET_ABI: ${{ matrix.abi }}
         run: |
           set -euo pipefail
           EFF_ALIAS="${KS_ALIAS:-$KS_ALIAS_FALLBACK}"
@@ -243,7 +241,7 @@ jobs:
         working-directory: release-apks
         run: |
           ls -lh
-          sha256sum *.apk > SHA256SUMS.txt
+          sha256sum -- ./*.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - uses: actions/upload-artifact@v7
