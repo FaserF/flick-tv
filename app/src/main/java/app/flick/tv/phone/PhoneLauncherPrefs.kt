@@ -47,6 +47,16 @@ enum class PhoneBadgeStyle(val label: String) {
     OFF("Hidden"),
 }
 
+enum class PhoneIconSpacing(
+    val label: String,
+    val drawerHorizontalDp: Float,
+    val drawerVerticalDp: Float,
+) {
+    COMPACT("Compact", 4f, 12f),
+    PIXEL("Pixel Default", 8f, 18f),
+    SPACIOUS("Spacious", 12f, 24f),
+}
+
 @Immutable
 data class PhoneLauncherConfig(
     val autoDpiGrid: Boolean = true,
@@ -55,11 +65,13 @@ data class PhoneLauncherConfig(
     val dockSlots: Int = 5,
     val compactMargins: Boolean = false,
     val oneHandReachability: Boolean = true,
-    val iconShape: PhoneIconShape = PhoneIconShape.SQUIRCLE,
+    val iconShape: PhoneIconShape = PhoneIconShape.CIRCLE,
     val themedIcons: Boolean = false,
     val iconScale: Float = 1.0f,
+    val iconSpacing: PhoneIconSpacing = PhoneIconSpacing.PIXEL,
     val showHomeLabels: Boolean = true,
     val showDrawerLabels: Boolean = true,
+    val drawerAlphabetHeaders: Boolean = false,
     val showNotificationDots: Boolean = true,
     val hybridHotseatEnabled: Boolean = true,
     val drawerAutoKeyboard: Boolean = true,
@@ -100,11 +112,13 @@ class PhoneLauncherPrefsStore(context: Context) {
         dockSlots = prefs.getInt(K_DOCK_SLOTS, 5).coerceIn(4, 7),
         compactMargins = prefs.getBoolean(K_COMPACT_MARGINS, false),
         oneHandReachability = prefs.getBoolean(K_REACHABILITY, true),
-        iconShape = parseEnum(prefs.getString(K_SHAPE, null), PhoneIconShape.SQUIRCLE),
+        iconShape = parseEnum(prefs.getString(K_SHAPE, null), PhoneIconShape.CIRCLE),
         themedIcons = prefs.getBoolean(K_THEMED, false),
         iconScale = prefs.getFloat(K_SCALE, 1.0f).coerceIn(0.75f, 1.25f),
+        iconSpacing = parseEnum(prefs.getString(K_ICON_SPACING, null), PhoneIconSpacing.PIXEL),
         showHomeLabels = prefs.getBoolean(K_HOME_LABELS, true),
         showDrawerLabels = prefs.getBoolean(K_DRAWER_LABELS, true),
+        drawerAlphabetHeaders = prefs.getBoolean(K_DRAWER_ALPHA_HEADERS, false),
         showNotificationDots = prefs.getBoolean(K_DOTS, true),
         hybridHotseatEnabled = prefs.getBoolean(K_HYBRID_DOCK, true),
         drawerAutoKeyboard = prefs.getBoolean(K_AUTO_KB, true),
@@ -149,8 +163,10 @@ class PhoneLauncherPrefsStore(context: Context) {
             .putString(K_SHAPE, next.iconShape.name)
             .putBoolean(K_THEMED, next.themedIcons)
             .putFloat(K_SCALE, next.iconScale)
+            .putString(K_ICON_SPACING, next.iconSpacing.name)
             .putBoolean(K_HOME_LABELS, next.showHomeLabels)
             .putBoolean(K_DRAWER_LABELS, next.showDrawerLabels)
+            .putBoolean(K_DRAWER_ALPHA_HEADERS, next.drawerAlphabetHeaders)
             .putBoolean(K_DOTS, next.showNotificationDots)
             .putBoolean(K_HYBRID_DOCK, next.hybridHotseatEnabled)
             .putBoolean(K_AUTO_KB, next.drawerAutoKeyboard)
@@ -189,8 +205,10 @@ class PhoneLauncherPrefsStore(context: Context) {
             .put("phone_icon_shape", c.iconShape.name)
             .put("phone_themed_icons", c.themedIcons)
             .put("phone_icon_scale", c.iconScale.toDouble())
+            .put("phone_icon_spacing", c.iconSpacing.name)
             .put("phone_home_labels", c.showHomeLabels)
             .put("phone_drawer_labels", c.showDrawerLabels)
+            .put("phone_drawer_alphabet_headers", c.drawerAlphabetHeaders)
             .put("phone_notif_dots", c.showNotificationDots)
             .put("phone_hybrid_dock", c.hybridHotseatEnabled)
             .put("phone_drawer_ai_cat", c.drawerAiCategorization)
@@ -222,8 +240,10 @@ class PhoneLauncherPrefsStore(context: Context) {
             iconShape = if (obj.has("phone_icon_shape")) parseEnum(obj.optString("phone_icon_shape"), cur.iconShape) else cur.iconShape,
             themedIcons = if (obj.has("phone_themed_icons")) obj.optBoolean("phone_themed_icons", cur.themedIcons) else cur.themedIcons,
             iconScale = if (obj.has("phone_icon_scale")) obj.optDouble("phone_icon_scale", cur.iconScale.toDouble()).toFloat() else cur.iconScale,
+            iconSpacing = if (obj.has("phone_icon_spacing")) parseEnum(obj.optString("phone_icon_spacing"), cur.iconSpacing) else cur.iconSpacing,
             showHomeLabels = if (obj.has("phone_home_labels")) obj.optBoolean("phone_home_labels", cur.showHomeLabels) else cur.showHomeLabels,
             showDrawerLabels = if (obj.has("phone_drawer_labels")) obj.optBoolean("phone_drawer_labels", cur.showDrawerLabels) else cur.showDrawerLabels,
+            drawerAlphabetHeaders = if (obj.has("phone_drawer_alphabet_headers")) obj.optBoolean("phone_drawer_alphabet_headers", cur.drawerAlphabetHeaders) else cur.drawerAlphabetHeaders,
             showNotificationDots = if (obj.has("phone_notif_dots")) obj.optBoolean("phone_notif_dots", cur.showNotificationDots) else cur.showNotificationDots,
             hybridHotseatEnabled = if (obj.has("phone_hybrid_dock")) obj.optBoolean("phone_hybrid_dock", cur.hybridHotseatEnabled) else cur.hybridHotseatEnabled,
             drawerAiCategorization = if (obj.has("phone_drawer_ai_cat")) obj.optBoolean("phone_drawer_ai_cat", cur.drawerAiCategorization) else cur.drawerAiCategorization,
@@ -259,8 +279,10 @@ class PhoneLauncherPrefsStore(context: Context) {
         private const val K_SHAPE = "icon_shape"
         private const val K_THEMED = "themed_icons"
         private const val K_SCALE = "icon_scale"
+        private const val K_ICON_SPACING = "icon_spacing"
         private const val K_HOME_LABELS = "home_labels"
         private const val K_DRAWER_LABELS = "drawer_labels"
+        private const val K_DRAWER_ALPHA_HEADERS = "drawer_alphabet_headers"
         private const val K_DOTS = "notif_dots"
         private const val K_HYBRID_DOCK = "hybrid_dock"
         private const val K_AUTO_KB = "drawer_auto_kb"

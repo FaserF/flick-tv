@@ -118,7 +118,10 @@ internal fun PhoneDrawerGridPage(
     val cols = config.drawerColumns.coerceIn(3, 6)
     val showSuggestions = !isSearchMode && !isWorkPage && selectedCategory == PhoneAppCategory.ALL
     val showCategoryChips = !isSearchMode && config.drawerCategoryChips && availableCategories.size > 1
-    val showAlphabetHeaders = !isSearchMode && selectedCategory == PhoneAppCategory.ALL && apps.size > 20
+    val showAlphabetHeaders = config.drawerAlphabetHeaders &&
+        !isSearchMode &&
+        selectedCategory == PhoneAppCategory.ALL &&
+        apps.size > 20
 
     val sections = remember(apps, showAlphabetHeaders) {
         if (showAlphabetHeaders) groupAppsByLetter(apps) else emptyList()
@@ -150,8 +153,8 @@ internal fun PhoneDrawerGridPage(
             state = gridState,
             columns = GridCells.Fixed(cols),
             contentPadding = PaddingValues(start = 14.dp, end = if (letters.size > 3 && !isSearchMode) 26.dp else 14.dp, top = 6.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(config.iconSpacing.drawerVerticalDp.dp),
+            horizontalArrangement = Arrangement.spacedBy(config.iconSpacing.drawerHorizontalDp.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
             if (showSuggestions) {

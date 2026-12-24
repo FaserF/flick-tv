@@ -7,6 +7,7 @@ import app.flick.tv.phone.PhoneClockStyle
 import app.flick.tv.phone.PhoneDockStyle
 import app.flick.tv.phone.PhoneDoubleTapAction
 import app.flick.tv.phone.PhoneIconShape
+import app.flick.tv.phone.PhoneIconSpacing
 import app.flick.tv.phone.PhoneLauncherPrefsStore
 import app.flick.tv.phone.PhoneSwipeDownAction
 import de.faserf.settingsui.SettingsCardGroup
@@ -148,6 +149,19 @@ internal fun buildPhoneHomeSection(
                         onSelect = { id ->
                             val pct = (id.toIntOrNull() ?: 100).coerceIn(75, 125)
                             store.update { it.copy(iconScale = pct / 100f) }
+                        },
+                    ),
+                    SettingsEntry.SingleChoice(
+                        id = "phone_icon_spacing",
+                        title = "Icon Spacing",
+                        selectedId = cfg.iconSpacing.name,
+                        visibleOn = phoneOnly,
+                        options = PhoneIconSpacing.entries.map {
+                            SettingsChoiceOption(it.name, it.label)
+                        },
+                        onSelect = { id ->
+                            val spacing = PhoneIconSpacing.entries.firstOrNull { it.name == id } ?: return@SingleChoice
+                            store.update { it.copy(iconSpacing = spacing) }
                         },
                     ),
                     SettingsEntry.Toggle(
@@ -293,6 +307,14 @@ internal fun buildPhoneHomeSection(
                         checked = cfg.drawerCategoryChips,
                         visibleOn = phoneOnly,
                         onCheckedChange = { v -> store.update { it.copy(drawerCategoryChips = v) } },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "phone_drawer_alphabet_headers",
+                        title = "A–Z Section Headers in Drawer",
+                        summary = "Show letter dividers inside the app drawer grid (off by default like Pixel Launcher)",
+                        checked = cfg.drawerAlphabetHeaders,
+                        visibleOn = phoneOnly,
+                        onCheckedChange = { v -> store.update { it.copy(drawerAlphabetHeaders = v) } },
                     ),
                     SettingsEntry.Toggle(
                         id = "phone_drawer_keyboard",
