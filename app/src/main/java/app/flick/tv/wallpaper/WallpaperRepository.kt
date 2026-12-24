@@ -254,6 +254,7 @@ class WallpaperRepository(context: Context, scope: CoroutineScope) {
         require(value.photos.size <= MAX_PHOTOS) { "Choose up to $MAX_PHOTOS photos" }
         require(value.intervalSeconds in 30..86400) { "Photo interval must be between 30 seconds and one day" }
         require(value.dimAmount.isFinite() && value.dimAmount in 0f..0.7f) { "Wallpaper dimming must be between 0 and 70%" }
+        require(value.blurAmount.isFinite() && value.blurAmount in 0f..1f) { "Wallpaper blur must be between 0 and 100%" }
         val photos = value.photos.map { photo ->
             require(validPhotoUri(photo.uri)) { "Choose a built-in wallpaper, HTTP(S) image or document photo" }
             val uri = photo.uri.trim()
@@ -345,6 +346,7 @@ class WallpaperRepository(context: Context, scope: CoroutineScope) {
             folderUri = json.optString("folderUri").takeIf { it.isNotBlank() },
             intervalSeconds = json.optInt("intervalSeconds", 300),
             dimAmount = json.optDouble("dimAmount", .18).toFloat(),
+            blurAmount = json.optDouble("blurAmount", 0.0).toFloat(),
             shuffle = json.optBoolean("shuffle", true),
         ))
     }.getOrDefault(WallpaperSettings())
@@ -354,6 +356,7 @@ class WallpaperRepository(context: Context, scope: CoroutineScope) {
         value.folderUri?.let { put("folderUri", it) }
         put("intervalSeconds", value.intervalSeconds)
         put("dimAmount", value.dimAmount.toDouble())
+        put("blurAmount", value.blurAmount.toDouble())
         put("shuffle", value.shuffle)
     }
 

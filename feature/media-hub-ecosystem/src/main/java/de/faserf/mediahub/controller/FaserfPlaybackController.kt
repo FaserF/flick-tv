@@ -316,6 +316,7 @@ class FaserfPlaybackController(
             likedTrackIds = if (liked) cur + trackId else cur - trackId,
             statusMessage = if (liked) "Saved to Liked Songs" else "Removed from Liked Songs",
         )
+        _uiState.value.track?.takeIf { it.id == trackId }?.let { syncLikeToServer(it, liked) }
     }
 
     fun setOutputMode(mode: PlaybackOutputMode) {

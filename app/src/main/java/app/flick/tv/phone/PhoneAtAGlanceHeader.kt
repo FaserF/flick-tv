@@ -82,20 +82,25 @@ fun PhoneAtAGlanceHeader(
     haEntities: List<HaLiveEntity> = emptyList(),
     onOpenSetup: (() -> Unit)? = null,
     extraPill: (@Composable () -> Unit)? = null,
+    clockStyle: PhoneClockStyle = PhoneClockStyle.AT_A_GLANCE,
 ) {
     val context = LocalContext.current
     var dateLabel by remember { mutableStateOf(OsDateTimeFormat.formatShortDate(context, Date())) }
+    var timeLabel by remember { mutableStateOf(java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())) }
     var calendarSummary by remember { mutableStateOf<SmartCalendarSummary?>(null) }
 
     DisposableEffect(context) {
         val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_TIME_TICK)
             addAction(Intent.ACTION_DATE_CHANGED)
             addAction(Intent.ACTION_TIME_CHANGED)
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
         }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
-                dateLabel = OsDateTimeFormat.formatShortDate(context, Date())
+                val now = Date()
+                dateLabel = OsDateTimeFormat.formatShortDate(context, now)
+                timeLabel = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
             }
         }
         runCatching {
@@ -151,17 +156,53 @@ fun PhoneAtAGlanceHeader(
                 .padding(horizontal = 4.dp, vertical = 2.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
-                text = dateLabel,
-                style = TextStyle(
-                    color = Color.White,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Normal,
-                    shadow = HeaderShadow,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            when (clockStyle) {
+                PhoneClockStyle.PIXEL_LARGE -> {
+                    Text(
+                        text = timeLabel,
+                        style = TextStyle(
+                            color = Color.White,
+                            fontSize = 46.sp,
+                            fontWeight = FontWeight.Light,
+                            shadow = HeaderShadow,
+                        ),
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = dateLabel,
+                        style = TextStyle(
+                            color = Color(0xE6FFFFFF),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            shadow = HeaderShadow,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                PhoneClockStyle.COMPACT -> Text(
+                    text = "$dateLabel · $timeLabel",
+                    style = TextStyle(
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Medium,
+                        shadow = HeaderShadow,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                PhoneClockStyle.AT_A_GLANCE -> Text(
+                    text = dateLabel,
+                    style = TextStyle(
+                        color = Color.White,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Normal,
+                        shadow = HeaderShadow,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,

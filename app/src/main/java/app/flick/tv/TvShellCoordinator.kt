@@ -7,33 +7,16 @@ import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.animation.fadeIn; import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally; import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background; import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box; import androidx.compose.foundation.layout.fillMaxSize; import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment; import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester; import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.key.KeyEventType; import androidx.compose.ui.input.key.onPreviewKeyEvent; import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext; import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flick.tv.apps.LauncherChannelPublisher
 import app.flick.tv.cast.UniversalHandoffSheetHost
@@ -123,6 +106,8 @@ internal fun TvShellCoordinator(
     val scope = rememberCoroutineScope()
     val pkgSet = remember(state.apps) { state.apps.map { it.packageName }.toSet() }
     var qrCard by remember { mutableStateOf<SmartFeedCard?>(null) }
+    var showTvInputsDialog by remember { mutableStateOf(false) }
+    val connectedTvInputs = app.flick.tv.home.rememberConnectedTvInputs()
     val activityChannel = remember { Channel<Unit>(Channel.CONFLATED) }
     val markUserActivity: () -> Unit = remember(activityChannel) { { activityChannel.trySend(Unit) } }
     var isIdle by remember { mutableStateOf(false) }
@@ -200,7 +185,7 @@ internal fun TvShellCoordinator(
             "media_next" -> ecosystem.playbackController.skipNext()
             "qr_login" -> ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin)
             "snooze_alert" -> { HaAlertInterpreter.snooze(target); onMessage("Alert snoozed for 2 hours") }
-            "settings" -> ecosystem.openOverlay(EcosystemOverlay.LauncherSettings)
+            "settings" -> ecosystem.openOverlay(EcosystemOverlay.LauncherSettings())
             "app" -> state.apps.firstOrNull { it.packageName == target }?.let(actions.launchApp)
         }
     }
@@ -218,7 +203,12 @@ internal fun TvShellCoordinator(
             false
         },
     ) {
-        heroBrowse?.TvHost(selectedTab == LauncherTab.ForYou && heroMetaVisible && selectedMediaDetail == null, markUserActivity) { item -> mediaRequestStatus = ""; selectedMediaDetail = app.flick.tv.home.seerrWallpaperToMediaDetail(item) }
+        heroBrowse?.TvHost(
+            visible = selectedTab == LauncherTab.ForYou && heroMetaVisible && selectedMediaDetail == null,
+            onUserActivity = markUserActivity,
+            onMoveUp = { markUserActivity(); headerFocusTrigger++ },
+            onMoveDown = { markUserActivity(); focusTabAction?.invoke() },
+        ) { item -> mediaRequestStatus = ""; selectedMediaDetail = app.flick.tv.home.seerrWallpaperToMediaDetail(item) }
         KeepAliveTabHost(
             selectedTab = selectedTab,
             trimMemoryEvents = (application as FlickApplication).trimMemoryEvents,
@@ -252,8 +242,12 @@ internal fun TvShellCoordinator(
                     videoRecommended = videoState.recommendedItems,
                     onVideoItemClick = { vid -> scope.launch { ecosystem.videoHubController.playVideo(vid) } },
                     onOpenVideoHub = { ecosystem.openOverlay(EcosystemOverlay.Video) },
-                    onOpenUnifiedSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
-                    onMoveToHeader = { headerFocusTrigger++ },
+                    onOpenUnifiedSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
+                    onMoveToHeader = {
+                        val focusedHero = heroBrowse?.canFocusTvHero == true && heroMetaVisible &&
+                            runCatching { heroBrowse.focusRequester.requestFocus(); true }.getOrDefault(false)
+                        if (!focusedHero) headerFocusTrigger++
+                    },
                     pluginShelves = if (ecoCfg.appsOnlyMode) emptyList() else pluginShelves,
                     onOpenPluginLink = { uri -> dispatchPluginDeepLink(context, ecosystem, uri) },
                     pluginQuickBar = if (ecoCfg.appsOnlyMode) null else ({
@@ -304,7 +298,7 @@ internal fun TvShellCoordinator(
                         controls = state.homeControls,
                         onToggleControl = { ctrl -> actions.setHomePower(ctrl, ctrl.state != "on") },
                         onOpenDashboard = startScreensaver,
-                        onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                        onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
                         onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
                         ambilightEnabled = tuning.ambilightEnabled,
                         onToggleAmbilight = {
@@ -320,7 +314,7 @@ internal fun TvShellCoordinator(
                     )
                     LauncherTab.Hermes -> de.faserf.hermesjarvis.HermesAgentScreen(
                         configStore = ecosystem.configStore,
-                        onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                        onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
                         onBack = { onSelectTab(LauncherTab.ForYou) },
                         ambilightEnabled = tuning.ambilightEnabled,
                         onToggleAmbilight = {
@@ -383,7 +377,7 @@ internal fun TvShellCoordinator(
         val miniPlayer by miniPlayerFlow.collectAsStateWithLifecycle(initialValue = Triple(false, "", false))
         GoogleTvTopTabs(
             selected = selectedTab, onSelect = onSelectTab,
-            onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+            onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
             onOpenMediaHub = { onSelectTab(LauncherTab.MoviesTv) },
             onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
             onOpenAiAssistant = { DeviceModeHelper.launchAiAssistant(context, ecoCfg) { onSelectTab(LauncherTab.Hermes) } },
@@ -397,10 +391,23 @@ internal fun TvShellCoordinator(
             notificationCount = smartFeed.count { it.id == "ha_alert" || it.id == "ha_calendar" },
             onOpenNotifications = { onShowNotificationsDrawer(true) },
             clock24 = state.settings.clock24, showWeather = state.settings.showWeather, weather = state.weather,
-            onMoveDown = { markUserActivity(); focusTabAction?.invoke() },
+            onMoveDown = {
+                markUserActivity()
+                val focusedHero = selectedTab == LauncherTab.ForYou && heroBrowse?.canFocusTvHero == true && heroMetaVisible &&
+                    runCatching { heroBrowse.focusRequester.requestFocus(); true }.getOrDefault(false)
+                if (!focusedHero) focusTabAction?.invoke()
+            },
+            onOpenTvInputs = { showTvInputsDialog = true },
             focusActiveTabTrigger = headerFocusTrigger,
             modifier = Modifier.align(Alignment.TopCenter),
         )
+        if (showTvInputsDialog) {
+            app.flick.tv.home.TvInputsQuickDialog(
+                inputs = connectedTvInputs,
+                onDismiss = { showTvInputsDialog = false },
+                onMessage = onMessage,
+            )
+        }
 
         qrCard?.let { activeCard ->
             SmartFeedQrDialog(
@@ -428,7 +435,7 @@ internal fun TvShellCoordinator(
                 smartFeed = smartFeed,
                 onOpenHa = { onSelectTab(LauncherTab.HomeAssistant) },
                 onSnoozeAlert = { eid -> HaAlertInterpreter.snooze(eid); onMessage("Alert snoozed for 2 hours") },
-                onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
                 onDismiss = { onShowNotificationsDrawer(false) },
             )
         }

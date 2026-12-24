@@ -7,6 +7,7 @@ data class WallpaperSettings(
     val folderUri: String? = null,
     val intervalSeconds: Int = 300,
     val dimAmount: Float = .18f,
+    val blurAmount: Float = 0f,
     val shuffle: Boolean = true,
 )
 
@@ -16,5 +17,6 @@ internal fun mergeWallpaperChanges(current: WallpaperSettings, before: Wallpaper
     folderUri = if (before.folderUri != requested.folderUri) requested.folderUri else current.folderUri,
     intervalSeconds = if (before.intervalSeconds != requested.intervalSeconds) requested.intervalSeconds else current.intervalSeconds,
     dimAmount = if (before.dimAmount != requested.dimAmount) requested.dimAmount else current.dimAmount,
+    blurAmount = if (before.blurAmount != requested.blurAmount) requested.blurAmount else current.blurAmount,
     shuffle = if (before.shuffle != requested.shuffle) requested.shuffle else current.shuffle,
 )

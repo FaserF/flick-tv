@@ -29,6 +29,24 @@ enum class PhoneDoubleTapAction(val label: String) {
     NONE("Disabled"),
 }
 
+enum class PhoneClockStyle(val label: String) {
+    AT_A_GLANCE("At a Glance"),
+    PIXEL_LARGE("Pixel Large"),
+    COMPACT("Compact"),
+}
+
+enum class PhoneDockStyle(val label: String) {
+    PIXEL_TRANSPARENT("Pixel Clear"),
+    FLOATING_GLASS("Frosted Glass"),
+    PILL_OUTLINE("Pill Outline"),
+}
+
+enum class PhoneBadgeStyle(val label: String) {
+    COUNT("Number"),
+    DOT("Dot"),
+    OFF("Hidden"),
+}
+
 @Immutable
 data class PhoneLauncherConfig(
     val autoDpiGrid: Boolean = true,
@@ -44,9 +62,12 @@ data class PhoneLauncherConfig(
     val showDrawerLabels: Boolean = true,
     val showNotificationDots: Boolean = true,
     val hybridHotseatEnabled: Boolean = true,
-    val drawerAutoKeyboard: Boolean = false,
+    val drawerAutoKeyboard: Boolean = true,
     val drawerCategoryChips: Boolean = true,
     val drawerAiCategorization: Boolean = true,
+    val liveSearchGoogle: Boolean = true,
+    val liveSearchMedia: Boolean = true,
+    val liveSearchStore: Boolean = true,
     val hiddenPackages: Set<String> = emptySet(),
     val swipeDownAction: PhoneSwipeDownAction = PhoneSwipeDownAction.NOTIFICATIONS,
     val doubleTapAction: PhoneDoubleTapAction = PhoneDoubleTapAction.LOCK_SCREEN,
@@ -55,6 +76,13 @@ data class PhoneLauncherConfig(
     val qsbShowLensQr: Boolean = true,
     val qsbShowAi: Boolean = true,
     val lockPromptShown: Boolean = false,
+    val clockStyle: PhoneClockStyle = PhoneClockStyle.AT_A_GLANCE,
+    val dockStyle: PhoneDockStyle = PhoneDockStyle.PIXEL_TRANSPARENT,
+    val badgeStyle: PhoneBadgeStyle = PhoneBadgeStyle.COUNT,
+    val drawerOpacity: Float = 0.90f,
+    val drawerColumns: Int = 4,
+    val lockLayout: Boolean = false,
+    val iconPackPackage: String = "",
 )
 
 class PhoneLauncherPrefsStore(context: Context) {
@@ -79,9 +107,12 @@ class PhoneLauncherPrefsStore(context: Context) {
         showDrawerLabels = prefs.getBoolean(K_DRAWER_LABELS, true),
         showNotificationDots = prefs.getBoolean(K_DOTS, true),
         hybridHotseatEnabled = prefs.getBoolean(K_HYBRID_DOCK, true),
-        drawerAutoKeyboard = prefs.getBoolean(K_AUTO_KB, false),
+        drawerAutoKeyboard = prefs.getBoolean(K_AUTO_KB, true),
         drawerCategoryChips = prefs.getBoolean(K_CAT_CHIPS, true),
         drawerAiCategorization = prefs.getBoolean(K_AI_CAT, true),
+        liveSearchGoogle = prefs.getBoolean(K_LIVE_GOOGLE, true),
+        liveSearchMedia = prefs.getBoolean(K_LIVE_MEDIA, true),
+        liveSearchStore = prefs.getBoolean(K_LIVE_STORE, true),
         hiddenPackages = prefs.getStringSet(K_HIDDEN, emptySet()).orEmpty().toSet(),
         swipeDownAction = parseEnum(prefs.getString(K_SWIPE_DOWN, null), PhoneSwipeDownAction.NOTIFICATIONS),
         doubleTapAction = parseEnum(prefs.getString(K_DOUBLE_TAP, null), PhoneDoubleTapAction.LOCK_SCREEN),
@@ -90,6 +121,13 @@ class PhoneLauncherPrefsStore(context: Context) {
         qsbShowLensQr = prefs.getBoolean(K_QSB_QR, true),
         qsbShowAi = prefs.getBoolean(K_QSB_AI, true),
         lockPromptShown = prefs.getBoolean(K_LOCK_PROMPT, false),
+        clockStyle = parseEnum(prefs.getString(K_CLOCK_STYLE, null), PhoneClockStyle.AT_A_GLANCE),
+        dockStyle = parseEnum(prefs.getString(K_DOCK_STYLE, null), PhoneDockStyle.PIXEL_TRANSPARENT),
+        badgeStyle = parseEnum(prefs.getString(K_BADGE_STYLE, null), PhoneBadgeStyle.COUNT),
+        drawerOpacity = prefs.getFloat(K_DRAWER_OPACITY, 0.90f).coerceIn(0.65f, 1.0f),
+        drawerColumns = prefs.getInt(K_DRAWER_COLS, 4).coerceIn(3, 6),
+        lockLayout = prefs.getBoolean(K_LOCK_LAYOUT, false),
+        iconPackPackage = prefs.getString(K_ICON_PACK, "").orEmpty(),
     )
 
     fun update(transform: (PhoneLauncherConfig) -> PhoneLauncherConfig) {
@@ -118,6 +156,9 @@ class PhoneLauncherPrefsStore(context: Context) {
             .putBoolean(K_AUTO_KB, next.drawerAutoKeyboard)
             .putBoolean(K_CAT_CHIPS, next.drawerCategoryChips)
             .putBoolean(K_AI_CAT, next.drawerAiCategorization)
+            .putBoolean(K_LIVE_GOOGLE, next.liveSearchGoogle)
+            .putBoolean(K_LIVE_MEDIA, next.liveSearchMedia)
+            .putBoolean(K_LIVE_STORE, next.liveSearchStore)
             .putStringSet(K_HIDDEN, next.hiddenPackages)
             .putString(K_SWIPE_DOWN, next.swipeDownAction.name)
             .putString(K_DOUBLE_TAP, next.doubleTapAction.name)
@@ -126,6 +167,13 @@ class PhoneLauncherPrefsStore(context: Context) {
             .putBoolean(K_QSB_QR, next.qsbShowLensQr)
             .putBoolean(K_QSB_AI, next.qsbShowAi)
             .putBoolean(K_LOCK_PROMPT, next.lockPromptShown)
+            .putString(K_CLOCK_STYLE, next.clockStyle.name)
+            .putString(K_DOCK_STYLE, next.dockStyle.name)
+            .putString(K_BADGE_STYLE, next.badgeStyle.name)
+            .putFloat(K_DRAWER_OPACITY, next.drawerOpacity.coerceIn(0.65f, 1.0f))
+            .putInt(K_DRAWER_COLS, next.drawerColumns.coerceIn(3, 6))
+            .putBoolean(K_LOCK_LAYOUT, next.lockLayout)
+            .putString(K_ICON_PACK, next.iconPackPackage)
             .apply()
         _state.value = next
     }
@@ -151,6 +199,16 @@ class PhoneLauncherPrefsStore(context: Context) {
             .put("phone_qsb_voice", c.qsbShowVoice)
             .put("phone_qsb_qr", c.qsbShowLensQr)
             .put("phone_qsb_ai", c.qsbShowAi)
+            .put("phone_clock_style", c.clockStyle.name)
+            .put("phone_dock_style", c.dockStyle.name)
+            .put("phone_badge_style", c.badgeStyle.name)
+            .put("phone_drawer_opacity", c.drawerOpacity.toDouble())
+            .put("phone_drawer_cols", c.drawerColumns)
+            .put("phone_lock_layout", c.lockLayout)
+            .put("phone_icon_pack", c.iconPackPackage)
+            .put("phone_live_search_google", c.liveSearchGoogle)
+            .put("phone_live_search_media", c.liveSearchMedia)
+            .put("phone_live_search_store", c.liveSearchStore)
     }
 
     fun applySyncPatch(obj: org.json.JSONObject) = update { cur ->
@@ -174,6 +232,16 @@ class PhoneLauncherPrefsStore(context: Context) {
             qsbShowVoice = if (obj.has("phone_qsb_voice")) obj.optBoolean("phone_qsb_voice", cur.qsbShowVoice) else cur.qsbShowVoice,
             qsbShowLensQr = if (obj.has("phone_qsb_qr")) obj.optBoolean("phone_qsb_qr", cur.qsbShowLensQr) else cur.qsbShowLensQr,
             qsbShowAi = if (obj.has("phone_qsb_ai")) obj.optBoolean("phone_qsb_ai", cur.qsbShowAi) else cur.qsbShowAi,
+            clockStyle = if (obj.has("phone_clock_style")) parseEnum(obj.optString("phone_clock_style"), cur.clockStyle) else cur.clockStyle,
+            dockStyle = if (obj.has("phone_dock_style")) parseEnum(obj.optString("phone_dock_style"), cur.dockStyle) else cur.dockStyle,
+            badgeStyle = if (obj.has("phone_badge_style")) parseEnum(obj.optString("phone_badge_style"), cur.badgeStyle) else cur.badgeStyle,
+            drawerOpacity = if (obj.has("phone_drawer_opacity")) obj.optDouble("phone_drawer_opacity", cur.drawerOpacity.toDouble()).toFloat().coerceIn(0.65f, 1.0f) else cur.drawerOpacity,
+            drawerColumns = if (obj.has("phone_drawer_cols")) obj.optInt("phone_drawer_cols", cur.drawerColumns).coerceIn(3, 6) else cur.drawerColumns,
+            lockLayout = if (obj.has("phone_lock_layout")) obj.optBoolean("phone_lock_layout", cur.lockLayout) else cur.lockLayout,
+            iconPackPackage = if (obj.has("phone_icon_pack")) obj.optString("phone_icon_pack", cur.iconPackPackage) else cur.iconPackPackage,
+            liveSearchGoogle = if (obj.has("phone_live_search_google")) obj.optBoolean("phone_live_search_google", cur.liveSearchGoogle) else cur.liveSearchGoogle,
+            liveSearchMedia = if (obj.has("phone_live_search_media")) obj.optBoolean("phone_live_search_media", cur.liveSearchMedia) else cur.liveSearchMedia,
+            liveSearchStore = if (obj.has("phone_live_search_store")) obj.optBoolean("phone_live_search_store", cur.liveSearchStore) else cur.liveSearchStore,
         )
     }
 
@@ -206,6 +274,16 @@ class PhoneLauncherPrefsStore(context: Context) {
         private const val K_QSB_QR = "qsb_qr"
         private const val K_QSB_AI = "qsb_ai"
         private const val K_LOCK_PROMPT = "lock_prompt_shown"
+        private const val K_CLOCK_STYLE = "clock_style"
+        private const val K_DOCK_STYLE = "dock_style"
+        private const val K_BADGE_STYLE = "badge_style"
+        private const val K_DRAWER_OPACITY = "drawer_opacity"
+        private const val K_DRAWER_COLS = "drawer_cols"
+        private const val K_LOCK_LAYOUT = "lock_layout"
+        private const val K_ICON_PACK = "icon_pack_pkg"
+        private const val K_LIVE_GOOGLE = "live_search_google"
+        private const val K_LIVE_MEDIA = "live_search_media"
+        private const val K_LIVE_STORE = "live_search_store"
 
         @Volatile
         private var cached: PhoneLauncherPrefsStore? = null

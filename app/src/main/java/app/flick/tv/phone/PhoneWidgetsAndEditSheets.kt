@@ -67,19 +67,20 @@ fun PhoneHomeEditBar(
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(26.dp))
-            .background(Color(0xE6111827))
-            .border(1.dp, Color(0x36FFFFFF), RoundedCornerShape(26.dp))
-            .padding(horizontal = 8.dp, vertical = 10.dp),
+            .background(scheme.surfaceContainerHigh.copy(alpha = 0.94f))
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(26.dp))
+            .padding(horizontal = 6.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        EditBarButton(Icons.Rounded.Wallpaper, "Wallpaper", onWallpapers)
+        EditBarButton(Icons.Rounded.Wallpaper, "Wallpaper & style", onWallpapers)
         EditBarButton(Icons.Rounded.Widgets, "Widgets", onWidgets)
-        EditBarButton(Icons.Rounded.Tune, "Settings", onHomeSettings)
+        EditBarButton(Icons.Rounded.Tune, "Home settings", onHomeSettings)
         EditBarButton(Icons.Rounded.Add, "Page", onAddPage)
         EditBarButton(Icons.Rounded.Close, "Done", onDone)
     }
@@ -87,16 +88,17 @@ fun PhoneHomeEditBar(
 
 @Composable
 private fun EditBarButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
-        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(22.dp))
-        Text(label, color = Color(0xE6FFFFFF), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        Icon(icon, contentDescription = label, tint = scheme.primary, modifier = Modifier.size(22.dp))
+        Text(label, color = scheme.onSurface, fontSize = 10.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -128,35 +130,36 @@ fun PhoneWidgetPickerSheet(
         }
     }
 
+    val scheme = MaterialTheme.colorScheme
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF0F172A),
-        contentColor = Color.White,
+        containerColor = scheme.surfaceContainerLow,
+        contentColor = scheme.onSurface,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.phone_widgets_title), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+            Text(stringResource(R.string.phone_widgets_title), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(44.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0xFF1E293B))
+                    .background(scheme.surfaceContainerHigh)
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(Icons.Rounded.Search, null, tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.Search, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) Text(stringResource(R.string.phone_widgets_filter_hint), color = Color(0xFF94A3B8), fontSize = 14.sp)
+                    if (query.isEmpty()) Text(stringResource(R.string.phone_widgets_filter_hint), color = scheme.onSurfaceVariant, fontSize = 14.sp)
                     BasicTextField(
                         value = query,
                         onValueChange = { query = it },
                         singleLine = true,
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
+                        cursorBrush = SolidColor(scheme.primary),
+                        textStyle = TextStyle(color = scheme.onSurface, fontSize = 14.sp),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -189,7 +192,7 @@ fun PhoneWidgetPickerSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(18.dp))
-                            .background(Color(0xFF1E293B))
+                            .background(scheme.surfaceContainer)
                             .clickable { onPickWidget(info, spanX, spanY); onDismiss() }
                             .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -198,15 +201,15 @@ fun PhoneWidgetPickerSheet(
                         if (previewBmp != null) {
                             Image(bitmap = previewBmp, contentDescription = label, modifier = Modifier.size(64.dp, 42.dp).clip(RoundedCornerShape(10.dp)))
                         } else {
-                            Box(Modifier.size(64.dp, 42.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF334155)), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.Widgets, null, tint = MaterialTheme.colorScheme.primary)
+                            Box(Modifier.size(64.dp, 42.dp).clip(RoundedCornerShape(10.dp)).background(scheme.secondaryContainer), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Widgets, null, tint = scheme.onSecondaryContainer)
                             }
                         }
                         Column(Modifier.weight(1f)) {
-                            Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("$appName · ${spanX}×${spanY}", color = Color(0xFF94A3B8), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) // i18n-ignore
+                            Text(label, color = scheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("$appName · ${spanX}×${spanY}", color = scheme.onSurfaceVariant, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) // i18n-ignore
                         }
-                        Icon(Icons.Rounded.Add, null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Rounded.Add, null, tint = scheme.primary)
                     }
                 }
             }

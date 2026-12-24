@@ -115,7 +115,7 @@ internal fun PhoneDrawerGridPage(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val cols = config.gridColumns.coerceIn(4, 8)
+    val cols = config.drawerColumns.coerceIn(3, 6)
     val showSuggestions = !isSearchMode && !isWorkPage && selectedCategory == PhoneAppCategory.ALL
     val showCategoryChips = !isSearchMode && config.drawerCategoryChips && availableCategories.size > 1
     val showAlphabetHeaders = !isSearchMode && selectedCategory == PhoneAppCategory.ALL && apps.size > 20

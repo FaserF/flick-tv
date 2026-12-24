@@ -153,7 +153,7 @@ class FaserfConfigReceiver : BroadcastReceiver() {
                         "launcher" -> host.openOverlay(EcosystemOverlay.LauncherThreeWay)
                         "hermes" -> host.openOverlay(EcosystemOverlay.HermesAgent)
                         "media_hub" -> host.openOverlay(EcosystemOverlay.MediaHub)
-                        "settings" -> host.openOverlay(EcosystemOverlay.LauncherSettings)
+                        "settings" -> host.openOverlay(EcosystemOverlay.LauncherSettings())
                         "qr_login" -> host.openOverlay(EcosystemOverlay.QrSsoLogin)
                         "wizard" -> host.openOverlay(EcosystemOverlay.SetupWizard)
                         "tv_remote" -> host.openOverlay(EcosystemOverlay.TvRemote)
@@ -165,7 +165,8 @@ class FaserfConfigReceiver : BroadcastReceiver() {
                     }
                     JSONObject().put("ok", true).put("overlay", target.ifBlank { "none" })
                 }
-                else -> JSONObject().put("ok", false).put("error", "Unknown cmd '$cmd'")
+                else -> ExtraDebugCommands.handle(cmd, context, intent, host)
+                    ?: JSONObject().put("ok", false).put("error", "Unknown cmd '$cmd'")
             }
         }.getOrElse { err ->
             JSONObject().put("ok", false).put("error", err.message ?: "Command failed")

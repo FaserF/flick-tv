@@ -54,6 +54,7 @@ dependencies {
     implementation("de.faserf:app-store-core:9.2.0")
     implementation("de.faserf:google-home-core:9.2.0")
     implementation("de.faserf:recommendation-core:9.2.0")
+    implementation("de.faserf:wallpaper-style-core:10.0.0")
     // Note: media-core, virtual-apps-core, and updater-core are currently Android AAR libraries;
     // desktop mirrors their pure JVM contracts in de.faserf.desktop.state / updates until KMP/JVM jars ship.
 

@@ -88,6 +88,8 @@ fun SettingsView(state: DesktopUiState, controller: DesktopAppController) {
     ) {
         SectionHeader(tr("desk_settings_title"), tr("desk_settings_subtitle"))
 
+        de.faserf.desktop.style.DesktopWallpaperStylePanel()
+
         GlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(tr("desk_language_title"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)

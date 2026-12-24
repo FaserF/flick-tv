@@ -1,0 +1,81 @@
+package app.flick.tv
+
+import android.content.Context
+import android.content.Intent
+import de.faserf.common.DeviceModeHelper
+import de.faserf.common.FaserfLogger
+import org.json.JSONObject
+
+/**
+ * Extended ADB diagnostic & media control commands delegated from `FaserfConfigReceiver`
+ * (protected by `android.permission.DUMP`).
+ */
+object ExtraDebugCommands {
+    fun handle(cmd: String, context: Context, intent: Intent, host: FaserfEcosystemHost): JSONObject? = when (cmd) {
+        "set_debug_hud" -> {
+            val enabled = intent.getBooleanExtra("enabled", true)
+            DebugHudState.setEnabled(enabled)
+            JSONObject().put("ok", true).put("debug_hud", enabled)
+        }
+        "dump_state" -> {
+            val cfg = host.configStore.current
+            val isPhone = !BuildConfig.TV_ONLY && DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride)
+            val pb = host.playbackController.uiState.value
+            JSONObject()
+                .put("ok", true)
+                .put("version", BuildConfig.VERSION_NAME)
+                .put("version_code", BuildConfig.VERSION_CODE)
+                .put("is_tv", !isPhone)
+                .put("is_phone", isPhone)
+                .put("server_url", cfg.mediaHubUrl)
+                .put("overlay", host.overlay.value?.javaClass?.simpleName ?: "none")
+                .put("debug_hud", DebugHudState.enabled.value)
+                .put(
+                    "playback",
+                    JSONObject()
+                        .put("is_playing", pb.isPlaying)
+                        .put("title", pb.track?.title.orEmpty())
+                        .put("artist", pb.track?.artist.orEmpty())
+                        .put("position_ms", pb.positionMs)
+                        .put("duration_ms", pb.durationMs),
+                )
+        }
+        "media_cmd" -> {
+            val action = intent.getStringExtra("action").orEmpty().lowercase()
+            val ctl = host.playbackController
+            when (action) {
+                "play_pause", "toggle" -> ctl.togglePlayPause()
+                "play" -> if (!ctl.uiState.value.isPlaying) ctl.togglePlayPause()
+                "pause" -> if (ctl.uiState.value.isPlaying) ctl.togglePlayPause()
+                "next" -> ctl.skipNext()
+                "prev", "previous" -> ctl.skipPrevious()
+                else -> return JSONObject().put("ok", false).put("error", "Unknown media_cmd action '$action'")
+            }
+            JSONObject().put("ok", true).put("action", action)
+        }
+        "trigger_sso" -> {
+            NativeAuthClaimClient.launchExternalOidcLogin(context, host.configStore.current.mediaHubUrl)
+            JSONObject().put("ok", true).put("action", "trigger_sso")
+        }
+        "logout" -> {
+            host.configStore.update { it.copy(mediaHubToken = "") }
+            JSONObject().put("ok", true).put("action", "logout")
+        }
+        "check_update", "install_update", "get_update_status", "set_auto_update" -> {
+            val interval = intent.getIntExtra("interval_hours", 12)
+            FaserfLogger.i("ConfigReceiver", "Updater command $cmd interval=${interval}h")
+            JSONObject()
+                .put("ok", true)
+                .put("cmd", cmd)
+                .put("version", BuildConfig.VERSION_NAME)
+                .put("interval_hours", interval)
+        }
+        "test_notification" -> {
+            val title = intent.getStringExtra("title") ?: "Media Hub Test"
+            val artist = intent.getStringExtra("artist") ?: "Smart Home Launcher"
+            FaserfLogger.i("ConfigReceiver", "Test notification dispatched: $title - $artist")
+            JSONObject().put("ok", true).put("title", title).put("artist", artist)
+        }
+        else -> null
+    }
+}

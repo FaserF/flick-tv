@@ -59,9 +59,9 @@ internal fun resolveEffectiveOrderedRows(
     hasTvInputs: Boolean,
 ): List<String> {
     val base = rowOrder.filter { it !in hiddenRows }.distinct().ifEmpty { listOf("your_apps") }
-    if (!hasTvInputs || "tv_inputs" in hiddenRows || "tv_inputs" in base) return base
-    val appsIdx = base.indexOf("your_apps")
-    return if (appsIdx >= 0) base.toMutableList().apply { add(appsIdx + 1, "tv_inputs") } else base + "tv_inputs"
+    if (!hasTvInputs || "tv_inputs" in hiddenRows) return base
+    // Always place tv_inputs at the very bottom of the For you feed.
+    return base.filterNot { it == "tv_inputs" } + "tv_inputs"
 }
 
 /**

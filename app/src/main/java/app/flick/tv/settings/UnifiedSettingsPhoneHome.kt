@@ -2,6 +2,9 @@
 package app.flick.tv.settings
 
 import android.content.Context
+import app.flick.tv.phone.PhoneBadgeStyle
+import app.flick.tv.phone.PhoneClockStyle
+import app.flick.tv.phone.PhoneDockStyle
 import app.flick.tv.phone.PhoneDoubleTapAction
 import app.flick.tv.phone.PhoneIconShape
 import app.flick.tv.phone.PhoneLauncherPrefsStore
@@ -19,6 +22,7 @@ import de.faserf.settingsui.SettingsTone
 internal fun buildPhoneHomeSection(
     context: Context,
     onMessage: (String) -> Unit,
+    onOpenWallpaperAndStyle: () -> Unit = {},
 ): SettingsSection {
     val store = PhoneLauncherPrefsStore.get(context)
     val cfg = store.current
@@ -65,6 +69,28 @@ internal fun buildPhoneHomeSection(
                 id = "phone_grid_icons",
                 title = "Grid & Adaptive Icons",
                 entries = listOf(
+                    SettingsEntry.Action(
+                        id = "phone_open_wallpaper_style",
+                        title = "Wallpaper & style",
+                        summary = "Material You colors, collections, clock style & live preview",
+                        iconKey = "palette",
+                        iconTint = SettingsTone.PURPLE,
+                        visibleOn = phoneOnly,
+                        onClick = onOpenWallpaperAndStyle,
+                    ),
+                    SettingsEntry.SingleChoice(
+                        id = "phone_clock_style",
+                        title = "Home Clock Style",
+                        iconKey = "tune",
+                        iconTint = SettingsTone.PRIMARY,
+                        selectedId = cfg.clockStyle.name,
+                        visibleOn = phoneOnly,
+                        options = PhoneClockStyle.entries.map { SettingsChoiceOption(it.name, it.label) },
+                        onSelect = { id ->
+                            val st = PhoneClockStyle.entries.firstOrNull { it.name == id } ?: return@SingleChoice
+                            store.update { it.copy(clockStyle = st) }
+                        },
+                    ),
                     SettingsEntry.Toggle(
                         id = "phone_auto_dpi_grid",
                         title = "Auto-Scale Grid to Display DPI",
@@ -188,6 +214,36 @@ internal fun buildPhoneHomeSection(
                         visibleOn = phoneOnly,
                         onCheckedChange = { v -> store.update { it.copy(showNotificationDots = v) } },
                     ),
+                    SettingsEntry.SingleChoice(
+                        id = "phone_dock_style",
+                        title = "Dock Style",
+                        selectedId = cfg.dockStyle.name,
+                        visibleOn = phoneOnly,
+                        options = PhoneDockStyle.entries.map { SettingsChoiceOption(it.name, it.label) },
+                        onSelect = { id ->
+                            val st = PhoneDockStyle.entries.firstOrNull { it.name == id } ?: return@SingleChoice
+                            store.update { it.copy(dockStyle = st) }
+                        },
+                    ),
+                    SettingsEntry.SingleChoice(
+                        id = "phone_badge_style",
+                        title = "Notification Badge Style",
+                        selectedId = cfg.badgeStyle.name,
+                        visibleOn = phoneOnly,
+                        options = PhoneBadgeStyle.entries.map { SettingsChoiceOption(it.name, it.label) },
+                        onSelect = { id ->
+                            val st = PhoneBadgeStyle.entries.firstOrNull { it.name == id } ?: return@SingleChoice
+                            store.update { it.copy(badgeStyle = st) }
+                        },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "phone_lock_layout",
+                        title = "Lock Home Layout",
+                        summary = "Prevent accidental icon drags and removals",
+                        checked = cfg.lockLayout,
+                        visibleOn = phoneOnly,
+                        onCheckedChange = { v -> store.update { it.copy(lockLayout = v) } },
+                    ),
                     SettingsEntry.Toggle(
                         id = "phone_hybrid_hotseat",
                         title = "Hybrid AI Hotseat Dock",
@@ -241,9 +297,34 @@ internal fun buildPhoneHomeSection(
                     SettingsEntry.Toggle(
                         id = "phone_drawer_keyboard",
                         title = "Auto-Open Keyboard in Drawer",
+                        summary = "Start with keyboard & top search; hides to bottom thumb zone when dismissed",
                         checked = cfg.drawerAutoKeyboard,
                         visibleOn = phoneOnly,
                         onCheckedChange = { v -> store.update { it.copy(drawerAutoKeyboard = v) } },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "phone_live_search_google",
+                        title = "Live Google Suggestions",
+                        summary = "Show real-time Google autocomplete chips in Universal Search",
+                        checked = cfg.liveSearchGoogle,
+                        visibleOn = phoneOnly,
+                        onCheckedChange = { v -> store.update { it.copy(liveSearchGoogle = v) } },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "phone_live_search_media",
+                        title = "Live Jellyfin, Spotify & Music Search",
+                        summary = "Search configured Jellyfin/Seerr library & jump straight to Spotify/Music",
+                        checked = cfg.liveSearchMedia,
+                        visibleOn = phoneOnly,
+                        onCheckedChange = { v -> store.update { it.copy(liveSearchMedia = v) } },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "phone_live_search_store",
+                        title = "Live Aurora / App Store Search",
+                        summary = "Show installable F-Droid & Aurora/Play Store matches inside Universal Search",
+                        checked = cfg.liveSearchStore,
+                        visibleOn = phoneOnly,
+                        onCheckedChange = { v -> store.update { it.copy(liveSearchStore = v) } },
                     ),
                 ),
             ),
@@ -251,6 +332,28 @@ internal fun buildPhoneHomeSection(
                 id = "phone_qsb_group",
                 title = "Search Bar (QSB)",
                 entries = listOf(
+                    SettingsEntry.Action(
+                        id = "phone_open_wallpaper_style",
+                        title = "Wallpaper & style",
+                        summary = "Material You colors, collections, clock style & live preview",
+                        iconKey = "palette",
+                        iconTint = SettingsTone.PURPLE,
+                        visibleOn = phoneOnly,
+                        onClick = onOpenWallpaperAndStyle,
+                    ),
+                    SettingsEntry.SingleChoice(
+                        id = "phone_clock_style",
+                        title = "Home Clock Style",
+                        iconKey = "tune",
+                        iconTint = SettingsTone.PRIMARY,
+                        selectedId = cfg.clockStyle.name,
+                        visibleOn = phoneOnly,
+                        options = PhoneClockStyle.entries.map { SettingsChoiceOption(it.name, it.label) },
+                        onSelect = { id ->
+                            val st = PhoneClockStyle.entries.firstOrNull { it.name == id } ?: return@SingleChoice
+                            store.update { it.copy(clockStyle = st) }
+                        },
+                    ),
                     SettingsEntry.Toggle("phone_qsb_voice", "Voice Button", checked = cfg.qsbShowVoice, visibleOn = phoneOnly) { v -> store.update { it.copy(qsbShowVoice = v) } },
                     SettingsEntry.Toggle("phone_qsb_lens", "QR / Lens Button", checked = cfg.qsbShowLensQr, visibleOn = phoneOnly) { v -> store.update { it.copy(qsbShowLensQr = v) } },
                     SettingsEntry.Toggle("phone_qsb_ai", "AI Assistant Button", checked = cfg.qsbShowAi, visibleOn = phoneOnly) { v -> store.update { it.copy(qsbShowAi = v) } },

@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -45,6 +47,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -87,6 +90,9 @@ fun PhoneUniversalSearchDrawer(
     modifier: Modifier = Modifier,
     pluginSearchProvider: (suspend (String) -> List<PluginSearchHit>)? = null,
     onOpenPluginHit: ((PluginSearchHit) -> Unit)? = null,
+    ecoCfg: de.faserf.common.FaserfRuntimeConfig = de.faserf.common.FaserfRuntimeConfig(),
+    onOpenCinemaItem: ((String) -> Unit)? = null,
+    onOpenMusicHub: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -104,6 +110,7 @@ fun PhoneUniversalSearchDrawer(
     var shortcutMatches by remember { mutableStateOf<List<PhoneShortcutMatch>>(emptyList()) }
     var appSearchHits by remember { mutableStateOf<List<IndexedSearchHit>>(emptyList()) }
     var pluginHits by remember { mutableStateOf<List<PluginSearchHit>>(emptyList()) }
+    var liveBundle by remember { mutableStateOf(LiveSearchBundle()) }
 
     val capabilities by PhoneAppCategorizer.capabilities.collectAsState()
     val aiOverrides by PhoneAppAiCategorizer.overrides.collectAsState()
@@ -135,11 +142,13 @@ fun PhoneUniversalSearchDrawer(
     }
     LaunchedEffect(searchQuery, shortcutIndex) {
         val q = searchQuery.trim()
-        if (q.length < 2) { contactMatches = emptyList(); shortcutMatches = emptyList(); appSearchHits = emptyList(); return@LaunchedEffect }
+        if (q.length < 2) { contactMatches = emptyList(); shortcutMatches = emptyList(); appSearchHits = emptyList(); liveBundle = LiveSearchBundle(); return@LaunchedEffect }
         delay(90L); val ql = q.lowercase()
         shortcutMatches = shortcutIndex.filter { it.label.lowercase().contains(ql) }.take(4)
         contactMatches = LocalCalendarAndContactsProvider.searchContacts(context, q)
         appSearchHits = PhoneAppSearchIndexer.search(context, q, limit = 6)
+        delay(90L)
+        liveBundle = PhoneLiveSearchEngine.searchAll(q, ecoCfg, config)
     }
     LaunchedEffect(focusSearchTrigger) {
         if (focusSearchTrigger > 0) {
@@ -178,6 +187,9 @@ fun PhoneUniversalSearchDrawer(
     }
 
     val isSearchMode = searchQuery.isNotBlank()
+    val density = LocalDensity.current
+    val isImeVisible = WindowInsets.ime.getBottom(density) > 0
+    val searchAtTop = isImeVisible || isSearchMode
     val activeGridState = when {
         isSearchMode -> searchGridState
         onWorkPage -> workGridState
@@ -189,13 +201,39 @@ fun PhoneUniversalSearchDrawer(
         }
     }
 
-    val backdropTop = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.88f)
-    val backdropBottom = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+    val backdropTop = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = (config.drawerOpacity * 0.94f).coerceIn(0.60f, 0.98f))
+    val backdropBottom = MaterialTheme.colorScheme.surface.copy(alpha = config.drawerOpacity.coerceIn(0.65f, 1.0f))
     val togglePrivateVault: () -> Unit = {
         handleTogglePrivateVault(context, privateProfile, privateUnlocked, { unlockLauncher.launch(it) }) { privateUnlocked = it }
     }
     val toggleWorkPause: (() -> Unit)? = workProfile?.let { wp ->
         { PhoneProfileSupport.setProfileQuietMode(context, wp.userHandle, !wp.isQuietModeEnabled); scope.launch { profiles = withContext(Dispatchers.IO) { PhoneProfileSupport.listProfiles(context) } } }
+    }
+
+    val searchBarSlot: @Composable () -> Unit = {
+        PhoneDrawerSearchPill(
+            query = searchQuery,
+            focusRequester = focusRequester,
+            onQueryChange = onSearchChange,
+            onSubmit = {
+                val top = searchResults.apps.firstOrNull()
+                if (top != null) { keyboard?.hide(); onLaunchApp(top, null) }
+                else if (searchQuery.isNotBlank()) { keyboard?.hide(); PhoneSystemActions.openWebSearch(context, searchQuery) }
+            },
+            onClose = { keyboard?.hide(); onClose() },
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+    }
+    val profileBarSlot: @Composable () -> Unit = {
+        if (!isSearchMode && hasWorkTab) {
+            PhoneDrawerProfileSegmentBar(
+                pagerState = pagerState,
+                personalLabel = stringResource(R.string.phone_tab_personal),
+                workLabel = stringResource(R.string.phone_tab_work),
+                onSelectPage = { idx -> scope.launch { pagerState.animateScrollToPage(idx) } },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
     }
 
     Box(
@@ -208,35 +246,26 @@ fun PhoneUniversalSearchDrawer(
             .navigationBarsPadding()
             .imePadding(),
     ) {
-        Column(modifier = Modifier.fillMaxSize().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.fillMaxSize().padding(top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
                 Modifier.align(Alignment.CenterHorizontally).width(38.dp).height(4.dp)
                     .clip(RoundedCornerShape(999.dp))
                     .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.36f)),
             )
-            PhoneDrawerSearchPill(
-                query = searchQuery,
-                focusRequester = focusRequester,
-                onQueryChange = onSearchChange,
-                onSubmit = {
-                    val top = searchResults.apps.firstOrNull()
-                    if (top != null) { keyboard?.hide(); onLaunchApp(top, null) }
-                    else if (searchQuery.isNotBlank()) { keyboard?.hide(); PhoneSystemActions.openWebSearch(context, searchQuery) }
-                },
-                onClose = { keyboard?.hide(); onClose() },
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            if (!isSearchMode && hasWorkTab) {
-                PhoneDrawerProfileSegmentBar(
-                    pagerState = pagerState,
-                    personalLabel = stringResource(R.string.phone_tab_personal),
-                    workLabel = stringResource(R.string.phone_tab_work),
-                    onSelectPage = { idx -> scope.launch { pagerState.animateScrollToPage(idx) } },
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
+            if (searchAtTop) {
+                searchBarSlot()
+                profileBarSlot()
             }
             if (isSearchMode) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PhoneLiveSearchResultsSection(
+                        query = searchQuery.trim(),
+                        bundle = liveBundle,
+                        showStoreSearchChip = config.liveSearchStore && searchQuery.trim().length >= 2,
+                        onOpenCinemaItem = { id -> searchQuery = ""; onClose(); onOpenCinemaItem?.invoke(id) },
+                        onOpenMusicHub = { searchQuery = ""; onClose(); onOpenMusicHub?.invoke() },
+                        onHideKeyboard = { keyboard?.hide() },
+                    )
                     PhoneDrawerSearchExtras(searchResults, contactMatches, shortcutMatches, pluginHits, onToggleHaControl, { keyboard?.hide() }, onOpenPluginHit)
                 }
                 PhoneDrawerGridPage(
@@ -279,6 +308,10 @@ fun PhoneUniversalSearchDrawer(
                         onHideKeyboard = { keyboard?.hide() },
                     )
                 }
+            }
+            if (!searchAtTop) {
+                profileBarSlot()
+                searchBarSlot()
             }
         }
     }

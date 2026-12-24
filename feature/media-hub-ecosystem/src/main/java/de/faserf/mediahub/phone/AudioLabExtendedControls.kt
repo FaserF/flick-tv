@@ -1,0 +1,141 @@
+package de.faserf.mediahub.phone
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import de.faserf.mediahub.controller.AudioLabDefaults
+import de.faserf.mediahub.controller.FaserfPlaybackController
+import de.faserf.mediahub.controller.setAbLoopPoint
+import de.faserf.mediahub.controller.setAmoledBlack
+import de.faserf.mediahub.controller.toggleLookMode
+import de.faserf.mediahub.controller.updateAudioLab
+
+/**
+ * Extended 10-band EQ sliders, LUFS target, Vocal Suppression, Pitch/Speed link,
+ * A-B Loop, SponsorBlock, Spectral badge, and Classic/Immersive look toggles.
+ */
+@Composable
+fun AudioLabExtendedControls(controller: FaserfPlaybackController, modifier: Modifier = Modifier) {
+    val ui by controller.uiState.collectAsState()
+    val cfg = ui.audioLab
+
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = "${ui.spectralReport.verdict.label} • ${ui.codecBadge}",
+            color = Color(0xFF34D399),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0x1F34D399))
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+        )
+
+        Text("10-Band Parametric EQ (±12 dB)", color = Color(0xFF94A3B8), fontSize = 12.sp)
+        cfg.bands.forEachIndexed { idx, band ->
+            val label = if (band.frequencyHz >= 1000f) "${(band.frequencyHz / 1000f).toInt()}k" else "${band.frequencyHz.toInt()}"
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, color = Color(0xFFCBD5E1), fontSize = 11.sp, modifier = Modifier.padding(end = 6.dp))
+                Slider(
+                    value = band.gainDb,
+                    onValueChange = { v -> controller.updateAudioLab { it.withBandGain(idx, v) } },
+                    valueRange = -12f..12f,
+                    modifier = Modifier.weight(1f),
+                )
+                Text("${"%.1f".format(band.gainDb)}dB", color = Color(0xFF38BDF8), fontSize = 10.sp)
+            }
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("EBU R128 Target", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                AudioLabDefaults.LUFS_TARGETS.forEach { target ->
+                    val sel = cfg.lufsTarget == target
+                    Text(
+                        "$target",
+                        color = if (sel) Color(0xFF020617) else Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (sel) Color(0xFF1ED760) else Color(0xFF1E293B))
+                            .clickable { controller.updateAudioLab { it.copy(lufsTarget = target) } }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                }
+            }
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Karaoke Vocal Suppress (Mid-Side)", color = Color.White, fontSize = 12.sp)
+            Switch(checked = cfg.vocalSuppress, onCheckedChange = { v -> controller.updateAudioLab { it.copy(vocalSuppress = v) } })
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("SponsorBlock Skip", color = Color.White, fontSize = 12.sp)
+            Switch(checked = cfg.sponsorBlockEnabled, onCheckedChange = { v -> controller.updateAudioLab { it.copy(sponsorBlockEnabled = v) } })
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Pitch: ${"%.0f".format(cfg.pitchSemitones)} st (Link Speed)", color = Color.White, fontSize = 12.sp)
+            Switch(checked = cfg.linkPitchSpeed, onCheckedChange = { v -> controller.updateAudioLab { it.copy(linkPitchSpeed = v) } })
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "Set A ${cfg.abLoop.startMs?.div(1000)?.let { "(${it}s)" }.orEmpty()}",
+                color = Color.White,
+                fontSize = 11.sp,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF1E293B))
+                    .clickable { controller.setAbLoopPoint(startMs = ui.positionMs) }.padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+            Text(
+                "Set B ${cfg.abLoop.endMs?.div(1000)?.let { "(${it}s)" }.orEmpty()}",
+                color = Color.White,
+                fontSize = 11.sp,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF1E293B))
+                    .clickable { controller.setAbLoopPoint(endMs = ui.positionMs) }.padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+            Text(
+                "Clear A-B",
+                color = Color(0xFF94A3B8),
+                fontSize = 11.sp,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF0F172A))
+                    .clickable { controller.setAbLoopPoint(clear = true) }.padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "Look: ${ui.lookMode.name}",
+                color = Color.White,
+                fontSize = 11.sp,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF334155))
+                    .clickable { controller.toggleLookMode() }.padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+            Text(
+                if (ui.amoledBlack) "AMOLED: ON" else "AMOLED: OFF",
+                color = Color.White,
+                fontSize = 11.sp,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF334155))
+                    .clickable { controller.setAmoledBlack(!ui.amoledBlack) }.padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+        }
+    }
+}

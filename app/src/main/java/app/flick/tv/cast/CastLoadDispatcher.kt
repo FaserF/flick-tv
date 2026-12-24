@@ -72,7 +72,7 @@ internal object CastLoadDispatcher {
                     ?: state?.optString("appId")?.takeIf { it.isNotBlank() },
             )
             "tv_remote", "remote" -> EcosystemOverlay.TvRemote
-            "settings", "launcher_settings", "central_settings" -> EcosystemOverlay.LauncherSettings
+            "settings", "launcher_settings", "central_settings" -> EcosystemOverlay.LauncherSettings()
             "updates", "fleet_updates" -> EcosystemOverlay.Updates
             "private_dns", "privatedns", "dns" -> EcosystemOverlay.PrivateDns
             "integrations", "integrations_hub" -> EcosystemOverlay.IntegrationsHub

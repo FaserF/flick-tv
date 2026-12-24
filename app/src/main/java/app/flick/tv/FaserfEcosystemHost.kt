@@ -64,7 +64,8 @@ sealed interface EcosystemOverlay {
     data object Music : EcosystemOverlay
     data object Video : EcosystemOverlay
     data object MediaHub : EcosystemOverlay
-    data object LauncherSettings : EcosystemOverlay
+    data class LauncherSettings(val initialSectionId: String? = null) : EcosystemOverlay
+    data object WallpaperAndStyle : EcosystemOverlay
     data object QrSsoLogin : EcosystemOverlay
     data object SetupWizard : EcosystemOverlay
     data object TvRemote : EcosystemOverlay
@@ -333,6 +334,7 @@ class FaserfEcosystemHost(private val context: Context) {
 
     suspend fun syncCinemaVault() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         runCatching {
+            de.faserf.common.UnifiedMediaCredentials.syncFromMediaHub(configStore)
             cinemaVaultManager.syncFromEcosystemConfig()
             cinemaVaultManager.ensureAllUserIdsResolved()
         }.onFailure { FaserfLogger.w("EcosystemHost", "Cinema vault sync failed: ${it.message}", it) }
@@ -356,14 +358,16 @@ class FaserfEcosystemHost(private val context: Context) {
         }
     }
 
+    fun launchExternalYouTube(urlOrId: String? = null): Boolean = EcosystemGlueHelpers.launchExternalYouTube(context, configStore.current.videoBackendPreference, urlOrId)
+
     fun openSurfaceById(rawId: String, standalone: Boolean = false): Boolean {
         val id = rawId.trim().lowercase()
+        if (id == VirtualAppRegistry.CORE_VIDEO || id == "video" || id == "youtube") return launchExternalYouTube()
         val target = when (id) {
-            VirtualAppRegistry.CORE_SETTINGS, "central_settings", "launcher_settings" -> EcosystemOverlay.LauncherSettings
+            VirtualAppRegistry.CORE_SETTINGS, "central_settings", "launcher_settings" -> EcosystemOverlay.LauncherSettings()
             VirtualAppRegistry.CORE_TV_REMOTE, "remote" -> EcosystemOverlay.TvRemote
             VirtualAppRegistry.CORE_CINEMA, "media_hub", "mediahub" -> EcosystemOverlay.Cinema()
             VirtualAppRegistry.CORE_MUSIC -> EcosystemOverlay.Music
-            VirtualAppRegistry.CORE_VIDEO -> EcosystemOverlay.Video
             VirtualAppRegistry.CORE_HERMES -> EcosystemOverlay.HermesAgent
             "updates", "fleet_updates" -> EcosystemOverlay.Updates
             "private_dns", "privatedns", "dns" -> EcosystemOverlay.PrivateDns
@@ -392,6 +396,10 @@ class FaserfEcosystemHost(private val context: Context) {
         val data = intent.data
         if (data?.scheme.equals("faserf-app", ignoreCase = true)) {
             if (EcosystemDeepLinkRouter.dispatch(context, data!!, this, standalone = true)) return true
+        }
+        if (PassDeepLinkHandler.isPassUri(data)) {
+            PassDeepLinkHandler.handle(data!!, configStore, scope)
+            return true
         }
         val extraSurface = intent.getStringExtra(AliasIconManager.EXTRA_START_SURFACE)
         if (!extraSurface.isNullOrBlank()) return openSurfaceById(extraSurface, standalone = true)
@@ -446,7 +454,7 @@ class FaserfEcosystemHost(private val context: Context) {
 
     fun interceptLaunch(packageName: String): Boolean = when (packageName) {
         VirtualApps.LAUNCHER_PKG, VirtualApps.SETTINGS_PKG -> {
-            launchedStandalone = false; _overlay.value = EcosystemOverlay.LauncherSettings; true
+            launchedStandalone = false; _overlay.value = EcosystemOverlay.LauncherSettings(); true
         }
         VirtualApps.CINEMA_PKG -> {
             launchedStandalone = false; _overlay.value = EcosystemOverlay.Cinema(); true
@@ -460,13 +468,11 @@ class FaserfEcosystemHost(private val context: Context) {
         VirtualApps.MUSIC_PKG, VirtualApps.MEDIA_HUB_PKG -> {
             launchedStandalone = false; _overlay.value = EcosystemOverlay.Music; true
         }
-        VirtualApps.VIDEO_PKG -> {
-            launchedStandalone = false; _overlay.value = EcosystemOverlay.Video; true
-        }
+        VirtualApps.VIDEO_PKG -> launchExternalYouTube()
         VirtualApps.HERMES_PKG -> {
             launchedStandalone = false; _overlay.value = EcosystemOverlay.HermesAgent; true
         }
-        "de.faserf.virtual.hermes.agy", "de.faserf.virtual.hermes.agy" -> {
+        "de.faserf.virtual.hermes.agy" -> {
             launchedStandalone = false; _overlay.value = EcosystemOverlay.Agents(); true
         }
         VirtualApps.TV_REMOTE_PKG -> { launchedStandalone = false; _overlay.value = EcosystemOverlay.TvRemote; true }
@@ -484,16 +490,6 @@ class FaserfEcosystemHost(private val context: Context) {
         else -> false
     }
 
-    fun handleAuthCallback(uri: Uri?) {
-        if (uri == null) return
-        val token = uri.getQueryParameter("token") ?: uri.getQueryParameter("code") ?: return
-        val scheme = uri.scheme.orEmpty()
-        if (scheme == "mediahub") {
-            configStore.update { it.copy(mediaHubToken = token) }
-            pluginRuntime.triggerPluginSync()
-        } else {
-            configStore.update { it.copy(haToken = token) }
-        }
-        FaserfLogger.i("AuthCallback", "Stored auth token for scheme=$scheme")
-    }
+    fun handleAuthCallback(uri: Uri?) =
+        NativeAuthClaimClient.handleCallback(uri, configStore, scope) { pluginRuntime.triggerPluginSync() }
 }
