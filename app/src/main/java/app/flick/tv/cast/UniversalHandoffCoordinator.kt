@@ -21,6 +21,7 @@ import de.faserf.ecosystem.ha.HaLiveEntity
 import de.faserf.ecosystem.ha.HaLiveStateRepository
 import de.faserf.mediahub.controller.MediaHubHandoffClient
 import de.faserf.mediacore.sync.PlaybackTrack
+import de.faserf.ecosystem.http.FaserfHttpPool
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,7 +33,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
@@ -67,10 +67,10 @@ class UniversalHandoffCoordinator(
     private val peerStore: CastPairedPeerStore,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(4, TimeUnit.SECONDS)
-        .readTimeout(6, TimeUnit.SECONDS)
-        .build()
+    private val http = FaserfHttpPool.client(
+        connectTimeoutMs = 4_000L,
+        readTimeoutMs = 6_000L,
+    )
 
     private val _activeRequest = MutableStateFlow<UniversalHandoffRequest?>(null)
     val activeRequest: StateFlow<UniversalHandoffRequest?> = _activeRequest.asStateFlow()

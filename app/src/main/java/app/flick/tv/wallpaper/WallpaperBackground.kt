@@ -1,5 +1,6 @@
 package app.flick.tv.wallpaper
 
+import android.content.res.Configuration
 import android.graphics.drawable.BitmapDrawable
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -16,6 +17,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -24,6 +27,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import coil.ImageLoader
@@ -31,12 +35,15 @@ import coil.imageLoader
 import coil.request.CachePolicy
 import coil.request.ImageRequest
 import coil.request.SuccessResult
-import coil.size.Precision
 import coil.size.Scale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
-/** The last completed image stays visible while another is prepared. At most two images are drawn. */
+/**
+ * Hardware-backed wallpaper crossfade host:
+ * - Caps decoded frames at 1080p (phone) / 720p (TV)
+ * - Uses `allowHardware(true)` with GPU-drawn fallback & contrast shade (no 66 MB software heap spike)
+ */
 @Composable
 fun WallpaperBackground(
     photo: WallpaperPhoto?,
@@ -48,64 +55,84 @@ fun WallpaperBackground(
         val brightness = 1f - dim
         ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(brightness, brightness, brightness, 1f) })
     }
+    val config = LocalConfiguration.current
+    val isTv = (config.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
     BoxWithConstraints(modifier) {
-        val target = IntSize(constraints.maxWidth.coerceIn(1, 3840), constraints.maxHeight.coerceIn(1, 2160))
+        val target = capWallpaperDecodeSize(constraints.maxWidth, constraints.maxHeight, isTv)
         WallpaperFrames(photo, target, filter)
     }
 }
 
-private enum class FrameKind { Photo, Fallback }
-private data class WallpaperFrame(val image: ImageBitmap, val kind: FrameKind)
-private data class FallbackFrame(val height: Int, val frame: WallpaperFrame)
+internal fun capWallpaperDecodeSize(widthPx: Int, heightPx: Int, isTv: Boolean): IntSize {
+    val maxLong = if (isTv) 1280 else 1920
+    val maxShort = if (isTv) 720 else 1080
+    val w = widthPx.coerceAtLeast(1)
+    val h = heightPx.coerceAtLeast(1)
+    val isLandscape = w >= h
+    val capW = if (isLandscape) maxLong else maxShort
+    val capH = if (isLandscape) maxShort else maxLong
+    return IntSize(w.coerceAtMost(capW), h.coerceAtMost(capH))
+}
 
 @Composable
 private fun WallpaperFrames(photo: WallpaperPhoto?, target: IntSize, filter: ColorFilter) {
     val context = LocalContext.current
-    var shown by remember { mutableStateOf<WallpaperFrame?>(null) }
-    var previous by remember { mutableStateOf<WallpaperFrame?>(null) }
-    var fallback by remember { mutableStateOf<FallbackFrame?>(null) }
+    var shown by remember { mutableStateOf<ImageBitmap?>(null) }
+    var previous by remember { mutableStateOf<ImageBitmap?>(null) }
     val opacity = remember { Animatable(1f) }
+    val fallbackBrush = remember {
+        Brush.verticalGradient(listOf(Color(0xFF243448), Color(0xFF111720)))
+    }
+    val shadeBrush = remember {
+        Brush.verticalGradient(
+            0f to Color.Black.copy(alpha = 0.78f),
+            0.16f to Color.Black.copy(alpha = 0.65f),
+            0.46f to Color.Transparent,
+            1f to Color.Black.copy(alpha = 0.86f),
+        )
+    }
 
     LaunchedEffect(photo?.uri, target) {
-        // A rapid Next press settles the last successful frame before fetching another.
         opacity.snapTo(1f)
         previous = null
-        if (photo == null) shown = null
-        val background = fallback?.takeIf { it.height == target.height }?.frame
-            ?: WallpaperFrame(wallpaperFallback(target.height).asImageBitmap(), FrameKind.Fallback)
-                .also { fallback = FallbackFrame(target.height, it) }
-        if (shown == null) shown = background
-        if (photo == null) return@LaunchedEffect
+        if (photo == null) {
+            shown = null
+            return@LaunchedEffect
+        }
         val request = ImageRequest.Builder(context)
             .data(photo.uri)
             .size(target.width, target.height)
-            .scale(Scale.FIT)
-            .precision(Precision.EXACT)
-            .allowHardware(false)
-            .memoryCachePolicy(CachePolicy.DISABLED)
-            .transformations(WallpaperFrameTransformation(target))
+            .scale(Scale.FILL)
+            .allowHardware(true)
+            .allowRgb565(true)
+            .memoryCachePolicy(CachePolicy.ENABLED)
+            .diskCachePolicy(CachePolicy.ENABLED)
             .build()
         val bitmap = loadWallpaper(context.imageLoader, request) ?: return@LaunchedEffect
         previous = shown
-        shown = WallpaperFrame(bitmap, FrameKind.Photo)
+        shown = bitmap
         opacity.snapTo(0f)
-        // Compose animation uses the platform's motion duration, including disabled motion.
         opacity.animateTo(1f, tween(700))
         previous = null
     }
 
-    if (shown == null) Box(Modifier.fillMaxSize().background(Color(0xFF111720)))
-    listOfNotNull(previous, shown).forEach { frame ->
-        key(frame.image) {
-            val incoming = frame === shown
-            Image(frame.image, contentDescription = null, colorFilter = filter,
-                contentScale = if (frame.kind == FrameKind.Fallback) ContentScale.FillBounds else ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().graphicsLayer {
-                    // Each image already contains its shade; fading needs no render target.
-                    compositingStrategy = CompositingStrategy.ModulateAlpha
-                    alpha = if (incoming) opacity.value else 1f
-                })
+    Box(modifier = Modifier.fillMaxSize().background(fallbackBrush)) {
+        listOfNotNull(previous, shown).forEach { frame ->
+            key(frame) {
+                val incoming = frame === shown
+                Image(
+                    bitmap = frame,
+                    contentDescription = null,
+                    colorFilter = filter,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                        alpha = if (incoming) opacity.value else 1f
+                    },
+                )
+            }
         }
+        Box(modifier = Modifier.fillMaxSize().drawBehind { drawRect(shadeBrush) })
     }
 }
 

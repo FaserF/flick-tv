@@ -137,6 +137,7 @@ internal fun LazyListScope.renderFlickHomeRows(
                             onPrimaryClick = ctx.onSmartFeedClick,
                             onLongPressQr = ctx.onSmartFeedLongPressQr,
                             onQuickAction = ctx.onSmartFeedQuickAction,
+                            isIdle = ctx.isIdle,
                         )
                     }
                 }

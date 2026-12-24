@@ -19,12 +19,22 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import android.content.Context
+import android.os.PowerManager
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -58,19 +68,50 @@ fun AgentsControlCenterScreen(
     onOpenHomeAssistantSetup: () -> Unit = {},
     onBack: (() -> Unit)? = null,
     onBindFocusAction: ((() -> Unit) -> Unit)? = null,
+    isTabActive: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    val state by controller.state.collectAsState()
+    val state by controller.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val entryFocus = remember { FocusRequester() }
-
-    LaunchedEffect(onBindFocusAction) {
-        onBindFocusAction?.invoke { runCatching { entryFocus.requestFocus() } }
+    var isStarted by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
     }
-    LaunchedEffect(Unit) {
-        controller.recordAgentsVisit()
-        controller.refreshAll()
-        controller.runForegroundSyncLoop()
+    val powerSave = remember(context) {
+        (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isPowerSaveMode == true
+    }
+    val animationsPaused = !isTabActive || !isStarted || powerSave || (isTv && state.cinemaPlaying)
+
+    DisposableEffect(lifecycleOwner, controller) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> isStarted = true
+                Lifecycle.Event.ON_STOP -> {
+                    isStarted = false
+                    controller.wsClient.close()
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(onBindFocusAction, isTabActive) {
+        if (isTabActive) onBindFocusAction?.invoke { runCatching { entryFocus.requestFocus() } }
+    }
+    LaunchedEffect(lifecycleOwner, isTabActive) {
+        if (!isTabActive) {
+            controller.wsClient.close()
+            return@LaunchedEffect
+        }
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            controller.recordAgentsVisit()
+            controller.refreshAll()
+            controller.runForegroundSyncLoop()
+        }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -79,7 +120,7 @@ fun AgentsControlCenterScreen(
                 season = state.season,
                 time = state.timeOfDay,
                 weather = state.weather,
-                reducedMotion = isTv && state.cinemaPlaying,
+                reducedMotion = animationsPaused,
             )
         }
 
@@ -137,6 +178,7 @@ fun AgentsControlCenterScreen(
                                 hat = state.soul.equippedHat,
                                 season = state.season,
                                 weather = state.weather,
+                                reducedMotion = animationsPaused,
                                 patrolAmplitude = 0.14f,
                             )
                         }

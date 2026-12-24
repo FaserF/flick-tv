@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 package app.flick.tv
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.view.Choreographer
 import de.faserf.common.FaserfLogger
 import de.faserf.common.SmartMusicRecommendationEngine
 import kotlinx.coroutines.CoroutineScope
@@ -9,30 +13,37 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
 
 /**
  * Staggered post-first-frame warm-up orchestrator:
- * - Hydrates Home Assistant live WebSocket + disk snapshot
- * - Hydrates Media tab SWR snapshot (Jellyfin, Seerr, IPTV)
- * - Hydrates Music AI discovery cache
- * - Hydrates Hermes Virtual Apps capabilities
- *
- * Ensures switching to Home, Media, Music, or Hermes renders instantaneously with zero cold wait.
+ * - Waits until after Frame 1 (`Choreographer` frame callback + `delay(350)`) before opening HA WS
+ * - Gates proactive network prefetch (Media/Music/Hermes) on unmetered Wi-Fi/Ethernet
  */
-class LauncherPrewarmer(private val ecosystem: FaserfEcosystemHost) {
+class LauncherPrewarmer(
+    private val ecosystem: FaserfEcosystemHost,
+    private val context: Context? = null,
+) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var warmupJob: Job? = null
 
-    fun scheduleWarmup(delayMs: Long = 300L) {
+    fun scheduleWarmup(delayMs: Long = POST_FRAME_DELAY_MS) {
         if (warmupJob?.isActive == true) return
         warmupJob = scope.launch {
-            delay(delayMs)
+            runCatching { awaitNextFrame() }
+            delay(delayMs.coerceAtLeast(0L))
             val cfg = ecosystem.configStore.current
             launch {
                 runCatching {
                     ecosystem.haLiveRepo.configure(cfg.haUrl, cfg.haToken)
                     ecosystem.haLiveRepo.setForeground(true)
                 }.onFailure { FaserfLogger.w("Prewarmer", "HA warm-up skipped: ${it.message}", it) }
+            }
+            if (!isUnmeteredNetwork(context)) {
+                FaserfLogger.d("Prewarmer", "Metered network detected; skipping proactive media/music prefetch")
+                return@launch
             }
             launch {
                 delay(150L)
@@ -61,7 +72,30 @@ class LauncherPrewarmer(private val ecosystem: FaserfEcosystemHost) {
         ecosystem.haLiveRepo.configure(cfg.haUrl, cfg.haToken)
         ecosystem.haLiveRepo.setForeground(isForeground)
         if (isForeground) {
-            scheduleWarmup(delayMs = 200L)
+            scheduleWarmup(delayMs = POST_FRAME_DELAY_MS)
+        }
+    }
+
+    companion object {
+        internal const val POST_FRAME_DELAY_MS = 350L
+
+        internal suspend fun awaitNextFrame() = withContext(Dispatchers.Main.immediate) {
+            suspendCancellableCoroutine { cont ->
+                val callback = Choreographer.FrameCallback {
+                    if (cont.isActive) cont.resume(Unit)
+                }
+                Choreographer.getInstance().postFrameCallback(callback)
+                cont.invokeOnCancellation { Choreographer.getInstance().removeFrameCallback(callback) }
+            }
+        }
+
+        internal fun isUnmeteredNetwork(context: Context?): Boolean {
+            if (context == null) return true
+            val cm = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return true
+            val network = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(network) ?: return false
+            return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
         }
     }
 }

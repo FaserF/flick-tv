@@ -13,9 +13,9 @@ import de.faserf.agy.android.AgyAndroidBootstrapPlanner
 import de.faserf.agy.android.AgyAndroidLocalClient
 import de.faserf.agy.model.AgyLocalAndroidStatus
 import de.faserf.common.FaserfLogger
+import de.faserf.ecosystem.http.FaserfHttpPool
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -36,10 +36,10 @@ class AvfNodeController(
     private val context: Context,
     private val localClient: AgyAndroidLocalClient = AgyAndroidLocalClient(),
 ) {
-    private val dlClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(45, TimeUnit.SECONDS)
-        .build()
+    private val dlClient = FaserfHttpPool.client(
+        connectTimeoutMs = 10_000L,
+        readTimeoutMs = 45_000L,
+    )
 
     fun isAndroid17OrAvfCapable(): Boolean {
         val sdkInt = Build.VERSION.SDK_INT

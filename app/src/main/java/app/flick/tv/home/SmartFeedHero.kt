@@ -1,13 +1,20 @@
 package app.flick.tv.home
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import android.content.Context
+import android.os.PowerManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.Dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -38,7 +45,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -88,17 +94,23 @@ fun SmartFeedHeroRow(
     onPrimaryClick: (SmartFeedCard) -> Unit,
     onLongPressQr: (SmartFeedCard) -> Unit,
     onQuickAction: (SmartFeedCard, SmartFeedAction) -> Unit,
+    isIdle: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     if (cards.isEmpty()) return
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var activeCardId by remember { mutableStateOf(cards.first().id) }
     var focusedMiniCardId by remember { mutableStateOf<String?>(null) }
     var focusExpandedHeroToken by remember { mutableStateOf(0) }
     val heroFocusRequester = remember { FocusRequester() }
     val safeIndex = resolveActiveSmartFeedIndex(cards.map { it.id }, activeCardId)
     val activeCard = cards[safeIndex]
-    var progress by remember { mutableFloatStateOf(0f) }
+    val progressAnim = remember { Animatable(0f) }
     val rowState = rememberLazyListState()
+    val powerSave = remember(context) {
+        (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isPowerSaveMode == true
+    }
     LaunchedEffect(focusExpandedHeroToken) {
         if (focusExpandedHeroToken > 0) {
             withFrameNanos { }
@@ -116,21 +128,19 @@ fun SmartFeedHeroRow(
         }
     }
 
-    val shouldRotate = rotateSeconds > 0 && cards.size > 1 && !rowFocused
-    LaunchedEffect(shouldRotate, activeCard.id, rotateSeconds, cards.size) {
-        progress = 0f
+    val shouldRotate = rotateSeconds > 0 && cards.size > 1 && !rowFocused && !isIdle && !powerSave
+    LaunchedEffect(lifecycleOwner, shouldRotate, activeCard.id, rotateSeconds, cards.size) {
+        progressAnim.snapTo(0f)
         if (!shouldRotate) return@LaunchedEffect
         val dwellMultiplier = if (activeCard.id == "ha_alert" || activeCard.iconKey == "alert") 2 else 1
-        val durationNs = rotateSeconds.coerceIn(5, 120) * 1_000_000_000L * dwellMultiplier
-        val startNs = System.nanoTime()
-        while (true) {
-            withFrameNanos {
-                val elapsedNs = System.nanoTime() - startNs
-                progress = (elapsedNs.toFloat() / durationNs.toFloat()).coerceIn(0f, 1f)
-            }
-            if (System.nanoTime() - startNs >= durationNs) break
+        val durationMs = rotateSeconds.coerceIn(5, 120) * 1_000 * dwellMultiplier
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            progressAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = durationMs, easing = LinearEasing),
+            )
+            activeCardId = cards[(safeIndex + 1) % cards.size].id
         }
-        activeCardId = cards[(safeIndex + 1) % cards.size].id
     }
 
     LaunchedEffect(activeCardId, rowFocused, cards.size) {
@@ -158,7 +168,7 @@ fun SmartFeedHeroRow(
                         allCount = cards.size,
                         activeIndex = index,
                         showProgress = shouldRotate,
-                        progressProvider = { progress },
+                        progressProvider = { progressAnim.value },
                         inlineQrEnabled = inlineQrEnabled,
                         enabled = enabled,
                         cardWidth = cardWidth,

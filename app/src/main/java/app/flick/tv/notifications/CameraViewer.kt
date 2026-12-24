@@ -50,9 +50,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import de.faserf.ecosystem.http.FaserfHttpPool
 import okhttp3.CacheControl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
 import org.webrtc.SurfaceViewRenderer
 
 private const val playbackTimeoutMillis = 15_000L
@@ -68,8 +68,12 @@ internal class CameraViewer(
     private val windows = context.getSystemService(WindowManager::class.java)
     private val density = context.resources.displayMetrics.density
     private val font = context.resources.getFont(R.font.google_sans_flex_tv)
-    private val http = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
-        .connectTimeout(4, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS).build()
+    private val http = FaserfHttpPool.client(
+        connectTimeoutMs = 4_000L,
+        readTimeoutMs = 12_000L,
+        followRedirects = false,
+        followSslRedirects = false,
+    )
     private val freshPlaylist = CacheControl.Builder().noCache().noStore().build()
     private var popup: CameraPopup? = null
 
