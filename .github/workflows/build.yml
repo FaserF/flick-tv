@@ -76,11 +76,13 @@ jobs:
           fi
           gitleaks version
 
-      - name: Privacy, Zero-Brand & Plugin Schema Gates
+      - name: Privacy, Zero-Brand, Kotlin Safety & Plugin Schema Gates
         working-directory: smarthome-launcher
         run: |
           python3 scripts/check-privacy.py
           python3 scripts/check-branding.py
+          python3 ../repo-template/scripts/check_kotlin_safety.py --self-test
+          python3 ../repo-template/scripts/check_kotlin_safety.py app core feature
           python3 scripts/validate-plugins.py --self-test
           python3 scripts/validate-plugins.py
 
@@ -289,9 +291,9 @@ jobs:
           fi
           mkdir -p ./deploy-pixel ./deploy-tv
           cp SmartHomeLauncher-*-arm64-fullfleet.apk ./deploy-pixel/
-          cp SmartHomeLauncher-*-arm64.apk ./deploy-tv/
+          cp SmartHomeLauncher-*-tv-armv7.apk ./deploy-tv/
           APKS_DIR=./deploy-pixel ADB_DEVICE="pixel" python3 ../repo-template/scripts/mcphub_adb_deploy.py || true
-          APKS_DIR=./deploy-tv ADB_DEVICE="wohnzimmer" TELEGRAM_NOTIFY_ENABLED="false" python3 ../repo-template/scripts/mcphub_adb_deploy.py || true
+          APKS_DIR=./deploy-tv ADB_DEVICE="tv" TELEGRAM_NOTIFY_ENABLED="false" python3 ../repo-template/scripts/mcphub_adb_deploy.py || true
 
   windows-desktop:
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.build_windows == true)
