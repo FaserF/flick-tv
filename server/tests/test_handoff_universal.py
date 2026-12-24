@@ -252,3 +252,31 @@ def test_signed_cast_stream_range_options_and_dlna_headers(tmp_path: Path) -> No
     assert resp.content == b"abcd"
     assert resp.headers["content-range"] == "bytes 0-3/10"
     assert resp.headers["transfermode.dlna.org"] == "Streaming"
+
+
+def test_deduplicate_keeps_distinct_web_tabs_separate(tmp_path: Path) -> None:
+    state = _make_state(tmp_path)
+    hub = state.handoff_hub
+    targets = [
+        HandoffTargetInfo(
+            target_id="web-a",
+            name="Web Hub",
+            protocol=HandoffProtocol.FASERF_PEER,
+            device_type="web",
+            supports_video=True,
+            supports_audio=True,
+            supports_virtual_app=True,
+        ),
+        HandoffTargetInfo(
+            target_id="web-b",
+            name="Web Hub",
+            protocol=HandoffProtocol.FASERF_PEER,
+            device_type="web",
+            supports_video=True,
+            supports_audio=True,
+            supports_virtual_app=True,
+        ),
+    ]
+    groups = hub.deduplicate_and_rank(targets)
+    assert len(groups) == 2
+    assert {g.preferred_target_id for g in groups} == {"web-a", "web-b"}

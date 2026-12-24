@@ -202,14 +202,15 @@ class HandoffHub:
                 continue
             host_key = t.host.strip()
             name_key = _norm_name(t.name)
+            is_web_tab = t.device_type == "web" and not host_key
             if host_key and host_key in buckets:
                 key = host_key
-            elif name_key and name_key in name_to_key:
+            elif not is_web_tab and name_key and name_key in name_to_key:
                 key = name_to_key[name_key]
             else:
-                key = host_key or name_key or t.target_id
+                key = f"web:{t.target_id}" if is_web_tab else (host_key or name_key or t.target_id)
             buckets.setdefault(key, []).append(t)
-            if name_key:
+            if not is_web_tab and name_key:
                 name_to_key.setdefault(name_key, key)
 
         groups: list[HandoffDeviceGroup] = []

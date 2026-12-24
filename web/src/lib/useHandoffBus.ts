@@ -81,8 +81,12 @@ export function attachRemotePlayback(
 }
 
 export function useHandoffBus(options: UseHandoffBusOptions) {
-  const { activeApp, room = "default", deviceName = "Web Hub", onIncomingHandoff, exportLocalState } = options;
+  const { activeApp, room = "default", deviceName, onIncomingHandoff, exportLocalState } = options;
   const deviceId = useMemo(() => getOrCreateWebDeviceId(), []);
+  const resolvedDeviceName = useMemo(
+    () => deviceName || `Web Hub (${deviceId.slice(-4)})`,
+    [deviceName, deviceId],
+  );
   const wsRef = useRef<WebSocket | null>(null);
   const incomingRef = useRef(onIncomingHandoff);
   const exportRef = useRef(exportLocalState);
@@ -132,7 +136,7 @@ export function useHandoffBus(options: UseHandoffBusOptions) {
         JSON.stringify({
           type: "register",
           device_id: deviceId,
-          device_name: deviceName,
+          device_name: resolvedDeviceName,
           device_type: "web",
           room,
           capabilities: [
@@ -152,7 +156,7 @@ export function useHandoffBus(options: UseHandoffBusOptions) {
         }),
       );
     },
-    [activeApp, deviceId, deviceName, room],
+    [activeApp, deviceId, resolvedDeviceName, room],
   );
 
   useEffect(() => {
