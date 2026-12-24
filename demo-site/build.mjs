@@ -31,10 +31,17 @@ function main() {
   fs.mkdirSync(DIST_DIR, { recursive: true });
 
   if (!fs.existsSync(path.join(WEB_DIR, "node_modules"))) {
-    const cmd = fs.existsSync(path.join(WEB_DIR, "package-lock.json"))
-      ? "npm ci --no-audit --no-fund"
-      : "npm install --no-audit --no-fund";
-    execSync(cmd, { cwd: WEB_DIR, stdio: "inherit" });
+    const hasLock = fs.existsSync(path.join(WEB_DIR, "package-lock.json"));
+    if (hasLock) {
+      try {
+        execSync("npm ci --no-audit --no-fund", { cwd: WEB_DIR, stdio: "inherit" });
+      } catch {
+        console.warn("npm ci failed (lockfile out of sync); falling back to npm install --legacy-peer-deps");
+        execSync("npm install --no-audit --no-fund --legacy-peer-deps", { cwd: WEB_DIR, stdio: "inherit" });
+      }
+    } else {
+      execSync("npm install --no-audit --no-fund --legacy-peer-deps", { cwd: WEB_DIR, stdio: "inherit" });
+    }
   }
   execSync("npm run build", { cwd: WEB_DIR, stdio: "inherit" });
 
