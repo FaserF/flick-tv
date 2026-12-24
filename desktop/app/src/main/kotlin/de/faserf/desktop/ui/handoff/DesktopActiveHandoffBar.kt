@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.faserf.desktop.state.DesktopUniversalHandoff
 import de.faserf.desktop.ui.DesktopColors
+import de.faserf.desktop.i18n.tr
 
 /**
  * Live Remote Control bar, Virtual App sync banner, and Proximity handoff suggestion card.
@@ -66,7 +67,7 @@ fun DesktopActiveHandoffBar(
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = handoff::dismissVirtualAppBanner) { Text("Dismiss") }
+                    TextButton(onClick = handoff::dismissVirtualAppBanner) { Text(tr("desk_ho_dismiss")) }
                 }
             }
         }
@@ -84,15 +85,15 @@ fun DesktopActiveHandoffBar(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Move to ${s.targetName} (${s.room})?", fontWeight = FontWeight.Medium)
+                        Text(tr("desk_ho_move_to", s.targetName, s.room), fontWeight = FontWeight.Medium)
                         Text(s.reason, style = MaterialTheme.typography.bodySmall, color = DesktopColors.TextMuted)
                     }
-                    Text("Auto", style = MaterialTheme.typography.labelSmall)
+                    Text(tr("desk_ho_auto"), style = MaterialTheme.typography.labelSmall)
                     Switch(
                         checked = autoEnabled,
                         onCheckedChange = { handoff.toggleRoomAutoSwitch(s.room, s.targetId, it) },
                     )
-                    Button(onClick = handoff::acceptProximitySuggestion) { Text("Switch") }
+                    Button(onClick = handoff::acceptProximitySuggestion) { Text(tr("desk_ho_switch")) }
                     IconButton(onClick = handoff::dismissProximitySuggestion) {
                         Icon(Icons.Default.Close, contentDescription = "Dismiss suggestion")
                     }
@@ -148,7 +149,7 @@ fun DesktopActiveHandoffBar(
                     OutlinedButton(onClick = { handoff.pullToHere(session.targetId) }) {
                         Icon(Icons.Default.Download, contentDescription = null)
                         Spacer(Modifier.width(4.dp))
-                        Text("Pull")
+                        Text(tr("desk_ho_pull"))
                     }
                     IconButton(onClick = handoff::disconnectRemote) {
                         Icon(Icons.Default.Close, contentDescription = "Disconnect remote")

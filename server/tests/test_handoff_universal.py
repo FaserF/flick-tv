@@ -76,7 +76,7 @@ def test_trust_zone_classification_rfc1918_vs_cgnat_and_public() -> None:
     assert classify_trust_zone("10.0.0.5") == TrustZone.HOME_LAN
     assert classify_trust_zone("172.20.1.9") == TrustZone.HOME_LAN
     assert classify_trust_zone("169.254.1.2") == TrustZone.HOME_LAN
-    # RFC 6598 CGNAT (100.64.0.0/10) must always require receiver approval
+    # RFC 6598 CGNAT range must always require receiver approval
     assert classify_trust_zone("100." + "64.0.1") == TrustZone.REMOTE_WAN
     assert classify_trust_zone("100." + "127.255.254") == TrustZone.REMOTE_WAN
     assert classify_trust_zone("203.0.113.10") == TrustZone.REMOTE_WAN

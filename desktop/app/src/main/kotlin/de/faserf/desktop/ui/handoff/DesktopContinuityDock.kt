@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.ui.DesktopColors
+import de.faserf.desktop.i18n.tr
 
 /**
  * Compact Live Continuity Dock strip showing Live Activities, Clipboard 2.0 history trigger,
@@ -66,11 +67,11 @@ fun DesktopContinuityDock(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("Continuity", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Text(tr("desk_ho_continuity"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             if (togetherRoom != null) {
                 AssistChip(
                     onClick = { handoff.openModal() },
-                    label = { Text("Together ${togetherRoom?.roomId}") },
+                    label = { Text(tr("desk_ho_together_room", togetherRoom?.roomId.orEmpty())) },
                 )
             }
             for (act in activities.take(3)) {
@@ -89,7 +90,7 @@ fun DesktopContinuityDock(
             OutlinedButton(onClick = { controller.openHandoff() }) {
                 Icon(Icons.Default.Cast, contentDescription = null)
                 Spacer(Modifier.width(4.dp))
-                Text("Handoff")
+                Text(tr("desk_ho_handoff"))
             }
         }
     }
@@ -104,7 +105,7 @@ fun DesktopContinuityDock(
     if (cameraOpen) {
         AlertDialog(
             onDismissRequest = { handoff.setContinuityCameraOpen(false) },
-            title = { Text("Continuity Camera & Mic") },
+            title = { Text(tr("desk_ho_cam_mic_title")) },
             text = {
                 Text(
                     "Ready to receive live WebRTC camera/microphone feeds from paired Android devices " +
@@ -115,10 +116,10 @@ fun DesktopContinuityDock(
                 TextButton(onClick = {
                     handoff.setContinuityCameraOpen(false)
                     controller.navigate(de.faserf.desktop.state.DesktopRoute.PHONE_LINK)
-                }) { Text("Open Phone Link") }
+                }) { Text(tr("desk_ho_open_phone_link")) }
             },
             dismissButton = {
-                TextButton(onClick = { handoff.setContinuityCameraOpen(false) }) { Text("Close") }
+                TextButton(onClick = { handoff.setContinuityCameraOpen(false) }) { Text(tr("desk_ho_close")) }
             },
         )
     }
@@ -141,7 +142,7 @@ private fun ClipboardHistoryDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Clipboard 2.0 History (${allEntries.size}/20)")
+                Text(tr("desk_ho_clip_history", allEntries.size))
                 IconButton(onClick = controller.clipboardSync::clearHistory) {
                     Icon(Icons.Default.DeleteSweep, contentDescription = "Clear history")
                 }
@@ -155,12 +156,12 @@ private fun ClipboardHistoryDialog(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    label = { Text("Search clipboard history") },
+                    label = { Text(tr("desk_ho_search_clip")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (filtered.isEmpty()) {
-                    Text("No clipboard entries match.", color = DesktopColors.TextMuted)
+                    Text(tr("desk_ho_no_clip_match"), color = DesktopColors.TextMuted)
                 } else {
                     for (entry in filtered) {
                         Surface(color = DesktopColors.SurfaceElevated, shape = RoundedCornerShape(8.dp)) {
@@ -180,13 +181,13 @@ private fun ClipboardHistoryDialog(
                                 TextButton(onClick = {
                                     controller.clipboardSync.pasteFromHistory(entry)
                                     onDismiss()
-                                }) { Text("Copy") }
+                                }) { Text(tr("desk_ho_copy")) }
                             }
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("desk_ho_close")) } },
     )
 }

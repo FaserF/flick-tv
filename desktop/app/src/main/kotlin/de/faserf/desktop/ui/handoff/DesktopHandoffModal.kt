@@ -52,6 +52,7 @@ import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.ExternalPairingPrompt
 import de.faserf.desktop.state.PendingWanApproval
 import de.faserf.desktop.ui.DesktopColors
+import de.faserf.desktop.i18n.tr
 import kotlinx.coroutines.launch
 import java.io.File
 import javax.swing.JFileChooser
@@ -95,7 +96,7 @@ fun DesktopHandoffModal(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Universal Handoff", fontWeight = FontWeight.Bold)
+                Text(tr("desk_ho_title"), fontWeight = FontWeight.Bold)
                 IconButton(onClick = { scope.launch { handoff.refreshTargets(fallbackPayload.kind) } }) {
                     Icon(Icons.Default.Refresh, contentDescription = "Refresh targets")
                 }
@@ -120,7 +121,7 @@ fun DesktopHandoffModal(
                         OutlinedButton(onClick = { handoff.pullToHere() }) {
                             Icon(Icons.Default.Download, contentDescription = null)
                             Spacer(Modifier.width(4.dp))
-                            Text("Pull Here")
+                            Text(tr("desk_ho_pull_here"))
                         }
                     }
                 }
@@ -136,13 +137,13 @@ fun DesktopHandoffModal(
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Send to ${checkedIds.size} Selected Rooms") }
+                    ) { Text(tr("desk_ho_send_rooms", checkedIds.size)) }
                 }
 
                 if (discovering && groups.isEmpty()) {
-                    Text("Discovering Cast, DLNA, FaserF & Bridge targets...", color = DesktopColors.TextMuted)
+                    Text(tr("desk_ho_discovering"), color = DesktopColors.TextMuted)
                 } else if (groups.isEmpty()) {
-                    Text("No compatible devices found yet.", color = DesktopColors.TextMuted)
+                    Text(tr("desk_ho_no_devices"), color = DesktopColors.TextMuted)
                 } else {
                     for (group in groups) {
                         DeviceGroupRow(
@@ -164,12 +165,12 @@ fun DesktopHandoffModal(
                 HorizontalDivider()
 
                 // Clipboard / URL / FaserF Drop section.
-                Text("Clipboard, URL & FaserF Drop", fontWeight = FontWeight.SemiBold)
+                Text(tr("desk_ho_clip_drop_title"), fontWeight = FontWeight.SemiBold)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = quickInput,
                         onValueChange = { quickInput = it },
-                        label = { Text("Paste text or https:// URL") },
+                        label = { Text(tr("desk_ho_paste_hint")) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
@@ -188,7 +189,7 @@ fun DesktopHandoffModal(
                             }
                             quickInput = ""
                         },
-                    ) { Text("Send") }
+                    ) { Text(tr("desk_ho_send")) }
                 }
                 OutlinedButton(
                     onClick = {
@@ -221,7 +222,7 @@ fun DesktopHandoffModal(
                 ) {
                     Icon(Icons.Default.UploadFile, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("Drop File via FaserF Drop")
+                    Text(tr("desk_ho_drop_file"))
                 }
 
                 HorizontalDivider()
@@ -235,7 +236,7 @@ fun DesktopHandoffModal(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Groups, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
-                        Text("Together Mode", fontWeight = FontWeight.SemiBold)
+                        Text(tr("desk_ho_together_mode"), fontWeight = FontWeight.SemiBold)
                     }
                     Switch(
                         checked = togetherEnabled,
@@ -261,7 +262,7 @@ fun DesktopHandoffModal(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("desk_ho_close")) } },
     )
 }
 
@@ -293,7 +294,7 @@ private fun DeviceGroupRow(
                         color = DesktopColors.TextMuted,
                     )
                 }
-                Button(onClick = { onDispatchRoute(group.primaryRoute) }) { Text("Send") }
+                Button(onClick = { onDispatchRoute(group.primaryRoute) }) { Text(tr("desk_ho_send")) }
                 if (group.routes.size > 1) {
                     IconButton(onClick = onToggleExpand) {
                         Icon(
@@ -308,7 +309,7 @@ private fun DeviceGroupRow(
                     modifier = Modifier.fillMaxWidth().padding(start = 44.dp).background(DesktopColors.Backdrop, RoundedCornerShape(6.dp)).padding(6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text("Protocol Override", style = MaterialTheme.typography.labelSmall, color = DesktopColors.TextMuted)
+                    Text(tr("desk_ho_protocol_override"), style = MaterialTheme.typography.labelSmall, color = DesktopColors.TextMuted)
                     for (route in group.routes) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -316,7 +317,7 @@ private fun DeviceGroupRow(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(route.protocol.badgeLabel, style = MaterialTheme.typography.bodySmall)
-                            TextButton(onClick = { onDispatchRoute(route) }) { Text("Use") }
+                            TextButton(onClick = { onDispatchRoute(route) }) { Text(tr("desk_ho_use")) }
                         }
                     }
                 }
@@ -334,23 +335,23 @@ fun DesktopWanApprovalDialog(
     var rememberPeer by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = { onDecision(false, false) },
-        title = { Text("Remote WAN Handoff Approval") },
+        title = { Text(tr("desk_ho_wan_title")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Peer: ${approval.peerName}", fontWeight = FontWeight.SemiBold)
-                Text("Zone: ${approval.trustZone}", color = DesktopColors.TextMuted)
+                Text(tr("desk_ho_peer_fmt", approval.peerName), fontWeight = FontWeight.SemiBold)
+                Text(tr("desk_ho_zone_fmt", approval.trustZone), color = DesktopColors.TextMuted)
                 Text(approval.summary)
                 if (approval.verificationCode.isNotBlank()) {
-                    Text("Code: ${approval.verificationCode}", fontWeight = FontWeight.Bold)
+                    Text(tr("desk_ho_code_fmt", approval.verificationCode), fontWeight = FontWeight.Bold)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = rememberPeer, onCheckedChange = { rememberPeer = it })
-                    Text("Remember trusted device")
+                    Text(tr("desk_ho_remember_peer"))
                 }
             }
         },
-        confirmButton = { Button(onClick = { onDecision(true, rememberPeer) }) { Text("Approve") } },
-        dismissButton = { OutlinedButton(onClick = { onDecision(false, false) }) { Text("Reject") } },
+        confirmButton = { Button(onClick = { onDecision(true, rememberPeer) }) { Text(tr("desk_ho_approve")) } },
+        dismissButton = { OutlinedButton(onClick = { onDecision(false, false) }) { Text(tr("desk_ho_reject")) } },
     )
 }
 
@@ -364,21 +365,21 @@ fun DesktopExternalPairingDialog(
     var code by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Pair ${prompt.protocol.badgeLabel}") },
+        title = { Text(tr("desk_ho_pair_title", prompt.protocol.badgeLabel)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Device: ${prompt.targetName}")
+                Text(tr("desk_ho_device_fmt", prompt.targetName))
                 if (prompt.message.isNotBlank()) Text(prompt.message, color = DesktopColors.TextMuted)
                 OutlinedTextField(
                     value = code,
                     onValueChange = { code = it },
-                    label = { Text("Enter AirPlay PIN or Matter setup code") },
+                    label = { Text(tr("desk_ho_pin_hint")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
-        confirmButton = { Button(enabled = code.isNotBlank(), onClick = { onSubmit(code) }) { Text("Pair") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { Button(enabled = code.isNotBlank(), onClick = { onSubmit(code) }) { Text(tr("desk_ho_pair")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("desk_ho_cancel")) } },
     )
 }
