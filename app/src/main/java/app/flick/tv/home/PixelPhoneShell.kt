@@ -466,42 +466,30 @@ fun PixelPhoneShell(
                         onClose = { searchQuery = ""; drawerMotion.close() },
                         pluginSearchProvider = ecosystem?.let { eco -> { q -> eco.pluginRuntime.searchAll(q) } },
                         onOpenPluginHit = ecosystem?.let { eco -> { hit -> searchQuery = ""; drawerMotion.close(); hit.deepLink?.takeIf { it.isNotBlank() }?.let { app.flick.tv.dispatchPluginDeepLink(context, eco, it) } } },
-                        modifier = Modifier.pixelDrawerSheet(
-                            motion = drawerMotion,
-                            screenHeightPx = screenHeightPx,
-                            isBackTarget = { backTarget == PhoneBackTarget.DRAWER_OR_SEARCH },
-                            backProgress = { backProgress },
-                        ),
+                        modifier = Modifier.pixelDrawerSheet(drawerMotion, screenHeightPx, { backTarget == PhoneBackTarget.DRAWER_OR_SEARCH }, { backProgress }),
                     )
                     PhoneShellOverlays(
                         context = context, view = view, apps = displayApps, appsByPkg = appsByPkg, badges = badges,
                         phoneCfg = effectivePhoneCfg, workspace = workspace, currentWorkspacePage = (pagerState.currentPage - 1).coerceAtLeast(0),
                         popupTarget = popupTarget, openFolder = openFolder, showWidgetPicker = showWidgetPicker,
                         widgetFilterPkg = widgetFilterPkg, showPhoneSettings = showPhoneSettings, showLockOptIn = showLockOptIn,
-                        prefsStore = prefsStore, workspaceStore = workspaceStore,
-                        onSetPopup = { popupTarget = it }, onSetFolder = { openFolder = it },
-                        onOpenWidgetsForApp = { widgetFilterPkg = it; showWidgetPicker = true },
-                        onDismissWidgetPicker = { showWidgetPicker = false }, onPickWidget = placeWidget,
-                        onDismissSettings = { showPhoneSettings = false }, onOpenFullSettings = onOpenSettings,
-                        onOpenUpdates = { ecosystem?.openOverlay(EcosystemOverlay.Updates) },
-                        onDismissLockOptIn = { showLockOptIn = false }, onLaunchWithReveal = launchWithReveal,
-                        folderColumns = viewportMetrics.folderColumns, backTarget = backTarget, predictiveBackProgress = { backProgress },
+                        prefsStore = prefsStore, workspaceStore = workspaceStore, onSetPopup = { popupTarget = it }, onSetFolder = { openFolder = it },
+                        onOpenWidgetsForApp = { widgetFilterPkg = it; showWidgetPicker = true }, onDismissWidgetPicker = { showWidgetPicker = false },
+                        onPickWidget = placeWidget, onDismissSettings = { showPhoneSettings = false }, onOpenFullSettings = onOpenSettings,
+                        onOpenUpdates = { ecosystem?.openOverlay(EcosystemOverlay.Updates) }, onDismissLockOptIn = { showLockOptIn = false },
+                        onLaunchWithReveal = launchWithReveal, folderColumns = viewportMetrics.folderColumns,
+                        backTarget = backTarget, predictiveBackProgress = { backProgress },
                     )
-                    if (showSmartHomeSheet) {
-                        PhoneSmartHomeSheet(
-                            cfg = cfg, entities = haEntities,
-                            onToggleEntity = { entity -> scope.launch { ecosystem?.haLiveRepo?.toggle(entity.entityId) } },
-                            onOpenFullHa = { ecosystem?.openOverlay(EcosystemOverlay.LauncherThreeWay) },
-                            onOpenHermes = onOpenHermes, onOpenMedia = onOpenMediaHub,
-                            onDismiss = { showSmartHomeSheet = false },
-                        )
-                    }
+                    if (showSmartHomeSheet) PhoneSmartHomeSheet(
+                        cfg = cfg, entities = haEntities, onToggleEntity = { entity -> scope.launch { ecosystem?.haLiveRepo?.toggle(entity.entityId) } },
+                        onOpenFullHa = { ecosystem?.openOverlay(EcosystemOverlay.LauncherThreeWay) }, onOpenHermes = onOpenHermes,
+                        onOpenMedia = onOpenMediaHub, onDismiss = { showSmartHomeSheet = false },
+                    )
                     if (ecosystem != null) {
                         UniversalHandoffSheetHost(coordinator = ecosystem.universalHandoff)
-                        AgyCompanionHost(
-                            ecosystem = ecosystem, ecoCfg = cfg, isTv = false, cinemaPlaying = false,
-                            weatherCondition = weather?.condition?.label, onOpenAgents = { ecosystem.openOverlay(EcosystemOverlay.Agents()) },
-                        )
+                        AgyCompanionHost(ecosystem, cfg, isTv = false, cinemaPlaying = false, weatherCondition = weather?.condition?.label) {
+                            ecosystem.openOverlay(EcosystemOverlay.Agents())
+                        }
                     }
                 }
             },

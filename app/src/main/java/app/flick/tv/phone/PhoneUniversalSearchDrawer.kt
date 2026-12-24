@@ -471,35 +471,24 @@ fun PhoneUniversalSearchDrawer(
         if (searchQuery.isBlank() && letters.size > 3) {
             Column(
                 modifier = Modifier.align(Alignment.CenterEnd).padding(top = 152.dp, bottom = 36.dp, end = 3.dp).width(20.dp).fillMaxHeight().onSizeChanged { scrollerHeightPx = it.height.coerceAtLeast(1) }.pointerInput(letters, firstIndexByLetter) {
-                    detectVerticalDragGestures(
-                        onDragEnd = { activeLetter = null },
-                        onDragCancel = { activeLetter = null },
-                        onVerticalDrag = { change, _ ->
-                            val frac = (change.position.y / scrollerHeightPx).coerceIn(0f, 0.999f)
-                            val idx = (frac * letters.size).toInt().coerceIn(0, letters.lastIndex)
-                            val letter = letters[idx]
-                            if (letter != activeLetter) {
-                                activeLetter = letter
-                                PhoneHaptics.tick(view)
-                                firstIndexByLetter[letter]?.let { t -> scope.launch { gridState.scrollToItem(t) } }
-                            }
-                        },
-                    )
+                    detectVerticalDragGestures(onDragEnd = { activeLetter = null }, onDragCancel = { activeLetter = null }) { change, _ ->
+                        val frac = (change.position.y / scrollerHeightPx).coerceIn(0f, 0.999f)
+                        val letter = letters[(frac * letters.size).toInt().coerceIn(0, letters.lastIndex)]
+                        if (letter != activeLetter) {
+                            activeLetter = letter; PhoneHaptics.tick(view)
+                            firstIndexByLetter[letter]?.let { t -> scope.launch { gridState.scrollToItem(t) } }
+                        }
+                    }
                 },
                 verticalArrangement = Arrangement.SpaceEvenly,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 letters.forEach { ch ->
-                    Text(
-                        text = ch.toString(),
-                        color = if (ch == activeLetter) MaterialTheme.colorScheme.primary else Color(0x99CBD5E1),
-                        fontSize = if (ch == activeLetter) 11.sp else 9.sp,
-                        fontWeight = if (ch == activeLetter) FontWeight.Bold else FontWeight.Medium,
-                    )
+                    val active = ch == activeLetter
+                    Text(ch.toString(), color = if (active) MaterialTheme.colorScheme.primary else Color(0x99CBD5E1), fontSize = if (active) 11.sp else 9.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
                 }
             }
         }
-
         activeLetter?.let { ch ->
             Box(Modifier.align(Alignment.Center).size(72.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.94f)), contentAlignment = Alignment.Center) {
                 Text(ch.toString(), color = MaterialTheme.colorScheme.onPrimary, fontSize = 32.sp, fontWeight = FontWeight.Bold)

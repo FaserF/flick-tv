@@ -185,6 +185,17 @@ class SpatialHaLightClient(
     companion object {
         const val DEFAULT_DARK_SENSOR_ENTITY = "binary_sensor.outdoor_dark"
         const val DEFAULT_SLEEP_MODE_ENTITY = "input_boolean.sleep_mode"
+
+        val sharedBaseHttp: OkHttpClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+            OkHttpClient.Builder()
+                .connectionPool(okhttp3.ConnectionPool(4, 5, TimeUnit.MINUTES))
+                .connectTimeout(4, TimeUnit.SECONDS)
+                .readTimeout(6, TimeUnit.SECONDS)
+                .writeTimeout(6, TimeUnit.SECONDS)
+                .build()
+        }
+
+        val sharedHttpClient: OkHttpClient get() = sharedBaseHttp
     }
 
     private fun postService(domain: String, service: String, payload: JSONObject, quietError: Boolean = false): Boolean {
@@ -213,18 +224,5 @@ class SpatialHaLightClient(
 
     override fun close() {
         executor.shutdownNow()
-    }
-
-    companion object {
-        val sharedBaseHttp: OkHttpClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-            OkHttpClient.Builder()
-                .connectionPool(okhttp3.ConnectionPool(4, 5, TimeUnit.MINUTES))
-                .connectTimeout(4, TimeUnit.SECONDS)
-                .readTimeout(6, TimeUnit.SECONDS)
-                .writeTimeout(6, TimeUnit.SECONDS)
-                .build()
-        }
-
-        val sharedHttpClient: OkHttpClient get() = sharedBaseHttp
     }
 }

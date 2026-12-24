@@ -477,25 +477,12 @@ internal fun TvShellCoordinator(
 
         UniversalHandoffSheetHost(coordinator = ecosystem.universalHandoff)
 
-        TvDoorbellCameraPipOverlay(
-            alert = activeCameraPip,
-            onDismiss = onDismissCameraPip,
-            onExpandFullscreen = onOpenHomeCamera,
-            onRunConfirmedAction = onRunCameraPipAction,
-            modifier = Modifier.align(Alignment.TopEnd),
-        )
+        TvDoorbellCameraPipOverlay(activeCameraPip, onDismissCameraPip, onOpenHomeCamera, onRunCameraPipAction, modifier = Modifier.align(Alignment.TopEnd))
         Box(modifier = Modifier.align(Alignment.TopEnd).padding(top = 88.dp, end = 44.dp)) {
-            if (selectedTab == LauncherTab.ForYou) {
-                AgyConditionalAlertPill(ecosystem, ecoCfg) { onSelectTab(LauncherTab.Agents) }
-            }
+            if (selectedTab == LauncherTab.ForYou) AgyConditionalAlertPill(ecosystem, ecoCfg) { onSelectTab(LauncherTab.Agents) }
         }
-        AgyCompanionHost(
-            ecosystem = ecosystem,
-            ecoCfg = ecoCfg,
-            isTv = true,
-            cinemaPlaying = false,
-            weatherCondition = state.weather?.condition?.label,
-            onOpenAgents = { onSelectTab(LauncherTab.Agents) },
-        )
+        AgyCompanionHost(ecosystem, ecoCfg, isTv = true, cinemaPlaying = false, weatherCondition = state.weather?.condition?.label) {
+            onSelectTab(LauncherTab.Agents)
+        }
     }
 }
