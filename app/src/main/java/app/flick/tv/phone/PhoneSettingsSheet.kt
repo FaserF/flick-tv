@@ -82,11 +82,20 @@ fun PhoneSettingsSheet(
                 ) { Text(stringResource(R.string.phone_settings_all), maxLines = 1) }
             }
 
-            SectionLabel("Style & Grid")
+            SectionLabel("Style & Custom-DPI Grid")
+            ToggleRow("Auto-Scale Grid to Custom DPI", config.autoDpiGrid) { v -> onUpdate { it.copy(autoDpiGrid = v) } }
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 10).forEach { (c, r) ->
+                    ChoicePill("${c}×${r}", !config.autoDpiGrid && config.gridColumns == c && config.gridRows == r) {
+                        onUpdate { it.copy(autoDpiGrid = false, gridColumns = c, gridRows = r) }
+                    }
+                }
+            }
+            Text("Dock Slots (${config.dockSlots})", color = Color(0xFF94A3B8), fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(4 to 4, 4 to 5, 5 to 5, 5 to 6).forEach { (c, r) ->
-                    ChoicePill("${c}×${r}", config.gridColumns == c && config.gridRows == r) {
-                        onUpdate { it.copy(gridColumns = c, gridRows = r) }
+                (4..7).forEach { slots ->
+                    ChoicePill("$slots", config.dockSlots == slots) {
+                        onUpdate { it.copy(dockSlots = slots) }
                     }
                 }
             }
@@ -97,6 +106,8 @@ fun PhoneSettingsSheet(
                     }
                 }
             }
+            ToggleRow("Compact Edge Margins", config.compactMargins) { v -> onUpdate { it.copy(compactMargins = v) } }
+            ToggleRow("One-Hand Reachability Pull-Down", config.oneHandReachability) { v -> onUpdate { it.copy(oneHandReachability = v) } }
             ToggleRow("Themed Monochrome Icons", config.themedIcons) { v -> onUpdate { it.copy(themedIcons = v) } }
             ToggleRow("Home App Labels", config.showHomeLabels) { v -> onUpdate { it.copy(showHomeLabels = v) } }
             ToggleRow("Notification Dots", config.showNotificationDots) { v -> onUpdate { it.copy(showNotificationDots = v) } }

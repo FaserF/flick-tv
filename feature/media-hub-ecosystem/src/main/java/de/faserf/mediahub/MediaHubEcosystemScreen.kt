@@ -370,14 +370,14 @@ fun MediaHubEcosystemScreen(
         if (showSeerrMovies && seerrMovies.isNotEmpty()) {
             item(key = "seerr_movies") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MediaRowHeader("Trending Movies Â· Seerr", "${seerrMovies.size} titles")
+                    MediaRowHeader("Trending Movies · Seerr", "${seerrMovies.size} titles")
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
                         items(seerrMovies, key = { "sm_${it.id}" }) { s ->
                             SeerrPosterTile(
                                 item = s,
                                 modifier = Modifier.onFocusChanged {
                                     if (it.isFocused) {
-                                        hero = HeroSpotlight("SEERR Â· ${seerrStatusLabel(s.status)}", s.title, s.overview.ifBlank { "Trending movie" }, listOfNotNull(s.year.ifBlank { null }, s.rating.takeIf { r -> r.isNotBlank() }?.let { r -> "TMDb $r" }).joinToString(" Â· "), s.backdropUrl.ifBlank { s.posterUrl }, Color(0xFFFBBF24))
+                                        hero = HeroSpotlight("SEERR · ${seerrStatusLabel(s.status)}", s.title, s.overview.ifBlank { "Trending movie" }, listOfNotNull(s.year.ifBlank { null }, s.rating.takeIf { r -> r.isNotBlank() }?.let { r -> "TMDb $r" }).joinToString(" · "), s.backdropUrl.ifBlank { s.posterUrl }, Color(0xFFFBBF24))
                                     }
                                 },
                                 onClick = { selectedDetail = fromSeerrItem(s) },
@@ -392,14 +392,14 @@ fun MediaHubEcosystemScreen(
         if (showSeerrSeries && seerrSeries.isNotEmpty()) {
             item(key = "seerr_series") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MediaRowHeader("Trending Series Â· Seerr", "${seerrSeries.size} shows")
+                    MediaRowHeader("Trending Series · Seerr", "${seerrSeries.size} shows")
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
                         items(seerrSeries, key = { "ss_${it.id}" }) { s ->
                             SeerrPosterTile(
                                 item = s,
                                 modifier = Modifier.onFocusChanged {
                                     if (it.isFocused) {
-                                        hero = HeroSpotlight("SEERR Â· ${seerrStatusLabel(s.status)}", s.title, s.overview.ifBlank { "Trending series" }, listOfNotNull(s.year.ifBlank { null }, s.rating.takeIf { r -> r.isNotBlank() }?.let { r -> "TMDb $r" }).joinToString(" Â· "), s.backdropUrl.ifBlank { s.posterUrl }, Color(0xFFF59E0B))
+                                        hero = HeroSpotlight("SEERR · ${seerrStatusLabel(s.status)}", s.title, s.overview.ifBlank { "Trending series" }, listOfNotNull(s.year.ifBlank { null }, s.rating.takeIf { r -> r.isNotBlank() }?.let { r -> "TMDb $r" }).joinToString(" · "), s.backdropUrl.ifBlank { s.posterUrl }, Color(0xFFF59E0B))
                                     }
                                 },
                                 onClick = { selectedDetail = fromSeerrItem(s) },
@@ -421,7 +421,7 @@ fun MediaHubEcosystemScreen(
                                 ch = ch,
                                 modifier = Modifier.onFocusChanged {
                                     if (it.isFocused) {
-                                        hero = HeroSpotlight("LIVE TV Â· CH ${ch.number}", ch.name, ch.currentProgram.ifBlank { "Press OK to watch live" }, "", ch.logoUrl, Color(0xFF2DD4BF))
+                                        hero = HeroSpotlight("LIVE TV · CH ${ch.number}", ch.name, ch.currentProgram.ifBlank { "Press OK to watch live" }, "", ch.logoUrl, Color(0xFF2DD4BF))
                                     }
                                 },
                                 onClick = { selectedDetail = fromIptvChannel(ch) },

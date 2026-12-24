@@ -308,6 +308,11 @@ class DesktopAppController(
                     parsed.tab?.takeIf { it.isNotBlank() }?.let(pluginHost::selectTab)
                     navigate(DesktopRoute.SETTINGS)
                 }
+                is FaserfDeepLink.VideoPlay -> playVideo(
+                    title = "YouTube ${parsed.videoId}",
+                    streamUrl = "https://www.youtube.com/watch?v=${parsed.videoId}",
+                    startSeconds = parsed.startMs / 1000.0,
+                )
             }
             return
         }
@@ -347,6 +352,7 @@ class DesktopAppController(
                 is CastItem.Video -> playVideo("Cast Video ${item.itemId}", "${command.access.baseUrls.firstOrNull().orEmpty()}/Videos/${item.itemId}/stream", item.startMs / 1000.0)
                 is CastItem.LiveTv -> playVideo("Live TV ${item.channelId}", "${command.access.baseUrls.firstOrNull().orEmpty()}/LiveTv/Channels/${item.channelId}/stream")
                 is CastItem.MusicQueue -> _state.update { it.copy(route = DesktopRoute.MUSIC, toast = "Received cast queue (${item.trackIds.size} tracks)") }
+                is CastItem.YouTubeVideo -> playVideo(item.title ?: "YouTube ${item.videoId}", "https://www.youtube.com/watch?v=${item.videoId}", item.startMs / 1000.0)
             }
             else -> Unit
         }

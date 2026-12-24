@@ -13,8 +13,8 @@ object PhoneWorkspaceOps {
         cols: Int,
         rows: Int,
     ): PhoneWorkspaceState {
-        val c = cols.coerceIn(4, 5)
-        val r = rows.coerceIn(4, 6)
+        val c = cols.coerceIn(4, 8)
+        val r = rows.coerceIn(4, 10)
         val dock = MutableList<PhoneDockItem>(DOCK_SLOT_COUNT) { PhoneDockItem.Empty }
         dockPackages.distinct().take(DOCK_SLOT_COUNT).forEachIndexed { idx, pkg ->
             dock[idx] = PhoneDockItem.App(pkg)

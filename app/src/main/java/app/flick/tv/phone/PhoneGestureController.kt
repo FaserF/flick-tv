@@ -8,6 +8,9 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -60,10 +63,20 @@ class PhoneDrawerMotion(
     private val scope: CoroutineScope,
     private val screenHeightPx: () -> Float,
 ) {
+    private var dragOverride = mutableFloatStateOf(-1f)
     val progress = Animatable(0f)
 
+    /** Zero-allocation read of drawer progress (0f..1f) during 120Hz drags & settles. */
+    fun currentFraction(): Float {
+        val raw = dragOverride.floatValue
+        return if (raw >= 0f) raw else progress.value
+    }
+
     fun open(initialVelocity: Float = 0f) {
+        val start = currentFraction()
+        dragOverride.floatValue = -1f
         scope.launch {
+            if (start != progress.value) progress.snapTo(start)
             progress.animateTo(
                 targetValue = 1f,
                 initialVelocity = initialVelocity,
@@ -76,7 +89,10 @@ class PhoneDrawerMotion(
     }
 
     fun close(initialVelocity: Float = 0f) {
+        val start = currentFraction()
+        dragOverride.floatValue = -1f
         scope.launch {
+            if (start != progress.value) progress.snapTo(start)
             progress.animateTo(
                 targetValue = 0f,
                 initialVelocity = initialVelocity,
@@ -88,10 +104,11 @@ class PhoneDrawerMotion(
         }
     }
 
+    /** Zero coroutine allocation per 120Hz pointer frame. */
     fun snapDrag(deltaY: Float) {
         val h = screenHeightPx().coerceAtLeast(320f)
-        val next = (progress.value - deltaY / h).coerceIn(0f, 1f)
-        scope.launch { progress.snapTo(next) }
+        val cur = currentFraction()
+        dragOverride.floatValue = (cur - deltaY / h).coerceIn(0f, 1f)
     }
 
     fun settle(velocityYPxPerSec: Float) {
@@ -100,7 +117,7 @@ class PhoneDrawerMotion(
         val shouldOpen = when {
             normalizedVel > 0.65f -> true
             normalizedVel < -0.65f -> false
-            else -> progress.value > 0.42f
+            else -> currentFraction() > 0.42f
         }
         if (shouldOpen) open(normalizedVel) else close(normalizedVel)
     }
@@ -109,7 +126,7 @@ class PhoneDrawerMotion(
     fun createDrawerNestedScroll(isAtTop: () -> Boolean): NestedScrollConnection =
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (source == NestedScrollSource.UserInput && progress.value < 0.999f && available.y != 0f) {
+                if (source == NestedScrollSource.UserInput && currentFraction() < 0.999f && available.y != 0f) {
                     snapDrag(available.y)
                     return Offset(0f, available.y)
                 }
@@ -125,7 +142,7 @@ class PhoneDrawerMotion(
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
-                if (progress.value in 0.01f..0.99f) {
+                if (currentFraction() in 0.01f..0.99f) {
                     settle(available.y)
                     return available
                 }

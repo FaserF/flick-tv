@@ -19,13 +19,20 @@ object DeviceModeHelper {
 
     fun isTvHardware(context: Context): Boolean {
         val uiMode = context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
-        return uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+        val isTvMode = uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+        val hasLeanback = context.packageManager.hasSystemFeature("android.software.leanback")
+        val hasTouch = context.packageManager.hasSystemFeature("android.hardware.touchscreen")
+        return isTvMode || (hasLeanback && !hasTouch)
     }
 
+    /**
+     * Never flip touch smartphones or unfolded foldables into 10-ft TV D-Pad mode
+     * merely because custom DPI (`wm density`) pushes `smallestScreenWidthDp >= 600`.
+     */
     fun isPhoneMode(context: Context, override: String): Boolean = when (override.lowercase()) {
         MODE_PHONE -> true
         MODE_TV -> false
-        else -> !isTvHardware(context) && context.resources.configuration.smallestScreenWidthDp < 600
+        else -> !isTvHardware(context)
     }
 
     fun launchAiAssistant(

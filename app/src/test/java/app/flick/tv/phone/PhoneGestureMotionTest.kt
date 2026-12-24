@@ -20,15 +20,15 @@ class PhoneGestureMotionTest {
         val motion = PhoneDrawerMotion(this) { 1000f }
         motion.snapDrag(-250f)
         advanceUntilIdle()
-        assertEquals(0.25f, motion.progress.value, 0.001f)
+        assertEquals(0.25f, motion.currentFraction(), 0.001f)
 
         motion.snapDrag(-2000f)
         advanceUntilIdle()
-        assertEquals(1.0f, motion.progress.value, 0.001f)
+        assertEquals(1.0f, motion.currentFraction(), 0.001f)
 
         motion.snapDrag(2000f)
         advanceUntilIdle()
-        assertEquals(0.0f, motion.progress.value, 0.001f)
+        assertEquals(0.0f, motion.currentFraction(), 0.001f)
     }
 
     private class FakeFrameClock : MonotonicFrameClock {
@@ -80,20 +80,20 @@ class PhoneGestureMotionTest {
         val ignored = conn.onPostScroll(Offset.Zero, Offset(0f, 200f), NestedScrollSource.UserInput)
         advanceUntilIdle()
         assertEquals(Offset.Zero, ignored)
-        assertEquals(1.0f, motion.progress.value, 0.001f)
+        assertEquals(1.0f, motion.currentFraction(), 0.001f)
 
         // At top: post-scroll down MUST consume and drag drawer closed
         atTop = true
         val consumed = conn.onPostScroll(Offset.Zero, Offset(0f, 300f), NestedScrollSource.UserInput)
         advanceUntilIdle()
         assertEquals(300f, consumed.y, 0.001f)
-        assertEquals(0.7f, motion.progress.value, 0.001f)
+        assertEquals(0.7f, motion.currentFraction(), 0.001f)
 
         // While partially open, pre-scroll consumes drag directly
         val pre = conn.onPreScroll(Offset(0f, -100f), NestedScrollSource.UserInput)
         advanceUntilIdle()
         assertEquals(-100f, pre.y, 0.001f)
-        assertEquals(0.8f, motion.progress.value, 0.001f)
+        assertEquals(0.8f, motion.currentFraction(), 0.001f)
     }
 
     @Test

@@ -60,6 +60,7 @@ fun PhoneFolderSheet(
     appsByPkg: Map<String, AppEntry>,
     badges: Map<String, PhoneNotificationBadge>,
     config: PhoneLauncherConfig,
+    folderColumns: Int = 3,
     onRename: (String) -> Unit,
     onToggleSwipeFirst: (Boolean) -> Unit,
     onToggleMember: (String) -> Unit,
@@ -126,7 +127,7 @@ fun PhoneFolderSheet(
                     allApps.filter { it.packageName !in config.hiddenPackages }.sortedBy { it.name.lowercase() }
                 }
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(4),
+                    columns = GridCells.Fixed((folderColumns + 1).coerceIn(4, 6)),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
@@ -151,7 +152,7 @@ fun PhoneFolderSheet(
                 }
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(3),
+                    columns = GridCells.Fixed(folderColumns.coerceIn(3, 5)),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),

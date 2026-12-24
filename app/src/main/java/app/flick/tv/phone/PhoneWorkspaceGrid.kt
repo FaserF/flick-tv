@@ -4,6 +4,8 @@ package app.flick.tv.phone
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.os.Bundle
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -30,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,18 +46,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.flick.tv.apps.AppEntry
+import de.faserf.designsystem.motion.FaserfMotion
 import de.faserf.hamqtt.PhoneNotificationBadge
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
  * Interactive 2D cell-grid workspace page supporting:
- * - Configurable `columns x rows` cell layout (4x4..5x6)
- * - Live drag-and-drop cell repositioning + folder creation ring on icon hover
+ * - Configurable `columns x rows` cell layout (4x4..8x10)
+ * - Live drag-and-drop cell repositioning with spring settle + folder creation ring on icon hover
  * - Double-tap empty space & Long-press empty space hooks
  * - Hosted native Android `AppWidgetHostView` widgets with resize handles
  */
@@ -83,10 +87,13 @@ fun PhoneWorkspaceGrid(
     val context = LocalContext.current
     val view = LocalView.current
     val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
     val pageItems = remember(items, pageIndex) { items.filter { it.page == pageIndex } }
 
     var draggingId by remember { mutableStateOf<String?>(null) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
+    var settlingId by remember { mutableStateOf<String?>(null) }
+    val settleAnim = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
     var hoverCell by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
     BoxWithConstraints(
@@ -106,6 +113,13 @@ fun PhoneWorkspaceGrid(
         val cellH = maxHeight / config.gridRows
         val cellWPx = with(density) { cellW.toPx() }.coerceAtLeast(1f)
         val cellHPx = with(density) { cellH.toPx() }.coerceAtLeast(1f)
+        val fitScale = (minOf(cellW.value, cellH.value) / 78f).coerceIn(0.62f, 1.15f)
+        val scaledTileCfg = remember(config, fitScale) {
+            config.copy(
+                iconScale = (config.iconScale * fitScale).coerceIn(0.6f, 1.25f),
+                showHomeLabels = config.showHomeLabels && cellH.value >= 56f,
+            )
+        }
 
         // Subtle target indicator & folder-creation ring while dragging
         hoverCell?.let { (hx, hy) ->
@@ -133,6 +147,7 @@ fun PhoneWorkspaceGrid(
 
         pageItems.forEach { item ->
             val isDragging = draggingId == item.id
+            val isSettling = settlingId == item.id
             val baseX = cellW * item.cellX
             val baseY = cellH * item.cellY
             val tileW = cellW * item.spanX
@@ -149,6 +164,9 @@ fun PhoneWorkspaceGrid(
                             scaleX = 1.08f
                             scaleY = 1.08f
                             alpha = 0.94f
+                        } else if (isSettling) {
+                            translationX = settleAnim.value.x
+                            translationY = settleAnim.value.y
                         }
                     },
                 contentAlignment = Alignment.Center,
@@ -159,8 +177,8 @@ fun PhoneWorkspaceGrid(
                         if (entry != null) {
                             PhoneAdaptiveIconTile(
                                 entry = entry,
-                                config = config,
-                                showLabel = config.showHomeLabels,
+                                config = scaledTileCfg,
+                                showLabel = scaledTileCfg.showHomeLabels,
                                 badgeCount = badges[entry.packageName]?.count ?: 0,
                                 onClick = { rect ->
                                     if (resizingWidgetId != null) onSetResizingWidget(null)
@@ -184,12 +202,28 @@ fun PhoneWorkspaceGrid(
                                 },
                                 onDragEnd = {
                                     val target = hoverCell
+                                    val releaseOffset = dragOffset
+                                    val moved = target != null && (target.first != item.cellX || target.second != item.cellY)
+                                    val startSettle = if (moved && target != null) {
+                                        Offset(
+                                            x = releaseOffset.x - (target.first - item.cellX) * cellWPx,
+                                            y = releaseOffset.y - (target.second - item.cellY) * cellHPx,
+                                        )
+                                    } else {
+                                        releaseOffset
+                                    }
                                     draggingId = null
                                     dragOffset = Offset.Zero
                                     hoverCell = null
                                     onDragStateChanged(false)
-                                    if (target != null && (target.first != item.cellX || target.second != item.cellY)) {
+                                    if (moved && target != null) {
                                         onMoveOrMerge(item.id, pageIndex, target.first, target.second)
+                                    }
+                                    settlingId = item.id
+                                    scope.launch {
+                                        settleAnim.snapTo(startSettle)
+                                        settleAnim.animateTo(Offset.Zero, FaserfMotion.dragSettle())
+                                        if (settlingId == item.id) settlingId = null
                                     }
                                 },
                                 onSwipeUp = if (config.swipeOnIconEnabled && !item.swipeShortcutId.isNullOrBlank()) {

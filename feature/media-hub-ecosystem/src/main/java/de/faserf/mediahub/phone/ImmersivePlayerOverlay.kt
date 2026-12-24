@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -66,6 +67,7 @@ fun ImmersivePlayerOverlay(
     controller: FaserfPlaybackController,
     tier: FaserfGlassTier,
     onCollapse: () -> Unit,
+    onCastClick: (() -> Unit)? = null,
 ) {
     val ui by controller.uiState.collectAsState()
     var activeSheet by remember { mutableStateOf(ActivePlayerSheet.NONE) }
@@ -116,7 +118,16 @@ fun ImmersivePlayerOverlay(
                         )
                     }
                 }
-                Spacer(Modifier.size(40.dp))
+                if (onCastClick != null) {
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape).background(Color(0x33FFFFFF)).clickable(onClick = onCastClick),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Default.Cast, "Cast to device", tint = Color.White, modifier = Modifier.size(20.dp))
+                    }
+                } else {
+                    Spacer(Modifier.size(40.dp))
+                }
             }
 
             // Center hero: Artwork OR Karaoke Lyrics
@@ -211,7 +222,7 @@ fun ImmersivePlayerOverlay(
                         activeSheet = ActivePlayerSheet.TOGETHER
                     }
                     DockSheetBtn(Icons.Default.Tv, "Play on TV", false) {
-                        controller.sendHandoff("tv")
+                        onCastClick?.invoke() ?: controller.sendHandoff("tv")
                     }
                 }
                 if (ui.statusMessage.isNotBlank()) {

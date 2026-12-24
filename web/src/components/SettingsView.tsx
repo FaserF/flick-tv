@@ -35,6 +35,9 @@ export function SettingsView({ health }: { health: HubHealth | null }) {
               key={l.id}
               type="button"
               onClick={() => setMode(l.id)}
+              aria-label={`Set language to ${l.label}`}
+              title={l.label}
+              aria-pressed={mode === l.id}
               className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
                 mode === l.id
                   ? "bg-sky-500 text-zinc-950"

@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.OndemandVideo
 import androidx.compose.material.icons.filled.PlaylistPlay
@@ -66,6 +67,7 @@ fun VideoHubTvScreen(
     onTransportPlayPause: () -> Unit = {},
     onTransportNext: () -> Unit = {},
     onTransportPrevious: () -> Unit = {},
+    onCastClick: (() -> Unit)? = null,
     topContentInset: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
@@ -90,6 +92,7 @@ fun VideoHubTvScreen(
                 onRefreshFeeds = onRefreshFeeds,
                 onToggleIncognito = onToggleIncognito,
                 onOpenSetup = onOpenSetup,
+                onCastClick = onCastClick,
             )
 
             VideoTvSectionBar(
@@ -187,6 +190,7 @@ private fun VideoTvHeaderBar(
     onRefreshFeeds: () -> Unit,
     onToggleIncognito: () -> Unit,
     onOpenSetup: () -> Unit,
+    onCastClick: (() -> Unit)? = null,
 ) {
     TvStreamerCategoryHeader(
         title = stringResource(R.string.video_title),
@@ -212,6 +216,9 @@ private fun VideoTvHeaderBar(
                     selected = state.incognitoMode,
                     onClick = onToggleIncognito,
                 )
+                if (onCastClick != null) {
+                    VideoTvIconButton(Icons.Default.Cast, "Cast to device", onCastClick)
+                }
                 VideoTvIconButton(Icons.Default.Settings, state.setupButtonLabel, onOpenSetup)
             }
         },

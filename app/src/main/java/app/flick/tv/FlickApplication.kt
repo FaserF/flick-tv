@@ -7,6 +7,7 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
+import de.faserf.cinema.watchnext.CinemaWatchNextSyncWorker
 import de.faserf.ecosystem.http.FaserfHttpPool
 import de.faserf.updater.AutoUpdatePolicy
 import de.faserf.updater.UpdateChannel
@@ -46,6 +47,7 @@ class FlickApplication : Application(), ImageLoaderFactory {
                 tuningStore = ecosystem.tuning,
             )
             ecosystem.startBridge()
+            CinemaWatchNextSyncWorker.schedulePeriodic(this@FlickApplication)
             UpdateWorker.schedule(
                 context = this@FlickApplication,
                 ownerRepo = "FaserF/smarthome-launcher",

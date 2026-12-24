@@ -3,6 +3,7 @@ package app.flick.tv.phone
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,9 +29,14 @@ enum class PhoneDoubleTapAction(val label: String) {
     NONE("Disabled"),
 }
 
+@Immutable
 data class PhoneLauncherConfig(
+    val autoDpiGrid: Boolean = true,
     val gridColumns: Int = 4,
     val gridRows: Int = 5,
+    val dockSlots: Int = 5,
+    val compactMargins: Boolean = false,
+    val oneHandReachability: Boolean = true,
     val iconShape: PhoneIconShape = PhoneIconShape.CIRCLE,
     val themedIcons: Boolean = false,
     val iconScale: Float = 1.0f,
@@ -59,11 +65,15 @@ class PhoneLauncherPrefsStore(context: Context) {
     val current: PhoneLauncherConfig get() = _state.value
 
     private fun load(): PhoneLauncherConfig = PhoneLauncherConfig(
-        gridColumns = prefs.getInt(K_COLS, 4).coerceIn(4, 5),
-        gridRows = prefs.getInt(K_ROWS, 5).coerceIn(4, 6),
+        autoDpiGrid = prefs.getBoolean(K_AUTO_DPI, true),
+        gridColumns = prefs.getInt(K_COLS, 4).coerceIn(4, 8),
+        gridRows = prefs.getInt(K_ROWS, 5).coerceIn(4, 10),
+        dockSlots = prefs.getInt(K_DOCK_SLOTS, 5).coerceIn(4, 7),
+        compactMargins = prefs.getBoolean(K_COMPACT_MARGINS, false),
+        oneHandReachability = prefs.getBoolean(K_REACHABILITY, true),
         iconShape = parseEnum(prefs.getString(K_SHAPE, null), PhoneIconShape.CIRCLE),
         themedIcons = prefs.getBoolean(K_THEMED, false),
-        iconScale = prefs.getFloat(K_SCALE, 1.0f).coerceIn(0.85f, 1.15f),
+        iconScale = prefs.getFloat(K_SCALE, 1.0f).coerceIn(0.75f, 1.25f),
         showHomeLabels = prefs.getBoolean(K_HOME_LABELS, true),
         showDrawerLabels = prefs.getBoolean(K_DRAWER_LABELS, true),
         showNotificationDots = prefs.getBoolean(K_DOTS, true),
@@ -83,14 +93,19 @@ class PhoneLauncherPrefsStore(context: Context) {
     fun update(transform: (PhoneLauncherConfig) -> PhoneLauncherConfig) {
         val next = transform(_state.value).let { cfg ->
             cfg.copy(
-                gridColumns = cfg.gridColumns.coerceIn(4, 5),
-                gridRows = cfg.gridRows.coerceIn(4, 6),
-                iconScale = cfg.iconScale.coerceIn(0.85f, 1.15f),
+                gridColumns = cfg.gridColumns.coerceIn(4, 8),
+                gridRows = cfg.gridRows.coerceIn(4, 10),
+                dockSlots = cfg.dockSlots.coerceIn(4, 7),
+                iconScale = cfg.iconScale.coerceIn(0.75f, 1.25f),
             )
         }
         prefs.edit()
+            .putBoolean(K_AUTO_DPI, next.autoDpiGrid)
             .putInt(K_COLS, next.gridColumns)
             .putInt(K_ROWS, next.gridRows)
+            .putInt(K_DOCK_SLOTS, next.dockSlots)
+            .putBoolean(K_COMPACT_MARGINS, next.compactMargins)
+            .putBoolean(K_REACHABILITY, next.oneHandReachability)
             .putString(K_SHAPE, next.iconShape.name)
             .putBoolean(K_THEMED, next.themedIcons)
             .putFloat(K_SCALE, next.iconScale)
@@ -117,8 +132,12 @@ class PhoneLauncherPrefsStore(context: Context) {
 
     companion object {
         private const val PREFS_NAME = "phone_launcher_prefs_v2"
+        private const val K_AUTO_DPI = "auto_dpi_grid"
         private const val K_COLS = "grid_cols"
         private const val K_ROWS = "grid_rows"
+        private const val K_DOCK_SLOTS = "dock_slots"
+        private const val K_COMPACT_MARGINS = "compact_margins"
+        private const val K_REACHABILITY = "one_hand_reachability"
         private const val K_SHAPE = "icon_shape"
         private const val K_THEMED = "themed_icons"
         private const val K_SCALE = "icon_scale"

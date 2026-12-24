@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -65,6 +66,7 @@ fun ImmersiveMiniPlayer(
     tier: FaserfGlassTier,
     onExpand: () -> Unit,
     modifier: Modifier = Modifier,
+    onCastClick: (() -> Unit)? = null,
 ) {
     val ui by controller.uiState.collectAsState()
     val track = ui.track
@@ -130,6 +132,14 @@ fun ImmersiveMiniPlayer(
                     Text(track.artist, color = Color(0xCCCBD5E1), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 BeatReactiveBars(isPlaying = ui.isPlaying, color = Color(0xFF38BDF8))
+                if (onCastClick != null) {
+                    Box(
+                        modifier = Modifier.size(34.dp).clip(CircleShape).background(Color(0x26FFFFFF)).clickable(onClick = onCastClick),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Default.Cast, "Cast to device", tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                }
                 Box(
                     modifier = Modifier.size(38.dp).clip(CircleShape).background(Color(0x33FFFFFF)).clickable { controller.togglePlayPause() },
                     contentAlignment = Alignment.Center,

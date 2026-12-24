@@ -1,30 +1,43 @@
 // SPDX-License-Identifier: MIT
 package app.flick.tv.phone
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.geometry.Rect
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.view.View
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.dp
 import app.flick.tv.apps.AppEntry
 import app.flick.tv.home.PixelPhoneDefaults
+import de.faserf.designsystem.motion.SharedContainerMorphHost
 import de.faserf.hamqtt.PhoneNotificationBadge
 
 data class PhonePopupTarget(val app: AppEntry, val anchor: Rect?)
 
 sealed interface PhoneOpenFolderTarget {
-    data class Grid(val tile: PhoneGridItem.FolderTile) : PhoneOpenFolderTarget
-    data class Dock(val slot: PhoneDockItem.Folder, val index: Int) : PhoneOpenFolderTarget
+    val anchorRect: Rect?
+
+    data class Grid(
+        val tile: PhoneGridItem.FolderTile,
+        override val anchorRect: Rect? = null,
+    ) : PhoneOpenFolderTarget
+
+    data class Dock(
+        val slot: PhoneDockItem.Folder,
+        val index: Int,
+        override val anchorRect: Rect? = null,
+    ) : PhoneOpenFolderTarget
 }
 
 /**
  * Extracted overlay host for the smartphone launcher shell (shortcut popup,
- * folder sheet, widget picker, settings sheet, and double-tap lock opt-in).
+ * folder sheet, widget picker, settings sheet, and double-tap lock opt-in)
+ * with continuous origin-Rect morphing and Predictive Back scrubbing.
  */
 @Composable
 fun PhoneShellOverlays(
@@ -54,8 +67,22 @@ fun PhoneShellOverlays(
     onOpenUpdates: () -> Unit = onOpenFullSettings,
     onDismissLockOptIn: () -> Unit,
     onLaunchWithReveal: (AppEntry, Rect?) -> Unit,
+    folderColumns: Int = 3,
+    backTarget: PhoneBackTarget = PhoneBackTarget.NONE,
+    predictiveBackProgress: () -> Float = { 0f },
 ) {
-    popupTarget?.let { target ->
+    var retainedPopup by remember { mutableStateOf<PhonePopupTarget?>(popupTarget) }
+    LaunchedEffect(popupTarget) { if (popupTarget != null) retainedPopup = popupTarget }
+
+    SharedContainerMorphHost(
+        visible = popupTarget != null,
+        originRectInRoot = (popupTarget ?: retainedPopup)?.anchor,
+        predictiveBackProgress = { if (backTarget == PhoneBackTarget.POPUP) predictiveBackProgress() else 0f },
+        maxScrimAlpha = 0.28f,
+        collapsedCornerRadius = 24.dp,
+        onDismissComplete = { if (popupTarget == null) retainedPopup = null },
+    ) {
+        val target = popupTarget ?: retainedPopup ?: return@SharedContainerMorphHost
         val isHome = workspace.items.any { it is PhoneGridItem.AppTile && it.packageName == target.app.packageName }
         val isDock = workspace.dock.any { it is PhoneDockItem.App && it.packageName == target.app.packageName }
         PhoneAnchoredShortcutPopup(
@@ -95,12 +122,17 @@ fun PhoneShellOverlays(
         )
     }
 
-    AnimatedVisibility(
+    var retainedFolder by remember { mutableStateOf<PhoneOpenFolderTarget?>(openFolder) }
+    LaunchedEffect(openFolder) { if (openFolder != null) retainedFolder = openFolder }
+
+    SharedContainerMorphHost(
         visible = openFolder != null,
-        enter = fadeIn() + slideInVertically { it / 8 },
-        exit = fadeOut() + slideOutVertically { it / 8 },
+        originRectInRoot = (openFolder ?: retainedFolder)?.anchorRect,
+        predictiveBackProgress = { if (backTarget == PhoneBackTarget.FOLDER) predictiveBackProgress() else 0f },
+        maxScrimAlpha = 0.56f,
+        onDismissComplete = { if (openFolder == null) retainedFolder = null },
     ) {
-        when (val folder = openFolder) {
+        when (val folder = openFolder ?: retainedFolder) {
             is PhoneOpenFolderTarget.Grid -> PhoneFolderSheet(
                 title = folder.tile.title,
                 packages = folder.tile.packages,
@@ -109,19 +141,20 @@ fun PhoneShellOverlays(
                 appsByPkg = appsByPkg,
                 badges = badges,
                 config = phoneCfg,
+                folderColumns = folderColumns,
                 onRename = { t ->
                     workspaceStore.update { st -> st.copy(items = st.items.map { if (it.id == folder.tile.id && it is PhoneGridItem.FolderTile) it.copy(title = t) else it }) }
-                    onSetFolder(PhoneOpenFolderTarget.Grid(folder.tile.copy(title = t)))
+                    onSetFolder(PhoneOpenFolderTarget.Grid(folder.tile.copy(title = t), folder.anchorRect))
                 },
                 onToggleSwipeFirst = { v ->
                     workspaceStore.update { st -> st.copy(items = st.items.map { if (it.id == folder.tile.id && it is PhoneGridItem.FolderTile) it.copy(swipeFirstApp = v) else it }) }
-                    onSetFolder(PhoneOpenFolderTarget.Grid(folder.tile.copy(swipeFirstApp = v)))
+                    onSetFolder(PhoneOpenFolderTarget.Grid(folder.tile.copy(swipeFirstApp = v), folder.anchorRect))
                 },
                 onToggleMember = { pkg ->
                     val next = if (pkg in folder.tile.packages) folder.tile.packages - pkg else folder.tile.packages + pkg
                     if (next.isNotEmpty()) {
                         workspaceStore.update { st -> st.copy(items = st.items.map { if (it.id == folder.tile.id && it is PhoneGridItem.FolderTile) it.copy(packages = next) else it }) }
-                        onSetFolder(PhoneOpenFolderTarget.Grid(folder.tile.copy(packages = next)))
+                        onSetFolder(PhoneOpenFolderTarget.Grid(folder.tile.copy(packages = next), folder.anchorRect))
                     }
                 },
                 onLaunchApp = onLaunchWithReveal,
@@ -139,13 +172,14 @@ fun PhoneShellOverlays(
                 appsByPkg = appsByPkg,
                 badges = badges,
                 config = phoneCfg,
+                folderColumns = folderColumns,
                 onRename = { t ->
                     workspaceStore.update { st ->
                         val d = st.dock.toMutableList()
                         if (folder.index in d.indices) d[folder.index] = folder.slot.copy(title = t)
                         st.copy(dock = d)
                     }
-                    onSetFolder(PhoneOpenFolderTarget.Dock(folder.slot.copy(title = t), folder.index))
+                    onSetFolder(PhoneOpenFolderTarget.Dock(folder.slot.copy(title = t), folder.index, folder.anchorRect))
                 },
                 onToggleSwipeFirst = { v ->
                     workspaceStore.update { st ->
@@ -153,7 +187,7 @@ fun PhoneShellOverlays(
                         if (folder.index in d.indices) d[folder.index] = folder.slot.copy(swipeFirstApp = v)
                         st.copy(dock = d)
                     }
-                    onSetFolder(PhoneOpenFolderTarget.Dock(folder.slot.copy(swipeFirstApp = v), folder.index))
+                    onSetFolder(PhoneOpenFolderTarget.Dock(folder.slot.copy(swipeFirstApp = v), folder.index, folder.anchorRect))
                 },
                 onToggleMember = { pkg ->
                     val next = if (pkg in folder.slot.packages) folder.slot.packages - pkg else folder.slot.packages + pkg
@@ -163,7 +197,7 @@ fun PhoneShellOverlays(
                             if (folder.index in d.indices) d[folder.index] = folder.slot.copy(packages = next)
                             st.copy(dock = d)
                         }
-                        onSetFolder(PhoneOpenFolderTarget.Dock(folder.slot.copy(packages = next), folder.index))
+                        onSetFolder(PhoneOpenFolderTarget.Dock(folder.slot.copy(packages = next), folder.index, folder.anchorRect))
                     }
                 },
                 onLaunchApp = onLaunchWithReveal,
@@ -186,7 +220,10 @@ fun PhoneShellOverlays(
         }
     }
 
-    if (showWidgetPicker) {
+    val sheetBackProgress: () -> Float = {
+        if (backTarget == PhoneBackTarget.SHEET) predictiveBackProgress() else 0f
+    }
+    SharedContainerMorphHost(visible = showWidgetPicker, predictiveBackProgress = sheetBackProgress, maxScrimAlpha = 0.45f) {
         PhoneWidgetPickerSheet(
             initialFilterPackage = widgetFilterPkg,
             gridColumns = phoneCfg.gridColumns,
@@ -195,7 +232,7 @@ fun PhoneShellOverlays(
             onDismiss = onDismissWidgetPicker,
         )
     }
-    if (showPhoneSettings) {
+    SharedContainerMorphHost(visible = showPhoneSettings, predictiveBackProgress = sheetBackProgress, maxScrimAlpha = 0.45f) {
         PhoneSettingsSheet(
             config = phoneCfg,
             allApps = apps,
@@ -205,7 +242,7 @@ fun PhoneShellOverlays(
             onDismiss = onDismissSettings,
         )
     }
-    if (showLockOptIn) {
+    SharedContainerMorphHost(visible = showLockOptIn, predictiveBackProgress = sheetBackProgress, maxScrimAlpha = 0.45f) {
         PhoneLockOptInSheet(
             onEnableAccessibility = { PhoneSystemActions.openAccessibilitySettings(context) },
             onUseAiInstead = { prefsStore.update { it.copy(doubleTapAction = PhoneDoubleTapAction.HERMES_AI) } },

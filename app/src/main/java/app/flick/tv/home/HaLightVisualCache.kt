@@ -5,9 +5,7 @@ import app.flick.tv.ambilight.ColorMath
 import app.flick.tv.ambilight.HaLightClient
 import app.flick.tv.ambilight.LightSnapshot
 import app.flick.tv.ambilight.RgbColor
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import de.faserf.ecosystem.ha.HaLiveEntity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,7 +13,7 @@ import kotlinx.coroutines.flow.update
 import kotlin.math.roundToInt
 
 /**
- * Lightweight UI visual state for a HA `light.*` entity with real RGB/HS/Kelvin color & brightness.
+ * Lightweight UI visual state for a HA `light.*` entity with brightness and color metadata.
  */
 data class HaLightVisual(
     val entityId: String,
@@ -39,22 +37,29 @@ data class HaLightVisual(
 
     companion object {
         private val FALLBACK_WARM_WHITE = RgbColor(255, 206, 150)
-        private val SCHLAFZIMMER_LIGHTS = setOf(
-            "light.stehlampe_schlafzimmer",
-            "light.yeelink_bslamp2_22e2_light",
-            "light.bett_gluhbirne",
-            "light.schlafzimmer_doppelsteckdose_stehlampe_schlafzimmer",
-        )
 
-        /** Routes a light entity to its matching room Adaptive Lighting switch. */
-        fun adaptiveLightingSwitchFor(entityId: String): String {
-            val id = entityId.lowercase()
-            return if (id in SCHLAFZIMMER_LIGHTS || id.contains("schlafzimmer")) {
-                "switch.adaptive_lighting_schlafzimmer"
-            } else {
-                "switch.adaptive_lighting_wohnzimmer"
-            }
+        /**
+         * Dynamically resolves a matching `switch.adaptive_lighting_*` entity from the live
+         * entity list by matching shared room/name tokens. Returns `null` when none exist.
+         */
+        fun adaptiveLightingSwitchFor(
+            entityId: String,
+            availableSwitchIds: Collection<String> = emptyList(),
+        ): String? {
+            if (availableSwitchIds.isEmpty()) return null
+            val lightTokens = entityId.substringAfter('.').lowercase()
+                .split('_', '-', ' ')
+                .filter { it.length >= 3 && it !in GENERIC_LIGHT_TOKENS }
+            if (lightTokens.isEmpty()) return null
+            return availableSwitchIds
+                .filter { it.startsWith("switch.adaptive_lighting_", ignoreCase = true) }
+                .firstOrNull { sw ->
+                    val suffix = sw.lowercase().removePrefix("switch.adaptive_lighting_")
+                    lightTokens.any { token -> suffix.contains(token) }
+                }
         }
+
+        private val GENERIC_LIGHT_TOKENS = setOf("light", "lamp", "led", "leds", "strip", "bulb", "smart")
 
         fun fromSnapshot(snap: LightSnapshot): HaLightVisual {
             val rgb = when {
@@ -76,33 +81,53 @@ data class HaLightVisual(
                 effect = snap.effect,
             )
         }
+
+        fun fromLiveEntity(entity: HaLiveEntity, previous: HaLightVisual? = null): HaLightVisual {
+            val isOn = entity.state.equals("on", ignoreCase = true)
+            val parsedPct = when {
+                entity.brightness in 1..255 -> ((entity.brightness / 255f) * 100f).roundToInt().coerceIn(1, 100)
+                else -> Regex("""(\d{1,3})\s*%""").find(entity.detail)?.groupValues?.getOrNull(1)?.toIntOrNull()?.coerceIn(1, 100)
+            }
+            return HaLightVisual(
+                entityId = entity.entityId,
+                isOn = isOn,
+                brightnessPct = parsedPct ?: if (isOn) previous?.brightnessPct else null,
+                displayRgb = previous?.displayRgb ?: FALLBACK_WARM_WHITE,
+                colorTempKelvin = previous?.colorTempKelvin,
+                colorMode = previous?.colorMode.orEmpty(),
+                effect = previous?.effect,
+            )
+        }
     }
 }
 
 /**
- * Fetches and caches live color/brightness visuals for visible HA `light.*` tiles without
- * requiring changes to the external `de.faserf.ecosystem.ha` AAR.
+ * Caches light visual state derived directly from [HaLiveStateRepository] entities
+ * (eliminating the 24-request HTTP storm on tab open). Optional single-entity refresh
+ * is available when opening an individual light control dialog.
  */
 class HaLightVisualCache(private val client: HaLightClient) {
     private val _visuals = MutableStateFlow<Map<String, HaLightVisual>>(emptyMap())
     val visuals: StateFlow<Map<String, HaLightVisual>> = _visuals.asStateFlow()
 
-    suspend fun refreshLights(entityIds: List<String>) {
-        val unique = entityIds.filter { it.startsWith("light.") }.distinct().take(24)
-        if (unique.isEmpty()) return
-        val fetched = coroutineScope {
-            unique.map { id ->
-                async {
-                    client.getState(id, quiet404 = true)?.let { id to HaLightVisual.fromSnapshot(it) }
-                }
-            }.awaitAll().filterNotNull()
-        }
-        if (fetched.isNotEmpty()) {
-            _visuals.update { current ->
-                val next = current.toMutableMap()
-                for ((id, v) in fetched) next[id] = v
-                next
+    /** Hydrates visuals directly from live WebSocket/cached entities with zero HTTP requests. */
+    fun syncFromEntities(entities: List<HaLiveEntity>) {
+        val lights = entities.filter { it.domain == "light" }
+        if (lights.isEmpty()) return
+        _visuals.update { current ->
+            val next = current.toMutableMap()
+            for (entity in lights) {
+                next[entity.entityId] = HaLightVisual.fromLiveEntity(entity, current[entity.entityId])
             }
+            next
+        }
+    }
+
+    /** Refreshes a single light on demand (e.g., when the user opens its detail dialog). */
+    suspend fun refreshSingle(entityId: String) {
+        if (!entityId.startsWith("light.")) return
+        client.getState(entityId, quiet404 = true)?.let { snap ->
+            _visuals.update { current -> current + (entityId to HaLightVisual.fromSnapshot(snap)) }
         }
     }
 

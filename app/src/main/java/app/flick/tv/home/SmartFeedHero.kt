@@ -2,10 +2,15 @@ package app.flick.tv.home
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.unit.Dp
+import de.faserf.designsystem.motion.FaserfMotion
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -89,10 +94,19 @@ fun SmartFeedHeroRow(
 ) {
     if (cards.isEmpty()) return
     var activeCardId by remember { mutableStateOf(cards.first().id) }
+    var focusedMiniCardId by remember { mutableStateOf<String?>(null) }
+    var focusExpandedHeroToken by remember { mutableStateOf(0) }
+    val heroFocusRequester = remember { FocusRequester() }
     val safeIndex = resolveActiveSmartFeedIndex(cards.map { it.id }, activeCardId)
     val activeCard = cards[safeIndex]
     var progress by remember { mutableFloatStateOf(0f) }
     val rowState = rememberLazyListState()
+    LaunchedEffect(focusExpandedHeroToken) {
+        if (focusExpandedHeroToken > 0) {
+            withFrameNanos { }
+            runCatching { heroFocusRequester.requestFocus() }
+        }
+    }
 
     // Pre-warm upcoming inline QR bitmaps off the UI thread so card switches feel instantaneous.
     LaunchedEffect(cards, inlineQrEnabled) {
@@ -138,7 +152,12 @@ fun SmartFeedHeroRow(
     ) {
         itemsIndexed(cards, key = { _, c -> c.id }) { index, card ->
             val isExpanded = card.id == activeCard.id
-            Box(modifier = Modifier) {
+            val cardWidth by animateDpAsState(
+                targetValue = if (isExpanded) 580.dp else 124.dp,
+                animationSpec = FaserfMotion.spatialStandard(),
+                label = "smart_feed_card_width",
+            )
+            Box(modifier = Modifier.width(cardWidth)) {
                 if (isExpanded) {
                     SmartFeedHeroCard(
                         card = card,
@@ -148,7 +167,8 @@ fun SmartFeedHeroRow(
                         progressProvider = { progress },
                         inlineQrEnabled = inlineQrEnabled,
                         enabled = enabled,
-                        bodyModifier = bodyModifier(card),
+                        cardWidth = cardWidth,
+                        bodyModifier = bodyModifier(card).focusRequester(heroFocusRequester),
                         onPrimaryClick = { onPrimaryClick(card) },
                         onLongPressQr = { onLongPressQr(card) },
                         onQuickAction = { action -> onQuickAction(card, action) },
@@ -156,11 +176,19 @@ fun SmartFeedHeroRow(
                 } else {
                     SmartFeedMiniCard(
                         card = card,
-                        isActive = false,
+                        isActive = card.id == focusedMiniCardId,
                         enabled = enabled,
+                        cardWidth = cardWidth,
+                        onFocusChanged = { hasFocus ->
+                            if (hasFocus) focusedMiniCardId = card.id
+                            else if (focusedMiniCardId == card.id) focusedMiniCardId = null
+                        },
                         onClick = {
                             when (val result = resolveSmartFeedClick(activeCard.id, card.id)) {
-                                is SmartFeedClickResult.Expand -> activeCardId = result.cardId
+                                is SmartFeedClickResult.Expand -> {
+                                    activeCardId = result.cardId
+                                    focusExpandedHeroToken++
+                                }
                                 is SmartFeedClickResult.Open -> onPrimaryClick(card)
                             }
                         },
@@ -181,6 +209,7 @@ private fun SmartFeedHeroCard(
     progressProvider: () -> Float,
     inlineQrEnabled: Boolean,
     enabled: Boolean,
+    cardWidth: Dp,
     bodyModifier: Modifier,
     onPrimaryClick: () -> Unit,
     onLongPressQr: () -> Unit,
@@ -197,7 +226,7 @@ private fun SmartFeedHeroCard(
     }
     Row(
         modifier = Modifier
-            .width(580.dp)
+            .width(cardWidth)
             .height(142.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(Color(0xCC0B1221))
@@ -403,35 +432,26 @@ private fun SmartFeedMiniCard(
     card: SmartFeedCard,
     isActive: Boolean,
     enabled: Boolean,
+    cardWidth: Dp,
+    onFocusChanged: (Boolean) -> Unit,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    val accent = remember(card.accentHex) {
-        runCatching { Color(android.graphics.Color.parseColor(card.accentHex)) }.getOrDefault(Color(0xFF38BDF8))
-    }
+    val accent = remember(card.accentHex) { runCatching { Color(android.graphics.Color.parseColor(card.accentHex)) }.getOrDefault(Color(0xFF38BDF8)) }
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
         enabled = enabled,
-        modifier = Modifier.size(124.dp, 142.dp),
+        modifier = Modifier.size(cardWidth, 142.dp).onFocusChanged { onFocusChanged(it.isFocused) },
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (isActive) Color(0x7A1E293B) else Color(0x520F172A),
-            focusedContainerColor = Color(0x991E293B),
-        ),
+        colors = ClickableSurfaceDefaults.colors(containerColor = if (isActive) Color(0x7A1E293B) else Color(0x520F172A), focusedContainerColor = Color(0x991E293B)),
         border = ClickableSurfaceDefaults.border(
-            border = Border(
-                BorderStroke(if (isActive) 1.5.dp else 1.dp, accent.copy(alpha = if (isActive) 0.75f else 0.25f)),
-                shape = RoundedCornerShape(16.dp),
-            ),
+            border = Border(BorderStroke(if (isActive) 1.5.dp else 1.dp, accent.copy(alpha = if (isActive) 0.75f else 0.25f)), shape = RoundedCornerShape(16.dp)),
             focusedBorder = Border(BorderStroke(2.dp, accent), shape = RoundedCornerShape(16.dp)),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(10.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
+        Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.SpaceBetween) {
             FeedVisualBadge(card, accent, sizeDp = 40)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(card.badge, color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -447,33 +467,14 @@ private fun FeedVisualBadge(card: SmartFeedCard, accent: Color, sizeDp: Int) {
     val appDrawable = remember(card.iconKey, ctx) {
         if (card.iconKey.startsWith("app:")) {
             val pkg = card.iconKey.removePrefix("app:")
-            runCatching {
-                ctx.packageManager.getApplicationBanner(pkg) ?: ctx.packageManager.getApplicationIcon(pkg)
-            }.getOrNull()
+            runCatching { ctx.packageManager.getApplicationBanner(pkg) ?: ctx.packageManager.getApplicationIcon(pkg) }.getOrNull()
         } else null
     }
-    Box(
-        modifier = Modifier
-            .size(sizeDp.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(accent.copy(alpha = 0.18f))
-            .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(Modifier.size(sizeDp.dp).clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = 0.18f)).border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
         when {
-            card.imageUrl.isNotBlank() && sizeDp <= 44 -> AsyncImage(
-                model = ImageRequest.Builder(ctx).data(card.imageUrl).size(128, 128).crossfade(false).build(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-            appDrawable != null -> AsyncImage(
-                model = appDrawable,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize().padding(4.dp),
-            )
-            else -> Icon(feedIcon(card.iconKey), contentDescription = null, tint = accent, modifier = Modifier.size((sizeDp * 0.56f).dp))
+            card.imageUrl.isNotBlank() && sizeDp <= 44 -> AsyncImage(ImageRequest.Builder(ctx).data(card.imageUrl).size(128, 128).crossfade(false).build(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            appDrawable != null -> AsyncImage(appDrawable, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(4.dp))
+            else -> Icon(feedIcon(card.iconKey), null, tint = accent, modifier = Modifier.size((sizeDp * 0.56f).dp))
         }
     }
 }

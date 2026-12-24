@@ -51,6 +51,8 @@ class HaMqttBridgeService : Service() {
         private set
     private var networkCallback: android.net.ConnectivityManager.NetworkCallback? = null
     private var deviceEventReceiver: android.content.BroadcastReceiver? = null
+    @Volatile private var cachedAppPackages: List<String> = emptyList()
+    @Volatile private var cachedAppPackagesAtMs: Long = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -220,13 +222,9 @@ class HaMqttBridgeService : Service() {
         val avail = HaMqttDiscovery.availabilityTopic(cfg.topicPrefix, cfg.deviceId)
         val ver = runCatching { packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0.0" }.getOrDefault("1.0.0")
         val dev = HaMqttDiscovery.deviceObject(
-            deviceId = cfg.deviceId,
-            name = cfg.deviceName,
-            manufacturer = Build.MANUFACTURER,
-            model = Build.MODEL,
-            swVersion = "Android ${Build.VERSION.RELEASE} / Launcher $ver",
-            macAddress = cfg.wolMac.takeIf { it.isNotBlank() },
-            configurationUrl = cfg.mediaHubUrl.takeIf { it.isNotBlank() },
+            cfg.deviceId, cfg.deviceName, Build.MANUFACTURER, Build.MODEL,
+            "Android ${Build.VERSION.RELEASE} / Launcher $ver",
+            cfg.wolMac.takeIf { it.isNotBlank() }, cfg.mediaHubUrl.takeIf { it.isNotBlank() },
         )
 
         fun pub(component: String, key: String, name: String, extra: JSONObject.() -> Unit) {
@@ -247,16 +245,9 @@ class HaMqttBridgeService : Service() {
             put("state_topic", "$base/remote/state")
             put("command_topic", "$base/remote/command")
         }
-        listOf(
-            "os" to "Android TV OS Update",
-            "launcher" to "Launcher Update",
-            "smarttube" to "SmartTube Update",
-            "play_store" to "Google Play Store Updates",
-        ).forEach { (id, label) ->
+        listOf("os" to "Android TV OS Update", "launcher" to "Launcher Update", "smarttube" to "SmartTube Update", "play_store" to "Google Play Store Updates").forEach { (id, label) ->
             pub("update", "update_$id", label) {
-                put("state_topic", "$base/update/$id/state")
-                put("command_topic", "$base/update/$id/install")
-                put("payload_install", "INSTALL")
+                put("state_topic", "$base/update/$id/state"); put("command_topic", "$base/update/$id/install"); put("payload_install", "INSTALL")
             }
         }
         pub("text", "home_banner", "Home Screen Banner") {
@@ -356,37 +347,41 @@ class HaMqttBridgeService : Service() {
         val powerOn = (getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
         val maxVol = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
         val vol = audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / maxVol
-
         mqtt.publish("$base/media_player/state", if (!powerOn) "standby" else snap.state, retained = true)
         mqtt.publish("$base/remote/state", if (powerOn) "ON" else "OFF", retained = true)
         mqtt.publish("$base/sensor/foreground_app/state", fg.ifBlank { packageName }, retained = true)
         mqtt.publish("$base/binary_sensor/local_adb/state", if (adb.connected) "ON" else "OFF", retained = true)
         mqtt.publish("$base/binary_sensor/accessibility/state", if (LauncherAccessibilityService.instance != null) "ON" else "OFF", retained = true)
-
-        val attrs = JSONObject().apply {
-            put("media_title", snap.title)
-            put("media_artist", snap.artist)
-            put("source", fg)
-            put("volume_level", vol)
-            put("wol_mac", cfg.wolMac)
-            put("source_list", JSONArray(getInstalledAppPackages()))
-        }
+        val attrs = JSONObject().put("media_title", snap.title).put("media_artist", snap.artist)
+            .put("source", fg).put("volume_level", vol).put("wol_mac", cfg.wolMac)
+            .put("source_list", JSONArray(getInstalledAppPackages()))
         mqtt.publish("$base/media_player/attributes", attrs.toString(), retained = true)
         if (::synergyBus.isInitialized) synergyBus.publishLocalPeerState()
     }
 
-    private fun getInstalledAppPackages(): List<String> = runCatching {
-        val leanback = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
-        packageManager.queryIntentActivities(leanback, 0).map { it.activityInfo.packageName }.distinct().take(60)
-    }.getOrDefault(emptyList())
+    fun invalidateAppPackagesCache() {
+        cachedAppPackagesAtMs = 0L
+    }
+
+    private fun getInstalledAppPackages(): List<String> {
+        val now = System.currentTimeMillis()
+        val cached = cachedAppPackages
+        if (cached.isNotEmpty() && now - cachedAppPackagesAtMs < APP_PACKAGES_CACHE_TTL_MS) {
+            return cached
+        }
+        val refreshed = runCatching {
+            val leanback = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
+            packageManager.queryIntentActivities(leanback, 0).map { it.activityInfo.packageName }.distinct().take(60)
+        }.onFailure {
+            de.faserf.common.FaserfLogger.w("BridgeService", "PackageManager source_list query failed", it)
+        }.getOrDefault(cached)
+        cachedAppPackages = refreshed
+        cachedAppPackagesAtMs = now
+        return refreshed
+    }
 
     private fun startTelemetryLoop() {
-        scope.launch {
-            while (true) {
-                publishTelemetry()
-                delay(15_000L)
-            }
-        }
+        scope.launch { while (true) { publishTelemetry(); delay(15_000L) } }
     }
 
     private fun registerSystemEventObservers() {
@@ -425,9 +420,7 @@ class HaMqttBridgeService : Service() {
         }
         deviceEventReceiver = rx
         val filter = android.content.IntentFilter().apply {
-            addAction(Intent.ACTION_SCREEN_ON)
-            addAction(Intent.ACTION_SCREEN_OFF)
-            addAction(Intent.ACTION_BATTERY_CHANGED)
+            addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_BATTERY_CHANGED)
         }
         runCatching { registerReceiver(rx, filter) }
             .onFailure { de.faserf.common.FaserfLogger.w("BridgeService", "Device event receiver registration failed", it) }
@@ -435,15 +428,9 @@ class HaMqttBridgeService : Service() {
 
     private fun unregisterSystemEventObservers() {
         val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
-        networkCallback?.let { cb ->
-            runCatching { cm?.unregisterNetworkCallback(cb) }
-                .onFailure { de.faserf.common.FaserfLogger.w("BridgeService", "NetworkCallback unregister warning", it) }
-        }
+        networkCallback?.let { cb -> runCatching { cm?.unregisterNetworkCallback(cb) }.onFailure { de.faserf.common.FaserfLogger.w("BridgeService", "NetworkCallback unregister warning", it) } }
         networkCallback = null
-        deviceEventReceiver?.let { rx ->
-            runCatching { unregisterReceiver(rx) }
-                .onFailure { de.faserf.common.FaserfLogger.w("BridgeService", "Device event receiver unregister warning", it) }
-        }
+        deviceEventReceiver?.let { rx -> runCatching { unregisterReceiver(rx) }.onFailure { de.faserf.common.FaserfLogger.w("BridgeService", "Device event receiver unregister warning", it) } }
         deviceEventReceiver = null
     }
 
@@ -454,33 +441,19 @@ class HaMqttBridgeService : Service() {
         fun publishToPairedTv(subTopic: String, payload: String): Boolean {
             val svc = instance ?: return false
             val cfg = svc.configStore.current
-            val targetId = cfg.pairedTvDeviceId.trim()
-            if (targetId.isBlank()) return false
-            val base = HaMqttDiscovery.baseTopic(cfg.topicPrefix, targetId)
-            return svc.mqtt.publish("$base/$subTopic", payload, qos = 1, retained = false)
+            val targetId = cfg.pairedTvDeviceId.trim().ifBlank { return false }
+            return svc.mqtt.publish("${HaMqttDiscovery.baseTopic(cfg.topicPrefix, targetId)}/$subTopic", payload, qos = 1, retained = false)
         }
-
-        fun companionPairingJson(): JSONObject? {
-            val svc = instance ?: return null
-            if (!svc::companionServer.isInitialized) return null
-            return svc.companionServer.pairingSummaryJson()
+        fun companionPairingJson(): JSONObject? = instance?.takeIf { it::companionServer.isInitialized }?.companionServer?.pairingSummaryJson()
+        fun rotateCompanionPin(): JSONObject? = instance?.takeIf { it::companionServer.isInitialized }?.let {
+            it.companionServer.auth.rotatePairingSession(); it.companionServer.pairingSummaryJson()
         }
-
-        fun rotateCompanionPin(): JSONObject? {
-            val svc = instance ?: return null
-            if (!svc::companionServer.isInitialized) return null
-            svc.companionServer.auth.rotatePairingSession()
-            return svc.companionServer.pairingSummaryJson()
-        }
-
-        fun fleetUpdaterOrNull(): FleetUpdateOrchestrator? =
-            instance?.takeIf { it::fleetUpdater.isInitialized }?.fleetUpdater
-
-        fun remoteSettingsOrNull(): RemoteSettingsSyncBridge? =
-            instance?.takeIf { it::remoteSettings.isInitialized }?.remoteSettings
+        fun fleetUpdaterOrNull(): FleetUpdateOrchestrator? = instance?.takeIf { it::fleetUpdater.isInitialized }?.fleetUpdater
+        fun remoteSettingsOrNull(): RemoteSettingsSyncBridge? = instance?.takeIf { it::remoteSettings.isInitialized }?.remoteSettings
 
         private const val CH_BRIDGE = "faserf_mqtt_bridge"
         private const val NOTIF_ID = 4201
+        private const val APP_PACKAGES_CACHE_TTL_MS = 5 * 60_000L
         const val ACTION_SET_BANNER = "de.faserf.launcher.SET_BANNER"
         const val ACTION_BACKUP_REQUEST = "de.faserf.launcher.BACKUP_REQUEST"
         const val ACTION_RESTORE_REQUEST = "de.faserf.launcher.RESTORE_REQUEST"

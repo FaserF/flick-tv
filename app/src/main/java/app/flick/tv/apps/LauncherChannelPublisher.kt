@@ -41,7 +41,7 @@ object LauncherChannelPublisher {
 
             cr.delete(PREVIEW_URI, "channel_id = ?", arrayOf(channelId.toString()))
             cards.take(8).forEachIndexed { idx, card ->
-                val launch = Intent(Intent.ACTION_VIEW, Uri.parse("de.fabiseitz.launcher://feed/${card.actionType}")).apply {
+                val launch = Intent(Intent.ACTION_VIEW, Uri.parse("faserf-app://feed/${card.actionType}")).apply {
                     setPackage(context.packageName)
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
@@ -90,13 +90,16 @@ object LauncherChannelPublisher {
             if (channelId == null || channelId <= 0L) return@withContext
 
             cr.delete(PREVIEW_URI, "channel_id = ?", arrayOf(channelId.toString()))
-            val launch = context.packageManager.getLeanbackLaunchIntentForPackage(clientPackage)
-                ?: context.packageManager.getLaunchIntentForPackage(clientPackage)
-                ?: Intent(Intent.ACTION_VIEW, Uri.parse("de.fabiseitz.launcher://jellyfin/recs")).setPackage(context.packageName)
-            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            val intentUri = launch.toUri(Intent.URI_INTENT_SCHEME)
-
             items.take(16).forEachIndexed { idx, item ->
+                val itemLaunch = Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("faserf-app://cinema/play?id=${Uri.encode(item.id)}"),
+                ).apply {
+                    setPackage(context.packageName)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    putExtra("preferred_client", clientPackage)
+                }
+                val itemIntentUri = itemLaunch.toUri(Intent.URI_INTENT_SCHEME)
                 val meta = listOfNotNull(
                     item.imdb.takeIf { it.isNotBlank() }?.let { "★ $it" },
                     item.rottenTomatoes.takeIf { it.isNotBlank() }?.let { "🍅 $it" },
@@ -111,7 +114,7 @@ object LauncherChannelPublisher {
                     put("title", item.title)
                     put("short_description", meta.ifBlank { item.subtitle })
                     if (item.backdropUrl.startsWith("http")) put("poster_art_uri", item.backdropUrl)
-                    put("intent_uri", intentUri)
+                    put("intent_uri", itemIntentUri)
                     put("internal_provider_id", "jf_${item.id}")
                     put("weight", 200 - idx)
                     put("browsable", 1)

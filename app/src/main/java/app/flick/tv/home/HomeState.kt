@@ -1,5 +1,6 @@
 package app.flick.tv.home
 
+import androidx.compose.runtime.Immutable
 import app.flick.tv.apps.AppEntry
 import app.flick.tv.apps.ContinueItem
 import app.flick.tv.apps.PreviewChannel
@@ -23,6 +24,7 @@ import app.flick.tv.backup.BackupState
 import app.flick.tv.themes.ThemeDefinition
 
 /** Immutable screen input. Native repositories remain responsible for authorization and I/O. */
+@Immutable
 data class HomeState(
     val settings: LauncherSettings = LauncherSettings(),
     val profileSession: ProfileSessionState = ProfileSessionState(),
@@ -57,6 +59,7 @@ data class HomeState(
         get() = HomePolicy.profile(settings).wallpaperUri ?: wallpaperUri
 }
 
+@Immutable
 data class HomeActions(
     val launchApp: (AppEntry) -> Unit,
     val openContinue: (ContinueItem) -> Unit,

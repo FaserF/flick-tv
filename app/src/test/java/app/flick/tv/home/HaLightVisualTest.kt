@@ -3,7 +3,9 @@ package app.flick.tv.home
 import app.flick.tv.ambilight.HsColor
 import app.flick.tv.ambilight.LightSnapshot
 import app.flick.tv.ambilight.RgbColor
+import de.faserf.ecosystem.ha.HaLiveEntity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -11,7 +13,7 @@ class HaLightVisualTest {
     @Test
     fun colorTempSnapshotResolvesWarmDisplayColorAndLabel() {
         val snap = LightSnapshot(
-            entityId = "light.fernseher_leds",
+            entityId = "light.desk_strip",
             isOn = true,
             colorMode = "color_temp",
             brightness = 128,
@@ -25,7 +27,7 @@ class HaLightVisualTest {
     @Test
     fun rgbAndHsSnapshotsPreserveExpectedColors() {
         val rgbSnap = LightSnapshot(
-            entityId = "light.led_stehlampe",
+            entityId = "light.floor_lamp",
             isOn = true,
             colorMode = "rgb",
             brightness = 255,
@@ -35,7 +37,7 @@ class HaLightVisualTest {
         assertEquals("100%", HaLightVisual.fromSnapshot(rgbSnap).detailLabel)
 
         val hsSnap = LightSnapshot(
-            entityId = "light.led_stehlampe",
+            entityId = "light.floor_lamp",
             isOn = true,
             colorMode = "hs",
             hsColor = HsColor(240f, 100f),
@@ -44,22 +46,36 @@ class HaLightVisualTest {
     }
 
     @Test
-    fun adaptiveLightingSwitchRoutesByRoom() {
-        assertEquals(
-            "switch.adaptive_lighting_schlafzimmer",
-            HaLightVisual.adaptiveLightingSwitchFor("light.yeelink_bslamp2_22e2_light"),
+    fun adaptiveLightingSwitchRoutesDynamicallyFromLiveSwitches() {
+        val switches = listOf(
+            "switch.adaptive_lighting_bedroom",
+            "switch.adaptive_lighting_lounge",
         )
         assertEquals(
-            "switch.adaptive_lighting_schlafzimmer",
-            HaLightVisual.adaptiveLightingSwitchFor("light.stehlampe_schlafzimmer"),
+            "switch.adaptive_lighting_bedroom",
+            HaLightVisual.adaptiveLightingSwitchFor("light.bedroom_lamp", switches),
         )
         assertEquals(
-            "switch.adaptive_lighting_wohnzimmer",
-            HaLightVisual.adaptiveLightingSwitchFor("light.led_stehlampe"),
+            "switch.adaptive_lighting_lounge",
+            HaLightVisual.adaptiveLightingSwitchFor("light.lounge_strip", switches),
         )
-        assertEquals(
-            "switch.adaptive_lighting_wohnzimmer",
-            HaLightVisual.adaptiveLightingSwitchFor("light.fernseher_leds"),
+        assertNull(HaLightVisual.adaptiveLightingSwitchFor("light.kitchen_spot", switches))
+        assertNull(HaLightVisual.adaptiveLightingSwitchFor("light.bedroom_lamp"))
+    }
+
+    @Test
+    fun fromLiveEntityHydratesBrightnessWithoutHttpCalls() {
+        val entity = HaLiveEntity(
+            entityId = "light.office_lamp",
+            domain = "light",
+            name = "Office Lamp",
+            state = "on",
+            detail = "75%",
+            brightness = 191,
         )
+        val visual = HaLightVisual.fromLiveEntity(entity)
+        assertTrue(visual.isOn)
+        assertEquals(75, visual.brightnessPct)
+        assertEquals("75%", visual.detailLabel)
     }
 }

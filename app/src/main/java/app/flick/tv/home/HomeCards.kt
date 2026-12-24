@@ -234,7 +234,7 @@ internal fun ContinueCard(
                 coil.request.ImageRequest.Builder(context)
                     .data(displayUrl)
                     .size(392, 220)
-                    .allowHardware(false)
+                    .allowHardware(true)
                     .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
                     .diskCachePolicy(coil.request.CachePolicy.ENABLED)
                     .build()

@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.OndemandVideo
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -77,6 +78,7 @@ fun VideoHubPhoneScreen(
     onBackHome: () -> Unit,
     onTransportPlayPause: () -> Unit = {},
     onTransportNext: () -> Unit = {},
+    onCastClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -124,6 +126,15 @@ fun VideoHubPhoneScreen(
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onCastClick != null) {
+                    IconButton(onClick = onCastClick) {
+                        Icon(
+                            imageVector = Icons.Default.Cast,
+                            contentDescription = "Cast to device",
+                            tint = M3ExpressiveTokens.OnSurface,
+                        )
+                    }
+                }
                 IconButton(onClick = onToggleIncognito) {
                     Icon(
                         imageVector = Icons.Default.VisibilityOff,

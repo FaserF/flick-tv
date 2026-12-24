@@ -50,6 +50,8 @@ export function OverviewView({
               key={a.id}
               type="button"
               onClick={() => onNavigate(a.id)}
+              aria-label={a.label}
+              title={a.label}
               className="flex items-center gap-3 rounded-2xl border border-white/10 bg-zinc-900/50 p-4 text-left text-sm font-medium text-zinc-100 transition hover:border-sky-400/40 hover:bg-zinc-900/80"
             >
               {a.icon}

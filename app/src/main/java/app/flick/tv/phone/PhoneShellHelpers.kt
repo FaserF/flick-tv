@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: MIT
+package app.flick.tv.phone
+
+import android.app.Activity
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
+import android.content.Context
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.runtime.State
+
+private const val PHONE_WIDGET_HOST_ID = 0xFA5E
+
+/** Encapsulates AppWidgetHost lifecycle and bind-permission result plumbing for [PixelPhoneShell]. */
+@Composable
+fun rememberPhoneWidgetBinder(
+    context: Context,
+    workspaceStore: PhoneWorkspaceStore,
+    gridColumns: Int,
+    gridRows: Int,
+    currentPageIndex: () -> Int,
+): Pair<AppWidgetHost, (AppWidgetProviderInfo, Int, Int) -> Unit> {
+    val widgetHost = remember(context) { AppWidgetHost(context, PHONE_WIDGET_HOST_ID) }
+    DisposableEffect(widgetHost) {
+        runCatching { widgetHost.startListening() }
+        onDispose { runCatching { widgetHost.stopListening() } }
+    }
+    var pendingBindWidget by remember { mutableStateOf<Triple<Int, AppWidgetProviderInfo, Pair<Int, Int>>?>(null) }
+    val bindLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val pending = pendingBindWidget ?: return@rememberLauncherForActivityResult
+        pendingBindWidget = null
+        if (res.resultCode == Activity.RESULT_OK) {
+            val (wid, info, spans) = pending
+            val (p, x, y) = PhoneWorkspaceOps.findFirstFreeSlot(
+                workspaceStore.current,
+                spans.first,
+                spans.second,
+                gridColumns,
+                gridRows,
+            )
+            val tile = PhoneGridItem.WidgetTile("w_$wid", wid, info.provider.flattenToShortString(), p, x, y, spans.first, spans.second)
+            workspaceStore.update { it.copy(pageCount = maxOf(it.pageCount, p + 1), items = it.items + tile) }
+        } else {
+            runCatching { widgetHost.deleteAppWidgetId(pending.first) }
+        }
+    }
+
+    val placeWidget: (AppWidgetProviderInfo, Int, Int) -> Unit = remember(context, widgetHost, workspaceStore, gridColumns, gridRows) {
+        { info, sx, sy ->
+            val wid = widgetHost.allocateAppWidgetId()
+            val bound = runCatching {
+                AppWidgetManager.getInstance(context).bindAppWidgetIdIfAllowed(wid, info.provider)
+            }.getOrDefault(false)
+            if (bound) {
+                val (p, x, y) = PhoneWorkspaceOps.findFirstFreeSlot(
+                    workspaceStore.current,
+                    sx,
+                    sy,
+                    gridColumns,
+                    gridRows,
+                    currentPageIndex().coerceAtLeast(0),
+                )
+                val tile = PhoneGridItem.WidgetTile("w_$wid", wid, info.provider.flattenToShortString(), p, x, y, sx, sy)
+                workspaceStore.update { it.copy(pageCount = maxOf(it.pageCount, p + 1), items = it.items + tile) }
+            } else {
+                pendingBindWidget = Triple(wid, info, sx to sy)
+                bindLauncher.launch(
+                    Intent(AppWidgetManager.ACTION_APPWIDGET_BIND).apply {
+                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, wid)
+                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider)
+                    },
+                )
+            }
+        }
+    }
+    return widgetHost to placeWidget
+}
+
+/** Downward drag trigger on the bottom dock/QSB pill for Android-style one-handed reachability. */
+fun Modifier.oneHandPullDownTrigger(
+    enabled: Boolean,
+    onPullDown: () -> Unit,
+): Modifier {
+    if (!enabled) return this
+    return pointerInput(Unit) {
+        var accumulated = 0f
+        detectVerticalDragGestures(
+            onDragStart = { accumulated = 0f },
+            onDragCancel = { accumulated = 0f },
+            onDragEnd = { accumulated = 0f },
+            onVerticalDrag = { _, dragAmount ->
+                if (dragAmount > 0f) {
+                    accumulated += dragAmount
+                    if (accumulated >= 56f) {
+                        accumulated = 0f
+                        onPullDown()
+                    }
+                }
+            },
+        )
+    }
+}
+
+/**
+ * Resolves the effective back-target including one-handed reachability reset so System Back
+ * unwinds reachability cleanly before navigating between pages.
+ */
+fun resolveEffectivePhoneBackTarget(
+    hasPopup: Boolean,
+    hasFolder: Boolean,
+    hasSheet: Boolean,
+    isDrawerOpen: Boolean,
+    isEditOrResize: Boolean,
+    isOneHandPulledDown: Boolean,
+    currentPage: Int,
+    homePage: Int = 1,
+): PhoneBackTarget {
+    val base = resolvePhoneBackTarget(
+        hasPopup = hasPopup,
+        hasFolder = hasFolder,
+        hasSheet = hasSheet,
+        isDrawerOpen = isDrawerOpen,
+        isEditOrResize = isEditOrResize,
+        currentPage = if (isOneHandPulledDown) homePage else currentPage,
+        homePage = homePage,
+    )
+    if (base != PhoneBackTarget.NONE) return base
+    return if (currentPage != homePage) PhoneBackTarget.NON_HOME_PAGE else PhoneBackTarget.NONE
+}
+
+/** Safe helper to read predictive back progress cleanly from Compose lambdas. */
+fun readBackProgress(state: State<Float>): Float = state.value.coerceIn(0f, 1f)

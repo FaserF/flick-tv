@@ -166,6 +166,8 @@ export function HermesView() {
           <button
             type="button"
             onClick={() => setShowFleet((v) => !v)}
+            aria-label={t("hermes.agents")}
+            title={t("hermes.agents")}
             className="rounded-xl border border-white/10 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800"
           >
             {t("hermes.agents")}
@@ -173,9 +175,11 @@ export function HermesView() {
           <button
             type="button"
             onClick={() => void loadWorkspace()}
+            aria-label={t("hermes.refresh")}
+            title={t("hermes.refresh")}
             className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             {t("hermes.refresh")}
           </button>
         </div>
@@ -190,6 +194,9 @@ export function HermesView() {
                 key={th.thread_id}
                 type="button"
                 onClick={() => setActiveId(th.thread_id)}
+                aria-label={`Open topic ${th.title}`}
+                title={th.title}
+                aria-current={active ? "true" : undefined}
                 className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition ${
                   active
                     ? "bg-sky-500/20 text-sky-100 border border-sky-400/30"
@@ -261,9 +268,11 @@ export function HermesView() {
             <button
               type="submit"
               disabled={sending}
+              aria-label={t("hermes.send")}
+              title={t("hermes.send")}
               className="flex items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-medium text-zinc-950 hover:bg-sky-400 disabled:opacity-50"
             >
-              <Send className="h-4 w-4" />
+              <Send className="h-4 w-4" aria-hidden="true" />
               <span>{t("hermes.send")}</span>
             </button>
           </form>

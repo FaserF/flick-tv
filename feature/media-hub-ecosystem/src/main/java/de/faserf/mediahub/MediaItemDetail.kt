@@ -36,6 +36,7 @@ data class MediaDetailItem(
     val providers: List<MediaProvider> = emptyList(),
     val source: String = "jellyfin",
     val subtitle: String = "",
+    val jellyfinItemId: String = "",
 ) {
     val isSeries: Boolean
         get() = mediaType.equals("tv", ignoreCase = true) ||
@@ -90,6 +91,7 @@ fun fromEcosystemItem(item: EcosystemMediaItem): MediaDetailItem {
         providers = listOf(MediaProvider.JELLYFIN),
         source = item.source,
         subtitle = item.subtitle,
+        jellyfinItemId = if (item.source.equals("jellyfin", ignoreCase = true)) item.id.removePrefix("jf_") else "",
     )
 }
 
@@ -108,6 +110,7 @@ fun fromJellyfinRec(item: JellyfinRecItem): MediaDetailItem = MediaDetailItem(
     providers = listOf(MediaProvider.JELLYFIN),
     source = "jellyfin",
     subtitle = item.reasonTag,
+    jellyfinItemId = item.id,
 )
 
 fun fromSeerrItem(item: SeerrDiscoverItem): MediaDetailItem {
@@ -128,6 +131,7 @@ fun fromSeerrItem(item: SeerrDiscoverItem): MediaDetailItem {
         seerrStatus = item.status,
         providers = providers,
         source = if (item.status == 5) "jellyfin" else "seerr",
+        jellyfinItemId = if (item.status == 5) item.id.toString() else "",
     )
 }
 

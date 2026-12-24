@@ -1,13 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package app.flick.tv
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.core.content.ContextCompat
 import app.flick.tv.apps.AppEntry
+import app.flick.tv.cast.CastLoadDispatcher
+import app.flick.tv.cast.GoogleCastNsdBridge
 import app.flick.tv.cast.NsdCastDiscovery
+import app.flick.tv.cast.UniversalHandoffCoordinator
+import app.flick.tv.homeassistant.HaControl
+import app.flick.tv.homeassistant.toHaControl
+import de.faserf.hamqtt.LauncherNotificationListenerService
 import de.faserf.cast.crypto.CastPairedPeer
 import de.faserf.cast.crypto.JsonFileCastPairedPeerStore
 import de.faserf.cast.discovery.CastDiscoverySource
@@ -103,6 +110,21 @@ class FaserfEcosystemHost(private val context: Context) {
         VideoHubController(
             context = context.applicationContext,
             initialPreferredBackend = configStore.current.videoBackendPreference,
+            notificationListenerComponent = ComponentName(
+                context.applicationContext,
+                LauncherNotificationListenerService::class.java,
+            ),
+        )
+    }
+    val googleCastBridge: GoogleCastNsdBridge by lazy { GoogleCastNsdBridge(context.applicationContext) }
+    val universalHandoff: UniversalHandoffCoordinator by lazy {
+        UniversalHandoffCoordinator(
+            context = context.applicationContext,
+            configStore = configStore,
+            faserfDiscovery = castDiscovery,
+            googleCastBridge = googleCastBridge,
+            haLiveRepo = haLiveRepo,
+            peerStore = castPeerStore,
         )
     }
     val pluginStoreController: PluginStoreController by lazy {
@@ -189,13 +211,21 @@ class FaserfEcosystemHost(private val context: Context) {
                 override suspend fun onCommand(session: CastClientSessionInfo, command: CastCommand) {
                     FaserfLogger.i("CastReceiver", "Received ${command::class.simpleName} from ${session.peerName}")
                     when (command) {
+                        is CastCommand.Load -> CastLoadDispatcher.dispatch(
+                            context = context,
+                            command = command,
+                            videoBackendPreference = configStore.current.videoBackendPreference,
+                            playbackController = playbackController,
+                            sendError = { err -> castReceiverServer?.sendEvent(session.sessionId, err) },
+                        )
                         is CastCommand.Play -> playbackController.togglePlayPause()
                         is CastCommand.Pause -> if (playbackController.uiState.value.isPlaying) playbackController.togglePlayPause()
                         is CastCommand.QueueNext -> playbackController.skipNext()
                         is CastCommand.Disconnect -> Unit
-                        else -> {
-                            castReceiverServer?.sendEvent(session.sessionId, CastEvent.Error("unsupported_or_routed", "Routed command ${command::class.simpleName}"))
-                        }
+                        else -> castReceiverServer?.sendEvent(
+                            session.sessionId,
+                            CastEvent.Error("unsupported_or_routed", "Routed command ${command::class.simpleName}"),
+                        )
                     }
                 }
             },
@@ -205,6 +235,7 @@ class FaserfEcosystemHost(private val context: Context) {
             castReceiverServer = server
             _castBoundPort.value = port
             castDiscovery.start()
+            googleCastBridge.start()
             castDiscovery.advertise(
                 CastServiceAnnouncement(
                     id = cfg.deviceId,
@@ -219,6 +250,9 @@ class FaserfEcosystemHost(private val context: Context) {
             FaserfLogger.i("EcosystemHost", "CastReceiverServer listening on :$port")
         }.onFailure { FaserfLogger.w("EcosystemHost", "CastReceiverServer start failed: ${it.message}", it) }
     }
+
+    /** Converts live HA entities into [HaControl] items for phone Universal Search. */
+    fun liveHaControls(): List<HaControl> = haLiveRepo.state.value.entities.map { it.toHaControl() }
 
     fun answerCastPairing(accepted: Boolean) {
         pendingPairingDeferred?.complete(accepted)
@@ -277,6 +311,40 @@ class FaserfEcosystemHost(private val context: Context) {
                 launchedStandalone = true
                 _overlay.value = EcosystemOverlay.StoreAndPlugins(initialTab = tab)
                 return true
+            }
+            if (id.equals("cinema", ignoreCase = true) && data.pathSegments.firstOrNull().equals("play", ignoreCase = true)) {
+                val itemId = data.getQueryParameter("id").orEmpty()
+                val startMs = data.getQueryParameter("startMs")?.toLongOrNull() ?: 0L
+                val serverId = data.getQueryParameter("server").orEmpty()
+                if (itemId.isNotBlank()) {
+                    val launch = de.faserf.cinema.player.CinemaPlayerIntentBuilder.playItem(
+                        context = context,
+                        serverId = serverId,
+                        itemId = itemId,
+                        startMs = startMs,
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    runCatching { context.startActivity(launch) }
+                        .onFailure { FaserfLogger.w("EcosystemHost", "Cinema direct play failed for $itemId", it) }
+                    return true
+                }
+            }
+            if (id.equals("video", ignoreCase = true) && data.pathSegments.firstOrNull().equals("play", ignoreCase = true)) {
+                val videoId = data.getQueryParameter("videoId") ?: data.getQueryParameter("id").orEmpty()
+                val startSec = (data.getQueryParameter("startMs")?.toLongOrNull() ?: 0L) / 1000L
+                if (videoId.isNotBlank()) {
+                    val backend = de.faserf.videobridge.VideoBridgeResolver.resolveActiveBackend(context, configStore.current.videoBackendPreference)
+                    if (backend != null) {
+                        val playIntent = de.faserf.videobridge.VideoBridgeIntentBuilder.buildVideoPlayIntent(
+                            backend = backend,
+                            urlOrId = videoId,
+                            startSeconds = startSec,
+                            finishOnEnded = true,
+                        )
+                        runCatching { context.startActivity(playIntent) }
+                            .onFailure { FaserfLogger.w("EcosystemHost", "Video direct play failed for $videoId", it) }
+                        return true
+                    }
+                }
             }
             if (id.isNotBlank()) return openSurfaceById(id, standalone = true)
         }

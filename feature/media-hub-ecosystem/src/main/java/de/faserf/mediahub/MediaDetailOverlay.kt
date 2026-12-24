@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Movie
@@ -55,7 +56,24 @@ import coil.compose.AsyncImage
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.MediaRatings
 import de.faserf.common.MediaRatingsEngine
+import de.faserf.cinemaproto.settings.ExternalJellyfinIntentSpec
+import de.faserf.cinemaproto.settings.FaserfDeepLinks
 import java.util.Locale
+
+/** Builds an external Jellyfin client deep-link spec for [item] when a raw Jellyfin ID is present. */
+fun buildExternalJellyfinSpecForDetail(
+    configStore: EcosystemConfigStore,
+    item: MediaDetailItem,
+    clientPackage: String = "org.jellyfin.androidtv",
+): ExternalJellyfinIntentSpec? {
+    val rawId = item.jellyfinItemId.trim().ifBlank { return null }
+    val baseUrl = configStore.current.jellyfinUrl.trim().trimEnd('/')
+    return FaserfDeepLinks.buildExternalJellyfinItemSpec(
+        clientPackage = clientPackage,
+        serverUrl = baseUrl,
+        itemId = rawId,
+    )
+}
 
 /**
  * Google TV-style full-screen Detail Overlay for Movies, Series & Live TV.
@@ -71,6 +89,8 @@ fun MediaDetailOverlay(
     onRequestSeerr: () -> Unit,
     requestStatusText: String = "",
     onPlayPrimary: () -> Unit = onPlayNative,
+    onPlayExternal: (() -> Unit)? = null,
+    onCastHandoff: (() -> Unit)? = null,
 ) {
     BackHandler(onBack = onDismiss)
     val isDe = Locale.getDefault().language.equals("de", ignoreCase = true)
@@ -228,7 +248,7 @@ fun MediaDetailOverlay(
                         DetailActionButton(
                             label = if (isDe) "Jellyfin öffnen" else "Open Jellyfin",
                             icon = Icons.Default.Movie,
-                            onClick = onPlayJellyfin,
+                            onClick = onPlayExternal ?: onPlayJellyfin,
                         )
                         if (item.streamUrl.isNotBlank()) {
                             DetailActionButton(
@@ -253,6 +273,13 @@ fun MediaDetailOverlay(
                             label = if (isDe) "In Cinema öffnen" else "Open Cinema",
                             icon = Icons.Default.Tv,
                             onClick = onPlayPrimary,
+                        )
+                    }
+                    if (onCastHandoff != null) {
+                        DetailActionButton(
+                            label = if (isDe) "Cast / Handoff" else "Cast / Handoff",
+                            icon = Icons.Default.Cast,
+                            onClick = onCastHandoff,
                         )
                     }
                     DetailActionButton(

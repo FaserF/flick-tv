@@ -1,83 +1,88 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package app.flick.tv.home
 
-import app.flick.tv.R
-import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import kotlinx.coroutines.launch
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.layout.ContentScale
-import coil.compose.AsyncImage
-import de.faserf.common.UnifiedWallpaperStore
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.focus.FocusRequester
-import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.*
-import app.flick.tv.ui.theme.FlickColors
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Icon
-import androidx.tv.material3.Text
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.tv.material3.MaterialTheme
-import app.flick.tv.settings.SettingsPage
-import app.flick.tv.ui.theme.TvLayout
-import app.flick.tv.ui.components.TvSettingRow
+import androidx.tv.material3.Text
+import app.flick.tv.R
 import app.flick.tv.apps.AppEntry
 import app.flick.tv.apps.ContinueItem
+import app.flick.tv.backup.BackupPreview
+import app.flick.tv.integration.BridgeConnection
 import app.flick.tv.profiles.Profile
-import app.flick.tv.profiles.ProfileAvatar
 import app.flick.tv.profiles.ProfileSessionScreen
 import app.flick.tv.settings.NativeSettingsPanel
-import app.flick.tv.ui.components.TvAction
-import app.flick.tv.ui.components.TvFocusSurface
-import app.flick.tv.ui.components.TvMessage
+import app.flick.tv.settings.SettingsPage
 import app.flick.tv.ui.components.RemotePress
-import app.flick.tv.ui.components.horizontalFadingEdges
+import app.flick.tv.ui.components.TvMessage
+import app.flick.tv.ui.components.TvSettingRow
 import app.flick.tv.ui.components.navigationFeedback
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import app.flick.tv.ui.icons.FlickIcons
+import app.flick.tv.ui.theme.FlickColors
+import app.flick.tv.ui.theme.TvLayout
 import app.flick.tv.ui.theme.homeMetadataStyle
-import app.flick.tv.wallpaper.WallpaperBackground
-import app.flick.tv.wallpaper.WallpaperPhoto
+import de.faserf.common.JellyfinRecItem
+import de.faserf.common.SeerrWallpaperItem
+import de.faserf.common.SmartFeedAction
+import de.faserf.common.SmartFeedCard
+import de.faserf.mediahub.SeerrDiscoverItem
+import de.faserf.videohub.VideoHubItem
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 internal sealed interface HomePanel {
     data object Settings : HomePanel
@@ -102,11 +107,12 @@ internal sealed interface HomePanel {
     data class ContinueOptions(val item: ContinueItem) : HomePanel
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun FlickScreen(
     state: HomeState,
     actions: HomeActions,
-    smartFeed: List<de.faserf.common.SmartFeedCard> = emptyList(),
+    smartFeed: List<SmartFeedCard> = emptyList(),
     rowOrder: List<String> = listOf("smart_feed", "your_apps", "continue_watching", "channels"),
     hiddenRows: Set<String> = emptySet(),
     topSpacerDp: Int = 64,
@@ -117,36 +123,31 @@ fun FlickScreen(
     onBindFocusAction: ((() -> Unit) -> Unit)? = null,
     homeShortcutVersion: Int = 0,
     onStartScreensaver: () -> Unit = {},
-    onSmartFeedClick: (de.faserf.common.SmartFeedCard) -> Unit = {},
-    onSmartFeedLongPressQr: (de.faserf.common.SmartFeedCard) -> Unit = {},
-    onSmartFeedQuickAction: (de.faserf.common.SmartFeedCard, de.faserf.common.SmartFeedAction) -> Unit = { c, _ -> onSmartFeedClick(c) },
-    onContinueFocus: (de.faserf.common.SeerrWallpaperItem?) -> Unit = {},
+    onSmartFeedClick: (SmartFeedCard) -> Unit = {},
+    onSmartFeedLongPressQr: (SmartFeedCard) -> Unit = {},
+    onSmartFeedQuickAction: (SmartFeedCard, SmartFeedAction) -> Unit = { c, _ -> onSmartFeedClick(c) },
+    onContinueFocus: (SeerrWallpaperItem?) -> Unit = {},
     onHeroMetaVisible: (Boolean) -> Unit = {},
-    jellyfinRecs: List<de.faserf.common.JellyfinRecItem> = emptyList(),
-    onJellyfinRecClick: (de.faserf.common.JellyfinRecItem) -> Unit = {},
-    seerrTrending: List<de.faserf.mediahub.SeerrDiscoverItem> = emptyList(),
-    onSeerrItemClick: (de.faserf.mediahub.SeerrDiscoverItem) -> Unit = {},
+    jellyfinRecs: List<JellyfinRecItem> = emptyList(),
+    onJellyfinRecClick: (JellyfinRecItem) -> Unit = {},
+    seerrTrending: List<SeerrDiscoverItem> = emptyList(),
+    onSeerrItemClick: (SeerrDiscoverItem) -> Unit = {},
+    videoSubscriptions: List<VideoHubItem> = emptyList(),
+    videoRecommended: List<VideoHubItem> = emptyList(),
+    onVideoItemClick: (VideoHubItem) -> Unit = {},
+    onOpenVideoHub: () -> Unit = {},
     onOpenUnifiedSettings: (() -> Unit)? = null,
-    onMoveUpToHeader: (() -> Unit)? = null,
 ) {
-    if (state.recoveryRequired) {
-        RecoveryScreen(actions.openRecoverySettings)
-        return
-    }
+    if (state.recoveryRequired) { RecoveryScreen(actions.openRecoverySettings); return }
     if (state.profileSession.authorizedProfileId == null || state.profileSession.authorizedProfileId != state.settings.activeProfileId) {
-        ProfileSessionScreen(state, actions)
-        return
+        ProfileSessionScreen(state, actions); return
     }
     val profile = HomePolicy.profile(state.settings)
     val child = profile.child
     val showNextWallpaper = state.settings.showWallpaper && profile.wallpaperUri == null
-    val apps = remember(state.settings, state.apps) {
-        HomePolicy.visibleApps(state.settings, state.apps)
-    }
+    val apps = remember(state.settings, state.apps) { HomePolicy.visibleApps(state.settings, state.apps) }
     val byPackage = remember(apps) { apps.associateBy { it.packageName } }
-    val favorites = remember(state.settings, state.apps) {
-        HomePolicy.homeAppPackages(state.settings, state.apps)
-    }
+    val favorites = remember(state.settings, state.apps) { HomePolicy.homeAppPackages(state.settings, state.apps) }
     var panel by remember { mutableStateOf<HomePanel?>(null) }
     var settingsPage by remember { mutableStateOf(SettingsPage.Root) }
     var retainedPanel by remember { mutableStateOf<HomePanel?>(null) }
@@ -160,6 +161,8 @@ fun FlickScreen(
     val continueScroll = rememberLazyListState()
     val jellyfinRecsScroll = rememberLazyListState()
     val seerrHomeScroll = rememberLazyListState()
+    val videoSubsScroll = rememberLazyListState()
+    val videoRecsScroll = rememberLazyListState()
     val channelScroll = rememberLazyListState()
     val homeListState = rememberLazyListState()
     val shortcutScope = rememberCoroutineScope()
@@ -169,723 +172,249 @@ fun FlickScreen(
     var initialHomeFocusPending by remember { mutableStateOf(true) }
     var homePlaced by remember { mutableStateOf(false) }
     var activeRowKey by remember { mutableStateOf("your_apps") }
-    LaunchedEffect(activeRowKey) {
-        if (activeRowKey != "continue_watching" && activeRowKey != "jellyfin_recs" && activeRowKey != "seerr_trending") onContinueFocus(null)
-    }
-    LaunchedEffect(homeListState) {
-        snapshotFlow {
-            homeListState.firstVisibleItemIndex == 0 && homeListState.firstVisibleItemScrollOffset < 40
-        }
-            .distinctUntilChanged()
-            .collect { onHeroMetaVisible(it) }
-    }
     var focusedIndexInRow by remember { mutableIntStateOf(0) }
-    var lastBackPressMs by remember { mutableStateOf(0L) }
-    var lastHomeShortcutAtMs by remember { mutableStateOf(0L) }
+    var lastBackPressMs by remember { mutableLongStateOf(0L) }
+    var lastHomeShortcutAtMs by remember { mutableLongStateOf(0L) }
     var resumeToken by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(activeRowKey) {
+        if (activeRowKey !in setOf("continue_watching", "jellyfin_recs", "seerr_trending")) onContinueFocus(null)
+    }
+    LaunchedEffect(homeListState.firstVisibleItemIndex, homeListState.firstVisibleItemScrollOffset) {
+        onHeroMetaVisible(homeListState.firstVisibleItemIndex == 0 && homeListState.firstVisibleItemScrollOffset < 40)
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                resumeToken++
-                onUserActivity()
-            }
+            if (event == Lifecycle.Event.ON_RESUME) { resumeToken++; onUserActivity() }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     var prevWindowFocused by remember { mutableStateOf(windowFocused) }
     LaunchedEffect(windowFocused) {
-        if (windowFocused && !prevWindowFocused) {
-            resumeToken++
-            onUserActivity()
-        }
+        if (windowFocused && !prevWindowFocused) { resumeToken++; onUserActivity() }
         prevWindowFocused = windowFocused
     }
-    // Home receives focus only after its panels and overlays have closed.
+
     val backgroundEnabled = panel == null && !panelVisibility.currentState && !panelVisibility.targetState
     val homeSemantics = if (backgroundEnabled) Modifier else Modifier.clearAndSetSemantics {}
-    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-    fun homeFocus(
-        id: String,
-        startBoundary: Boolean = false,
-        endBoundary: Boolean = false,
-        rowKey: String? = null,
-        itemIndex: Int = 0,
-    ): Modifier = Modifier
-        .focusProperties {
+    val homeFocus: (String, Boolean, Boolean, String?, Int) -> Modifier = { id, startB, endB, rowKey, itemIndex ->
+        Modifier.focusProperties {
             canFocus = backgroundEnabled
-            start = if (startBoundary) FocusRequester.Cancel else FocusRequester.Default
-            end = if (endBoundary) FocusRequester.Cancel else FocusRequester.Default
-        }
-        .focusRequester(requesters.getOrPut(id) { FocusRequester() })
-        .onFocusChanged {
+            start = if (startB) FocusRequester.Cancel else FocusRequester.Default
+            end = if (endB) FocusRequester.Cancel else FocusRequester.Default
+        }.focusRequester(requesters.getOrPut(id) { FocusRequester() }).onFocusChanged {
             if (it.isFocused) {
                 initialHomeFocusPending = false
-                if (rowKey != null) {
-                    activeRowKey = rowKey
-                    focusedIndexInRow = itemIndex
-                }
+                if (rowKey != null) { activeRowKey = rowKey; focusedIndexInRow = itemIndex }
                 if (backgroundEnabled && !hadPanel) returnFocus = id
             }
         }
+    }
+
     var moving by remember(profile.id, state.profileSession.generation) { mutableStateOf<String?>(null) }
     var moveOrder by remember(profile.id, state.profileSession.generation) { mutableStateOf<List<String>>(emptyList()) }
     val movePress = remember(profile.id, state.profileSession.generation) { RemotePress() }
-    val appOrder = if (moving != null) moveOrder else favorites
-    val displayedApps = remember(appOrder, byPackage) { appOrder.mapNotNull(byPackage::get) }
+    val displayedApps = remember(moving, moveOrder, favorites, byPackage) { (if (moving != null) moveOrder else favorites).mapNotNull(byPackage::get) }
     val lastTopAction = when {
         showNextWallpaper -> "wallpaper"
         !child && state.settings.showSettings -> "settings"
         !child && state.settings.showHomeAssistant && state.haConfiguration.configured -> "home-assistant"
         else -> "profile"
     }
-    LaunchedEffect(moving, windowFocused, byPackage.keys) {
-        movePress.cancel()
-        if (moving != null && moving !in byPackage) moving = null
-    }
+    LaunchedEffect(moving, windowFocused, byPackage.keys) { movePress.cancel(); if (moving != null && moving !in byPackage) moving = null }
     DisposableEffect(movePress) { onDispose { movePress.cancel() } }
-    val orderedRows = remember(rowOrder, hiddenRows) {
-        rowOrder.filter { it !in hiddenRows }.distinct().ifEmpty { listOf("your_apps") }
-    }
+
     SideEffect {
-        val valid = displayedApps.map { "app:" + it.packageName }.toSet() +
-            state.continueItems.map { "show:" + it.id } +
-            smartFeed.map { "feed:" + it.id } +
-            state.previewChannels.flatMap { ch -> ch.items.map { "channel:${ch.id}:${it.id}" } } +
-            setOf("feed:hero", "home-assistant", "settings", "wallpaper", "all-apps")
-        requesters.keys.retainAll(valid)
+        val valid = computeValidHomeFocusKeys(
+            displayedApps, state.continueItems, smartFeed, state.previewChannels,
+            jellyfinRecs, seerrTrending, videoSubscriptions, videoRecommended,
+        )
+        retainValidHomeRequesters(requesters, valid)
     }
+
     fun openPanel(destination: HomePanel) {
-        moving = null
-        movePress.cancel()
+        moving = null; movePress.cancel()
         if (destination is HomePanel.Pin) actions.clearProfileError()
-        hadPanel = true
-        panel = destination
+        hadPanel = true; panel = destination
     }
     fun openSettings() {
-        val unified = onOpenUnifiedSettings
-        if (unified != null) {
-            unified()
-            return
-        }
-        settingsPage = SettingsPage.Root
-        openPanel(HomePanel.Settings)
-        panelVisibility.targetState = true
+        onOpenUnifiedSettings?.let { it(); return }
+        settingsPage = SettingsPage.Root; openPanel(HomePanel.Settings); panelVisibility.targetState = true
     }
-    fun closePanel() {
-        panelVisibility.targetState = false
-        panel = null
-    }
+    fun closePanel() { panelVisibility.targetState = false; panel = null }
     fun focusEntry(): Boolean {
-        val visibleAppKeys = appsScroll.layoutInfo.visibleItemsInfo.mapNotNull { info ->
-            displayedApps.getOrNull(info.index)?.let { "app:" + it.packageName }
-        }
-        val candidates = buildList {
-            if (returnFocus.isNotBlank()) add(returnFocus)
-            addAll(visibleAppKeys)
-            add("all-apps")
-            addAll(displayedApps.map { "app:" + it.packageName })
-            addAll(state.continueItems.take(5).map { "show:" + it.id })
-            if (smartFeed.isNotEmpty()) add("feed:hero")
-        }.distinct()
-        for (key in candidates) {
-            val req = requesters[key] ?: continue
-            if (runCatching { req.requestFocus() }.isSuccess) return true
-        }
-        return false
+        val visibleAppKeys = appsScroll.layoutInfo.visibleItemsInfo.mapNotNull { info -> displayedApps.getOrNull(info.index)?.let { "app:${it.packageName}" } }
+        val candidates = resolveInitialHomeFocusCandidates(returnFocus, visibleAppKeys, displayedApps, state.continueItems, smartFeed)
+        return candidates.any { key -> requesters[key]?.let { runCatching { it.requestFocus() }.isSuccess } == true }
     }
-    LaunchedEffect(onBindFocusAction, displayedApps.size, smartFeed.size, state.continueItems.size) {
-        onBindFocusAction?.invoke { focusEntry() }
-    }
+
+    LaunchedEffect(onBindFocusAction, displayedApps.size, smartFeed.size, state.continueItems.size) { onBindFocusAction?.invoke { focusEntry() } }
     LaunchedEffect(resumeToken, state.homeRequestVersion) {
         if ((resumeToken > 0 || state.homeRequestVersion > 0) && homePlaced && windowFocused && panel == null && backgroundEnabled && !hadPanel) {
-            kotlinx.coroutines.delay(180L)
-            if (System.currentTimeMillis() - lastHomeShortcutAtMs < 600L) return@LaunchedEffect
-            withFrameNanos { }
-            focusEntry()
+            delay(180L); if (System.currentTimeMillis() - lastHomeShortcutAtMs < 600L) return@LaunchedEffect
+            withFrameNanos { }; focusEntry()
         }
     }
     LaunchedEffect(initialHomeFocusPending, homePlaced, windowFocused, panel, backgroundEnabled, hadPanel, displayedApps.size, smartFeed.size) {
         if (initialHomeFocusPending && homePlaced && windowFocused && panel == null && backgroundEnabled && !hadPanel) {
-            val target = displayedApps.firstOrNull()?.let { "app:" + it.packageName }
-                ?: smartFeed.firstOrNull()?.let { "feed:" + it.id }
-                ?: state.continueItems.firstOrNull()?.let { "show:" + it.id }
-                ?: "all-apps"
+            val target = displayedApps.firstOrNull()?.let { "app:${it.packageName}" }
+                ?: smartFeed.firstOrNull()?.let { "feed:${it.id}" }
+                ?: state.continueItems.firstOrNull()?.let { "show:${it.id}" } ?: "all-apps"
             runCatching { requesters[target]?.requestFocus() }
         }
     }
     val fontScale = if (state.settings.largeText) 1.12f else 1f
     val messageStyle = homeMetadataStyle(fontScale)
-    val homeText = if (panel == null && state.bridge.homeTextEnabled && state.bridge.paired &&
-        state.bridge.connection == app.flick.tv.integration.BridgeConnection.Connected) {
+    val homeText = if (panel == null && state.bridge.homeTextEnabled && state.bridge.paired && state.bridge.connection == BridgeConnection.Connected) {
         state.homeText.visibleFor(profile.id, child, state.profileSession.generation)?.text
     } else null
 
-    LaunchedEffect(panel) {
-        if (panel != null) {
-            if (panel?.isOverlay() == false) retainedPanel = panel
-            hadPanel = true
-        }
-        panelVisibility.targetState = panel != null && panel?.isOverlay() == false
-    }
+    LaunchedEffect(panel) { if (panel != null) { if (panel?.isOverlay() == false) retainedPanel = panel; hadPanel = true }; panelVisibility.targetState = panel != null && panel?.isOverlay() == false }
     LaunchedEffect(panel, windowFocused, panelVisibility.isIdle, panelVisibility.currentState, panelVisibility.targetState) {
         if (hadPanel && windowFocused && panelVisibility.isIdle && !panelVisibility.currentState && !panelVisibility.targetState && panel == null) {
-            val appIndex = displayedApps.indexOfFirst { "app:" + it.packageName == returnFocus }
-            val continueIndex = state.continueItems.indexOfFirst { "show:" + it.id == returnFocus }
-            if (appIndex >= 0) appsScroll.scrollToItem(appIndex)
-            if (continueIndex >= 0) continueScroll.scrollToItem(continueIndex)
+            displayedApps.indexOfFirst { "app:${it.packageName}" == returnFocus }.takeIf { it >= 0 }?.let { appsScroll.scrollToItem(it) }
+            state.continueItems.indexOfFirst { "show:${it.id}" == returnFocus }.takeIf { it >= 0 }?.let { continueScroll.scrollToItem(it) }
             withFrameNanos { }
-            val restored = runCatching {
-                val requester = requesters[returnFocus] ?: return@runCatching false
-                requester.requestFocus()
-                true
-            }.getOrDefault(false)
-            if (!restored) {
-                val fallback = displayedApps.firstOrNull()?.let { "app:" + it.packageName }
-                    ?: smartFeed.firstOrNull()?.let { "feed:" + it.id }
-                    ?: "all-apps"
-                runCatching { requesters[fallback]?.requestFocus() }
-            }
-            hadPanel = false
-            retainedPanel = null
+            if (runCatching { requesters[returnFocus]?.requestFocus() ?: error("missing") }.isFailure) focusEntry()
+            hadPanel = false; retainedPanel = null
         }
     }
     LaunchedEffect(moving, moveOrder) {
         val target = moving ?: return@LaunchedEffect
-        val index = displayedApps.indexOfFirst { it.packageName == target }
-        if (index >= 0) {
-            appsScroll.scrollToItem(index)
-            withFrameNanos { }
-            runCatching { requesters["app:" + target]?.requestFocus() }
+        displayedApps.indexOfFirst { it.packageName == target }.takeIf { it >= 0 }?.let {
+            appsScroll.scrollToItem(it); withFrameNanos { }; runCatching { requesters["app:$target"]?.requestFocus() }
         }
     }
-    LaunchedEffect(state.settings.activeProfileId, child) {
-        closePanel()
-        moving = null
-    }
-    LaunchedEffect(state.backup.preview) {
-        if (state.backup.preview == app.flick.tv.backup.BackupPreview.Restore) openPanel(HomePanel.Backup)
-    }
+    LaunchedEffect(state.settings.activeProfileId, child) { closePanel(); moving = null }
+    LaunchedEffect(state.backup.preview) { if (state.backup.preview == BackupPreview.Restore) openPanel(HomePanel.Backup) }
     LaunchedEffect(homeShortcutVersion) {
         if (homeShortcutVersion > 0) {
             lastHomeShortcutAtMs = System.currentTimeMillis()
             if (panel is HomePanel.Pin) actions.cancelProfileSelection()
-            closePanel()
-            moving = null
-            onUserActivity()
-            runCatching { homeListState.scrollToItem(0) }
-            runCatching { appsScroll.scrollToItem(0) }
-            kotlinx.coroutines.delay(220L)
-            withFrameNanos { }
-            val firstAppKey = displayedApps.firstOrNull()?.let { "app:" + it.packageName } ?: "all-apps"
-            activeRowKey = "your_apps"
-            focusedIndexInRow = 0
-            returnFocus = firstAppKey
+            closePanel(); moving = null; onUserActivity()
+            runCatching { homeListState.scrollToItem(0) }; runCatching { appsScroll.scrollToItem(0) }
+            delay(220L); withFrameNanos { }
+            val firstAppKey = displayedApps.firstOrNull()?.let { "app:${it.packageName}" } ?: "all-apps"
+            activeRowKey = "your_apps"; focusedIndexInRow = 0; returnFocus = firstAppKey
             runCatching { requesters[firstAppKey]?.requestFocus() }
         }
     }
     LaunchedEffect(state.homeRequestVersion) {
-        if (state.homeRequestVersion > 0) {
-            if (panel is HomePanel.Pin) actions.cancelProfileSelection()
-            closePanel()
-            moving = null
-        }
+        if (state.homeRequestVersion > 0) { if (panel is HomePanel.Pin) actions.cancelProfileSelection(); closePanel(); moving = null }
     }
-    // Single Back closes panels/moves; double Back jumps to row start, or starts screensaver at row start.
+
     BackHandler {
         onUserActivity()
-        if (panel != null) {
-            closePanel()
-            moving = null
-            lastBackPressMs = 0L
-            return@BackHandler
-        }
-        if (moving != null) {
-            moving = null
-            lastBackPressMs = 0L
-            return@BackHandler
-        }
+        if (panel != null) { closePanel(); moving = null; lastBackPressMs = 0L; return@BackHandler }
+        if (moving != null) { moving = null; lastBackPressMs = 0L; return@BackHandler }
         val now = System.currentTimeMillis()
         if (now - lastBackPressMs <= 650L) {
             lastBackPressMs = 0L
             if (focusedIndexInRow > 0) {
-                val targetKey = when (activeRowKey) {
-                    "smart_feed" -> "feed:hero".takeIf { smartFeed.isNotEmpty() }
-                    "your_apps" -> displayedApps.firstOrNull()?.let { "app:" + it.packageName }
-                    "continue_watching" -> state.continueItems.firstOrNull()?.let { "show:" + it.id }
-                    "channels" -> state.previewChannels.firstOrNull()?.let { ch ->
-                        ch.items.firstOrNull()?.let { "channel:${ch.id}:${it.id}" }
-                    }
-                    else -> displayedApps.firstOrNull()?.let { "app:" + it.packageName }
-                }
-                val rowScroll = when (activeRowKey) {
-                    "smart_feed" -> feedScroll
-                    "your_apps" -> appsScroll
-                    "continue_watching" -> continueScroll
-                    "channels" -> channelScroll
-                    else -> appsScroll
-                }
+                val jump = resolveHomeRowStartTarget(
+                    activeRowKey, displayedApps, state.continueItems, smartFeed, state.previewChannels,
+                    jellyfinRecs, seerrTrending, videoSubscriptions, videoRecommended,
+                    feedScroll, appsScroll, continueScroll, jellyfinRecsScroll, seerrHomeScroll, videoSubsScroll, videoRecsScroll, channelScroll,
+                )
                 shortcutScope.launch {
-                    runCatching { rowScroll.animateScrollToItem(0) }
-                    withFrameNanos { }
-                    focusedIndexInRow = 0
-                    if (targetKey != null) runCatching { requesters[targetKey]?.requestFocus() }
+                    runCatching { jump.scrollState.animateScrollToItem(0) }
+                    withFrameNanos { }; focusedIndexInRow = 0
+                    jump.requesterKey?.let { key -> runCatching { requesters[key]?.requestFocus() } }
                 }
-            } else {
-                onStartScreensaver()
-            }
-        } else {
-            lastBackPressMs = now
-        }
+            } else onStartScreensaver()
+        } else lastBackPressMs = now
     }
 
-    Box(Modifier.fillMaxSize().navigationFeedback()
-        .onPreviewKeyEvent { event ->
-            if (event.type == KeyEventType.KeyDown) onUserActivity()
-            if (event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_SETTINGS) {
-                if (panel?.isOverlay() == true) return@onPreviewKeyEvent true
-                if (event.type == KeyEventType.KeyDown && !child) openSettings()
-                return@onPreviewKeyEvent true
+    Box(Modifier.fillMaxSize().navigationFeedback().onPreviewKeyEvent { event ->
+        if (event.type == KeyEventType.KeyDown) onUserActivity()
+        if (event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_SETTINGS) {
+            if (panel?.isOverlay() == true) return@onPreviewKeyEvent true
+            if (event.type == KeyEventType.KeyDown && !child) openSettings()
+            return@onPreviewKeyEvent true
+        }
+        val pkg = moving ?: return@onPreviewKeyEvent false
+        if (panel != null || !backgroundEnabled) return@onPreviewKeyEvent false
+        when {
+            event.type == KeyEventType.KeyDown && event.key in listOf(Key.DirectionLeft, Key.DirectionRight) -> {
+                val delta = (if (event.key == Key.DirectionLeft) -1 else 1) * (if (layoutDirection == LayoutDirection.Rtl) -1 else 1)
+                moveOrder = HomePolicy.moveFavorite(moveOrder, byPackage.keys, pkg, delta); true
             }
-            if (moving == null && panel == null && backgroundEnabled &&
-                event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp &&
-                onMoveUpToHeader != null &&
-                homeListState.firstVisibleItemIndex == 0 &&
-                activeRowKey == orderedRows.firstOrNull()
-            ) {
-                onMoveUpToHeader()
-                return@onPreviewKeyEvent true
-            }
-            val packageName = moving ?: return@onPreviewKeyEvent false
-            if (panel != null || !backgroundEnabled) return@onPreviewKeyEvent false
-            if (event.type == KeyEventType.KeyDown && event.key in listOf(Key.DirectionLeft, Key.DirectionRight)) {
-                val visualDelta = if (event.key == Key.DirectionLeft) -1 else 1
-                val orderDelta = if (layoutDirection == LayoutDirection.Rtl) -visualDelta else visualDelta
-                moveOrder = HomePolicy.moveFavorite(moveOrder, byPackage.keys, packageName,
-                    orderDelta)
-                true
-            } else if (event.key in listOf(Key.DirectionUp, Key.DirectionDown)) {
-                true
-            } else if (event.nativeKeyEvent.keyCode in listOf(
-                    android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_DPAD_CENTER,
-                    android.view.KeyEvent.KEYCODE_NUMPAD_ENTER, android.view.KeyEvent.KEYCODE_BUTTON_A,
-                    android.view.KeyEvent.KEYCODE_BUTTON_SELECT)) {
-                val key = event.nativeKeyEvent
-                when (event.type) {
-                    KeyEventType.KeyDown -> movePress.down(key.keyCode, key.repeatCount)
-                    KeyEventType.KeyUp -> if (movePress.up(key.keyCode, key.isCanceled) == RemotePress.Release.Click) {
-                        actions.reorderApps(profile.id, moveOrder.filter(byPackage::containsKey))
-                        moving = null
-                    }
+            event.key in listOf(Key.DirectionUp, Key.DirectionDown) -> true
+            event.nativeKeyEvent.keyCode in listOf(android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_NUMPAD_ENTER, android.view.KeyEvent.KEYCODE_BUTTON_A, android.view.KeyEvent.KEYCODE_BUTTON_SELECT) -> {
+                val k = event.nativeKeyEvent
+                if (event.type == KeyEventType.KeyDown) movePress.down(k.keyCode, k.repeatCount)
+                else if (event.type == KeyEventType.KeyUp && movePress.up(k.keyCode, k.isCanceled) == RemotePress.Release.Click) {
+                    actions.reorderApps(profile.id, moveOrder.filter(byPackage::containsKey)); moving = null
                 }
                 true
-            } else false
-        }) {
-        key(profile.id) {
-            // Live rotating 4K wallpaper is rendered edge-to-edge behind all tabs in MainActivity.
+            }
+            else -> false
         }
+    }) {
+        val orderedRows = remember(rowOrder, hiddenRows) { rowOrder.filter { it !in hiddenRows }.distinct().ifEmpty { listOf("your_apps") } }
         val rowStartPad = TvLayout.SafeHorizontal + TvLayout.HomeRowPadding
+        val rowCtx = FlickHomeRowContext(
+            state = state, actions = actions, child = child, appsEmpty = apps.isEmpty(), displayedApps = displayedApps,
+            moving = moving, moveOrder = moveOrder, lastTopAction = lastTopAction, activeRowKey = activeRowKey, isIdle = isIdle,
+            fontScale = fontScale, backgroundEnabled = backgroundEnabled, rowStartPad = rowStartPad, smartFeed = smartFeed,
+            smartFeedRotateSeconds = smartFeedRotateSeconds, smartFeedInlineQr = smartFeedInlineQr,
+            jellyfinRecs = jellyfinRecs, seerrTrending = seerrTrending, videoSubscriptions = videoSubscriptions, videoRecommended = videoRecommended,
+            appsScroll = appsScroll, continueScroll = continueScroll, jellyfinRecsScroll = jellyfinRecsScroll, seerrHomeScroll = seerrHomeScroll, channelScroll = channelScroll,
+            homeFocus = homeFocus, onActiveRowChange = { activeRowKey = it }, onOpenPanel = ::openPanel,
+            onSaveMove = { actions.reorderApps(profile.id, moveOrder); moving = null },
+            onSmartFeedClick = onSmartFeedClick, onSmartFeedLongPressQr = onSmartFeedLongPressQr, onSmartFeedQuickAction = onSmartFeedQuickAction,
+            onContinueFocus = onContinueFocus, onJellyfinRecClick = onJellyfinRecClick, onSeerrItemClick = onSeerrItemClick,
+            onVideoItemClick = onVideoItemClick, onOpenVideoHub = onOpenVideoHub,
+        )
         LazyColumn(
             state = homeListState,
-            modifier = Modifier.fillMaxSize()
-                .onPlaced { homePlaced = true }
-                .then(homeSemantics),
+            modifier = Modifier.fillMaxSize().onPlaced { homePlaced = true }.then(homeSemantics),
             contentPadding = PaddingValues(top = topSpacerDp.coerceIn(48, 340).dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (!homeText.isNullOrBlank()) {
-                item(key = "home-banner-text") {
-                    Text(
-                        homeText,
-                        style = messageStyle,
-                        color = Color(0xFFE2E8F0),
-                        modifier = Modifier.padding(horizontal = rowStartPad),
-                    )
-                }
-            }
-            if (moving != null) {
-                item(key = "moving-hint") {
-                    Text(
-                        "Use Left or Right to move. OK saves. Back cancels.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF38BDF8),
-                        modifier = Modifier.padding(horizontal = rowStartPad),
-                    )
-                }
-            }
-            orderedRows.forEach { rowKey ->
-                val isRowActive = activeRowKey == rowKey
-                val rowStyle = resolveRowVisualStyle(
-                    isActive = isRowActive,
-                    isIdle = isIdle,
-                    compactTiles = state.settings.compactTiles,
-                    fontScale = fontScale,
-                )
-                val rowAlpha = rowStyle.alpha
-                val headerSizeSp = rowStyle.headerSizeSp
-                val headerAlpha = rowStyle.headerAlpha
-                val appWidth = rowStyle.appTileWidthDp.dp
-                val mediaWidth = rowStyle.mediaCardWidthDp.dp
-                val rowVPad = rowStyle.verticalPaddingDp.dp
-                val headerWeight = if (isRowActive && !isIdle) FontWeight.SemiBold else FontWeight.Medium
-                when (rowKey) {
-                    "smart_feed" -> if (!child && smartFeed.isNotEmpty()) {
-                        item(key = "smart-feed") {
-                            val feedTargetAlpha = when {
-                                activeRowKey == "your_apps" -> 0.06f
-                                activeRowKey == "smart_feed" && !isIdle -> 1f
-                                isIdle -> 0.25f
-                                else -> 0.65f
-                            }
-                            val al by animateFloatAsState(feedTargetAlpha, tween(220), label = "feedAlpha")
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier
-                                    .graphicsLayer { alpha = al }
-                                    .onFocusChanged { if (it.hasFocus) activeRowKey = "smart_feed" },
-                            ) {
-                                Text(
-                                    "Smart feed",
-                                    fontSize = (15 * fontScale).sp,
-                                    color = Color.White.copy(alpha = .90f),
-                                    modifier = Modifier.padding(horizontal = rowStartPad),
-                                )
-                                SmartFeedHeroRow(
-                                    cards = smartFeed,
-                                    rotateSeconds = smartFeedRotateSeconds,
-                                    inlineQrEnabled = smartFeedInlineQr,
-                                    enabled = backgroundEnabled,
-                                    rowFocused = isRowActive && !isIdle,
-                                    bodyModifier = { _ ->
-                                        homeFocus("feed:hero", startBoundary = true, rowKey = "smart_feed", itemIndex = 0)
-                                    },
-                                    onPrimaryClick = onSmartFeedClick,
-                                    onLongPressQr = onSmartFeedLongPressQr,
-                                    onQuickAction = onSmartFeedQuickAction,
-                                )
-                            }
-                        }
-                    }
-                    "your_apps" -> item(key = "apps-dock") {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier
-                                .graphicsLayer { alpha = rowAlpha }
-                                .padding(vertical = rowVPad)
-                                .onFocusChanged { if (it.hasFocus) activeRowKey = "your_apps" },
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(start = rowStartPad, end = TvLayout.SafeHorizontal),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    "Your apps",
-                                    fontSize = headerSizeSp.sp,
-                                    fontWeight = headerWeight,
-                                    color = Color.White.copy(alpha = headerAlpha),
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    if (!child && state.settings.showHomeAssistant && state.haConfiguration.configured) TvAction(
-                                        label = "Home Assistant", icon = FlickIcons.HomeAssistant,
-                                        enabled = backgroundEnabled,
-                                        modifier = homeFocus("home-assistant", endBoundary = lastTopAction == "home-assistant"),
-                                        onClick = { openPanel(HomePanel.HomeAssistantControls) },
-                                    )
-                                }
-                            }
-                            LazyRow(
-                                state = appsScroll,
-                                modifier = Modifier.fillMaxWidth().horizontalFadingEdges(appsScroll, startFade = 56.dp, endFade = 40.dp),
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                contentPadding = PaddingValues(start = rowStartPad, end = TvLayout.SafeHorizontal, top = 8.dp, bottom = 10.dp),
-                            ) {
-                                itemsIndexed(displayedApps, key = { _, app -> app.packageName }) { index, app ->
-                                    AppCard(
-                                        app,
-                                        enabled = backgroundEnabled,
-                                        tileWidth = appWidth,
-                                        focusedScale = rowStyle.cardFocusedScale,
-                                        showFocusedLabel = isRowActive && !isIdle,
-                                        modifier = homeFocus(
-                                            "app:" + app.packageName,
-                                            startBoundary = index == 0,
-                                            endBoundary = child && index == displayedApps.lastIndex,
-                                            rowKey = "your_apps",
-                                            itemIndex = index,
-                                        ),
-                                        compact = state.settings.compactTiles,
-                                        moving = moving == app.packageName,
-                                        onClick = {
-                                            if (moving != null) {
-                                                actions.reorderApps(profile.id, moveOrder)
-                                                moving = null
-                                            } else actions.launchApp(app)
-                                        },
-                                        onLongClick = { openPanel(HomePanel.AppOptions(app)) },
-                                    )
-                                }
-                                if (!child) item(key = "all-apps") {
-                                    TvFocusSurface(
-                                        onClick = { openPanel(HomePanel.AllApps) },
-                                        enabled = backgroundEnabled,
-                                        focusedScale = rowStyle.cardFocusedScale,
-                                        focusedBorderColor = Color.White,
-                                        focusedBorderWidth = 2.5.dp,
-                                        focusedGlowColor = Color(0x6638BDF8),
-                                        focusedGlowElevation = 14.dp,
-                                        modifier = homeFocus("all-apps", startBoundary = displayedApps.isEmpty(), endBoundary = true)
-                                            .width(appWidth).aspectRatio(16f / 9f),
-                                    ) {
-                                        Column(
-                                            Modifier.align(Alignment.Center),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
-                                            Icon(Icons.Default.Apps, "All apps", Modifier.size(28.dp))
-                                            Text(stringResource(R.string.ui_all_apps), fontSize = 11.sp)
-                                        }
-                                    }
-                                }
-                            }
-                            if (state.loading && apps.isEmpty()) {
-                                de.faserf.designsystem.glass.SkeletonAppRow(
-                                    count = 7,
-                                    tileWidth = appWidth,
-                                    horizontalPadding = rowStartPad,
-                                )
-                            }
-                            if (!state.loading && child && displayedApps.isEmpty()) Text(stringResource(R.string.ui_no_allowed_apps), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = rowStartPad))
-                        }
-                    }
-                    "continue_watching" -> if (!child && state.settings.showContinue && state.continueItems.isNotEmpty()) {
-                        item(key = "continue-watching") {
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier
-                                    .graphicsLayer { alpha = rowAlpha }
-                                    .padding(vertical = rowVPad)
-                                    .onFocusChanged { if (it.hasFocus) activeRowKey = "continue_watching" },
-                            ) {
-                                Text(
-                                    "Continue watching",
-                                    fontSize = headerSizeSp.sp,
-                                    fontWeight = headerWeight,
-                                    color = Color.White.copy(alpha = headerAlpha),
-                                    modifier = Modifier.padding(horizontal = rowStartPad),
-                                )
-                                LazyRow(
-                                    state = continueScroll,
-                                    modifier = Modifier.fillMaxWidth().horizontalFadingEdges(continueScroll, startFade = 56.dp, endFade = 40.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                    contentPadding = PaddingValues(start = rowStartPad, end = TvLayout.SafeHorizontal, top = 8.dp, bottom = 10.dp),
-                                ) {
-                                    itemsIndexed(state.continueItems, key = { _, item -> item.id }) { index, item ->
-                                        ContinueCard(
-                                            item,
-                                            enabled = backgroundEnabled,
-                                            cardWidth = mediaWidth,
-                                            focusedScale = rowStyle.cardFocusedScale,
-                                            modifier = homeFocus(
-                                                "show:" + item.id,
-                                                startBoundary = index == 0,
-                                                endBoundary = index == state.continueItems.lastIndex,
-                                                rowKey = "continue_watching",
-                                                itemIndex = index,
-                                            ),
-                                            onFocused = { backdrop -> onContinueFocus(backdrop) },
-                                            onClick = { actions.openContinue(item) },
-                                            onLongClick = { openPanel(HomePanel.ContinueOptions(item)) },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    "jellyfin_recs" -> if (!child && jellyfinRecs.isNotEmpty()) {
-                        item(key = "jellyfin-recs") {
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier
-                                    .graphicsLayer { alpha = rowAlpha }
-                                    .padding(vertical = rowVPad)
-                                    .onFocusChanged { if (it.hasFocus) activeRowKey = "jellyfin_recs" },
-                            ) {
-                                Text(
-                                    "For You · Jellyfin",
-                                    fontSize = headerSizeSp.sp,
-                                    fontWeight = headerWeight,
-                                    color = Color.White.copy(alpha = headerAlpha),
-                                    modifier = Modifier.padding(horizontal = rowStartPad),
-                                )
-                                JellyfinRecsRow(
-                                    items = jellyfinRecs,
-                                    scrollState = jellyfinRecsScroll,
-                                    startPad = rowStartPad,
-                                    enabled = backgroundEnabled,
-                                    cardWidth = mediaWidth,
-                                    focusedScale = rowStyle.cardFocusedScale,
-                                    itemModifier = { index, rec ->
-                                        homeFocus(
-                                            "jfrec:" + rec.id,
-                                            startBoundary = index == 0,
-                                            endBoundary = index == jellyfinRecs.lastIndex,
-                                            rowKey = "jellyfin_recs",
-                                            itemIndex = index,
-                                        )
-                                    },
-                                    onFocused = { backdrop -> onContinueFocus(backdrop) },
-                                    onClick = onJellyfinRecClick,
-                                )
-                            }
-                        }
-                        if (seerrTrending.isNotEmpty()) {
-                            item(key = "seerr-trending") {
-                                val seerrActive = activeRowKey == "seerr_trending"
-                                val seerrStyle = resolveRowVisualStyle(
-                                    isActive = seerrActive,
-                                    isIdle = isIdle,
-                                    compactTiles = state.settings.compactTiles,
-                                )
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier
-                                        .graphicsLayer { alpha = seerrStyle.alpha }
-                                        .padding(vertical = seerrStyle.verticalPaddingDp.dp)
-                                        .onFocusChanged { if (it.hasFocus) activeRowKey = "seerr_trending" },
-                                ) {
-                                    Text(
-                                        "Trending · Seerr",
-                                        fontSize = seerrStyle.headerSizeSp.sp,
-                                        fontWeight = if (seerrActive) FontWeight.SemiBold else FontWeight.Medium,
-                                        color = Color.White.copy(alpha = seerrStyle.headerAlpha),
-                                        modifier = Modifier.padding(horizontal = rowStartPad),
-                                    )
-                                    SeerrHomeRow(
-                                        items = seerrTrending,
-                                        scrollState = seerrHomeScroll,
-                                        startPad = rowStartPad,
-                                        enabled = backgroundEnabled,
-                                        cardWidth = seerrStyle.mediaCardWidthDp.dp,
-                                        focusedScale = seerrStyle.cardFocusedScale,
-                                        itemModifier = { index, s ->
-                                            homeFocus(
-                                                "seerr:${s.mediaType}:${s.id}",
-                                                startBoundary = index == 0,
-                                                endBoundary = index == seerrTrending.lastIndex,
-                                                rowKey = "seerr_trending",
-                                                itemIndex = index,
-                                            )
-                                        },
-                                        onFocused = { backdrop -> onContinueFocus(backdrop) },
-                                        onClick = onSeerrItemClick,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    "channels" -> if (!child && state.settings.showContinue && state.previewChannels.isNotEmpty()) {
-                        item(key = "primary-channel") {
-                            val channel = state.previewChannels.first()
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier
-                                    .graphicsLayer { alpha = rowAlpha }
-                                    .padding(vertical = rowVPad)
-                                    .onFocusChanged { if (it.hasFocus) activeRowKey = "channels" },
-                            ) {
-                                Text(
-                                    channel.displayName,
-                                    fontSize = headerSizeSp.sp,
-                                    fontWeight = headerWeight,
-                                    color = Color.White.copy(alpha = headerAlpha),
-                                    modifier = Modifier.padding(horizontal = rowStartPad),
-                                )
-                                LazyRow(
-                                    state = channelScroll,
-                                    modifier = Modifier.fillMaxWidth().horizontalFadingEdges(channelScroll, startFade = 56.dp, endFade = 40.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                    contentPadding = PaddingValues(start = rowStartPad, end = TvLayout.SafeHorizontal, top = 8.dp, bottom = 10.dp),
-                                ) {
-                                    itemsIndexed(channel.items, key = { _, item -> "${channel.id}_${item.id}" }) { index, item ->
-                                        ContinueCard(
-                                            item,
-                                            enabled = backgroundEnabled,
-                                            cardWidth = mediaWidth,
-                                            focusedScale = rowStyle.cardFocusedScale,
-                                            modifier = homeFocus(
-                                                "channel:${channel.id}:${item.id}",
-                                                startBoundary = index == 0,
-                                                endBoundary = index == channel.items.lastIndex,
-                                                rowKey = "channels",
-                                                itemIndex = index,
-                                            ),
-                                            onClick = { actions.openContinue(item) },
-                                            onLongClick = { openPanel(HomePanel.ContinueOptions(item)) },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            if (!homeText.isNullOrBlank()) item(key = "home-banner-text") { Text(homeText, style = messageStyle, color = Color(0xFFE2E8F0), modifier = Modifier.padding(horizontal = rowStartPad)) }
+            if (moving != null) item(key = "moving-hint") { Text("Use Left or Right to move. OK saves. Back cancels.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF38BDF8), modifier = Modifier.padding(horizontal = rowStartPad)) }
+            renderFlickHomeRows(orderedRows, rowCtx)
         }
 
-
-        AnimatedVisibility(visibleState = panelVisibility, enter = slideInHorizontally(tween(200, easing = LinearOutSlowInEasing)) {
-            if (layoutDirection == LayoutDirection.Rtl) -it else it
-        }, exit = slideOutHorizontally(tween(160, easing = FastOutLinearInEasing)) {
-            if (layoutDirection == LayoutDirection.Rtl) -it else it
-        }, modifier = Modifier.align(Alignment.CenterEnd)
-                .onPreviewKeyEvent { panel == null || panel?.isOverlay() == true }) {
+        AnimatedVisibility(
+            visibleState = panelVisibility,
+            enter = slideInHorizontally(tween(200, easing = LinearOutSlowInEasing)) { if (layoutDirection == LayoutDirection.Rtl) -it else it },
+            exit = slideOutHorizontally(tween(160, easing = FastOutLinearInEasing)) { if (layoutDirection == LayoutDirection.Rtl) -it else it },
+            modifier = Modifier.align(Alignment.CenterEnd).onPreviewKeyEvent { panel == null || panel?.isOverlay() == true },
+        ) {
             val displayed = panel?.takeUnless { it.isOverlay() } ?: retainedPanel
-            if (displayed == HomePanel.Settings) NativeSettingsPanel(state, actions, page = settingsPage,
-                onPageChange = { if (panel == displayed) settingsPage = it }, onClose = { if (panel == displayed) closePanel() },
-                onWeather = { if (panel == displayed) openPanel(HomePanel.Weather) },
-                onWallpaper = { if (panel == displayed) openPanel(HomePanel.Wallpaper) },
-                onProfiles = { if (panel == displayed) openPanel(HomePanel.ManageProfiles) },
-                onUpdates = { if (panel == displayed) openPanel(HomePanel.Updates) },
-                onTheme = { if (panel == displayed) openPanel(HomePanel.Theme) },
-                onBackup = { if (panel == displayed) openPanel(HomePanel.Backup) },
-                onHomeAssistant = { if (panel == displayed) openPanel(HomePanel.HomeAssistantSetup) })
-            else HomePanels(displayed, state, actions, onClose = { if (panel == displayed) closePanel() },
-                onPanel = { if (panel == displayed) openPanel(it) })
+            if (displayed == HomePanel.Settings) NativeSettingsPanel(
+                state, actions, settingsPage, onPageChange = { if (panel == displayed) settingsPage = it },
+                onClose = { if (panel == displayed) closePanel() }, onWeather = { if (panel == displayed) openPanel(HomePanel.Weather) },
+                onWallpaper = { if (panel == displayed) openPanel(HomePanel.Wallpaper) }, onProfiles = { if (panel == displayed) openPanel(HomePanel.ManageProfiles) },
+                onUpdates = { if (panel == displayed) openPanel(HomePanel.Updates) }, onTheme = { if (panel == displayed) openPanel(HomePanel.Theme) },
+                onBackup = { if (panel == displayed) openPanel(HomePanel.Backup) }, onHomeAssistant = { if (panel == displayed) openPanel(HomePanel.HomeAssistantSetup) },
+            ) else HomePanels(displayed, state, actions, onClose = { if (panel == displayed) closePanel() }, onPanel = { if (panel == displayed) openPanel(it) })
         }
+
         panel?.takeIf { it.isOverlay() }?.let { overlay ->
-            HomeOverlays(overlay, state, actions, allAppsScroll,
-                isCurrent = { panel === overlay }, onClose = { if (panel === overlay) closePanel() },
+            HomeOverlays(
+                overlay, state, actions, allAppsScroll, isCurrent = { panel === overlay }, onClose = { if (panel === overlay) closePanel() },
                 onAppOptionsBack = {
-                    val menu = overlay as? HomePanel.AppOptions
-                    if (menu != null) {
-                        val destination = appOptionsBackDestination(panel, menu)
-                        if (destination !== panel) {
-                            if (destination == null) closePanel() else openPanel(destination)
-                        }
+                    val menu = overlay as? HomePanel.AppOptions ?: return@HomeOverlays
+                    val dest = appOptionsBackDestination(panel, menu)
+                    if (dest !== panel) { if (dest == null) closePanel() else openPanel(dest) }
+                },
+                onPanel = { dest -> if (panel === overlay) openPanel(dest) },
+                onMove = { app -> if (panel === overlay) { returnFocus = "app:${app.packageName}"; moving = app.packageName; moveOrder = favorites.filter(byPackage::containsKey); closePanel() } },
+                onRemoveContinue = {
+                    if (panel === overlay) (overlay as? HomePanel.ContinueOptions)?.item?.let { item ->
+                        val idx = state.continueItems.indexOfFirst { it.id == item.id }
+                        val neighbor = state.continueItems.getOrNull(idx + 1) ?: state.continueItems.getOrNull(idx - 1)
+                        returnFocus = neighbor?.let { "show:${it.id}" } ?: displayedApps.firstOrNull()?.let { "app:${it.packageName}" } ?: "all-apps"
+                        actions.removeContinue(item); closePanel()
                     }
                 },
-                onPanel = { destination ->
-                    if (panel === overlay) openPanel(destination)
-                },
-                onMove = move@{ app ->
-                    if (panel !== overlay) return@move
-                    returnFocus = "app:" + app.packageName
-                    moving = app.packageName
-                    moveOrder = favorites.filter(byPackage::containsKey)
-                    closePanel()
-                },
-                onRemoveContinue = remove@{
-                    if (panel !== overlay) return@remove
-                    val item = (overlay as? HomePanel.ContinueOptions)?.item
-                    if (item != null) {
-                        val index = state.continueItems.indexOfFirst { it.id == item.id }
-                        val neighbor = state.continueItems.getOrNull(index + 1) ?: state.continueItems.getOrNull(index - 1)
-                        returnFocus = neighbor?.let { "show:" + it.id } ?: displayedApps.firstOrNull()?.let { "app:" + it.packageName } ?: "all-apps"
-                        actions.removeContinue(item)
-                        closePanel()
-                    }
-                }, focusedApp = focusedAllApp, onFocusedApp = { focusedAllApp = it })
+                focusedApp = focusedAllApp, onFocusedApp = { focusedAllApp = it },
+            )
         }
         TvMessage(state.message, actions.dismissMessage)
     }

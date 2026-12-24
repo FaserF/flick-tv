@@ -27,10 +27,10 @@ android {
 
 dependencies {
     api(project(":core:faserf-common"))
-    api("de.faserf:plugin-core:8.8.0")
-    implementation("de.faserf:media-core:8.8.0")
-    implementation("de.faserf:cinema-protocol-core:8.8.0")
-    implementation("de.faserf:compose-designsystem:8.8.0")
+    api("de.faserf:plugin-core:8.10.0")
+    implementation("de.faserf:media-core:8.10.0")
+    implementation("de.faserf:cinema-protocol-core:8.10.0")
+    implementation("de.faserf:compose-designsystem:8.10.0")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.ui:ui")

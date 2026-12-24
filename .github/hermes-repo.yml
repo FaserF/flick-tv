@@ -1,15 +1,5 @@
 line_limit:
   exclude:
-    - path: app/src/main/java/app/flick/tv/home/FlickScreen.kt
-      reason: Legacy Compose screen pending modular split (736 lines)
-    - path: app/src/main/java/app/flick/tv/MainActivity.kt
-      reason: Legacy Android activity pending modular split (701 lines)
-    - path: feature/launcher-ux/src/main/java/de/faserf/launcherux/LauncherSettingsHub.kt
-      reason: Legacy settings hub pending modular split (561 lines)
-    - path: app/src/main/java/app/flick/tv/LauncherViewModel.kt
-      reason: Legacy view model pending modular split (508 lines)
-    - path: app/src/main/java/app/flick/tv/homeassistant/HomeAssistantRepository.kt
-      reason: Legacy HA repository pending modular split (501 lines)
     - path: app/src/main/assets/licenses/mpv-stack/rust-std/COPYRIGHT-library.html
       reason: Upstream vendored Rust stdlib license notice
     - path: app/src/main/assets/licenses/gpl/GPL-3.0.txt

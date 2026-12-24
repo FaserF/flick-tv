@@ -2,38 +2,14 @@ package app.flick.tv.homeassistant
 
 import android.content.Context
 import app.flick.tv.platform.closeAsync
+import de.faserf.common.FaserfLogger
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.job
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.*
 import okhttp3.OkHttpClient
-import org.json.JSONArray
 import org.json.JSONObject
 
 /** Selected Home Assistant controls with live state updates and private credentials. */
@@ -81,13 +57,11 @@ class HomeAssistantRepository(context: Context, scope: CoroutineScope) {
                 credentials = store.credentials()
                 val selected = store.controls()
                 mutableConfiguration.value = HaConfiguration(store.url(), credentials != null, selected, store.displayPowerEntity())
-                mutableControls.value = selected.map { initial(it) }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                credentials = null
-                mutableConfiguration.value = HaConfiguration()
-                mutableControls.value = emptyList()
+                mutableControls.value = selected.map(::haInitialControl)
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) {
+                FaserfLogger.w(TAG, "Failed restoring Home Assistant credentials", error)
+                credentials = null; mutableConfiguration.value = HaConfiguration(); mutableControls.value = emptyList()
             } finally { initialized.complete(Unit) }
             restartSession()
         }
@@ -99,65 +73,45 @@ class HomeAssistantRepository(context: Context, scope: CoroutineScope) {
             if (url.isBlank() && token.isBlank()) {
                 store.clear()
                 synchronized(this@HomeAssistantRepository) {
-                    actions.keys.forEach { it.cancel() }
-                    credentials = null
-                    generation.incrementAndGet()
-                    mutableConfiguration.value = HaConfiguration()
-                    mutableControls.value = emptyList()
-                    mutableConnectionState.value = HaConnectionState.NotConfigured
-                    mutableCredentialRevision.value++
+                    actions.keys.forEach { it.cancel() }; credentials = null; generation.incrementAndGet()
+                    mutableConfiguration.value = HaConfiguration(); mutableControls.value = emptyList()
+                    mutableConnectionState.value = HaConnectionState.NotConfigured; mutableCredentialRevision.value++
                 }
-                restartSession()
-                return@withLock
+                restartSession(); return@withLock
             }
             val address = HaPolicy.canonicalUrl(url)
             val secret = token.trim().ifEmpty { credentials?.takeIf { it.url == address }?.token.orEmpty() }
             if (!HaPolicy.validToken(secret)) throw HaException("Enter a Home Assistant access token")
             val replacement = HaCredentials(address, secret)
-            validateApi(replacement)
+            validateHaApiEndpoint(transport, replacement)
             val selected = if (configuration.value.url == address) configuration.value.controls else emptyList()
             val displayEntity = configuration.value.displayPowerEntity.takeIf { configuration.value.url == address }
-            try { store.save(replacement, selected, displayEntity) } catch (_: Exception) { throw HaException("Home Assistant sign-in could not be saved") }
+            try { store.save(replacement, selected, displayEntity) } catch (error: Exception) {
+                FaserfLogger.w(TAG, "Failed saving Home Assistant sign-in", error)
+                throw HaException("Home Assistant sign-in could not be saved")
+            }
             synchronized(this@HomeAssistantRepository) {
-                actions.keys.forEach { it.cancel() }
-                credentials = replacement
-                generation.incrementAndGet()
+                actions.keys.forEach { it.cancel() }; credentials = replacement; generation.incrementAndGet()
                 mutableConfiguration.value = HaConfiguration(address, true, selected, displayEntity)
-                mutableControls.value = selected.map { initial(it) }
-                mutableCredentialRevision.value++
+                mutableControls.value = selected.map(::haInitialControl); mutableCredentialRevision.value++
             }
             restartSession(authenticatedHttp = true)
         }
     }
 
-    suspend fun discover(): List<HaEntity> = discoverEntities(HaPolicy::domain)
+    suspend fun discover(): List<HaEntity> = discoverInternal(HaPolicy::domain) { true }
 
-    suspend fun discoverDisplayPlayers(): List<HaEntity> = discoverEntities({ id ->
-        HaDisplayPowerPolicy.entityId(id)?.let { "media_player" }
-    }, HaDisplayPowerPolicy::isTelevision)
+    suspend fun discoverDisplayPlayers(): List<HaEntity> =
+        discoverInternal({ id -> HaDisplayPowerPolicy.entityId(id)?.let { "media_player" } }, HaDisplayPowerPolicy::isTelevision)
 
-    private suspend fun discoverEntities(domainFor: (String) -> String?,
-        include: (JSONObject) -> Boolean = { true }): List<HaEntity> = withContext(Dispatchers.IO) {
-        ready()
-        val (connection, epoch) = snapshot()
-        val values = try {
-            parseArray(transport.request(connection, "/api/states", maximumBytes = 4 * 1024 * 1024))
-        } catch (error: HaException) {
-            if (error.authenticationRejected) reportHttp(epoch, available = false, rejected = true)
-            throw error
+    private suspend fun discoverInternal(domainFor: (String) -> String?, include: (JSONObject) -> Boolean): List<HaEntity> =
+        withContext(Dispatchers.IO) {
+            ready()
+            val (connection, epoch) = snapshot()
+            val items = discoverHaEntities(transport, connection, domainFor, include) { ok, rej -> reportHttp(epoch, ok, rej) }
+            if (epoch != generation.get()) throw HaException("Home Assistant changed; refresh the entity list")
+            items
         }
-        reportHttp(epoch, available = true)
-        if (epoch != generation.get()) throw HaException("Home Assistant changed; refresh the entity list")
-        (0 until values.length()).mapNotNull { index ->
-            val item = values.optJSONObject(index) ?: return@mapNotNull null
-            if (!include(item)) return@mapNotNull null
-            val id = item.optString("entity_id")
-            val domain = domainFor(id) ?: return@mapNotNull null
-            val name = HaPolicy.text(item.optJSONObject("attributes")?.optString("friendly_name").orEmpty())
-                .ifEmpty { id.substringAfter('.').replace('_', ' ') }
-            HaEntity(id, name, domain)
-        }.distinctBy { it.entityId }.sortedWith(compareBy({ it.domain }, { it.name.lowercase() }))
-    }
 
     suspend fun setControlEnabled(control: HaControlSpec, enabled: Boolean) {
         ready()
@@ -167,25 +121,21 @@ class HomeAssistantRepository(context: Context, scope: CoroutineScope) {
                 val current = configuration.value
                 val selected = changeControlSelection(current.controls, control, enabled)
                 if (selected == current.controls) return@withContext
-                try { store.saveControls(selected) } catch (_: Exception) { throw HaException("The controls could not be saved") }
+                try { store.saveControls(selected) } catch (error: Exception) {
+                    FaserfLogger.w(TAG, "Failed saving Home Assistant controls", error)
+                    throw HaException("The controls could not be saved")
+                }
                 val updated = current.copy(controls = selected)
                 val restart = current.observedEntityIds.isEmpty() != updated.observedEntityIds.isEmpty()
                 synchronized(this@HomeAssistantRepository) {
                     if (!enabled) actions.forEach { (job, entityId) -> if (entityId == control.entityId) job.cancel() }
-                    advance(control.entityId)
-                    if (restart) generation.incrementAndGet()
+                    advance(control.entityId); if (restart) generation.incrementAndGet()
                     val previous = controls.value.associateBy { it.id }
                     mutableConfiguration.value = updated
-                    mutableControls.value = selected.map { spec ->
-                        previous[spec.entityId] ?: initial(spec)
-                    }
+                    mutableControls.value = selected.map { spec -> previous[spec.entityId] ?: haInitialControl(spec) }
                 }
                 if (restart) restartSession(keepHttp = true)
-                else if (enabled) {
-                    val added = selected.first { it.entityId == control.entityId }
-                    val epoch = generation.get()
-                    worker.launch { reads.withPermit { readOne(connection, added, epoch) } }
-                }
+                else if (enabled) worker.launch { reads.withPermit { readOne(connection, selected.first { it.entityId == control.entityId }, generation.get()) } }
             }
         }
     }
@@ -196,12 +146,12 @@ class HomeAssistantRepository(context: Context, scope: CoroutineScope) {
         settingsLock.withLock {
             requireCredentials()
             if (selected == configuration.value.displayPowerEntity) return@withContext
-            try { store.saveDisplayPowerEntity(selected) } catch (_: Exception) {
+            try { store.saveDisplayPowerEntity(selected) } catch (error: Exception) {
+                FaserfLogger.w(TAG, "Failed saving display power entity", error)
                 throw HaException("The physical TV selection could not be saved")
             }
             synchronized(this@HomeAssistantRepository) {
-                actions.keys.forEach { it.cancel() }
-                generation.incrementAndGet()
+                actions.keys.forEach { it.cancel() }; generation.incrementAndGet()
                 mutableConfiguration.value = configuration.value.copy(displayPowerEntity = selected)
                 mutableControls.update { list -> list.map { it.copy(pending = false, requestedOn = null) } }
             }
@@ -209,14 +159,12 @@ class HomeAssistantRepository(context: Context, scope: CoroutineScope) {
         }
     }
 
-    /** Retry uses the saved, origin-bound credentials and preserves the selected controls. */
     suspend fun retry() = withContext(Dispatchers.IO) {
         ready()
         settingsLock.withLock {
             synchronized(this@HomeAssistantRepository) {
                 if (credentials == null) return@withLock
-                actions.keys.forEach { it.cancel() }
-                generation.incrementAndGet()
+                actions.keys.forEach { it.cancel() }; generation.incrementAndGet()
                 mutableControls.update { list -> list.map { it.copy(pending = false, requestedOn = null) } }
             }
             restartSession()
@@ -224,278 +172,185 @@ class HomeAssistantRepository(context: Context, scope: CoroutineScope) {
     }
 
     internal suspend fun cameraStream(camera: String): String {
-        ready()
-        val (connection, epoch) = snapshot()
-        val stream = requestCameraStream(client, connection, camera)
-        if (epoch != generation.get()) throw HaException("Home Assistant changed")
-        return stream
+        ready(); val (connection, epoch) = snapshot()
+        return requestCameraStream(client, connection, camera).also { if (epoch != generation.get()) throw HaException("Home Assistant changed") }
     }
 
     internal suspend fun cameraWebRtc(camera: String, play: suspend (CameraWebRtcSignaling) -> Unit) {
-        ready()
-        val (connection, epoch) = snapshot()
+        ready(); val (connection, epoch) = snapshot()
         withCameraWebRtc(eventsClient, connection, camera) { signaling ->
-            if (epoch != generation.get()) throw HaException("Home Assistant changed")
-            play(signaling)
+            if (epoch != generation.get()) throw HaException("Home Assistant changed"); play(signaling)
         }
     }
 
     suspend fun refresh() = withContext(Dispatchers.IO) {
         ready()
-        val (connection, epoch) = synchronized(this@HomeAssistantRepository) {
-            credentials?.let { it to generation.get() }
-        } ?: return@withContext
-        coroutineScope {
-            configuration.value.controls.map { spec -> async { reads.withPermit { readOne(connection, spec, epoch) } } }.awaitAll()
-        }
+        val (connection, epoch) = synchronized(this@HomeAssistantRepository) { credentials?.let { it to generation.get() } } ?: return@withContext
+        coroutineScope { configuration.value.controls.map { spec -> async { reads.withPermit { readOne(connection, spec, epoch) } } }.awaitAll() }
         Unit
     }
 
-    suspend fun setPower(id: String, on: Boolean) = coroutineScope {
-        val job = currentCoroutineContext().job
-        actions[job] = id
-        try {
-            ready()
-            actionLocks.getOrPut(id) { Mutex() }.withLock {
-                val spec = requireSelected(id)
-                val domain = HaPolicy.domain(id)
-                if (domain !in HaPolicy.powerDomains) throw HaException("This control does not support switching")
-                val (connection, epoch) = snapshot()
-                advance(id)
-                pending(id, true, epoch = epoch, targetOn = on)
-                try {
-                    withTimeout(6500) {
-                        HaCommandConfirmation.await(
-                            reported = observations,
-                            matches = { it.id == id && HaPolicy.confirms(it.state, on) },
-                            send = {
-                                transport.request(connection, "/api/services/$domain/${if (on) "turn_on" else "turn_off"}",
-                                    JSONObject().put("entity_id", id).toString())
-                                reportHttp(epoch, available = true)
-                            },
-                            readConfirmed = {
-                                readOne(connection, spec, epoch)
-                                val actual = controls.value.firstOrNull { it.id == id }
-                                actual?.error == null && HaPolicy.confirms(actual?.state, on)
-                            }
-                        )
-                    }
-                    pending(id, false, epoch = epoch)
-                } catch (_: TimeoutCancellationException) {
-                    pending(id, false, "The new state was not confirmed", epoch)
-                    throw HaException("The new state was not confirmed")
-                } catch (cancelled: CancellationException) {
-                    pending(id, false, if (closed) null else "The new state was not confirmed", epoch)
-                    throw cancelled
-                } catch (error: Exception) {
-                    if ((error as? HaException)?.authenticationRejected == true) reportHttp(epoch, available = false, rejected = true)
-                    pending(id, false, errorMessage(error), epoch)
-                    throw HaException(errorMessage(error))
-                }
-            }
-        } finally { actions.remove(job) }
+    suspend fun setPower(id: String, on: Boolean) = runEntityAction(id, powerTarget = on) { connection, spec, epoch ->
+        val domain = HaPolicy.domain(id) ?: throw HaException("Invalid entity ID: $id")
+        if (domain !in HaPolicy.powerDomains) throw HaException("This control does not support switching")
+        advance(id)
+        withTimeout(6500) {
+            HaCommandConfirmation.await(
+                reported = observations,
+                matches = { it.id == id && HaPolicy.confirms(it.state, on) },
+                send = { sendHaServiceRequest(transport, connection, domain, if (on) "turn_on" else "turn_off", id); reportHttp(epoch, true) },
+                readConfirmed = {
+                    readOne(connection, spec, epoch)
+                    val actual = controls.value.firstOrNull { it.id == id }
+                    actual?.error == null && HaPolicy.confirms(actual?.state, on)
+                },
+            )
+        }
     }
 
-    suspend fun runScene(id: String) = coroutineScope {
+    suspend fun runScene(id: String) = runEntityAction(id, powerTarget = null) { connection, _, epoch ->
+        val domain = HaPolicy.domain(id) ?: throw HaException("Invalid entity ID: $id")
+        if (domain !in HaPolicy.actionDomains) throw HaException("This control is not a scene or script")
+        sendHaServiceRequest(transport, connection, domain, "turn_on", id)
+        reportHttp(epoch, available = true)
+    }
+
+    private suspend fun runEntityAction(id: String, powerTarget: Boolean?, block: suspend (HaCredentials, HaControlSpec, Long) -> Unit) = coroutineScope {
         val job = currentCoroutineContext().job
         actions[job] = id
         try {
             ready()
             actionLocks.getOrPut(id) { Mutex() }.withLock {
-                requireSelected(id)
-                val domain = HaPolicy.domain(id)
-                if (domain !in HaPolicy.actionDomains) throw HaException("This control is not a scene or script")
+                val spec = configuration.value.controls.firstOrNull { it.entityId == id } ?: throw HaException("This control is not selected")
                 val (connection, epoch) = snapshot()
-                pending(id, true, epoch = epoch)
-                try {
-                    transport.request(connection, "/api/services/$domain/turn_on", JSONObject().put("entity_id", id).toString())
-                    reportHttp(epoch, available = true)
-                    pending(id, false, epoch = epoch)
-                } catch (cancelled: CancellationException) { pending(id, false, epoch = epoch); throw cancelled }
+                pending(id, true, epoch = epoch, targetOn = powerTarget)
+                try { block(connection, spec, epoch); pending(id, false, epoch = epoch) }
+                catch (_: TimeoutCancellationException) { pending(id, false, "The new state was not confirmed", epoch); throw HaException("The new state was not confirmed") }
+                catch (cancelled: CancellationException) { pending(id, false, if (closed || powerTarget == null) null else "The new state was not confirmed", epoch); throw cancelled }
                 catch (error: Exception) {
-                    if ((error as? HaException)?.authenticationRejected == true) reportHttp(epoch, available = false, rejected = true)
-                    pending(id, false, errorMessage(error), epoch)
-                    throw HaException(errorMessage(error))
+                    if ((error as? HaException)?.authenticationRejected == true) reportHttp(epoch, false, true)
+                    val msg = haErrorMessage(error); pending(id, false, msg, epoch); throw HaException(msg)
                 }
             }
         } finally { actions.remove(job) }
     }
 
     private suspend fun readOne(connection: HaCredentials, spec: HaControlSpec, epoch: Long) {
-        val version = versions.getOrPut(spec.entityId) { AtomicLong() }.get()
-        try {
-            val response = transport.request(connection, "/api/states/${spec.entityId}")
-            val state = withContext(Dispatchers.Default) { JSONObject(response) }
-            reportHttp(epoch, available = true)
-            observed(spec.entityId, state, epoch, version)
-        } catch (cancelled: CancellationException) { throw cancelled }
-        catch (error: Exception) {
-            if ((error as? HaException)?.authenticationRejected == true) reportHttp(epoch, available = false, rejected = true)
-            synchronized(this@HomeAssistantRepository) {
-                if (generation.get() == epoch && version == versions[spec.entityId]?.get()) {
-                    mutableControls.update { list -> list.map { if (it.id == spec.entityId) it.copy(error = errorMessage(error)) else it } }
+        versions.getOrPut(spec.entityId) { AtomicLong() }
+        readHaControlOnce(
+            transport, connection, spec, versions,
+            onHttpResult = { ok, rej -> reportHttp(epoch, ok, rej) },
+            onObserved = { state, ver -> observed(spec.entityId, state, epoch, ver) },
+            onError = { msg, ver ->
+                synchronized(this@HomeAssistantRepository) {
+                    if (generation.get() == epoch && ver == versions[spec.entityId]?.get()) {
+                        mutableControls.update { list -> list.map { if (it.id == spec.entityId) it.copy(error = msg) else it } }
+                    }
                 }
-            }
-        }
+            },
+        )
     }
 
     @Synchronized
     private fun observed(id: String, value: JSONObject?, epoch: Long, expectedVersion: Long? = null) {
         if (closed || generation.get() != epoch) return
         if (id == configuration.value.displayPowerEntity?.entityId && expectedVersion == null) {
-            displayMonitor.observe(id, value?.optString("state"))
-            publishDisplayPower()
+            displayMonitor.observe(id, value?.optString("state")); publishDisplayPower()
         }
         if (expectedVersion != null && versions[id]?.get() != expectedVersion) return
         val spec = configuration.value.controls.firstOrNull { it.entityId == id } ?: return
-        val state = value?.optString("state")?.let { HaPolicy.text(it, 80) }?.takeIf { it.isNotEmpty() }
-        val brightness = value?.optJSONObject("attributes")?.optInt("brightness", -1)?.takeIf { it in 0..255 }
-            ?.let { ((it / 255.0) * 100).toInt() }
         versions.getOrPut(id) { AtomicLong() }.incrementAndGet()
-        val current = controls.value.firstOrNull { it.id == id }
-        val next = (current ?: initial(spec)).copy(name = spec.name, state = state, brightness = brightness,
-            error = if (state == null || state in setOf("unknown", "unavailable")) "Unavailable" else null)
+        val next = mapHaStateObservation(spec, controls.value.firstOrNull { it.id == id }, value)
         mutableControls.update { list -> list.map { if (it.id == id) next else it } }
         observations.tryEmit(next)
     }
 
-    @Synchronized
-    private fun advance(id: String) { versions.getOrPut(id) { AtomicLong() }.incrementAndGet() }
+    @Synchronized private fun advance(id: String) { versions.getOrPut(id) { AtomicLong() }.incrementAndGet() }
 
     @Synchronized
     private fun restartSession(authenticatedHttp: Boolean = false, keepHttp: Boolean = false) {
-        session?.cancel()
-        stream = null
-        displayMonitor.select(configuration.value.displayPowerEntity?.entityId)
-        publishDisplayPower()
-        val connection = credentials
-        if (connection == null || closed) {
-            mutableConnectionState.value = HaConnectionState.NotConfigured
-            return
-        }
+        session?.cancel(); stream = null
+        displayMonitor.select(configuration.value.displayPowerEntity?.entityId); publishDisplayPower()
+        val connection = credentials ?: run { mutableConnectionState.value = HaConnectionState.NotConfigured; return }
+        if (closed) { mutableConnectionState.value = HaConnectionState.NotConfigured; return }
         val epoch = generation.get()
-        val hasObservedEntities = configuration.value.observedEntityIds.isNotEmpty()
-        val httpConfirmed = authenticatedHttp || (keepHttp && health.httpAvailable)
-        health = HaConnectionHealth(httpAvailable = httpConfirmed)
+        health = HaConnectionHealth(httpAvailable = authenticatedHttp || (keepHttp && health.httpAvailable))
         mutableConnectionState.value = health.state
         session = worker.launch {
-            val events = if (hasObservedEntities) HaEventStream(eventsClient, this, connection,
+            val events = if (configuration.value.observedEntityIds.isNotEmpty()) HaEventStream(
+                eventsClient, this, connection,
                 selected = { configuration.value.observedEntityIds },
                 observed = { id, value -> observed(id, value, epoch) },
-                ready = {
-                    reportEvents(epoch, available = true)
-                    refreshDisplayPower(connection, epoch)
-                    refresh()
-                },
-                unavailable = { rejected -> reportEvents(epoch, available = false, rejected = rejected) }) else null
-            val current = synchronized(this@HomeAssistantRepository) {
-                if (closed || epoch != generation.get()) false
-                else { stream = events; true }
-            }
+                ready = { reportEvents(epoch, true); refreshDisplayPower(connection, epoch); refresh() },
+                unavailable = { rejected -> reportEvents(epoch, false, rejected) },
+            ) else null
+            val current = synchronized(this@HomeAssistantRepository) { if (closed || epoch != generation.get()) false else { stream = events; true } }
             if (!current) { events?.close(); return@launch }
             events?.let { launch { it.run() } }
-            if (!httpConfirmed) checkConnection(connection, epoch)
+            if (!health.httpAvailable) checkConnection(connection, epoch)
             if (connectionState.value == HaConnectionState.Connected) refresh()
             while (isActive) {
-                delay(15_000)
-                checkConnection(connection, epoch)
+                delay(15_000); checkConnection(connection, epoch)
                 if (events?.connected != true && connectionState.value == HaConnectionState.Connected) refresh()
             }
         }
     }
 
-    /** One bounded read after subscription; live updates use the existing event stream. */
     private suspend fun refreshDisplayPower(connection: HaCredentials, epoch: Long) {
-        val selection = synchronized(this@HomeAssistantRepository) {
+        val sel = synchronized(this@HomeAssistantRepository) {
             if (closed || epoch != generation.get()) null
-            else configuration.value.displayPowerEntity?.let { spec ->
-                displayMonitor.snapshotRevision()?.let { spec.entityId to it }
-            }
+            else configuration.value.displayPowerEntity?.let { s -> displayMonitor.snapshotRevision()?.let { s.entityId to it } }
         } ?: return
         try {
-            val response = JSONObject(transport.request(connection, "/api/states/${selection.first}"))
+            val response = fetchHaEntityStateJson(transport, connection, sel.first)
             synchronized(this@HomeAssistantRepository) {
-                if (!closed && epoch == generation.get()) {
-                    displayMonitor.observe(selection.first, response.optString("state"), selection.second)
-                    publishDisplayPower()
-                }
+                if (!closed && epoch == generation.get()) { displayMonitor.observe(sel.first, response.optString("state"), sel.second); publishDisplayPower() }
             }
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) {
-            if ((error as? HaException)?.authenticationRejected == true) reportHttp(epoch, available = false, rejected = true)
-            // Keep Unknown. A missing or unavailable TV must never imply it stayed on.
+            if ((error as? HaException)?.authenticationRejected == true) reportHttp(epoch, false, true)
+            FaserfLogger.d(TAG, "Display power refresh skipped: ${haErrorMessage(error)}")
         }
     }
 
     private suspend fun checkConnection(connection: HaCredentials, epoch: Long) {
-        try {
-            validateApi(connection)
-            reportHttp(epoch, available = true)
-        } catch (cancelled: CancellationException) { throw cancelled }
-        catch (error: Exception) {
-            reportHttp(epoch, available = false, rejected = (error as? HaException)?.authenticationRejected == true)
-        }
+        try { validateHaApiEndpoint(transport, connection); reportHttp(epoch, true) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (error: Exception) { reportHttp(epoch, false, (error as? HaException)?.authenticationRejected == true) }
     }
 
-    private suspend fun validateApi(connection: HaCredentials) {
-        val response = transport.request(connection, "/api/", maximumBytes = 16 * 1024)
-        val valid = runCatching { JSONObject(response).optString("message") == "API running." }.getOrDefault(false)
-        if (!valid) throw HaException("The server did not return a Home Assistant API response")
-    }
-
-    @Synchronized
-    private fun reportHttp(epoch: Long, available: Boolean, rejected: Boolean = false) {
+    @Synchronized private fun reportHttp(epoch: Long, available: Boolean, rejected: Boolean = false) {
         if (closed || epoch != generation.get()) return
         health = health.httpResult(available, rejected)
-        if (rejected) {
-            displayMonitor.connection(false)
-            publishDisplayPower()
-        }
+        if (rejected) { displayMonitor.connection(false); publishDisplayPower() }
         mutableConnectionState.value = health.state
     }
 
-    @Synchronized
-    private fun reportEvents(epoch: Long, available: Boolean, rejected: Boolean = false) {
+    @Synchronized private fun reportEvents(epoch: Long, available: Boolean, rejected: Boolean = false) {
         if (closed || epoch != generation.get()) return
         health = health.eventsResult(available, rejected)
-        displayMonitor.connection(available)
-        publishDisplayPower()
-        mutableConnectionState.value = health.state
+        displayMonitor.connection(available); publishDisplayPower(); mutableConnectionState.value = health.state
     }
 
-    private fun publishDisplayPower() {
-        mutableDisplayPower.value = displayMonitor.state
-        mutableDisplayPowerInterruptions.value = displayMonitor.interruptions
-    }
+    private fun publishDisplayPower() { mutableDisplayPower.value = displayMonitor.state; mutableDisplayPowerInterruptions.value = displayMonitor.interruptions }
 
-    @Synchronized
-    private fun pending(id: String, value: Boolean, error: String? = null, epoch: Long? = null, targetOn: Boolean? = null) {
+    @Synchronized private fun pending(id: String, value: Boolean, error: String? = null, epoch: Long? = null, targetOn: Boolean? = null) {
         if (closed || (epoch != null && epoch != generation.get())) return
         mutableControls.update { list -> list.map { if (it.id == id) it.withRequest(value, targetOn, error) else it } }
     }
 
-    private fun initial(spec: HaControlSpec) = HaControl(spec.entityId, spec.name, spec.entityId.substringBefore('.'))
     private fun requireCredentials() = credentials ?: throw HaException("Connect Home Assistant first")
-    @Synchronized
-    private fun snapshot() = requireCredentials() to generation.get()
-    private fun requireSelected(id: String) = configuration.value.controls.firstOrNull { it.entityId == id }
-        ?: throw HaException("This control is not selected")
-    private fun parseArray(value: String) = try { JSONArray(value) } catch (_: Exception) { throw HaException("Home Assistant returned an invalid response") }
-    private fun errorMessage(error: Exception) = (error as? HaException)?.message ?: "Home Assistant is unavailable"
+    @Synchronized private fun snapshot() = requireCredentials() to generation.get()
     private suspend fun ready() { if (closed) throw HaException("Home Assistant is closed"); initialized.await(); if (closed) throw HaException("Home Assistant is closed") }
 
-    @Synchronized
-    fun close() {
+    @Synchronized fun close() {
         if (closed) return
-        closed = true; initialized.complete(Unit); credentials = null
-        generation.incrementAndGet()
+        closed = true; initialized.complete(Unit); credentials = null; generation.incrementAndGet()
         mutableConnectionState.value = HaConnectionState.NotConfigured
         mutableControls.update { list -> list.map { it.copy(pending = false, requestedOn = null) } }
-        displayMonitor.connection(false)
-        publishDisplayPower()
-        client.closeAsync {
-            actions.keys.forEach { it.cancel() }
-            session?.cancel(); stream?.close(); worker.cancel()
-        }
+        displayMonitor.connection(false); publishDisplayPower()
+        client.closeAsync { actions.keys.forEach { it.cancel() }; session?.cancel(); stream?.close(); worker.cancel() }
     }
+
+    companion object { private const val TAG = "HomeAssistantRepo" }
 }

@@ -302,13 +302,16 @@ private fun AllAppsCoverBackdrop(app: AppEntry?) {
             val artwork = current?.artwork
             val targetAlpha = allAppsBackdropAlpha(hasArtwork = artwork != null, isBanner = current?.artworkIsBanner == true)
             if (artwork != null && targetAlpha > 0f) {
-                val blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                val glassTier = de.faserf.designsystem.glass.LocalFaserfGlassTier.current
+                val blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    glassTier != de.faserf.designsystem.glass.FaserfGlassTier.TV_TONAL_GLASS &&
+                    glassTier != de.faserf.designsystem.glass.FaserfGlassTier.OLED_ZERO_BLUR
                 val req = remember(current.packageName, artwork, current.artworkIsBanner, context) {
                     ImageRequest.Builder(context)
                         .data(artwork)
                         .size(640, 360)
                         .crossfade(false)
-                        .allowHardware(!blurSupported)
+                        .allowHardware(true)
                         .memoryCachePolicy(CachePolicy.ENABLED)
                         .build()
                 }

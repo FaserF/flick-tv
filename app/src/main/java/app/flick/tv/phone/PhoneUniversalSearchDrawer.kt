@@ -296,7 +296,7 @@ fun PhoneUniversalSearchDrawer(
             // App Grid
             LazyVerticalGrid(
                 state = gridState,
-                columns = GridCells.Fixed(config.gridColumns.coerceIn(4, 5)),
+                columns = GridCells.Fixed(config.gridColumns.coerceIn(4, 8)),
                 contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),

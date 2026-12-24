@@ -20,10 +20,10 @@ and **Windows Desktop (`SmartHomeLauncher.exe`)**.
 | `:feature:launcher-ux` | `VirtualApps` Core-6 specs, `DefaultAppLayoutPolicy` managed-icon suppression, `TvRemoteScreen`, backup sync |
 | `:app-desktop` (`desktop/app`) | Compose Desktop Windows super-app with JNA `libmpv-2.dll`, display matching/recovery, XInput, DPAPI, `JmDNS` Cast |
 
-## Shared Packages (`FaserF/repo-template/android-packages`, `8.6.0`)
+## Shared Packages (`FaserF/repo-template/android-packages`, `8.10.0`)
 
 `settings.gradle.kts` automatically substitutes local sibling checkouts via `includeBuild("../repo-template/android-packages")`;
-standalone builds pull `de.faserf:*:8.6.0` from GitHub Packages.
+standalone builds pull `de.faserf:*:8.10.0` from GitHub Packages.
 
 - `cast-core` (pure Kotlin JVM): ECDH commitment pairing, AES-256-GCM RFC-6455 WebSocket `CastReceiverServer` / `CastSenderClient`, discovery contracts
 - `cinema-protocol-core` (pure Kotlin JVM): Jellyfin/Emby multi-server API, Seerr v1, ratings, ~49 `CinemaSettings`, deep links, offline sync rules
