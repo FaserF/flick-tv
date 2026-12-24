@@ -11,6 +11,7 @@ import httpx
 
 from .ha_addon_base.heartbeat_mutex import HeartbeatMutex
 from .ha_addon_base.release_cache import ETagReleaseCache
+from .http_resilience import default_user_agent
 
 _GH_REPO_RE = re.compile(r"^https?://github\.com/([^/]+)/([^/#?]+?)(?:\.git)?/?$")
 _GL_REPO_RE = re.compile(r"^https?://gitlab\.com/([^/]+)/([^/#?]+?)(?:\.git)?/?$")
@@ -22,7 +23,7 @@ _DEFAULT_CACHE = ETagReleaseCache(
     ttl_seconds=1800.0,
     force_cooldown_seconds=60.0,
     timeout_seconds=15.0,
-    user_agent="SmartHomeLauncher-MediaHub/1.0",
+    user_agent=default_user_agent(),
 )
 _SYNC_MUTEX = HeartbeatMutex(
     lock_path=_DATA_DIR / ".repo_sync.lock",

@@ -14,6 +14,8 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from .http_resilience import fetch_json_resilient
+
 _LOGGER = logging.getLogger("media_hub.radio")
 RADIO_BROWSER_API = "https://de1.api.radio-browser.info/json"
 _FAVORITES_FILE = "radio_favorites.json"
@@ -91,14 +93,12 @@ def build_radio_router(get_user: Any) -> APIRouter:
     async def radio_top(limit: int = 30) -> dict[str, Any]:
         capped = max(1, min(limit, 100))
         try:
-            async with httpx.AsyncClient(timeout=8.0, follow_redirects=True) as client:
-                resp = await client.get(
-                    f"{RADIO_BROWSER_API}/stations/topvote/{capped}",
-                    params={"hidebroken": "true"},
-                    headers={"User-Agent": "SmartHomeLauncher-MediaHub/1.0"},
-                )
-                resp.raise_for_status()
-                raw_list = resp.json() if isinstance(resp.json(), list) else []
+            data = await fetch_json_resilient(
+                f"{RADIO_BROWSER_API}/stations/topvote/{capped}",
+                params={"hidebroken": "true"},
+                ttl_s=600.0,
+            )
+            raw_list = data if isinstance(data, list) else []
         except (httpx.HTTPError, ValueError) as exc:
             _LOGGER.warning("Radio Browser top lookup failed: %s", exc)
             return {"stations": [], "error": "radio_browser_unavailable"}
@@ -114,14 +114,12 @@ def build_radio_router(get_user: Any) -> APIRouter:
         if tag.strip():
             params["tag"] = tag.strip()
         try:
-            async with httpx.AsyncClient(timeout=8.0, follow_redirects=True) as client:
-                resp = await client.get(
-                    f"{RADIO_BROWSER_API}/stations/search",
-                    params=params,
-                    headers={"User-Agent": "SmartHomeLauncher-MediaHub/1.0"},
-                )
-                resp.raise_for_status()
-                raw_list = resp.json() if isinstance(resp.json(), list) else []
+            data = await fetch_json_resilient(
+                f"{RADIO_BROWSER_API}/stations/search",
+                params=params,
+                ttl_s=300.0,
+            )
+            raw_list = data if isinstance(data, list) else []
         except (httpx.HTTPError, ValueError) as exc:
             _LOGGER.warning("Radio Browser search failed: %s", exc)
             return {"stations": [], "query": q, "error": "radio_browser_unavailable"}
