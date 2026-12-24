@@ -57,7 +57,7 @@ class JellyfinMusicRepository(
             return cfg
         }
         val base = cfg.baseUrls.firstOrNull()?.trim()?.trimEnd('/').orEmpty()
-        val token = cfg.token.trim()
+        val token = cfg.token?.trim().orEmpty()
         if (base.isBlank() || token.isBlank()) return cfg
         val cacheKey = "$base|${token.hashCode()}"
         resolvedUserIds[cacheKey]?.let { return cfg.copy(userId = it) }
@@ -87,7 +87,7 @@ class JellyfinMusicRepository(
     private fun musicApi(cfgOverride: MediaServerConfig? = null): MusicApi? {
         val raw = cfgOverride ?: configProvider() ?: return null
         val base = raw.baseUrls.firstOrNull()?.trim()?.trimEnd('/').orEmpty()
-        val cachedUid = resolvedUserIds["$base|${raw.token.trim().hashCode()}"]
+        val cachedUid = resolvedUserIds["$base|${raw.token?.trim().orEmpty().hashCode()}"]
         val cfg = if (!cachedUid.isNullOrBlank() && (raw.userId.isNullOrBlank() || raw.userId.equals("me", ignoreCase = true))) {
             raw.copy(userId = cachedUid)
         } else raw

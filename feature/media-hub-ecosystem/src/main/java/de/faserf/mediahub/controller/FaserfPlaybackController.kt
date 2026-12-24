@@ -344,7 +344,7 @@ class FaserfPlaybackController(
 
     private fun updateQueue(next: List<PlaybackTrack>, message: String? = null) {
         _uiState.value = _uiState.value.copy(queue = next, statusMessage = message ?: _uiState.value.statusMessage)
-        outbox.enqueue(OutboxMutation(MutationKind.QUEUE_SAVE, JSONObject().put("ids", next.map { it.id }).toString(), System.currentTimeMillis()))
+        outbox.enqueue(OutboxMutation(kind = MutationKind.QUEUE_SAVE, payloadJson = JSONObject().put("ids", next.map { it.id }).toString(), timestampMs = System.currentTimeMillis()))
         scope.launch { api.syncOutbox(outbox.toBatchRequestJson()) }
     }
 
