@@ -134,7 +134,7 @@ export function VideoSettingsModal({
               disabled={refreshing}
               className="flex items-center gap-1 rounded-lg border border-border-strong bg-surface-2/70 px-2.5 py-1 hover:bg-surface-3/80 disabled:opacity-50"
             >
-              <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} /> Refresh Rules
+              <RefreshCw className={`h-3 w-3 ${refreshing ? "faserf-nonlinear-spin" : ""}`} /> Refresh Rules
             </button>
             <button type="button" onClick={onClose} aria-label="Close video settings" className="rounded-lg p-1 hover:bg-surface-2">
               <X className="h-4 w-4" />
