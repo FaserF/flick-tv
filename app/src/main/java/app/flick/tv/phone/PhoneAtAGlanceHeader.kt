@@ -23,7 +23,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,11 +87,26 @@ fun PhoneAtAGlanceHeader(
     var dateLabel by remember { mutableStateOf(OsDateTimeFormat.formatShortDate(context, Date())) }
     var calendarSummary by remember { mutableStateOf<SmartCalendarSummary?>(null) }
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            dateLabel = OsDateTimeFormat.formatShortDate(context, Date())
-            delay(30_000L)
+    DisposableEffect(context) {
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
         }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                dateLabel = OsDateTimeFormat.formatShortDate(context, Date())
+            }
+        }
+        runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                context.registerReceiver(receiver, filter)
+            }
+        }
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
     }
     LaunchedEffect(haEntities.size) {
         val haCalCount = haEntities.count { it.domain == "calendar" && it.state.equals("on", true) }

@@ -6,9 +6,13 @@ import app.flick.tv.apps.AppEntry
 import app.flick.tv.home.PixelPhoneDefaults
 import de.faserf.common.FaserfLogger
 import de.faserf.common.FaserfRuntimeConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -233,8 +237,11 @@ object PhoneWorkspaceCodec {
 
 class PhoneWorkspaceStore(context: Context) {
     private val file = File(context.applicationContext.filesDir, FILE_NAME)
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow(readFromDisk())
     val state: StateFlow<PhoneWorkspaceState> = _state.asStateFlow()
+    @Volatile private var pendingSave: PhoneWorkspaceState? = null
+    private val saveRunning = java.util.concurrent.atomic.AtomicBoolean(false)
 
     val current: PhoneWorkspaceState get() = _state.value
 
@@ -272,14 +279,31 @@ class PhoneWorkspaceStore(context: Context) {
 
     private fun save(next: PhoneWorkspaceState) {
         _state.value = next
-        runCatching {
-            val tmp = File(file.parentFile, "$FILE_NAME.tmp")
-            tmp.writeText(PhoneWorkspaceCodec.encode(next), Charsets.UTF_8)
-            if (!tmp.renameTo(file)) {
-                file.writeText(PhoneWorkspaceCodec.encode(next), Charsets.UTF_8)
-                tmp.delete()
+        pendingSave = next
+        if (saveRunning.compareAndSet(false, true)) {
+            ioScope.launch {
+                try {
+                    while (true) {
+                        val snapshot = pendingSave ?: break
+                        pendingSave = null
+                        runCatching {
+                            val encoded = PhoneWorkspaceCodec.encode(snapshot)
+                            val tmp = File(file.parentFile, "$FILE_NAME.tmp")
+                            tmp.writeText(encoded, Charsets.UTF_8)
+                            if (!tmp.renameTo(file)) {
+                                file.writeText(encoded, Charsets.UTF_8)
+                                tmp.delete()
+                            }
+                        }.onFailure { FaserfLogger.w("PhoneWorkspaceStore", "Save failed", it) }
+                    }
+                } finally {
+                    saveRunning.set(false)
+                    if (pendingSave != null && saveRunning.compareAndSet(false, true)) {
+                        save(pendingSave!!)
+                    }
+                }
             }
-        }.onFailure { FaserfLogger.w("PhoneWorkspaceStore", "Save failed", it) }
+        }
     }
 
     companion object {

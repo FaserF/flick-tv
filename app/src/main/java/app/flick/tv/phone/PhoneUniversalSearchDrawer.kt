@@ -50,6 +50,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -86,7 +87,10 @@ import app.flick.tv.apps.AppEntry
 import app.flick.tv.homeassistant.HaControl
 import de.faserf.feature.pixelai.PixelAppSuggestionsRow
 import de.faserf.hamqtt.PhoneNotificationBadge
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private enum class ProfileTab { PERSONAL, WORK }
 
@@ -142,10 +146,27 @@ fun PhoneUniversalSearchDrawer(
     val privateApps = remember(apps) { apps.filter { it.isPrivateSpace } }
     val hasWorkTab = workProfile != null || workApps.isNotEmpty()
     val activeProfileApps = if (activeProfileTab == ProfileTab.WORK && hasWorkTab) workApps else personalApps
+    val searchIndex = remember(activeProfileApps) { PhoneSearchIndex(activeProfileApps) }
 
     var contactMatches by remember { mutableStateOf<List<PhoneContactMatch>>(emptyList()) }
+    var shortcutIndex by remember { mutableStateOf<List<PhoneShortcutMatch>>(emptyList()) }
     var shortcutMatches by remember { mutableStateOf<List<PhoneShortcutMatch>>(emptyList()) }
     var appSearchHits by remember { mutableStateOf<List<IndexedSearchHit>>(emptyList()) }
+
+    DisposableEffect(Unit) {
+        onDispose { PhoneAppSearchIndexer.closeSession() }
+    }
+
+    // One-shot async A-Z shortcut index so keystrokes never trigger 30x Binder IPCs.
+    LaunchedEffect(personalApps.size) {
+        shortcutIndex = withContext(Dispatchers.IO) {
+            personalApps.flatMap { app ->
+                PhoneShortcuts.loadForPackage(context, app.packageName, limit = 3).map { sc ->
+                    PhoneShortcutMatch(app.packageName, sc.id, sc.shortLabel.ifBlank { sc.longLabel }, sc.intentUri)
+                }
+            }.filter { it.label.isNotBlank() }
+        }
+    }
 
     val unlockLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (res.resultCode == Activity.RESULT_OK) {
@@ -161,7 +182,7 @@ fun PhoneUniversalSearchDrawer(
         }
     }
 
-    LaunchedEffect(searchQuery, apps.size) {
+    LaunchedEffect(searchQuery, shortcutIndex) {
         val q = searchQuery.trim()
         if (q.length < 2) {
             contactMatches = emptyList()
@@ -169,12 +190,10 @@ fun PhoneUniversalSearchDrawer(
             appSearchHits = emptyList()
             return@LaunchedEffect
         }
+        delay(90L)
+        val ql = q.lowercase()
+        shortcutMatches = shortcutIndex.filter { it.label.lowercase().contains(ql) }.take(4)
         contactMatches = LocalCalendarAndContactsProvider.searchContacts(context, q)
-        shortcutMatches = LocalCalendarAndContactsProvider.searchShortcuts(
-            context = context,
-            query = q,
-            packages = personalApps.map { it.packageName },
-        )
         appSearchHits = PhoneAppSearchIndexer.search(context, q, limit = 6)
     }
 
@@ -184,8 +203,8 @@ fun PhoneUniversalSearchDrawer(
         }
     }
 
-    val searchResults = remember(searchQuery, activeProfileApps, config.hiddenPackages, homeControls, appSearchHits) {
-        val base = PhoneSearchEngine.search(searchQuery, activeProfileApps, config.hiddenPackages, homeControls)
+    val searchResults = remember(searchQuery, searchIndex, config.hiddenPackages, homeControls, appSearchHits) {
+        val base = PhoneSearchEngine.search(searchQuery, activeProfileApps, config.hiddenPackages, homeControls, precomputed = searchIndex)
         if (appSearchHits.isEmpty()) base
         else {
             val hitPkgs = appSearchHits.map { it.packageName }.toSet()

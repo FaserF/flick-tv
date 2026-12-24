@@ -43,7 +43,7 @@ class FleetUpdateOrchestrator(
     private val mqtt: MqttClientManager,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
-    private val http = OkHttpClient.Builder()
+    private val http = BridgeHttpClient.newBuilder()
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(45, TimeUnit.SECONDS)
         .followRedirects(true)
