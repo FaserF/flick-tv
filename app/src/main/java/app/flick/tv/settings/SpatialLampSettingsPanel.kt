@@ -17,11 +17,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.*
+import app.flick.tv.R
 import de.faserf.ambilight.LampDistance
 import de.faserf.ambilight.LampZone
 import de.faserf.ambilight.RoomPresets
@@ -69,8 +71,8 @@ fun SpatialLampSettingsDialog(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
-                    Text("Räumliche Licht-Steuerung & Ambilight", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Position, Entfernung, harte Min-/Max-Helligkeit & Nacht-Limit", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                    Text(stringResource(R.string.spatial_lights_title), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.spatial_lights_subtitle), color = Color(0xFF94A3B8), fontSize = 12.sp)
                 }
                 SpatialPill("Schließen", onClick = onClose, icon = Icons.Default.Close)
             }

@@ -189,4 +189,9 @@
     <string name="tv_row_for_you_jellyfin">Für dich · Jellyfin</string>
     <string name="tv_row_your_apps">Deine Apps</string>
     <string name="tv_row_smart_feed">Smart Feed</string>
+    <string name="omnidesk_section_room_monitor">Raum-Ambilight &amp; Monitor-Strip</string>
+    <string name="omnidesk_section_keyboard_case">Tastatur LEDs &amp; Case</string>
+    <string name="omnidesk_section_pc_logitech">Windows PC &amp; Logitech</string>
+    <string name="spatial_lights_title">Räumliche Licht-Steuerung &amp; Ambilight</string>
+    <string name="spatial_lights_subtitle">Position, Entfernung, harte Min-/Max-Helligkeit &amp; Nacht-Limit</string>
 </resources>

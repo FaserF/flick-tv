@@ -100,4 +100,8 @@
     <string name="desk_omni_monitor_off">Monitor Aus</string>
     <string name="desk_omni_sleep">Ruhezustand</string>
     <string name="desk_omni_play_pause">Play/Pause</string>
+    <string name="desk_agents_title">Antigravity Agents</string>
+    <string name="desk_agents_ha_missing">Home Assistant URL und Access-Token unter Plugins → Home Assistant konfigurieren.</string>
+    <string name="desk_agents_wake">Aufwecken</string>
+    <string name="desk_agents_restart">Neu starten</string>
 </resources>

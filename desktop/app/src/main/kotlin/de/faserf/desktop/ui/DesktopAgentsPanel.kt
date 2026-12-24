@@ -31,6 +31,7 @@ import de.faserf.agy.client.HaAgyServiceClient
 import de.faserf.agy.client.HaAgyWsClient
 import de.faserf.agy.model.AgySnapshot
 import de.faserf.agy.quota.AgyQuotaSmartRanker
+import de.faserf.desktop.i18n.tr
 import kotlinx.coroutines.launch
 
 /**
@@ -56,15 +57,15 @@ fun DesktopAgentsPanel(
 
     Column(modifier = modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Antigravity Agents", color = Color(0xFFEEF2F9), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(tr("desk_agents_title"), color = Color(0xFFEEF2F9), fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Button(onClick = {
                 scope.launch {
                     wsClient.fetchSnapshot(haUrl, haToken).onSuccess { snapshot = it; status = "Refreshed" }.onFailure { status = it.message.orEmpty() }
                 }
-            }) { Text("Refresh") }
+            }) { Text(tr("desk_omni_refresh")) }
         }
         if (haUrl.isBlank() || haToken.isBlank()) {
-            Text("Configure Home Assistant URL and access token in Plugins → Home Assistant.", color = Color(0xFF94A3B8))
+            Text(tr("desk_agents_ha_missing"), color = Color(0xFF94A3B8))
             return@Column
         }
         val best = snapshot.instances.firstOrNull()?.let { AgyQuotaSmartRanker.recommendBestSwitch(snapshot.accounts, it.activeAccount) }
@@ -80,8 +81,8 @@ fun DesktopAgentsPanel(
                             Text("${node.state.uppercase()} · G5h ${node.gemini5hPct?.toInt() ?: 0}% · ${node.activeAccount}", color = Color(0xFF94A3B8), fontSize = 12.sp)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { scope.launch { serviceClient.wakeNode(haUrl, haToken, node.entryId) } }) { Text("Wake") }
-                            OutlinedButton(onClick = { scope.launch { serviceClient.restartInstance(haUrl, haToken, node.entryId) } }) { Text("Restart") }
+                            OutlinedButton(onClick = { scope.launch { serviceClient.wakeNode(haUrl, haToken, node.entryId) } }) { Text(tr("desk_agents_wake")) }
+                            OutlinedButton(onClick = { scope.launch { serviceClient.restartInstance(haUrl, haToken, node.entryId) } }) { Text(tr("desk_agents_restart")) }
                         }
                     }
                 }

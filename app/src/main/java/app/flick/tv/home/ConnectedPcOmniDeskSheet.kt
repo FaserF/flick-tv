@@ -13,10 +13,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.*
+import app.flick.tv.R
 import de.faserf.common.EcosystemConfigStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -125,14 +127,14 @@ fun ConnectedPcOmniDeskSheet(
                         color = Color(0xFF38BDF8), fontSize = 12.sp,
                     )
                 }
-                Text("Raum-Ambilight & Monitor-Strip", color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.omnidesk_section_room_monitor), color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RemoteChip("Raum-Ambilight An") { sendCommand("room_ambilight_toggle", JSONObject().put("enabled", true)) }
                     RemoteChip("Raum-Ambilight Aus") { sendCommand("room_ambilight_toggle", JSONObject().put("enabled", false)) }
                     RemoteChip("Monitor-Strip An") { sendCommand("monitor_ambilight_power", JSONObject().put("power", true)) }
                     RemoteChip("Monitor-Strip Aus") { sendCommand("monitor_ambilight_power", JSONObject().put("power", false)) }
                 }
-                Text("Tastatur LEDs & Case", color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.omnidesk_section_keyboard_case), color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RemoteChip("Win11 LampArray") { sendCommand("keyboard_source", JSONObject().put("mode", "win11_lamparray")) }
                     RemoteChip("Screen Ambilight") { sendCommand("keyboard_source", JSONObject().put("mode", "screen_ambilight")) }
@@ -140,7 +142,7 @@ fun ConnectedPcOmniDeskSheet(
                     RemoteChip("Case LED An") { sendCommand("pc_case_light", JSONObject().put("power", true)) }
                     RemoteChip("Case LED Aus") { sendCommand("pc_case_light", JSONObject().put("power", false)) }
                 }
-                Text("Windows PC & Logitech", color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.omnidesk_section_pc_logitech), color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RemoteChip("Monitor Aus") { sendCommand("pc_action", JSONObject().put("command", "monitor_off")) }
                     RemoteChip("Sperren") { sendCommand("pc_action", JSONObject().put("command", "lock")) }
