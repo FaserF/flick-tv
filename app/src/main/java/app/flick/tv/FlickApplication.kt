@@ -6,6 +6,7 @@ import android.content.ComponentCallbacks2
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
+import coil.imageLoader
 import coil.memory.MemoryCache
 import de.faserf.cinema.watchnext.CinemaWatchNextSyncWorker
 import de.faserf.ecosystem.http.FaserfHttpPool
@@ -66,6 +67,10 @@ class FlickApplication : Application(), ImageLoaderFactory {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE) {
+            runCatching { app.flick.tv.phone.PhoneIconCache.trim(level) }
+            runCatching { imageLoader.memoryCache?.trimMemory(level) }
+        }
         if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
             _trimMemoryEvents.tryEmit(level)
         }
@@ -75,6 +80,7 @@ class FlickApplication : Application(), ImageLoaderFactory {
         val lowRam = isLowRamDevice
         return ImageLoader.Builder(this)
             .okHttpClient { FaserfHttpPool.client(connectTimeoutMs = 6_000, readTimeoutMs = 12_000) }
+            .respectCacheHeaders(false)
             .allowRgb565(true)
             .crossfade(false)
             .bitmapFactoryMaxParallelism(if (lowRam) 2 else 4)

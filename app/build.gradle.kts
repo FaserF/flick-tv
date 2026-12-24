@@ -29,8 +29,11 @@ android {
         applicationId = "de.fabiseitz.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 273
-        versionName = "0.5.3"
+        versionCode = 274
+        versionName = "0.5.4"
+        androidResources {
+            localeFilters += listOf("en", "de")
+        }
         buildConfigField("Boolean", "TV_ONLY", tvOnly.toString())
         buildConfigField("String", "TARGET_ABI", "\"${targetAbi ?: "universal"}\"")
         if (targetAbi != null) {
@@ -111,18 +114,18 @@ dependencies {
     implementation(project(":feature:pixel-ai"))
     implementation(project(":feature:integrations"))
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
-    implementation("de.faserf:updater-core:9.1.0")
-    implementation("de.faserf:updater-ui:9.1.0")
-    implementation("de.faserf:virtual-apps-core:9.1.0")
-    implementation("de.faserf:settings-ui:9.1.0")
-    implementation("de.faserf:tv-remote-core:9.1.0")
-    implementation("de.faserf:hermes-virtual-apps:9.1.0")
-    implementation("de.faserf:automation-core:9.1.0")
-    implementation("de.faserf:cast-core:9.1.0")
-    implementation("de.faserf:cinema-protocol-core:9.1.0")
-    implementation("de.faserf:video-bridge-core:9.1.0")
-    implementation("de.faserf:media-core:9.1.0")
-    implementation("de.faserf:plugin-core:9.1.0")
+    implementation("de.faserf:updater-core:9.1.1")
+    implementation("de.faserf:updater-ui:9.1.1")
+    implementation("de.faserf:virtual-apps-core:9.1.1")
+    implementation("de.faserf:settings-ui:9.1.1")
+    implementation("de.faserf:tv-remote-core:9.1.1")
+    implementation("de.faserf:hermes-virtual-apps:9.1.1")
+    implementation("de.faserf:automation-core:9.1.1")
+    implementation("de.faserf:cast-core:9.1.1")
+    implementation("de.faserf:cinema-protocol-core:9.1.1")
+    implementation("de.faserf:video-bridge-core:9.1.1")
+    implementation("de.faserf:media-core:9.1.1")
+    implementation("de.faserf:plugin-core:9.1.1")
     implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.32.0")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.activity:activity-compose:1.9.3")

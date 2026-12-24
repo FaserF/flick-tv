@@ -4,6 +4,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+composeCompiler {
+    stabilityConfigurationFile = rootProject.layout.projectDirectory.file("compose_stability.conf")
+}
+
 android {
     namespace = "de.faserf.antigravity"
     compileSdk = 35
@@ -27,9 +31,9 @@ android {
 
 dependencies {
     api(project(":core:faserf-common"))
-    api("de.faserf:agy-core:9.1.0")
-    implementation("de.faserf:compose-designsystem:9.1.0")
-    implementation("de.faserf:updater-shizuku:9.1.0")
+    api("de.faserf:agy-core:9.1.1")
+    implementation("de.faserf:compose-designsystem:9.1.1")
+    implementation("de.faserf:updater-shizuku:9.1.1")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.ui:ui")

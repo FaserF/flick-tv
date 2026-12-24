@@ -110,7 +110,7 @@ class AndroidCatalogue(context: Context) {
         val manager = context.packageManager
         val homes = homePackages()
         val isTvDevice = de.faserf.common.DeviceModeHelper.isTvHardware(context)
-        val ecoPrefs = de.faserf.common.EcosystemConfigStore(context).current
+        val ecoPrefs = de.faserf.common.EcosystemConfigStore.get(context).current
         val sem = Semaphore(4)
 
         val entries = if (isTvDevice) {

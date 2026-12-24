@@ -37,7 +37,7 @@ class CinemaVaultManager(
 ) {
     private val appContext = context.applicationContext
     private val ecosystemConfigStore: EcosystemConfigStore by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        EcosystemConfigStore(appContext)
+        EcosystemConfigStore.get(appContext)
     }
     private val prefs: SharedPreferences = createEncryptedPrefs(appContext)
     private val clients = ConcurrentHashMap<String, MediaServerApiClient>()

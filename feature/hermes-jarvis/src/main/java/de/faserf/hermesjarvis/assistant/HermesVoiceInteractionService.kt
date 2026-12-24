@@ -267,7 +267,7 @@ private class HermesVoiceSession(context: Context) : VoiceInteractionSession(con
         scope.launch {
             val answer = runCatching {
                 withContext(Dispatchers.IO) {
-                    val cfg = EcosystemConfigStore(context).current
+                    val cfg = EcosystemConfigStore.get(context).current
                     val q = rawQuery.lowercase(Locale.ROOT)
                     val insight = when {
                         listOf("light", "licht", "lamp", "lampe", "ambi").any { q.contains(it) } ->

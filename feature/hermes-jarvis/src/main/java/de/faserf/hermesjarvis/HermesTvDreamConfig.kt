@@ -84,7 +84,7 @@ object HermesTvDreamConfig {
     )
 
     fun getSettings(context: Context): TvDreamSettings {
-        val eco = EcosystemConfigStore(context).current
+        val eco = EcosystemConfigStore.get(context).current
         val wall = UnifiedWallpaperStore.get(context)
         val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return TvDreamSettings(

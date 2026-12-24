@@ -42,7 +42,7 @@ class FaserfMediaLibraryService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
-        configStore = EcosystemConfigStore(this)
+        configStore = EcosystemConfigStore.get(this)
         val okHttp = FaserfHttpPool.client(connectTimeoutMs = 10_000, readTimeoutMs = 30_000)
             .newBuilder()
             .addInterceptor { chain ->

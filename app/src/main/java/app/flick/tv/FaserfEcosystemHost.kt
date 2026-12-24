@@ -78,43 +78,33 @@ sealed interface EcosystemOverlay {
  * Hosts centralized `CastReceiverServer` + `NsdCastDiscovery` alongside `TvCompanionServer`.
  */
 class FaserfEcosystemHost(private val context: Context) {
-    val configStore = EcosystemConfigStore(context)
+    val configStore = EcosystemConfigStore.get(context)
     val tuning = TuningConfigStore(context)
     val backupSync = RemoteBackupSyncClient(configStore)
     val haLiveRepo: HaLiveStateRepository by lazy {
-        HaLiveStateRepository(cacheFile = File(context.applicationContext.filesDir, "ha_live_cache_v1.json"))
+        HaLiveStateRepository(
+            cacheFile = File(context.applicationContext.filesDir, "ha_live_cache_v1.json"),
+            context = context.applicationContext,
+        )
     }
     val mediaTabRepo: MediaTabRepository by lazy {
         MediaTabRepository(context.applicationContext, configStore)
     }
     val hermesDomainClient: HermesDomainClient by lazy {
-        val hub = HermesHubClient(
-            baseUrlProvider = { configStore.current.hermesHubUrl.ifBlank { configStore.current.hermesUrl } },
-            tokenProvider = { configStore.current.hermesToken },
+        HermesDomainClient(
+            hub = HermesHubClient({ configStore.current.hermesHubUrl.ifBlank { configStore.current.hermesUrl } }, { configStore.current.hermesToken }),
+            cache = HermesOfflineCache(File(context.applicationContext.filesDir, "hermes_domain_cache.json")),
         )
-        val cache = HermesOfflineCache(File(context.applicationContext.filesDir, "hermes_domain_cache.json"))
-        HermesDomainClient(hub = hub, cache = cache)
     }
-    val prewarmer: LauncherPrewarmer by lazy { LauncherPrewarmer(this) }
+    val prewarmer: LauncherPrewarmer by lazy { LauncherPrewarmer(this, context.applicationContext) }
     val playbackController: de.faserf.mediahub.controller.FaserfPlaybackController by lazy {
-        de.faserf.mediahub.controller.FaserfPlaybackController.getOrCreate(
-            context = context,
-            configStore = configStore,
-            castDiscovery = castDiscovery,
-            castPairedPeerStore = castPeerStore,
-        )
+        de.faserf.mediahub.controller.FaserfPlaybackController.getOrCreate(context, configStore, castDiscovery = castDiscovery, castPairedPeerStore = castPeerStore)
     }
     val cinemaSettingsStore: CinemaSettingsStore by lazy { CinemaSettingsStore(context.applicationContext) }
     val cinemaVaultManager: CinemaVaultManager by lazy { CinemaVaultManager(context.applicationContext) }
     val cinemaOfflineStore: CinemaOfflineStore by lazy { CinemaOfflineStore(context.applicationContext) }
     val cinemaCoordinator: CinemaSessionCoordinator by lazy {
-        CinemaSessionCoordinator(
-            context = context.applicationContext,
-            vaultManager = cinemaVaultManager,
-            settingsStore = cinemaSettingsStore,
-            castPeerRegistry = castDiscovery.registry,
-            pairedStore = castPeerStore,
-        )
+        CinemaSessionCoordinator(context.applicationContext, cinemaVaultManager, cinemaSettingsStore, castPeerRegistry = castDiscovery.registry, pairedStore = castPeerStore)
     }
     val videoHubController: VideoHubController by lazy {
         VideoHubController(
@@ -300,11 +290,29 @@ class FaserfEcosystemHost(private val context: Context) {
         _overlay.value = EcosystemOverlay.None
     }
 
-    suspend fun syncCinemaVault() {
+    suspend fun syncCinemaVault() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         runCatching {
             cinemaVaultManager.syncFromEcosystemConfig()
             cinemaVaultManager.ensureAllUserIdsResolved()
         }.onFailure { FaserfLogger.w("EcosystemHost", "Cinema vault sync failed: ${it.message}", it) }
+    }
+
+    fun onForegroundChanged(active: Boolean) {
+        prewarmer.onForegroundChanged(active)
+        if (active) {
+            haLiveRepo.resume()
+            playbackController.resumeSocket()
+            if (castReceiverServer?.isRunning == true) {
+                runCatching { castDiscovery.start() }
+                runCatching { googleCastBridge.start() }
+            }
+        } else {
+            haLiveRepo.pause()
+            playbackController.pauseSocket()
+            runCatching { castDiscovery.stop() }
+            runCatching { googleCastBridge.stop() }
+            if (configStore.current.agyPluginEnabled) runCatching { agyController.wsClient.close() }
+        }
     }
 
     fun openSurfaceById(rawId: String, standalone: Boolean = false): Boolean {

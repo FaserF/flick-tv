@@ -261,12 +261,15 @@ class MainActivity : ComponentActivity() {
                                         seerrItems = SeerrWallpaperEngine.fetchRecommendations(ecoCfg)
                                     }
                                 }
-                                LaunchedEffect(unifiedWall.intervalSeconds, unifiedWall.sourceMode, seerrItems.size) {
-                                    while (true) {
-                                        delay(unifiedWall.intervalSeconds.coerceIn(15, 900) * 1000L)
-                                        if (unifiedWall.sourceMode == WallpaperSourceMode.Seerr && seerrItems.isNotEmpty()) {
-                                            seerrIdx = (seerrIdx + 1) % seerrItems.size
-                                        } else UnifiedWallpaperStore.advanceFallback(context)
+                                val wallLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+                                LaunchedEffect(unifiedWall.intervalSeconds, unifiedWall.sourceMode, seerrItems.size, wallLifecycle) {
+                                    androidx.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                                        while (true) {
+                                            delay(unifiedWall.intervalSeconds.coerceIn(15, 900) * 1000L)
+                                            if (unifiedWall.sourceMode == WallpaperSourceMode.Seerr && seerrItems.isNotEmpty()) {
+                                                seerrIdx = (seerrIdx + 1) % seerrItems.size
+                                            } else UnifiedWallpaperStore.advanceFallback(context)
+                                        }
                                     }
                                 }
                                 LaunchedEffect(isPhoneMode) { configureWindowMode(isPhoneMode) }
@@ -396,11 +399,10 @@ class MainActivity : ComponentActivity() {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             runCatching {
-                val modes = display?.supportedModes.orEmpty()
-                val target = if (isPhoneMode) modes.maxByOrNull { it.refreshRate } else modes.filter { it.refreshRate <= 60.5f }.maxByOrNull { it.refreshRate }
-                if (target != null && window.attributes.preferredDisplayModeId != target.modeId) {
-                    window.attributes = window.attributes.apply { preferredDisplayModeId = target.modeId }
-                    FaserfLogger.i("Display", "Selected ${target.refreshRate}Hz (phone=$isPhoneMode)")
+                // Phones use 0 (default LTPO 1-120Hz adaptive); TVs cap at <= 60.5Hz.
+                val targetId = if (isPhoneMode) 0 else display?.supportedModes.orEmpty().filter { it.refreshRate <= 60.5f }.maxByOrNull { it.refreshRate }?.modeId ?: 0
+                if (window.attributes.preferredDisplayModeId != targetId) {
+                    window.attributes = window.attributes.apply { preferredDisplayModeId = targetId }
                 }
             }
         }
@@ -423,30 +425,29 @@ class MainActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
     }
 
+    private var aliasSyncJob: kotlinx.coroutines.Job? = null
+    private fun scheduleAliasSync() {
+        aliasSyncJob?.cancel()
+        aliasSyncJob = lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            delay(250L); runCatching { AliasIconManager.sync(this@MainActivity, ecosystem.configStore.current) }
+        }
+    }
     override fun onStart() {
         super.onStart()
         if (::model.isInitialized) {
             model.setContinueAccess(checkSelfPermission(READ_TV_LISTINGS_PERMISSION) == PackageManager.PERMISSION_GRANTED)
-            model.setActive(true); runtime.resume()
-            lifecycleScope.launch {
-                delay(600L)
-                runCatching { ecosystem.startBridge() }
-                runCatching { runtime.updates.refresh() }
-            }
+            model.setActive(true); runtime.resume(); runtime.homeAssistant.resume(); runtime.bridge.resume()
+            ecosystem.onForegroundChanged(true)
+            lifecycleScope.launch { delay(600L); runCatching { ecosystem.startBridge() }; runCatching { runtime.updates.refresh() } }
         }
     }
-
-    override fun onResume() {
-        super.onResume()
-        ecosystem.prewarmer.onForegroundChanged(true)
-        AliasIconManager.sync(this, ecosystem.configStore.current)
-    }
-    override fun onPause() { ecosystem.prewarmer.onForegroundChanged(false); if (::model.isInitialized) runtime.notifications.closeLauncherCamera(); super.onPause() }
+    override fun onResume() { super.onResume(); scheduleAliasSync() }
+    override fun onPause() { if (::model.isInitialized) runtime.notifications.closeLauncherCamera(); super.onPause() }
     override fun onStop() {
-        if (::model.isInitialized) { model.setActive(false); runtime.pause() }
-        AliasIconManager.sync(this, ecosystem.configStore.current)
-        super.onStop()
+        if (::model.isInitialized) { model.setActive(false); runtime.pause(); runtime.homeAssistant.pause(); runtime.bridge.pause() }
+        ecosystem.onForegroundChanged(false); scheduleAliasSync(); super.onStop()
     }
+    override fun onTrimMemory(level: Int) { super.onTrimMemory(level); runCatching { app.flick.tv.phone.PhoneIconCache.trim(level) } }
     override fun finish() { if (isDefaultHomeLauncher()) { ecosystem.closeOverlay(); return }; super.finish() }
 
     private fun isDefaultHomeLauncher(): Boolean =

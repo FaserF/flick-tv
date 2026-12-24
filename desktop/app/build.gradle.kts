@@ -45,10 +45,10 @@ tasks.withType<KotlinCompile>().configureEach {
 dependencies {
     // Pure Kotlin/JVM shared protocol, Ambilight & Cast modules.
     implementation(project(":core:ambilight-core"))
-    implementation("de.faserf:cinema-protocol-core:9.1.0")
-    implementation("de.faserf:cast-core:9.1.0")
-    implementation("de.faserf:plugin-core:9.1.0")
-    implementation("de.faserf:agy-core:9.1.0")
+    implementation("de.faserf:cinema-protocol-core:9.1.1")
+    implementation("de.faserf:cast-core:9.1.1")
+    implementation("de.faserf:plugin-core:9.1.1")
+    implementation("de.faserf:agy-core:9.1.1")
     // Note: media-core, virtual-apps-core, and updater-core are currently Android AAR libraries;
     // desktop mirrors their pure JVM contracts in de.faserf.desktop.state / updates until KMP/JVM jars ship.
 
