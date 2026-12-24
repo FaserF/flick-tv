@@ -111,8 +111,8 @@ class CdpBridge:
                             res = cb(msg.get("params") or {})
                             if asyncio.iscoroutine(res):
                                 asyncio.create_task(res)
-                        except Exception:  # noqa: BLE001
-                            pass
+                        except Exception as exc:  # noqa: BLE001
+                            _LOGGER.debug("CDP event listener %s failed: %s", m, exc)
         except Exception as exc:  # noqa: BLE001
             _LOGGER.debug("CDP read loop closed: %s", exc)
         finally:

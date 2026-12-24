@@ -111,7 +111,7 @@ class PassReceiver:
             raise ValueError("No active Pass pairing session")
         peer_pub = serialization.load_der_public_key(sender_key_der)
         if not isinstance(peer_pub, ec.EllipticCurvePublicKey):
-            raise ValueError("Invalid sender EC public key")
+            raise TypeError("Invalid sender EC public key")
         shared = self.active.private_key.exchange(ec.ECDH(), peer_pub)
         plaintext: bytes | None = None
         last_err: Exception | None = None
@@ -126,7 +126,7 @@ class PassReceiver:
             raise ValueError(f"Failed to decrypt PassPayload with supported info labels: {last_err}") from last_err
         payload = json.loads(plaintext.decode("utf-8"))
         if not isinstance(payload, dict):
-            raise ValueError("PassPayload must be a JSON object")
+            raise TypeError("PassPayload must be a JSON object")
         self.last_transfer = {
             "from": str(payload.get("from") or "Media Hub Mobile"),
             "cookie_count": len(payload.get("cookies") or []),

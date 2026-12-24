@@ -55,6 +55,7 @@ def _routable_base(state: Any, request: Request) -> str:
 def build_cast_router(state: Any, get_user: Any) -> APIRouter:
     router = APIRouter()
     user_auth = [Depends(get_user)]
+    user_dep = Depends(get_user)
 
     @router.get("/api/v1/cast/devices", dependencies=user_auth)
     async def list_cast_devices(refresh: bool = False, include_virtual: bool = False) -> dict[str, Any]:
@@ -117,7 +118,7 @@ def build_cast_router(state: Any, get_user: Any) -> APIRouter:
     async def cast_to_ha_player(
         payload: dict[str, Any],
         request: Request,
-        principal: AuthPrincipal = Depends(get_user),
+        principal: AuthPrincipal = user_dep,
     ) -> dict[str, Any]:
         entity_id = str(payload.get("entity_id") or "")
         track_url = str(payload.get("track_url") or "")
@@ -169,7 +170,7 @@ def build_cast_router(state: Any, get_user: Any) -> APIRouter:
     async def create_remote_cast_url(
         req: RemoteCastUrlRequest,
         request: Request,
-        principal: AuthPrincipal = Depends(get_user),
+        principal: AuthPrincipal = user_dep,
     ) -> dict[str, Any]:
         base = _routable_base(state, request)
         return state.cast.create_signed_stream_url(

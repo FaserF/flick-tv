@@ -115,10 +115,16 @@ def has_public_streaming_plugin(extensions: dict[str, Any]) -> bool:
         if not ext.enabled or ext.is_private or ext.load_error is not None:
             continue
         eid = ext.manifest.id.lower()
-        actions = {a.lower() for a in ext.manifest.actions.keys()}
+        actions = {a.lower() for a in ext.manifest.actions}
         if (actions & STREAMING_ACTIONS) and any(tok in eid for tok in PUBLIC_STREAMING_KEYWORDS):
             return True
     return False
+
+
+def _app_display_name() -> str:
+    from server.config import APP_DISPLAY_NAME
+
+    return APP_DISPLAY_NAME
 
 
 def render_native_handoff_html(deep_link: str, intent_link: str = "") -> str:
@@ -138,7 +144,7 @@ def render_native_handoff_html(deep_link: str, intent_link: str = "") -> str:
         "a{display:inline-block;margin-top:16px;padding:12px 24px;border-radius:999px;"
         "background:#1ed760;color:#000;font-weight:700;text-decoration:none}</style></head>"
         "<body><div class='card'><h2>Sign-in complete</h2>"
-        f"<p style='opacity:.7;font-size:14px'>Reopening {html.escape(__import__('server.config', fromlist=['APP_DISPLAY_NAME']).APP_DISPLAY_NAME)}…</p>"
+        f"<p style='opacity:.7;font-size:14px'>Reopening {html.escape(_app_display_name())}…</p>"
         f"<a id='open-app' href='{safe_primary}'>Open Media Hub App</a></div>"
         "<script>(function(){"
         f"var deep={js_deep},intent={js_intent};"

@@ -5,6 +5,7 @@ titles, and default ports are centralized so renaming the project later stays
 small and predictable.
 
 ## 1. Edit the Canonical Identity File
+
 Update [`app-identity.json`](../app-identity.json) at the repository root:
 
 - `displayName` — UI header, HTML `<title>`, PWA `name`, Cast receiver title, mDNS label
@@ -22,6 +23,7 @@ Both Python (`server/config.py`) and the Web PWA (`web/vite.config.ts` →
 `web/src/config/appIdentity.ts`) read directly from `app-identity.json`.
 
 ## 2. Optional Runtime Overrides (No Rebuild Required)
+
 Set environment variables on Docker Compose / Kubernetes / HA Add-on:
 
 - `APP_DISPLAY_NAME`, `APP_SHORT_NAME`, `APP_SUBTITLE`, `APP_DESCRIPTION`
@@ -29,6 +31,7 @@ Set environment variables on Docker Compose / Kubernetes / HA Add-on:
 - `APP_PACKAGE_ID`, `APP_MDNS_SERVICE`
 
 ## 3. Sync Static / External References
+
 When changing the name permanently across repositories, update:
 
 1. `web/public/manifest.webmanifest` (`name`, `short_name`) — enforced by `server/tests/test_unified_config.py`.
@@ -38,6 +41,7 @@ When changing the name permanently across repositories, update:
 5. Docker Compose stack (`image:`, `container_name:`, network `aliases:`).
 
 ## 4. Thin-Proxy Mode (Optional HA Add-on)
+
 Set `HUB_UPSTREAM_URL` (or HA Add-on option `upstream_hub_url`) to run the
 container solely as an Ingress-safe HTTP/WebSocket reverse proxy targeting a
 central hub instance without spawning local engines or a second database.
