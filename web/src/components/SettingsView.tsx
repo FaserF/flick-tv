@@ -163,7 +163,7 @@ export function SettingsView({
             onClick={() => void handleSyncNow()}
             className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3.5 py-2 text-xs font-semibold text-zinc-950 hover:bg-sky-400 disabled:opacity-50"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} aria-hidden="true" />
+            <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "faserf-nonlinear-spin" : ""}`} aria-hidden="true" />
             {syncing ? t("plugins.syncing") : t("plugins.sync_now")}
           </button>
           {onOpenPlugins && (

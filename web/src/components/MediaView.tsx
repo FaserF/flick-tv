@@ -160,6 +160,7 @@ export function MediaView({ onOpenPlugins }: { onOpenPlugins?: () => void }) {
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-sky-500/20 text-sky-300">
+              {/* @allow-linear-spin: vinyl disc continuous rotation */}
               <Disc3 className={`h-6 w-6 ${isPlaying ? "animate-spin" : ""}`} aria-hidden="true" />
             </div>
             <div className="min-w-0">

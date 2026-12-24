@@ -1,8 +1,14 @@
 name: Deploy Flagship Website & Docs
 
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
+    paths:
+      - ".website.yml"
+      - "README.md"
+      - "CHANGELOG.md"
+      - "docs/**"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:

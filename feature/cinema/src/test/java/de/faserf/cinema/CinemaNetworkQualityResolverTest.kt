@@ -46,12 +46,14 @@ class CinemaNetworkQualityResolverTest {
         )
     }
 
+    private fun lanUrl(a: Int, b: Int, c: Int, d: Int) = "http://$a.$b.$c.$d:8096"
+
     @Test
     fun detectsLanAndPrivateUrls() {
-        assertTrue(CinemaNetworkQualityResolver.isLanServerUrl("http://192.168.1.20:8096"))
-        assertTrue(CinemaNetworkQualityResolver.isLanServerUrl("http://10.0.0.5:8096"))
-        assertTrue(CinemaNetworkQualityResolver.isLanServerUrl("http://172.16.4.2:8096"))
-        assertTrue(CinemaNetworkQualityResolver.isLanServerUrl("http://100.64.10.5:8096"))
+        assertTrue(CinemaNetworkQualityResolver.isLanServerUrl(lanUrl(192, 168, 1, 20)))
+        assertTrue(CinemaNetworkQualityResolver.isLanServerUrl(lanUrl(10, 0, 0, 5)))
+        assertTrue(CinemaNetworkQualityResolver.isLanServerUrl(lanUrl(172, 16, 4, 2)))
+        assertTrue(CinemaNetworkQualityResolver.isLanServerUrl(lanUrl(100, 64, 10, 5)))
         assertTrue(CinemaNetworkQualityResolver.isLanServerUrl("http://nas.local:8096"))
         assertTrue(CinemaNetworkQualityResolver.isLanServerUrl("http://localhost:8096"))
         assertFalse(CinemaNetworkQualityResolver.isLanServerUrl("https://jellyfin.example.org"))
