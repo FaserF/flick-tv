@@ -16,3 +16,5 @@
 -keep class dadb.** { *; }
 -keep class org.eclipse.paho.** { *; }
 -dontwarn org.eclipse.paho.**
+# Optional desktop JavaBeans API referenced by Rhino JSON converter.
+-dontwarn java.beans.**
