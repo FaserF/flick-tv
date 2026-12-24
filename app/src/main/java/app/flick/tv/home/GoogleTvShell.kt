@@ -88,7 +88,7 @@ internal const val SUB_TAB_TOP_INSET_DP = 92
 
 internal fun subTabScrimAlpha(isSubTab: Boolean): Float = if (isSubTab) SUB_TAB_SCRIM_ALPHA else 0f
 
-internal fun shouldCollapseActiveTab(isActive: Boolean, isFocused: Boolean = false): Boolean = false
+internal fun shouldCollapseActiveTab(isActive: Boolean, isFocused: Boolean = false): Boolean = isActive && !isFocused
 
 internal fun topBarGradientStops(isScrolled: Boolean): Array<Pair<Float, Color>> =
     if (isScrolled) {
