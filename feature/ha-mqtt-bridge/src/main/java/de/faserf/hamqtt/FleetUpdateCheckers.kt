@@ -105,7 +105,7 @@ internal class FleetUpdateCheckers(
                 val chosen = AssetSelector.selectAssetForDevice(
                     res.target,
                     isTv = isTvDevice,
-                    supportedAbis = Build.SUPPORTED_ABIS.toList(),
+                    supportedAbis = Build.SUPPORTED_ABIS?.toList().orEmpty(),
                     assetHint = spec.assetHint,
                 )
                 base.copy(
@@ -138,7 +138,7 @@ internal class FleetUpdateCheckers(
         val spec = BuiltInUpdateCatalog.byId(BuiltInUpdateCatalog.ID_LAUNCHER)!!.copy(sourceRef = cfg.launcherRepo)
         val inst = appVersion()
         val res = runCatching {
-            updateRepo.check(cfg.launcherRepo, inst, channel, force = true, abi = Build.SUPPORTED_ABIS.firstOrNull())
+            updateRepo.check(cfg.launcherRepo, inst, channel, force = true, abi = Build.SUPPORTED_ABIS?.firstOrNull())
         }.onFailure { err ->
             if (err is CancellationException) throw err
         }.getOrElse { err ->
@@ -164,7 +164,7 @@ internal class FleetUpdateCheckers(
     suspend fun checkForgejoSpec(spec: BuiltInUpdateSpec, byPkg: Map<String, InstalledAppSummary>, channel: UpdateChannel): ManagedUpdateItem {
         val installed = spec.packageCandidates.firstNotNullOfOrNull { byPkg[it] } ?: return missingItem(spec)
         val res = runCatching {
-            forgejoSource.checkLatest(spec.sourceRef, installed.versionName, channel, isTvDevice, Build.SUPPORTED_ABIS.toList())
+            forgejoSource.checkLatest(spec.sourceRef, installed.versionName, channel, isTvDevice, Build.SUPPORTED_ABIS?.toList().orEmpty())
         }.onFailure { err ->
             if (err is CancellationException) throw err
         }.getOrElse { err ->
@@ -182,7 +182,7 @@ internal class FleetUpdateCheckers(
                 packageName = installed.packageName,
                 slugOrUrl = spec.sourceRef,
                 sourceHint = CustomSourceType.APKMIRROR,
-                arch = Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a",
+                arch = Build.SUPPORTED_ABIS?.firstOrNull() ?: "arm64-v8a",
                 hubResolverUrl = cfg.hermesHubUrl,
                 hubAuthToken = cfg.hermesToken,
             )
