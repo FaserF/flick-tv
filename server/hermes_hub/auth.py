@@ -278,6 +278,10 @@ async def auth_middleware(request: web.Request, handler):
 
 
 async def login_widget(request: web.Request) -> web.Response:
+    from . import config as hub_config
+
+    if not hub_config.AUTH_TELEGRAM_LEGACY_WIDGET_ENABLED:
+        return web.json_response({"error": "Legacy Telegram widget login is disabled"}, status=403)
     from .users import record_user_login
 
     data = dict(request.query) if request.method == "GET" else (await request.json() if request.can_read_body else {})
@@ -434,8 +438,8 @@ async def login_agent(request: web.Request) -> web.Response:
     uid = req_uid if (req_uid and is_allowed(req_uid)) else primary
 
     req_role = str(request.query.get("role") or body.get("role") or "").strip().lower()
-    fname = "Owner" if uid == PRIMARY_OWNER_ID else "Jarvis Agent"
-    uname = "FabiSeitz" if uid == PRIMARY_OWNER_ID else "hermes_e2e"
+    fname = "Owner" if uid == PRIMARY_OWNER_ID else "Hub Agent"
+    uname = "owner" if uid == PRIMARY_OWNER_ID else "hermes_agent"
     profile = record_user_login(uid, first_name=fname, username=uname)
     if req_role in ROLE_PERMISSIONS and uid != PRIMARY_OWNER_ID:
         profile = set_user_role(uid, req_role)

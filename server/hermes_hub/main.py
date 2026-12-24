@@ -50,6 +50,7 @@ from .media_gateway import media_gateway_routes
 from .media_music_routes import register_media_music_routes
 from .memory_routes import memory_routes
 from .mobile_link import mobile_routes
+from .mobile_link_media_routes import mobile_media_routes
 from .news_engine import news_routes
 from .news_reader import news_reader_routes
 from .newsletter import newsletter_routes
@@ -372,6 +373,8 @@ def create_app() -> web.Application:
     app.router.add_get("/api/auth/oidc/config", auth_oidc.oidc_config)
     app.router.add_get("/api/auth/oidc/login", auth_oidc.oidc_login)
     app.router.add_get("/api/auth/oidc/callback", auth_oidc.oidc_callback)
+    app.router.add_get("/api/auth/oidc/{provider}/login", auth_oidc.oidc_provider_login)
+    app.router.add_get("/api/auth/oidc/{provider}/callback", auth_oidc.oidc_provider_callback)
     app.router.add_get("/api/auth/telegram", auth.login_widget)
     app.router.add_post("/api/auth/telegram", auth.login_widget)
     app.router.add_get("/api/auth/telegram/native", auth.login_telegram_native_page)
@@ -396,6 +399,7 @@ def create_app() -> web.Application:
     app.router.add_routes(conductor_routes)
     app.router.add_get("/v1/events", conductor_events)
     app.router.add_routes(mobile_routes)
+    app.router.add_routes(mobile_media_routes)
     app.router.add_routes(update_routes)
     app.router.add_routes(updates_v1_routes)
     app.router.add_routes(notification_router_routes)

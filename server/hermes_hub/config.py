@@ -26,14 +26,34 @@ DATA_DIR = os.getenv("HUB_DATA_DIR", "/data")
 # Optional OpenID Connect (OIDC) SSO configuration
 OIDC_ENABLED = os.getenv("OIDC_ENABLED", "false").strip().lower() in ("1", "true", "yes", "on")
 OIDC_FORCE_SSO = os.getenv("OIDC_FORCE_SSO", "false").strip().lower() in ("1", "true", "yes", "on")
-OIDC_SEAMLESS_SSO = os.getenv("OIDC_SEAMLESS_SSO", "true").strip().lower() in ("1", "true", "yes", "on")
+OIDC_SEAMLESS_SSO = os.getenv("OIDC_SEAMLESS_SSO", "false").strip().lower() in ("1", "true", "yes", "on")
 OIDC_ISSUER_URL = os.getenv("OIDC_ISSUER_URL", "").strip().rstrip("/")
 OIDC_CLIENT_ID = os.getenv("OIDC_CLIENT_ID", "").strip()
 OIDC_CLIENT_SECRET = os.getenv("OIDC_CLIENT_SECRET", "").strip()
-OIDC_PROVIDER_NAME = os.getenv("OIDC_PROVIDER_NAME", "SSO via OIDC").strip() or "SSO via OIDC"
+OIDC_PROVIDER_NAME = os.getenv("OIDC_PROVIDER_NAME", "Home Assistant SSO").strip() or "Home Assistant SSO"
 OIDC_SCOPES = os.getenv("OIDC_SCOPES", "openid profile email").strip() or "openid profile email"
 OIDC_ALLOWED_EMAILS = {e.strip().lower() for e in os.getenv("OIDC_ALLOWED_EMAILS", "").split(",") if e.strip()}
 OIDC_ALLOWED_SUBS = {s.strip() for s in os.getenv("OIDC_ALLOWED_SUBS", "").split(",") if s.strip()}
+
+# Native Telegram OIDC (https://oauth.telegram.org) & auth feature flags
+AUTH_TELEGRAM_LEGACY_WIDGET_ENABLED = os.getenv("AUTH_TELEGRAM_LEGACY_WIDGET_ENABLED", "false").strip().lower() in (
+    "1",
+    "true",
+    "yes",
+    "on",
+)
+AUTH_TELEGRAM_OIDC_ENABLED = os.getenv("AUTH_TELEGRAM_OIDC_ENABLED", "false").strip().lower() in (
+    "1",
+    "true",
+    "yes",
+    "on",
+)
+AUTH_TELEGRAM_AUTO_SSO = os.getenv("AUTH_TELEGRAM_AUTO_SSO", "true").strip().lower() in ("1", "true", "yes", "on")
+TELEGRAM_OIDC_ISSUER_URL = os.getenv("TELEGRAM_OIDC_ISSUER_URL", "https://oauth.telegram.org").strip().rstrip("/")
+TELEGRAM_OIDC_CLIENT_ID = os.getenv("TELEGRAM_OIDC_CLIENT_ID", "").strip()
+TELEGRAM_OIDC_CLIENT_SECRET = os.getenv("TELEGRAM_OIDC_CLIENT_SECRET", "").strip()
+TELEGRAM_OIDC_SCOPES = os.getenv("TELEGRAM_OIDC_SCOPES", "openid profile").strip() or "openid profile"
+TELEGRAM_OIDC_PROVIDER_NAME = os.getenv("TELEGRAM_OIDC_PROVIDER_NAME", "Telegram SSO").strip() or "Telegram SSO"
 
 _raw_secret = os.getenv("HUB_SESSION_SECRET", "").strip()
 if not _raw_secret:
