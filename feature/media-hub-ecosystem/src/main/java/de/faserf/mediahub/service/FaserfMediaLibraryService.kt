@@ -46,22 +46,27 @@ class FaserfMediaLibraryService : MediaLibraryService() {
         val okHttp = FaserfHttpPool.client(connectTimeoutMs = 10_000, readTimeoutMs = 30_000)
             .newBuilder()
             .addInterceptor { chain ->
-                val reqUrl = chain.request().url.toString()
-                val builder = chain.request().newBuilder()
-                val extra = urlHeaders[reqUrl]
-                if (extra != null) {
-                    extra.forEach { (k, v) -> if (k.isNotBlank()) builder.header(k, v) }
-                } else {
-                    val token = configStore.current.mediaHubToken.trim()
-                    if (token.isNotBlank() && chain.request().header("Authorization") == null) {
-                        builder.header("Authorization", "Bearer $token")
-                    }
-                }
+                val req = chain.request()
+                val reqUrl = req.url.toString()
+                val resolved = MusicStreamAuthPolicy.resolveHeadersForRequest(
+                    requestUrl = reqUrl,
+                    explicitHeaders = urlHeaders[reqUrl].orEmpty(),
+                    hasExplicitAuthorization = req.header("Authorization") != null,
+                    mediaHubUrl = configStore.current.mediaHubUrl,
+                    mediaHubToken = configStore.current.mediaHubToken,
+                    jellyfinUrl = configStore.current.jellyfinUrl,
+                    jellyfinToken = configStore.current.jellyfinApiKey,
+                )
+                val builder = req.newBuilder()
+                resolved.forEach { (k, v) -> builder.header(k, v) }
                 chain.proceed(builder.build())
             }
             .build()
 
-        val dataSourceFactory = OkHttpDataSource.Factory(okHttp)
+        val dataSourceFactory = MusicOfflineCacheProvider.wrapDataSourceFactory(
+            context = this,
+            upstream = OkHttpDataSource.Factory(okHttp),
+        )
         val renderersFactory = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(
                 context: android.content.Context,

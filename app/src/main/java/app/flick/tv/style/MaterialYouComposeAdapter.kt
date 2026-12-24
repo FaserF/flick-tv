@@ -9,7 +9,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.palette.graphics.Palette
-import coil.ImageLoader
+import coil.imageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import de.faserf.common.FaserfLogger
@@ -116,7 +116,7 @@ fun MonetPaletteArgb.toTvColorScheme(): androidx.tv.material3.ColorScheme =
 object WallpaperPaletteExtractor {
     suspend fun extractSeeds(context: Context, model: Any?): List<Int> = withContext(Dispatchers.IO) {
         if (model == null || (model is String && model.isBlank())) return@withContext emptyList()
-        val loader = ImageLoader(context.applicationContext)
+        val loader = context.applicationContext.imageLoader
         val req = ImageRequest.Builder(context.applicationContext)
             .data(model)
             .size(128, 128)

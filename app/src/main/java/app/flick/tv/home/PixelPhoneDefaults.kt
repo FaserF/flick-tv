@@ -23,7 +23,6 @@ object PixelPhoneDefaults {
     )
 
     private val DEFAULT_HOME_CANDIDATES = listOf(
-        VirtualApps.VIDEO_PKG,
         VirtualApps.TV_REMOTE_PKG,
         VirtualApps.LAUNCHER_PKG,
         "com.google.android.gm",
@@ -102,7 +101,6 @@ object PixelPhoneDefaults {
         val virtualFallback = listOf(
             VirtualApps.CINEMA_PKG,
             VirtualApps.MUSIC_PKG,
-            VirtualApps.VIDEO_PKG,
             VirtualApps.TV_REMOTE_PKG,
         )
         fun isVirtual(pkg: String): Boolean =

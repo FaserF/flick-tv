@@ -201,7 +201,7 @@ internal class HermesDjHandler(
     fun cinemaMode(forced: Boolean?) {
         val enable = forced ?: !tuningStore.current.ambilightEnabled
         tuningStore.update { it.copy(ambilightEnabled = enable) }
-        onSelectTab(LauncherTab.MoviesTv)
+        onSelectTab(LauncherTab.Movies)
         onMessage("Cinema Mode ${if (enable) "enabled" else "disabled"}")
     }
 }

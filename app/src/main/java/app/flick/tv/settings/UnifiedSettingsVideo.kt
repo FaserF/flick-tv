@@ -39,28 +39,20 @@ internal fun buildVideoBackendSection(
 
     return SettingsSection(
         id = "section_video_bridge",
-        title = "Video Bridge",
-        subtitle = "Active backend: $activeLabel (${installed.size} detected)",
+        title = "YouTube & Trailer Bridge",
+        subtitle = "External player: $activeLabel (${installed.size} detected)",
         iconKey = "video",
         iconTint = SettingsTone.AMBER,
         order = 5,
-        keywords = listOf("video", "youtube", "smarttube", "morphe", "revanced", "backend", "hide", "icons"),
+        keywords = listOf("video", "youtube", "smarttube", "morphe", "revanced", "trailer", "backend"),
         groups = listOf(
             SettingsCardGroup(
                 id = "video_backend_controls",
-                title = "4-Tier Priority & Sign-In",
+                title = "External YouTube Priority & Previews",
                 entries = listOf(
-                    SettingsEntry.Action(
-                        id = "open_video_hub",
-                        title = "Open Video Hub",
-                        summary = "Subscriptions, recommendations, history & instant search",
-                        iconKey = "video",
-                        iconTint = SettingsTone.AMBER,
-                        onClick = onOpenVideo,
-                    ),
                     SettingsEntry.SingleChoice(
                         id = "video_backend_priority",
-                        title = "Backend Priority",
+                        title = "Preferred YouTube / Trailer App",
                         selectedId = cfg.videoBackendPreference,
                         options = tierOptions,
                         onSelect = { v -> configStore.update { it.copy(videoBackendPreference = v) } },
@@ -72,7 +64,7 @@ internal fun buildVideoBackendSection(
                         iconKey = "settings",
                         onClick = {
                             if (activeBackend == null) {
-                                onMessage("Install a supported video backend first")
+                                onMessage("Install a supported YouTube client first")
                             } else {
                                 val intent = VideoBridgeIntentBuilder.buildSetupLaunchIntent(context, activeBackend)
                                 if (intent != null && runCatching { context.startActivity(intent) }.isSuccess) {
@@ -83,16 +75,9 @@ internal fun buildVideoBackendSection(
                             }
                         },
                     ),
-                    SettingsEntry.Toggle(
-                        id = "hide_managed_icons",
-                        title = "Auto-Hide Managed Media Icons",
-                        summary = "Hide raw YouTube, SmartTube, Spotify & YT Music icons from the grid",
-                        checked = cfg.hideManagedMediaIcons,
-                        onCheckedChange = { v -> configStore.update { it.copy(hideManagedMediaIcons = v) } },
-                    ),
                     SettingsEntry.StatusPill(
                         id = "video_detected_list",
-                        title = "Detected Backends",
+                        title = "Detected YouTube Apps",
                         summary = installed.joinToString(" · ") { it.displayLabel }.ifBlank { "None" },
                         statusLabel = "${installed.size} found",
                         tone = if (installed.isNotEmpty()) SettingsTone.SUCCESS else SettingsTone.AMBER,

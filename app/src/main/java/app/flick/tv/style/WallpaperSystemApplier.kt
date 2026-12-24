@@ -7,7 +7,7 @@ import android.content.Intent
 import android.graphics.drawable.BitmapDrawable
 import android.os.Build
 import android.os.IBinder
-import coil.ImageLoader
+import coil.imageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import de.faserf.common.FaserfLogger
@@ -28,7 +28,7 @@ object WallpaperSystemApplier {
         if (target == SystemWallpaperTarget.LAUNCHER_ONLY) return@withContext Result.success(Unit)
         runCatching {
             val wm = WallpaperManager.getInstance(context.applicationContext)
-            val loader = ImageLoader(context.applicationContext)
+            val loader = context.applicationContext.imageLoader
             val req = ImageRequest.Builder(context.applicationContext)
                 .data(uri)
                 .allowHardware(false)

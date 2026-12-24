@@ -100,7 +100,7 @@ object AliasIconManager {
                 tvRemote = explicitOverrides[VirtualAppRegistry.CORE_TV_REMOTE] ?: false,
                 cinema = config.cinemaIconEnabled,
                 music = config.mediaHubIconEnabled,
-                video = config.videoIconEnabled,
+                video = false,
                 hermes = config.hermesIconEnabled,
             )
         }
@@ -112,7 +112,7 @@ object AliasIconManager {
             tvRemote = explicitOverrides[VirtualAppRegistry.CORE_TV_REMOTE] == true,
             cinema = moduleOn(VirtualAppRegistry.CORE_CINEMA, config.cinemaIconEnabled),
             music = moduleOn(VirtualAppRegistry.CORE_MUSIC, config.mediaHubIconEnabled),
-            video = moduleOn(VirtualAppRegistry.CORE_VIDEO, config.videoIconEnabled),
+            video = false,
             hermes = moduleOn(VirtualAppRegistry.CORE_HERMES, config.hermesIconEnabled),
         )
     }

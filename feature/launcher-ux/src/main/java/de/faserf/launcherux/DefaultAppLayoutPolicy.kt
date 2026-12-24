@@ -11,7 +11,23 @@ object DefaultAppLayoutPolicy {
         listOf(VirtualApps.LAUNCHER_PKG),
         listOf(VirtualApps.CINEMA_PKG, "org.jellyfin.androidtv", "tv.emby.embyatv", "com.netflix.ninja"),
         listOf(VirtualApps.MUSIC_PKG, VirtualApps.MEDIA_HUB_PKG),
-        listOf(VirtualApps.VIDEO_PKG),
+        listOf(
+            "org.smarttube.stable",
+            "org.smarttube.beta",
+            "com.teamsmarttube.videomanager.tv",
+            "com.liskovsoft.smarttubetv.beta",
+            "com.liskovsoft.smarttubetv",
+            "app.morphe.android.youtube",
+            "morphe.android.youtube",
+            "app.morphe.youtube",
+            "app.revanced.android.youtube",
+            "app.rvx.android.youtube",
+            "com.rvx.android.youtube",
+            "app.revanced.youtube",
+            "com.vanced.android.youtube",
+            "com.google.android.youtube.tv",
+            "com.google.android.youtube",
+        ),
         listOf("com.disney.disneyplus"),
         listOf("com.amazon.amazonvideo.livingroom", "com.amazon.amazonvideo.livingroom.mod"),
         listOf(VirtualApps.PLAY_STORE_PKG, VirtualApps.REAL_PLAY_STORE_PKG),
@@ -54,16 +70,17 @@ object DefaultAppLayoutPolicy {
         "app.revanced.android.apps.youtube.music",
     )
 
-    /** Returns true if [packageName] should be hidden from the default app grid. */
+    /**
+     * Returns true if [packageName] should be hidden from the default app grid.
+     * Normal YouTube apps (`SmartTube`, `Morphe`, `ReVanced`, `Official YouTube`) are always
+     * kept visible now that the built-in video player has been removed.
+     */
     fun shouldHideManagedIcon(
         packageName: String,
-        nativeVideoActive: Boolean = true,
+        @Suppress("UNUSED_PARAMETER") nativeVideoActive: Boolean = false,
         nativeMusicActive: Boolean = true,
     ): Boolean {
         val pkg = packageName.trim().lowercase()
-        if (nativeVideoActive && (pkg in managedVideoPackages || (pkg.contains("morphe") && pkg.contains("youtube")) || (pkg.contains("revanced") && pkg.contains("youtube")))) {
-            return true
-        }
         if (nativeMusicActive && (pkg in managedMusicPackages || (pkg.contains("music") && (pkg.contains("morphe") || pkg.contains("revanced"))))) {
             return true
         }

@@ -145,6 +145,7 @@ internal object EcosystemConfigPatch {
             pluginAutoSyncEnabled = obj.optBoolean("plugin_auto_sync_enabled", cur.pluginAutoSyncEnabled),
             recommendation = RecommendationConfig.applyPatch(cur.recommendation, obj),
             alwaysOnFleetBridge = obj.optBoolean("always_on_fleet_bridge", cur.alwaysOnFleetBridge),
+            modularNav = ModularMediaNavConfig.applyPatch(cur.modularNav, obj),
         )
     }
 }

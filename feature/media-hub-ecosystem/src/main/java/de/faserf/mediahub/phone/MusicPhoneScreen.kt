@@ -86,7 +86,7 @@ import de.faserf.mediahub.controller.searchCatalog
 import de.faserf.mediahub.controller.toPlaybackTrack
 
 private enum class MusicPhoneTab(val label: String) {
-    DISCOVER("Discover"), SEARCH("Search"), LIBRARY("Library"), RADIO("Radio"), SERVER("JF & Emby"), QUEUE("Queue"),
+    DISCOVER("Discover"), SEARCH("Search"), LIBRARY("Library"), RADIO("Radio"), SERVER("JF & Emby"), PLUGINS("Plugins"), QUEUE("Queue"),
 }
 
 /**
@@ -137,15 +137,7 @@ fun MusicPhoneScreen(
     }
 
     Box(modifier = modifier.fillMaxSize().background(Color(0xFF060913))) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .displayCutoutPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        Column(modifier = Modifier.fillMaxSize().statusBarsPadding().displayCutoutPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -354,6 +346,11 @@ fun MusicPhoneScreen(
                             onPlayNext = controller::playNext,
                             onAddToQueue = controller::addToQueue,
                         )
+                    }
+                    MusicPhoneTab.PLUGINS -> if (configStore != null) {
+                        de.faserf.mediahub.ui.MusicExtensionsStoreView(configStore = configStore)
+                    } else {
+                        Text("Configure Media Hub URL in Settings to manage plugins.", color = Color(0xFF94A3B8), fontSize = 13.sp)
                     }
                     MusicPhoneTab.QUEUE -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
                         itemsIndexed(ui.queue, key = { idx, t -> "${idx}_${t.id}" }) { idx, track ->

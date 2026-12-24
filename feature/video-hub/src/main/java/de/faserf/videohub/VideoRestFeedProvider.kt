@@ -120,7 +120,7 @@ object VideoRestFeedProvider {
             buildList {
                 for (i in 0 until arr.length()) {
                     val o = arr.optJSONObject(i) ?: continue
-                    val vid = VideoStreamResolver.extractVideoId(o.optString("url")) ?: continue
+                    val vid = de.faserf.videobridge.VideoBridgeResolver.extractYouTubeVideoId(o.optString("url")) ?: continue
                     val title = o.optString("title").trim()
                     if (title.isBlank()) continue
                     add(
@@ -187,7 +187,7 @@ object VideoRestFeedProvider {
     private fun parsePipedArray(arr: JSONArray): List<VideoFeedItem> = buildList {
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
-            val vid = VideoStreamResolver.extractVideoId(o.optString("url")) ?: continue
+            val vid = de.faserf.videobridge.VideoBridgeResolver.extractYouTubeVideoId(o.optString("url")) ?: continue
             val title = o.optString("title").trim()
             if (title.isBlank()) continue
             val durSec = o.optLong("duration", 0L)

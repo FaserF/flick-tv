@@ -48,19 +48,28 @@ def build_ecosystem_router(state: Any, get_user: Any) -> APIRouter:
     user_auth = [Depends(get_user)]
 
     @router.get("/bootstrap", dependencies=user_auth)
-    async def bootstrap(principal: AuthPrincipal = Depends(get_user)) -> dict[str, Any]:
+    async def bootstrap(
+        include_secrets: bool = False,
+        principal: AuthPrincipal = Depends(get_user),
+    ) -> dict[str, Any]:
         jf_url, jf_key = _jf_cfg(state)
         seerr_url, seerr_key = _seerr_cfg(state)
+        share_secrets = bool(include_secrets and principal.is_admin)
+        jf_payload: dict[str, Any] = {
+            "configured": bool(jf_url and jf_key),
+            "base_url": jf_url,
+            "iptv_enabled": bool(state.options.get("jellyfin_iptv_enabled", True)),
+        }
+        seerr_payload: dict[str, Any] = {"configured": bool(seerr_url and seerr_key), "base_url": seerr_url}
+        if share_secrets:
+            jf_payload["api_key"] = jf_key
+            seerr_payload["api_key"] = seerr_key
         return {
             "service": "media_hub",
             "user": {"user_id": principal.user_id, "role": principal.role},
             "mqtt": state.mqtt_companion.status() if hasattr(state, "mqtt_companion") else {"connected": False},
-            "jellyfin": {
-                "configured": bool(jf_url and jf_key),
-                "base_url": jf_url,
-                "iptv_enabled": bool(state.options.get("jellyfin_iptv_enabled", True)),
-            },
-            "seerr": {"configured": bool(seerr_url and seerr_key), "base_url": seerr_url},
+            "jellyfin": jf_payload,
+            "seerr": seerr_payload,
             "backups": {"endpoint": "/api/v1/launcher/backups"},
         }
 

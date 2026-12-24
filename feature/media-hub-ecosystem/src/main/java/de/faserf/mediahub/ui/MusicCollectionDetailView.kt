@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package de.faserf.mediahub.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.QueuePlayNext
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import de.faserf.mediacore.sync.PlaybackTrack
+import de.faserf.mediahub.controller.providerBadgeLabel
+
+data class MusicCollectionDetail(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val source: String,
+    val artworkUrl: String = "",
+    val tracks: List<PlaybackTrack>,
+)
+
+/**
+ * Rich Album / Artist / Playlist detail screen for both Android TV and Phone.
+ * Replaces flat lists with hero header, Play All, Shuffle, Queue Next, and numbered tracklist.
+ */
+@Composable
+fun MusicCollectionDetailView(
+    collection: MusicCollectionDetail,
+    activeTrackId: String?,
+    onPlayTrack: (PlaybackTrack, List<PlaybackTrack>) -> Unit,
+    onPlayNext: (PlaybackTrack) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BackHandler(onBack = onBack)
+    val ctx = LocalContext.current
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF172033), Color(0xFF060913))))
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
+            }
+            Box(
+                modifier = Modifier
+                    .size(84.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF1E293B)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (collection.artworkUrl.isNotBlank()) {
+                    AsyncImage(
+                        model = remember(collection.artworkUrl, ctx) {
+                            ImageRequest.Builder(ctx).data(collection.artworkUrl).size(180, 180).build()
+                        },
+                        contentDescription = collection.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Icon(Icons.Default.MusicNote, null, tint = Color(0xFF7DD3FC), modifier = Modifier.size(34.dp))
+                }
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    providerBadgeLabel(collection.source),
+                    color = Color(0xFF38BDF8),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(collection.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "${collection.subtitle} · ${collection.tracks.size} tracks",
+                    color = Color(0xFF94A3B8),
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(onClick = { collection.tracks.firstOrNull()?.let { onPlayTrack(it, collection.tracks) } }) {
+                Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(16.dp))
+                Text("Play All", fontSize = 12.sp)
+            }
+            OutlinedButton(onClick = {
+                val shuffled = collection.tracks.shuffled()
+                shuffled.firstOrNull()?.let { onPlayTrack(it, shuffled) }
+            }) {
+                Icon(Icons.Default.Shuffle, null, modifier = Modifier.size(16.dp))
+                Text("Shuffle", fontSize = 12.sp)
+            }
+        }
+
+        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            itemsIndexed(collection.tracks, key = { idx, t -> "${t.id}_$idx" }) { idx, track ->
+                val isPlayingThis = track.id == activeTrackId
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (isPlayingThis) Color(0x3338BDF8) else Color(0xFF141822))
+                        .clickable { onPlayTrack(track, collection.tracks) }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        "${idx + 1}",
+                        color = if (isPlayingThis) Color(0xFF38BDF8) else Color(0xFF64748B),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(track.title, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(track.artist, color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    IconButton(onClick = { onPlayNext(track) }, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.QueuePlayNext, "Play next", tint = Color(0xFFCBD5E1), modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+    }
+}

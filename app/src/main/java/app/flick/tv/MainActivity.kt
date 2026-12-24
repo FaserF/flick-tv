@@ -108,11 +108,7 @@ class MainActivity : ComponentActivity() {
         val profile = model.state.value.settings.profiles.firstOrNull { it.id == photoProfileId }
         val wallpaper = choosingProfileWallpaper
         photoProfileId = null; choosingProfileWallpaper = false
-        if (uri != null && profile != null && model.canManage()) {
-            runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-                .onSuccess { if (wallpaper) model.saveProfileWallpaper(profile, uri.toString()) else model.saveProfilePhoto(profile, uri.toString()) }
-                .onFailure { model.message(tr(R.string.msg_photo_provider_fail)) }
-        }
+        if (uri != null && profile != null && model.canManage()) { runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }.onSuccess { if (wallpaper) model.saveProfileWallpaper(profile, uri.toString()) else model.saveProfilePhoto(profile, uri.toString()) }.onFailure { model.message(tr(R.string.msg_photo_provider_fail)) } }
     }
     private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null && model.canManage()) model.selectWallpaperFolder(uri.toString())
@@ -168,14 +164,7 @@ class MainActivity : ComponentActivity() {
             var showNotificationsDrawer by remember { mutableStateOf(false) }
             var pendingMusicAiMood by remember { mutableStateOf("") }
             val musicEnabled = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubTabEnabled
-            LaunchedEffect(
-                ecoCfg.modularNav,
-                musicEnabled,
-                ecoCfg.tvHomeTabEnabled,
-                ecoCfg.tvHermesTabEnabled,
-                ecoCfg.agyPluginEnabled,
-                ecoCfg.tvWidgetsTabEnabled,
-            ) {
+            LaunchedEffect(ecoCfg.modularNav, musicEnabled, ecoCfg.tvHomeTabEnabled, ecoCfg.tvHermesTabEnabled, ecoCfg.agyPluginEnabled, ecoCfg.tvWidgetsTabEnabled) {
                 val hidden = when (selectedTab) {
                     LauncherTab.ForYou -> false
                     LauncherTab.Movies -> !ecoCfg.modularNav.moviesTabEnabled

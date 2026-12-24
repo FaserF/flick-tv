@@ -123,7 +123,7 @@ class AndroidCatalogue(context: Context) {
                     !shouldExcludeLauncherPackage(pkg, context.packageName, homes) &&
                         !(ecoPrefs.hideManagedMediaIcons && de.faserf.launcherux.DefaultAppLayoutPolicy.shouldHideManagedIcon(
                             packageName = pkg,
-                            nativeVideoActive = ecoPrefs.videoIconEnabled,
+                            nativeVideoActive = false,
                             nativeMusicActive = ecoPrefs.mediaHubNativeEnabled && ecoPrefs.mediaHubIconEnabled,
                         ))
                 }
@@ -165,7 +165,7 @@ class AndroidCatalogue(context: Context) {
                 !shouldExcludeLauncherPackage(pkg, context.packageName, homes) &&
                     !(ecoPrefs.hideManagedMediaIcons && de.faserf.launcherux.DefaultAppLayoutPolicy.shouldHideManagedIcon(
                         packageName = pkg,
-                        nativeVideoActive = ecoPrefs.videoIconEnabled,
+                        nativeVideoActive = false,
                         nativeMusicActive = ecoPrefs.mediaHubNativeEnabled && ecoPrefs.mediaHubIconEnabled,
                     ))
             }

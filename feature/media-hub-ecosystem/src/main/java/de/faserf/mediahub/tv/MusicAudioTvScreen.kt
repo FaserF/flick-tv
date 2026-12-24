@@ -312,7 +312,11 @@ fun MusicAudioTvScreen(
                     showFullNowPlaying = true
                 }
                 MusicTvSection.Search -> SearchSection(ui, controller) { t, q -> controller.playTrack(t, q); showFullNowPlaying = true }
-                MusicTvSection.Extensions -> ExtensionsSection(ui, controller, onOpenAdminWeb)
+                MusicTvSection.Extensions -> if (configStore != null) {
+                    de.faserf.mediahub.ui.MusicExtensionsStoreView(configStore = configStore)
+                } else {
+                    ExtensionsSection(ui, controller, onOpenAdminWeb)
+                }
                 MusicTvSection.AudioLab -> AudioLabSection(ui, controller, configStore)
                 MusicTvSection.Together -> TogetherSection(ui, controller)
                 MusicTvSection.NowPlaying -> Unit

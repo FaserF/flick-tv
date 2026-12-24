@@ -49,6 +49,7 @@ class AliasIconAndCatalogueTest {
         )
         assertTrue(states.bootstrap)
         assertTrue(states.cinema)
+        assertFalse(states.video)
         assertFalse(states.tvRemote)
     }
 

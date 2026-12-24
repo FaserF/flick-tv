@@ -39,9 +39,6 @@ object VirtualApps {
         if (mediaHubNativeEnabled && mediaHubIconEnabled) {
             add(Spec(MUSIC_PKG, "Music"))
         }
-        if (videoIconEnabled) {
-            add(Spec(VIDEO_PKG, "Video"))
-        }
         if (hermesIconEnabled) {
             add(Spec(HERMES_PKG, "Hermes"))
         }

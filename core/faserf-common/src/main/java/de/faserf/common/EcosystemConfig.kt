@@ -141,6 +141,7 @@ data class FaserfRuntimeConfig(
     val pluginAutoSyncEnabled: Boolean = true,
     val recommendation: RecommendationSettings = RecommendationSettings(),
     val alwaysOnFleetBridge: Boolean = false,
+    val modularNav: ModularMediaNavConfig = ModularMediaNavConfig(),
 ) {
     val mqttConfigured: Boolean get() = mqttHost.isNotBlank()
     val haConfigured: Boolean get() = haUrl.isNotBlank()
@@ -327,6 +328,7 @@ class EcosystemConfigStore(context: Context) {
         pluginAutoSyncEnabled = prefs.getBoolean("plugin_auto_sync_enabled", true),
         recommendation = RecommendationConfig.load(prefs),
         alwaysOnFleetBridge = prefs.getBoolean("always_on_fleet_bridge", false),
+        modularNav = ModularMediaNavConfig.load(prefs),
     )
 
     fun update(transform: (FaserfRuntimeConfig) -> FaserfRuntimeConfig) {
@@ -463,11 +465,11 @@ class EcosystemConfigStore(context: Context) {
             .putBoolean("plugin_auto_sync_enabled", next.pluginAutoSyncEnabled)
             .putBoolean("always_on_fleet_bridge", next.alwaysOnFleetBridge)
             .let { RecommendationConfig.save(it, next.recommendation) }
+            .let { ModularMediaNavConfig.save(it, next.modularNav) }
             .apply()
         FaserfLocaleManager.persistFastMode(appContext, next.appLanguage)
         _state.value = next
         EcosystemConfigBootstrap.persistFast(appContext, next)
-        FaserfLocaleManager.persistFastMode(appContext, next.appLanguage)
         EcosystemConfigBootstrap.writeDeltaAsync(prefs, prev, next)
     }
 

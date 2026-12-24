@@ -117,21 +117,24 @@ internal object EcosystemDeepLinkRouter {
         val videoId = uri.getQueryParameter("videoId")?.takeIf { it.isNotBlank() }
             ?: uri.getQueryParameter("id")?.takeIf { it.isNotBlank() }
         val startSec = (uri.getQueryParameter("startMs")?.toLongOrNull() ?: 0L) / 1000L
-        if (firstSeg == "play" && videoId != null) {
-            val backend = VideoBridgeResolver.resolveActiveBackend(context, ecosystem.configStore.current.videoBackendPreference)
-            if (backend != null) {
-                val playIntent = VideoBridgeIntentBuilder.buildVideoPlayIntent(
+        val backend = VideoBridgeResolver.resolveActiveBackend(context, ecosystem.configStore.current.videoBackendPreference)
+        if (backend != null) {
+            val intent = if (firstSeg == "play" && videoId != null) {
+                VideoBridgeIntentBuilder.buildVideoPlayIntent(
                     backend = backend,
                     urlOrId = videoId,
                     startSeconds = startSec,
                     finishOnEnded = true,
                 )
-                runCatching { context.startActivity(playIntent) }
-                    .onFailure { FaserfLogger.w(TAG, "Video direct play failed for $videoId", it) }
+            } else {
+                VideoBridgeIntentBuilder.buildSetupLaunchIntent(context, backend)
+            }
+            if (intent != null) {
+                runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    .onFailure { FaserfLogger.w(TAG, "External YouTube launch failed for $videoId", it) }
                 return true
             }
         }
-        ecosystem.openOverlay(EcosystemOverlay.Video, standalone)
-        return true
+        return false
     }
 }

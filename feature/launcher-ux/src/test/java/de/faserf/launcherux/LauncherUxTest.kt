@@ -12,7 +12,7 @@ class LauncherUxTest {
         assertTrue(withoutPlay.any { it.packageName == VirtualApps.LAUNCHER_PKG })
         assertTrue(withoutPlay.any { it.packageName == VirtualApps.CINEMA_PKG })
         assertTrue(withoutPlay.any { it.packageName == VirtualApps.MUSIC_PKG })
-        assertTrue(withoutPlay.any { it.packageName == VirtualApps.VIDEO_PKG })
+        assertFalse(withoutPlay.any { it.packageName == VirtualApps.VIDEO_PKG })
         assertTrue(withoutPlay.any { it.packageName == VirtualApps.PLAY_STORE_PKG })
 
         val withPlay = VirtualApps.buildVisibleSpecs(launcherTileHidden = true, installedPackages = setOf("com.android.vending"))
@@ -29,7 +29,7 @@ class LauncherUxTest {
         )
         assertTrue(defaultVisible.any { it.packageName == VirtualApps.CINEMA_PKG })
         assertTrue(defaultVisible.any { it.packageName == VirtualApps.MUSIC_PKG })
-        assertTrue(defaultVisible.any { it.packageName == VirtualApps.VIDEO_PKG })
+        assertFalse(defaultVisible.any { it.packageName == VirtualApps.VIDEO_PKG })
 
         val nativeOff = VirtualApps.buildVisibleSpecs(
             launcherTileHidden = true,
@@ -54,25 +54,24 @@ class LauncherUxTest {
     }
 
     @Test
-    fun hidesManagedVideoAndMusicIconsWhenNativeActive() {
-        assertTrue(DefaultAppLayoutPolicy.shouldHideManagedIcon("org.smarttube.stable"))
-        assertTrue(DefaultAppLayoutPolicy.shouldHideManagedIcon("app.morphe.android.youtube"))
-        assertTrue(DefaultAppLayoutPolicy.shouldHideManagedIcon("app.revanced.android.youtube"))
-        assertTrue(DefaultAppLayoutPolicy.shouldHideManagedIcon("com.google.android.youtube.tv"))
+    fun keepsNormalYouTubeAppsVisibleAndHidesManagedMusicIcons() {
+        assertFalse(DefaultAppLayoutPolicy.shouldHideManagedIcon("org.smarttube.stable"))
+        assertFalse(DefaultAppLayoutPolicy.shouldHideManagedIcon("app.morphe.android.youtube"))
+        assertFalse(DefaultAppLayoutPolicy.shouldHideManagedIcon("app.revanced.android.youtube"))
+        assertFalse(DefaultAppLayoutPolicy.shouldHideManagedIcon("com.google.android.youtube.tv"))
         assertTrue(DefaultAppLayoutPolicy.shouldHideManagedIcon("com.spotify.tv.android"))
         assertTrue(DefaultAppLayoutPolicy.shouldHideManagedIcon("com.google.android.apps.youtube.music"))
         assertFalse(DefaultAppLayoutPolicy.shouldHideManagedIcon("com.netflix.ninja"))
-        assertFalse(DefaultAppLayoutPolicy.shouldHideManagedIcon("org.smarttube.stable", nativeVideoActive = false))
         assertFalse(DefaultAppLayoutPolicy.shouldHideManagedIcon("com.spotify.music", nativeMusicActive = false))
     }
 
     @Test
-    fun defaultLayoutFollowsFallbackOrderAndSkipsMissing() {
+    fun defaultLayoutFollowsFallbackOrderAndPrefersInstalledYouTubeApp() {
         val installed = setOf(
             VirtualApps.LAUNCHER_PKG,
             VirtualApps.CINEMA_PKG,
             VirtualApps.MUSIC_PKG,
-            VirtualApps.VIDEO_PKG,
+            "org.smarttube.stable",
             "com.android.vending",
             "com.some.random.app",
         )
@@ -82,7 +81,7 @@ class LauncherUxTest {
                 VirtualApps.LAUNCHER_PKG,
                 VirtualApps.CINEMA_PKG,
                 VirtualApps.MUSIC_PKG,
-                VirtualApps.VIDEO_PKG,
+                "org.smarttube.stable",
                 "com.android.vending",
             ),
             resolved,

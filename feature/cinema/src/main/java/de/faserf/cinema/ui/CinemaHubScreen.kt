@@ -101,17 +101,34 @@ fun CinemaHubScreen(
     var showCastSheet by remember { mutableStateOf(false) }
     var pinTargetServer by remember { mutableStateOf<MediaServerConfig?>(null) }
 
+    var vaultReady by remember { mutableStateOf(false) }
+
+    androidx.activity.compose.BackHandler {
+        when {
+            showCastSheet -> showCastSheet = false
+            pinTargetServer != null -> pinTargetServer = null
+            showVaultWizard -> showVaultWizard = false
+            selectedItem != null -> selectedItem = null
+            activeTab != CinemaTab.DISCOVER -> activeTab = CinemaTab.DISCOVER
+            else -> onBackToLauncher()
+        }
+    }
+
     LaunchedEffect(Unit) {
         coordinator.vaultManager.syncFromEcosystemConfig()
         coordinator.vaultManager.ensureAllUserIdsResolved()
+        vaultReady = true
         if (coordinator.vaultManager.vault.value.servers.isEmpty()) {
             showVaultWizard = true
         }
     }
 
-    LaunchedEffect(initialItemId, initialServerId, vault.activeServerId) {
-        if (initialItemId.isNullOrBlank()) return@LaunchedEffect
-        val client = coordinator.vaultManager.clientForServerId(initialServerId) ?: return@LaunchedEffect
+    LaunchedEffect(vaultReady, initialItemId, initialServerId, vault.activeServerId) {
+        if (!vaultReady || initialItemId.isNullOrBlank()) return@LaunchedEffect
+        val srv = coordinator.vaultManager.ensureUserIdResolved(initialServerId)
+        val client = srv?.let(coordinator.vaultManager::clientFor)
+            ?: coordinator.vaultManager.clientForServerId(initialServerId)
+            ?: return@LaunchedEffect
         runCatching { client.browse.getItemDetails(initialItemId) }
             .onSuccess { selectedItem = it }
     }

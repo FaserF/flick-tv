@@ -220,7 +220,7 @@ object EcosystemConfigKeys {
         "google_home_gemini_voice_enabled" -> c.googleHomeGeminiVoiceEnabled
         "google_home_source_mode" -> c.googleHomeSourceMode
         "plugin_auto_sync_enabled" -> c.pluginAutoSyncEnabled
-        else -> RecommendationConfig.getValue(c.recommendation, key)
+        else -> ModularMediaNavConfig.getValue(c.modularNav, key) ?: RecommendationConfig.getValue(c.recommendation, key)
     }
 
     fun getRedacted(c: FaserfRuntimeConfig, key: String): Any? {
