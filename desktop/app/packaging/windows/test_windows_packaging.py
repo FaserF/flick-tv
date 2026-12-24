@@ -51,6 +51,17 @@ class WindowsPackagingTest(unittest.TestCase):
         self.assertIn("localport=8766", content)
         self.assertIn("localport=5353", content)
         self.assertIn("--minimized", content)
+        self.assertIn("/VERYSILENT", content)
+        self.assertIn("/SUPPRESSMSGBOXES", content)
+        self.assertIn("/CURRENTUSER", content)
+        self.assertIn("SmartHomeLauncherCtl.exe", content)
+        self.assertIn("CloseApplications=yes", content)
+        self.assertIn("uninsdeletekey", content)
+
+    def test_app_image_supports_ctl_launcher(self) -> None:
+        content = APP_IMAGE.read_text(encoding="utf-8")
+        self.assertIn("SmartHomeLauncherCtl.exe", content)
+        self.assertIn("win-console=true", content)
 
     def test_msix_manifest_declares_capabilities_and_protocol(self) -> None:
         content = MSIX.read_text(encoding="utf-8")
@@ -60,6 +71,9 @@ class WindowsPackagingTest(unittest.TestCase):
             'runFullTrust',
             'privateNetworkClientServer',
             'Name="faserf-app"',
+            "SignCertThumbprint",
+            "UseTestCert",
+            "signtool.exe",
         ):
             self.assertIn(token, content)
 

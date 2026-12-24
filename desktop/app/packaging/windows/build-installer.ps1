@@ -6,6 +6,10 @@
 # Usage:
 #   desktop/app/packaging/windows/build-installer.ps1 -X64AppDir <image> [-Arm64AppDir <image>] -Version <X.Y.Z> [-OutputDir <dir>]
 #   desktop/app/packaging/windows/build-installer.ps1 ... -EmitScriptOnly
+#
+# Silent install / upgrade / uninstall (Inno Setup 6):
+#   SmartHomeLauncher-windows-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /NORESTART /NORUN=1
+#   unins000.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 
 param(
     [string]$X64AppDir,
@@ -46,6 +50,7 @@ Source: "$($AppDirs['arm64'])\*"; DestDir: "{app}"; Flags: ignoreversion recurse
 #define Version "$Version"
 #define Publisher "FaserF"
 #define ExeName "SmartHomeLauncher.exe"
+#define CtlExeName "SmartHomeLauncherCtl.exe"
 
 [Setup]
 AppId={{$AppGuid}
@@ -62,6 +67,8 @@ SolidCompression=yes
 WizardStyle=modern
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=commandline
+CloseApplications=yes
+RestartApplications=no
 ArchitecturesAllowed=$ArchAllowed
 ArchitecturesInstallIn64BitMode=$ArchAllowed
 

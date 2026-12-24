@@ -51,7 +51,11 @@ if (file("desktop/app/build.gradle.kts").exists()) {
     project(":app-desktop").projectDir = file("desktop/app")
 }
 
-val localPackagesDir = file("../repo-template/android-packages")
+val localPackagesDir = providers.environmentVariable("REPO_TEMPLATE_PACKAGES_DIR")
+    .orNull
+    ?.takeIf { it.isNotBlank() }
+    ?.let { file(it) }
+    ?: file("../repo-template/android-packages")
 if (localPackagesDir.resolve("settings.gradle.kts").exists()) {
     includeBuild(localPackagesDir) {
         dependencySubstitution {
@@ -69,6 +73,7 @@ if (localPackagesDir.resolve("settings.gradle.kts").exists()) {
             substitute(module("de.faserf:automation-core")).using(project(":automation-core"))
             substitute(module("de.faserf:cast-core")).using(project(":cast-core"))
             substitute(module("de.faserf:cinema-protocol-core")).using(project(":cinema-protocol-core"))
+            substitute(module("de.faserf:app-control-core")).using(project(":app-control-core"))
             substitute(module("de.faserf:video-bridge-core")).using(project(":video-bridge-core"))
             substitute(module("de.faserf:plugin-core")).using(project(":plugin-core"))
             substitute(module("de.faserf:agy-core")).using(project(":agy-core"))

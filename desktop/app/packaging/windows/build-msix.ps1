@@ -1,8 +1,8 @@
 #!/usr/bin/env pwsh
-# Builds an unsigned SmartHomeLauncher-windows.msixbundle for Microsoft Store submission.
+# Builds a SmartHomeLauncher-windows.msixbundle for Microsoft Store submission or local signed testing.
 #
 # Usage:
-#   desktop/app/packaging/windows/build-msix.ps1 -X64AppDir <image> [-Arm64AppDir <image>] -Version <X.Y.Z> [-OutputDir <dir>]
+#   desktop/app/packaging/windows/build-msix.ps1 -X64AppDir <image> [-Arm64AppDir <image>] -Version <X.Y.Z> [-OutputDir <dir>] [-SignCertThumbprint <sha1>]
 #   desktop/app/packaging/windows/build-msix.ps1 -Version <X.Y.Z> -EmitManifestOnly [-OutputDir <dir>]
 
 param(
@@ -10,6 +10,8 @@ param(
     [string]$Arm64AppDir,
     [Parameter(Mandatory)][string]$Version,
     [string]$OutputDir = ".",
+    [string]$SignCertThumbprint = "",
+    [switch]$UseTestCert,
     [switch]$EmitManifestOnly
 )
 
@@ -181,5 +183,26 @@ foreach ($Architecture in $AppDirs.Keys) {
 
 $Bundle = Join-Path $ResolvedOutput "SmartHomeLauncher-windows.msixbundle"
 Invoke-Tool -Tool $MakeAppx -Arguments @("bundle", "/d", $PackageDir, "/p", $Bundle, "/bv", $MsixVersion, "/o")
+
+$EffectiveThumbprint = $SignCertThumbprint
+if (-not $EffectiveThumbprint -and $UseTestCert) {
+    $TestCert = Get-ChildItem -Path Cert:\CurrentUser\My |
+        Where-Object { $_.Subject -eq "CN=FaserF" -and $_.HasPrivateKey } |
+        Sort-Object NotAfter -Descending |
+        Select-Object -First 1
+    if (-not $TestCert) {
+        throw "No code-signing cert with Subject 'CN=FaserF' found in Cert:\CurrentUser\My"
+    }
+    $EffectiveThumbprint = $TestCert.Thumbprint
+}
+if ($EffectiveThumbprint) {
+    $SignTool = Join-Path $SdkBin "signtool.exe"
+    if (-not (Test-Path -LiteralPath $SignTool -PathType Leaf)) {
+        throw "signtool.exe not found at $SignTool"
+    }
+    Invoke-Tool -Tool $SignTool -Arguments @("sign", "/fd", "SHA256", "/sha1", $EffectiveThumbprint, "/s", "My", $Bundle)
+    Write-Host "Signed: $Bundle (thumbprint $EffectiveThumbprint)" -ForegroundColor Green
+}
+
 Remove-Item $StagingRoot -Recurse -Force
 Write-Host "Created: $Bundle ($($AppDirs.Keys -join ', '))" -ForegroundColor Green

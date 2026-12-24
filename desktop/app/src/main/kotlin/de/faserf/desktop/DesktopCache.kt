@@ -11,11 +11,14 @@ object DesktopCache {
     const val VENDOR_FOLDER = "FaserF"
     const val APP_FOLDER = "SmartHomeLauncher"
 
+    @Volatile
+    var dataDirOverride: Path? = null
+
     fun cacheDirectory(
         osName: String = System.getProperty("os.name"),
         env: (String) -> String? = System::getenv,
         home: String = System.getProperty("user.home"),
-    ): Path = when {
+    ): Path = dataDirOverride?.resolve("cache") ?: when {
         osName.startsWith("Windows") -> {
             val base = env("LOCALAPPDATA")?.takeIf { it.isNotBlank() }
                 ?: Path.of(home, "AppData", "Local").toString()
@@ -34,7 +37,7 @@ object DesktopCache {
         osName: String = System.getProperty("os.name"),
         env: (String) -> String? = System::getenv,
         home: String = System.getProperty("user.home"),
-    ): Path = when {
+    ): Path = dataDirOverride ?: when {
         osName.startsWith("Windows") -> {
             val base = env("APPDATA")?.takeIf { it.isNotBlank() }
                 ?: Path.of(home, "AppData", "Roaming").toString()

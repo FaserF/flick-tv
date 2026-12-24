@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import de.faserf.desktop.i18n.tr
 import de.faserf.desktop.state.DesktopAppController
@@ -37,7 +38,7 @@ fun CinemaView(state: DesktopUiState, controller: DesktopAppController) {
     var tab by remember { mutableStateOf(CinemaTab.DISCOVER) }
     var showAddServer by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(24.dp).testTag("route/cinema"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -56,7 +57,7 @@ fun CinemaView(state: DesktopUiState, controller: DesktopAppController) {
                         onClick = { controller.selectActiveServer(srv.id) },
                     )
                 }
-                OutlinedButton(onClick = { showAddServer = true }) { Text(tr("desk_add")) }
+                OutlinedButton(modifier = Modifier.testTag("action/jellyfin.connect"), onClick = { showAddServer = true }) { Text(tr("desk_add")) }
                 val defaultCinemaTitle = tr("desk_route_cinema")
                 de.faserf.desktop.ui.handoff.HandoffActionButton(
                     onClick = {
