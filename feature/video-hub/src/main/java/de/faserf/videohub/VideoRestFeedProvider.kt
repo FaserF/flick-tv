@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * REST fallback feed & search provider for smartphones and retail Google TV devices where
- * `TvContractCompat` (`READ_EPG_DATA`) returns empty shelves. Queries Media Hub `/api/v1/video/*`
+ * `TvContractCompat` (`READ_EPG_DATA`) returns empty shelves. Queries Media Hub `/api/v1/video/...`
  * first and falls back to Piped REST API.
  */
 object VideoRestFeedProvider {
