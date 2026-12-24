@@ -4,6 +4,8 @@ package de.faserf.hamqtt
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfRuntimeConfig
 import de.faserf.common.MqttClientManager
+import de.faserf.common.TuningConfig
+import de.faserf.common.TuningConfigStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,6 +26,7 @@ data class RemoteDeviceSettingsSnapshot(
 class RemoteSettingsSyncBridge(
     private val configStore: EcosystemConfigStore,
     private val mqtt: MqttClientManager,
+    private val tuningStore: TuningConfigStore? = null,
 ) {
     private val snapshots = mutableMapOf<String, RemoteDeviceSettingsSnapshot>()
     private val _remoteDevices = MutableStateFlow<List<RemoteDeviceSettingsSnapshot>>(emptyList())
@@ -59,15 +62,35 @@ class RemoteSettingsSyncBridge(
                 val filtered = filterSafePatch(JSONObject(payload))
                 if (filtered.length() > 0) {
                     configStore.applyJsonPatch(filtered)
+                    applyTuningPatch(filtered)
                     publishLocalSnapshot()
                 }
             }
         }
     }
 
+    private fun applyTuningPatch(filtered: JSONObject) {
+        val store = tuningStore ?: return
+        val hasTuning = ALLOWED_TUNING_KEYS.any { filtered.has(it) }
+        if (!hasTuning) return
+        store.update { cur ->
+            var next = cur
+            if (filtered.has("ambilight_room_profile")) {
+                next = next.copy(ambilightRoomProfile = filtered.optString("ambilight_room_profile", cur.ambilightRoomProfile))
+            }
+            if (filtered.has("ambilight_whole_entities")) {
+                next = next.copy(ambilightWholeEntities = filtered.optString("ambilight_whole_entities", cur.ambilightWholeEntities))
+            }
+            if (filtered.has("ambilight_lamps_json")) {
+                next = next.copy(ambilightLampsJson = filtered.optString("ambilight_lamps_json", cur.ambilightLampsJson))
+            }
+            next
+        }
+    }
+
     fun publishLocalSnapshot(platform: String = "android") {
         val c = configStore.current
-        val safe = buildRedactedSnapshot(c, platform)
+        val safe = buildRedactedSnapshot(c, platform, tuningStore?.current)
         mqtt.publish("${c.topicPrefix}/${c.deviceId}/config/snapshot", safe.toString(), retained = true)
     }
 
@@ -107,6 +130,15 @@ class RemoteSettingsSyncBridge(
             "update_root_enabled",
             "update_include_ha_fleet",
             "update_show_all_ha_up_to_date",
+            "ambilight_room_profile",
+            "ambilight_whole_entities",
+            "ambilight_lamps_json",
+        )
+
+        val ALLOWED_TUNING_KEYS: Set<String> = setOf(
+            "ambilight_room_profile",
+            "ambilight_whole_entities",
+            "ambilight_lamps_json",
         )
 
         fun filterSafePatch(raw: JSONObject): JSONObject = JSONObject().apply {
@@ -115,7 +147,11 @@ class RemoteSettingsSyncBridge(
             }
         }
 
-        fun buildRedactedSnapshot(c: FaserfRuntimeConfig, platform: String): JSONObject = JSONObject().apply {
+        fun buildRedactedSnapshot(
+            c: FaserfRuntimeConfig,
+            platform: String,
+            tuning: TuningConfig? = null,
+        ): JSONObject = JSONObject().apply {
             put("device_id", c.deviceId)
             put("device_name", c.deviceName)
             put("platform", platform)
@@ -147,6 +183,11 @@ class RemoteSettingsSyncBridge(
             put("update_root_enabled", c.updateRootEnabled)
             put("update_include_ha_fleet", c.updateIncludeHaFleet)
             put("update_show_all_ha_up_to_date", c.updateShowAllHaUpToDate)
+            if (tuning != null) {
+                put("ambilight_room_profile", tuning.ambilightRoomProfile)
+                put("ambilight_whole_entities", tuning.ambilightWholeEntities)
+                put("ambilight_lamps_json", tuning.ambilightLampsJson)
+            }
         }
     }
 }

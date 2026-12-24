@@ -20,3 +20,23 @@ __pycache__/
 web/node_modules/
 web/dist/
 **/__pycache__/
+
+# Test / coverage / TypeScript artifacts
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.vitest/
+test-results/
+playwright-report/
+*.tsbuildinfo
+
+# Crash dumps & core artifacts
+core
+core.[0-9]*
+*.core
+hs_err_pid*
+replay_pid*

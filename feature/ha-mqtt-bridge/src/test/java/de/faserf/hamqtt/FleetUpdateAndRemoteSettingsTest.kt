@@ -54,10 +54,16 @@ class FleetUpdateAndRemoteSettingsTest {
 
         val patch = JSONObject()
             .put("update_channel", "dev")
+            .put("ambilight_room_profile", "custom")
+            .put("ambilight_whole_entities", "light.example_a,light.example_b")
+            .put("ambilight_lamps_json", "[{\"entity_id\":\"light.example_b\",\"zone\":\"ambient\",\"distance\":\"far\"}]")
             .put("ha_token", "evil")
             .put("mqtt_password", "evil")
         val safe = RemoteSettingsSyncBridge.filterSafePatch(patch)
         assertEquals("dev", safe.optString("update_channel"))
+        assertEquals("custom", safe.optString("ambilight_room_profile"))
+        assertEquals("light.example_a,light.example_b", safe.optString("ambilight_whole_entities"))
+        assertTrue(safe.optString("ambilight_lamps_json").contains("light.example_b"))
         assertFalse(safe.has("ha_token"))
         assertFalse(safe.has("mqtt_password"))
     }
