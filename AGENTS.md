@@ -112,6 +112,7 @@ Privacy-safe access patterns for fast launcher, Hub, and companion HA testing (n
 | **Infisical** | `$INFISICAL_HOST` / `infisical run -- ...` | Inject API/bot tokens for local Hub (`server/hermes_hub`) and E2E tests; never write raw secrets to `.env` |
 
 * **Safety check:** Always run `python3 scripts/check-privacy.py` after editing docs, configs, or tests in this repository.
+
 ---
 
 <!-- faserf-agents-tooling-v10 -->
