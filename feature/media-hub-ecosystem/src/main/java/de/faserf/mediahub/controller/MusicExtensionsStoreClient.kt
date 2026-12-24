@@ -220,7 +220,8 @@ class MusicExtensionsStoreClient(
                     val schema = buildList {
                         for (j in 0 until schemaArr.length()) {
                             val s = schemaArr.optJSONObject(j) ?: continue
-                            val key = s.optString("key").ifBlank { s.optString("name") }.ifBlank { continue }
+                            val key = s.optString("key").ifBlank { s.optString("name") }
+                            if (key.isBlank()) continue
                             val opts = s.optJSONArray("options")?.let { arr ->
                                 (0 until arr.length()).mapNotNull { arr.optString(it).ifBlank { null } }
                             }.orEmpty()
@@ -271,7 +272,8 @@ class MusicExtensionsStoreClient(
             val repos = buildList {
                 for (i in 0 until reposArr.length()) {
                     val o = reposArr.optJSONObject(i) ?: continue
-                    val url = o.optString("url").ifBlank { o.optString("repo_url") }.ifBlank { continue }
+                    val url = o.optString("url").ifBlank { o.optString("repo_url") }
+                    if (url.isBlank()) continue
                     add(
                         ExtensionRepoInfo(
                             url = url,

@@ -307,8 +307,10 @@ class JellyfinEnhancedClient(
         val tokenQs = srv.token?.takeIf { it.isNotBlank() }?.let { "?api_key=$it" }.orEmpty()
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
-            val id = o.optString("Id").ifBlank { o.optString("ItemId") }.ifBlank { continue }
-            val name = o.optString("Name").ifBlank { continue }
+            val id = o.optString("Id").ifBlank { o.optString("ItemId") }
+            if (id.isBlank()) continue
+            val name = o.optString("Name")
+            if (name.isBlank()) continue
             val genres = o.optJSONArray("Genres")?.let { g -> (0 until g.length()).mapNotNull { g.optString(it).ifBlank { null } } }.orEmpty()
             val runtimeTicks = o.optLong("RunTimeTicks", 0L)
             val ud = o.optJSONObject("UserData")
