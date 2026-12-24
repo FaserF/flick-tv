@@ -32,14 +32,12 @@ from .ha_addon_base import (
     load_addon_options,
 )
 from .integration_installer import ensure_ha_mediahub_integration
-from .lyrics_aggregator import LyricsOffsetStore
 from .listening_stats import ListeningStatsService
+from .lyrics_aggregator import LyricsOffsetStore
 from .mqtt_companion import MediaHubMqttCompanion
 from .pass_receiver import PassReceiver
 from .queue_history import ContentFilterStore, QueueHistoryStore, SleepTimerStore
 from .routes import build_router
-from .scrobbler import ScrobbleQueue
-from .sync_revision import SyncRevisionTracker
 from .routes_auth_helpers import (
     has_public_streaming_plugin as _has_public_streaming_plugin,
 )
@@ -47,7 +45,9 @@ from .routes_ha_bridge import build_ha_bridge_router
 from .routes_mcp import build_mcp_router
 from .routes_public import build_public_router
 from .routes_settings import apply_runtime_settings, load_runtime_settings
+from .scrobbler import ScrobbleQueue
 from .store import ExtensionManager
+from .sync_revision import SyncRevisionTracker
 from .together_rooms import TogetherRoomManager
 from .users import UserStateManager
 from .vault import ProviderVault

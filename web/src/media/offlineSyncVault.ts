@@ -74,7 +74,7 @@ function writeOutbox(ops: OutboxOp[]): void {
 export function enqueueOutboxOp(op: Omit<OutboxOp, "op_id"> & { op_id?: string }): OutboxOp {
   const existing = readOutbox();
   const id = op.op_id ?? (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `op-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
-  const full: OutboxOp = { ...op, op_id: id };
+  const full: OutboxOp = { ...op, kind: op.kind, op_id: id };
   if (!existing.some((x) => x.op_id === id)) {
     existing.push(full);
     writeOutbox(existing);
