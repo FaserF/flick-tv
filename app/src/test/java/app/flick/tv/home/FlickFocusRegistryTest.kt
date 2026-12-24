@@ -19,7 +19,7 @@ class FlickFocusRegistryTest {
         ContinueItem(1L, "com.example.one", "Show A", null, "intent://a"),
     )
 
-    @Test fun visibleRowsInsertTvInputsAfterYourAppsWhenConnected() {
+    @Test fun visibleRowsInsertTvInputsAtBottomWhenConnected() {
         val visible = computeVisibleHomeRowKeys(
             orderedRows = listOf("your_apps", "continue_watching", "smart_feed"),
             hiddenRows = emptySet(),
@@ -34,7 +34,7 @@ class FlickFocusRegistryTest {
             hasChannels = false,
             hasTvInputs = true,
         )
-        assertEquals(listOf("your_apps", "tv_inputs", "continue_watching", "smart_feed"), visible)
+        assertEquals(listOf("your_apps", "continue_watching", "smart_feed", "tv_inputs"), visible)
     }
 
     @Test fun visibleRowsRespectHiddenTvInputsAndChildMode() {

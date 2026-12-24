@@ -60,19 +60,14 @@ internal fun resolveEffectiveOrderedRows(
 ): List<String> {
     val base = rowOrder.filter { it !in hiddenRows }.distinct().ifEmpty { listOf("your_apps") }
     if (!hasTvInputs || "tv_inputs" in hiddenRows) return base
-    if ("tv_inputs" in base) return base
-    val appsIdx = base.indexOf("your_apps")
-    return if (appsIdx >= 0) {
-        base.toMutableList().apply { add(appsIdx + 1, "tv_inputs") }
-    } else {
-        base + "tv_inputs"
-    }
+    // Always place tv_inputs at the very bottom of the For you feed.
+    return base.filterNot { it == "tv_inputs" } + "tv_inputs"
 }
 
 /**
  * Computes the exact list of rendered row keys in [FlickHomeRows] order.
- * Inserts `"tv_inputs"` immediately after `"your_apps"` when connected inputs exist
- * and `"tv_inputs"` is neither explicitly ordered nor hidden.
+ * Always places `"tv_inputs"` at the very bottom when connected inputs exist
+ * and `"tv_inputs"` is not hidden.
  */
 internal fun computeVisibleHomeRowKeys(
     orderedRows: List<String>,
