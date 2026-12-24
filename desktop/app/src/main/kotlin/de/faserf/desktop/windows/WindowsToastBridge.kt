@@ -140,15 +140,16 @@ object WindowsToastBridge {
 
     private fun sendWinRtToast(toastXml: String): Boolean {
         val xmlB64 = Base64.getEncoder().encodeToString(toastXml.toByteArray(Charsets.UTF_8))
+        val d = '$'
         val psScript = """
-            ${'$'}ErrorActionPreference = 'Stop'
+            ${d}ErrorActionPreference = 'Stop'
             [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
             [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null
-            ${'$'}xmlStr = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('$xmlB64'))
-            ${'$'}doc = New-Object Windows.Data.Xml.Dom.XmlDocument
-            ${'$'}doc.LoadXml(${'$'}xmlStr)
-            ${'$'}toast = New-Object Windows.UI.Notifications.ToastNotification ${'$'}doc
-            [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('$APP_USER_MODEL_ID').Show(${'$'}toast)
+            ${d}xmlStr = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('$xmlB64'))
+            ${d}doc = New-Object Windows.Data.Xml.Dom.XmlDocument
+            ${d}doc.LoadXml(${d}xmlStr)
+            ${d}toast = New-Object Windows.UI.Notifications.ToastNotification ${d}doc
+            [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('$APP_USER_MODEL_ID').Show(${d}toast)
         """.trimIndent()
         val encodedCmd = Base64.getEncoder().encodeToString(psScript.toByteArray(Charsets.UTF_16LE))
         val proc = ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-EncodedCommand", encodedCmd)

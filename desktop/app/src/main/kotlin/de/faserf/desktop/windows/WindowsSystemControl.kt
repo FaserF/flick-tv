@@ -165,7 +165,7 @@ object WindowsSystemControl {
         val script = """
             if (Get-Module -ListAvailable -Name AudioDeviceCmdlets) {
                 Import-Module AudioDeviceCmdlets -ErrorAction Stop
-                Set-AudioDevice -PlaybackMute `$${if (mute) "true" else "false"} | Out-Null
+                Set-AudioDevice -PlaybackMute ${'$'}${if (mute) "true" else "false"} | Out-Null
                 exit 0
             }
             exit 2
@@ -184,7 +184,7 @@ object WindowsSystemControl {
 
     private fun listAudioOutputs(): JSONObject {
         if (!isWindows()) return JSONObject().put("ok", false).put("outputs", JSONArray()).put("error", "Windows only")
-        val script = "if (Get-Module -ListAvailable -Name AudioDeviceCmdlets) { Get-AudioDevice -List | Where-Object { \$_.Type -eq 'Playback' } | Select-Object -ExpandProperty Name }"
+        val script = "if (Get-Module -ListAvailable -Name AudioDeviceCmdlets) { Get-AudioDevice -List | Where-Object { ${'$'}_.Type -eq 'Playback' } | Select-Object -ExpandProperty Name }"
         val lines = runPowerShellLines(script)
         return JSONObject().put("ok", true).put("outputs", JSONArray(lines))
     }
@@ -193,7 +193,7 @@ object WindowsSystemControl {
         if (deviceName.isBlank()) return JSONObject().put("ok", false).put("error", "Missing device name")
         if (!isWindows()) return JSONObject().put("ok", false).put("error", "Windows only")
         val safeName = deviceName.replace("'", "''")
-        val script = "Import-Module AudioDeviceCmdlets -ErrorAction Stop; Get-AudioDevice -List | Where-Object { \$_.Type -eq 'Playback' -and \$_.Name -like '*$safeName*' } | Select-Object -First 1 | Set-AudioDevice | Out-Null"
+        val script = "Import-Module AudioDeviceCmdlets -ErrorAction Stop; Get-AudioDevice -List | Where-Object { ${'$'}_.Type -eq 'Playback' -and ${'$'}_.Name -like '*$safeName*' } | Select-Object -First 1 | Set-AudioDevice | Out-Null"
         val ok = runPowerShellLines(script) != null
         return JSONObject().put("ok", ok).put("device", deviceName)
     }

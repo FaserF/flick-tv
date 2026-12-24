@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import de.faserf.antigravity.R
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.faserf.agy.client.HaAgyServiceClient
@@ -338,16 +340,24 @@ fun AgentsControlCenterScreen(
             if (bestSwitch != null && activeNode != null) {
                 item {
                     Surface(shape = RoundedCornerShape(14.dp), color = Color(0xCC0E1422), border = BorderStroke(1.dp, Color(0x4456B6C2))) {
-                        Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(
                                 "Best switch: ${bestSwitch.email} (${bestSwitch.tierLabel} · ${bestSwitch.effectivePct?.toInt() ?: 0}%)",
                                 color = Color(0xFFEEF2F9),
                                 fontSize = 12.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
                             )
                             Button(
                                 onClick = { scope.launch { controller.switchAccount(bestSwitch.email, activeNode.entryId) } },
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                                 modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                            ) { Text(stringResource(R.string.agy_one_click_switch), fontSize = 11.sp) }
+                            ) { Text(stringResource(R.string.agy_one_click_switch), fontSize = 11.sp, maxLines = 1, softWrap = false) }
                         }
                     }
                 }

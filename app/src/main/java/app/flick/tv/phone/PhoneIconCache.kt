@@ -4,6 +4,9 @@ package app.flick.tv.phone
 import android.app.ActivityManager
 import android.content.ComponentCallbacks2
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -26,6 +29,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlin.math.abs
 
 /**
  * High-speed off-thread rasterizer & cache delegating to `repo-template`
@@ -121,12 +125,84 @@ object PhoneIconCache {
             fgTint = fgTint,
             targetPx = targetPx,
             providedDrawable = providedDrawable,
-        ) ?: return null
+        )
+        // Guard against Android 13-17 monochrome / adaptive drawables rendering as blank solid circles.
+        val validBitmap = when {
+            rendered != null && hasVisibleIconContent(rendered) -> rendered
+            themed -> AdaptiveAppIconRenderer.renderBitmap(
+                context = context,
+                packageName = entry.packageName,
+                componentName = entry.componentName.ifBlank { null },
+                userHandle = userHandle,
+                userSerial = entry.userSerial,
+                shape = toLauncherShape(shape),
+                themed = false,
+                bgTint = bgTint,
+                fgTint = fgTint,
+                targetPx = targetPx,
+                providedDrawable = providedDrawable,
+            )?.takeIf(::hasVisibleIconContent)
+                ?: renderFallbackDrawableBitmap(context, entry, providedDrawable, shape, targetPx)
+            else -> renderFallbackDrawableBitmap(context, entry, providedDrawable, shape, targetPx)
+        } ?: return null
 
-        val imageBitmap = rendered.asImageBitmap()
-        // Never cache when no real drawable existed (AdaptiveAppIconRenderer already guards too).
+        val imageBitmap = validBitmap.asImageBitmap()
+        // Never cache when no visible icon content existed (prevents blank-circle cache poisoning).
         cache.put(key, imageBitmap)
         return imageBitmap
+    }
+
+    /** Samples a 5x5 grid across the icon interior to reject transparent or uniform solid-color bitmaps. */
+    internal fun hasVisibleIconContent(bitmap: Bitmap): Boolean {
+        val w = bitmap.width
+        val h = bitmap.height
+        if (w < 8 || h < 8) return false
+        var refColor: Int? = null
+        var opaqueCount = 0
+        for (ix in 1..5) {
+            val x = (w * ix) / 6
+            for (iy in 1..5) {
+                val y = (h * iy) / 6
+                val px = bitmap.getPixel(x, y)
+                if (Color.alpha(px) < 16) continue
+                opaqueCount++
+                val ref = refColor
+                if (ref == null) {
+                    refColor = px
+                } else {
+                    val delta = abs(Color.red(px) - Color.red(ref)) +
+                        abs(Color.green(px) - Color.green(ref)) +
+                        abs(Color.blue(px) - Color.blue(ref))
+                    if (delta > 18) return true
+                }
+            }
+        }
+        return false
+    }
+
+    private fun renderFallbackDrawableBitmap(
+        context: Context,
+        entry: AppEntry,
+        providedDrawable: Drawable?,
+        shape: PhoneIconShape,
+        targetPx: Int,
+    ): Bitmap? {
+        val drawable = providedDrawable
+            ?: runCatching { context.packageManager.getApplicationIcon(entry.packageName) }.getOrNull()
+            ?: return null
+        val bitmap = Bitmap.createBitmap(targetPx, targetPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val clipPath = AdaptiveAppIconRenderer.buildShapePath(toLauncherShape(shape), targetPx.toFloat())
+        canvas.save()
+        canvas.clipPath(clipPath)
+        drawable.mutate().apply {
+            alpha = 255
+            colorFilter = null
+            setBounds(0, 0, targetPx, targetPx)
+            draw(canvas)
+        }
+        canvas.restore()
+        return bitmap.takeIf(::hasVisibleIconContent)
     }
 
     fun clear() {
