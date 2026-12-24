@@ -2,8 +2,10 @@ package de.faserf.cinema.state
 
 import android.content.Context
 import android.content.Intent
+import de.faserf.cast.crypto.CastPairedPeerStore
 import de.faserf.cast.crypto.InMemoryCastPairedPeerStore
 import de.faserf.cast.discovery.CastPeerRegistry
+import de.faserf.cinema.ui.SeerrAdminAndIssuesClient
 import de.faserf.cast.discovery.CastServiceAnnouncement
 import de.faserf.cast.model.CastCommand
 import de.faserf.cast.model.CastItem
@@ -98,10 +100,10 @@ class CinemaSessionCoordinator(
     val vaultManager: CinemaVaultManager,
     val settingsStore: CinemaSettingsStore,
     val httpClient: OkHttpClient = OkHttpClient(),
+    val castPeerRegistry: CastPeerRegistry = CastPeerRegistry(),
+    private val pairedStore: CastPairedPeerStore = InMemoryCastPairedPeerStore(),
 ) {
     private val appContext = context.applicationContext
-    val castPeerRegistry = CastPeerRegistry()
-    private val pairedStore = InMemoryCastPairedPeerStore()
 
     private val _pendingPairing = MutableStateFlow<CastSessionState.PairingRequired?>(null)
     val pendingPairing: StateFlow<CastSessionState.PairingRequired?> = _pendingPairing.asStateFlow()
@@ -136,19 +138,23 @@ class CinemaSessionCoordinator(
         }
     }
 
-    suspend fun loadContinueWatchingMerged(limitPerServer: Int = 20): List<DeduplicatedItem<MediaItem>> =
-        MediaServerApiClient.getContinueWatchingMerged(
+    suspend fun loadContinueWatchingMerged(limitPerServer: Int = 20): List<DeduplicatedItem<MediaItem>> {
+        vaultManager.ensureAllUserIdsResolved()
+        return MediaServerApiClient.getContinueWatchingMerged(
             clients = vaultManager.allClients(),
             limitPerServer = limitPerServer,
             preferredServerId = vaultManager.activeServer?.id,
         )
+    }
 
-    suspend fun loadNextUpMerged(limitPerServer: Int = 20): List<DeduplicatedItem<MediaItem>> =
-        MediaServerApiClient.getNextUpMerged(
+    suspend fun loadNextUpMerged(limitPerServer: Int = 20): List<DeduplicatedItem<MediaItem>> {
+        vaultManager.ensureAllUserIdsResolved()
+        return MediaServerApiClient.getNextUpMerged(
             clients = vaultManager.allClients(),
             limitPerServer = limitPerServer,
             preferredServerId = vaultManager.activeServer?.id,
         )
+    }
 
     fun seerrClient(server: MediaServerConfig? = vaultManager.activeServer): SeerrClient? {
         val runtime = runCatching { EcosystemConfigStore(appContext).current }.getOrNull()
@@ -158,6 +164,21 @@ class CinemaSessionCoordinator(
         val key = server?.seerrApiKey?.takeIf { it.isNotBlank() }
             ?: runtime?.seerrApiKey?.takeIf { it.isNotBlank() }
         return SeerrClient(baseUrl = url, apiKey = key, httpClient = httpClient)
+    }
+
+    fun seerrAdminClient(server: MediaServerConfig? = vaultManager.activeServer): SeerrAdminAndIssuesClient {
+        val runtime = { runCatching { EcosystemConfigStore(appContext).current }.getOrNull() }
+        return SeerrAdminAndIssuesClient(
+            baseUrlProvider = {
+                server?.seerrUrl?.takeIf { it.isNotBlank() }
+                    ?: runtime()?.seerrUrl.orEmpty()
+            },
+            apiKeyProvider = {
+                server?.seerrApiKey?.takeIf { it.isNotBlank() }
+                    ?: runtime()?.seerrApiKey.orEmpty()
+            },
+            client = httpClient,
+        )
     }
 
     fun ratingsAggregator(): RatingsAggregator {

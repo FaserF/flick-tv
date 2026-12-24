@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -132,15 +133,18 @@ fun FileInfoTechnicalSheet(
 fun SeerrInlineRequestDialog(
     item: MediaItem,
     coordinator: CinemaSessionCoordinator,
+    availableSeasons: List<Int> = emptyList(),
     onDismiss: () -> Unit,
     onSubmitted: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val client = remember { coordinator.seerrClient() }
+    val adminClient = remember { coordinator.seerrAdminClient() }
     val isTv = item.type.equals("Series", ignoreCase = true)
     var is4k by remember { mutableStateOf(false) }
     var servers by remember { mutableStateOf<List<SeerrServiceServer>>(emptyList()) }
     var selectedServer by remember { mutableStateOf<SeerrServiceServer?>(null) }
+    var selectedSeasons by remember(availableSeasons) { mutableStateOf(availableSeasons.toSet()) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(client, isTv) {
@@ -162,6 +166,22 @@ fun SeerrInlineRequestDialog(
                         Text(stringResource(R.string.cinema_request_4k), color = CinemaColors.TextPrimary)
                         Switch(checked = is4k, onCheckedChange = { is4k = it })
                     }
+                    if (isTv && availableSeasons.isNotEmpty()) {
+                        Text("Select Seasons", color = CinemaColors.TextMuted, fontSize = 12.sp)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(availableSeasons) { seasonNum ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(
+                                        checked = seasonNum in selectedSeasons,
+                                        onCheckedChange = { checked ->
+                                            selectedSeasons = if (checked) selectedSeasons + seasonNum else selectedSeasons - seasonNum
+                                        },
+                                    )
+                                    Text("S$seasonNum", color = CinemaColors.TextPrimary, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
                     if (servers.isNotEmpty()) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(servers, key = { it.id }) { srv ->
@@ -178,18 +198,31 @@ fun SeerrInlineRequestDialog(
                 Button(onClick = {
                     val tmdb = item.externalIds.tmdbId?.toIntOrNull() ?: run { errorMsg = "Missing TMDb ID"; return@Button }
                     scope.launch {
-                        runCatching {
-                            client.submitRequest(
-                                SeerrRequestPayload(
-                                    mediaType = if (isTv) SeerrMediaType.TV else SeerrMediaType.MOVIE,
-                                    mediaId = tmdb,
-                                    is4k = is4k,
-                                    serverId = selectedServer?.id,
-                                    profileId = selectedServer?.activeProfileId,
-                                    rootFolder = selectedServer?.activeDirectory,
-                                ),
-                            )
-                        }.onSuccess { onSubmitted("Request submitted (${it.status.label})") }
+                        val res = if (isTv && selectedSeasons.isNotEmpty() && adminClient.isConfigured()) {
+                            adminClient.submitGranularRequest(
+                                mediaType = "tv",
+                                tmdbId = tmdb,
+                                is4k = is4k,
+                                seasons = selectedSeasons.sorted(),
+                                serverId = selectedServer?.id,
+                                profileId = selectedServer?.activeProfileId,
+                                rootFolder = selectedServer?.activeDirectory,
+                            ).map { "Request submitted (S${selectedSeasons.sorted().joinToString(",")})" }
+                        } else {
+                            runCatching {
+                                client.submitRequest(
+                                    SeerrRequestPayload(
+                                        mediaType = if (isTv) SeerrMediaType.TV else SeerrMediaType.MOVIE,
+                                        mediaId = tmdb,
+                                        is4k = is4k,
+                                        serverId = selectedServer?.id,
+                                        profileId = selectedServer?.activeProfileId,
+                                        rootFolder = selectedServer?.activeDirectory,
+                                    ),
+                                )
+                            }.map { "Request submitted (${it.status.label})" }
+                        }
+                        res.onSuccess(onSubmitted)
                             .onFailure { errorMsg = it.message ?: "Request failed" }
                     }
                 }) { Text(stringResource(R.string.cinema_submit)) }

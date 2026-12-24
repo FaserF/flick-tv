@@ -1,10 +1,12 @@
 package de.faserf.cinema.engine
 
 import android.content.Context
+import de.faserf.cinema.engine.mpv.Anime4kQuality
 import de.faserf.cinema.engine.mpv.BundledShaders
 import de.faserf.cinema.engine.mpv.CustomShader
 import de.faserf.cinema.engine.mpv.DynamicRange
 import de.faserf.cinema.engine.mpv.EngineLog
+import de.faserf.cinema.engine.mpv.MpvPlayerEngine
 import de.faserf.cinema.engine.mpv.MpvUserConfig
 import de.faserf.cinema.engine.mpv.PlayerEngine
 import de.faserf.cinema.engine.mpv.ShaderDirectories
@@ -22,16 +24,29 @@ class ShaderPresetManager(
     val shaderFiles: ShaderFiles,
     private val log: EngineLog = EngineLog(),
 ) {
-    /** Returns presets supported by the active renderer (`OPENGL_ES` or `LIBPLACEBO`). */
-    fun availablePresets(custom: List<CustomShader> = emptyList()): List<ShaderPreset> =
-        ShaderPreset.available(shaderFiles.renderer, custom)
+    /** Returns presets supported by the active renderer (`OPENGL_ES` or `LIBPLACEBO`) and CPU ABI. */
+    fun availablePresets(custom: List<CustomShader> = emptyList()): List<ShaderPreset> {
+        val allowHeavy = isHeavyShaderAllowed()
+        return ShaderPreset.available(shaderFiles.renderer, custom)
+            .filter { allowHeavy || !isHeavyPreset(it) }
+    }
 
     /** Resolves ordered on-disk GLSL shader file paths for [preset] and [dynamicRange]. */
     suspend fun resolveShaderChain(
         preset: ShaderPreset,
         dynamicRange: DynamicRange? = DynamicRange.SDR,
     ): List<String> {
-        val entries = preset.files(dynamicRange)
+        val effective = if (!isHeavyShaderAllowed() && isHeavyPreset(preset)) {
+            log.w(TAG, "Skipping heavy shader '${preset.id}' on 32-bit armeabi-v7a ABI")
+            if (preset is ShaderPreset.Anime4k) {
+                ShaderPreset.Anime4k(Anime4kQuality.FAST, preset.mode)
+            } else {
+                ShaderPreset.Off
+            }
+        } else {
+            preset
+        }
+        val entries = effective.files(dynamicRange)
         if (entries.isEmpty()) return emptyList()
         return shaderFiles.paths(entries)
     }
@@ -54,6 +69,14 @@ class ShaderPresetManager(
     companion object {
         private const val TAG = "ShaderPresetManager"
         private const val ASSET_SHADERS_ROOT = "shaders"
+
+        fun isHeavyShaderAllowed(): Boolean = !MpvPlayerEngine.isArm32BitAbi()
+
+        fun isHeavyPreset(preset: ShaderPreset): Boolean = when (preset) {
+            is ShaderPreset.ArtCnn -> true
+            is ShaderPreset.Anime4k -> preset.quality == Anime4kQuality.HQ
+            else -> false
+        }
 
         /** Bundled GLSL shader paths expected inside `src/main/assets/shaders/`. */
         val BUNDLED_SHADER_PATHS: List<String> = listOf(

@@ -28,6 +28,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +68,7 @@ fun LibraryBrowseTab(
     onShufflePlay: (MediaItem) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val vault by coordinator.vaultManager.vault.collectAsState()
     var libraries by remember { mutableStateOf<List<LibraryView>>(emptyList()) }
     var selectedLibrary by remember { mutableStateOf<LibraryView?>(null) }
     var mode by remember { mutableStateOf(LibraryMode.LIBRARY) }
@@ -78,8 +80,9 @@ fun LibraryBrowseTab(
     var items by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
 
-    LaunchedEffect(Unit) {
-        val client = coordinator.vaultManager.activeClient() ?: run { isLoading = false; return@LaunchedEffect }
+    LaunchedEffect(vault.activeServerId, vault.servers.size) {
+        val srv = coordinator.vaultManager.ensureUserIdResolved()
+        val client = srv?.let(coordinator.vaultManager::clientFor) ?: run { isLoading = false; return@LaunchedEffect }
         try {
             libraries = client.browse.getLibraries()
             selectedLibrary = libraries.firstOrNull()
@@ -91,7 +94,7 @@ fun LibraryBrowseTab(
         }
     }
 
-    LaunchedEffect(selectedLibrary, mode, sortBy, sortOrder, unplayedOnly, letterFilter) {
+    LaunchedEffect(vault.activeServerId, vault.servers.size, selectedLibrary, mode, sortBy, sortOrder, unplayedOnly, letterFilter) {
         val client = coordinator.vaultManager.activeClient() ?: return@LaunchedEffect
         isLoading = true
         try {

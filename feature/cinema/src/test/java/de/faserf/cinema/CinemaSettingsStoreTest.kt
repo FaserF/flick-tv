@@ -2,8 +2,11 @@ package de.faserf.cinema
 
 import android.content.SharedPreferences
 import de.faserf.cinema.engine.mpv.DolbyVisionConversion
+import de.faserf.cinema.engine.mpv.HdrToSdr
 import de.faserf.cinema.state.CinemaSettingsStore
+import de.faserf.cinemaproto.settings.DeinterlaceMode
 import de.faserf.cinemaproto.settings.DolbyVisionP7Mode
+import de.faserf.cinemaproto.settings.HwDecodeMode
 import de.faserf.cinemaproto.settings.ShaderPreset
 import de.faserf.cinemaproto.settings.TrackMemoryEntry
 import de.faserf.cinemaproto.settings.TrackMemoryScope
@@ -61,15 +64,26 @@ class CinemaSettingsStoreTest {
                 dolbyVisionEnabled = true,
                 dolbyVisionP7Mode = DolbyVisionP7Mode.FORCE_HDR10,
                 hdrToSdrToneMapping = true,
+                hwDecodeMode = HwDecodeMode.MEDIACODEC_COPY,
+                deinterlaceMode = DeinterlaceMode.ON,
+                bufferDurationSeconds = 60,
+                bufferMaxSizeMb = 256,
+                centerChannelBoostDb = 4.5,
                 hdmiSwitchDelayMs = 15_000,
                 subtitleRenderScale = 1.8,
                 maxVolumePercent = 250,
             )
         }
         val cfg = store.toEngineConfig()
-        assertEquals(false, cfg.hdrEnabled)
+        assertEquals(true, cfg.hdrEnabled)
+        assertEquals(HdrToSdr.PLAYER, cfg.hdrToSdrConversion)
         assertEquals(false, cfg.disableDolbyVision)
         assertEquals(DolbyVisionConversion.STRIP_TO_BASE_LAYER, cfg.dolbyVisionConversion)
+        assertEquals("mediacodec-copy", cfg.hwDecodeMode)
+        assertEquals("yes", cfg.deinterlaceMode)
+        assertEquals(60, cfg.bufferDurationSeconds)
+        assertEquals(256, cfg.bufferMaxSizeMb)
+        assertEquals(4.5, cfg.centerChannelBoostDb, 0.001)
         assertEquals(10, cfg.displaySwitchDelaySeconds)
         assertEquals(1.0, cfg.subtitleRenderScale, 0.001)
         assertEquals(200, cfg.maxVolume)

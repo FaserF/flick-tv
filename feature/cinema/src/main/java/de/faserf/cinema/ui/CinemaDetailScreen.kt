@@ -23,9 +23,11 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SmartDisplay
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,10 +52,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import de.faserf.cinema.player.CinemaDeepLinkDispatcher
+import de.faserf.cinema.player.CinemaPlayerRemoteOps
 import de.faserf.cinema.state.CinemaDownloadWorker
 import de.faserf.cinema.state.CinemaOfflineStore
 import de.faserf.cinema.state.CinemaSessionCoordinator
 import de.faserf.cinemaproto.api.MediaItem
+import de.faserf.cinemaproto.offline.ShowSyncRule
 import de.faserf.cinemaproto.ratings.AggregatedRatings
 import de.faserf.common.FaserfLogger
 import kotlinx.coroutines.CancellationException
@@ -71,6 +75,7 @@ fun CinemaDetailScreen(
     coordinator: CinemaSessionCoordinator,
     offlineStore: CinemaOfflineStore,
     onPlay: (MediaItem, String?, Long) -> Unit,
+    onPlayExternally: (MediaItem, String?, Long) -> Unit = onPlay,
     onOpenCast: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -80,6 +85,7 @@ fun CinemaDetailScreen(
     var seasons by remember(item.id) { mutableStateOf<List<MediaItem>>(emptyList()) }
     var episodes by remember(item.id) { mutableStateOf<List<MediaItem>>(emptyList()) }
     var extras by remember(item.id) { mutableStateOf<List<MediaItem>>(emptyList()) }
+    var remoteTrailers by remember(item.id) { mutableStateOf<List<String>>(emptyList()) }
     var ratings by remember(item.id) { mutableStateOf(AggregatedRatings()) }
     var selectedSourceId by remember(item.id) { mutableStateOf(item.mediaSources.firstOrNull()?.id) }
     var showFileInfo by remember { mutableStateOf(false) }
@@ -88,12 +94,14 @@ fun CinemaDetailScreen(
     var statusNotice by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(item.id, item.serverId) {
-        val client = coordinator.vaultManager.clientForServerId(item.serverId) ?: return@LaunchedEffect
+        val srv = coordinator.vaultManager.ensureUserIdResolved(item.serverId)
+        val client = srv?.let(coordinator.vaultManager::clientFor) ?: return@LaunchedEffect
         try {
             val full = client.browse.getItemDetails(item.id)
             detail = full
             selectedSourceId = full.mediaSources.firstOrNull()?.id
             extras = runCatching { client.browse.getSpecialFeatures(full.id) }.getOrDefault(emptyList())
+            remoteTrailers = CinemaPlayerRemoteOps.fetchRemoteTrailers(client, full.id, coordinator.httpClient)
             if (full.type.equals("Series", ignoreCase = true)) {
                 seasons = client.browse.getSeasons(full.id)
                 episodes = client.browse.getEpisodes(full.id)
@@ -128,36 +136,74 @@ fun CinemaDetailScreen(
             }
 
             item {
-                Row(modifier = Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { onPlay(detail, selectedSourceId, detail.playbackPositionMs) }) {
-                        Icon(Icons.Rounded.PlayArrow, null)
-                        Text(if (detail.playbackPositionMs > 0L) "Resume" else "Play")
-                    }
-                    OutlinedButton(onClick = {
-                        val trailerQuery = detail.externalIds.imdbId ?: "${detail.name} ${detail.productionYear ?: ""} trailer"
-                        val result = coordinator.launchTrailer(trailerQuery)
-                        statusNotice = result.fold(
-                            onSuccess = { "Playing trailer via ${it.displayLabel}" },
-                            onFailure = { it.message ?: "No trailer backend available" },
-                        )
-                    }) {
-                        Icon(Icons.Rounded.SmartDisplay, null)
-                        Text(stringResource(R.string.cinema_trailer))
-                    }
-                    IconButton(onClick = {
-                        CinemaDownloadWorker.enqueueDownload(context, detail.serverId, detail.id)
-                        statusNotice = "Queued for offline download"
-                    }) { Icon(Icons.Rounded.Download, "Download", tint = CinemaColors.TextPrimary) }
-                    IconButton(onClick = onOpenCast) { Icon(Icons.Rounded.Cast, "Cast", tint = CinemaColors.TextPrimary) }
-                    IconButton(onClick = {
-                        scope.launch {
-                            val client = coordinator.vaultManager.clientForServerId(detail.serverId) ?: return@launch
-                            runCatching { client.browse.setFavorite(detail.id, !detail.isFavorite) }
-                                .onSuccess { fav -> detail = detail.copy(isFavorite = fav) }
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    item {
+                        Button(onClick = { onPlay(detail, selectedSourceId, detail.playbackPositionMs) }) {
+                            Icon(Icons.Rounded.PlayArrow, null)
+                            Text(if (detail.playbackPositionMs > 0L) "Resume" else "Play")
                         }
-                    }) { Icon(if (detail.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Favorite", tint = CinemaColors.Accent) }
-                    IconButton(onClick = { showFileInfo = true }) { Icon(Icons.Rounded.Info, "File Info", tint = CinemaColors.TextPrimary) }
-                    IconButton(onClick = { showShareDialog = true }) { Icon(Icons.Rounded.Share, "Share", tint = CinemaColors.TextPrimary) }
+                    }
+                    item {
+                        OutlinedButton(onClick = { onPlayExternally(detail, selectedSourceId, detail.playbackPositionMs) }) {
+                            Icon(Icons.Rounded.OpenInNew, null)
+                            Text("Play Externally")
+                        }
+                    }
+                    item {
+                        OutlinedButton(onClick = {
+                            val trailerTarget = remoteTrailers.firstOrNull()
+                                ?: "${detail.name} ${detail.productionYear ?: ""} trailer"
+                            val result = coordinator.launchTrailer(trailerTarget)
+                            statusNotice = result.fold(
+                                onSuccess = { "Playing trailer via ${it.displayLabel}" },
+                                onFailure = { it.message ?: "No trailer backend available" },
+                            )
+                        }) {
+                            Icon(Icons.Rounded.SmartDisplay, null)
+                            Text(stringResource(R.string.cinema_trailer))
+                        }
+                    }
+                    if (detail.type.equals("Series", ignoreCase = true)) {
+                        item {
+                            OutlinedButton(onClick = {
+                                offlineStore.upsertRule(
+                                    ShowSyncRule(
+                                        seriesId = detail.id,
+                                        serverId = detail.serverId,
+                                        targetUnwatchedCount = 3,
+                                        enabled = true,
+                                    ),
+                                )
+                                CinemaDownloadWorker.enqueueSyncAndOutbox(context)
+                                statusNotice = "Auto-sync rule enabled (keep next 3 unwatched)"
+                            }) {
+                                Icon(Icons.Rounded.Sync, null)
+                                Text("Auto-Sync Series")
+                            }
+                        }
+                    }
+                    item {
+                        IconButton(onClick = {
+                            CinemaDownloadWorker.enqueueDownload(context, detail.serverId, detail.id)
+                            statusNotice = "Queued for offline download"
+                        }) { Icon(Icons.Rounded.Download, "Download", tint = CinemaColors.TextPrimary) }
+                    }
+                    item { IconButton(onClick = onOpenCast) { Icon(Icons.Rounded.Cast, "Cast", tint = CinemaColors.TextPrimary) } }
+                    item {
+                        IconButton(onClick = {
+                            scope.launch {
+                                val client = coordinator.vaultManager.clientForServerId(detail.serverId) ?: return@launch
+                                runCatching { client.browse.setFavorite(detail.id, !detail.isFavorite) }
+                                    .onSuccess { fav -> detail = detail.copy(isFavorite = fav) }
+                            }
+                        }) { Icon(if (detail.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Favorite", tint = CinemaColors.Accent) }
+                    }
+                    item { IconButton(onClick = { showFileInfo = true }) { Icon(Icons.Rounded.Info, "File Info", tint = CinemaColors.TextPrimary) } }
+                    item { IconButton(onClick = { showShareDialog = true }) { Icon(Icons.Rounded.Share, "Share", tint = CinemaColors.TextPrimary) } }
                 }
                 statusNotice?.let { Text(it, color = CinemaColors.Accent, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
             }
@@ -243,6 +289,7 @@ fun CinemaDetailScreen(
         if (showSeerrModal) {
             SeerrInlineRequestDialog(
                 item = detail,
+                availableSeasons = seasons.mapNotNull { it.indexNumber }.filter { it > 0 }.sorted(),
                 coordinator = coordinator,
                 onDismiss = { showSeerrModal = false },
                 onSubmitted = { msg -> statusNotice = msg; showSeerrModal = false },

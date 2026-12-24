@@ -47,6 +47,7 @@ class CinemaMpvEngine private constructor(
 
     fun attach(view: MpvVideoView) = mpv.attach(view)
     fun detach(view: MpvVideoView) = mpv.detach(view)
+    fun setCenterChannelBoost(boostDb: Double) = mpv.setCenterChannelBoost(boostDb)
 
     override fun setListener(listener: PlayerEngineListener?) {
         mpv.setListener(
@@ -89,7 +90,19 @@ class CinemaMpvEngine private constructor(
             events: MpvEngineEvents,
             log: EngineLog,
         ): AndroidEngineOptions = AndroidEngineOptions {
-            this.extraOptions = extraOptions
+            val mergedOptions = linkedMapOf<String, String>()
+            config.hwDecodeMode?.takeIf(String::isNotBlank)?.let { mergedOptions["hwdec"] = it }
+            config.deinterlaceMode?.takeIf(String::isNotBlank)?.let { mergedOptions["deinterlace"] = it }
+            config.bufferDurationSeconds?.takeIf { it > 0 }?.let {
+                mergedOptions["demuxer-readahead-secs"] = it.toString()
+            }
+            config.bufferMaxSizeMb?.takeIf { it > 0 }?.let { mb ->
+                val maxBytes = mb.toLong() * 1024L * 1024L
+                mergedOptions["demuxer-max-bytes"] = maxBytes.toString()
+                mergedOptions["demuxer-max-back-bytes"] = (maxBytes / 2L).toString()
+            }
+            mergedOptions.putAll(extraOptions)
+            this.extraOptions = mergedOptions
             this.tv = tv
             this.subtitleFonts = subtitleFonts
             osdRenderScale = config.subtitleRenderScale

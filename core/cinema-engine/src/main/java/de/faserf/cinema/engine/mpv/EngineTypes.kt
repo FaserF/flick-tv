@@ -160,8 +160,12 @@ data class SubtitleStyle(
     val borderSize: Double = 3.0,
     val pos: Int = 100,
     val marginY: Int = 22,
+    val marginX: Int? = null,
+    val alignY: String? = null,
+    val scale: Double? = null,
     val bold: Boolean = false,
     val overrideAssStyles: Boolean = false,
+    val assOverride: String? = null,
 )
 
 /** Snapshot of playback state emitted by [PlayerEngine] to listeners. */

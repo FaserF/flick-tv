@@ -16,6 +16,7 @@ import de.faserf.cinemaproto.api.MediaItem
 import de.faserf.cinemaproto.api.MediaServerApiClient
 import de.faserf.cinemaproto.settings.FaserfDeepLink
 import de.faserf.cinemaproto.settings.FaserfDeepLinks
+import de.faserf.common.DeviceModeHelper
 import de.faserf.common.FaserfLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -32,8 +33,12 @@ class CinemaWatchNextSyncWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        if (!DeviceModeHelper.isTvHardware(applicationContext)) {
+            return@withContext Result.success()
+        }
         val vaultManager = CinemaVaultManager(applicationContext)
         try {
+            vaultManager.ensureAllUserIdsResolved()
             val clients = vaultManager.allClients()
             if (clients.isEmpty()) return@withContext Result.success()
             val preferredId = vaultManager.activeServer?.id
@@ -71,7 +76,7 @@ class CinemaWatchNextSyncWorker(
                         startMs = item.playbackPositionMs.takeIf { it > 0L },
                     ),
                 )
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(deepLink))
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(deepLink)).setPackage(applicationContext.packageName)
                 val builder = WatchNextProgram.Builder()
                     .setType(
                         if (item.type.equals("Movie", ignoreCase = true)) {

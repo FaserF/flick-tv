@@ -16,6 +16,9 @@ import de.faserf.cinema.state.CinemaVaultManager
 import de.faserf.cinemaproto.api.MediaChapter
 import de.faserf.cinemaproto.api.MediaSegment
 import de.faserf.cinemaproto.api.MediaServerApiClient
+import de.faserf.cinemaproto.api.MediaStream
+import de.faserf.cinemaproto.api.TrickplayManifest
+import de.faserf.cinemaproto.settings.PlaybackEngine
 import de.faserf.cinemaproto.settings.ShaderPreset
 
 /** Result of resolving a remote Jellyfin/Emby playback or Live TV stream. */
@@ -24,11 +27,13 @@ internal sealed interface RemoteLoadOutcome {
 
     data class LiveReady(
         val client: MediaServerApiClient,
+        val channelId: String,
         val loadRequest: LoadRequest,
     ) : RemoteLoadOutcome
 
     data class ItemReady(
         val client: MediaServerApiClient,
+        val resolvedItemId: String,
         val mediaSourceId: String,
         val playSessionId: String?,
         val seriesId: String?,
@@ -36,6 +41,9 @@ internal sealed interface RemoteLoadOutcome {
         val subtitle: String,
         val chapters: List<MediaChapter>,
         val segments: List<MediaSegment>,
+        val externalSubtitles: List<ExternalSubtitleDescriptor>,
+        val trickplayManifest: TrickplayManifest?,
+        val authHeaders: Map<String, String>,
         val fileInfoSummary: String,
         val loadRequest: LoadRequest,
     ) : RemoteLoadOutcome
@@ -50,6 +58,19 @@ internal object CinemaPlayerMediaLoader {
         ShaderPreset.ANIME4K_HQ -> EngineShaderPreset.Anime4k(Anime4kQuality.HQ, Anime4kMode.A)
     }
 
+    fun detectDynamicRange(videoStream: MediaStream?, hasDolbyVisionBadge: Boolean, hasHdrBadge: Boolean): DynamicRange {
+        val rangeType = videoStream?.videoRangeType.orEmpty().uppercase()
+        val range = videoStream?.videoRange.orEmpty().uppercase()
+        return when {
+            hasDolbyVisionBadge || (videoStream?.dvProfile ?: 0) > 0 || rangeType.contains("DOVI") || rangeType.contains("DOLBY") ->
+                DynamicRange.DOLBY_VISION
+            rangeType.contains("HLG") -> DynamicRange.HLG
+            rangeType.contains("HDR10") || rangeType.contains("PQ") || range == "HDR" || hasHdrBadge ->
+                DynamicRange.HDR10
+            else -> DynamicRange.SDR
+        }
+    }
+
     suspend fun resolveRemote(
         req: CinemaPlayerLaunchRequest,
         vaultManager: CinemaVaultManager,
@@ -57,55 +78,104 @@ internal object CinemaPlayerMediaLoader {
         playbackOutput: CinemaPlaybackOutput,
         isTvMode: Boolean,
     ): RemoteLoadOutcome {
-        val server = vaultManager.resolveProfile(req.profile, req.serverId)
+        val initialServer = vaultManager.resolveProfile(req.profile, req.serverId)
             ?: throw IllegalStateException("No Jellyfin or Emby server configured")
+        val server = vaultManager.ensureUserIdResolved(initialServer.id) ?: initialServer
         val client = vaultManager.clientFor(server)
         val s = settingsStore.current
+        val wantsExternal = req.forceExternal || s.useExternalPlayer || s.playbackEngine == PlaybackEngine.EXTERNAL
+
         if (req.isLive && !req.channelId.isNullOrBlank()) {
             val url = client.liveTv.buildTuneUrl(req.channelId)
-            if (s.useExternalPlayer) {
+            if (wantsExternal) {
                 return RemoteLoadOutcome.LaunchExternal(url, req.title ?: "Live TV", s.externalPlayerPackage)
             }
             return RemoteLoadOutcome.LiveReady(
                 client = client,
-                loadRequest = LoadRequest(url = url, title = req.title ?: "Live TV", autoPlay = true),
+                channelId = req.channelId,
+                loadRequest = LoadRequest(
+                    url = url,
+                    title = req.title ?: "Live TV",
+                    headers = buildAuthHeaders(client),
+                    autoPlay = true,
+                ),
             )
         }
-        val itemId = req.itemId ?: throw IllegalArgumentException("Missing itemId")
-        val details = client.browse.getItemDetails(itemId)
+
+        val rawItemId = req.itemId ?: throw IllegalArgumentException("Missing itemId")
+        var details = client.browse.getItemDetails(rawItemId)
+        var targetItemId = rawItemId
+        if (details.type.equals("Series", ignoreCase = true)) {
+            val ep = CinemaPlayerRemoteOps.resolvePlayableItemForSeries(client, rawItemId)
+                ?: throw IllegalStateException("No playable episodes found for ${details.name}")
+            targetItemId = ep.id
+            details = client.browse.getItemDetails(ep.id)
+        }
+
         val resolution = client.playback.resolvePlayback(
-            itemId = itemId,
-            mediaSourceId = req.mediaSourceId,
+            itemId = targetItemId,
+            mediaSourceId = if (targetItemId == rawItemId) req.mediaSourceId else null,
             quality = s.defaultQualityPreset,
             startPositionMs = req.startMs,
         )
-        if (s.useExternalPlayer) {
+        if (wantsExternal) {
             return RemoteLoadOutcome.LaunchExternal(resolution.streamUrl, details.name, s.externalPlayerPackage)
         }
-        val segments = runCatching { client.playback.getMediaSegments(itemId, details.chapters) }.getOrDefault(emptyList())
+
+        val authHeaders = buildAuthHeaders(client)
+        val segments = runCatching { client.playback.getMediaSegments(targetItemId, details.chapters) }.getOrDefault(emptyList())
+        val trickplay = CinemaPlayerRemoteOps.fetchTrickplayManifest(client, targetItemId, resolution.mediaSourceId)
         val formFactor = if (isTvMode) DeviceFormFactor.TV else DeviceFormFactor.PHONE
         val display = playbackOutput.display()
         val cfg = settingsStore.toEngineConfig()
         val videoStream = resolution.mediaSource.streams.firstOrNull { it.type.equals("Video", ignoreCase = true) }
+        val dynamicRange = detectDynamicRange(
+            videoStream = videoStream,
+            hasDolbyVisionBadge = details.badges.hasDolbyVision,
+            hasHdrBadge = details.badges.labels.any { it.contains("HDR", ignoreCase = true) || it.contains("HLG", ignoreCase = true) },
+        )
         val serverStream = ServerStream(
             frameRate = videoStream?.frameRate,
             width = videoStream?.width,
             height = videoStream?.height,
-            dynamicRange = if (details.badges.hasDolbyVision) DynamicRange.DOLBY_VISION else DynamicRange.SDR,
+            dynamicRange = dynamicRange,
             transcode = resolution.isHlsTranscode,
         )
         OutputPolicy.preOpenVideo(serverStream, cfg, formFactor)?.let { info ->
             playbackOutput.apply(OutputPolicy.plan(info, display, cfg, formFactor, fullscreen = true))
         }
+
+        val externalSubs = resolution.mediaSource.streams
+            .filter { it.type.equals("Subtitle", ignoreCase = true) && it.isExternal }
+            .mapNotNull { st ->
+                val rawUrl = st.deliveryUrl?.takeIf { it.isNotBlank() }?.let { d ->
+                    if (d.startsWith("http", ignoreCase = true)) d else "${client.transport.currentBaseUrl.trimEnd('/')}/${d.trimStart('/')}"
+                } ?: client.playback.buildSubtitleStreamUrl(
+                    itemId = targetItemId,
+                    mediaSourceId = resolution.mediaSourceId,
+                    streamIndex = st.index,
+                    format = st.codec?.lowercase()?.takeIf { it in setOf("srt", "ass", "ssa", "vtt") } ?: "srt",
+                )
+                ExternalSubtitleDescriptor(
+                    url = rawUrl,
+                    title = st.displayTitle ?: st.title,
+                    language = st.language,
+                    streamIndex = st.index,
+                    isDefault = st.isDefault,
+                )
+            }
+
         val badgesText = details.badges.labels.joinToString(" · ")
         val summary = buildString {
             append(if (resolution.isDirectPlay) "Direct Play" else "HLS Transcode")
             resolution.container?.let { append(" ($it)") }
+            if (dynamicRange != DynamicRange.SDR) append(" · ${dynamicRange.name}")
             if (badgesText.isNotBlank()) append(" · $badgesText")
         }
         val startMs = req.startMs.takeIf { it > 0L } ?: details.playbackPositionMs
         return RemoteLoadOutcome.ItemReady(
             client = client,
+            resolvedItemId = targetItemId,
             mediaSourceId = resolution.mediaSourceId,
             playSessionId = resolution.playSessionId,
             seriesId = details.seriesId,
@@ -113,14 +183,26 @@ internal object CinemaPlayerMediaLoader {
             subtitle = details.overview.orEmpty().take(120),
             chapters = details.chapters,
             segments = segments,
+            externalSubtitles = externalSubs,
+            trickplayManifest = trickplay,
+            authHeaders = authHeaders,
             fileInfoSummary = summary,
             loadRequest = LoadRequest(
                 url = resolution.streamUrl,
                 title = details.name,
                 startSeconds = startMs / 1000.0,
+                headers = authHeaders,
                 server = serverStream,
                 autoPlay = true,
             ),
         )
+    }
+
+    private fun buildAuthHeaders(client: MediaServerApiClient): Map<String, String> = buildMap {
+        put("Authorization", client.transport.authHeader)
+        client.config.token?.takeIf { it.isNotBlank() }?.let { token ->
+            put("X-Emby-Token", token)
+            put("X-MediaBrowser-Token", token)
+        }
     }
 }

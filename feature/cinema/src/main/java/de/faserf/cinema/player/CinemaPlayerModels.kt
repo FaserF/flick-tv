@@ -9,6 +9,7 @@ import de.faserf.cinemaproto.api.MediaChapter
 import de.faserf.cinemaproto.api.MediaItem
 import de.faserf.cinemaproto.api.MediaSegment
 import de.faserf.cinemaproto.api.MediaSegmentType
+import de.faserf.cinemaproto.api.RemoteSubtitleResult
 import de.faserf.cinemaproto.api.TrickplayManifest
 import de.faserf.cinemaproto.settings.DeepLinkPlayMode
 import de.faserf.cinemaproto.settings.FaserfDeepLink
@@ -69,8 +70,15 @@ data class CinemaPlayerUiState(
     val activeSkip: SkipPromptState? = null,
     val nextEpisodePrompt: NextEpisodePrompt? = null,
     val trickplayUrl: String? = null,
+    val trickplayCrop: TrickplayTileCrop? = null,
+    val trickplayAuthHeaders: Map<String, String> = emptyMap(),
     val scrubPreviewMs: Long? = null,
     val fileInfoSummary: String = "",
+    val activeEngineLabel: String = "MPV",
+    val doubleTapSeekEnabled: Boolean = true,
+    val touchGesturesEnabled: Boolean = true,
+    val remoteSubtitles: List<RemoteSubtitleResult> = emptyList(),
+    val isSearchingSubtitles: Boolean = false,
     val isOsdVisible: Boolean = true,
     val isDisplaySwitching: Boolean = false,
     val isInPip: Boolean = false,
@@ -99,6 +107,9 @@ data class CinemaPlayerLaunchRequest(
     val tmdbId: String? = null,
     val tvdbId: String? = null,
     val imdbId: String? = null,
+    val serverSnapshotJson: String? = null,
+    val settingsSnapshotJson: String? = null,
+    val forceExternal: Boolean = false,
 )
 
 /** Pure deep-link dispatcher testable on JVM without Android framework classes. */
@@ -148,6 +159,9 @@ object CinemaPlayerIntentBuilder {
     const val EXTRA_TITLE = "extra_title"
     const val EXTRA_START_MS = "extra_start_ms"
     const val EXTRA_IS_LIVE = "extra_is_live"
+    const val EXTRA_SERVER_JSON = "extra_server_json"
+    const val EXTRA_SETTINGS_JSON = "extra_settings_json"
+    const val EXTRA_FORCE_EXTERNAL = "extra_force_external"
 
     fun playItem(
         context: Context,
@@ -156,6 +170,9 @@ object CinemaPlayerIntentBuilder {
         title: String? = null,
         mediaSourceId: String? = null,
         startMs: Long = 0L,
+        serverSnapshotJson: String? = null,
+        settingsSnapshotJson: String? = null,
+        forceExternal: Boolean = false,
     ): Intent = Intent(context, CinemaPlayerActivity::class.java).apply {
         putExtra(EXTRA_SERVER_ID, serverId)
         putExtra(EXTRA_ITEM_ID, itemId)
@@ -163,6 +180,9 @@ object CinemaPlayerIntentBuilder {
         putExtra(EXTRA_TITLE, title)
         putExtra(EXTRA_START_MS, startMs.coerceAtLeast(0L))
         putExtra(EXTRA_IS_LIVE, false)
+        serverSnapshotJson?.let { putExtra(EXTRA_SERVER_JSON, it) }
+        settingsSnapshotJson?.let { putExtra(EXTRA_SETTINGS_JSON, it) }
+        putExtra(EXTRA_FORCE_EXTERNAL, forceExternal)
     }
 
     fun playLiveChannel(
@@ -170,11 +190,15 @@ object CinemaPlayerIntentBuilder {
         serverId: String,
         channelId: String,
         title: String? = null,
+        serverSnapshotJson: String? = null,
+        settingsSnapshotJson: String? = null,
     ): Intent = Intent(context, CinemaPlayerActivity::class.java).apply {
         putExtra(EXTRA_SERVER_ID, serverId)
         putExtra(EXTRA_CHANNEL_ID, channelId)
         putExtra(EXTRA_TITLE, title)
         putExtra(EXTRA_IS_LIVE, true)
+        serverSnapshotJson?.let { putExtra(EXTRA_SERVER_JSON, it) }
+        settingsSnapshotJson?.let { putExtra(EXTRA_SETTINGS_JSON, it) }
     }
 
     fun playOfflineFile(
@@ -210,7 +234,20 @@ object CinemaPlayerIntentBuilder {
             title = intent.getStringExtra(EXTRA_TITLE),
             startMs = intent.getLongExtra(EXTRA_START_MS, 0L),
             isLive = intent.getBooleanExtra(EXTRA_IS_LIVE, false),
+            serverSnapshotJson = intent.getStringExtra(EXTRA_SERVER_JSON),
+            settingsSnapshotJson = intent.getStringExtra(EXTRA_SETTINGS_JSON),
+            forceExternal = intent.getBooleanExtra(EXTRA_FORCE_EXTERNAL, false),
         )
+    }
+
+    fun buildTrickplayCrop(
+        baseUrl: String?,
+        manifest: TrickplayManifest?,
+        positionMs: Long,
+        apiKey: String? = null,
+    ): TrickplayTileCrop? {
+        if (baseUrl.isNullOrBlank() || manifest == null) return null
+        return TrickplayTileCrop.compute(baseUrl, manifest, positionMs, apiKey)
     }
 
     fun buildTrickplayUrl(baseUrl: String?, manifest: TrickplayManifest?, positionMs: Long): String? {

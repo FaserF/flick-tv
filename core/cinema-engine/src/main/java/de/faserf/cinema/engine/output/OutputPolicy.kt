@@ -16,7 +16,14 @@ object OutputPolicy {
 
     fun preOpenVideo(server: ServerStream?, config: CinemaEngineConfig, formFactor: DeviceFormFactor): VideoInfo? {
         if (server == null || server.transcode) return null
-        return switchVideo(server.frameRate, server.width ?: 0, server.height ?: 0, config, formFactor)
+        return switchVideo(
+            frameRate = server.frameRate,
+            width = server.width ?: 0,
+            height = server.height ?: 0,
+            dynamicRange = server.dynamicRange ?: DynamicRange.SDR,
+            config = config,
+            formFactor = formFactor,
+        )
     }
 
     fun switchesBeforeDecoder(config: CinemaEngineConfig, formFactor: DeviceFormFactor): Boolean =
@@ -24,12 +31,20 @@ object OutputPolicy {
             (config.matchFrameRate || (config.matchResolution && formFactor == DeviceFormFactor.TV))
 
     fun preDecoderVideo(declared: VideoInfo, config: CinemaEngineConfig, formFactor: DeviceFormFactor): VideoInfo? =
-        switchVideo(declared.fps, declared.width, declared.height, config, formFactor)
+        switchVideo(
+            frameRate = declared.fps,
+            width = declared.width,
+            height = declared.height,
+            dynamicRange = declared.dynamicRange,
+            config = config,
+            formFactor = formFactor,
+        )
 
     private fun switchVideo(
         frameRate: Double?,
         width: Int,
         height: Int,
+        dynamicRange: DynamicRange = DynamicRange.SDR,
         config: CinemaEngineConfig,
         formFactor: DeviceFormFactor,
     ): VideoInfo? {
@@ -37,7 +52,7 @@ object OutputPolicy {
         val fps = frameRate?.takeIf { it.isFinite() && it > 0.0 && config.matchFrameRate }
         val size = config.matchResolution && formFactor == DeviceFormFactor.TV && width > 0 && height > 0
         if (fps == null && !size) return null
-        return VideoInfo(width = width, height = height, codec = null, fps = fps, dynamicRange = DynamicRange.SDR)
+        return VideoInfo(width = width, height = height, codec = null, fps = fps, dynamicRange = dynamicRange)
     }
 
     fun plan(
