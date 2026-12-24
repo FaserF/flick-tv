@@ -31,7 +31,9 @@ android {
 
 dependencies {
     api(project(":core:faserf-common"))
+    api(project(":core:video-engine"))
     api("de.faserf:video-bridge-core:10.0.0")
+    implementation(project(":core:cinema-engine"))
     implementation("de.faserf:compose-designsystem:10.0.0")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.foundation:foundation")
@@ -44,6 +46,8 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.tvprovider:tvprovider:1.1.0")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("androidx.media3:media3-exoplayer:1.6.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.6.1")
     implementation("androidx.media3:media3-exoplayer-dash:1.6.1")

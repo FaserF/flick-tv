@@ -1,0 +1,17 @@
+{
+  "formatVersion": 1,
+  "repo": "yuliskov/MediaServiceCore",
+  "submodule": "yuliskov/SharedModules",
+  "license": "MIT",
+  "commit": "pending-initial-ci-build",
+  "stripJ2v8": true,
+  "jsChallengeSolver": "androidx.webkit",
+  "artifacts": {
+    "mediaServiceCoreAar": {
+      "asset": "mediaservicecore-noj2v8.aar",
+      "url": "",
+      "sha256": "",
+      "abis": []
+    }
+  }
+}

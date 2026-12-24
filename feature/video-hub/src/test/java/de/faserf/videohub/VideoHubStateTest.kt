@@ -70,8 +70,25 @@ class VideoHubStateTest {
     fun sectionFromIdDefaultsToRecommended() {
         assertEquals(VideoHubSection.SUBSCRIPTIONS, VideoHubSection.fromId("SUBSCRIPTIONS"))
         assertEquals(VideoHubSection.HISTORY, VideoHubSection.fromId("history"))
+        assertEquals(VideoHubSection.WATCH_LATER, VideoHubSection.fromId("watch_later"))
+        assertEquals(VideoHubSection.PLAYLISTS, VideoHubSection.fromId("playlists"))
+        assertEquals(VideoHubSection.BOOKMARKS, VideoHubSection.fromId("bookmarks"))
+        assertEquals(VideoHubSection.LIVE, VideoHubSection.fromId("live"))
         assertEquals(VideoHubSection.SEARCH, VideoHubSection.fromId("search"))
         assertEquals(VideoHubSection.RECOMMENDED, VideoHubSection.fromId("unknown"))
         assertEquals(VideoHubSection.RECOMMENDED, VideoHubSection.fromId(null))
+    }
+
+    @Test
+    fun extendedSectionsResolveCorrectly() {
+        val wl = VideoHubItem(id = "wl1", videoId = "wl1", title = "Watch Later", sourceKind = VideoHubSection.WATCH_LATER)
+        val live = VideoHubItem(id = "lv1", videoId = "lv1", title = "Live Now", isLive = true, sourceKind = VideoHubSection.LIVE)
+        val state = VideoHubUiState(watchLaterItems = listOf(wl), liveItems = listOf(live))
+
+        assertEquals(listOf(wl), state.copy(activeFilter = VideoHubSection.WATCH_LATER).activeItems)
+        assertEquals(listOf(live), state.copy(activeFilter = VideoHubSection.LIVE).activeItems)
+        assertEquals(8, VideoHubSection.entries.size)
+        assertEquals("1.5K", VideoHubDesign.formatCompactCount(1_500L))
+        assertEquals("2.0M", VideoHubDesign.formatCompactCount(2_000_000L))
     }
 }

@@ -187,6 +187,8 @@ internal object EcosystemConfigBootstrap {
             b("cinema_icon_enabled", prev.cinemaIconEnabled, next.cinemaIconEnabled)
             b("video_icon_enabled", prev.videoIconEnabled, next.videoIconEnabled)
             s("video_backend_preference", prev.videoBackendPreference, next.videoBackendPreference.ifBlank { "auto" })
+            s("video_settings_json", prev.videoSettingsJson, next.videoSettingsJson.ifBlank { "{}" })
+            s("youtube_oauth_json", prev.youtubeOAuthJson, next.youtubeOAuthJson)
             b("hide_managed_media_icons", prev.hideManagedMediaIcons, next.hideManagedMediaIcons)
             s("morphe_portal_url", prev.morphePortalUrl, next.morphePortalUrl.trimEnd('/'))
             s("morphe_portal_token", prev.morphePortalToken, next.morphePortalToken)

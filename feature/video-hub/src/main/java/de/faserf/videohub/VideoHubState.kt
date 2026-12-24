@@ -1,8 +1,16 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.videohub
 
-/**
- * Sections exposed inside the Core-6 Video Virtual App.
- */
+import de.faserf.videoengine.DeviceCodeChallenge
+import de.faserf.videoengine.VideoAuthSession
+import de.faserf.videoengine.VideoBookmark
+import de.faserf.videoengine.VideoComment
+import de.faserf.videoengine.VideoLiveChatMessage
+import de.faserf.videoengine.VideoPlaybackBundle
+import de.faserf.videoengine.VideoPlaylistRef
+import de.faserf.videoengine.VideoSettingsConfig
+
+/** Sections exposed inside the Core-6 Video Virtual App. */
 enum class VideoHubSection(
     val id: String,
     val label: String,
@@ -10,6 +18,10 @@ enum class VideoHubSection(
     RECOMMENDED("recommended", "For You"),
     SUBSCRIPTIONS("subscriptions", "Subscriptions"),
     HISTORY("history", "History"),
+    WATCH_LATER("watch_later", "Watch Later"),
+    PLAYLISTS("playlists", "Playlists"),
+    BOOKMARKS("bookmarks", "Bookmarks"),
+    LIVE("live", "Live"),
     SEARCH("search", "Search"),
     ;
 
@@ -19,9 +31,7 @@ enum class VideoHubSection(
     }
 }
 
-/**
- * Section shortcuts launched directly inside the active video backend when supported.
- */
+/** Section shortcuts launched directly inside the active video backend when supported. */
 enum class VideoHubShortcutKind(val label: String) {
     SUBSCRIPTIONS("Subscriptions"),
     HISTORY("History"),
@@ -29,9 +39,31 @@ enum class VideoHubShortcutKind(val label: String) {
     CHANNELS("Channels"),
 }
 
-/**
- * Lightweight UI snapshot of an installed video backend discovered by `video-bridge-core`.
- */
+/** Offline download lifecycle state. */
+enum class VideoDownloadStatus {
+    QUEUED,
+    DOWNLOADING,
+    COMPLETED,
+    FAILED,
+    CANCELLED,
+}
+
+/** Persistent offline download record surfaced inside the Video Virtual App. */
+data class VideoDownloadItem(
+    val videoId: String,
+    val title: String,
+    val channelName: String = "",
+    val thumbnailUrl: String = "",
+    val audioOnly: Boolean = false,
+    val progressPercent: Int = 0,
+    val status: VideoDownloadStatus = VideoDownloadStatus.QUEUED,
+    val localPath: String = "",
+    val fileSizeBytes: Long = 0L,
+    val errorMessage: String? = null,
+    val updatedAtMs: Long = 0L,
+)
+
+/** Lightweight UI snapshot of an installed video backend discovered by `video-bridge-core`. */
 data class VideoHubBackendInfo(
     val tierId: String,
     val priorityRank: Int,
@@ -49,18 +81,24 @@ data class VideoHubBackendInfo(
         get() = !searchAuthority.isNullOrBlank()
 }
 
-/**
- * Unified UI item rendered across Home shelves, TV sections, Phone feeds, and Instant Search.
- */
+/** Unified UI item rendered across Home shelves, TV sections, Phone feeds, and Instant Search. */
 data class VideoHubItem(
     val id: String,
     val videoId: String,
     val title: String,
     val channelName: String = "",
+    val channelId: String = "",
     val thumbnailUrl: String = "",
     val durationMs: Long = 0L,
     val isLive: Boolean = false,
+    val isShort: Boolean = false,
     val badge: String = "",
+    val deArrowApplied: Boolean = false,
+    val progressRatio: Float = 0f,
+    val likesCount: Long = 0L,
+    val dislikesCount: Long = 0L,
+    val viewCountText: String = "",
+    val publishedText: String = "",
     val sourceKind: VideoHubSection = VideoHubSection.RECOMMENDED,
     val watchUrl: String = "",
 ) {
@@ -73,9 +111,7 @@ data class VideoHubItem(
             .joinToString(" · ")
 }
 
-/**
- * Active playback snapshot surfaced by the backend `MediaSession`.
- */
+/** Active playback snapshot surfaced by the backend `MediaSession` or native player. */
 data class VideoHubNowPlaying(
     val title: String,
     val channelName: String = "",
@@ -89,35 +125,68 @@ data class VideoHubNowPlaying(
         get() = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
 }
 
-/**
- * Immutable UI state for the Video Virtual App (`faserf-app://video`).
- */
+/** Immutable UI state for the Video Virtual App (`faserf-app://video`). */
 data class VideoHubUiState(
     val activeBackend: VideoHubBackendInfo? = null,
     val installedBackends: List<VideoHubBackendInfo> = emptyList(),
     val recommendedItems: List<VideoHubItem> = emptyList(),
     val subscriptionItems: List<VideoHubItem> = emptyList(),
     val historyItems: List<VideoHubItem> = emptyList(),
+    val watchLaterItems: List<VideoHubItem> = emptyList(),
+    val playlists: List<VideoPlaylistRef> = emptyList(),
+    val liveItems: List<VideoHubItem> = emptyList(),
     val searchResults: List<VideoHubItem> = emptyList(),
     val searchQuery: String = "",
     val activeFilter: VideoHubSection = VideoHubSection.RECOMMENDED,
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
     val isSearching: Boolean = false,
+    val isResolvingPlayback: Boolean = false,
+    val isLoadingComments: Boolean = false,
     val nowPlayingSnapshot: VideoHubNowPlaying? = null,
     val incognitoMode: Boolean = false,
     val preferredBackendOverride: String = "auto",
     val errorMessage: String? = null,
     val lastUpdatedEpochMs: Long = 0L,
+    val videoSettings: VideoSettingsConfig = VideoSettingsConfig.DEFAULT,
+    val activePlayback: VideoPlaybackBundle? = null,
+    val activePlayingItem: VideoHubItem? = null,
+    val activeStartSeconds: Long = 0L,
+    val activeFinishOnEnded: Boolean = false,
+    val queue: List<VideoHubItem> = emptyList(),
+    val bookmarks: List<VideoBookmark> = emptyList(),
+    val comments: List<VideoComment> = emptyList(),
+    val commentsContinuation: String = "",
+    val liveChat: List<VideoLiveChatMessage> = emptyList(),
+    val liveChatContinuation: String = "",
+    val authSession: VideoAuthSession? = null,
+    val deviceCodeChallenge: DeviceCodeChallenge? = null,
+    val isAuthModalVisible: Boolean = false,
+    val syncStatusMessage: String? = null,
+    val runtimeConfigVersion: String = "",
+    val healthStatus: String = "",
+    val downloads: List<VideoDownloadItem> = emptyList(),
+    val activeSponsorNotice: String? = null,
+    val showQuickDrawer: Boolean = false,
+    val activeSocialSheet: String? = null,
+    val watchLaterIds: Set<String> = emptySet(),
+    val subscribedChannelIds: Set<String> = emptySet(),
 ) {
     val hasInstalledBackend: Boolean
         get() = activeBackend != null
+
+    val isSignedIn: Boolean
+        get() = authSession?.isValid == true
 
     val activeItems: List<VideoHubItem>
         get() = when (activeFilter) {
             VideoHubSection.RECOMMENDED -> recommendedItems
             VideoHubSection.SUBSCRIPTIONS -> subscriptionItems
             VideoHubSection.HISTORY -> historyItems
+            VideoHubSection.WATCH_LATER -> watchLaterItems
+            VideoHubSection.PLAYLISTS -> emptyList()
+            VideoHubSection.BOOKMARKS -> bookmarks.map { it.toHubItem() }
+            VideoHubSection.LIVE -> liveItems
             VideoHubSection.SEARCH -> searchResults
         }
 
@@ -129,14 +198,28 @@ data class VideoHubUiState(
             ?: "Configure Video Backend"
 
     val hasAnyFeedContent: Boolean
-        get() = recommendedItems.isNotEmpty() || subscriptionItems.isNotEmpty() || historyItems.isNotEmpty()
+        get() = recommendedItems.isNotEmpty() ||
+            subscriptionItems.isNotEmpty() ||
+            historyItems.isNotEmpty() ||
+            watchLaterItems.isNotEmpty() ||
+            liveItems.isNotEmpty()
 }
 
-/**
- * Outcome returned by [VideoHubController] launch and action methods.
- */
+/** Outcome returned by [VideoHubController] launch and action methods. */
 data class VideoHubActionResult(
     val launched: Boolean,
     val backendLabel: String? = null,
     val message: String? = null,
+)
+
+internal fun VideoBookmark.toHubItem(): VideoHubItem = VideoHubItem(
+    id = "$videoId@$positionMs",
+    videoId = videoId,
+    title = title,
+    channelName = channelName,
+    thumbnailUrl = thumbnailUrl,
+    durationMs = positionMs,
+    badge = note,
+    sourceKind = VideoHubSection.BOOKMARKS,
+    watchUrl = "https://www.youtube.com/watch?v=$videoId",
 )

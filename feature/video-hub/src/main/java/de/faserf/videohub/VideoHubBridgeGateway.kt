@@ -15,10 +15,19 @@ import de.faserf.videobridge.VideoFeedKind
 import de.faserf.videobridge.VideoFeedShelf
 import de.faserf.videobridge.VideoSearchResult
 import de.faserf.videobridge.VideoSessionSnapshot
+import de.faserf.videoengine.DeviceCodeChallenge
+import de.faserf.videoengine.VideoAuthSession
+import de.faserf.videoengine.VideoBookmark
+import de.faserf.videoengine.VideoComment
+import de.faserf.videoengine.VideoFeedCard
+import de.faserf.videoengine.VideoLibrarySnapshot
+import de.faserf.videoengine.VideoLiveChatMessage
+import de.faserf.videoengine.VideoPlaybackBundle
+import de.faserf.videoengine.VideoSettingsConfig
 
 /**
- * Injectable adapter over `de.faserf.videobridge.*` so [VideoHubController] can be
- * exercised cleanly in pure JVM unit tests as well as on Android devices.
+ * Injectable adapter over `de.faserf.videobridge.*` and `:core:video-engine` so
+ * [VideoHubController] can be exercised cleanly in pure JVM unit tests as well as on Android.
  */
 interface VideoHubBridgeGateway {
     fun discoverBackends(): List<InstalledVideoBackend>
@@ -44,6 +53,40 @@ interface VideoHubBridgeGateway {
     fun transportPause(): Boolean
     fun transportNext(): Boolean
     fun transportPrevious(): Boolean
+
+    // Native :core:video-engine capabilities (default no-ops for pure-JVM fakes & legacy bridges)
+    fun loadSettings(): VideoSettingsConfig = VideoSettingsConfig.DEFAULT
+    fun saveSettings(settings: VideoSettingsConfig) {}
+    fun getRuntimeConfigVersion(): String = ""
+    suspend fun refreshRuntimeConfig(settings: VideoSettingsConfig): String = getRuntimeConfigVersion()
+    suspend fun loadNativeFeed(browseId: String, settings: VideoSettingsConfig): List<VideoFeedCard> = emptyList()
+    suspend fun searchNative(query: String, settings: VideoSettingsConfig): List<VideoFeedCard> = emptyList()
+    suspend fun resolvePlayback(videoId: String, settings: VideoSettingsConfig): VideoPlaybackBundle? = null
+    suspend fun fetchComments(
+        videoId: String,
+        continuation: String,
+        settings: VideoSettingsConfig,
+    ): Pair<List<VideoComment>, String> = emptyList<VideoComment>() to ""
+    suspend fun fetchLiveChat(continuation: String): Pair<List<VideoLiveChatMessage>, String> =
+        emptyList<VideoLiveChatMessage>() to ""
+    suspend fun checkHealthStatus(): String = ""
+    fun currentAuthSession(): VideoAuthSession? = null
+    suspend fun startDeviceCodeSignIn(): DeviceCodeChallenge? = null
+    suspend fun pollDeviceCodeSignIn(
+        challenge: DeviceCodeChallenge,
+        syncAcrossDevices: Boolean,
+    ): VideoAuthSession? = null
+    suspend fun signOutEverywhere(syncAcrossDevices: Boolean): Boolean = false
+    suspend fun syncYouTubeAuthFromHub(syncAcrossDevices: Boolean): VideoAuthSession? = currentAuthSession()
+    fun readLibrarySnapshot(): VideoLibrarySnapshot = VideoLibrarySnapshot()
+    fun recordHistory(card: VideoFeedCard) {}
+    fun toggleWatchLater(card: VideoFeedCard): Boolean = false
+    fun toggleSubscription(channelId: String, channelName: String): Boolean = false
+    fun upsertBookmark(bookmark: VideoBookmark) {}
+    fun deleteBookmark(videoId: String, positionMs: Long) {}
+    fun listDownloads(): List<VideoDownloadItem> = emptyList()
+    fun requestDownload(item: VideoHubItem, audioOnly: Boolean, settings: VideoSettingsConfig): VideoDownloadItem? = null
+    fun deleteDownload(videoId: String) {}
 }
 
 /**

@@ -62,7 +62,7 @@ sealed interface EcosystemOverlay {
     data object HermesAgent : EcosystemOverlay
     data class Cinema(val initialItemId: String? = null, val serverId: String? = null) : EcosystemOverlay
     data object Music : EcosystemOverlay
-    data object Video : EcosystemOverlay
+    data class Video(val initialVideoId: String? = null, val finishOnEnded: Boolean = false) : EcosystemOverlay
     data object MediaHub : EcosystemOverlay
     data class LauncherSettings(val initialSectionId: String? = null) : EcosystemOverlay
     data object WallpaperAndStyle : EcosystemOverlay
@@ -117,17 +117,21 @@ class FaserfEcosystemHost(private val context: Context) {
     }
     val videoHubController: VideoHubController by lazy {
         VideoHubController(
-            gateway = de.faserf.videohub.AndroidVideoHubBridgeGateway(
+            gateway = de.faserf.videohub.NativeVideoHubGateway(
                 context = context.applicationContext,
-                notificationListenerComponent = ComponentName(
-                    context.applicationContext,
-                    LauncherNotificationListenerService::class.java,
-                ),
+                configStore = configStore,
+                notificationListenerComponent = ComponentName(context.applicationContext, LauncherNotificationListenerService::class.java),
                 mediaHubUrlProvider = { configStore.current.mediaHubUrl },
                 mediaHubTokenProvider = { configStore.current.mediaHubToken },
             ),
             initialPreferredBackend = configStore.current.videoBackendPreference,
         )
+    }
+
+    init {
+        de.faserf.cinema.state.CinemaTrailerRouter.nativeTrailerLauncher = { videoId ->
+            openVideoOrBridge(videoId, finishOnEnded = true, nativeOnly = true)
+        }
     }
     val googleCastBridge: GoogleCastNsdBridge by lazy { GoogleCastNsdBridge(context.applicationContext) }
     val universalHandoff: UniversalHandoffCoordinator by lazy {
@@ -358,11 +362,19 @@ class FaserfEcosystemHost(private val context: Context) {
         }
     }
 
+    fun openVideoOrBridge(urlOrId: String? = null, finishOnEnded: Boolean = false, nativeOnly: Boolean = false): Boolean {
+        if (EcosystemGlueHelpers.isNativeVideoEnabled(configStore.current)) {
+            openOverlay(EcosystemOverlay.Video(initialVideoId = urlOrId?.takeIf { it.isNotBlank() }, finishOnEnded = finishOnEnded), standalone = false)
+            return true
+        }
+        return if (nativeOnly) false else launchExternalYouTube(urlOrId)
+    }
+
     fun launchExternalYouTube(urlOrId: String? = null): Boolean = EcosystemGlueHelpers.launchExternalYouTube(context, configStore.current.videoBackendPreference, urlOrId)
 
     fun openSurfaceById(rawId: String, standalone: Boolean = false): Boolean {
         val id = rawId.trim().lowercase()
-        if (id == VirtualAppRegistry.CORE_VIDEO || id == "video" || id == "youtube") return launchExternalYouTube()
+        if (id == VirtualAppRegistry.CORE_VIDEO || id == "video" || id == "youtube") return openVideoOrBridge()
         val target = when (id) {
             VirtualAppRegistry.CORE_SETTINGS, "central_settings", "launcher_settings" -> EcosystemOverlay.LauncherSettings()
             VirtualAppRegistry.CORE_TV_REMOTE, "remote" -> EcosystemOverlay.TvRemote
@@ -453,28 +465,14 @@ class FaserfEcosystemHost(private val context: Context) {
     }
 
     fun interceptLaunch(packageName: String): Boolean = when (packageName) {
-        VirtualApps.LAUNCHER_PKG, VirtualApps.SETTINGS_PKG -> {
-            launchedStandalone = false; _overlay.value = EcosystemOverlay.LauncherSettings(); true
-        }
-        VirtualApps.CINEMA_PKG -> {
-            launchedStandalone = false; _overlay.value = EcosystemOverlay.Cinema(); true
-        }
-        "de.faserf.virtual.integrations" -> {
-            launchedStandalone = false; _overlay.value = EcosystemOverlay.IntegrationsHub; true
-        }
-        "de.faserf.virtual.updates" -> {
-            launchedStandalone = false; _overlay.value = EcosystemOverlay.Updates; true
-        }
-        VirtualApps.MUSIC_PKG, VirtualApps.MEDIA_HUB_PKG -> {
-            launchedStandalone = false; _overlay.value = EcosystemOverlay.Music; true
-        }
-        VirtualApps.VIDEO_PKG -> launchExternalYouTube()
-        VirtualApps.HERMES_PKG -> {
-            launchedStandalone = false; _overlay.value = EcosystemOverlay.HermesAgent; true
-        }
-        "de.faserf.virtual.hermes.agy" -> {
-            launchedStandalone = false; _overlay.value = EcosystemOverlay.Agents(); true
-        }
+        VirtualApps.LAUNCHER_PKG, VirtualApps.SETTINGS_PKG -> { launchedStandalone = false; _overlay.value = EcosystemOverlay.LauncherSettings(); true }
+        VirtualApps.CINEMA_PKG -> { launchedStandalone = false; _overlay.value = EcosystemOverlay.Cinema(); true }
+        "de.faserf.virtual.integrations" -> { launchedStandalone = false; _overlay.value = EcosystemOverlay.IntegrationsHub; true }
+        "de.faserf.virtual.updates" -> { launchedStandalone = false; _overlay.value = EcosystemOverlay.Updates; true }
+        VirtualApps.MUSIC_PKG, VirtualApps.MEDIA_HUB_PKG -> { launchedStandalone = false; _overlay.value = EcosystemOverlay.Music; true }
+        VirtualApps.VIDEO_PKG -> openVideoOrBridge()
+        VirtualApps.HERMES_PKG -> { launchedStandalone = false; _overlay.value = EcosystemOverlay.HermesAgent; true }
+        "de.faserf.virtual.hermes.agy" -> { launchedStandalone = false; _overlay.value = EcosystemOverlay.Agents(); true }
         VirtualApps.TV_REMOTE_PKG -> { launchedStandalone = false; _overlay.value = EcosystemOverlay.TvRemote; true }
         VirtualApps.PLAY_STORE_PKG -> {
             launchedStandalone = false

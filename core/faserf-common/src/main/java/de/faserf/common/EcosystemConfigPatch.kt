@@ -103,6 +103,8 @@ internal object EcosystemConfigPatch {
             cinemaIconEnabled = obj.optBoolean("cinema_icon_enabled", cur.cinemaIconEnabled),
             videoIconEnabled = obj.optBoolean("video_icon_enabled", cur.videoIconEnabled),
             videoBackendPreference = obj.optString("video_backend_preference", cur.videoBackendPreference).ifBlank { "auto" },
+            videoSettingsJson = obj.optString("video_settings_json", cur.videoSettingsJson).ifBlank { "{}" },
+            youtubeOAuthJson = obj.optString("youtube_oauth_json", cur.youtubeOAuthJson),
             hideManagedMediaIcons = obj.optBoolean("hide_managed_media_icons", cur.hideManagedMediaIcons),
             morphePortalUrl = obj.optString("morphe_portal_url", cur.morphePortalUrl),
             morphePortalToken = obj.optString("morphe_portal_token", cur.morphePortalToken),

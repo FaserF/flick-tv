@@ -4,8 +4,6 @@ import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.cast.model.CastItem
 import de.faserf.cinemaproto.api.MediaServerApiClient
 import de.faserf.cinemaproto.settings.CinemaSettings
-import de.faserf.cinemaproto.settings.FaserfDeepLink
-import de.faserf.cinemaproto.settings.FaserfDeepLinks
 import de.faserf.cinemaproto.vault.MediaServerConfig
 import de.faserf.ambilight.SpatialHaLightClient
 import de.faserf.desktop.DesktopDownloads
@@ -73,6 +71,7 @@ class DesktopAppController(
         baseUrlProvider = { _state.value.preferences.launcherAccountBaseUrl.ifBlank { _state.value.preferences.mediaHubBaseUrl } },
         tokenProvider = { getSecret("launcher_bearer_token") },
     )
+    val videoController: DesktopVideoController by lazy { createVideoController(http, scope) }
 
     private val initialPrefs = settingsStore.loadPreferences()
     private val initialVault = settingsStore.loadVault()
@@ -182,15 +181,7 @@ class DesktopAppController(
             if (current.paused) continue
             val pos = mpvHost.getProperty("time-pos")?.toDoubleOrNull()
                 ?: (current.positionSeconds + 1.0)
-            val posMs = (pos * 1000.0).toLong()
-            val seg = DesktopMusicApi.findSkipTarget(posMs, _state.value.musicSkipSegments)
-            if (seg != null) {
-                val targetSec = seg.endMs / 1000.0
-                mpvHost.seekAbsolute(targetSec)
-                _state.update { it.copy(playback = current.copy(positionSeconds = targetSec), toast = "Skipped ${seg.category} segment") }
-            } else {
-                _state.update { it.copy(playback = current.copy(positionSeconds = pos)) }
-            }
+            stepPlaybackSponsorCheck(current, pos)
         }
     }
 
@@ -335,6 +326,12 @@ class DesktopAppController(
         tokenHeader: String? = null,
         audioStreamIndex: Int? = null,
         subtitleStreamIndex: Int? = null,
+        extraHeaders: Map<String, String> = emptyMap(),
+        playbackSpeed: Double = 1.0,
+        preservePitch: Boolean = true,
+        audioLanguage: String? = null,
+        statsForNerds: Boolean = false,
+        sponsorSegments: List<DesktopSponsorSegment> = emptyList(),
     ) {
         val cinema = _state.value.preferences.cinema
         _state.update {
@@ -347,10 +344,11 @@ class DesktopAppController(
                     shaderPreset = cinema.shaderPreset,
                     passthroughActive = cinema.audioPassthroughEnabled,
                     hdrActive = !cinema.hdrToSdrToneMapping && cinema.dolbyVisionEnabled,
+                    videoSponsorSegments = sponsorSegments,
                 ),
             )
         }
-        startMpvPlayback(streamUrl, title, startSeconds, tokenHeader, audioStreamIndex, subtitleStreamIndex)
+        startMpvPlayback(streamUrl, title, startSeconds, tokenHeader, audioStreamIndex, subtitleStreamIndex, extraHeaders, playbackSpeed, preservePitch, audioLanguage, statsForNerds)
     }
 
     fun castCurrentMusicQueue() {
@@ -440,36 +438,7 @@ class DesktopAppController(
         }
     }
 
-    fun handleDeepLink(raw: String) {
-        val parsed = FaserfDeepLinks.parse(raw)
-        if (parsed != null) {
-            when (parsed) {
-                is FaserfDeepLink.CinemaOpen,
-                is FaserfDeepLink.CinemaPlay,
-                is FaserfDeepLink.CinemaLive,
-                -> navigate(DesktopRoute.CINEMA)
-                is FaserfDeepLink.MusicOpen,
-                is FaserfDeepLink.MusicPlay,
-                -> navigate(DesktopRoute.MUSIC)
-                is FaserfDeepLink.Store -> {
-                    parsed.tab?.takeIf { it.isNotBlank() }?.let(pluginHost::selectTab)
-                    navigate(DesktopRoute.SETTINGS)
-                }
-                is FaserfDeepLink.VideoPlay -> playVideo(
-                    title = "YouTube ${parsed.videoId}",
-                    streamUrl = "https://www.youtube.com/watch?v=${parsed.videoId}",
-                    startSeconds = parsed.startMs / 1000.0,
-                )
-            }
-            return
-        }
-        val lower = raw.trim().lowercase()
-        when {
-            lower.startsWith("faserf-app://tv_remote") || lower.startsWith("faserf-app://remote") -> navigate(DesktopRoute.TV_REMOTE)
-            lower.startsWith("faserf-app://settings") -> navigate(DesktopRoute.SETTINGS)
-            else -> navigate(DesktopRoute.HUB)
-        }
-    }
+    fun handleDeepLink(raw: String) = handleDeepLinkImpl(raw)
 
     fun clearToast() = _state.update { it.copy(toast = null) }
 

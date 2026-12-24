@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package de.faserf.videohub.offline
+
+import android.content.Context
+import android.os.Environment
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import de.faserf.common.FaserfLogger
+import de.faserf.videoengine.VideoExtractorRouter
+import de.faserf.videoengine.VideoSettingsConfig
+import de.faserf.videoengine.config.RuntimeExtractorConfigStore
+import de.faserf.videohub.VideoDownloadItem
+import de.faserf.videohub.VideoDownloadStatus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.util.concurrent.TimeUnit
+
+/** WorkManager worker persisting offline video or audio-only downloads locally. */
+class VideoDownloadWorker(
+    appContext: Context,
+    params: WorkerParameters,
+) : CoroutineWorker(appContext, params) {
+
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val videoId = inputData.getString(KEY_VIDEO_ID).orEmpty().trim()
+        if (videoId.isEmpty()) return@withContext Result.failure()
+        val title = inputData.getString(KEY_TITLE).orEmpty().ifBlank { videoId }
+        val channelName = inputData.getString(KEY_CHANNEL).orEmpty()
+        val thumbnailUrl = inputData.getString(KEY_THUMBNAIL).orEmpty()
+        val audioOnly = inputData.getBoolean(KEY_AUDIO_ONLY, false)
+        val maxRes = inputData.getString(KEY_MAX_RES).orEmpty().ifBlank { "1080p" }
+        val initial = VideoDownloadItem(
+            videoId = videoId,
+            title = title,
+            channelName = channelName,
+            thumbnailUrl = thumbnailUrl,
+            audioOnly = audioOnly,
+            status = VideoDownloadStatus.DOWNLOADING,
+            updatedAtMs = System.currentTimeMillis(),
+        )
+        upsertRecord(applicationContext, initial)
+
+        val url = inputData.getString(KEY_STREAM_URL).orEmpty()
+            .ifBlank { resolveDownloadUrl(videoId, audioOnly, maxRes) }
+        if (url.isBlank()) {
+            upsertRecord(applicationContext, initial.copy(status = VideoDownloadStatus.FAILED, errorMessage = "No stream"))
+            return@withContext Result.failure()
+        }
+
+        val dir = downloadDirectory(applicationContext)
+        val ext = if (audioOnly) "m4a" else "mp4"
+        val outFile = File(dir, "${safeFileName(videoId)}.$ext")
+        val tmpFile = File(dir, "${safeFileName(videoId)}.$ext.part")
+
+        runCatching {
+            httpClient.newCall(Request.Builder().url(url).build()).execute().use { resp ->
+                if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
+                val body = resp.body ?: throw IllegalStateException("Empty body")
+                val total = body.contentLength()
+                var copied = 0L
+                var lastPct = -1
+                body.byteStream().use { input ->
+                    FileOutputStream(tmpFile).use { output ->
+                        val buf = ByteArray(16 * 1024)
+                        while (!isStopped) {
+                            val read = input.read(buf)
+                            if (read <= 0) break
+                            output.write(buf, 0, read)
+                            copied += read
+                            val pct = if (total > 0L) ((copied * 100L) / total).toInt().coerceIn(0, 99) else 0
+                            if (pct != lastPct && pct % 5 == 0) {
+                                lastPct = pct
+                                setProgress(workDataOf(KEY_PROGRESS to pct, KEY_VIDEO_ID to videoId))
+                                upsertRecord(applicationContext, initial.copy(progressPercent = pct, fileSizeBytes = copied, updatedAtMs = System.currentTimeMillis()))
+                            }
+                        }
+                    }
+                }
+                if (isStopped) {
+                    tmpFile.delete()
+                    upsertRecord(applicationContext, initial.copy(status = VideoDownloadStatus.CANCELLED))
+                    return@withContext Result.failure()
+                }
+                if (!tmpFile.renameTo(outFile)) {
+                    tmpFile.copyTo(outFile, overwrite = true)
+                    tmpFile.delete()
+                }
+                upsertRecord(
+                    applicationContext,
+                    initial.copy(
+                        progressPercent = 100,
+                        status = VideoDownloadStatus.COMPLETED,
+                        localPath = outFile.absolutePath,
+                        fileSizeBytes = outFile.length(),
+                        updatedAtMs = System.currentTimeMillis(),
+                    ),
+                )
+                Result.success(workDataOf(KEY_VIDEO_ID to videoId, KEY_PROGRESS to 100))
+            }
+        }.onFailure { err ->
+            tmpFile.delete()
+            FaserfLogger.w(TAG, "Offline download failed for $videoId: ${err.message}", err)
+            upsertRecord(applicationContext, initial.copy(status = VideoDownloadStatus.FAILED, errorMessage = err.message, updatedAtMs = System.currentTimeMillis()))
+        }.getOrElse { Result.failure() }
+    }
+
+    private suspend fun resolveDownloadUrl(videoId: String, audioOnly: Boolean, maxRes: String): String {
+        val router = VideoExtractorRouter(RuntimeExtractorConfigStore(File(applicationContext.filesDir, "video_extractor_config.json")))
+        val bundle = router.resolvePlayback(videoId, VideoSettingsConfig.DEFAULT) ?: return ""
+        if (audioOnly) {
+            return bundle.audioTracks.firstOrNull { it.isOriginal }?.url
+                ?: bundle.audioTracks.maxByOrNull { it.bitrate }?.url.orEmpty()
+        }
+        val cap = maxRes.filter(Char::isDigit).toIntOrNull() ?: 1080
+        val muxed = bundle.videoStreams.filter { it.isMuxed && it.url.isNotBlank() }
+        return muxed.filter { it.height in 1..cap }.maxByOrNull { it.height }?.url
+            ?: muxed.maxByOrNull { it.height }?.url
+            ?: bundle.hlsManifestUrl
+    }
+
+    companion object {
+        private const val TAG = "VideoDownloadWorker"
+        private const val PREFS = "video_hub_downloads"
+        private const val KEY_RECORDS = "records_v1"
+        private const val KEY_VIDEO_ID = "video_id"
+        private const val KEY_TITLE = "title"
+        private const val KEY_CHANNEL = "channel"
+        private const val KEY_THUMBNAIL = "thumbnail"
+        private const val KEY_AUDIO_ONLY = "audio_only"
+        private const val KEY_MAX_RES = "max_res"
+        private const val KEY_STREAM_URL = "stream_url"
+        private const val KEY_PROGRESS = "progress"
+
+        private val httpClient: OkHttpClient by lazy {
+            OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+        }
+
+        fun enqueue(
+            context: Context,
+            videoId: String,
+            title: String,
+            channelName: String = "",
+            thumbnailUrl: String = "",
+            audioOnly: Boolean = false,
+            maxResolution: String = "1080p",
+            streamUrl: String = "",
+        ): VideoDownloadItem {
+            val item = VideoDownloadItem(videoId, title, channelName, thumbnailUrl, audioOnly, status = VideoDownloadStatus.QUEUED, updatedAtMs = System.currentTimeMillis())
+            upsertRecord(context, item)
+            val req = OneTimeWorkRequestBuilder<VideoDownloadWorker>()
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setInputData(workDataOf(KEY_VIDEO_ID to videoId, KEY_TITLE to title, KEY_CHANNEL to channelName, KEY_THUMBNAIL to thumbnailUrl, KEY_AUDIO_ONLY to audioOnly, KEY_MAX_RES to maxResolution, KEY_STREAM_URL to streamUrl))
+                .build()
+            WorkManager.getInstance(context.applicationContext).enqueueUniqueWork("video_dl_$videoId", ExistingWorkPolicy.REPLACE, req)
+            return item
+        }
+
+        fun cancelOrDelete(context: Context, videoId: String) {
+            WorkManager.getInstance(context.applicationContext).cancelUniqueWork("video_dl_$videoId")
+            val all = listDownloads(context)
+            all.firstOrNull { it.videoId == videoId }?.localPath?.takeIf { it.isNotBlank() }?.let { runCatching { File(it).delete() } }
+            saveAll(context, all.filterNot { it.videoId == videoId })
+        }
+
+        fun listDownloads(context: Context): List<VideoDownloadItem> {
+            val raw = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_RECORDS, "[]").orEmpty()
+            return runCatching {
+                val arr = JSONArray(raw)
+                (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    VideoDownloadItem(
+                        videoId = o.optString("videoId"),
+                        title = o.optString("title"),
+                        channelName = o.optString("channelName"),
+                        thumbnailUrl = o.optString("thumbnailUrl"),
+                        audioOnly = o.optBoolean("audioOnly", false),
+                        progressPercent = o.optInt("progressPercent", 0),
+                        status = runCatching { VideoDownloadStatus.valueOf(o.optString("status")) }.getOrDefault(VideoDownloadStatus.QUEUED),
+                        localPath = o.optString("localPath"),
+                        fileSizeBytes = o.optLong("fileSizeBytes", 0L),
+                        errorMessage = o.optString("errorMessage").takeIf { it.isNotBlank() },
+                        updatedAtMs = o.optLong("updatedAtMs", 0L),
+                    )
+                }
+            }.onFailure { err -> FaserfLogger.w(TAG, "Parse downloads failed: ${err.message}", err) }.getOrDefault(emptyList())
+        }
+
+        private fun upsertRecord(context: Context, item: VideoDownloadItem) {
+            saveAll(context, (listOf(item) + listDownloads(context).filterNot { it.videoId == item.videoId }).take(200))
+        }
+
+        private fun saveAll(context: Context, items: List<VideoDownloadItem>) {
+            val arr = JSONArray().apply {
+                items.forEach { d ->
+                    put(JSONObject().put("videoId", d.videoId).put("title", d.title).put("channelName", d.channelName).put("thumbnailUrl", d.thumbnailUrl).put("audioOnly", d.audioOnly).put("progressPercent", d.progressPercent).put("status", d.status.name).put("localPath", d.localPath).put("fileSizeBytes", d.fileSizeBytes).put("errorMessage", d.errorMessage.orEmpty()).put("updatedAtMs", d.updatedAtMs))
+                }
+            }
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_RECORDS, arr.toString()).apply()
+        }
+
+        private fun downloadDirectory(context: Context): File =
+            File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir, "video_hub").apply { mkdirs() }
+
+        private fun safeFileName(raw: String): String = raw.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(64)
+    }
+}

@@ -22,5 +22,6 @@ qrcode>=8.0
 quickjs>=1.19.4
 uvicorn[standard]>=0.32.0
 websockets>=13.0
+yt-dlp>=2026.1.0
 zeroconf>=0.135.0
 faserf-ai-core @ https://github.com/FaserF/repo-template/releases/download/v8.10.0/faserf_ai_core-8.10.0-py3-none-any.whl

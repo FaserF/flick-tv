@@ -100,6 +100,7 @@ dependencies {
     implementation(project(":core:ambilight-core"))
     implementation(project(":core:faserf-common"))
     implementation(project(":core:cinema-engine"))
+    implementation(project(":core:video-engine"))
     implementation(project(":feature:ha-mqtt-bridge"))
     implementation(project(":feature:hermes-jarvis"))
     implementation(project(":feature:media-hub-ecosystem"))

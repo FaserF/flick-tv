@@ -13,6 +13,8 @@ from typing import Any
 SUPPORTED_PROVIDERS = frozenset(
     {
         "spotify",
+        "youtube",
+        "youtube_oauth",
         "youtube_music",
         "lastfm",
         "listenbrainz",

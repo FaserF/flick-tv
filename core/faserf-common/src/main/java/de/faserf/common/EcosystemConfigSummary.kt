@@ -60,6 +60,7 @@ fun FaserfRuntimeConfig.toRedactedSummaryJson(): JSONObject = JSONObject().apply
     put("cinema_icon_enabled", c.cinemaIconEnabled)
     put("video_icon_enabled", c.videoIconEnabled)
     put("video_backend_preference", c.videoBackendPreference)
+    put("youtube_oauth_configured", c.youtubeOAuthJson.isNotBlank())
     put("hide_managed_media_icons", c.hideManagedMediaIcons)
     put("app_language", c.appLanguage)
     put("morphe_configured", c.morpheConfigured)

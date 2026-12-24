@@ -28,6 +28,7 @@ include(
     ":core:ambilight-core",
     ":core:faserf-common",
     ":core:cinema-engine",
+    ":core:video-engine",
     ":feature:ha-mqtt-bridge",
     ":feature:hermes-jarvis",
     ":feature:media-hub-ecosystem",

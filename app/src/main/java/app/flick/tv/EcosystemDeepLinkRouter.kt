@@ -7,6 +7,8 @@ import android.net.Uri
 import de.faserf.common.FaserfLogger
 import de.faserf.videobridge.VideoBridgeIntentBuilder
 import de.faserf.videobridge.VideoBridgeResolver
+import de.faserf.videoengine.VideoBackendMode
+import de.faserf.videoengine.VideoSettingsConfig
 
 /**
  * Centralized `faserf-app://` deep-link router preserving path segments and query parameters
@@ -117,6 +119,18 @@ internal object EcosystemDeepLinkRouter {
         val videoId = uri.getQueryParameter("videoId")?.takeIf { it.isNotBlank() }
             ?: uri.getQueryParameter("id")?.takeIf { it.isNotBlank() }
         val startSec = (uri.getQueryParameter("startMs")?.toLongOrNull() ?: 0L) / 1000L
+        val videoSettings = VideoSettingsConfig.fromJson(ecosystem.configStore.current.videoSettingsJson)
+        if (videoSettings.backendMode != VideoBackendMode.EXTERNAL_BRIDGE) {
+            val isDirectPlay = firstSeg == "play" && videoId != null
+            ecosystem.openOverlay(
+                EcosystemOverlay.Video(
+                    initialVideoId = if (isDirectPlay) videoId else null,
+                    finishOnEnded = isDirectPlay,
+                ),
+                standalone = standalone,
+            )
+            return true
+        }
         val backend = VideoBridgeResolver.resolveActiveBackend(context, ecosystem.configStore.current.videoBackendPreference)
         if (backend != null) {
             val intent = if (firstSeg == "play" && videoId != null) {

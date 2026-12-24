@@ -27,6 +27,7 @@ import de.faserf.cinemaproto.vault.MediaServerKind
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
 import de.faserf.videobridge.InstalledVideoBackend
+import de.faserf.videobridge.VideoBackendTier
 import de.faserf.videobridge.VideoBridgeIntentBuilder
 import de.faserf.videobridge.VideoBridgeResolver
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +42,9 @@ import java.util.UUID
  * `finish_on_ended = true` so playback returns directly to CinemaDetailScreen.
  */
 object CinemaTrailerRouter {
+    @Volatile
+    var nativeTrailerLauncher: ((videoId: String) -> Boolean)? = null
+
     fun resolveBackend(context: Context, preferredTierOrPkg: String = "auto"): InstalledVideoBackend? =
         runCatching { VideoBridgeResolver.resolveActiveBackend(context, preferredTierOrPkg) }
             .onFailure { FaserfLogger.w(TAG, "Failed to resolve video bridge backend", it) }
@@ -72,10 +76,26 @@ object CinemaTrailerRouter {
         urlOrId: String,
         preferredTierOrPkg: String = "auto",
     ): Result<InstalledVideoBackend> = runCatching {
-        val backend = resolveBackend(context, preferredTierOrPkg)
-            ?: throw IllegalStateException("No compatible video backend installed for trailers")
         val videoId = extractVideoId(urlOrId)
             ?: throw IllegalArgumentException("Invalid YouTube trailer URL or ID")
+        val launchedNatively = nativeTrailerLauncher?.let { launcher ->
+            runCatching { launcher(videoId) }
+                .onFailure { FaserfLogger.w(TAG, "Native trailer launcher failed; falling back to bridge", it) }
+                .getOrDefault(false)
+        } ?: false
+        if (launchedNatively) {
+            return@runCatching InstalledVideoBackend(
+                tier = VideoBackendTier.SMARTTUBE,
+                packageName = "native",
+                displayLabel = "Native Video",
+                searchAuthority = null,
+                supportsFinishOnEnded = true,
+                supportsChannelsRefresh = true,
+                isTvVariant = true,
+            )
+        }
+        val backend = resolveBackend(context, preferredTierOrPkg)
+            ?: throw IllegalStateException("No compatible video backend installed for trailers")
         val intent = VideoBridgeIntentBuilder.buildVideoPlayIntent(
             backend = backend,
             urlOrId = videoId,

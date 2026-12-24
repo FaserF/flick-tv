@@ -83,6 +83,8 @@ object EcosystemConfigKeys {
         SettingSpec("cinema_icon_enabled", SettingType.Bool, "true", description = "Show Cinema launcher icon and virtual tile", store = "ecosystem"),
         SettingSpec("video_icon_enabled", SettingType.Bool, "true", description = "Show Video launcher icon and virtual tile", store = "ecosystem"),
         SettingSpec("video_backend_preference", SettingType.String, "auto", description = "4-tier video backend override (auto, SMARTTUBE, MORPHE_YOUTUBE, REVANCED_YOUTUBE, OFFICIAL_YOUTUBE, or package)", store = "ecosystem"),
+        SettingSpec("video_settings_json", SettingType.String, "{}", description = "Serialized VideoSettingsConfig JSON", store = "ecosystem"),
+        SettingSpec("youtube_oauth_json", SettingType.String, "", secret = true, description = "Encrypted YouTube OAuth session JSON", store = "ecosystem"),
         SettingSpec("hide_managed_media_icons", SettingType.Bool, "true", description = "Hide raw YouTube/SmartTube/Spotify/YT Music icons when native Video/Music hubs are active", store = "ecosystem"),
         SettingSpec("dbf_base_url", SettingType.String, "", description = "Optional self-hosted DBF server URL", store = "ecosystem"),
         SettingSpec("dbf_favorite_stations", SettingType.String, "", description = "Comma-separated DBF favorite station names", store = "ecosystem"),
@@ -190,6 +192,8 @@ object EcosystemConfigKeys {
         "cinema_icon_enabled" -> c.cinemaIconEnabled
         "video_icon_enabled" -> c.videoIconEnabled
         "video_backend_preference" -> c.videoBackendPreference
+        "video_settings_json" -> c.videoSettingsJson
+        "youtube_oauth_json" -> c.youtubeOAuthJson
         "hide_managed_media_icons" -> c.hideManagedMediaIcons
         "dbf_base_url" -> c.dbfBaseUrl
         "dbf_favorite_stations" -> c.dbfFavoriteStations

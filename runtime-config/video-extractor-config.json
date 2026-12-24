@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "version": "2026.12.1",
+  "updated_at": "2026-12-24T00:00:00Z",
+  "signature_algorithm": "sha256",
+  "fallback_order": [
+    "extension",
+    "ytdlp",
+    "piped"
+  ],
+  "clients": [
+    {
+      "id": "TVHTML5",
+      "priority": 1,
+      "client_name": "TVHTML5",
+      "client_version": "7.20250101.00.00",
+      "requires_po_token": false,
+      "supports_adaptive": true,
+      "supports_hdr": true,
+      "supports_oauth": true,
+      "max_height": 2160,
+      "notes": "Primary living-room client profile with broad codec and OAuth support."
+    },
+    {
+      "id": "IOS",
+      "priority": 2,
+      "client_name": "IOS",
+      "client_version": "20.10.4",
+      "requires_po_token": false,
+      "supports_adaptive": true,
+      "supports_hdr": true,
+      "supports_oauth": false,
+      "max_height": 2160,
+      "notes": "Reliable HLS/DASH adaptive fallback for high-bitrate playback."
+    },
+    {
+      "id": "ANDROID_VR",
+      "priority": 3,
+      "client_name": "ANDROID_VR",
+      "client_version": "1.62.27",
+      "requires_po_token": false,
+      "supports_adaptive": true,
+      "supports_hdr": false,
+      "supports_oauth": false,
+      "max_height": 2160,
+      "notes": "Headless-friendly fallback without browser challenge overhead."
+    },
+    {
+      "id": "WEB_REMIX",
+      "priority": 4,
+      "client_name": "WEB_REMIX",
+      "client_version": "1.20250101.01.00",
+      "requires_po_token": true,
+      "supports_adaptive": true,
+      "supports_hdr": false,
+      "supports_oauth": true,
+      "max_height": 1080,
+      "notes": "Audio-focused fallback for music videos and original audio tracks."
+    },
+    {
+      "id": "WEB",
+      "priority": 5,
+      "client_name": "WEB",
+      "client_version": "2.20250101.00.00",
+      "requires_po_token": true,
+      "supports_adaptive": true,
+      "supports_hdr": true,
+      "supports_oauth": true,
+      "max_height": 2160,
+      "notes": "Full web client fallback when PO token provider is configured."
+    }
+  ],
+  "defaults": {
+    "sponsorblock_enabled": true,
+    "sponsorblock_categories": {
+      "sponsor": "auto_skip",
+      "selfpromo": "toast",
+      "interaction": "toast",
+      "intro": "marker",
+      "outro": "marker",
+      "preview": "marker",
+      "music_offtopic": "auto_skip",
+      "filler": "marker",
+      "poi_highlight": "marker"
+    },
+    "dearrow_enabled": true,
+    "dearrow_replace_titles": true,
+    "dearrow_replace_thumbnails": true,
+    "ryd_enabled": true,
+    "prefer_original_audio": true,
+    "preferred_max_height": 2160,
+    "preferred_codecs": [
+      "av01",
+      "vp09",
+      "avc1"
+    ]
+  },
+  "endpoints": {
+    "innertube_base": "https://www.youtube.com/youtubei/v1",
+    "sponsorblock_api": "https://sponsor.ajay.app/api/skipSegments",
+    "dearrow_api": "https://sponsor.ajay.app/api/branding",
+    "ryd_api": "https://returnyoutubedislikeapi.com/votes",
+    "piped_fallbacks": [
+      "https://pipedapi.kavin.rocks"
+    ]
+  }
+}

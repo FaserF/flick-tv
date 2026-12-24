@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Store
 import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -146,6 +147,7 @@ fun DesktopShell(
                             val icon = when (route) {
                                 DesktopRoute.CINEMA -> Icons.Default.Movie
                                 DesktopRoute.MUSIC -> Icons.Default.MusicNote
+                                DesktopRoute.VIDEO -> Icons.Default.VideoLibrary
                                 DesktopRoute.PHONE_LINK -> Icons.Default.Smartphone
                                 DesktopRoute.STREAMING -> Icons.Default.PlayCircle
                                 DesktopRoute.MESSAGING -> Icons.Default.Chat
@@ -194,6 +196,7 @@ fun DesktopShell(
                         when (state.route) {
                             DesktopRoute.CINEMA -> CinemaView(state, controller)
                             DesktopRoute.MUSIC -> MusicView(state, controller)
+                            DesktopRoute.VIDEO -> DesktopVideoView(controller)
                             DesktopRoute.PHONE_LINK -> de.faserf.desktop.ui.phonelink.PhoneLinkView(
                                 client = controller.phoneLink,
                                 onHandoff = { kind, title, url ->
@@ -398,6 +401,7 @@ fun DesktopShell(
 private fun routeLabelFor(route: DesktopRoute): String = when (route) {
     DesktopRoute.CINEMA -> tr("desk_route_cinema")
     DesktopRoute.MUSIC -> tr("desk_route_music")
+    DesktopRoute.VIDEO -> tr("desk_route_video")
     DesktopRoute.PHONE_LINK -> "Phone Link"
     DesktopRoute.STREAMING -> tr("desk_route_streaming")
     DesktopRoute.MESSAGING -> tr("desk_route_messaging")

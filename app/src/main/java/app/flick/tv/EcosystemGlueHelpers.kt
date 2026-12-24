@@ -160,6 +160,31 @@ internal object EcosystemGlueHelpers {
         sendEvent(CastEvent.QueueUpdated(entries, activeIdx, st.shuffle))
     }
 
+    /** Returns `true` when the native Video Engine is active (not `EXTERNAL_BRIDGE`). */
+    fun isNativeVideoEnabled(cfg: de.faserf.common.FaserfRuntimeConfig): Boolean =
+        de.faserf.videoengine.VideoSettingsConfig.fromJson(cfg.videoSettingsJson).backendMode !=
+            de.faserf.videoengine.VideoBackendMode.EXTERNAL_BRIDGE
+
+    /** Hands off a YouTube video stream into the unified Music/Audio player. */
+    fun handoffVideoToAudioPlayer(
+        ecosystem: FaserfEcosystemHost,
+        videoId: String,
+        title: String,
+        streamUrl: String,
+    ) {
+        if (streamUrl.isBlank()) return
+        val track = de.faserf.mediacore.sync.PlaybackTrack(
+            id = "yt:$videoId",
+            uri = streamUrl,
+            title = title.ifBlank { videoId },
+            artist = "YouTube",
+            album = "Video Audio",
+            source = "youtube",
+        )
+        ecosystem.playbackController.playTrack(track, listOf(track))
+        ecosystem.openOverlay(EcosystemOverlay.Music)
+    }
+
     /** Launches the highest-priority installed external YouTube app (`SmartTube -> Morphe -> ReVanced -> YouTube`). */
     fun launchExternalYouTube(context: Context, preference: String, urlOrId: String? = null): Boolean {
         val backend = de.faserf.videobridge.VideoBridgeResolver.resolveActiveBackend(context, preference) ?: return false
@@ -187,7 +212,7 @@ internal object EcosystemGlueHelpers {
                 true
             }
             "music", "audio" -> { ecosystem.openOverlay(EcosystemOverlay.Music); true }
-            "video", "youtube" -> ecosystem.launchExternalYouTube()
+            "video", "youtube" -> ecosystem.openVideoOrBridge()
             "hermes", "ai" -> { ecosystem.openOverlay(EcosystemOverlay.HermesAgent); true }
             "agents", "agy" -> { ecosystem.openOverlay(EcosystemOverlay.Agents()); true }
             "integrations" -> { ecosystem.openOverlay(EcosystemOverlay.IntegrationsHub); true }

@@ -140,7 +140,7 @@ internal fun FaserfOverlayHost(
                             onOpenRemote = { ecosystem.openOverlay(EcosystemOverlay.TvRemote) },
                             onOpenMediaHub = { ecosystem.openOverlay(EcosystemOverlay.Music) },
                             onOpenCinema = { ecosystem.openOverlay(EcosystemOverlay.Cinema()) },
-                            onOpenVideo = { ecosystem.launchExternalYouTube() },
+                            onOpenVideo = { ecosystem.openVideoOrBridge() },
                             onOpenStore = { ecosystem.openOverlay(EcosystemOverlay.StoreAndPlugins()) },
                             onOpenHermes = { ecosystem.openOverlay(EcosystemOverlay.HermesAgent) },
                             onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
@@ -178,7 +178,7 @@ internal fun FaserfOverlayHost(
                         onOpenRemote = { ecosystem.openOverlay(EcosystemOverlay.TvRemote) },
                         onOpenMediaHub = { ecosystem.openOverlay(EcosystemOverlay.Music) },
                         onOpenCinema = { ecosystem.openOverlay(EcosystemOverlay.Cinema()) },
-                        onOpenVideo = { ecosystem.launchExternalYouTube() },
+                        onOpenVideo = { ecosystem.openVideoOrBridge() },
                         onOpenStore = { ecosystem.openOverlay(EcosystemOverlay.StoreAndPlugins()) },
                         onOpenHermes = { ecosystem.openOverlay(EcosystemOverlay.HermesAgent) },
                         onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
@@ -249,10 +249,21 @@ internal fun FaserfOverlayHost(
                         )
                     }
                 }
-                EcosystemOverlay.Video -> {
-                    LaunchedEffect(Unit) {
-                        ecosystem.launchExternalYouTube()
-                        dismissOverlay()
+                is EcosystemOverlay.Video -> {
+                    if (!EcosystemGlueHelpers.isNativeVideoEnabled(ecoCfg)) {
+                        LaunchedEffect(target.initialVideoId) { ecosystem.launchExternalYouTube(target.initialVideoId); dismissOverlay() }
+                    } else {
+                        de.faserf.videohub.ui.NativeVideoHubScreen(
+                            controller = ecosystem.videoHubController,
+                            configStore = ecosystem.configStore,
+                            isTv = isTv,
+                            onBack = dismissOverlay,
+                            onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings(initialSectionId = "section_video_bridge")) },
+                            onPlayAudioOnly = { vid, title, url -> EcosystemGlueHelpers.handoffVideoToAudioPlayer(ecosystem, vid, title, url) },
+                            initialVideoId = target.initialVideoId,
+                            finishOnEnded = target.finishOnEnded,
+                            onVideoEnded = if (target.finishOnEnded) dismissOverlay else null,
+                        )
                     }
                 }
                 is EcosystemOverlay.Agents -> AgyControlCenterOverlay(

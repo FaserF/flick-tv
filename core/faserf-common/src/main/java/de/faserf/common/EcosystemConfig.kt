@@ -99,6 +99,8 @@ data class FaserfRuntimeConfig(
     val cinemaIconEnabled: Boolean = true,
     val videoIconEnabled: Boolean = true,
     val videoBackendPreference: String = "auto",
+    val videoSettingsJson: String = "{}",
+    val youtubeOAuthJson: String = "",
     val hideManagedMediaIcons: Boolean = true,
     val morphePortalUrl: String = "",
     val morphePortalToken: String = "",
@@ -286,6 +288,8 @@ class EcosystemConfigStore(context: Context) {
         cinemaIconEnabled = prefs.getBoolean("cinema_icon_enabled", true),
         videoIconEnabled = prefs.getBoolean("video_icon_enabled", true),
         videoBackendPreference = prefs.getString("video_backend_preference", "auto").orEmpty().ifBlank { "auto" },
+        videoSettingsJson = prefs.getString("video_settings_json", "{}").orEmpty().ifBlank { "{}" },
+        youtubeOAuthJson = prefs.getString("youtube_oauth_json", "").orEmpty(),
         hideManagedMediaIcons = prefs.getBoolean("hide_managed_media_icons", true),
         morphePortalUrl = prefs.getString("morphe_portal_url", "").orEmpty(),
         morphePortalToken = prefs.getString("morphe_portal_token", "").orEmpty(),
@@ -423,6 +427,8 @@ class EcosystemConfigStore(context: Context) {
             .putBoolean("cinema_icon_enabled", next.cinemaIconEnabled)
             .putBoolean("video_icon_enabled", next.videoIconEnabled)
             .putString("video_backend_preference", next.videoBackendPreference.ifBlank { "auto" })
+            .putString("video_settings_json", next.videoSettingsJson.ifBlank { "{}" })
+            .putString("youtube_oauth_json", next.youtubeOAuthJson)
             .putBoolean("hide_managed_media_icons", next.hideManagedMediaIcons)
             .putString("morphe_portal_url", next.morphePortalUrl.trimEnd('/'))
             .putString("morphe_portal_token", next.morphePortalToken)

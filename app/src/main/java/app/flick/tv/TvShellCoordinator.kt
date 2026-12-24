@@ -242,7 +242,7 @@ internal fun TvShellCoordinator(
                     videoSubscriptions = videoState.subscriptionItems,
                     videoRecommended = videoState.recommendedItems,
                     onVideoItemClick = { vid -> scope.launch { ecosystem.videoHubController.playVideo(vid) } },
-                    onOpenVideoHub = { ecosystem.launchExternalYouTube() },
+                    onOpenVideoHub = { ecosystem.openVideoOrBridge() },
                     onOpenUnifiedSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
                     onMoveToHeader = {
                         val focusedHero = heroBrowse?.canFocusTvHero == true && heroMetaVisible &&

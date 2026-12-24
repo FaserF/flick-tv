@@ -18,6 +18,7 @@ private const val TAG = "DesktopAppController"
 enum class DesktopRoute(val label: String) {
     CINEMA("Cinema"),
     MUSIC("Music"),
+    VIDEO("Video"),
     PHONE_LINK("Phone Link"),
     STREAMING("Streaming"),
     MESSAGING("Messages"),
@@ -42,6 +43,7 @@ data class ActivePlaybackState(
     val passthroughActive: Boolean = false,
     val hdrActive: Boolean = false,
     val statusMessage: String = "",
+    val videoSponsorSegments: List<DesktopSponsorSegment> = emptyList(),
 )
 
 data class DesktopUiState(
@@ -83,15 +85,26 @@ internal fun DesktopAppController.startMpvPlayback(
     tokenHeader: String? = null,
     audioStreamIndex: Int? = null,
     subtitleStreamIndex: Int? = null,
+    extraHeaders: Map<String, String> = emptyMap(),
+    playbackSpeed: Double = 1.0,
+    preservePitch: Boolean = true,
+    audioLanguage: String? = null,
+    statsForNerds: Boolean = false,
 ) {
     try {
         if (!mpvHost.isInitialized) {
             mpvHost.initialize(extraOptions = mapOf("title" to title))
         }
         mpvHost.setAudioPassthrough(_state.value.preferences.cinema.audioPassthroughEnabled)
-        if (!tokenHeader.isNullOrBlank()) {
-            mpvHost.setProperty("http-header-fields", "X-Emby-Token: $tokenHeader")
+        val headers = buildList {
+            if (!tokenHeader.isNullOrBlank()) add("X-Emby-Token: $tokenHeader")
+            extraHeaders.forEach { (k, v) -> if (k.isNotBlank() && v.isNotBlank()) add("$k: $v") }
         }
+        if (headers.isNotEmpty()) mpvHost.setProperty("http-header-fields", headers.joinToString(","))
+        mpvHost.setProperty("speed", playbackSpeed.coerceIn(0.25, 3.0).toString())
+        mpvHost.setProperty("audio-pitch-correction", if (preservePitch) "yes" else "no")
+        if (!audioLanguage.isNullOrBlank()) mpvHost.setProperty("alang", audioLanguage)
+        if (statsForNerds) mpvHost.setProperty("osd-level", "3")
         audioStreamIndex?.let { mpvHost.setProperty("aid", it.toString()) }
         subtitleStreamIndex?.let { mpvHost.setProperty("sid", if (it < 0) "no" else it.toString()) }
         mpvHost.loadMedia(url, startSeconds = startSeconds)
@@ -100,6 +113,92 @@ internal fun DesktopAppController.startMpvPlayback(
         _state.update { state ->
             state.copy(playback = state.playback?.copy(statusMessage = "libmpv not loaded: ${e.message}"))
         }
+    }
+}
+
+internal fun DesktopAppController.handleDeepLinkImpl(raw: String) {
+    val parsed = de.faserf.cinemaproto.settings.FaserfDeepLinks.parse(raw)
+    if (parsed != null) {
+        when (parsed) {
+            is de.faserf.cinemaproto.settings.FaserfDeepLink.CinemaOpen,
+            is de.faserf.cinemaproto.settings.FaserfDeepLink.CinemaPlay,
+            is de.faserf.cinemaproto.settings.FaserfDeepLink.CinemaLive,
+            -> navigate(DesktopRoute.CINEMA)
+            is de.faserf.cinemaproto.settings.FaserfDeepLink.MusicOpen,
+            is de.faserf.cinemaproto.settings.FaserfDeepLink.MusicPlay,
+            -> navigate(DesktopRoute.MUSIC)
+            is de.faserf.cinemaproto.settings.FaserfDeepLink.Store -> {
+                parsed.tab?.takeIf { it.isNotBlank() }?.let(pluginHost::selectTab)
+                navigate(DesktopRoute.SETTINGS)
+            }
+            is de.faserf.cinemaproto.settings.FaserfDeepLink.VideoPlay -> {
+                navigate(DesktopRoute.VIDEO)
+                videoController.playItem(
+                    DesktopVideoItem(parsed.videoId, parsed.videoId, "YouTube ${parsed.videoId}"),
+                    startSeconds = parsed.startMs / 1000.0,
+                )
+            }
+        }
+        return
+    }
+    val lower = raw.trim().lowercase()
+    when {
+        lower.startsWith("faserf-app://tv_remote") || lower.startsWith("faserf-app://remote") -> navigate(DesktopRoute.TV_REMOTE)
+        lower.startsWith("faserf-app://video") -> navigate(DesktopRoute.VIDEO)
+        lower.startsWith("faserf-app://settings") -> navigate(DesktopRoute.SETTINGS)
+        else -> navigate(DesktopRoute.HUB)
+    }
+}
+
+internal fun DesktopAppController.createVideoController(
+    http: okhttp3.OkHttpClient,
+    scope: kotlinx.coroutines.CoroutineScope,
+): DesktopVideoController = DesktopVideoController(
+    http = http,
+    scope = scope,
+    baseUrlProvider = { _state.value.preferences.launcherAccountBaseUrl.ifBlank { _state.value.preferences.mediaHubBaseUrl } },
+    tokenProvider = { getSecret("launcher_bearer_token") },
+    onPlayResolved = { title, url, startSec, headers, speed, pitch, lang, stats, segs ->
+        playVideo(
+            title = title,
+            streamUrl = url,
+            startSeconds = startSec,
+            extraHeaders = headers,
+            playbackSpeed = speed,
+            preservePitch = pitch,
+            audioLanguage = lang,
+            statsForNerds = stats,
+            sponsorSegments = segs,
+        )
+    },
+    onSeekSeconds = { target ->
+        mpvHost.seekAbsolute(target)
+        _state.update { s -> s.copy(playback = s.playback?.copy(positionSeconds = target)) }
+    },
+    onToast = { msg -> _state.update { it.copy(toast = msg) } },
+)
+
+internal fun DesktopAppController.stepPlaybackSponsorCheck(current: ActivePlaybackState, pos: Double) {
+    val posMs = (pos * 1000.0).toLong()
+    val seg = DesktopMusicApi.findSkipTarget(posMs, _state.value.musicSkipSegments)
+    val sbEval = if (current.videoSponsorSegments.isNotEmpty()) {
+        evaluateSponsorAction(current.videoSponsorSegments, pos, videoController.state.value.settings.sponsorPolicy)
+    } else {
+        null
+    }
+    if (sbEval != null && sbEval.action == DesktopSponsorBlockDefaults.ACTION_AUTO_SKIP) {
+        val targetSec = sbEval.segment.endSec
+        mpvHost.seekAbsolute(targetSec)
+        videoController.setSponsorNotice("Auto-skipped ${sbEval.segment.category}")
+        _state.update { it.copy(playback = current.copy(positionSeconds = targetSec), toast = "Skipped ${sbEval.segment.category} segment") }
+    } else if (seg != null) {
+        val targetSec = seg.endMs / 1000.0
+        mpvHost.seekAbsolute(targetSec)
+        _state.update { it.copy(playback = current.copy(positionSeconds = targetSec), toast = "Skipped ${seg.category} segment") }
+    } else {
+        if (sbEval != null) videoController.setSponsorNotice("${sbEval.segment.category} (${sbEval.action})")
+        else if (videoController.state.value.activeSponsorNotice.isNotEmpty()) videoController.setSponsorNotice("")
+        _state.update { it.copy(playback = current.copy(positionSeconds = pos)) }
     }
 }
 

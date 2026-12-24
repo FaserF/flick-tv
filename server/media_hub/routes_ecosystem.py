@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from .auth import AuthPrincipal
 from .routes_ecosystem_ai import build_ecosystem_ai_router
+from .routes_video_sync import read_youtube_oauth_session
 
 _LOGGER = logging.getLogger("media_hub.ecosystem")
 
@@ -64,12 +65,14 @@ def build_ecosystem_router(state: Any, get_user: Any) -> APIRouter:
         if share_secrets:
             jf_payload["api_key"] = jf_key
             seerr_payload["api_key"] = seerr_key
+        youtube_payload = read_youtube_oauth_session(state, include_secrets=share_secrets)
         return {
             "service": "media_hub",
             "user": {"user_id": principal.user_id, "role": principal.role},
             "mqtt": state.mqtt_companion.status() if hasattr(state, "mqtt_companion") else {"connected": False},
             "jellyfin": jf_payload,
             "seerr": seerr_payload,
+            "youtube": youtube_payload,
             "backups": {"endpoint": "/api/v1/launcher/backups"},
         }
 

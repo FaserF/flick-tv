@@ -46,7 +46,7 @@ internal object CastLoadDispatcher {
                     ?: state?.optString("server_id")?.takeIf { it.isNotBlank() },
             )
             "music", "audio" -> EcosystemOverlay.Music
-            "video", "youtube" -> EcosystemOverlay.Video
+            "video", "youtube" -> EcosystemOverlay.Video()
             "hermes", "ai" -> EcosystemOverlay.HermesAgent
             "agents", "agy", "antigravity" -> EcosystemOverlay.Agents(
                 entryId = state?.optString("entryId")?.takeIf { it.isNotBlank() }

@@ -219,8 +219,17 @@ class MainActivity : ComponentActivity() {
             val morphOrigins = remember { MorphOriginRegistry() }
             val overlayBackProgress = remember { mutableFloatStateOf(0f) }
             AttachFrameTimeGovernor(governor = frameGovernor, window = window) { next -> activeGlassTier = next }
-            LaunchedEffect(ecoCfg.jellyfinUrl, ecoCfg.jellyfinApiKey, ecoCfg.seerrUrl, ecoCfg.seerrApiKey) {
-                if (ecoCfg.jellyfinUrl.isNotBlank() || ecoCfg.seerrUrl.isNotBlank()) ecosystem.syncCinemaVault()
+            LaunchedEffect(
+                ecoCfg.mediaHubUrl,
+                ecoCfg.mediaHubToken,
+                ecoCfg.jellyfinUrl,
+                ecoCfg.jellyfinApiKey,
+                ecoCfg.seerrUrl,
+                ecoCfg.seerrApiKey,
+            ) {
+                if (ecoCfg.mediaHubUrl.isNotBlank() || ecoCfg.jellyfinUrl.isNotBlank() || ecoCfg.seerrUrl.isNotBlank()) {
+                    ecosystem.syncCinemaVault()
+                }
             }
             PredictiveBackHandler(enabled = ecoOverlay != EcosystemOverlay.None) { progressFlow ->
                 try {
