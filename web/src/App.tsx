@@ -1,8 +1,33 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { Home, Disc3, LayoutGrid, Puzzle, Tv, Bot, PhoneCall, Settings, Share2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Bot,
+  Compass,
+  Disc3,
+  Home,
+  LayoutGrid,
+  Library,
+  MoreHorizontal,
+  PhoneCall,
+  PlaySquare,
+  Puzzle,
+  Radio,
+  Search,
+  Settings,
+  Share2,
+  Tv,
+} from "lucide-react";
+import {
+  CommandPalette,
+  LiquidMeshBackdrop,
+  ResponsiveAppShell,
+  type AddonCommandItem,
+  type DockTabItem,
+  type SidebarNavGroup,
+} from "@faserf/addon-ui";
 import { useI18n } from "./i18n";
 import { fetchHealth, type HubHealth } from "./lib/api";
-import { applyTheme, readStoredTheme } from "./lib/theme";
+import { resolveInitialShellContext, type AppRouteId, type MediaSuiteTab } from "./lib/routeResolver";
+import { applyTheme, readStoredTheme, type ThemeMode } from "./lib/theme";
 import { useHandoffBus } from "./lib/useHandoffBus";
 import { useClipboardSync } from "./lib/useClipboardSync";
 import type { LiveActivityRecord, ProximitySuggestion, UniversalHandoffPayload } from "./lib/handoffTypes";
@@ -14,6 +39,7 @@ import { HermesView } from "./components/HermesView";
 import { CommsView } from "./components/CommsView";
 import { SuiteAppsView } from "./components/miniapps/SuiteAppsView";
 import { SettingsView } from "./components/SettingsView";
+import { MoreNavigationSheet } from "./components/MoreNavigationSheet";
 import { HandoffPickerModal } from "./components/handoff/HandoffPickerModal";
 import { ActiveHandoffBar } from "./components/handoff/ActiveHandoffBar";
 import { ContinuityDockBar } from "./components/handoff/ContinuityDockBar";
@@ -28,7 +54,7 @@ import { MediaRightDrawer } from "./components/media/MediaRightDrawer";
 import { MediaCastModal } from "./components/media/MediaCastModal";
 import { ShortcutsModal } from "./components/media/ShortcutsModal";
 
-export type RouteId = "home" | "media" | "apps" | "plugins" | "smarthome" | "hermes" | "comms" | "settings";
+export type RouteId = AppRouteId;
 
 const VALID_ROUTES: ReadonlySet<string> = new Set([
   "home",
@@ -67,25 +93,20 @@ function payloadFromActivity(act: LiveActivityRecord): UniversalHandoffPayload {
   };
 }
 
-function AppOverlaysHost() {
-  const mp = useMediaPlayer();
-  return (
-    <>
-      <MediaPlayerBar />
-      <ImmersivePlayerOverlay />
-      <MediaRightDrawer />
-      <MediaCastModal />
-      <ShortcutsModal open={mp.shortcutsOpen} onClose={() => mp.setShortcutsOpen(false)} />
-    </>
-  );
-}
-
-export function App() {
+function AppShellInner() {
   const { t } = useI18n();
-  const [route, setRoute] = useState<RouteId>("home");
+  const mp = useMediaPlayer();
+  const initialCtx = useMemo(() => resolveInitialShellContext(), []);
+
+  const [route, setRoute] = useState<RouteId>(initialCtx.initialRoute);
+  const [mediaTab, setMediaTab] = useState<MediaSuiteTab>(initialCtx.initialMediaTab);
+  const [shellMode] = useState(initialCtx.mode);
+  const [theme, setTheme] = useState<ThemeMode>(readStoredTheme);
   const [health, setHealth] = useState<HubHealth | null>(null);
   const [featureOverrides, setFeatureOverrides] = useState<Record<string, boolean>>({});
   const [pickerPayload, setPickerPayload] = useState<UniversalHandoffPayload | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
   useEffect(() => {
     applyTheme(readStoredTheme());
@@ -94,6 +115,27 @@ export function App() {
       fetchHealth().then(setHealth).catch(() => setHealth(null));
     }, 30000);
     return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const handleThemeChange = useCallback((next: ThemeMode) => {
+    setTheme(next);
+    applyTheme(next);
+  }, []);
+
+  const goMedia = useCallback((tab: MediaSuiteTab) => {
+    setMediaTab(tab);
+    setRoute("media");
   }, []);
 
   const exportLocalState = useCallback((): UniversalHandoffPayload => {
@@ -153,80 +195,194 @@ export function App() {
   const commsEnabled = !(features?.calls === false && features?.webhooks === false);
   const appsEnabled = !(features?.finance === false && features?.ocr === false && features?.shop === false);
 
-  const items: Array<{ id: RouteId; label: string; icon: React.ReactNode }> = [
-    { id: "home", label: t("nav.home"), icon: <Home className="h-5 w-5" /> },
-    ...(mediaEnabled ? [{ id: "media" as RouteId, label: t("nav.media"), icon: <Disc3 className="h-5 w-5" /> }] : []),
-    ...(appsEnabled ? [{ id: "apps" as RouteId, label: t("nav.apps"), icon: <LayoutGrid className="h-5 w-5" /> }] : []),
-    { id: "plugins", label: t("nav.plugins"), icon: <Puzzle className="h-5 w-5" /> },
-    { id: "smarthome", label: t("nav.smarthome"), icon: <Tv className="h-5 w-5" /> },
-    ...(hermesEnabled ? [{ id: "hermes" as RouteId, label: t("nav.hermes"), icon: <Bot className="h-5 w-5" /> }] : []),
-    ...(commsEnabled ? [{ id: "comms" as RouteId, label: t("nav.comms"), icon: <PhoneCall className="h-5 w-5" /> }] : []),
-    { id: "settings", label: t("nav.settings"), icon: <Settings className="h-5 w-5" /> },
-  ];
+  const navGroups: SidebarNavGroup<string>[] = useMemo(
+    () => [
+      ...(mediaEnabled
+        ? [
+            {
+              id: "media",
+              label: t("nav.media"),
+              items: [
+                { id: "media:discover", label: "Listen Now", icon: <Compass className="h-4 w-4" />, active: route === "media" && mediaTab === "discover", onClick: () => goMedia("discover") },
+                { id: "media:search", label: "Search", icon: <Search className="h-4 w-4" />, active: route === "media" && mediaTab === "search", onClick: () => goMedia("search") },
+                { id: "media:library", label: "Library", icon: <Library className="h-4 w-4" />, active: route === "media" && mediaTab === "library", onClick: () => goMedia("library") },
+                { id: "media:video", label: "Video", icon: <PlaySquare className="h-4 w-4" />, active: route === "media" && mediaTab === "video", onClick: () => goMedia("video") },
+                { id: "media:radio", label: "Live Radio", icon: <Radio className="h-4 w-4" />, active: route === "media" && mediaTab === "radio", onClick: () => goMedia("radio") },
+              ],
+            },
+          ]
+        : []),
+      {
+        id: "hub",
+        label: t("app.title"),
+        items: [
+          { id: "home", label: t("nav.home"), icon: <Home className="h-4 w-4" />, active: route === "home", onClick: () => setRoute("home") },
+          { id: "smarthome", label: t("nav.smarthome"), icon: <Tv className="h-4 w-4" />, active: route === "smarthome", onClick: () => setRoute("smarthome") },
+          ...(hermesEnabled ? [{ id: "hermes", label: t("nav.hermes"), icon: <Bot className="h-4 w-4" />, active: route === "hermes", onClick: () => setRoute("hermes") }] : []),
+          ...(appsEnabled ? [{ id: "apps", label: t("nav.apps"), icon: <LayoutGrid className="h-4 w-4" />, active: route === "apps", onClick: () => setRoute("apps") }] : []),
+          ...(commsEnabled ? [{ id: "comms", label: t("nav.comms"), icon: <PhoneCall className="h-4 w-4" />, active: route === "comms", onClick: () => setRoute("comms") }] : []),
+          { id: "plugins", label: t("nav.plugins"), icon: <Puzzle className="h-4 w-4" />, active: route === "plugins", onClick: () => setRoute("plugins") },
+          { id: "settings", label: t("nav.settings"), icon: <Settings className="h-4 w-4" />, active: route === "settings", onClick: () => setRoute("settings") },
+        ],
+      },
+    ],
+    [appsEnabled, commsEnabled, goMedia, hermesEnabled, mediaEnabled, mediaTab, route, t],
+  );
+
+  const flatNavItems = useMemo(() => navGroups.flatMap((g) => g.items), [navGroups]);
+
+  const dockTabs: DockTabItem<string>[] = useMemo(() => {
+    if (mediaEnabled && (shellMode === "music" || route === "media")) {
+      return [
+        { id: "media:discover", label: "Listen", icon: <Compass className="h-5 w-5" />, activeMatch: route === "media" && mediaTab === "discover" },
+        { id: "media:search", label: "Search", icon: <Search className="h-5 w-5" />, activeMatch: route === "media" && mediaTab === "search" },
+        { id: "media:library", label: "Library", icon: <Library className="h-5 w-5" />, activeMatch: route === "media" && mediaTab === "library" },
+        { id: "media:radio", label: "Radio", icon: <Radio className="h-5 w-5" />, activeMatch: route === "media" && mediaTab === "radio" },
+        { id: "more", label: "Hub", icon: <MoreHorizontal className="h-5 w-5" />, activeMatch: route !== "media" },
+      ];
+    }
+    return [
+      { id: "home", label: t("nav.home"), icon: <Home className="h-5 w-5" />, activeMatch: route === "home" },
+      ...(mediaEnabled ? [{ id: "media", label: t("nav.media"), icon: <Disc3 className="h-5 w-5" />, activeMatch: false }] : []),
+      { id: "smarthome", label: t("nav.smarthome"), icon: <Tv className="h-5 w-5" />, activeMatch: route === "smarthome" },
+      ...(hermesEnabled ? [{ id: "hermes", label: t("nav.hermes"), icon: <Bot className="h-5 w-5" />, activeMatch: route === "hermes" }] : []),
+      { id: "more", label: "More", icon: <MoreHorizontal className="h-5 w-5" />, activeMatch: ["apps", "plugins", "comms", "settings"].includes(route) },
+    ];
+  }, [hermesEnabled, mediaEnabled, mediaTab, route, shellMode, t]);
+
+  const handleDockSelect = useCallback(
+    (id: string) => {
+      if (id === "more") {
+        setMoreOpen(true);
+        return;
+      }
+      if (id.startsWith("media:")) {
+        goMedia(id.slice(6) as MediaSuiteTab);
+        return;
+      }
+      setRoute(id as RouteId);
+    },
+    [goMedia],
+  );
+
+  const commands: AddonCommandItem[] = useMemo(
+    () => [
+      { id: "cmd-home", title: t("nav.home"), group: "Navigate", onSelect: () => setRoute("home") },
+      ...(mediaEnabled
+        ? [
+            { id: "cmd-media", title: "Media Hub · Listen Now", group: "Media", onSelect: () => goMedia("discover") },
+            { id: "cmd-search", title: "Media Hub · Search", group: "Media", onSelect: () => goMedia("search") },
+            { id: "cmd-library", title: "Media Hub · Library", group: "Media", onSelect: () => goMedia("library") },
+            { id: "cmd-radio", title: "Media Hub · Live Radio", group: "Media", onSelect: () => goMedia("radio") },
+          ]
+        : []),
+      { id: "cmd-sh", title: t("nav.smarthome"), group: "Navigate", onSelect: () => setRoute("smarthome") },
+      ...(hermesEnabled ? [{ id: "cmd-hermes", title: t("nav.hermes"), group: "Navigate", onSelect: () => setRoute("hermes") }] : []),
+      ...(appsEnabled ? [{ id: "cmd-apps", title: t("nav.apps"), group: "Navigate", onSelect: () => setRoute("apps") }] : []),
+      ...(commsEnabled ? [{ id: "cmd-comms", title: t("nav.comms"), group: "Navigate", onSelect: () => setRoute("comms") }] : []),
+      { id: "cmd-plugins", title: t("nav.plugins"), group: "Navigate", onSelect: () => setRoute("plugins") },
+      { id: "cmd-settings", title: t("nav.settings"), group: "Navigate", onSelect: () => setRoute("settings") },
+      { id: "cmd-handoff", title: t("handoff.button"), group: "Actions", onSelect: () => openHandoffPicker() },
+    ],
+    [appsEnabled, commsEnabled, goMedia, hermesEnabled, mediaEnabled, openHandoffPicker, t],
+  );
+
+  const pageTitle = route === "media" ? t("media.title") : t("app.title");
+  const hasTrack = mp.currentTrack !== null;
 
   useEffect(() => {
-    if (!items.some((item) => item.id === route)) {
+    const enabled =
+      route === "home" ||
+      route === "plugins" ||
+      route === "smarthome" ||
+      route === "settings" ||
+      (route === "media" && mediaEnabled) ||
+      (route === "hermes" && hermesEnabled) ||
+      (route === "comms" && commsEnabled) ||
+      (route === "apps" && appsEnabled);
+    if (!enabled) {
       setRoute("home");
     }
   }, [route, mediaEnabled, hermesEnabled, commsEnabled, appsEnabled]);
 
   return (
-    <MediaPlayerProvider>
-    <div className="flex min-h-screen flex-col pb-20 md:flex-row">
-      <aside className="flex shrink-0 flex-row items-center gap-1 overflow-x-auto border-b border-border bg-bg/70 p-2 backdrop-blur-xl md:w-60 md:flex-col md:items-stretch md:border-r md:border-b-0 md:p-4">
-        <div className="hidden px-2 pb-4 md:block">
-          <div className="text-base font-semibold tracking-tight text-text">{t("app.title")}</div>
-          <div className="text-xs text-text-muted">{t("app.subtitle")}</div>
-        </div>
-        {items.map((item) => {
-          const active = route === item.id;
-          return (
+    <>
+      <ResponsiveAppShell
+        brandTitle={t("app.title")}
+        brandSubtitle={shellMode === "music" ? "Music & Media" : t("app.subtitle")}
+        brandIcon={<Disc3 className="h-5 w-5" />}
+        navItems={flatNavItems}
+        navGroups={navGroups}
+        dockTabs={dockTabs}
+        activeTab={route === "media" ? `media:${mediaTab}` : route}
+        onSelectTab={handleDockSelect}
+        pageTitle={pageTitle}
+        amoled={mp.appearance.amoledBlack}
+        density={mp.appearance.density}
+        backdrop={
+          <LiquidMeshBackdrop
+            enabled={mp.appearance.meshEnabled}
+            amoledBlack={mp.appearance.amoledBlack}
+            dominantHex={mp.artworkPalette.dominant}
+            vibrantHex={mp.artworkPalette.vibrant}
+            mutedHex={mp.artworkPalette.muted}
+            intensity={mp.appearance.animationIntensity}
+          />
+        }
+        headerActions={
+          <div className="flex items-center gap-1.5">
             <button
-              key={item.id}
               type="button"
-              aria-label={item.label}
-              title={item.label}
-              onClick={() => setRoute(item.id)}
-              className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition ${
-                active ? "bg-accent-soft text-accent-text ring-1 ring-accent/35" : "text-text-muted hover:bg-surface-2/70 hover:text-text"
-              }`}
+              onClick={() => setPaletteOpen(true)}
+              aria-label="Search commands"
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-3 text-xs font-medium text-[var(--faserf-text-muted)] backdrop-blur-xl transition hover:text-[var(--faserf-text)]"
             >
-              {item.icon}
-              <span className="hidden sm:inline">{item.label}</span>
+              <Search className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Search</span>
+              <kbd className="hidden rounded bg-[var(--faserf-glass-surface-3)] px-1.5 py-0.5 font-mono text-[10px] md:inline">⌘K</kbd>
             </button>
-          );
-        })}
-        <button
-          type="button"
-          onClick={() => openHandoffPicker()}
-          aria-label={t("handoff.button")}
-          title={t("handoff.button")}
-          className="ml-auto flex items-center gap-2 rounded-xl border border-accent/30 bg-accent-soft px-3 py-2 text-sm font-medium text-accent-text transition hover:border-accent/50 md:mt-auto md:ml-0"
-        >
-          <Share2 className="h-4 w-4" aria-hidden="true" />
-          <span className="hidden sm:inline">{t("handoff.button")}</span>
-        </button>
-      </aside>
-
-      <main className="flex flex-1 flex-col gap-4 p-4 md:p-8">
-        <PwaInstallBanner />
-        <ProximityHandoffBanner
-          suggestion={handoff.proximitySuggestion}
-          onAccept={(s) => void handleAcceptProximity(s)}
-          onDismiss={handoff.dismissProximity}
-          onToggleAutoSwitch={(r, tid, en) => void handoff.setRoomAutoSwitch(r, tid, en)}
-        />
-        <ActiveHandoffBar
-          session={handoff.activeSession}
-          onControl={(action, extra) => void handoff.sendControl(action, extra)}
-          onPullHere={(targetId) => void handoff.pullHere(targetId)}
-          onSyncVirtualApp={(s) => setRoute(resolveRouteFromPayload(s.payload))}
-          onDisconnect={handoff.disconnectSession}
-        />
-
-        <div className="flex-1">
+            <button
+              type="button"
+              onClick={() => openHandoffPicker()}
+              aria-label={t("handoff.button")}
+              title={t("handoff.button")}
+              className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text)] backdrop-blur-xl transition hover:border-[var(--faserf-accent)]/50"
+            >
+              <Share2 className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        }
+        banners={
+          <>
+            <PwaInstallBanner />
+            <ProximityHandoffBanner
+              suggestion={handoff.proximitySuggestion}
+              onAccept={(s) => void handleAcceptProximity(s)}
+              onDismiss={handoff.dismissProximity}
+              onToggleAutoSwitch={(r, tid, en) => void handoff.setRoomAutoSwitch(r, tid, en)}
+            />
+            <ActiveHandoffBar
+              session={handoff.activeSession}
+              onControl={(action, extra) => void handoff.sendControl(action, extra)}
+              onPullHere={(targetId) => void handoff.pullHere(targetId)}
+              onSyncVirtualApp={(s) => setRoute(resolveRouteFromPayload(s.payload))}
+              onDisconnect={handoff.disconnectSession}
+            />
+          </>
+        }
+        mobileMiniBar={hasTrack ? <MediaPlayerBar variant="pill" /> : undefined}
+        bottomBar={hasTrack ? <MediaPlayerBar variant="bar" /> : undefined}
+      >
+        <div className="mx-auto w-full max-w-6xl space-y-6">
           {route === "home" && <OverviewView health={mergedHealth} onNavigate={setRoute} onHandoff={openHandoffPicker} />}
-          {route === "media" && <MediaView onOpenPlugins={() => setRoute("plugins")} onHandoff={openHandoffPicker} />}
+          {route === "media" && (
+            <MediaView
+              activeTab={mediaTab}
+              onTabChange={setMediaTab}
+              onOpenPlugins={() => setRoute("plugins")}
+              onHandoff={openHandoffPicker}
+            />
+          )}
           {route === "apps" && <SuiteAppsView onNavigate={setRoute} onHandoff={openHandoffPicker} />}
           {route === "plugins" && <PluginsSyncView onHandoff={openHandoffPicker} />}
           {route === "smarthome" && <SmartHomeView onHandoff={openHandoffPicker} />}
@@ -240,29 +396,45 @@ export function App() {
               onOpenPlugins={() => setRoute("plugins")}
             />
           )}
-        </div>
 
-        <ContinuityDockBar
-          activities={handoff.liveActivities}
-          clipboardEntries={clipboard.entries}
-          filterWarning={clipboard.filterWarning}
-          lastCopiedId={clipboard.lastCopiedId}
-          connected={handoff.connected}
-          onPullActivity={(act) => act.device_id && void handoff.pullHere(act.device_id, payloadFromActivity(act))}
-          onPushActivity={(act) => openHandoffPicker(payloadFromActivity(act))}
-          onCoUseActivity={(act) =>
-            openHandoffPicker({
-              ...payloadFromActivity(act),
-              together_room_id: act.id.slice(0, 8).toUpperCase(),
-            })
-          }
-          onCopyClip={(entry) => void clipboard.copyEntry(entry)}
-          onPushClipText={(text) => void clipboard.pushText(text)}
-          onDeleteClip={(id) => void clipboard.removeEntry(id)}
-          onClearClip={() => void clipboard.clearAll()}
-          onSendClipToPicker={(p) => openHandoffPicker(p)}
-        />
-      </main>
+          {route !== "media" && (
+            <ContinuityDockBar
+              activities={handoff.liveActivities}
+              clipboardEntries={clipboard.entries}
+              filterWarning={clipboard.filterWarning}
+              lastCopiedId={clipboard.lastCopiedId}
+              connected={handoff.connected}
+              onPullActivity={(act) => act.device_id && void handoff.pullHere(act.device_id, payloadFromActivity(act))}
+              onPushActivity={(act) => openHandoffPicker(payloadFromActivity(act))}
+              onCoUseActivity={(act) =>
+                openHandoffPicker({
+                  ...payloadFromActivity(act),
+                  together_room_id: act.id.slice(0, 8).toUpperCase(),
+                })
+              }
+              onCopyClip={(entry) => void clipboard.copyEntry(entry)}
+              onPushClipText={(text) => void clipboard.pushText(text)}
+              onDeleteClip={(id) => void clipboard.removeEntry(id)}
+              onClearClip={() => void clipboard.clearAll()}
+              onSendClipToPicker={(p) => openHandoffPicker(p)}
+            />
+          )}
+        </div>
+      </ResponsiveAppShell>
+
+      <MoreNavigationSheet
+        open={moreOpen}
+        onClose={() => setMoreOpen(false)}
+        activeRoute={route}
+        onNavigate={setRoute}
+        onOpenHandoff={() => openHandoffPicker()}
+        theme={theme}
+        onThemeChange={handleThemeChange}
+        meshEnabled={mp.appearance.meshEnabled}
+        onToggleMesh={() => mp.setAppearance({ meshEnabled: !mp.appearance.meshEnabled })}
+      />
+
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} items={commands} />
 
       <HandoffPickerModal
         open={pickerPayload !== null}
@@ -280,8 +452,19 @@ export function App() {
         onApprove={() => void handoff.approvePending()}
         onReject={() => void handoff.rejectPending()}
       />
-      <AppOverlaysHost />
-    </div>
+
+      <ImmersivePlayerOverlay />
+      <MediaRightDrawer />
+      <MediaCastModal />
+      <ShortcutsModal open={mp.shortcutsOpen} onClose={() => mp.setShortcutsOpen(false)} />
+    </>
+  );
+}
+
+export function App() {
+  return (
+    <MediaPlayerProvider>
+      <AppShellInner />
     </MediaPlayerProvider>
   );
 }

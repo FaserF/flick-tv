@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,15 +20,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +59,9 @@ import de.faserf.messaginghub.core.MessagingPrivacyPolicy
 import de.faserf.messaginghub.core.MessengerApp
 import org.json.JSONObject
 import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.components.FaserfEmptyStateCard
+import de.faserf.designsystem.components.FaserfGlassChip
+import de.faserf.designsystem.components.FaserfGlassChipRow
 import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.tokens.FaserfDarkColors
 
@@ -105,8 +113,20 @@ fun MessagingInboxScreen(
         stringResource(R.string.messaging_hub_quick_busy),
     )
 
+    val primaryButtonColors = ButtonDefaults.buttonColors(
+        containerColor = M3ExpressiveTokens.AccentPrimary,
+        contentColor = M3ExpressiveTokens.SurfaceBase,
+        disabledContainerColor = Color.White.copy(alpha = 0.12f),
+        disabledContentColor = Color.White.copy(alpha = 0.45f),
+    )
+    val outlinedButtonColors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+    val outlinedButtonBorder = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+
     Column(
-        modifier = modifier.fillMaxSize().padding(if (isTvMode) 28.dp else 16.dp),
+        modifier = modifier
+            .fillMaxSize()
+            .background(M3ExpressiveTokens.SurfaceBase)
+            .padding(if (isTvMode) 28.dp else 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
@@ -157,19 +177,28 @@ fun MessagingInboxScreen(
                 ) {
                     Text(stringResource(R.string.messaging_hub_contacts_banner), color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
                     Spacer(Modifier.width(8.dp))
-                    Button(onClick = { contactsLauncher.launch(Manifest.permission.READ_CONTACTS) }) {
+                    Button(
+                        onClick = { contactsLauncher.launch(Manifest.permission.READ_CONTACTS) },
+                        colors = primaryButtonColors,
+                    ) {
                         Text(stringResource(R.string.messaging_hub_contacts_allow))
                     }
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = selectedApp == null, onClick = { selectedApp = null }, label = { Text(stringResource(R.string.messaging_hub_all)) })
+        FaserfGlassChipRow(modifier = Modifier.fillMaxWidth()) {
+            FaserfGlassChip(
+                label = stringResource(R.string.messaging_hub_all),
+                selected = selectedApp == null,
+                onClick = { selectedApp = null },
+                accentColor = M3ExpressiveTokens.AccentPrimary,
+            )
             MessengerApp.entries.forEach { app ->
-                FilterChip(
+                FaserfGlassChip(
+                    label = app.displayName,
                     selected = selectedApp == app,
                     onClick = { selectedApp = if (selectedApp == app) null else app },
-                    label = { Text(app.displayName) },
+                    accentColor = M3ExpressiveTokens.AccentPrimary,
                 )
             }
         }
@@ -177,7 +206,17 @@ fun MessagingInboxScreen(
             if (selectedApp == null) threads else threads.filter { it.app == selectedApp }
         }
         if (visible.isEmpty()) {
-            Text(stringResource(R.string.messaging_hub_empty), color = M3ExpressiveTokens.OnSurfaceSubtle)
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                FaserfEmptyStateCard(
+                    title = stringResource(R.string.messaging_hub_empty),
+                    icon = Icons.Rounded.Forum,
+                    accentColor = M3ExpressiveTokens.AccentPrimary,
+                    compact = !isTvMode,
+                )
+            }
             return@Column
         }
         LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -216,12 +255,24 @@ fun MessagingInboxScreen(
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (thread.redacted) {
-                                OutlinedButton(onClick = { onRevealThread(thread.threadId) }) { Text(stringResource(R.string.messaging_hub_reveal)) }
+                                OutlinedButton(
+                                    onClick = { onRevealThread(thread.threadId) },
+                                    colors = outlinedButtonColors,
+                                    border = outlinedButtonBorder,
+                                ) { Text(stringResource(R.string.messaging_hub_reveal)) }
                             }
                             if (thread.hasMarkRead) {
-                                OutlinedButton(onClick = { onMarkRead(thread.threadId) }) { Text(stringResource(R.string.messaging_hub_mark_read)) }
+                                OutlinedButton(
+                                    onClick = { onMarkRead(thread.threadId) },
+                                    colors = outlinedButtonColors,
+                                    border = outlinedButtonBorder,
+                                ) { Text(stringResource(R.string.messaging_hub_mark_read)) }
                             }
-                            OutlinedButton(onClick = { onOpenConversation(thread.threadId) }) {
+                            OutlinedButton(
+                                onClick = { onOpenConversation(thread.threadId) },
+                                colors = outlinedButtonColors,
+                                border = outlinedButtonBorder,
+                            ) {
                                 Text(stringResource(R.string.messaging_hub_open_in_messenger))
                             }
                         }
@@ -234,7 +285,10 @@ fun MessagingInboxScreen(
             if (isTvMode) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(quickReplies) { chip ->
-                        Button(onClick = { onSendReply(activeThread.threadId, chip) }) { Text(chip) }
+                        Button(
+                            onClick = { onSendReply(activeThread.threadId, chip) },
+                            colors = primaryButtonColors,
+                        ) { Text(chip) }
                     }
                 }
             } else {
@@ -245,10 +299,23 @@ fun MessagingInboxScreen(
                         placeholder = { Text(stringResource(R.string.messaging_hub_reply_placeholder, activeThread.title)) },
                         modifier = Modifier.weight(1f),
                         singleLine = true,
+                        shape = RoundedCornerShape(999.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedContainerColor = Color.White.copy(alpha = 0.08f),
+                            unfocusedContainerColor = Color.White.copy(alpha = 0.06f),
+                            focusedBorderColor = M3ExpressiveTokens.AccentPrimary,
+                            unfocusedBorderColor = Color.White.copy(alpha = 0.22f),
+                            cursorColor = M3ExpressiveTokens.AccentPrimary,
+                            focusedPlaceholderColor = M3ExpressiveTokens.OnSurfaceSubtle,
+                            unfocusedPlaceholderColor = M3ExpressiveTokens.OnSurfaceSubtle,
+                        ),
                     )
                     Spacer(Modifier.width(8.dp))
                     Button(
                         enabled = replyDraft.isNotBlank(),
+                        colors = primaryButtonColors,
                         onClick = {
                             onSendReply(activeThread.threadId, replyDraft.trim())
                             replyDraft = ""

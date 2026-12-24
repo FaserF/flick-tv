@@ -12,6 +12,7 @@ import app.flick.tv.style.toTvColorScheme
 import de.faserf.wallpaperstyle.MaterialYouColorSource
 import de.faserf.wallpaperstyle.MaterialYouTonalEngine
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -21,14 +22,21 @@ import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.LocalContentColor as M3LocalContentColor
+import androidx.compose.material3.MaterialTheme as M3MaterialTheme
+import androidx.compose.material3.darkColorScheme as m3DarkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Typography
 import androidx.tv.material3.darkColorScheme
 import app.flick.tv.R
+import app.flick.tv.style.toM3ColorScheme
 import app.flick.tv.themes.AppearanceSettings
 import app.flick.tv.themes.ThemeCatalog
 import app.flick.tv.themes.ThemePalette
+import de.faserf.designsystem.tokens.FaserfShapes
+import de.faserf.designsystem.tokens.FaserfTypography
 
 @OptIn(ExperimentalTextApi::class)
 private val FlickFont = FontFamily(
@@ -62,6 +70,42 @@ private fun ThemePalette.colorScheme() = darkColorScheme(
     inverseOnSurface = Color(focusForeground),
     surfaceTint = Color.Transparent,
 )
+
+private fun ThemePalette.m3ColorScheme(): androidx.compose.material3.ColorScheme {
+    val bg = Color(background)
+    val srf = Color(surface)
+    val raised = Color(surfaceRaised)
+    val fg = Color(foreground)
+    val sec = Color(secondary)
+    val prim = Color(focusBackground)
+    val onPrim = Color(focusForeground)
+    return m3DarkColorScheme(
+        primary = prim,
+        onPrimary = onPrim,
+        primaryContainer = lerp(srf, prim, 0.2f),
+        onPrimaryContainer = fg,
+        secondary = sec,
+        onSecondary = onPrim,
+        secondaryContainer = lerp(srf, sec, 0.22f),
+        onSecondaryContainer = fg,
+        background = bg,
+        onBackground = fg,
+        surface = srf,
+        onSurface = fg,
+        surfaceVariant = raised,
+        onSurfaceVariant = sec,
+        surfaceContainerLowest = bg,
+        surfaceContainerLow = lerp(bg, srf, 0.6f),
+        surfaceContainer = srf,
+        surfaceContainerHigh = raised,
+        surfaceContainerHighest = lerp(raised, fg, 0.08f),
+        inverseSurface = prim,
+        inverseOnSurface = onPrim,
+        outline = sec.copy(alpha = 0.45f),
+        outlineVariant = fg.copy(alpha = 0.14f),
+        surfaceTint = Color.Transparent,
+    )
+}
 
 private fun type(size: Int, lineHeight: Int, weight: FontWeight = FontWeight.Normal) = TextStyle(
     fontFamily = FlickFont,
@@ -126,19 +170,26 @@ fun FlickTheme(
     val context = LocalContext.current
     val styleStore = remember(context) { MaterialYouPrefsStore.get(context) }
     val styleCfg by styleStore.state.collectAsState()
-    val colors = remember(appearance, useDynamicColor, styleCfg) {
+    val (colors, m3Colors) = remember(appearance, useDynamicColor, styleCfg, context) {
         if (!useDynamicColor) {
-            ThemeCatalog.resolve(appearance).colors.colorScheme()
+            val palette = ThemeCatalog.resolve(appearance).colors
+            palette.colorScheme() to palette.m3ColorScheme()
         } else if (styleCfg.colorSource == MaterialYouColorSource.SYSTEM_DYNAMIC &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         ) {
-            runCatching { dynamicMonetColorScheme(context) }.getOrElse {
+            runCatching {
+                dynamicMonetColorScheme(context) to dynamicDarkColorScheme(context).copy(
+                    surfaceTint = Color.Transparent,
+                )
+            }.getOrElse {
                 val seed = MaterialYouTonalEngine.resolveSeedArgb(styleCfg)
-                MaterialYouTonalEngine.generate(seed, true, styleCfg.paletteStyle, styleCfg.contrast).toTvColorScheme()
+                val monet = MaterialYouTonalEngine.generate(seed, true, styleCfg.paletteStyle, styleCfg.contrast)
+                monet.toTvColorScheme() to monet.toM3ColorScheme(darkTheme = true)
             }
         } else {
             val seed = MaterialYouTonalEngine.resolveSeedArgb(styleCfg)
-            MaterialYouTonalEngine.generate(seed, true, styleCfg.paletteStyle, styleCfg.contrast).toTvColorScheme()
+            val monet = MaterialYouTonalEngine.generate(seed, true, styleCfg.paletteStyle, styleCfg.contrast)
+            monet.toTvColorScheme() to monet.toM3ColorScheme(darkTheme = true)
         }
     }
     val typography = remember(largeText) {
@@ -149,7 +200,17 @@ fun FlickTheme(
         )
     }
     MaterialTheme(colorScheme = colors, typography = typography) {
-        CompositionLocalProvider(LocalContentColor provides FlickColors.Foreground, content = content)
+        M3MaterialTheme(
+            colorScheme = m3Colors,
+            typography = FaserfTypography,
+            shapes = FaserfShapes,
+        ) {
+            CompositionLocalProvider(
+                LocalContentColor provides FlickColors.Foreground,
+                M3LocalContentColor provides FlickColors.Foreground,
+                content = content,
+            )
+        }
     }
 }
 

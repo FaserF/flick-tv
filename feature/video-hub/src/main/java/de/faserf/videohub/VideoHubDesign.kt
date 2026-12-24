@@ -11,6 +11,7 @@ import de.faserf.videoengine.SponsorCategory
  */
 internal object VideoHubDesign {
     val AccentRed = Color(0xFFFF4D5A)
+    val AccentBrand = Color(0xFFFA233B)
     val AccentBlue = M3ExpressiveTokens.AccentPrimary
     val AccentTeal = M3ExpressiveTokens.AccentSecondary
     val AccentAmber = M3ExpressiveTokens.AccentWarning

@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.WatchLater
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -277,15 +279,18 @@ internal fun VideoHubDeviceCodeDialog(
     onSignOutEverywhere: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val pillShape = RoundedCornerShape(VideoHubDesign.PillRadius)
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = VideoHubDesign.SurfaceElevated,
+        titleContentColor = Color.White,
+        textContentColor = Color.White.copy(alpha = 0.88f),
         title = { Text(text = stringResource(R.string.video_auth_modal_title), color = Color.White, fontWeight = FontWeight.SemiBold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = stringResource(if (syncAcrossDevices) R.string.video_auth_sync_enabled else R.string.video_auth_sync_local),
-                    color = if (syncAcrossDevices) VideoHubDesign.AccentTeal else Color.White.copy(alpha = 0.7f),
+                    color = if (syncAcrossDevices) VideoHubDesign.AccentTeal else Color.White.copy(alpha = 0.72f),
                     fontSize = 12.sp,
                 )
                 if (authSession?.isValid == true) {
@@ -296,10 +301,10 @@ internal fun VideoHubDeviceCodeDialog(
                         fontWeight = FontWeight.Medium,
                     )
                 } else {
-                    Text(text = stringResource(R.string.video_auth_not_signed_in), color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+                    Text(text = stringResource(R.string.video_auth_not_signed_in), color = Color.White.copy(alpha = 0.82f), fontSize = 13.sp)
                 }
                 if (challenge != null) {
-                    Text(text = stringResource(R.string.video_auth_modal_desc), color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+                    Text(text = stringResource(R.string.video_auth_modal_desc), color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
                     Text(text = challenge.verificationUrl, color = VideoHubDesign.AccentBlue, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                     Box(
                         modifier = Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.4f), RoundedCornerShape(10.dp)).padding(vertical = 10.dp),
@@ -312,12 +317,32 @@ internal fun VideoHubDeviceCodeDialog(
                     Text(text = statusMessage, color = VideoHubDesign.AccentAmber, fontSize = 12.sp)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val primaryColors = ButtonDefaults.buttonColors(
+                        containerColor = VideoHubDesign.AccentBrand,
+                        contentColor = Color.White,
+                    )
+                    val btnPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
                     if (challenge == null) {
-                        Button(onClick = onStartFlow) { Text(text = stringResource(R.string.video_auth_start_flow), fontSize = 12.sp) }
+                        Button(onClick = onStartFlow, shape = pillShape, colors = primaryColors, contentPadding = btnPadding) {
+                            Text(text = stringResource(R.string.video_auth_start_flow), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     } else {
-                        Button(onClick = onPoll) { Text(text = stringResource(R.string.video_auth_check_status), fontSize = 12.sp) }
+                        Button(onClick = onPoll, shape = pillShape, colors = primaryColors, contentPadding = btnPadding) {
+                            Text(text = stringResource(R.string.video_auth_check_status), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     }
-                    OutlinedButton(onClick = onSyncHub) { Text(text = stringResource(R.string.video_auth_sync_hub), fontSize = 12.sp) }
+                    OutlinedButton(
+                        onClick = onSyncHub,
+                        shape = pillShape,
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color.White.copy(alpha = 0.08f),
+                            contentColor = Color.White,
+                        ),
+                        contentPadding = btnPadding,
+                    ) {
+                        Text(text = stringResource(R.string.video_auth_sync_hub), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    }
                 }
                 if (authSession?.isValid == true) {
                     TextButton(onClick = onSignOutEverywhere) {
@@ -326,7 +351,11 @@ internal fun VideoHubDeviceCodeDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(text = stringResource(R.string.video_close), color = Color.White) } },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.video_close), color = Color.White, fontWeight = FontWeight.SemiBold)
+            }
+        },
     )
 }
 

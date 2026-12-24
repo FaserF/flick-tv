@@ -2,6 +2,7 @@
 package de.faserf.antigravity.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -13,12 +14,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -60,6 +64,7 @@ import de.faserf.antigravity.AgyFeatureController
 import de.faserf.common.FaserfRuntimeConfig
 import de.faserf.designsystem.agy.ZeroGBackdropCanvas
 import de.faserf.designsystem.agy.ZeroGMascotView
+import de.faserf.designsystem.components.FaserfEmptyStateCard
 import de.faserf.designsystem.dpad.faserfFocus
 import kotlinx.coroutines.launch
 import de.faserf.common.M3ExpressiveTokens
@@ -143,7 +148,7 @@ fun AgentsControlCenterScreen(
             outline = Color(0xFF334155),
         ),
     ) {
-        Box(modifier = modifier.fillMaxSize()) {
+        Box(modifier = modifier.fillMaxSize().background(Color(0xFF0B101D))) {
         if (ecoCfg.agySkinMascotEnabled) {
             ZeroGBackdropCanvas(
                 season = state.season,
@@ -154,24 +159,43 @@ fun AgentsControlCenterScreen(
         }
 
         if (!controller.haConfigured(ecoCfg)) {
-            Surface(
-                modifier = Modifier.align(Alignment.Center).padding(24.dp),
-                shape = RoundedCornerShape(20.dp),
-                color = Color(0xEE0E1422),
-                border = BorderStroke(1.dp, Color(0x666D8DFF)),
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(R.string.agy_ha_required), color = Color(0xFFEEF2F9), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        "The official Antigravity Agents plugin connects through the official Home Assistant plugin (ha-agy-headless).",
-                        color = M3ExpressiveTokens.OnSurfaceSubtle,
-                        fontSize = 13.sp,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = onOpenHomeAssistantSetup, modifier = Modifier.focusRequester(entryFocus).faserfFocus(RoundedCornerShape(12.dp))) {
-                            Text(stringResource(R.string.agy_configure_ha))
+                Surface(
+                    modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = Color(0xEE0E1422),
+                    border = BorderStroke(1.dp, Color(0x666D8DFF)),
+                ) {
+                    Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(stringResource(R.string.agy_ha_required), color = Color(0xFFEEF2F9), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "The official Antigravity Agents plugin connects through the official Home Assistant plugin (ha-agy-headless).",
+                            color = M3ExpressiveTokens.OnSurfaceMuted,
+                            fontSize = 13.sp,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(
+                                onClick = onOpenHomeAssistantSetup,
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6), contentColor = Color.White),
+                                modifier = Modifier.focusRequester(entryFocus).faserfFocus(RoundedCornerShape(12.dp)),
+                            ) {
+                                Text(stringResource(R.string.agy_configure_ha))
+                            }
+                            if (onBack != null) {
+                                OutlinedButton(
+                                    onClick = onBack,
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                                    modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
+                                ) { Text(stringResource(R.string.agy_back)) }
+                            }
                         }
-                        if (onBack != null) OutlinedButton(onClick = onBack, modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp))) { Text(stringResource(R.string.agy_back)) }
                     }
                 }
             }
@@ -198,22 +222,38 @@ fun AgentsControlCenterScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
+                val glassOutlinedColors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                val glassOutlinedBorder = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
                 val actionPills: @Composable () -> Unit = {
                     OutlinedButton(
                         onClick = { scope.launch { controller.refreshSnapshot() } },
+                        colors = glassOutlinedColors,
+                        border = glassOutlinedBorder,
                         modifier = Modifier.focusRequester(entryFocus).faserfFocus(RoundedCornerShape(12.dp)),
                     ) { Text(stringResource(R.string.agy_refresh), fontSize = 12.sp, maxLines = 1, softWrap = false) }
                     OutlinedButton(
                         onClick = { controller.avfController.openExternalUrl(HaAgyServiceClient.buildHaPanelUrl(ecoCfg.haUrl, activeNode?.entryId)) },
+                        colors = glassOutlinedColors,
+                        border = glassOutlinedBorder,
                         modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
                     ) { Text(stringResource(R.string.agy_ha_panel), fontSize = 12.sp, maxLines = 1, softWrap = false) }
                     if (ecoCfg.agySkinMascotEnabled) {
-                        OutlinedButton(onClick = { controller.setWardrobeOpen(true) }, modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp))) {
+                        OutlinedButton(
+                            onClick = { controller.setWardrobeOpen(true) },
+                            colors = glassOutlinedColors,
+                            border = glassOutlinedBorder,
+                            modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
+                        ) {
                             Text("Lv.${state.soul.level}", fontSize = 12.sp, maxLines = 1, softWrap = false)
                         }
                     }
                     if (onBack != null) {
-                        OutlinedButton(onClick = onBack, modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp))) {
+                        OutlinedButton(
+                            onClick = onBack,
+                            colors = glassOutlinedColors,
+                            border = glassOutlinedBorder,
+                            modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
+                        ) {
                             Text(stringResource(R.string.agy_back), fontSize = 12.sp, maxLines = 1, softWrap = false)
                         }
                     }
@@ -313,25 +353,46 @@ fun AgentsControlCenterScreen(
             }
 
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(state.snapshot.instances, key = { it.entryId }) { node ->
-                        val selected = node.entryId == activeNode?.entryId
-                        Surface(
-                            modifier = Modifier.faserfFocus(RoundedCornerShape(16.dp)).clickable { controller.selectNode(node.entryId) },
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (selected) Color(0xEE1E2B4F) else Color(0xCC0E1422),
-                            border = BorderStroke(1.dp, if (node.needsAttention) FaserfDarkColors.Warn else if (selected) Color(0xFF6D8DFF) else Color(0x33FFFFFF)),
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(node.remoteName, color = Color(0xFFEEF2F9), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Text(
-                                    "${node.state.uppercase()} · G5h ${node.gemini5hPct?.toInt() ?: 0}% · ${node.activeAccount.ifBlank { "—" }}",
-                                    color = M3ExpressiveTokens.OnSurfaceSubtle,
-                                    fontSize = 11.sp,
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    OutlinedButton(onClick = { scope.launch { controller.nodeService("wake_node", node.entryId) } }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text(stringResource(R.string.agy_wake), fontSize = 10.sp) }
-                                    OutlinedButton(onClick = { scope.launch { controller.nodeService("restart_instance", node.entryId) } }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text(stringResource(R.string.agy_restart), fontSize = 10.sp) }
+                if (state.snapshot.instances.isEmpty()) {
+                    FaserfEmptyStateCard(
+                        title = stringResource(R.string.agy_card_title),
+                        subtitle = greetings.first(),
+                        accentColor = Color(0xFF3B82F6),
+                        actionLabel = stringResource(R.string.agy_refresh),
+                        onAction = { scope.launch { controller.refreshSnapshot() } },
+                        compact = true,
+                    )
+                } else {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(state.snapshot.instances, key = { it.entryId }) { node ->
+                            val selected = node.entryId == activeNode?.entryId
+                            Surface(
+                                modifier = Modifier.faserfFocus(RoundedCornerShape(16.dp)).clickable { controller.selectNode(node.entryId) },
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (selected) Color(0xEE1E2B4F) else Color(0xCC0E1422),
+                                border = BorderStroke(1.dp, if (node.needsAttention) FaserfDarkColors.Warn else if (selected) Color(0xFF6D8DFF) else Color(0x33FFFFFF)),
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(node.remoteName, color = Color(0xFFEEF2F9), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text(
+                                        "${node.state.uppercase()} · G5h ${node.gemini5hPct?.toInt() ?: 0}% · ${node.activeAccount.ifBlank { "—" }}",
+                                        color = M3ExpressiveTokens.OnSurfaceSubtle,
+                                        fontSize = 11.sp,
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        OutlinedButton(
+                                            onClick = { scope.launch { controller.nodeService("wake_node", node.entryId) } },
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                                            modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
+                                        ) { Text(stringResource(R.string.agy_wake), fontSize = 10.sp) }
+                                        OutlinedButton(
+                                            onClick = { scope.launch { controller.nodeService("restart_instance", node.entryId) } },
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                                            modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
+                                        ) { Text(stringResource(R.string.agy_restart), fontSize = 10.sp) }
+                                    }
                                 }
                             }
                         }

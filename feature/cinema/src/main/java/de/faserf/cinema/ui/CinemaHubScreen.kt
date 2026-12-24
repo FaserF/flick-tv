@@ -34,7 +34,6 @@ import androidx.compose.material.icons.rounded.SwitchAccount
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -63,6 +62,7 @@ import de.faserf.cinema.state.CinemaSessionCoordinator
 import de.faserf.cinemaproto.api.MediaItem
 import de.faserf.cinemaproto.vault.MediaServerConfig
 import de.faserf.common.DeviceModeHelper
+import de.faserf.designsystem.components.FaserfGlassChip
 import de.faserf.designsystem.components.TvStreamerAmbientBackdrop
 import de.faserf.designsystem.components.TvStreamerCategoryHeader
 import de.faserf.designsystem.components.TvStreamerPillTabBar
@@ -341,7 +341,13 @@ private fun PhoneTopBar(
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(CinemaTab.entries) { tab ->
-                FilterChip(selected = tab == activeTab, onClick = { onSelectTab(tab) }, label = { Text(tab.label) })
+                FaserfGlassChip(
+                    label = tab.label,
+                    selected = tab == activeTab,
+                    onClick = { onSelectTab(tab) },
+                    icon = tab.icon,
+                    accentColor = CinemaColors.Accent,
+                )
             }
         }
     }

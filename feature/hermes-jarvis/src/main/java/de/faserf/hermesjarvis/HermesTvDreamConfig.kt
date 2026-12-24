@@ -7,12 +7,21 @@ import android.util.LruCache
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
 import de.faserf.common.UnifiedWallpaperStore
+import de.faserf.integration.live.LiveIntegrationFormatter
+import de.faserf.integration.live.LiveIntegrationHealth
+import de.faserf.integration.transit.TransitDensity
+import de.faserf.integration.transit.TransitDepartureFormatter
+import de.faserf.integration.transit.TransitLocationResolver
+import de.faserf.integration.transit.TransitSeverity
+import de.faserf.integration.transit.TransitStationBoard
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
@@ -67,10 +76,17 @@ data class TvDreamIntelligence(
  * 4K bitmap cache for [HermesTvDreamService].
  */
 object HermesTvDreamConfig {
+    private data class DbfLiveSnapshot(
+        val board: TransitStationBoard,
+        val walkMinutes: Int,
+    )
+
+    private const val MAX_TOTAL_HA_INSIGHTS = 6
     private const val PREFS_NAME = "faserf_tv_dream_prefs"
     private const val STATE_CACHE_FILE = "screensaver_state_cache.json"
 
     private val httpClient = de.faserf.ecosystem.http.FaserfHttpPool.client(connectTimeoutMs = 7_000, readTimeoutMs = 12_000, followRedirects = true)
+    private val dbfHttpClient = de.faserf.ecosystem.http.FaserfHttpPool.client(connectTimeoutMs = 3_000, readTimeoutMs = 4_000, followRedirects = true)
 
     private val memoryCache = object : LruCache<String, Bitmap>(6) {}
 
@@ -168,6 +184,8 @@ object HermesTvDreamConfig {
 
     fun fetchLiveDreamState(context: Context): TvDreamIntelligence {
         val settings = getSettings(context)
+        val german = context.resources.configuration.locales[0]?.language == "de"
+        val dbfBoard = fetchLiveDbfBoard(context)
         if (settings.hermesUrl.startsWith("http")) {
             runCatching {
                 val url = "${settings.hermesUrl}/api/v1/tv/screensaver?source=${settings.wallpaperSource}&subreddits=${settings.subreddits}"
@@ -180,7 +198,7 @@ object HermesTvDreamConfig {
                         val json = JSONObject(raw)
                         if (json.optBoolean("ok", false)) {
                             runCatching { File(context.cacheDir, STATE_CACHE_FILE).writeText(raw) }
-                            return parseHubJson(json, settings)
+                            return enrichWithDbf(parseHubJson(json, settings), dbfBoard, german)
                         }
                     }
                 }
@@ -199,7 +217,7 @@ object HermesTvDreamConfig {
                 httpClient.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) return@use emptyList()
                     val arr = org.json.JSONArray(resp.body?.string().orEmpty())
-                    de.faserf.common.SmartContextParser.buildDreamInsights(arr).map { item ->
+                    val baseCards = de.faserf.common.SmartContextParser.buildDreamInsights(arr).map { item ->
                         val icon = when (item.badge) {
                             "WEATHER" -> "☁️"
                             "LIGHTS ON" -> "💡"
@@ -208,18 +226,129 @@ object HermesTvDreamConfig {
                         }
                         TvDreamInsightCard(item.badge, icon, item.title, item.detail, item.accentHex)
                     }
+                    val hasWeather = baseCards.any { it.category.contains("WEATHER", ignoreCase = true) }
+                    val hasAlert = baseCards.any { it.category.contains("ALERT", ignoreCase = true) }
+                    val existingKeys = baseCards.map { "${it.category.lowercase()}:${it.title.lowercase()}" }.toMutableSet()
+                    val integrationCards = LiveIntegrationFormatter.buildProactiveInsights(arr, german).mapNotNull { snap ->
+                        val rawId = snap.id.removePrefix("insight_")
+                        if (rawId == "weather" && hasWeather) return@mapNotNull null
+                        if (rawId == "aegis_bot" && hasAlert && snap.health == LiveIntegrationHealth.OK) return@mapNotNull null
+                        val category = "${snap.title.uppercase()} · ${snap.badge}"
+                        val dedupeKey = "${snap.title.lowercase()}:${snap.headline.lowercase()}"
+                        if (!existingKeys.add(dedupeKey)) return@mapNotNull null
+                        val icon = when (rawId) {
+                            "finance_hub" -> "💰"
+                            "openwrt" -> "📶"
+                            "shield_dns" -> "🛡️"
+                            "aegis_bot" -> "🤖"
+                            "paperless_ngx" -> "📄"
+                            "tailscale" -> "🔐"
+                            "weather" -> "☁️"
+                            "calendar" -> "📅"
+                            else -> "✨"
+                        }
+                        val accentHex = when (snap.health) {
+                            LiveIntegrationHealth.OK -> "#34D399"
+                            LiveIntegrationHealth.WARN -> "#FBBF24"
+                            LiveIntegrationHealth.ERROR -> "#F87171"
+                            LiveIntegrationHealth.OFFLINE -> "#94A3B8"
+                        }
+                        val subtitle = listOf(snap.subtitle, snap.metrics.firstOrNull().orEmpty())
+                            .filter(String::isNotBlank)
+                            .joinToString(" · ")
+                        TvDreamInsightCard(category, icon, snap.headline, subtitle, accentHex)
+                    }
+                    (baseCards + integrationCards).take(MAX_TOTAL_HA_INSIGHTS)
                 }
             }.getOrDefault(emptyList())
         } else emptyList()
         val insights = haInsights.ifEmpty {
             listOf(TvDreamInsightCard("AMBIENT MODE", "✨", "Smart Home Ambient", "${walls.size} 4K wallpapers in rotation.", "#38BDF8"))
         }
-        return TvDreamIntelligence(
+        val base = TvDreamIntelligence(
             insights = insights,
             kpis = listOf("Wallpapers: ${walls.size}", "Insights: ${insights.size}", "Interval: ${settings.intervalSeconds}s"),
             wallpapers = walls.distinctBy { it.url },
-            isFallback = haInsights.isEmpty(),
+            isFallback = haInsights.isEmpty() && dbfBoard == null,
         )
+        return enrichWithDbf(base, dbfBoard, german)
+    }
+
+    private fun fetchLiveDbfBoard(context: Context): DbfLiveSnapshot? {
+        val eco = EcosystemConfigStore.get(context).current
+        val entry = TransitLocationResolver.parseStationConfigs(eco.dbfFavoriteStations, eco.dbfWalkTimeMinutes)
+            .firstOrNull() ?: return null
+        val baseUrl = eco.dbfBaseUrl.trim().trimEnd('/').ifEmpty { "https://dbf.finalrewind.org" }
+        return runCatching {
+            val encoded = URLEncoder.encode(entry.name, StandardCharsets.UTF_8.name()).replace("+", "%20")
+            val req = Request.Builder().url("$baseUrl/$encoded.json").header("Accept", "application/json").build()
+            dbfHttpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@use null
+                val raw = normalizeDbfCancelFlags(resp.body?.string().orEmpty())
+                val board = TransitDepartureFormatter.parseDbfJson(entry.name, raw, limit = 8)
+                    .takeIf { it.departures.isNotEmpty() } ?: return@use null
+                DbfLiveSnapshot(board = board, walkMinutes = entry.walkMinutes)
+            }
+        }.onFailure { FaserfLogger.d("DreamConfig", "DBF live fetch unavailable: ${it.message}") }.getOrNull()
+    }
+
+    private fun enrichWithDbf(
+        base: TvDreamIntelligence,
+        dbfSnapshot: DbfLiveSnapshot?,
+        german: Boolean,
+    ): TvDreamIntelligence {
+        val dbfBoard = dbfSnapshot?.board ?: return base
+        if (dbfBoard.departures.isEmpty()) return base
+        val ticker = TransitDepartureFormatter.formatBoardTicker(dbfBoard, maxItems = 2, german = german)
+        val groups = TransitLocationResolver.groupByDirection(dbfBoard.departures, german)
+        val directionSummary = groups.take(2).joinToString(" · ") { group ->
+            val firstDep = group.departures.firstOrNull()
+            val line = firstDep?.train?.trim().orEmpty().takeIf(String::isNotEmpty)?.let { "$it " }.orEmpty()
+            val eta = firstDep?.minutesUntilDeparture?.takeIf { it >= 0 }?.let { " in ${it}m" }.orEmpty()
+            "$line→ ${group.directionLabel}$eta"
+        }
+        val featured = dbfBoard.departures.firstOrNull {
+            it.severity == TransitSeverity.CANCELLED || it.severity == TransitSeverity.MAJOR_DELAY
+        } ?: dbfBoard.departures.firstOrNull {
+            it.severity == TransitSeverity.MINOR_DELAY || it.platformChanged
+        } ?: dbfBoard.departures.first()
+        val summary = TransitDepartureFormatter.formatDeparture(featured, TransitDensity.SCREENSAVER_CARD, german)
+        val walkAdvice = TransitLocationResolver.computeWalkAdvice(featured, dbfSnapshot.walkMinutes, german)
+        val subtitle = listOf(summary.subtitle, walkAdvice.label)
+            .filter(String::isNotBlank)
+            .joinToString(" · ")
+        val accentHex = when (summary.severity) {
+            TransitSeverity.ON_TIME -> "#34D399"
+            TransitSeverity.MINOR_DELAY -> "#FBBF24"
+            TransitSeverity.MAJOR_DELAY, TransitSeverity.CANCELLED -> "#FA233B"
+        }
+        val icon = if (summary.severity == TransitSeverity.CANCELLED || summary.severity == TransitSeverity.MAJOR_DELAY) "⚠️" else "🚆"
+        val category = if (german) "ÖPNV · ${dbfBoard.station}" else "TRANSIT · ${dbfBoard.station}"
+        val card = TvDreamInsightCard(category, icon, summary.headline, subtitle, accentHex)
+        val commute = directionSummary.ifBlank { ticker }.ifBlank { base.commuteStatus }
+        return base.copy(
+            commuteStatus = commute,
+            insights = listOf(card) + base.insights,
+            isFallback = false,
+        )
+    }
+
+    private fun normalizeDbfCancelFlags(json: String): String {
+        if (!json.contains("\"isCancelled\"") && !json.contains("\"cancelled\"")) return json
+        return runCatching {
+            val normalize: (JSONArray) -> Unit = { arr ->
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    for (k in arrayOf("isCancelled", "cancelled")) {
+                        val v = obj.opt(k)
+                        if (v is Number) obj.put(k, v.toInt() == 1)
+                    }
+                }
+            }
+            val trimmed = json.trim()
+            if (trimmed.startsWith("[")) JSONArray(trimmed).also(normalize).toString()
+            else JSONObject(trimmed).also { it.optJSONArray("departures")?.let(normalize) }.toString()
+        }.getOrDefault(json)
     }
 
     private fun parseHubJson(json: JSONObject, settings: TvDreamSettings): TvDreamIntelligence {

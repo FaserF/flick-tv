@@ -19,9 +19,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -49,6 +49,8 @@ import de.faserf.cast.handoff.HandoffContentKind
 import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.common.M3ExpressiveTokens
 import de.faserf.common.handoff.UniversalHandoffBridgeHost
+import de.faserf.designsystem.components.FaserfEmptyStateCard
+import de.faserf.designsystem.components.FaserfGlassChip
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import de.faserf.googlehome.R
@@ -184,24 +186,27 @@ fun GoogleHomeScreen(
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item {
-                        FilterChip(
+                        FaserfGlassChip(
+                            label = stringResource(R.string.google_home_source_merged),
                             selected = sourceMode == GoogleHomeSourceMode.MERGED,
                             onClick = { relayDriver.setSourceMode(GoogleHomeSourceMode.MERGED) },
-                            label = { Text(stringResource(R.string.google_home_source_merged)) },
+                            accentColor = M3ExpressiveTokens.AccentPrimary,
                         )
                     }
                     item {
-                        FilterChip(
+                        FaserfGlassChip(
+                            label = stringResource(R.string.google_home_source_google_home),
                             selected = sourceMode == GoogleHomeSourceMode.GOOGLE_HOME_ONLY,
                             onClick = { relayDriver.setSourceMode(GoogleHomeSourceMode.GOOGLE_HOME_ONLY) },
-                            label = { Text(stringResource(R.string.google_home_source_google_home)) },
+                            accentColor = M3ExpressiveTokens.AccentPrimary,
                         )
                     }
                     item {
-                        FilterChip(
+                        FaserfGlassChip(
+                            label = stringResource(R.string.google_home_source_home_assistant),
                             selected = sourceMode == GoogleHomeSourceMode.HOME_ASSISTANT_ONLY,
                             onClick = { relayDriver.setSourceMode(GoogleHomeSourceMode.HOME_ASSISTANT_ONLY) },
-                            label = { Text(stringResource(R.string.google_home_source_home_assistant)) },
+                            accentColor = M3ExpressiveTokens.AccentPrimary,
                         )
                     }
                 }
@@ -232,15 +237,40 @@ fun GoogleHomeScreen(
         if (rooms.isNotEmpty()) {
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { FilterChip(selected = selectedRoomId == null, onClick = { selectedRoomId = null }, label = { Text(stringResource(R.string.google_home_favorites_all)) }) }
+                    item {
+                        FaserfGlassChip(
+                            label = stringResource(R.string.google_home_favorites_all),
+                            selected = selectedRoomId == null,
+                            onClick = { selectedRoomId = null },
+                            accentColor = M3ExpressiveTokens.AccentPrimary,
+                        )
+                    }
                     items(rooms, key = { it.id }) { room ->
-                        FilterChip(selected = selectedRoomId == room.id, onClick = { selectedRoomId = room.id }, label = { Text(room.name) })
+                        FaserfGlassChip(
+                            label = room.name,
+                            selected = selectedRoomId == room.id,
+                            onClick = { selectedRoomId = room.id },
+                            accentColor = M3ExpressiveTokens.AccentPrimary,
+                        )
                     }
                 }
             }
         }
 
         item { Text(stringResource(R.string.google_home_devices), color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+        if (allDevices.isEmpty()) {
+            item {
+                FaserfEmptyStateCard(
+                    title = stringResource(R.string.google_home_devices),
+                    subtitle = stringResource(R.string.google_home_subtitle, caps.driverKind, 0),
+                    icon = Icons.Rounded.Home,
+                    actionLabel = stringResource(R.string.google_home_add_device),
+                    onAction = { scope.launch { statusMessage = driver.startCommissioning().message } },
+                    accentColor = M3ExpressiveTokens.AccentPrimary,
+                    compact = true,
+                )
+            }
+        }
         items(allDevices, key = { it.id }) { device ->
             DeviceTraitRow(
                 device = device,

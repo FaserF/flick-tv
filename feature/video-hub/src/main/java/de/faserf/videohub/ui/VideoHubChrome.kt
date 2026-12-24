@@ -2,6 +2,7 @@
 package de.faserf.videohub.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -18,8 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -36,10 +35,8 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Subscriptions
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.WatchLater
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -49,11 +46,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface as TvSurface
+import de.faserf.designsystem.components.FaserfGlassSearchBar
 import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.designsystem.glass.GlassSurface
 import de.faserf.designsystem.tokens.FaserfTvTokens
@@ -74,9 +72,13 @@ internal fun VideoHubHeaderBar(
     onOpenAuth: () -> Unit,
     onRefresh: () -> Unit,
     onSettings: () -> Unit,
+    compact: Boolean = false,
 ) {
+    val cleanVersion = configVersion.trim().takeIf { it.isNotEmpty() && !it.startsWith("Tier ", ignoreCase = true) }
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = if (compact) 2.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
@@ -84,17 +86,39 @@ internal fun VideoHubHeaderBar(
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.video_back), tint = Color.White)
             }
         }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            if (configVersion.isNotBlank()) {
-                Text(text = stringResource(R.string.video_runtime_config_format, configVersion), color = Color.White.copy(alpha = 0.5f), fontSize = 10.sp)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                color = Color.White,
+                fontSize = if (compact) 18.sp else 20.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!compact && cleanVersion != null) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(VideoHubDesign.PillRadius))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(VideoHubDesign.PillRadius))
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.video_runtime_config_format, cleanVersion),
+                        color = Color.White.copy(alpha = 0.68f),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
         IconButton(onClick = onToggleIncognito) {
-            Icon(Icons.Default.VisibilityOff, contentDescription = stringResource(R.string.video_incognito), tint = if (incognito) VideoHubDesign.AccentAmber else Color.White.copy(alpha = 0.7f))
+            Icon(Icons.Default.VisibilityOff, contentDescription = stringResource(R.string.video_incognito), tint = if (incognito) VideoHubDesign.AccentAmber else Color.White.copy(alpha = 0.72f))
         }
         IconButton(onClick = onToggleGlass) {
-            Icon(Icons.Default.AutoAwesome, contentDescription = stringResource(R.string.video_glass_mode), tint = if (liquidGlass) VideoHubDesign.AccentBlue else Color.White.copy(alpha = 0.6f))
+            Icon(Icons.Default.AutoAwesome, contentDescription = stringResource(R.string.video_glass_mode), tint = if (liquidGlass) VideoHubDesign.AccentBlue else Color.White.copy(alpha = 0.62f))
         }
         IconButton(onClick = onRefresh) {
             Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.video_refresh), tint = Color.White)
@@ -110,17 +134,13 @@ internal fun VideoHubHeaderBar(
 
 @Composable
 internal fun VideoHubSearchBar(query: String, isSearching: Boolean, onQueryChange: (String) -> Unit, onSubmit: () -> Unit) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        placeholder = { Text(text = stringResource(R.string.video_search_hint)) },
-        singleLine = true,
-        trailingIcon = {
-            if (isSearching) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-            else IconButton(onClick = onSubmit) { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.video_section_search)) }
-        },
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
+    FaserfGlassSearchBar(
+        query = query,
+        onQueryChange = onQueryChange,
+        onSubmit = onSubmit,
+        placeholder = stringResource(R.string.video_search_hint),
+        isLoading = isSearching,
+        accentColor = VideoHubDesign.AccentBrand,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
     )
 }
@@ -175,27 +195,54 @@ private fun TvRailItem(icon: ImageVector, label: String, selected: Boolean, onCl
 
 @Composable
 internal fun VideoHubPhoneBottomNavBar(activeSection: VideoHubSection, liquidGlass: Boolean, onSelect: (VideoHubSection) -> Unit, modifier: Modifier = Modifier) {
+    val pillShape = RoundedCornerShape(VideoHubDesign.PillRadius)
     val bar: @Composable () -> Unit = {
-        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             VideoHubSection.entries.forEach { sec ->
                 val selected = sec == activeSection
+                val contentColor = if (selected) Color.White else Color.White.copy(alpha = 0.78f)
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(VideoHubDesign.PillRadius))
-                        .background(if (selected) VideoHubDesign.AccentRed.copy(alpha = 0.28f) else Color.Transparent)
+                        .clip(pillShape)
+                        .background(if (selected) VideoHubDesign.AccentBrand else Color.Transparent)
+                        .then(
+                            if (selected) Modifier.border(1.dp, VideoHubDesign.AccentBrand.copy(alpha = 0.65f), pillShape)
+                            else Modifier,
+                        )
                         .clickable { onSelect(sec) }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Icon(sectionIcon(sec), contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                    Text(text = stringResource(sectionLabelRes(sec)), color = Color.White, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+                    Icon(sectionIcon(sec), contentDescription = null, tint = contentColor, modifier = Modifier.size(16.dp))
+                    Text(
+                        text = stringResource(sectionLabelRes(sec)),
+                        color = contentColor,
+                        fontSize = 11.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                    )
                 }
             }
         }
     }
-    if (liquidGlass) GlassSurface(tier = FaserfGlassTier.TV_TONAL_GLASS, shape = RoundedCornerShape(VideoHubDesign.PillRadius), modifier = modifier.fillMaxWidth()) { bar() }
-    else Box(modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(VideoHubDesign.PillRadius)).background(VideoHubDesign.SurfaceElevated)) { bar() }
+    if (liquidGlass) {
+        GlassSurface(tier = FaserfGlassTier.TV_TONAL_GLASS, shape = pillShape, modifier = modifier.fillMaxWidth()) { bar() }
+    } else {
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(pillShape)
+                .background(VideoHubDesign.SurfaceElevated)
+                .border(1.dp, Color.White.copy(alpha = 0.12f), pillShape),
+        ) { bar() }
+    }
 }
 
 private fun sectionIcon(section: VideoHubSection): ImageVector = when (section) {

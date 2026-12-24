@@ -118,6 +118,8 @@ internal object EcosystemConfigPatch {
             customUpdateSourcesJson = obj.optString("custom_update_sources_json", cur.customUpdateSourcesJson),
             dbfBaseUrl = obj.optString("dbf_base_url", cur.dbfBaseUrl),
             dbfFavoriteStations = obj.optString("dbf_favorite_stations", cur.dbfFavoriteStations),
+            dbfWalkTimeMinutes = obj.optInt("dbf_walk_time_minutes", cur.dbfWalkTimeMinutes).coerceIn(1, 45),
+            dbfAutoLocationEnabled = obj.optBoolean("dbf_auto_location_enabled", cur.dbfAutoLocationEnabled),
             paperlessUrl = obj.optString("paperless_url", cur.paperlessUrl),
             paperlessToken = obj.optString("paperless_token", cur.paperlessToken),
             shieldDnsUrl = obj.optString("shielddns_url", cur.shieldDnsUrl),

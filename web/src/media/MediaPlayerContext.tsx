@@ -26,7 +26,9 @@ import {
   type SongMeaning,
 } from "./mediaTypes";
 import { buildSignalPathReport, type SignalPathReport } from "./spectralCheck";
+import { useArtworkPalette } from "./useArtworkPalette";
 import { usePlaybackSocketSync, type SocketPhase } from "./usePlaybackSocketSync";
+import type { ArtworkPalette } from "@faserf/ui-core";
 
 const APPEARANCE_KEY = "shl_media_appearance_v1";
 const RECENT_SEARCH_KEY = "shl_media_recent_searches_v1";
@@ -70,6 +72,7 @@ export interface MediaPlayerContextValue {
   signalPath: SignalPathReport;
   audioLab: AudioLabConfig;
   appearance: MediaAppearancePrefs;
+  artworkPalette: ArtworkPalette;
   socketPhase: SocketPhase;
   immersiveOpen: boolean;
   drawerOpen: boolean;
@@ -143,6 +146,7 @@ export function MediaPlayerProvider({ children }: { children: React.ReactNode })
   const [sleepRemainingSec, setSleepRemainingSec] = useState<number | null>(null);
 
   const { phase: socketPhase } = usePlaybackSocketSync({ enabled: true });
+  const artworkPalette = useArtworkPalette(currentTrack?.artwork, appearance.accentHex, appearance.meshEnabled);
 
   useEffect(() => {
     void fetchUserLikes()
@@ -440,7 +444,7 @@ export function MediaPlayerProvider({ children }: { children: React.ReactNode })
     currentTrack, queue, queueIndex, isPlaying, isLoading, positionSec, durationSec,
     volume, muted, shuffle, repeat, likedIds, lyrics, lyricsOffsetMs,
     showRomanization, showTranslation, meaning, trackInfo, signalPath,
-    audioLab, appearance, socketPhase, immersiveOpen, drawerOpen, drawerTab,
+    audioLab, appearance, artworkPalette, socketPhase, immersiveOpen, drawerOpen, drawerTab,
     castModalOpen, shortcutsOpen, recentSearches, sleepRemainingSec,
     playTrack, playRadioStation, togglePlayPause, nextTrack, prevTrack, seekTo,
     setVolume, toggleMute, toggleShuffle, cycleRepeat, toggleLike,

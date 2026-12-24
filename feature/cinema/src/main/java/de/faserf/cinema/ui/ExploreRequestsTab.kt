@@ -17,14 +17,17 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -54,6 +57,9 @@ import de.faserf.cinemaproto.requests.SeerrAvailabilityMatch
 import de.faserf.cinemaproto.requests.SeerrClient
 import de.faserf.cinemaproto.requests.SeerrMediaType
 import de.faserf.common.FaserfLogger
+import de.faserf.designsystem.components.FaserfEmptyStateCard
+import de.faserf.designsystem.components.FaserfGlassChip
+import de.faserf.designsystem.components.FaserfGlassSearchBar
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -115,8 +121,16 @@ fun ExploreRequestsTab(
     }
 
     if (seerr == null) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.cinema_configure_seerr_browse), color = CinemaColors.TextMuted)
+        Box(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            FaserfEmptyStateCard(
+                title = stringResource(R.string.cinema_configure_seerr_browse),
+                icon = Icons.Rounded.Explore,
+                accentColor = CinemaColors.Accent,
+                compact = true,
+            )
         }
         return
     }
@@ -127,10 +141,23 @@ fun ExploreRequestsTab(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text(stringResource(R.string.cinema_search_catalog)) }, singleLine = true, modifier = Modifier.weight(1f))
+            FaserfGlassSearchBar(
+                query = query,
+                onQueryChange = { query = it },
+                onSubmit = {},
+                placeholder = stringResource(R.string.cinema_search_catalog),
+                isLoading = isLoading,
+                accentColor = CinemaColors.Accent,
+                modifier = Modifier.weight(1f),
+            )
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(ExploreFeed.entries) { item ->
-                    FilterChip(selected = feed == item && query.isBlank(), onClick = { query = ""; feed = item }, label = { Text(item.label) })
+                    FaserfGlassChip(
+                        label = item.label,
+                        selected = feed == item && query.isBlank(),
+                        onClick = { query = ""; feed = item },
+                        accentColor = CinemaColors.Accent,
+                    )
                 }
             }
         }
@@ -192,6 +219,20 @@ fun ExploreRequestsTab(
                         }
                     }
                 }
+            }
+        } else if (matches.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                FaserfEmptyStateCard(
+                    title = if (query.isNotBlank()) "No results for \"$query\"" else "Nothing to explore yet",
+                    icon = Icons.Rounded.SearchOff,
+                    actionLabel = if (query.isNotBlank()) stringResource(R.string.cinema_cancel) else null,
+                    onAction = if (query.isNotBlank()) ({ query = "" }) else null,
+                    accentColor = CinemaColors.Accent,
+                    compact = true,
+                )
             }
         } else {
             LazyVerticalGrid(

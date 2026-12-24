@@ -85,13 +85,13 @@ export function SettingsView({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-text">{t("settings.title")}</h1>
-        <p className="text-sm text-text-muted">{t("settings.subtitle")}</p>
+        <h1 className="text-3xl font-bold tracking-tight text-[var(--faserf-text)] sm:text-4xl">{t("settings.title")}</h1>
+        <p className="mt-0.5 text-sm text-[var(--faserf-text-muted)]">{t("settings.subtitle")}</p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section className="rounded-2xl border border-border bg-surface/50 p-5">
-          <h2 className="mb-3 text-sm font-semibold text-text">{t("settings.language")}</h2>
+        <section className="rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-xl">
+          <h2 className="mb-3 text-sm font-semibold text-[var(--faserf-text)]">{t("settings.language")}</h2>
           <div className="flex flex-wrap gap-2">
             {langs.map((l) => (
               <button
@@ -101,10 +101,10 @@ export function SettingsView({
                 aria-label={`${t("settings.language")}: ${l.label}`}
                 title={l.label}
                 aria-pressed={mode === l.id}
-                className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
+                className={`min-h-[40px] rounded-full px-4 text-sm font-semibold transition ${
                   mode === l.id
-                    ? "bg-sky-500 text-on-accent"
-                    : "border border-border bg-bg/60 text-text-muted hover:bg-surface-2"
+                    ? "bg-[var(--faserf-accent,#fa233b)] text-white"
+                    : "border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
                 }`}
               >
                 {l.label}
@@ -113,8 +113,8 @@ export function SettingsView({
           </div>
         </section>
 
-        <section className="rounded-2xl border border-border bg-surface/50 p-5">
-          <h2 className="mb-3 text-sm font-semibold text-text">{t("settings.theme")}</h2>
+        <section className="rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-xl">
+          <h2 className="mb-3 text-sm font-semibold text-[var(--faserf-text)]">{t("settings.theme")}</h2>
           <div className="flex flex-wrap gap-2">
             {themes.map((th) => (
               <button
@@ -122,10 +122,10 @@ export function SettingsView({
                 type="button"
                 onClick={() => handleTheme(th.id)}
                 aria-pressed={theme === th.id}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium transition ${
+                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition ${
                   theme === th.id
-                    ? "bg-sky-500 text-on-accent"
-                    : "border border-border bg-bg/60 text-text-muted hover:bg-surface-2"
+                    ? "bg-[var(--faserf-accent,#fa233b)] text-white"
+                    : "border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
                 }`}
               >
                 {th.icon}
@@ -136,7 +136,7 @@ export function SettingsView({
         </section>
       </div>
 
-      <section className="rounded-2xl border border-border bg-surface/50 p-5 space-y-3">
+      <section className="space-y-3 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-xl">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-text">
             <Puzzle className="h-4 w-4 text-sky-400" aria-hidden="true" />
@@ -179,7 +179,7 @@ export function SettingsView({
         </div>
       </section>
 
-      <section className="rounded-2xl border border-border bg-surface/50 p-5 space-y-3">
+      <section className="space-y-3 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-xl">
         <div>
           <h2 className="text-sm font-semibold text-text">{t("settings.plugins")}</h2>
           <p className="text-xs text-text-muted">{t("settings.plugins_note")}</p>

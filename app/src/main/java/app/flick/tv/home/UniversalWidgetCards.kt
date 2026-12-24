@@ -1,5 +1,7 @@
 package app.flick.tv.home
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -12,11 +14,13 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,17 +28,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import app.flick.tv.R
+import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.NowPlayingDreamBus
 import de.faserf.common.OsDateTimeFormat
 import de.faserf.common.SmartFeedCard
+import de.faserf.integration.transit.TransitDensity
+import de.faserf.integration.transit.TransitDepartureFormatter
+import de.faserf.integration.transit.TransitLocationResolver
+import de.faserf.integration.transit.TransitSeverity
 import java.util.Calendar
 import java.util.Date
 import de.faserf.common.M3ExpressiveTokens
@@ -59,9 +70,14 @@ fun UniversalWidgetsGrid(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val german = remember(context) { context.resources.configuration.locales[0]?.language == "de" }
     val nowPlaying by NowPlayingDreamBus.state.collectAsState()
     var prefs by remember(context) { mutableStateOf(SmartWidgetPrefsStore.load(context)) }
     var customizing by remember { mutableStateOf(false) }
+    var liveCards by remember(context, german) { mutableStateOf<Map<SmartWidgetId, LiveWidgetCardData>>(emptyMap()) }
+    LaunchedEffect(context, german) {
+        liveCards = loadLiveIntegrationCards(context, german)
+    }
 
     val alertCard = cards.firstOrNull { it.id == "ha_alert" }
     val calCard = cards.firstOrNull { it.id == "ha_calendar" }
@@ -233,11 +249,11 @@ fun UniversalWidgetsGrid(
                             onOpenHermes = onOpenHermes,
                             customizeBar = customizeBar,
                         )
-                        SmartWidgetId.PRIVATE_DNS -> IntegrationBentoWidgetCard(
-                            title = "Private DNS",
-                            subtitle = "Cycle Off / Auto / custom DoT",
-                            badge = "DNS",
-                            accent = M3ExpressiveTokens.AccentPrimary,
+                        SmartWidgetId.PRIVATE_DNS -> RenderLiveIntegrationCard(
+                            id = id,
+                            live = liveCards[id],
+                            fallbackAccent = M3ExpressiveTokens.AccentPrimary,
+                            german = german,
                             isPhone = isPhone,
                             onClick = {
                                 (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
@@ -246,11 +262,11 @@ fun UniversalWidgetsGrid(
                             },
                             customizeBar = customizeBar,
                         )
-                        SmartWidgetId.TAILSCALE -> IntegrationBentoWidgetCard(
-                            title = "Tailscale",
-                            subtitle = "Mesh VPN status & Taildrop",
-                            badge = "VPN",
-                            accent = FaserfDarkColors.Ok,
+                        SmartWidgetId.TAILSCALE -> RenderLiveIntegrationCard(
+                            id = id,
+                            live = liveCards[id],
+                            fallbackAccent = FaserfDarkColors.Ok,
+                            german = german,
                             isPhone = isPhone,
                             onClick = {
                                 (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
@@ -259,11 +275,8 @@ fun UniversalWidgetsGrid(
                             },
                             customizeBar = customizeBar,
                         )
-                        SmartWidgetId.DBF_DEPARTURES -> IntegrationBentoWidgetCard(
-                            title = "DBF Departures",
-                            subtitle = "Live train times & delay alerts",
-                            badge = "LIVE",
-                            accent = FaserfDarkColors.Warn,
+                        SmartWidgetId.DBF_DEPARTURES -> DbfDeparturesBentoWidget(
+                            german = german,
                             isPhone = isPhone,
                             onClick = {
                                 (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
@@ -272,11 +285,11 @@ fun UniversalWidgetsGrid(
                             },
                             customizeBar = customizeBar,
                         )
-                        SmartWidgetId.FINANCE_HUB -> IntegrationBentoWidgetCard(
-                            title = "Finance Hub",
-                            subtitle = "Net worth, cashflow & budgets",
-                            badge = "HA",
-                            accent = FaserfDarkColors.Ok,
+                        SmartWidgetId.FINANCE_HUB -> RenderLiveIntegrationCard(
+                            id = id,
+                            live = liveCards[id],
+                            fallbackAccent = FaserfDarkColors.Ok,
+                            german = german,
                             isPhone = isPhone,
                             onClick = {
                                 (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
@@ -285,11 +298,11 @@ fun UniversalWidgetsGrid(
                             },
                             customizeBar = customizeBar,
                         )
-                        SmartWidgetId.OPENWRT -> IntegrationBentoWidgetCard(
-                            title = "OpenWrt",
-                            subtitle = "Router vitals, WoL & Guest Wi-Fi",
-                            badge = "NET",
-                            accent = Color(0xFF60A5FA),
+                        SmartWidgetId.OPENWRT -> RenderLiveIntegrationCard(
+                            id = id,
+                            live = liveCards[id],
+                            fallbackAccent = Color(0xFF60A5FA),
+                            german = german,
                             isPhone = isPhone,
                             onClick = {
                                 (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
@@ -298,11 +311,11 @@ fun UniversalWidgetsGrid(
                             },
                             customizeBar = customizeBar,
                         )
-                        SmartWidgetId.SHIELD_DNS -> IntegrationBentoWidgetCard(
-                            title = "ShieldDNS",
-                            subtitle = "Pause blocking & DoT bridge",
-                            badge = "SEC",
-                            accent = M3ExpressiveTokens.AccentTertiary,
+                        SmartWidgetId.SHIELD_DNS -> RenderLiveIntegrationCard(
+                            id = id,
+                            live = liveCards[id],
+                            fallbackAccent = M3ExpressiveTokens.AccentTertiary,
+                            german = german,
                             isPhone = isPhone,
                             onClick = {
                                 (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
@@ -311,11 +324,11 @@ fun UniversalWidgetsGrid(
                             },
                             customizeBar = customizeBar,
                         )
-                        SmartWidgetId.AEGIS_BOT -> IntegrationBentoWidgetCard(
-                            title = "AegisBot",
-                            subtitle = "Security status & incidents",
-                            badge = "BOT",
-                            accent = Color(0xFFF87171),
+                        SmartWidgetId.AEGIS_BOT -> RenderLiveIntegrationCard(
+                            id = id,
+                            live = liveCards[id],
+                            fallbackAccent = Color(0xFFF87171),
+                            german = german,
                             isPhone = isPhone,
                             onClick = {
                                 (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
@@ -324,11 +337,11 @@ fun UniversalWidgetsGrid(
                             },
                             customizeBar = customizeBar,
                         )
-                        SmartWidgetId.PAPERLESS_NGX -> IntegrationBentoWidgetCard(
-                            title = "Paperless-ngx",
-                            subtitle = "Share PDFs & scan documents",
-                            badge = "DOC",
-                            accent = M3ExpressiveTokens.AccentPrimary,
+                        SmartWidgetId.PAPERLESS_NGX -> RenderLiveIntegrationCard(
+                            id = id,
+                            live = liveCards[id],
+                            fallbackAccent = M3ExpressiveTokens.AccentPrimary,
+                            german = german,
                             isPhone = isPhone,
                             onClick = {
                                 (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(
@@ -343,4 +356,111 @@ fun UniversalWidgetsGrid(
         }
     }
 }
+}
+
+@Composable
+private fun RenderLiveIntegrationCard(
+    id: SmartWidgetId,
+    live: LiveWidgetCardData?,
+    fallbackAccent: Color,
+    german: Boolean,
+    isPhone: Boolean,
+    onClick: () -> Unit,
+    customizeBar: (@Composable () -> Unit)? = null,
+) {
+    IntegrationBentoWidgetCard(
+        title = live?.title ?: widgetFallbackTitle(id),
+        subtitle = live?.subtitle ?: widgetFallbackSubtitle(id, german),
+        badge = live?.badge ?: widgetFallbackBadge(id, german),
+        accent = live?.let { liveHealthAccent(it.health) } ?: fallbackAccent,
+        isPhone = isPhone,
+        onClick = onClick,
+        metrics = live?.metrics.orEmpty(),
+        customizeBar = customizeBar,
+    )
+}
+
+private fun transitSeverityColor(severity: TransitSeverity): Color = when (severity) {
+    TransitSeverity.ON_TIME -> Color(0xFF34D399)
+    TransitSeverity.MINOR_DELAY -> Color(0xFFFBBF24)
+    TransitSeverity.MAJOR_DELAY, TransitSeverity.CANCELLED -> Color(0xFFFA233B)
+}
+
+@Composable
+private fun DbfDeparturesBentoWidget(
+    german: Boolean,
+    isPhone: Boolean,
+    onClick: () -> Unit,
+    customizeBar: (@Composable () -> Unit)? = null,
+) {
+    val context = LocalContext.current
+    val ecoCfg = remember(context) { EcosystemConfigStore.get(context).current }
+    val stationEntry = remember(ecoCfg.dbfFavoriteStations, ecoCfg.dbfWalkTimeMinutes) {
+        TransitLocationResolver.parseStationConfigs(ecoCfg.dbfFavoriteStations, ecoCfg.dbfWalkTimeMinutes).firstOrNull()
+    }
+    val station = stationEntry?.name.orEmpty()
+    val walkMinutes = stationEntry?.walkMinutes ?: ecoCfg.dbfWalkTimeMinutes
+    val baseUrl = remember(ecoCfg.dbfBaseUrl) {
+        ecoCfg.dbfBaseUrl.trim().trimEnd('/').ifEmpty { "https://dbf.finalrewind.org" }
+    }
+    var state by remember(baseUrl, station, walkMinutes, german) { mutableStateOf<DbfWidgetState?>(null) }
+
+    LaunchedEffect(baseUrl, station, walkMinutes, german) {
+        state = if (station.isBlank()) null else loadDbfWidgetBoard(baseUrl, station, walkMinutes, german)
+    }
+
+    val deps = state?.displayDepartures.orEmpty()
+    val headerAccent = deps.firstOrNull()?.let { transitSeverityColor(it.severity) } ?: FaserfDarkColors.Warn
+    val headerBadge = if (deps.isNotEmpty()) {
+        TransitDepartureFormatter.formatDeparture(deps.first(), TransitDensity.WIDGET_ROW, german).badge
+    } else "LIVE"
+
+    Column(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(if (isPhone) 20.dp else 18.dp))
+            .background(Color(0xD9151F33)).clickable { onClick() }.padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(station.ifBlank { "DBF Departures" }, color = Color.White, fontSize = if (isPhone) 15.sp else 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(
+                headerBadge, color = headerAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(headerAccent.copy(alpha = 0.16f)).padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+        }
+        if (deps.isEmpty()) {
+            val fallback = when {
+                station.isBlank() && german -> "Lieblingsbahnhof in den Einstellungen setzen"
+                station.isBlank() -> "Set a favorite station in Settings"
+                german -> "$station · Keine Live-Daten verfügbar"
+                else -> "$station · Live departures unavailable"
+            }
+            Text(fallback, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        } else {
+            deps.forEach { dep ->
+                val summary = TransitDepartureFormatter.formatDeparture(dep, TransitDensity.WIDGET_ROW, german)
+                val rowAccent = transitSeverityColor(summary.severity)
+                val walkAdvice = TransitLocationResolver.computeWalkAdvice(dep, state?.walkMinutes ?: walkMinutes, german)
+                val walkAccent = walkAdviceColor(walkAdvice.reachability)
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(summary.headline, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        if (walkAdvice.label.isNotBlank()) {
+                            Text(
+                                walkAdvice.label, color = walkAccent, fontSize = 10.sp, fontWeight = FontWeight.Medium,
+                                modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(walkAccent.copy(alpha = 0.16f)).padding(horizontal = 6.dp, vertical = 1.dp),
+                            )
+                        }
+                        Text(
+                            summary.badge, color = rowAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(rowAccent.copy(alpha = 0.18f)).padding(horizontal = 6.dp, vertical = 1.dp),
+                        )
+                    }
+                    if (summary.subtitle.isNotBlank()) {
+                        Text(summary.subtitle, color = if (summary.disruptionNote != null) rowAccent.copy(alpha = 0.9f) else M3ExpressiveTokens.OnSurfaceMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+        customizeBar?.invoke()
+    }
 }

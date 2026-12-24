@@ -44,15 +44,16 @@ object ExtraDebugCommands {
         "media_cmd" -> {
             val action = intent.getStringExtra("action").orEmpty().lowercase()
             val ctl = host.playbackController
-            when (action) {
-                "play_pause", "toggle" -> ctl.togglePlayPause()
-                "play" -> if (!ctl.uiState.value.isPlaying) ctl.togglePlayPause()
-                "pause" -> if (ctl.uiState.value.isPlaying) ctl.togglePlayPause()
-                "next" -> ctl.skipNext()
-                "prev", "previous" -> ctl.skipPrevious()
-                else -> return JSONObject().put("ok", false).put("error", "Unknown media_cmd action '$action'")
+            val err = when (action) {
+                "play_pause", "toggle" -> { ctl.togglePlayPause(); null }
+                "play" -> { if (!ctl.uiState.value.isPlaying) ctl.togglePlayPause(); null }
+                "pause" -> { if (ctl.uiState.value.isPlaying) ctl.togglePlayPause(); null }
+                "next" -> { ctl.skipNext(); null }
+                "prev", "previous" -> { ctl.skipPrevious(); null }
+                else -> "Unknown media_cmd action '$action'"
             }
-            JSONObject().put("ok", true).put("action", action)
+            if (err != null) JSONObject().put("ok", false).put("error", err)
+            else JSONObject().put("ok", true).put("action", action)
         }
         "trigger_sso" -> {
             NativeAuthClaimClient.launchExternalOidcLogin(context, host.configStore.current.mediaHubUrl)

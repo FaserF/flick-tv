@@ -1,7 +1,6 @@
 import { useState } from "react";
-import {
-  ChevronDown, Play, Pause, SkipBack, SkipForward, Heart, Sliders, Cast, BookOpen, Disc3,
-} from "lucide-react";
+import { BookOpen, Cast, Heart, ListMusic, Repeat, Repeat1, Shuffle, Sliders } from "lucide-react";
+import { ImmersivePlayerSheet } from "@faserf/addon-ui";
 import { useMediaPlayer } from "../../media/MediaPlayerContext";
 import { MeshBackdrop } from "./MeshBackdrop";
 import { KaraokeLyricsView } from "./KaraokeLyricsView";
@@ -9,89 +8,160 @@ import { KaraokeLyricsView } from "./KaraokeLyricsView";
 export function ImmersivePlayerOverlay() {
   const mp = useMediaPlayer();
   const [rightTab, setRightTab] = useState<"lyrics" | "meaning">("lyrics");
-  if (!mp.immersiveOpen || !mp.currentTrack) return null;
+  if (!mp.currentTrack) return null;
 
   const isLiked = mp.likedIds.has(mp.currentTrack.id);
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden text-text">
-      <MeshBackdrop
-        enabled={mp.appearance.meshEnabled}
-        amoledBlack={mp.appearance.amoledBlack}
-        accentHex={mp.appearance.accentHex}
-        intensity={mp.appearance.animationIntensity}
-      />
-      <div className="relative z-10 flex items-center justify-between border-b border-border px-4 py-3">
-        <button type="button" onClick={() => mp.setImmersiveOpen(false)} className="flex items-center gap-1 rounded-lg px-2 py-1 text-sm text-text-muted hover:bg-surface-2">
-          <ChevronDown className="h-5 w-5" /> Close
-        </button>
-        <div className="flex items-center gap-2 text-xs">
-          <button type="button" onClick={() => mp.openDrawer("audiolab")} className="rounded-lg border border-border-strong bg-surface-2/70 p-1.5 hover:bg-surface-3/80" aria-label="Audio Lab">
+    <ImmersivePlayerSheet
+      open={mp.immersiveOpen}
+      onClose={() => mp.setImmersiveOpen(false)}
+      title={mp.currentTrack.title}
+      subtitle={mp.currentTrack.artist}
+      badge={mp.signalPath.label}
+      artwork={mp.currentTrack.artwork}
+      isPlaying={mp.isPlaying}
+      isLive={mp.currentTrack.type === "radio"}
+      positionSec={mp.positionSec}
+      durationSec={mp.durationSec}
+      onSeek={mp.seekTo}
+      onTogglePlayPause={mp.togglePlayPause}
+      onPrevious={mp.prevTrack}
+      onNext={mp.nextTrack}
+      backdrop={
+        <MeshBackdrop
+          enabled={mp.appearance.meshEnabled}
+          amoledBlack={mp.appearance.amoledBlack}
+          accentHex={mp.artworkPalette.dominant}
+          vibrantHex={mp.artworkPalette.vibrant}
+          mutedHex={mp.artworkPalette.muted}
+          intensity={mp.appearance.animationIntensity}
+        />
+      }
+      headerActions={
+        <>
+          <button
+            type="button"
+            onClick={() => mp.openDrawer("queue")}
+            aria-label="Queue"
+            className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text)] backdrop-blur-xl hover:bg-[var(--faserf-glass-surface-3)]"
+          >
+            <ListMusic className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => mp.openDrawer("audiolab")}
+            aria-label="Audio Lab"
+            className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text)] backdrop-blur-xl hover:bg-[var(--faserf-glass-surface-3)]"
+          >
             <Sliders className="h-4 w-4" />
           </button>
-          <button type="button" onClick={() => mp.setCastModalOpen(true)} className="rounded-lg border border-border-strong bg-surface-2/70 p-1.5 hover:bg-surface-3/80" aria-label="Cast">
+          <button
+            type="button"
+            onClick={() => mp.setCastModalOpen(true)}
+            aria-label="Cast"
+            className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text)] backdrop-blur-xl hover:bg-[var(--faserf-glass-surface-3)]"
+          >
             <Cast className="h-4 w-4" />
           </button>
-        </div>
-      </div>
-
-      <div className="relative z-10 mx-auto grid w-full max-w-6xl flex-1 gap-6 overflow-y-auto p-6 md:grid-cols-2">
-        <div className="flex flex-col items-center justify-center gap-5">
-          {mp.currentTrack.artwork ? (
-            <img src={mp.currentTrack.artwork} alt={mp.currentTrack.title} className="aspect-square w-full max-w-sm rounded-3xl object-cover shadow-2xl" />
-          ) : (
-            <div className="flex aspect-square w-full max-w-sm items-center justify-center rounded-3xl bg-surface-2/70">
-              <Disc3 className="h-24 w-24 text-emerald-400/70" />
-            </div>
-          )}
-          <div className="w-full max-w-sm text-center">
-            <h2 className="truncate text-2xl font-bold">{mp.currentTrack.title}</h2>
-            <p className="truncate text-sm text-text-muted">{mp.currentTrack.artist}</p>
-            <p className="mt-1 text-[11px] text-ok">{mp.signalPath.label}</p>
-          </div>
-          {mp.currentTrack.type !== "radio" && (
-            <input
-              aria-label="Immersive seek"
-              type="range"
-              min={0}
-              max={Math.max(1, mp.durationSec)}
-              step={0.5}
-              value={Math.min(mp.positionSec, Math.max(1, mp.durationSec))}
-              onChange={(e) => mp.seekTo(Number(e.target.value))}
-              className="w-full max-w-sm accent-emerald-400"
-            />
-          )}
-          <div className="flex items-center gap-5">
-            <button type="button" onClick={mp.prevTrack} className="rounded-full p-2 hover:bg-surface-2" aria-label="Previous"><SkipBack className="h-6 w-6" /></button>
-            <button type="button" onClick={mp.togglePlayPause} className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-on-accent hover:bg-emerald-400" aria-label={mp.isPlaying ? "Pause" : "Play"}>
-              {mp.isPlaying ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6 pl-0.5" />}
-            </button>
-            <button type="button" onClick={mp.nextTrack} className="rounded-full p-2 hover:bg-surface-2" aria-label="Next"><SkipForward className="h-6 w-6" /></button>
-            <button type="button" onClick={() => void mp.toggleLike(mp.currentTrack!)} className={`rounded-full p-2 hover:bg-surface-2 ${isLiked ? "text-rose-400" : "text-text-muted"}`} aria-label="Like">
-              <Heart className="h-5 w-5" fill={isLiked ? "currentColor" : "none"} />
-            </button>
-          </div>
-        </div>
-
-        <div className="flex flex-col overflow-hidden rounded-2xl border border-border bg-overlay/50 backdrop-blur-md">
-          <div className="flex items-center justify-between border-b border-border px-3 py-2 text-xs">
+        </>
+      }
+      transportExtras={
+        <>
+          <button
+            type="button"
+            onClick={mp.toggleShuffle}
+            aria-label="Toggle shuffle"
+            className={`grid min-h-[44px] min-w-[44px] place-items-center rounded-full transition hover:bg-[var(--faserf-glass-surface-2)] ${
+              mp.shuffle ? "text-[var(--faserf-accent)]" : "text-[var(--faserf-text-muted)]"
+            }`}
+          >
+            <Shuffle className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => void mp.toggleLike(mp.currentTrack!)}
+            aria-label="Like"
+            className={`grid min-h-[44px] min-w-[44px] place-items-center rounded-full transition hover:bg-[var(--faserf-glass-surface-2)] ${
+              isLiked ? "text-rose-400" : "text-[var(--faserf-text-muted)]"
+            }`}
+          >
+            <Heart className="h-5 w-5" fill={isLiked ? "currentColor" : "none"} />
+          </button>
+          <button
+            type="button"
+            onClick={mp.cycleRepeat}
+            aria-label="Cycle repeat"
+            className={`grid min-h-[44px] min-w-[44px] place-items-center rounded-full transition hover:bg-[var(--faserf-glass-surface-2)] ${
+              mp.repeat !== "off" ? "text-[var(--faserf-accent)]" : "text-[var(--faserf-text-muted)]"
+            }`}
+          >
+            {mp.repeat === "one" ? <Repeat1 className="h-5 w-5" /> : <Repeat className="h-5 w-5" />}
+          </button>
+        </>
+      }
+      sidePanel={
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--faserf-glass-border)] px-4 py-3 text-xs">
             <div className="flex gap-1.5">
-              <button type="button" onClick={() => setRightTab("lyrics")} className={`rounded-lg px-2.5 py-1 ${rightTab === "lyrics" ? "bg-emerald-500 text-on-accent font-semibold" : "bg-surface-2/70"}`}>Lyrics</button>
-              <button type="button" onClick={() => setRightTab("meaning")} className={`flex items-center gap-1 rounded-lg px-2.5 py-1 ${rightTab === "meaning" ? "bg-emerald-500 text-on-accent font-semibold" : "bg-surface-2/70"}`}>
+              <button
+                type="button"
+                onClick={() => setRightTab("lyrics")}
+                className={`min-h-[34px] rounded-full px-3.5 font-semibold transition ${
+                  rightTab === "lyrics"
+                    ? "bg-[var(--faserf-accent)] text-white"
+                    : "bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
+                }`}
+              >
+                Lyrics
+              </button>
+              <button
+                type="button"
+                onClick={() => setRightTab("meaning")}
+                className={`flex min-h-[34px] items-center gap-1 rounded-full px-3.5 font-semibold transition ${
+                  rightTab === "meaning"
+                    ? "bg-[var(--faserf-accent)] text-white"
+                    : "bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
+                }`}
+              >
                 <BookOpen className="h-3.5 w-3.5" /> Meaning
               </button>
             </div>
             {rightTab === "lyrics" && (
               <div className="flex items-center gap-1.5 text-[11px]">
-                <button type="button" onClick={() => mp.setShowRomanization(!mp.showRomanization)} className={`rounded px-1.5 py-0.5 ${mp.showRomanization ? "bg-surface-3" : "opacity-50"}`}>Rom</button>
-                <button type="button" onClick={() => mp.setShowTranslation(!mp.showTranslation)} className={`rounded px-1.5 py-0.5 ${mp.showTranslation ? "bg-surface-3" : "opacity-50"}`}>Trans</button>
-                <button type="button" onClick={() => mp.setLyricsOffsetMs(mp.lyricsOffsetMs - 250)} className="rounded bg-surface-2 px-1.5 py-0.5">-</button>
-                <span>{mp.lyricsOffsetMs}ms</span>
-                <button type="button" onClick={() => mp.setLyricsOffsetMs(mp.lyricsOffsetMs + 250)} className="rounded bg-surface-2 px-1.5 py-0.5">+</button>
+                <button
+                  type="button"
+                  onClick={() => mp.setShowRomanization(!mp.showRomanization)}
+                  className={`rounded-full px-2.5 py-1 font-medium ${mp.showRomanization ? "bg-[var(--faserf-glass-surface-3)] text-[var(--faserf-text)]" : "opacity-50"}`}
+                >
+                  Rom
+                </button>
+                <button
+                  type="button"
+                  onClick={() => mp.setShowTranslation(!mp.showTranslation)}
+                  className={`rounded-full px-2.5 py-1 font-medium ${mp.showTranslation ? "bg-[var(--faserf-glass-surface-3)] text-[var(--faserf-text)]" : "opacity-50"}`}
+                >
+                  Trans
+                </button>
+                <button
+                  type="button"
+                  onClick={() => mp.setLyricsOffsetMs(mp.lyricsOffsetMs - 250)}
+                  className="rounded-full bg-[var(--faserf-glass-surface-2)] px-2 py-1"
+                >
+                  -
+                </button>
+                <span className="faserf-num text-[var(--faserf-text-muted)]">{mp.lyricsOffsetMs}ms</span>
+                <button
+                  type="button"
+                  onClick={() => mp.setLyricsOffsetMs(mp.lyricsOffsetMs + 250)}
+                  className="rounded-full bg-[var(--faserf-glass-surface-2)] px-2 py-1"
+                >
+                  +
+                </button>
               </div>
             )}
           </div>
-          <div className="flex-1 overflow-y-auto p-3">
+          <div className="faserf-touch-scroll flex-1 overflow-y-auto p-4">
             {rightTab === "lyrics" ? (
               <KaraokeLyricsView
                 lines={mp.lyrics.synced}
@@ -105,27 +175,29 @@ export function ImmersivePlayerOverlay() {
               <div className="space-y-3 p-2 text-sm">
                 {mp.meaning?.found ? (
                   <>
-                    <div className="font-semibold text-text">{mp.meaning.summary}</div>
+                    <div className="font-semibold text-[var(--faserf-text)]">{mp.meaning.summary}</div>
                     {mp.meaning.annotations.map((ann, idx) => (
-                      <div key={idx} className="rounded-xl bg-surface-2/70 p-3">
-                        <div className="text-xs font-semibold text-ok">{ann.label}</div>
-                        <div className="mt-1 text-xs text-text">{ann.text}</div>
+                      <div key={idx} className="rounded-2xl bg-[var(--faserf-glass-surface-2)] p-3.5">
+                        <div className="text-xs font-semibold text-[var(--faserf-accent)]">{ann.label}</div>
+                        <div className="mt-1 text-xs leading-relaxed text-[var(--faserf-text)]">{ann.text}</div>
                       </div>
                     ))}
                     {mp.meaning.url && (
-                      <a href={mp.meaning.url} target="_blank" rel="noreferrer" className="inline-block text-xs text-ok underline">
+                      <a href={mp.meaning.url} target="_blank" rel="noreferrer" className="inline-block text-xs text-[var(--faserf-accent)] underline">
                         Open on Genius
                       </a>
                     )}
                   </>
                 ) : (
-                  <p className="text-text-muted">No song meaning metadata found for this track.</p>
+                  <div className="py-10 text-center text-xs text-[var(--faserf-text-muted)]">
+                    No Genius song meaning found for this track.
+                  </div>
                 )}
               </div>
             )}
           </div>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    />
   );
 }

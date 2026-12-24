@@ -202,6 +202,8 @@ internal object EcosystemConfigBootstrap {
             s("custom_update_sources_json", prev.customUpdateSourcesJson, next.customUpdateSourcesJson)
             s("dbf_base_url", prev.dbfBaseUrl, next.dbfBaseUrl.trimEnd('/'))
             s("dbf_favorite_stations", prev.dbfFavoriteStations, next.dbfFavoriteStations)
+            i("dbf_walk_time_minutes", prev.dbfWalkTimeMinutes, next.dbfWalkTimeMinutes.coerceIn(1, 45))
+            b("dbf_auto_location_enabled", prev.dbfAutoLocationEnabled, next.dbfAutoLocationEnabled)
             s("paperless_url", prev.paperlessUrl, next.paperlessUrl.trimEnd('/'))
             s("paperless_token", prev.paperlessToken, next.paperlessToken)
             s("shielddns_url", prev.shieldDnsUrl, next.shieldDnsUrl.trimEnd('/'))

@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Download, X } from "lucide-react";
 import { APP_IDENTITY } from "../config/appIdentity";
 
+const DISMISS_KEY = "shl_pwa_banner_dismissed_v1";
+
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
@@ -18,48 +20,73 @@ export function isStandalonePwa(): boolean {
   return window.matchMedia?.("(display-mode: standalone)")?.matches === true || nav.standalone === true;
 }
 
+function readDismissed(): boolean {
+  try {
+    return window.localStorage.getItem(DISMISS_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function persistDismissed(): void {
+  try {
+    window.localStorage.setItem(DISMISS_KEY, "1");
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function PwaInstallBanner() {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
-  const [dismissed, setDismissed] = useState(false);
+  const [dismissed, setDismissed] = useState(readDismissed);
 
   useEffect(() => {
-    if (isIngressContext() || isStandalonePwa()) return;
+    if (isIngressContext() || isStandalonePwa() || dismissed) return;
     const handler = (event: Event) => {
       event.preventDefault();
       setDeferred(event as BeforeInstallPromptEvent);
     };
     window.addEventListener("beforeinstallprompt", handler);
     return () => window.removeEventListener("beforeinstallprompt", handler);
-  }, []);
+  }, [dismissed]);
 
   if (!deferred || dismissed || isIngressContext() || isStandalonePwa()) return null;
 
   const handleInstall = async () => {
     await deferred.prompt();
     const choice = await deferred.userChoice;
-    if (choice.outcome === "accepted") setDeferred(null);
-    else setDismissed(true);
+    if (choice.outcome === "accepted") {
+      setDeferred(null);
+    } else {
+      persistDismissed();
+      setDismissed(true);
+    }
+  };
+
+  const handleDismiss = () => {
+    persistDismissed();
+    setDismissed(true);
   };
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-text">
-      <div className="flex items-center gap-2">
-        <Download className="h-4 w-4 text-emerald-400" />
-        <span>Install {APP_IDENTITY.displayName} as an app for offline shell &amp; quick launch.</span>
+    <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-3.5 py-2 text-xs text-[var(--faserf-text)] backdrop-blur-xl">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <Download className="h-4 w-4 shrink-0 text-[var(--faserf-accent)]" />
+        <span className="truncate">Install {APP_IDENTITY.displayName} as an app for offline shell &amp; quick launch.</span>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5">
         <button
           type="button"
           onClick={() => void handleInstall()}
-          className="rounded-lg bg-emerald-500 px-2.5 py-1 font-semibold text-on-accent hover:bg-emerald-400"
+          className="min-h-[34px] rounded-full bg-[var(--faserf-accent)] px-3.5 font-semibold text-white transition hover:brightness-110"
         >
           Install
         </button>
         <button
           type="button"
           aria-label="Dismiss install banner"
-          onClick={() => setDismissed(true)}
-          className="rounded-lg p-1 text-text-muted hover:bg-surface-2 hover:text-text"
+          onClick={handleDismiss}
+          className="grid min-h-[34px] min-w-[34px] place-items-center rounded-full text-[var(--faserf-text-muted)] transition hover:bg-[var(--faserf-glass-surface-3)] hover:text-[var(--faserf-text)]"
         >
           <X className="h-3.5 w-3.5" />
         </button>

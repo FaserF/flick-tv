@@ -9,6 +9,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useI18n } from "../i18n";
+import { AgyShowcaseCard } from "./AgyShowcaseCard";
 import { HandoffActionButton } from "./handoff/HandoffActionButton";
 import type { UniversalHandoffPayload } from "../lib/handoffTypes";
 import {
@@ -348,6 +349,8 @@ export function PluginsSyncView({ onHandoff }: { onHandoff?: (payload: Universal
           </div>
         </form>
       )}
+
+      <AgyShowcaseCard />
     </div>
   );
 }

@@ -1,0 +1,43 @@
+export type AppRouteId = "home" | "media" | "apps" | "plugins" | "smarthome" | "hermes" | "comms" | "settings";
+export type MediaSuiteTab = "discover" | "video" | "search" | "library" | "radio" | "vault";
+export type ShellMode = "music" | "hub";
+
+export interface InitialShellContext {
+  initialRoute: AppRouteId;
+  initialMediaTab: MediaSuiteTab;
+  mode: ShellMode;
+}
+
+export interface LocationLike {
+  hostname?: string;
+  pathname?: string;
+  search?: string;
+}
+
+const MEDIA_TABS: ReadonlySet<string> = new Set(["discover", "video", "search", "library", "radio", "vault"]);
+
+/**
+ * Resolves the initial shell route and mode from generic hostname/path/query heuristics.
+ * Preserves Home Assistant Ingress prefixes (`/api/hassio_ingress/...`) without mutating them.
+ */
+export function resolveInitialShellContext(loc?: LocationLike): InitialShellContext {
+  const source: LocationLike = loc ?? (typeof window !== "undefined" ? window.location : {});
+  const hostname = (source.hostname ?? "").toLowerCase();
+  const pathname = (source.pathname ?? "").toLowerCase();
+  const params = new URLSearchParams(source.search ?? "");
+
+  const modeParam = params.get("mode")?.toLowerCase();
+  const viewParam = params.get("view")?.toLowerCase();
+  const tabParam = params.get("tab")?.toLowerCase() ?? "";
+  const initialMediaTab: MediaSuiteTab = MEDIA_TABS.has(tabParam) ? (tabParam as MediaSuiteTab) : "discover";
+
+  const isMusicHost = hostname.startsWith("music.") || hostname.startsWith("media.");
+  const isMediaPath = /^\/media(\/|$)/.test(pathname) || pathname.endsWith("/media");
+  const isMusicQuery = modeParam === "music" || viewParam === "media";
+
+  if (isMusicHost || isMediaPath || isMusicQuery) {
+    return { initialRoute: "media", initialMediaTab, mode: "music" };
+  }
+
+  return { initialRoute: "home", initialMediaTab, mode: "hub" };
+}

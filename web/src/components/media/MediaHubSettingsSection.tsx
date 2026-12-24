@@ -4,7 +4,7 @@ import { clearMediaServerCache, updateMediaSettings } from "../../media/mediaHub
 import { useOptionalMediaPlayer } from "../../media/MediaPlayerContext";
 import { DEFAULT_APPEARANCE_PREFS, type MediaAppearancePrefs } from "../../media/mediaTypes";
 
-const ACCENTS = ["#1ed760", "#38bdf8", "#a855f7", "#f59e0b", "#f43f5e", "#10b981"];
+const ACCENTS = ["#fa233b", "#38bdf8", "#a855f7", "#f59e0b", "#10b981", "#f472b6"];
 
 export function MediaHubSettingsSection() {
   const mp = useOptionalMediaPlayer();
@@ -51,19 +51,13 @@ export function MediaHubSettingsSection() {
 
   return (
     <div className="space-y-4">
-      <section className="space-y-3 rounded-2xl border border-border bg-surface/50 p-5 text-xs">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-text">
-          <Palette className="h-4 w-4 text-emerald-400" /> Media Hub Appearance
+      <section className="space-y-4 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 text-xs backdrop-blur-xl">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--faserf-text)]">
+          <Palette className="h-4 w-4 text-[var(--faserf-accent,#fa233b)]" /> Display &amp; Immersive Appearance
         </h2>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <div className="text-text-muted">Look Mode</div>
-            <div className="flex gap-2">
-              <span className="rounded-lg bg-emerald-500 px-3 py-1.5 font-medium text-on-accent">Immersive</span>
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <div className="text-text-muted">Accent Color</div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <div className="text-[var(--faserf-text-muted)]">Fallback Accent Color</div>
             <div className="flex flex-wrap gap-2">
               {ACCENTS.map((hex) => (
                 <button
@@ -71,65 +65,108 @@ export function MediaHubSettingsSection() {
                   type="button"
                   aria-label={`Accent ${hex}`}
                   onClick={() => setAppearance({ accentHex: hex })}
-                  className={`h-6 w-6 rounded-full border-2 ${appearance.accentHex === hex ? "border-white scale-110" : "border-transparent"}`}
+                  className={`h-8 w-8 rounded-full border-2 transition ${
+                    appearance.accentHex === hex ? "scale-110 border-white shadow-lg" : "border-transparent opacity-80 hover:opacity-100"
+                  }`}
                   style={{ backgroundColor: hex }}
                 />
               ))}
             </div>
           </div>
-          <label className="space-y-1">
-            <span className="flex justify-between text-text-muted"><span>Glass Blur</span><span>{appearance.glassBlurPx}px</span></span>
-            <input type="range" min={0} max={32} value={appearance.glassBlurPx} onChange={(e) => setAppearance({ glassBlurPx: Number(e.target.value) })} className="w-full accent-emerald-400" />
+
+          <div className="space-y-2">
+            <div className="text-[var(--faserf-text-muted)]">Motion &amp; Mesh Intensity</div>
+            <div className="flex flex-wrap gap-1.5">
+              {(["full", "reduced", "off"] as const).map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  aria-pressed={appearance.animationIntensity === level}
+                  onClick={() => setAppearance({ animationIntensity: level })}
+                  className={`min-h-[34px] rounded-full px-3.5 font-semibold capitalize transition ${
+                    appearance.animationIntensity === level
+                      ? "bg-[var(--faserf-accent,#fa233b)] text-white"
+                      : "bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
+                  }`}
+                >
+                  {level}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <label className="space-y-1.5">
+            <span className="flex justify-between text-[var(--faserf-text-muted)]">
+              <span>Glass Blur</span>
+              <span className="faserf-num">{appearance.glassBlurPx}px</span>
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={32}
+              value={appearance.glassBlurPx}
+              onChange={(e) => setAppearance({ glassBlurPx: Number(e.target.value) })}
+              className="w-full accent-[var(--faserf-accent,#fa233b)]"
+            />
           </label>
-          <div className="flex flex-col gap-1.5 text-text">
-            <label className="flex items-center gap-2"><input type="checkbox" checked={appearance.amoledBlack} onChange={(e) => setAppearance({ amoledBlack: e.target.checked })} /> AMOLED Pure Black</label>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={appearance.meshEnabled} onChange={(e) => setAppearance({ meshEnabled: e.target.checked })} /> Dynamic Mesh Backdrop</label>
+
+          <div className="flex flex-col gap-2 text-[var(--faserf-text)]">
+            <label className="flex items-center gap-2.5">
+              <input type="checkbox" checked={appearance.amoledBlack} onChange={(e) => setAppearance({ amoledBlack: e.target.checked })} />
+              OLED Pure Black
+            </label>
+            <label className="flex items-center gap-2.5">
+              <input type="checkbox" checked={appearance.meshEnabled} onChange={(e) => setAppearance({ meshEnabled: e.target.checked })} />
+              Dynamic Artwork Mesh &amp; Accent
+            </label>
           </div>
         </div>
       </section>
 
-      <section className="space-y-3 rounded-2xl border border-border bg-surface/50 p-5 text-xs">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-text">
+      <section className="space-y-3 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 text-xs backdrop-blur-xl">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--faserf-text)]">
           <Server className="h-4 w-4 text-sky-400" /> Media Hub Audio &amp; Server System
         </h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="space-y-1">
-            <span className="text-text-muted">Stream Format</span>
-            <select value={format} onChange={(e) => setFormat(e.target.value)} className="w-full rounded-lg border border-border bg-bg px-2.5 py-1.5 text-text">
+            <span className="text-[var(--faserf-text-muted)]">Stream Format</span>
+            <select value={format} onChange={(e) => setFormat(e.target.value)} className="w-full rounded-xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-bg)] px-2.5 py-2 text-[var(--faserf-text)]">
               <option value="flac">FLAC (Lossless)</option>
               <option value="mp3">MP3</option>
               <option value="pcm">PCM</option>
             </select>
           </label>
           <label className="space-y-1">
-            <span className="text-text-muted">Bitrate</span>
-            <select value={bitrate} onChange={(e) => setBitrate(e.target.value)} className="w-full rounded-lg border border-border bg-bg px-2.5 py-1.5 text-text">
+            <span className="text-[var(--faserf-text-muted)]">Bitrate</span>
+            <select value={bitrate} onChange={(e) => setBitrate(e.target.value)} className="w-full rounded-xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-bg)] px-2.5 py-2 text-[var(--faserf-text)]">
               <option value="128k">128 kbps</option>
               <option value="192k">192 kbps</option>
               <option value="320k">320 kbps</option>
             </select>
           </label>
           <label className="space-y-1">
-            <span className="flex justify-between text-text-muted"><span>Crossfade</span><span>{crossfadeSec}s</span></span>
-            <input type="range" min={0} max={12} value={crossfadeSec} onChange={(e) => setCrossfadeSec(Number(e.target.value))} className="w-full accent-emerald-400" />
+            <span className="flex justify-between text-[var(--faserf-text-muted)]"><span>Crossfade</span><span className="faserf-num">{crossfadeSec}s</span></span>
+            <input type="range" min={0} max={12} value={crossfadeSec} onChange={(e) => setCrossfadeSec(Number(e.target.value))} className="w-full accent-[var(--faserf-accent,#fa233b)]" />
           </label>
           <label className="space-y-1">
-            <span className="text-text-muted">Cache Limit (MB)</span>
-            <input type="number" min={128} max={20480} value={cacheMaxMb} onChange={(e) => setCacheMaxMb(Number(e.target.value))} className="w-full rounded-lg border border-border bg-bg px-2.5 py-1.5 text-text" />
+            <span className="text-[var(--faserf-text-muted)]">Cache Limit (MB)</span>
+            <input type="number" min={128} max={20480} value={cacheMaxMb} onChange={(e) => setCacheMaxMb(Number(e.target.value))} className="w-full rounded-xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-bg)] px-2.5 py-2 text-[var(--faserf-text)]" />
           </label>
         </div>
-        <div className="flex flex-wrap gap-4 text-text">
-          <label className="flex items-center gap-2"><input type="checkbox" checked={allowGuest} onChange={(e) => setAllowGuest(e.target.checked)} /> Public Guest Mode</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={novncEnabled} onChange={(e) => setNovncEnabled(e.target.checked)} /> noVNC Browser Login</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={groupDedup} onChange={(e) => setGroupDedup(e.target.checked)} /> Group Cast Deduplication</label>
+        <div className="flex flex-wrap gap-4 text-[var(--faserf-text)]">
+          <label className="flex items-center gap-2"><input type="checkbox" checked={allowGuest} onChange={(e) => setAllowGuest(e.target.checked)} /> Allow guest mode</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={novncEnabled} onChange={(e) => setNovncEnabled(e.target.checked)} /> Enable remote login (noVNC)</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={groupDedup} onChange={(e) => setGroupDedup(e.target.checked)} /> Deduplicate group playback</label>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => void saveServerPrefs()} className="rounded-xl bg-emerald-500 px-3.5 py-2 font-semibold text-on-accent">Save Server Preferences</button>
-          <button type="button" onClick={() => void clearCache()} className="flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-err">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => void saveServerPrefs()} className="min-h-[38px] rounded-full bg-[var(--faserf-accent,#fa233b)] px-4 font-semibold text-white hover:brightness-110">
+            Save Media Settings
+          </button>
+          <button type="button" onClick={() => void clearCache()} className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-4 text-[var(--faserf-text)] hover:bg-[var(--faserf-glass-surface-3)]">
             <Trash2 className="h-3.5 w-3.5" /> Clear Server Cache
           </button>
+          {notice && <span className="text-[var(--faserf-accent,#fa233b)]">{notice}</span>}
         </div>
-        {notice && <div role="status" className="text-ok">{notice}</div>}
       </section>
     </div>
   );

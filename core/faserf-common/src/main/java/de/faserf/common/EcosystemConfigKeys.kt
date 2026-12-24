@@ -87,7 +87,9 @@ object EcosystemConfigKeys {
         SettingSpec("youtube_oauth_json", SettingType.String, "", secret = true, description = "Encrypted YouTube OAuth session JSON", store = "ecosystem"),
         SettingSpec("hide_managed_media_icons", SettingType.Bool, "true", description = "Hide raw YouTube/SmartTube/Spotify/YT Music icons when native Video/Music hubs are active", store = "ecosystem"),
         SettingSpec("dbf_base_url", SettingType.String, "", description = "Optional self-hosted DBF server URL", store = "ecosystem"),
-        SettingSpec("dbf_favorite_stations", SettingType.String, "", description = "Comma-separated DBF favorite station names", store = "ecosystem"),
+        SettingSpec("dbf_favorite_stations", SettingType.String, "", description = "Comma-separated DBF favorite station names (optional :walkMinutes suffix)", store = "ecosystem"),
+        SettingSpec("dbf_walk_time_minutes", SettingType.Int, "5", 1.0, 45.0, description = "Default walking time in minutes to transit station", store = "ecosystem"),
+        SettingSpec("dbf_auto_location_enabled", SettingType.Bool, "true", description = "Auto-detect nearest DBF station via device location", store = "ecosystem"),
         SettingSpec("paperless_url", SettingType.String, "", description = "Paperless-ngx server URL", store = "ecosystem"),
         SettingSpec("paperless_token", SettingType.String, "", secret = true, description = "Paperless-ngx API token", store = "ecosystem"),
         SettingSpec("shielddns_url", SettingType.String, "", description = "ShieldDNS server URL", store = "ecosystem"),
@@ -197,6 +199,8 @@ object EcosystemConfigKeys {
         "hide_managed_media_icons" -> c.hideManagedMediaIcons
         "dbf_base_url" -> c.dbfBaseUrl
         "dbf_favorite_stations" -> c.dbfFavoriteStations
+        "dbf_walk_time_minutes" -> c.dbfWalkTimeMinutes
+        "dbf_auto_location_enabled" -> c.dbfAutoLocationEnabled
         "paperless_url" -> c.paperlessUrl
         "paperless_token" -> c.paperlessToken
         "shielddns_url" -> c.shieldDnsUrl

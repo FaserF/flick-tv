@@ -19,10 +19,12 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -47,6 +49,9 @@ import de.faserf.cinemaproto.api.MediaItem
 import de.faserf.cinemaproto.api.MediaSortBy
 import de.faserf.cinemaproto.api.MediaSortOrder
 import de.faserf.common.FaserfLogger
+import de.faserf.designsystem.components.FaserfEmptyStateCard
+import de.faserf.designsystem.components.FaserfGlassChip
+import de.faserf.designsystem.components.FaserfGlassChipRow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -129,10 +134,20 @@ fun LibraryBrowseTab(
     Column(modifier = Modifier.fillMaxSize()) {
         LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(libraries, key = { it.id }) { lib ->
-                FilterChip(selected = selectedLibrary?.id == lib.id && mode == LibraryMode.LIBRARY, onClick = { mode = LibraryMode.LIBRARY; selectedLibrary = lib; letterFilter = null }, label = { Text(lib.name) })
+                FaserfGlassChip(
+                    label = lib.name,
+                    selected = selectedLibrary?.id == lib.id && mode == LibraryMode.LIBRARY,
+                    onClick = { mode = LibraryMode.LIBRARY; selectedLibrary = lib; letterFilter = null },
+                    accentColor = CinemaColors.Accent,
+                )
             }
             items(LibraryMode.entries.filter { it != LibraryMode.LIBRARY }) { m ->
-                FilterChip(selected = mode == m, onClick = { mode = m }, label = { Text(m.label) })
+                FaserfGlassChip(
+                    label = m.label,
+                    selected = mode == m,
+                    onClick = { mode = m },
+                    accentColor = CinemaColors.Accent,
+                )
             }
         }
 
@@ -141,22 +156,32 @@ fun LibraryBrowseTab(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FilterChip(
-                selected = sortBy == MediaSortBy.SORT_NAME,
-                onClick = { sortBy = MediaSortBy.SORT_NAME },
-                label = { Text("A–Z") },
-            )
-            FilterChip(
-                selected = sortBy == MediaSortBy.DATE_CREATED,
-                onClick = { sortBy = MediaSortBy.DATE_CREATED; sortOrder = MediaSortOrder.DESCENDING },
-                label = { Text(stringResource(R.string.cinema_recent)) },
-            )
-            FilterChip(
-                selected = sortBy == MediaSortBy.COMMUNITY_RATING,
-                onClick = { sortBy = MediaSortBy.COMMUNITY_RATING; sortOrder = MediaSortOrder.DESCENDING },
-                label = { Text(stringResource(R.string.cinema_rating)) },
-            )
-            FilterChip(selected = unplayedOnly, onClick = { unplayedOnly = !unplayedOnly }, label = { Text(stringResource(R.string.cinema_unplayed)) })
+            FaserfGlassChipRow(modifier = Modifier.weight(1f)) {
+                FaserfGlassChip(
+                    label = "A–Z",
+                    selected = sortBy == MediaSortBy.SORT_NAME,
+                    onClick = { sortBy = MediaSortBy.SORT_NAME },
+                    accentColor = CinemaColors.Accent,
+                )
+                FaserfGlassChip(
+                    label = stringResource(R.string.cinema_recent),
+                    selected = sortBy == MediaSortBy.DATE_CREATED,
+                    onClick = { sortBy = MediaSortBy.DATE_CREATED; sortOrder = MediaSortOrder.DESCENDING },
+                    accentColor = CinemaColors.Accent,
+                )
+                FaserfGlassChip(
+                    label = stringResource(R.string.cinema_rating),
+                    selected = sortBy == MediaSortBy.COMMUNITY_RATING,
+                    onClick = { sortBy = MediaSortBy.COMMUNITY_RATING; sortOrder = MediaSortOrder.DESCENDING },
+                    accentColor = CinemaColors.Accent,
+                )
+                FaserfGlassChip(
+                    label = stringResource(R.string.cinema_unplayed),
+                    selected = unplayedOnly,
+                    onClick = { unplayedOnly = !unplayedOnly },
+                    accentColor = CinemaColors.Accent,
+                )
+            }
             IconButton(
                 onClick = {
                     val lib = selectedLibrary ?: return@IconButton
@@ -172,6 +197,21 @@ fun LibraryBrowseTab(
         if (isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = CinemaColors.Accent)
+            }
+        } else if (items.isEmpty()) {
+            Box(
+                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                val hasFilter = letterFilter != null || unplayedOnly
+                FaserfEmptyStateCard(
+                    title = if (hasFilter) "No matching titles" else "No library items found",
+                    icon = Icons.Rounded.VideoLibrary,
+                    actionLabel = if (hasFilter) "Clear filters" else null,
+                    onAction = if (hasFilter) ({ letterFilter = null; unplayedOnly = false }) else null,
+                    accentColor = CinemaColors.Accent,
+                    compact = true,
+                )
             }
         } else {
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {

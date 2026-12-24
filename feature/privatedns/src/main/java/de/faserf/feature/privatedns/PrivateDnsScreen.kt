@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -31,6 +33,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import de.faserf.cast.handoff.HandoffContentKind
 import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.common.handoff.UniversalHandoffBridgeHost
+import de.faserf.designsystem.components.FaserfEmptyStateCard
 import de.faserf.privatedns.AndroidPrivateDnsBackend
 import de.faserf.privatedns.DnsAutoRule
 import de.faserf.privatedns.DnsProviderProfile
@@ -132,6 +136,7 @@ fun PrivateDnsScreen(
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF151F33)),
+                border = dnsCardBorder(),
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -178,13 +183,21 @@ fun PrivateDnsScreen(
                         Text(text = statusMsg, color = Color(0xFF38BDF8), style = MaterialTheme.typography.bodySmall)
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedButton(onClick = { applyResult(controller.setMode(PrivateDnsMode.OFF)) }) {
+                        OutlinedButton(
+                            onClick = { applyResult(controller.setMode(PrivateDnsMode.OFF)) },
+                            colors = dnsOutlinedButtonColors(),
+                            border = dnsOutlinedButtonBorder(),
+                        ) {
                             Text(stringResource(R.string.pdns_mode_off))
                         }
-                        OutlinedButton(onClick = { applyResult(controller.setMode(PrivateDnsMode.OPPORTUNISTIC)) }) {
+                        OutlinedButton(
+                            onClick = { applyResult(controller.setMode(PrivateDnsMode.OPPORTUNISTIC)) },
+                            colors = dnsOutlinedButtonColors(),
+                            border = dnsOutlinedButtonBorder(),
+                        ) {
                             Text(stringResource(R.string.pdns_mode_auto))
                         }
-                        Button(onClick = { applyResult(controller.cycleNext()) }) {
+                        Button(onClick = { applyResult(controller.cycleNext()) }, colors = dnsPrimaryButtonColors()) {
                             Text(stringResource(R.string.pdns_cycle_next))
                         }
                     }
@@ -196,6 +209,7 @@ fun PrivateDnsScreen(
                         )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Button(
+                                colors = dnsPrimaryButtonColors(),
                                 onClick = {
                                     backend.grantSelfViaShizuku()
                                         .onSuccess {
@@ -217,6 +231,8 @@ fun PrivateDnsScreen(
                                 Text(stringResource(R.string.pdns_grant_shizuku))
                             }
                             OutlinedButton(
+                                colors = dnsOutlinedButtonColors(),
+                                border = dnsOutlinedButtonBorder(),
                                 onClick = {
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     cm.setPrimaryClip(ClipData.newPlainText("adb", controller.adbGrantCommand()))
@@ -236,6 +252,7 @@ fun PrivateDnsScreen(
                 state.hostname.equals(profile.hostname, ignoreCase = true)
             Card(
                 colors = CardDefaults.cardColors(containerColor = if (isActive) Color(0xFF163547) else Color(0xFF151F33)),
+                border = dnsCardBorder(if (isActive) Color(0x6638BDF8) else Color.White.copy(alpha = 0.10f)),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -255,7 +272,11 @@ fun PrivateDnsScreen(
                             providers = controller.store.loadProviders()
                         },
                     )
-                    OutlinedButton(onClick = { applyResult(controller.setMode(PrivateDnsMode.HOSTNAME, profile.hostname)) }) {
+                    OutlinedButton(
+                        onClick = { applyResult(controller.setMode(PrivateDnsMode.HOSTNAME, profile.hostname)) },
+                        colors = dnsOutlinedButtonColors(),
+                        border = dnsOutlinedButtonBorder(),
+                    ) {
                         Text(stringResource(if (isActive) R.string.pdns_active else R.string.pdns_use))
                     }
                     if (!profile.isBuiltIn) {
@@ -279,6 +300,7 @@ fun PrivateDnsScreen(
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF151F33)),
+                border = dnsCardBorder(),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -289,6 +311,8 @@ fun PrivateDnsScreen(
                         onValueChange = { newName = it },
                         label = { Text(stringResource(R.string.pdns_provider_name)) },
                         modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = dnsGlassFieldColors(),
                         singleLine = true,
                     )
                     OutlinedTextField(
@@ -296,10 +320,13 @@ fun PrivateDnsScreen(
                         onValueChange = { newHost = it },
                         label = { Text(stringResource(R.string.pdns_provider_host)) },
                         modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = dnsGlassFieldColors(),
                         singleLine = true,
                     )
                     Button(
                         enabled = DnsProviderProfile.isValidHostname(newHost),
+                        colors = dnsPrimaryButtonColors(),
                         onClick = {
                             val cleanHost = newHost.trim().lowercase()
                             val cleanName = newName.trim().ifBlank { cleanHost }
@@ -336,6 +363,8 @@ fun PrivateDnsScreen(
                     fontWeight = FontWeight.Bold,
                 )
                 OutlinedButton(
+                    colors = dnsOutlinedButtonColors(),
+                    border = dnsOutlinedButtonBorder(),
                     onClick = {
                         editingRule = null
                         showRuleDialog = true
@@ -349,16 +378,23 @@ fun PrivateDnsScreen(
 
         if (rules.isEmpty()) {
             item {
-                Text(
-                    text = stringResource(R.string.pdns_rule_empty),
-                    color = Color(0xFF94A3B8),
-                    style = MaterialTheme.typography.bodySmall,
+                FaserfEmptyStateCard(
+                    title = stringResource(R.string.pdns_rule_empty),
+                    icon = Icons.Rounded.Dns,
+                    accentColor = Color(0xFF38BDF8),
+                    actionLabel = stringResource(R.string.pdns_rule_add),
+                    onAction = {
+                        editingRule = null
+                        showRuleDialog = true
+                    },
+                    compact = true,
                 )
             }
         } else {
             items(rules, key = { it.id }) { rule ->
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF151F33)),
+                    border = dnsCardBorder(),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -401,3 +437,31 @@ fun PrivateDnsScreen(
         }
     }
 }
+
+@Composable
+private fun dnsGlassFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = Color.White,
+    unfocusedTextColor = Color.White,
+    focusedContainerColor = Color.White.copy(alpha = 0.08f),
+    unfocusedContainerColor = Color.White.copy(alpha = 0.05f),
+    focusedBorderColor = Color(0xFF38BDF8),
+    unfocusedBorderColor = Color.White.copy(alpha = 0.22f),
+    focusedLabelColor = Color(0xFF38BDF8),
+    unfocusedLabelColor = Color(0xFF94A3B8),
+    cursorColor = Color(0xFF38BDF8),
+)
+
+@Composable
+private fun dnsPrimaryButtonColors() = ButtonDefaults.buttonColors(
+    containerColor = Color(0xFF38BDF8),
+    contentColor = Color(0xFF0B1221),
+    disabledContainerColor = Color.White.copy(alpha = 0.12f),
+    disabledContentColor = Color.White.copy(alpha = 0.45f),
+)
+
+@Composable
+private fun dnsOutlinedButtonColors() = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+
+private fun dnsOutlinedButtonBorder() = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+
+private fun dnsCardBorder(color: Color = Color.White.copy(alpha = 0.10f)) = BorderStroke(1.dp, color)

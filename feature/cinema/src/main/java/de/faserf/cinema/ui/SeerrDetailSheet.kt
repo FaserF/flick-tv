@@ -128,7 +128,7 @@ fun SeerrDetailSheet(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     val localMatch = match.matchedLibraryItems.firstOrNull()
-                    if (localMatch != null) {
+                    if (match.isInLibrary && localMatch != null) {
                         CinemaTvButton(label = "Play in Cinema", primary = true, modifier = Modifier.focusRequester(primaryFocus)) {
                             onPlayLocal(localMatch)
                             onDismiss()

@@ -11,8 +11,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -25,7 +23,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.flick.tv.home.LauncherTab
@@ -36,6 +33,7 @@ import de.faserf.common.DeviceModeHelper
 import de.faserf.common.FaserfLogger
 import de.faserf.common.FaserfRuntimeConfig
 import de.faserf.common.TuningConfig
+import de.faserf.designsystem.components.FaserfOverlayContainer
 import de.faserf.designsystem.glass.LocalFaserfGlassTier
 import de.faserf.designsystem.motion.FaserfMotion
 import de.faserf.pluginstore.PluginStoreAdaptiveHost
@@ -97,7 +95,10 @@ internal fun FaserfOverlayHost(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    FaserfOverlayContainer(
+        applySafeInsets = !isTv,
+        applyImePadding = true,
+    ) {
         AnimatedContent(
             targetState = ecoOverlay,
             transitionSpec = {
@@ -440,7 +441,13 @@ internal fun FaserfOverlayHost(
                 EcosystemOverlay.Tailscale -> de.faserf.integrations.tailscale.TailscaleScreen(apiBaseUrl = ecoCfg.tailscaleApiUrl, apiKey = ecoCfg.tailscaleApiKey)
                 EcosystemOverlay.DbfDepartures -> {
                     val firstStation = ecoCfg.dbfFavoriteStations.split(",").map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
-                    de.faserf.integrations.dbf.DbfDeparturesScreen(baseUrl = ecoCfg.dbfBaseUrl, station = firstStation)
+                    de.faserf.integrations.dbf.DbfDeparturesScreen(
+                        baseUrl = ecoCfg.dbfBaseUrl,
+                        station = firstStation,
+                        favoriteStations = ecoCfg.dbfFavoriteStations,
+                        defaultWalkMinutes = ecoCfg.dbfWalkTimeMinutes,
+                        autoLocationEnabled = ecoCfg.dbfAutoLocationEnabled,
+                    )
                 }
                 EcosystemOverlay.None -> Unit
             }

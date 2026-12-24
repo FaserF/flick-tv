@@ -70,9 +70,9 @@ export interface MediaAppearancePrefs {
 
 export const DEFAULT_APPEARANCE_PREFS: MediaAppearancePrefs = {
   lookMode: "immersive",
-  accentHex: "#1ed760",
+  accentHex: "#fa233b",
   amoledBlack: false,
-  glassBlurPx: 18,
+  glassBlurPx: 24,
   meshEnabled: true,
   density: "comfortable",
   animationIntensity: "full",

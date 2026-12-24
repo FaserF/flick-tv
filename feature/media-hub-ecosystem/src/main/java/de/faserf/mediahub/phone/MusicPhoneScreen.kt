@@ -18,11 +18,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
@@ -37,14 +37,9 @@ import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.QueuePlayNext
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,9 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,6 +64,10 @@ import coil.request.ImageRequest
 import de.faserf.cinemaproto.api.MusicBitratePreset
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.SmartMusicRecommendationEngine
+import de.faserf.designsystem.components.FaserfEmptyStateCard
+import de.faserf.designsystem.components.FaserfGlassChip
+import de.faserf.designsystem.components.FaserfGlassChipRow
+import de.faserf.designsystem.components.FaserfGlassSearchBar
 import de.faserf.designsystem.glass.FaserfGlassTier
 import kotlinx.coroutines.launch
 import de.faserf.mediacore.sync.PlaybackTrack
@@ -211,43 +208,40 @@ fun MusicPhoneScreen(
 
             MusicCastBar(bridge = controller.castBridge, onOpenPicker = { showCastPicker = true })
 
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(MusicProviderFilter.entries, key = { it.name }) { filter ->
-                    FilterChip(
+            FaserfGlassChipRow(modifier = Modifier.fillMaxWidth()) {
+                MusicProviderFilter.entries.forEach { filter ->
+                    FaserfGlassChip(
+                        label = filter.shortLabel,
                         selected = ui.activeProviderFilter == filter,
+                        accentColor = M3ExpressiveTokens.AccentPositive,
                         onClick = {
                             controller.setProviderFilter(filter)
                             if (filter == MusicProviderFilter.JELLYFIN_EMBY) activeTab = MusicPhoneTab.SERVER
                         },
-                        label = { Text(filter.shortLabel, fontSize = 12.sp) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = M3ExpressiveTokens.AccentPositive,
-                            selectedLabelColor = M3ExpressiveTokens.SurfaceBase,
-                            containerColor = FaserfDarkColors.Surface2,
-                            labelColor = FaserfDarkColors.Text,
-                        ),
                     )
                 }
             }
 
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(MusicPhoneTab.entries, key = { it.name }) { tab ->
-                    FilterChip(
+            FaserfGlassChipRow(modifier = Modifier.fillMaxWidth()) {
+                MusicPhoneTab.entries.forEach { tab ->
+                    FaserfGlassChip(
+                        label = tab.label,
                         selected = activeTab == tab,
                         onClick = {
                             activeTab = tab
                             if (tab == MusicPhoneTab.SERVER) controller.refreshServerMusic()
                         },
-                        label = { Text(tab.label, fontSize = 12.sp) },
                     )
                 }
             }
 
             if (configStore != null && activeTab == MusicPhoneTab.DISCOVER) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(listOf("Focus", "Chill", "Workout", "Synth", "Energy"), key = { it }) { mood ->
-                        FilterChip(
+                FaserfGlassChipRow(modifier = Modifier.fillMaxWidth()) {
+                    listOf("Focus", "Chill", "Workout", "Synth", "Energy").forEach { mood ->
+                        FaserfGlassChip(
+                            label = mood,
                             selected = activeMood == mood,
+                            icon = Icons.Default.AutoAwesome,
                             onClick = {
                                 activeMood = mood
                                 scope.launch {
@@ -266,8 +260,6 @@ fun MusicPhoneScreen(
                                     }.filter { it.uri.isNotBlank() }
                                 }
                             },
-                            leadingIcon = { Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(14.dp)) },
-                            label = { Text(mood, fontSize = 12.sp, maxLines = 1, softWrap = false) },
                         )
                     }
                 }
@@ -290,28 +282,12 @@ fun MusicPhoneScreen(
                         onOpenSettings = onOpenSettings,
                     )
                     MusicPhoneTab.SEARCH -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(FaserfDarkColors.Surface2).padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(Icons.Default.Search, null, tint = M3ExpressiveTokens.OnSurfaceSubtle, modifier = Modifier.size(18.dp))
-                            BasicTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
-                                singleLine = true,
-                                textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
-                                cursorBrush = SolidColor(M3ExpressiveTokens.AccentPrimary),
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                "Go",
-                                color = M3ExpressiveTokens.AccentPrimary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.clickable { controller.searchCatalog(searchQuery, ui.activeProviderFilter) },
-                            )
-                        }
+                        FaserfGlassSearchBar(
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            onSubmit = { controller.searchCatalog(searchQuery, ui.activeProviderFilter) },
+                            placeholder = "Search tracks, artists, albums",
+                        )
                         DiscoverList(
                             tracks = ui.searchResults,
                             error = ui.catalogError,
@@ -323,22 +299,20 @@ fun MusicPhoneScreen(
                     MusicPhoneTab.LIBRARY -> PhoneLibraryTab(controller = controller)
                     MusicPhoneTab.RADIO -> PhoneRadioTab(controller = controller)
                     MusicPhoneTab.SERVER -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(MusicBitratePreset.entries, key = { it.wireName }) { preset ->
-                                FilterChip(
+                        FaserfGlassChipRow(modifier = Modifier.fillMaxWidth()) {
+                            MusicBitratePreset.entries.forEach { preset ->
+                                FaserfGlassChip(
+                                    label = preset.label,
                                     selected = ui.musicBitratePreset == preset,
                                     onClick = { controller.setMusicBitratePreset(preset) },
-                                    label = { Text(preset.label, fontSize = 11.sp) },
                                 )
                             }
                             ui.serverMusic.tracks.firstOrNull()?.let { seed ->
-                                item(key = "mix") {
-                                    FilterChip(
-                                        selected = false,
-                                        onClick = { controller.playServerInstantMix(seed.id) },
-                                        label = { Text(stringResource(R.string.media_instant_mix), fontSize = 11.sp) },
-                                    )
-                                }
+                                FaserfGlassChip(
+                                    label = stringResource(R.string.media_instant_mix),
+                                    selected = false,
+                                    onClick = { controller.playServerInstantMix(seed.id) },
+                                )
                             }
                         }
                         DiscoverList(
@@ -420,42 +394,37 @@ private fun DiscoverList(
 ) {
     if (tracks.isEmpty()) {
         val needsSetup = error.contains("not configured", ignoreCase = true)
+        val primaryLabel = when {
+            needsSetup && onOpenSettings != null -> stringResource(R.string.media_configure)
+            onRetry != null -> stringResource(R.string.media_retry)
+            else -> null
+        }
+        val primaryAction = when {
+            needsSetup && onOpenSettings != null -> onOpenSettings
+            onRetry != null -> onRetry
+            else -> null
+        }
+        val showSecondaryRetry = needsSetup && onOpenSettings != null && onRetry != null
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 16.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xFF111827))
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(top = 12.dp, bottom = 16.dp),
         ) {
-            Text(
-                text = if (needsSetup) "Connect Media Hub" else "No tracks loaded yet",
-                color = Color.White,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                text = if (needsSetup) {
+            FaserfEmptyStateCard(
+                title = if (needsSetup) "Connect Media Hub" else "No tracks loaded yet",
+                subtitle = if (needsSetup) {
                     "Add your Media Hub server URL in Settings to browse Spotify, YouTube Music, SoundCloud and Jellyfin/Emby music here."
                 } else {
                     error.ifBlank { "Pick a mood chip above or tap Retry to refresh your shelves." }
                 },
-                color = M3ExpressiveTokens.OnSurfaceMuted,
-                fontSize = 13.sp,
+                icon = Icons.Default.MusicNote,
+                actionLabel = primaryLabel,
+                onAction = primaryAction,
+                secondaryActionLabel = if (showSecondaryRetry) stringResource(R.string.media_retry) else null,
+                onSecondaryAction = if (showSecondaryRetry) onRetry else null,
+                compact = true,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (needsSetup && onOpenSettings != null) {
-                    Button(onClick = onOpenSettings) {
-                        Text(stringResource(R.string.media_configure), maxLines = 1, softWrap = false)
-                    }
-                }
-                if (onRetry != null) {
-                    OutlinedButton(onClick = onRetry) {
-                        Text(stringResource(R.string.media_retry), maxLines = 1, softWrap = false)
-                    }
-                }
-            }
         }
         return
     }

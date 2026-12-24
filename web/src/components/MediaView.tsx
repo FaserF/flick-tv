@@ -18,6 +18,7 @@ import { useI18n } from "../i18n";
 import { WebLiveTvEpg } from "./media/WebLiveTvEpg";
 import { MediaHubSuiteTabs } from "./media/MediaHubSuiteTabs";
 import { HandoffActionButton } from "./handoff/HandoffActionButton";
+import type { MediaSuiteTab } from "../lib/routeResolver";
 import type { UniversalHandoffPayload } from "../lib/handoffTypes";
 import {
   castToTarget,
@@ -41,9 +42,13 @@ function formatMs(ms?: number): string {
 }
 
 export function MediaView({
+  activeTab,
+  onTabChange,
   onOpenPlugins,
   onHandoff,
 }: {
+  activeTab?: MediaSuiteTab;
+  onTabChange?: (tab: MediaSuiteTab) => void;
   onOpenPlugins?: () => void;
   onHandoff?: (payload: UniversalHandoffPayload) => void;
 }) {
@@ -77,7 +82,10 @@ export function MediaView({
     void loadAll();
   }, [loadAll]);
 
-  const runTransport = async (action: "play" | "pause" | "previous" | "next" | "seek" | "volume", extra?: { position_ms?: number; volume?: number }) => {
+  const runTransport = async (
+    action: "play" | "pause" | "previous" | "next" | "seek" | "volume",
+    extra?: { position_ms?: number; volume?: number },
+  ) => {
     setPlayback((prev) => ({
       ...prev,
       is_playing: action === "play" ? true : action === "pause" ? false : prev?.is_playing,
@@ -136,14 +144,16 @@ export function MediaView({
   const vol = Number(playback?.volume ?? 0.7);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-8">
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-text">{t("media.title")}</h1>
-          <p className="text-sm text-text-muted">{t("media.subtitle")}</p>
+          <h1 className="text-3xl font-bold tracking-tight text-[var(--faserf-text)] sm:text-4xl">
+            {t("media.title")}
+          </h1>
+          <p className="mt-0.5 text-sm text-[var(--faserf-text-muted)]">{t("media.subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {notice && <span className="text-xs text-accent-text">{notice}</span>}
+          {notice && <span className="text-xs font-medium text-[var(--faserf-accent,#fa233b)]">{notice}</span>}
           <HandoffActionButton
             onOpen={onHandoff}
             payload={{
@@ -162,9 +172,9 @@ export function MediaView({
             <button
               type="button"
               onClick={onOpenPlugins}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/30 bg-sky-500/15 px-3 py-2 text-xs font-medium text-accent-text hover:bg-sky-500/25"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-3.5 text-xs font-semibold text-[var(--faserf-text)] backdrop-blur-xl transition hover:bg-[var(--faserf-glass-surface-3)]"
             >
-              <Puzzle className="h-3.5 w-3.5" aria-hidden="true" />
+              <Puzzle className="h-3.5 w-3.5 text-[var(--faserf-accent,#fa233b)]" aria-hidden="true" />
               <span>{t("media.open_plugins_sync")}</span>
             </button>
           )}
@@ -172,192 +182,189 @@ export function MediaView({
             type="button"
             onClick={() => void loadAll()}
             aria-label={t("media.cast_refresh")}
-            className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-text hover:bg-surface-2"
+            className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text)] backdrop-blur-xl transition hover:bg-[var(--faserf-glass-surface-3)]"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
-      </div>
+      </header>
 
-      <section className="rounded-2xl border border-border bg-surface/50 p-5 space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-sky-500/20 text-accent-text">
-              {/* @allow-linear-spin: vinyl disc continuous rotation */}
-              <Disc3 className={`h-6 w-6 ${isPlaying ? "animate-spin" : ""}`} aria-hidden="true" />
+      <MediaHubSuiteTabs activeTab={activeTab} onTabChange={onTabChange} />
+
+      <div className="space-y-4 border-t border-[var(--faserf-glass-border)] pt-6">
+        <section className="space-y-4 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-xl">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3.5">
+              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[color-mix(in_oklch,var(--faserf-accent,#fa233b)_18%,transparent)] text-[var(--faserf-accent,#fa233b)]">
+                <Disc3 className={`h-6 w-6 ${isPlaying ? "animate-spin" : ""}`} aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <div className="truncate text-sm font-semibold text-[var(--faserf-text)]">{playback?.title || t("media.idle_track")}</div>
+                <div className="truncate text-xs text-[var(--faserf-text-muted)]">
+                  {playback?.artist || (error ? t("media.empty") : t("media.unknown_artist"))}
+                </div>
+              </div>
             </div>
-            <div className="min-w-0">
-              <div className="truncate text-sm font-semibold text-text">{playback?.title || t("media.idle_track")}</div>
-              <div className="truncate text-xs text-text-muted">{playback?.artist || (error ? t("media.empty") : t("media.unknown_artist"))}</div>
-            </div>
+            <span className="rounded-full bg-[var(--faserf-glass-surface-2)] px-3 py-1 text-[11px] font-medium text-[var(--faserf-text-muted)]">
+              {isPlaying ? t("media.playing") : t("media.paused")}
+            </span>
           </div>
-          <span className="rounded-full bg-surface-2/70 px-2.5 py-1 text-[11px] text-text-muted">
-            {isPlaying ? t("media.playing") : t("media.paused")}
-          </span>
-        </div>
 
-        <div className="space-y-1">
-          <input
-            type="range"
-            min={0}
-            max={durMs}
-            value={Math.min(posMs, durMs)}
-            aria-label={t("media.seek")}
-            onChange={(e) => void runTransport("seek", { position_ms: Number(e.target.value) })}
-            className="w-full accent-sky-400"
-          />
-          <div className="flex justify-between font-mono text-[11px] text-text-subtle">
-            <span>{formatMs(posMs)}</span>
-            <span>{formatMs(durMs)}</span>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={() => void runTransport("previous")} aria-label={t("media.previous")} className="flex items-center justify-center rounded-xl border border-border bg-bg/70 p-2.5 text-text hover:bg-surface-2">
-              <SkipBack className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <button type="button" onClick={() => void runTransport(isPlaying ? "pause" : "play")} aria-label={isPlaying ? t("media.pause") : t("media.play")} className="flex items-center justify-center rounded-xl bg-sky-500 p-2.5 text-on-accent hover:bg-sky-400">
-              {isPlaying ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
-            </button>
-            <button type="button" onClick={() => void runTransport("next")} aria-label={t("media.next")} className="flex items-center justify-center rounded-xl border border-border bg-bg/70 p-2.5 text-text hover:bg-surface-2">
-              <SkipForward className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-          <label className="flex items-center gap-2 text-xs text-text-muted">
-            <Volume2 className="h-4 w-4 text-text-muted" aria-hidden="true" />
+          <div className="space-y-1">
             <input
               type="range"
               min={0}
-              max={1}
-              step={0.05}
-              value={vol}
-              aria-label={t("media.volume")}
-              onChange={(e) => void runTransport("volume", { volume: Number(e.target.value) })}
-              className="w-28 accent-sky-400"
+              max={durMs}
+              value={Math.min(posMs, durMs)}
+              aria-label={t("media.seek")}
+              onChange={(e) => void runTransport("seek", { position_ms: Number(e.target.value) })}
+              className="h-1.5 w-full cursor-pointer accent-[var(--faserf-accent,#fa233b)]"
             />
-          </label>
-        </div>
-      </section>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section className="rounded-2xl border border-border bg-surface/50 p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-text">
-              <Cast className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-              {t("media.cast")}
-            </h2>
-            <button
-              type="button"
-              onClick={() => void fetchCastDevices(true).then(setCastDevices).catch(() => setCastDevices([]))}
-              aria-label={t("media.cast_refresh")}
-              className="rounded-lg border border-border bg-bg/60 px-2.5 py-1 text-[11px] text-text-muted hover:bg-surface-2"
-            >
-              {t("media.cast_refresh")}
-            </button>
-          </div>
-          {castDevices.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-border p-4 text-xs text-text-muted">{t("media.cast_empty")}</p>
-          ) : (
-            <ul className="space-y-2">
-              {castDevices.map((d) => (
-                <li key={d.id} className="flex items-center justify-between gap-2 rounded-xl border border-border bg-bg/60 px-3 py-2">
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-medium text-text">{d.name}</div>
-                    <div className="text-[11px] text-text-subtle">
-                      {d.kind === "home_assistant" ? t("media.cast_kind_ha") : t("media.cast_kind_chromecast")}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleCast(d)}
-                    className="shrink-0 rounded-lg bg-emerald-500/20 px-3 py-1.5 text-xs font-medium text-ok hover:bg-emerald-500/30"
-                  >
-                    {t("media.cast_send")}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="rounded-2xl border border-border bg-surface/50 p-5 space-y-3">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-text">
-            <Users className="h-4 w-4 text-violet-400" aria-hidden="true" />
-            {t("media.together")}
-          </h2>
-
-          {activeRoom && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-400/30 bg-violet-950/30 px-3 py-2 text-xs">
-              <div>
-                <div className="font-semibold text-violet-100">{activeRoom.name} ({activeRoom.room_id})</div>
-                <div className="text-[11px] text-violet-300">{t("media.room_participants", { count: activeRoom.participant_count ?? 1 })}</div>
-              </div>
-              <div className="flex gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => void reactTogetherRoom(activeRoom.room_id, "❤️").catch(() => {})}
-                  aria-label={t("media.room_react")}
-                  className="inline-flex items-center gap-1 rounded-lg bg-violet-500/25 px-2.5 py-1 text-violet-100 hover:bg-violet-500/40"
-                >
-                  <Heart className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveRoom(null)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1 text-text hover:bg-surface-2"
-                >
-                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t("media.room_leave")}
-                </button>
-              </div>
+            <div className="faserf-num flex justify-between font-mono text-[11px] text-[var(--faserf-text-subtle)]">
+              <span>{formatMs(posMs)}</span>
+              <span>{formatMs(durMs)}</span>
             </div>
-          )}
-
-          <form onSubmit={(e) => void handleCreateRoom(e)} className="flex gap-2">
-            <input
-              value={roomName}
-              onChange={(e) => setRoomName(e.target.value)}
-              placeholder={t("media.room_name_placeholder")}
-              className="flex-1 rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text placeholder-zinc-500"
-            />
-            <button type="submit" className="inline-flex items-center gap-1 rounded-xl bg-violet-500 px-3 py-2 text-xs font-semibold text-on-accent hover:bg-violet-400">
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              {t("media.room_create")}
-            </button>
-          </form>
-
-          <div className="flex gap-2">
-            <input
-              value={joinCode}
-              onChange={(e) => setJoinCode(e.target.value)}
-              placeholder={t("media.room_code_placeholder")}
-              className="flex-1 rounded-xl border border-border bg-bg/70 px-3 py-2 font-mono text-xs uppercase text-text placeholder-zinc-500"
-            />
-            <button type="button" onClick={() => void handleJoinRoom(joinCode)} className="rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text hover:bg-surface-2">
-              {t("media.room_join")}
-            </button>
           </div>
 
-          {rooms.length === 0 ? (
-            <p className="text-xs text-text-muted">{t("media.room_empty")}</p>
-          ) : (
-            <ul className="space-y-1.5">
-              {rooms.map((r) => (
-                <li key={r.room_id} className="flex items-center justify-between rounded-xl border border-border bg-bg/60 px-3 py-2 text-xs">
-                  <span className="truncate text-text">{r.name} · <span className="font-mono text-text-subtle">{r.room_id}</span></span>
-                  <button type="button" onClick={() => void handleJoinRoom(r.room_id)} className="text-violet-300 hover:text-violet-200">
-                    {t("media.room_join")}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => void runTransport("previous")} aria-label={t("media.previous")} className="grid min-h-[42px] min-w-[42px] place-items-center rounded-full bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text)] transition hover:bg-[var(--faserf-glass-surface-3)]">
+                <SkipBack className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button type="button" onClick={() => void runTransport(isPlaying ? "pause" : "play")} aria-label={isPlaying ? t("media.pause") : t("media.play")} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-[var(--faserf-accent,#fa233b)] text-white shadow-md transition hover:brightness-110">
+                {isPlaying ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4 translate-x-[1px]" aria-hidden="true" />}
+              </button>
+              <button type="button" onClick={() => void runTransport("next")} aria-label={t("media.next")} className="grid min-h-[42px] min-w-[42px] place-items-center rounded-full bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text)] transition hover:bg-[var(--faserf-glass-surface-3)]">
+                <SkipForward className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <label className="flex items-center gap-2 text-xs text-[var(--faserf-text-muted)]">
+              <Volume2 className="h-4 w-4" aria-hidden="true" />
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={vol}
+                aria-label={t("media.volume")}
+                onChange={(e) => void runTransport("volume", { volume: Number(e.target.value) })}
+                className="w-28 accent-[var(--faserf-accent,#fa233b)]"
+              />
+            </label>
+          </div>
         </section>
-      </div>
-      <MediaHubSuiteTabs />
 
-      <WebLiveTvEpg onHandoff={onHandoff} />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <section className="space-y-3 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-xl">
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--faserf-text)]">
+                <Cast className="h-4 w-4 text-[var(--faserf-accent,#fa233b)]" aria-hidden="true" />
+                {t("media.cast")}
+              </h2>
+              <button
+                type="button"
+                onClick={() => void fetchCastDevices(true).then(setCastDevices).catch(() => setCastDevices([]))}
+                aria-label={t("media.cast_refresh")}
+                className="rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-3 py-1 text-[11px] text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
+              >
+                {t("media.cast_refresh")}
+              </button>
+            </div>
+            {castDevices.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-[var(--faserf-glass-border)] p-4 text-xs text-[var(--faserf-text-muted)]">
+                {t("media.cast_empty")}
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {castDevices.map((d) => (
+                  <li key={d.id} className="flex items-center justify-between gap-2 rounded-2xl bg-[var(--faserf-glass-surface-2)] px-3.5 py-2.5">
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-semibold text-[var(--faserf-text)]">{d.name}</div>
+                      <div className="text-[11px] text-[var(--faserf-text-subtle)]">
+                        {d.kind === "home_assistant" ? t("media.cast_kind_ha") : t("media.cast_kind_chromecast")}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleCast(d)}
+                      className="shrink-0 rounded-full bg-[var(--faserf-accent,#fa233b)] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:brightness-110"
+                    >
+                      {t("media.cast_send")}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="space-y-3 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-xl">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--faserf-text)]">
+              <Users className="h-4 w-4 text-violet-400" aria-hidden="true" />
+              {t("media.together")}
+            </h2>
+
+            {activeRoom && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-violet-400/30 bg-violet-950/30 px-3.5 py-2.5 text-xs">
+                <div>
+                  <div className="font-semibold text-violet-100">{activeRoom.name} ({activeRoom.room_id})</div>
+                  <div className="text-[11px] text-violet-300">{t("media.room_participants", { count: activeRoom.participant_count ?? 1 })}</div>
+                </div>
+                <div className="flex gap-1.5">
+                  <button type="button" onClick={() => void reactTogetherRoom(activeRoom.room_id, "❤️").catch(() => {})} aria-label={t("media.room_react")} className="inline-flex items-center gap-1 rounded-full bg-violet-500/25 px-2.5 py-1 text-violet-100 hover:bg-violet-500/40">
+                    <Heart className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                  <button type="button" onClick={() => setActiveRoom(null)} className="inline-flex items-center gap-1 rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-2.5 py-1 text-[var(--faserf-text)]">
+                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t("media.room_leave")}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <form onSubmit={(e) => void handleCreateRoom(e)} className="flex gap-2">
+              <input
+                value={roomName}
+                onChange={(e) => setRoomName(e.target.value)}
+                placeholder={t("media.room_name_placeholder")}
+                className="flex-1 rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-bg)]/70 px-4 py-2 text-xs text-[var(--faserf-text)] placeholder-[var(--faserf-text-subtle)]"
+              />
+              <button type="submit" className="inline-flex items-center gap-1 rounded-full bg-violet-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-violet-400">
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                {t("media.room_create")}
+              </button>
+            </form>
+
+            <div className="flex gap-2">
+              <input
+                value={joinCode}
+                onChange={(e) => setJoinCode(e.target.value)}
+                placeholder={t("media.room_code_placeholder")}
+                className="flex-1 rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-bg)]/70 px-4 py-2 font-mono text-xs uppercase text-[var(--faserf-text)] placeholder-[var(--faserf-text-subtle)]"
+              />
+              <button type="button" onClick={() => void handleJoinRoom(joinCode)} className="rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-4 py-2 text-xs font-medium text-[var(--faserf-text)] hover:bg-[var(--faserf-glass-surface-3)]">
+                {t("media.room_join")}
+              </button>
+            </div>
+
+            {rooms.length === 0 ? (
+              <p className="text-xs text-[var(--faserf-text-muted)]">{t("media.room_empty")}</p>
+            ) : (
+              <ul className="space-y-1.5">
+                {rooms.map((r) => (
+                  <li key={r.room_id} className="flex items-center justify-between rounded-2xl bg-[var(--faserf-glass-surface-2)] px-3.5 py-2 text-xs">
+                    <span className="truncate text-[var(--faserf-text)]">{r.name} · <span className="font-mono text-[var(--faserf-text-subtle)]">{r.room_id}</span></span>
+                    <button type="button" onClick={() => void handleJoinRoom(r.room_id)} className="font-semibold text-violet-300 hover:text-violet-200">
+                      {t("media.room_join")}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        <WebLiveTvEpg onHandoff={onHandoff} />
+      </div>
     </div>
   );
 }

@@ -3,7 +3,6 @@ package de.faserf.streaminghub
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,24 +17,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cast
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,7 +46,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,6 +55,10 @@ import coil.compose.AsyncImage
 import de.faserf.cast.handoff.HandoffContentKind
 import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.common.handoff.UniversalHandoffBridgeHost
+import de.faserf.designsystem.components.FaserfEmptyStateCard
+import de.faserf.designsystem.components.FaserfGlassChip
+import de.faserf.designsystem.components.FaserfGlassChipRow
+import de.faserf.designsystem.components.FaserfGlassSearchBar
 import de.faserf.streaming.StreamingService
 import de.faserf.streaming.StreamingTitle
 import kotlinx.coroutines.launch
@@ -181,58 +176,38 @@ fun StreamingHubScreen(
         }
 
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterChip(
+            FaserfGlassChipRow(modifier = Modifier.fillMaxWidth()) {
+                FaserfGlassChip(
+                    label = stringResource(R.string.streaming_hub_all),
                     selected = state.selectedService == null,
                     onClick = { controller.selectService(null) },
-                    label = { Text(stringResource(R.string.streaming_hub_all)) },
+                    accentColor = Color(0xFF38BDF8),
                 )
                 for (svc in StreamingService.entries) {
                     if (svc !in state.enabledServices) continue
-                    FilterChip(
+                    FaserfGlassChip(
+                        label = svc.displayName,
                         selected = state.selectedService == svc,
                         onClick = { controller.selectService(svc) },
-                        label = { Text(svc.displayName) },
+                        accentColor = Color(svc.accentHex),
                     )
                 }
             }
         }
 
         item {
-            OutlinedTextField(
-                value = queryDraft,
-                onValueChange = { next ->
+            FaserfGlassSearchBar(
+                query = queryDraft,
+                onQueryChange = { next ->
                     queryDraft = next
                     if (next.isBlank()) controller.clearSearch()
                 },
-                placeholder = { Text(stringResource(R.string.streaming_hub_search_placeholder)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(
-                    onSearch = {
-                        if (queryDraft.isNotBlank()) scope.launch { controller.search(queryDraft) }
-                    },
-                ),
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                trailingIcon = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { scope.launch { controller.search(queryDraft) } }) {
-                            Icon(Icons.Default.Search, contentDescription = stringResource(R.string.streaming_hub_search_action))
-                        }
-                        if (queryDraft.isNotEmpty()) {
-                            IconButton(onClick = {
-                                queryDraft = ""
-                                controller.clearSearch()
-                            }) {
-                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.streaming_hub_clear_search))
-                            }
-                        }
-                    }
+                onSubmit = {
+                    if (queryDraft.isNotBlank()) scope.launch { controller.search(queryDraft) }
                 },
-                modifier = Modifier.fillMaxWidth(),
+                placeholder = stringResource(R.string.streaming_hub_search_placeholder),
+                isLoading = state.isSearching,
+                accentColor = Color(0xFF38BDF8),
             )
         }
 
@@ -300,11 +275,14 @@ fun StreamingHubScreen(
 
         if (!state.isLoading && state.continueWatching.isEmpty() && state.trending.isEmpty() && state.searchQuery.isBlank()) {
             item {
-                Text(
-                    text = stringResource(R.string.streaming_hub_empty_hint),
-                    color = Color(0xFF94A3B8),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(vertical = 24.dp),
+                FaserfEmptyStateCard(
+                    title = stringResource(R.string.streaming_hub_empty_hint),
+                    icon = Icons.Default.Refresh,
+                    actionLabel = stringResource(R.string.streaming_hub_refresh),
+                    onAction = { scope.launch { controller.refresh() } },
+                    accentColor = Color(0xFF38BDF8),
+                    compact = true,
+                    modifier = Modifier.padding(vertical = 12.dp),
                 )
             }
         }

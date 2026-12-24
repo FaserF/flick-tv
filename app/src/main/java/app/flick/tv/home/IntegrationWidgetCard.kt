@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -22,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import de.faserf.common.M3ExpressiveTokens
 
 /** Compact unified Bento card for first-grade integration widgets in [UniversalWidgetsGrid]. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun IntegrationBentoWidgetCard(
     title: String,
@@ -30,6 +33,7 @@ internal fun IntegrationBentoWidgetCard(
     accent: Color,
     isPhone: Boolean,
     onClick: () -> Unit,
+    metrics: List<String> = emptyList(),
     customizeBar: (@Composable () -> Unit)? = null,
 ) {
     Column(
@@ -73,6 +77,28 @@ internal fun IntegrationBentoWidgetCard(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        val visibleMetrics = metrics.filter(String::isNotBlank).take(3)
+        if (visibleMetrics.isNotEmpty()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                visibleMetrics.forEach { metric ->
+                    Text(
+                        text = metric,
+                        color = Color.White.copy(alpha = 0.88f),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                    )
+                }
+            }
+        }
         customizeBar?.invoke()
     }
 }

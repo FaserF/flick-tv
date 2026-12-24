@@ -114,6 +114,8 @@ data class FaserfRuntimeConfig(
     val customUpdateSourcesJson: String = "",
     val dbfBaseUrl: String = "",
     val dbfFavoriteStations: String = "",
+    val dbfWalkTimeMinutes: Int = 5,
+    val dbfAutoLocationEnabled: Boolean = true,
     val paperlessUrl: String = "",
     val paperlessToken: String = "",
     val shieldDnsUrl: String = "",
@@ -303,6 +305,8 @@ class EcosystemConfigStore(context: Context) {
         customUpdateSourcesJson = prefs.getString("custom_update_sources_json", "").orEmpty(),
         dbfBaseUrl = prefs.getString("dbf_base_url", "").orEmpty(),
         dbfFavoriteStations = prefs.getString("dbf_favorite_stations", "").orEmpty(),
+        dbfWalkTimeMinutes = prefs.getInt("dbf_walk_time_minutes", 5).coerceIn(1, 45),
+        dbfAutoLocationEnabled = prefs.getBoolean("dbf_auto_location_enabled", true),
         paperlessUrl = prefs.getString("paperless_url", "").orEmpty(),
         paperlessToken = prefs.getString("paperless_token", "").orEmpty(),
         shieldDnsUrl = prefs.getString("shielddns_url", "").orEmpty(),
@@ -442,6 +446,8 @@ class EcosystemConfigStore(context: Context) {
             .putString("custom_update_sources_json", next.customUpdateSourcesJson)
             .putString("dbf_base_url", next.dbfBaseUrl.trimEnd('/'))
             .putString("dbf_favorite_stations", next.dbfFavoriteStations)
+            .putInt("dbf_walk_time_minutes", next.dbfWalkTimeMinutes.coerceIn(1, 45))
+            .putBoolean("dbf_auto_location_enabled", next.dbfAutoLocationEnabled)
             .putString("paperless_url", next.paperlessUrl.trimEnd('/'))
             .putString("paperless_token", next.paperlessToken)
             .putString("shielddns_url", next.shieldDnsUrl.trimEnd('/'))

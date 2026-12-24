@@ -22,23 +22,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,6 +66,9 @@ import de.faserf.cast.handoff.HandoffContentKind
 import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.common.FaserfLogger
 import de.faserf.common.handoff.UniversalHandoffBridgeHost
+import de.faserf.designsystem.components.FaserfEmptyStateCard
+import de.faserf.designsystem.components.FaserfGlassChip
+import de.faserf.designsystem.components.FaserfGlassSearchBar
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
@@ -180,11 +182,7 @@ fun AppStoreScreen(
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(StoreTab.entries) { tab ->
                 val tabLabel = stringResource(tab.labelRes)
-                FilterChip(
-                    selected = activeTab == tab,
-                    onClick = { activeTab = tab },
-                    label = { Text(if (tab == StoreTab.UPDATES && updates.isNotEmpty()) "$tabLabel (${updates.size})" else tabLabel) },
-                )
+                FaserfGlassChip(label = if (tab == StoreTab.UPDATES && updates.isNotEmpty()) "$tabLabel (${updates.size})" else tabLabel, selected = activeTab == tab, onClick = { activeTab = tab }, accentColor = Color(0xFF38BDF8))
             }
         }
 
@@ -200,10 +198,10 @@ fun AppStoreScreen(
             StoreTab.CATEGORIES -> {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item {
-                        FilterChip(selected = selectedCategory == null, onClick = { selectedCategory = null }, label = { Text(stringResource(R.string.app_store_all)) })
+                        FaserfGlassChip(label = stringResource(R.string.app_store_all), selected = selectedCategory == null, onClick = { selectedCategory = null }, accentColor = Color(0xFF38BDF8))
                     }
                     items(StoreCategory.entries) { cat ->
-                        FilterChip(selected = selectedCategory == cat, onClick = { selectedCategory = cat }, label = { Text(cat.label) })
+                        FaserfGlassChip(label = cat.label, selected = selectedCategory == cat, onClick = { selectedCategory = cat }, accentColor = Color(0xFF38BDF8))
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -216,15 +214,8 @@ fun AppStoreScreen(
                 }
             }
             StoreTab.SEARCH -> {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text(stringResource(R.string.app_store_search_placeholder)) },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FaserfGlassSearchBar(query = searchQuery, onQueryChange = { searchQuery = it }, onSubmit = { scope.launch { searchResults = plugin.searchCatalog(searchQuery) } }, placeholder = stringResource(R.string.app_store_search_placeholder), accentColor = Color(0xFF38BDF8), modifier = Modifier.weight(1f))
                     Button(onClick = { scope.launch { searchResults = plugin.searchCatalog(searchQuery) } }) {
                         Text(stringResource(R.string.app_store_search_action))
                     }
@@ -343,8 +334,8 @@ private fun FeaturedTabContent(apps: List<StoreAppListing>, onSelect: (StoreAppL
 @Composable
 private fun AppListColumn(apps: List<StoreAppListing>, onSelect: (StoreAppListing) -> Unit) {
     if (apps.isEmpty()) {
-        Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.app_store_no_apps_found), color = Color(0xFF94A3B8))
+        Box(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), contentAlignment = Alignment.Center) {
+            FaserfEmptyStateCard(title = stringResource(R.string.app_store_no_apps_found), icon = Icons.Default.Storefront, accentColor = Color(0xFF38BDF8), compact = true)
         }
         return
     }
@@ -392,8 +383,8 @@ private fun AppListRow(app: StoreAppListing, onSelect: (StoreAppListing) -> Unit
 @Composable
 private fun UpdatesTabContent(updates: List<StoreUpdateNotice>, onUpdate: (StoreUpdateNotice) -> Unit) {
     if (updates.isEmpty()) {
-        Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.app_store_up_to_date), color = Color(0xFF94A3B8))
+        Box(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), contentAlignment = Alignment.Center) {
+            FaserfEmptyStateCard(title = stringResource(R.string.app_store_up_to_date), icon = Icons.Default.SystemUpdate, accentColor = Color(0xFF34D399), compact = true)
         }
         return
     }

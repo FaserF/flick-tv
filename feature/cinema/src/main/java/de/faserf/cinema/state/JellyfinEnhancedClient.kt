@@ -325,6 +325,8 @@ class JellyfinEnhancedClient(
                     overview = o.optString("Overview").takeIf { it.isNotBlank() },
                     productionYear = o.optInt("ProductionYear", 0).takeIf { it in 1900..2100 },
                     seriesName = o.optString("SeriesName").takeIf { it.isNotBlank() },
+                    parentIndexNumber = o.optInt("ParentIndexNumber", -1).takeIf { it >= 0 },
+                    indexNumber = o.optInt("IndexNumber", -1).takeIf { it >= 0 },
                     runTimeMs = if (runtimeTicks > 0L) runtimeTicks / 10_000L else null,
                     playbackPositionMs = posTicks / 10_000L,
                     played = ud?.optBoolean("Played", false) ?: false,

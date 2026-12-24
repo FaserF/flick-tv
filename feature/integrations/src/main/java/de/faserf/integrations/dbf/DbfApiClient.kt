@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.integrations.dbf
 
+import de.faserf.ecosystem.http.FaserfHttpPool
+import de.faserf.integration.transit.NearbyTransitStation
+import de.faserf.integration.transit.TransitDepartureFormatter
+import de.faserf.integration.transit.TransitLocationResolver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import de.faserf.ecosystem.http.FaserfHttpPool
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
-import java.util.concurrent.TimeUnit
 
 /**
  * Direct HTTP client for DBF (DB Infoscreen / `hassio-addons/dbf` port 8092).
@@ -40,42 +43,99 @@ class DbfApiClient(
         }
     }
 
+    suspend fun fetchNearbyStations(
+        lat: Double,
+        lon: Double,
+        defaultWalkMinutes: Int = 5,
+    ): Result<List<NearbyTransitStation>> = withContext(Dispatchers.IO) {
+        if (!lat.isFinite() || !lon.isFinite()) {
+            return@withContext Result.failure(IllegalArgumentException("Invalid coordinates"))
+        }
+        val base = normalizedBaseUrl()
+        val urls = listOf(
+            "$base/_auto?lat=$lat&lon=$lon",
+            "$base/?mode=json&lat=$lat&lon=$lon",
+        )
+        var lastError: Throwable? = null
+        for (url in urls) {
+            val attempt = runCatching {
+                val req = Request.Builder()
+                    .url(url)
+                    .header("Accept", "application/json")
+                    .get()
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    check(resp.isSuccessful) { "DBF nearby HTTP ${resp.code}" }
+                    TransitLocationResolver.parseNearbyStationsJson(
+                        json = resp.body?.string().orEmpty(),
+                        userLat = lat,
+                        userLon = lon,
+                        defaultWalkMinutes = defaultWalkMinutes,
+                    )
+                }
+            }
+            val parsed = attempt.getOrNull()
+            if (parsed != null && parsed.isNotEmpty()) {
+                return@withContext Result.success(parsed)
+            }
+            attempt.exceptionOrNull()?.let { lastError = it }
+        }
+        if (lastError != null) Result.failure(lastError) else Result.success(emptyList())
+    }
+
     companion object {
         const val DEFAULT_PUBLIC_DBF_URL = "https://dbf.finalrewind.org"
         private val defaultClient = FaserfHttpPool.client(connectTimeoutMs = 5_000, readTimeoutMs = 8_000)
 
         internal fun parseBoard(station: String, json: String, limit: Int = 12): DbfStationBoard {
-            val root = JSONObject(json)
-            val arr = root.optJSONArray("departures") ?: return DbfStationBoard(station, emptyList())
-            val items = buildList {
-                val max = minOf(arr.length(), limit)
-                for (i in 0 until max) {
-                    val o = arr.optJSONObject(i) ?: continue
-                    val msgArr = o.optJSONArray("messages")
-                    val msgs = buildList {
-                        if (msgArr != null) {
-                            for (j in 0 until msgArr.length()) {
-                                val m = msgArr.optJSONObject(j)?.optString("text") ?: msgArr.optString(j)
-                                if (!m.isNullOrBlank()) add(m.trim())
-                            }
-                        }
-                    }
-                    add(
-                        DbfDeparture(
-                            train = o.optString("train").trim(),
-                            destination = o.optString("destination").trim(),
-                            platform = o.optString("platform").trim(),
-                            scheduledDeparture = o.optString("scheduledDeparture").trim(),
-                            scheduledArrival = o.optString("scheduledArrival").trim(),
-                            delayDepartureMinutes = o.optInt("delayDeparture", 0),
-                            delayArrivalMinutes = o.optInt("delayArrival", 0),
-                            isCancelled = o.optInt("isCancelled", 0) == 1 || o.optBoolean("isCancelled", false),
-                            messages = msgs,
-                        ),
+            val normalized = normalizeCancelledFlags(json)
+            val board = TransitDepartureFormatter.parseDbfJson(station, normalized, limit)
+            return DbfStationBoard(
+                station = board.station,
+                departures = board.departures.map { dep ->
+                    DbfDeparture(
+                        train = dep.train,
+                        destination = dep.destination,
+                        platform = dep.platform,
+                        scheduledDeparture = dep.scheduledDeparture,
+                        scheduledArrival = dep.scheduledArrival,
+                        delayDepartureMinutes = dep.delayDepartureMinutes,
+                        delayArrivalMinutes = dep.delayArrivalMinutes,
+                        isCancelled = dep.isCancelled,
+                        messages = dep.messages,
+                        scheduledPlatform = dep.scheduledPlatform,
+                        minutesUntilDeparture = dep.minutesUntilDeparture,
+                        via = dep.via,
+                        occupancy = dep.occupancy,
                     )
+                },
+                fetchedAtMs = board.fetchedAtMs,
+            )
+        }
+
+        /** Coerces DBF integer cancellation flags (0/1) to booleans before shared parser runs. */
+        private fun normalizeCancelledFlags(json: String): String {
+            if (!json.contains("\"isCancelled\"") && !json.contains("\"cancelled\"")) return json
+            return runCatching {
+                val trimmed = json.trim()
+                if (trimmed.startsWith("[")) {
+                    JSONArray(trimmed).also(::normalizeCancelledInArray).toString()
+                } else {
+                    val root = JSONObject(trimmed)
+                    root.optJSONArray("departures")?.let(::normalizeCancelledInArray)
+                    root.toString()
+                }
+            }.getOrDefault(json)
+        }
+
+        private fun normalizeCancelledInArray(arr: JSONArray) {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                for (key in arrayOf("isCancelled", "cancelled")) {
+                    val v = obj.opt(key)
+                    if (v is Number) obj.put(key, v.toInt() == 1)
                 }
             }
-            return DbfStationBoard(station = station, departures = items)
         }
     }
 }

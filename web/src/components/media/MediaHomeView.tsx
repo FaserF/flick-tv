@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Play, Plus, Disc3 } from "lucide-react";
+import { Disc3, Play } from "lucide-react";
+import { ArtworkCard, HorizontalShelf } from "@faserf/addon-ui";
 import { fetchMediaHome } from "../../media/mediaHubApi";
 import { useMediaPlayer } from "../../media/MediaPlayerContext";
 import type { MediaShelf, MediaTrack } from "../../media/mediaTypes";
@@ -19,15 +20,24 @@ export function MediaHomeView({ onOpenCollection }: { onOpenCollection: (item: M
 
   const speedDial = shelves.flatMap((s) => s.items ?? []).slice(0, 6);
 
+  const openItem = (item: MediaTrack, list: MediaTrack[]) => {
+    if (item.type === "album" || item.type === "playlist") onOpenCollection(item);
+    else void mp.playTrack(item, list);
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div className="flex flex-wrap gap-2">
         {(["all", "tracks", "albums", "playlists"] as const).map((chip) => (
           <button
             key={chip}
             type="button"
             onClick={() => setFilter(chip)}
-            className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${filter === chip ? "bg-emerald-500 text-on-accent" : "bg-surface-2 text-text hover:bg-surface-3"}`}
+            className={`min-h-[36px] rounded-full px-4 text-xs font-semibold capitalize transition ${
+              filter === chip
+                ? "bg-[var(--faserf-accent,#fa233b)] text-white shadow-[0_6px_20px_color-mix(in_oklch,var(--faserf-accent,#fa233b)_35%,transparent)]"
+                : "border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)] backdrop-blur-xl hover:text-[var(--faserf-text)]"
+            }`}
           >
             {chip}
           </button>
@@ -35,36 +45,55 @@ export function MediaHomeView({ onOpenCollection }: { onOpenCollection: (item: M
       </div>
 
       {speedDial.length > 0 && (
-        <section>
-          <h3 className="mb-2 text-sm font-semibold text-text">Quick Picks</h3>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <section className="space-y-3">
+          <h3 className="text-xl font-bold tracking-tight text-[var(--faserf-text)]">Quick Picks</h3>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {speedDial.map((item, idx) => (
               <button
                 key={`${item.id}-${idx}`}
                 type="button"
-                onClick={() => (item.type === "album" || item.type === "playlist" ? onOpenCollection(item) : void mp.playTrack(item, speedDial))}
-                className="flex items-center gap-3 overflow-hidden rounded-xl border border-border bg-surface-2/70 pr-3 text-left hover:bg-surface-2"
+                onClick={() => openItem(item, speedDial)}
+                className="group flex min-h-[60px] items-center gap-3 overflow-hidden rounded-2xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] pr-3 text-left backdrop-blur-xl transition hover:bg-[var(--faserf-glass-surface-2)]"
               >
                 {item.artwork ? (
-                  <img src={item.artwork} alt="" className="h-12 w-12 shrink-0 object-cover" />
+                  <img src={item.artwork} alt="" className="h-[60px] w-[60px] shrink-0 object-cover" />
                 ) : (
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center bg-emerald-500/20 text-ok"><Disc3 className="h-5 w-5" /></div>
+                  <div className="grid h-[60px] w-[60px] shrink-0 place-items-center bg-[color-mix(in_oklch,var(--faserf-accent,#fa233b)_20%,transparent)] text-[var(--faserf-accent,#fa233b)]">
+                    <Disc3 className="h-5 w-5" />
+                  </div>
                 )}
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-xs font-semibold text-text">{item.title}</div>
-                  <div className="truncate text-[11px] text-text-muted">{item.artist}</div>
+                  <div className="truncate text-sm font-semibold text-[var(--faserf-text)]">{item.title}</div>
+                  <div className="truncate text-xs text-[var(--faserf-text-muted)]">{item.artist}</div>
                 </div>
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--faserf-accent,#fa233b)] text-white opacity-0 shadow-md transition group-hover:opacity-100">
+                  <Play className="h-3.5 w-3.5 translate-x-[1px]" fill="currentColor" />
+                </span>
               </button>
             ))}
           </div>
         </section>
       )}
 
-      {loading && <div className="py-8 text-center text-xs text-text-muted">Loading Media Hub shelves...</div>}
+      {loading && (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="space-y-2.5">
+              <div className="aspect-square w-full animate-pulse rounded-2xl bg-[var(--faserf-glass-surface-2)]" />
+              <div className="h-3.5 w-3/4 animate-pulse rounded bg-[var(--faserf-glass-surface-2)]" />
+              <div className="h-3 w-1/2 animate-pulse rounded bg-[var(--faserf-glass-surface-1)]" />
+            </div>
+          ))}
+        </div>
+      )}
 
       {!loading && shelves.length === 0 && (
-        <div className="rounded-2xl border border-border bg-surface-2/70 p-6 text-center text-xs text-text-muted">
-          No home shelves available yet. Connect a provider in the Vault tab or search directly.
+        <div className="rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-8 text-center backdrop-blur-xl">
+          <Disc3 className="mx-auto mb-3 h-10 w-10 text-[var(--faserf-accent,#fa233b)] opacity-80" />
+          <p className="text-sm font-semibold text-[var(--faserf-text)]">No media shelves yet</p>
+          <p className="mt-1 text-xs text-[var(--faserf-text-muted)]">
+            Connect a provider in the Vault tab or search directly to start listening.
+          </p>
         </div>
       )}
 
@@ -77,36 +106,21 @@ export function MediaHomeView({ onOpenCollection }: { onOpenCollection: (item: M
         });
         if (items.length === 0) return null;
         return (
-          <section key={shelf.id} className="space-y-2">
-            <h3 className="text-sm font-semibold text-text">{shelf.title}</h3>
-            <div className="flex gap-3 overflow-x-auto pb-2">
-              {items.map((item, idx) => (
-                <div key={`${item.id}-${idx}`} className="w-40 shrink-0 rounded-2xl border border-border bg-surface-2/70 p-2.5">
-                  <button
-                    type="button"
-                    onClick={() => (item.type === "album" || item.type === "playlist" ? onOpenCollection(item) : void mp.playTrack(item, items))}
-                    className="block w-full text-left"
-                  >
-                    {item.artwork ? (
-                      <img src={item.artwork} alt="" className="aspect-square w-full rounded-xl object-cover" />
-                    ) : (
-                      <div className="flex aspect-square w-full items-center justify-center rounded-xl bg-surface-2/70 text-ok"><Disc3 className="h-8 w-8" /></div>
-                    )}
-                    <div className="mt-2 truncate text-xs font-semibold text-text">{item.title}</div>
-                    <div className="truncate text-[11px] text-text-muted">{item.artist}</div>
-                  </button>
-                  <div className="mt-2 flex items-center justify-between">
-                    <button type="button" aria-label={`Play ${item.title}`} onClick={() => void mp.playTrack(item, items)} className="rounded-lg bg-emerald-500 p-1 text-on-accent hover:bg-emerald-400">
-                      <Play className="h-3.5 w-3.5" />
-                    </button>
-                    <button type="button" aria-label={`Queue ${item.title}`} onClick={() => mp.enqueueTrack(item)} className="rounded-lg bg-surface-2 p-1 text-text hover:bg-surface-3">
-                      <Plus className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
+          <HorizontalShelf key={shelf.id} title={shelf.title}>
+            {items.map((item, idx) => (
+              <ArtworkCard
+                key={`${item.id}-${idx}`}
+                className="w-40 shrink-0 sm:w-44"
+                title={item.title}
+                subtitle={item.artist}
+                artwork={item.artwork}
+                shape={item.type === "artist" ? "circle" : "square"}
+                badge={item.type === "radio" ? "LIVE" : undefined}
+                onClick={() => openItem(item, items)}
+                onPlay={() => void mp.playTrack(item, items)}
+              />
+            ))}
+          </HorizontalShelf>
         );
       })}
     </div>

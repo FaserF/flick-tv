@@ -86,6 +86,12 @@ jobs:
           python3 scripts/validate-plugins.py --self-test
           python3 scripts/validate-plugins.py
 
+      - name: Compose UI & Design Hygiene Gate
+        working-directory: smarthome-launcher
+        run: |
+          python3 ../repo-template/scripts/check_compose_ui_hygiene.py --self-test
+          python3 ../repo-template/scripts/check_compose_ui_hygiene.py .
+
       - name: Run Unit Tests & Optional Lint
         working-directory: smarthome-launcher
         run: |

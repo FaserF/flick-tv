@@ -30,6 +30,8 @@ import de.faserf.wallpaperstyle.MaterialYouThemeMode
 import de.faserf.wallpaperstyle.MaterialYouTonalEngine
 import de.faserf.common.M3ExpressiveTokens
 import de.faserf.designsystem.tokens.FaserfDarkColors
+import de.faserf.designsystem.tokens.FaserfShapes
+import de.faserf.designsystem.tokens.FaserfTypography
 
 private val FallbackDark = darkColorScheme(
     primary = Color(0xFF93C5FD),
@@ -111,7 +113,12 @@ fun PhoneMonetTheme(
         LocalMaterialYouConfig provides styleCfg,
         LocalMaterialYouIsDark provides resolvedDark,
     ) {
-        MaterialTheme(colorScheme = scheme, content = content)
+        MaterialTheme(
+            colorScheme = scheme,
+            typography = FaserfTypography,
+            shapes = FaserfShapes,
+            content = content,
+        )
     }
 }
 

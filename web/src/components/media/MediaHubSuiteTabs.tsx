@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Compass, PlaySquare, Search, Library, Radio, Shield, KeyRound, Sliders } from "lucide-react";
+import { Compass, KeyRound, Library, PlaySquare, Radio, Search, Shield, Sliders } from "lucide-react";
 import { useOptionalMediaPlayer } from "../../media/MediaPlayerContext";
 import { deleteVaultEntry, fetchVaultEntries, saveVaultEntry } from "../../media/mediaHubApi";
 import type { MediaTrack, VaultEntryView } from "../../media/mediaTypes";
+import type { MediaSuiteTab } from "../../lib/routeResolver";
 import { MediaHomeView } from "./MediaHomeView";
 import { VideoHubView } from "./VideoHubView";
 import { MediaSearchView } from "./MediaSearchView";
@@ -13,11 +14,30 @@ import { ProviderVaultPanel } from "./ProviderVaultPanel";
 import { ProviderLoginModal } from "./ProviderLoginModal";
 import { MediaContextMenuModal } from "./MediaContextMenuModal";
 
-type SuiteTab = "discover" | "video" | "search" | "library" | "radio" | "vault";
+const TABS = [
+  ["discover", "Discover", Compass],
+  ["video", "Video", PlaySquare],
+  ["search", "Search", Search],
+  ["library", "Library", Library],
+  ["radio", "Live Radio", Radio],
+  ["vault", "Provider Vault", Shield],
+] as const;
 
-export function MediaHubSuiteTabs() {
+export function MediaHubSuiteTabs({
+  activeTab,
+  onTabChange,
+}: {
+  activeTab?: MediaSuiteTab;
+  onTabChange?: (tab: MediaSuiteTab) => void;
+} = {}) {
   const mp = useOptionalMediaPlayer();
-  const [tab, setTab] = useState<SuiteTab>("discover");
+  const [internalTab, setInternalTab] = useState<MediaSuiteTab>("discover");
+  const tab = activeTab ?? internalTab;
+  const setTab = (next: MediaSuiteTab) => {
+    setInternalTab(next);
+    onTabChange?.(next);
+  };
+
   const [collection, setCollection] = useState<MediaTrack | null>(null);
   const [contextItem, setContextItem] = useState<MediaTrack | null>(null);
   const [vaultEntries, setVaultEntries] = useState<VaultEntryView[]>([]);
@@ -31,38 +51,44 @@ export function MediaHubSuiteTabs() {
   if (!mp) return null;
 
   return (
-    <section className="space-y-4 rounded-2xl border border-border bg-surface/50 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-1.5 text-xs">
-          {([
-            ["discover", "Discover", Compass],
-            ["video", "Video", PlaySquare],
-            ["search", "Search", Search],
-            ["library", "Library", Library],
-            ["radio", "Live Radio", Radio],
-            ["vault", "Provider Vault", Shield],
-          ] as const).map(([id, label, Icon]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => {
-                setCollection(null);
-                setTab(id);
-              }}
-              className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-medium transition ${
-                tab === id ? "bg-emerald-500 text-on-accent" : "bg-surface-2/70 text-text-muted hover:bg-surface-2"
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" /> {label}
-            </button>
-          ))}
+    <section className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="no-scrollbar flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-1 backdrop-blur-xl">
+          {TABS.map(([id, label, Icon]) => {
+            const active = tab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setCollection(null);
+                  setTab(id);
+                }}
+                className={`flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition ${
+                  active
+                    ? "bg-[var(--faserf-accent,#fa233b)] text-white shadow-[0_6px_18px_color-mix(in_oklch,var(--faserf-accent,#fa233b)_35%,transparent)]"
+                    : "text-[var(--faserf-text-muted)] hover:bg-[var(--faserf-glass-surface-2)] hover:text-[var(--faserf-text)]"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" /> {label}
+              </button>
+            );
+          })}
         </div>
-        <div className="flex gap-1.5 text-xs">
-          <button type="button" onClick={() => mp.openDrawer("audiolab")} className="flex items-center gap-1 rounded-xl border border-border bg-surface-2/70 px-3 py-1.5 hover:bg-surface-3/80">
+        <div className="flex shrink-0 gap-2 text-xs">
+          <button
+            type="button"
+            onClick={() => mp.openDrawer("audiolab")}
+            className="flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-3.5 font-medium text-[var(--faserf-text)] backdrop-blur-xl transition hover:bg-[var(--faserf-glass-surface-3)]"
+          >
             <Sliders className="h-3.5 w-3.5" /> Audio Lab
           </button>
-          <button type="button" onClick={() => setLoginOpen(true)} className="flex items-center gap-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-ok hover:bg-emerald-500/20">
-            <KeyRound className="h-3.5 w-3.5" /> Connect Account
+          <button
+            type="button"
+            onClick={() => setLoginOpen(true)}
+            className="flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--faserf-accent,#fa233b)]/35 bg-[color-mix(in_oklch,var(--faserf-accent,#fa233b)_14%,transparent)] px-3.5 font-semibold text-[var(--faserf-text)] backdrop-blur-xl transition hover:brightness-110"
+          >
+            <KeyRound className="h-3.5 w-3.5 text-[var(--faserf-accent,#fa233b)]" /> Connect Account
           </button>
         </div>
       </div>
@@ -99,7 +125,7 @@ export function MediaHubSuiteTabs() {
       <MediaContextMenuModal
         item={contextItem}
         onClose={() => setContextItem(null)}
-        onPlayFromStart={(track) => mp.playTrack(track)}
+        onPlayFromStart={(item) => void mp.playTrack(item)}
       />
     </section>
   );

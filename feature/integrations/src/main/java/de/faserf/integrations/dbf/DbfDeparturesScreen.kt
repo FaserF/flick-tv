@@ -3,138 +3,312 @@ package de.faserf.integrations.dbf
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Cast
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.Train
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.faserf.cast.handoff.HandoffContentKind
 import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.common.handoff.UniversalHandoffBridgeHost
+import de.faserf.designsystem.components.FaserfEmptyStateCard
+import de.faserf.designsystem.components.FaserfGlassChip
+import de.faserf.designsystem.components.FaserfGlassChipRow
 import de.faserf.feature.integrations.R
+import de.faserf.integration.transit.NearbyTransitStation
+import de.faserf.integration.transit.TransitDeparture
+import de.faserf.integration.transit.TransitLocationResolver
+import de.faserf.integration.transit.TransitReachability
+import kotlinx.coroutines.launch
 import org.json.JSONObject
+import java.util.Locale
 
 @Composable
 fun DbfDeparturesScreen(
     baseUrl: String,
     station: String,
+    favoriteStations: String = "",
+    defaultWalkMinutes: Int = 5,
+    autoLocationEnabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val german = remember(context) { context.resources.configuration.locales[0]?.language == "de" }
     val client = remember(baseUrl) { DbfApiClient(baseUrlProvider = { baseUrl }) }
+    val safeDefaultWalk = remember(defaultWalkMinutes) { defaultWalkMinutes.coerceIn(1, 45) }
+    val configuredEntries = remember(favoriteStations, station, safeDefaultWalk) {
+        TransitLocationResolver.parseStationConfigs(favoriteStations.ifBlank { station }, safeDefaultWalk)
+    }
+    val canUseLocation = remember(context, autoLocationEnabled) {
+        autoLocationEnabled && hasLocationPermission(context)
+    }
+
+    var activeStation by remember {
+        mutableStateOf(configuredEntries.firstOrNull()?.name ?: station.trim())
+    }
+    var activeWalkMinutes by remember {
+        mutableIntStateOf(configuredEntries.firstOrNull()?.walkMinutes ?: safeDefaultWalk)
+    }
+    var gpsStation by remember { mutableStateOf<NearbyTransitStation?>(null) }
+    var gpsSelected by remember { mutableStateOf(false) }
+    var gpsLoading by remember { mutableStateOf(false) }
+    var groupByDirection by remember { mutableStateOf(false) }
+    var hideUnreachable by remember { mutableStateOf(false) }
     var board by remember { mutableStateOf<DbfStationBoard?>(null) }
 
-    LaunchedEffect(baseUrl, station) {
-        if (station.isNotBlank()) {
-            board = client.fetchDepartures(station, limit = 15).getOrNull()
+    LaunchedEffect(configuredEntries, station) {
+        if (gpsSelected && gpsStation != null) return@LaunchedEffect
+        val matched = configuredEntries.firstOrNull { it.name.equals(activeStation, ignoreCase = true) }
+        val fallback = matched ?: configuredEntries.firstOrNull()
+        if (fallback != null) {
+            activeStation = fallback.name
+            activeWalkMinutes = fallback.walkMinutes
+        } else {
+            activeStation = station.trim()
+            activeWalkMinutes = safeDefaultWalk
+        }
+    }
+
+    LaunchedEffect(baseUrl, activeStation) {
+        board = if (activeStation.isNotBlank()) {
+            client.fetchDepartures(activeStation, limit = 15).getOrNull()
+        } else {
+            null
+        }
+    }
+
+    val requestNearestGps: () -> Unit = {
+        if (canUseLocation && !gpsLoading) {
+            val loc = resolveLastKnownLocation(context)
+            if (loc != null) {
+                gpsLoading = true
+                scope.launch {
+                    val nearest = client.fetchNearbyStations(loc.latitude, loc.longitude, safeDefaultWalk)
+                        .getOrNull()
+                        ?.firstOrNull()
+                    if (nearest != null) {
+                        gpsStation = nearest
+                        activeStation = nearest.name
+                        activeWalkMinutes = nearest.walkMinutes
+                        gpsSelected = true
+                    }
+                    gpsLoading = false
+                }
+            }
+        }
+    }
+
+    val rawList = board?.departures.orEmpty()
+    val filteredList = remember(rawList, activeWalkMinutes, hideUnreachable, german) {
+        if (!hideUnreachable) {
+            rawList
+        } else {
+            rawList.filter { dep ->
+                TransitLocationResolver.computeWalkAdvice(
+                    dep.toTransitDeparture(),
+                    activeWalkMinutes,
+                    german,
+                ).reachability != TransitReachability.UNREACHABLE
+            }
+        }
+    }
+    val directionGroups = remember(filteredList, groupByDirection, german) {
+        if (!groupByDirection) {
+            emptyList()
+        } else {
+            val transitDeps = filteredList.map(DbfDeparture::toTransitDeparture)
+            val buckets = HashMap<TransitDeparture, ArrayDeque<DbfDeparture>>()
+            filteredList.forEachIndexed { idx, dep ->
+                buckets.getOrPut(transitDeps[idx]) { ArrayDeque() }.addLast(dep)
+            }
+            TransitLocationResolver.groupByDirection(transitDeps, german).map { group ->
+                val resolvedDeps = group.departures.mapNotNull { td -> buckets[td]?.removeFirstOrNull() }
+                group to resolvedDeps
+            }
         }
     }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize().background(Color(0xFF0B1221)).padding(16.dp),
+        modifier = modifier
+            .fillMaxSize()
+            .background(BoardBgBrush)
+            .safeDrawingPadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            BoardHeader(
+                station = activeStation.ifBlank { stringResource(R.string.int_dbf_title) },
+                count = filteredList.size,
+                walkMinutes = activeWalkMinutes,
+                distanceMeters = if (gpsSelected) gpsStation?.distanceMeters else null,
+                german = german,
             ) {
-                Text(
-                    text = station.ifBlank { stringResource(R.string.int_dbf_title) },
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
+                val resolvedName = board?.station.orEmpty().ifBlank { activeStation }
+                val stateJson = JSONObject()
+                    .put("station", activeStation)
+                    .put("stationName", resolvedName)
+                    .put("receiverDashboard", true)
+                    .toString()
+                UniversalHandoffBridgeHost.instance?.requestHandoff(
+                    UniversalHandoffPayload(
+                        HandoffContentKind.VIRTUAL_APP,
+                        activeStation.ifBlank { "Departures" },
+                        virtualAppId = "dbf",
+                        virtualAppRoute = "faserf-app://dbf",
+                        virtualAppStateJson = stateJson,
+                    ),
+                    activeStation.ifBlank { "Departures" },
                 )
-                IconButton(onClick = {
-                    val stateJson = JSONObject()
-                        .put("station", station)
-                        .put("stationName", board?.station.orEmpty().ifBlank { station })
-                        .put("receiverDashboard", true)
-                        .toString()
-                    UniversalHandoffBridgeHost.instance?.requestHandoff(
-                        UniversalHandoffPayload(
-                            kind = HandoffContentKind.VIRTUAL_APP,
-                            title = station.ifBlank { "Departures" },
-                            virtualAppId = "dbf",
-                            virtualAppRoute = "faserf-app://dbf",
-                            virtualAppStateJson = stateJson,
-                        ),
-                        station.ifBlank { "Departures" },
-                    )
-                }) {
-                    Icon(Icons.Rounded.Cast, contentDescription = "Cast departures board", tint = Color(0xFF7DD3FC))
-                }
             }
         }
-        val list = board?.departures.orEmpty()
-        if (list.isEmpty()) {
+
+        if (configuredEntries.size > 1 || gpsStation != null || canUseLocation) {
             item {
-                Text(stringResource(R.string.int_dbf_no_departures), color = Color(0xFF94A3B8))
-            }
-        } else {
-            items(list, key = { "${it.train}_${it.scheduledDeparture}_${it.destination}" }) { dep ->
-                val delayColor = when {
-                    dep.isCancelled -> Color(0xFFF87171)
-                    dep.effectiveDelayMinutes >= 5 -> Color(0xFFFBBF24)
-                    else -> Color(0xFF34D399)
-                }
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF151F33)),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("${dep.train} → ${dep.destination}", color = Color.White, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "Pl. ${dep.platform.ifBlank { "-" }}",
-                                color = Color(0xFF94A3B8),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(dep.scheduledDeparture, color = Color.White, fontWeight = FontWeight.Bold)
-                            Text(
-                                text = when {
-                                    dep.isCancelled -> "CANCELLED"
-                                    dep.effectiveDelayMinutes > 0 -> "+${dep.effectiveDelayMinutes}m"
-                                    else -> "On time"
-                                },
-                                color = delayColor,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
+                FaserfGlassChipRow {
+                    configuredEntries.forEach { entry ->
+                        FaserfGlassChip(
+                            label = entry.name,
+                            selected = !gpsSelected && activeStation.equals(entry.name, ignoreCase = true),
+                            accentColor = ColorCyan,
+                            onClick = {
+                                gpsSelected = false
+                                activeStation = entry.name
+                                activeWalkMinutes = entry.walkMinutes
+                            },
+                        )
+                    }
+                    if (canUseLocation || gpsStation != null) {
+                        val gpsLabel = buildGpsChipLabel(gpsStation, gpsLoading, german)
+                        FaserfGlassChip(
+                            label = gpsLabel,
+                            selected = gpsSelected,
+                            icon = Icons.Rounded.MyLocation,
+                            accentColor = ColorOnTime,
+                            enabled = !gpsLoading,
+                            onClick = requestNearestGps,
+                        )
                     }
                 }
             }
         }
+
+        if (rawList.isNotEmpty()) {
+            item {
+                FaserfGlassChipRow {
+                    FaserfGlassChip(
+                        label = if (german) "Alle" else "All",
+                        selected = !groupByDirection,
+                        accentColor = ColorCyan,
+                        onClick = { groupByDirection = false },
+                    )
+                    FaserfGlassChip(
+                        label = if (german) "Nach Richtung" else "By Direction",
+                        selected = groupByDirection,
+                        accentColor = ColorCyan,
+                        onClick = { groupByDirection = true },
+                    )
+                    FaserfGlassChip(
+                        label = if (german) "Nur erreichbare" else "Hide unreachable",
+                        selected = hideUnreachable,
+                        icon = Icons.AutoMirrored.Rounded.DirectionsWalk,
+                        accentColor = ColorOnTime,
+                        onClick = { hideUnreachable = !hideUnreachable },
+                    )
+                }
+            }
+        }
+
+        when {
+            rawList.isEmpty() -> {
+                item {
+                    val emptySubtitle = when {
+                        activeStation.isBlank() && german -> "Bitte einen Lieblingsbahnhof in den Einstellungen konfigurieren."
+                        activeStation.isBlank() -> "Configure a favorite station in Settings to see live departures."
+                        german -> "Aktuell konnten keine Live-Abfahrten für $activeStation geladen werden."
+                        else -> "No live departures could be loaded for $activeStation right now."
+                    }
+                    FaserfEmptyStateCard(
+                        title = stringResource(R.string.int_dbf_no_departures),
+                        subtitle = emptySubtitle,
+                        icon = Icons.Rounded.Train,
+                        accentColor = ColorCyan,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                }
+            }
+            filteredList.isEmpty() -> {
+                item {
+                    val subtitle = if (german) {
+                        "Keine erreichbaren Abfahrten bei $activeWalkMinutes Min. Fußweg."
+                    } else {
+                        "No reachable departures with a $activeWalkMinutes min walk."
+                    }
+                    FaserfEmptyStateCard(
+                        title = if (german) "Alle Abfahrten zu knapp" else "All departures unreachable",
+                        subtitle = subtitle,
+                        icon = Icons.AutoMirrored.Rounded.DirectionsWalk,
+                        accentColor = ColorMinor,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                }
+            }
+            groupByDirection -> {
+                directionGroups.forEach { (group, deps) ->
+                    item(key = "dir_${group.directionLabel}") {
+                        DirectionGroupHeader(group = group, german = german)
+                    }
+                    itemsIndexed(
+                        items = deps,
+                        key = { idx, it -> "g_${group.directionLabel}_${idx}_${it.train}_${it.scheduledDeparture}_${it.destination}" },
+                    ) { _, dep ->
+                        DepartureGlassCard(dep = dep, walkMinutes = activeWalkMinutes, german = german)
+                    }
+                }
+            }
+            else -> {
+                itemsIndexed(
+                    items = filteredList,
+                    key = { idx, it -> "${idx}_${it.train}_${it.scheduledDeparture}_${it.destination}" },
+                ) { _, dep ->
+                    DepartureGlassCard(dep = dep, walkMinutes = activeWalkMinutes, german = german)
+                }
+            }
+        }
     }
+}
+
+private fun buildGpsChipLabel(
+    gpsStation: NearbyTransitStation?,
+    loading: Boolean,
+    german: Boolean,
+): String = when {
+    loading -> if (german) "Suche GPS…" else "Locating…"
+    gpsStation != null && gpsStation.distanceMeters > 0 -> {
+        val dist = if (gpsStation.distanceMeters >= 1000) {
+            String.format(Locale.ROOT, "%.1f km", gpsStation.distanceMeters / 1000.0)
+        } else {
+            "${gpsStation.distanceMeters} m"
+        }
+        "${gpsStation.name} ($dist)"
+    }
+    gpsStation != null -> gpsStation.name
+    else -> if (german) "GPS Nächster" else "GPS Nearest"
 }
