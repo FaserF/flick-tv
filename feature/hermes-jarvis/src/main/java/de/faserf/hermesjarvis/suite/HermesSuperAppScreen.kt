@@ -139,7 +139,7 @@ fun HermesSuperAppScreen(
         isTv = isTv,
         title = "Hermes Apps",
         isSyncing = isSyncing,
-        isAliasEnabled = { false },
+        isAliasEnabled = { shortcutBridge.isAliasEnabled(it, isTv) },
         onOpenApp = { manifest ->
             when (manifest.id) {
                 VirtualAppRegistry.CORE_SETTINGS -> onOpenSettings()

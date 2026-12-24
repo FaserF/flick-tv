@@ -11,6 +11,11 @@ data class AppEntry(
     val canUninstall: Boolean = false,
     val icon: Drawable? = artwork,
     val category: Int = -1,
+    val userSerial: Long = 0L,
+    val componentName: String = "",
+    val isWorkProfile: Boolean = false,
+    val isPrivateSpace: Boolean = false,
+    val isArchived: Boolean = false,
 )
 
 data class ContinueItem(

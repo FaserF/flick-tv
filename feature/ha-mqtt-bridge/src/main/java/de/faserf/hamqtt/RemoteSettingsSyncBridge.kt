@@ -27,6 +27,8 @@ class RemoteSettingsSyncBridge(
     private val configStore: EcosystemConfigStore,
     private val mqtt: MqttClientManager,
     private val tuningStore: TuningConfigStore? = null,
+    private val onExportPhonePrefs: (() -> JSONObject?)? = null,
+    private val onApplyPhonePrefs: ((JSONObject) -> Unit)? = null,
 ) {
     private val snapshots = mutableMapOf<String, RemoteDeviceSettingsSnapshot>()
     private val _remoteDevices = MutableStateFlow<List<RemoteDeviceSettingsSnapshot>>(emptyList())
@@ -63,6 +65,9 @@ class RemoteSettingsSyncBridge(
                 if (filtered.length() > 0) {
                     configStore.applyJsonPatch(filtered)
                     applyTuningPatch(filtered)
+                    if (ALLOWED_PHONE_KEYS.any { filtered.has(it) }) {
+                        onApplyPhonePrefs?.invoke(filtered)
+                    }
                     publishLocalSnapshot()
                 }
             }
@@ -90,7 +95,7 @@ class RemoteSettingsSyncBridge(
 
     fun publishLocalSnapshot(platform: String = "android") {
         val c = configStore.current
-        val safe = buildRedactedSnapshot(c, platform, tuningStore?.current)
+        val safe = buildRedactedSnapshot(c, platform, tuningStore?.current, onExportPhonePrefs?.invoke())
         mqtt.publish("${c.topicPrefix}/${c.deviceId}/config/snapshot", safe.toString(), retained = true)
     }
 
@@ -133,12 +138,94 @@ class RemoteSettingsSyncBridge(
             "ambilight_room_profile",
             "ambilight_whole_entities",
             "ambilight_lamps_json",
+            "app_language",
+            "phone_hotseat_packages",
+            "phone_home_packages",
+            "phone_themed_icons",
+            "phone_auto_dpi_grid",
+            "phone_grid_cols",
+            "phone_grid_rows",
+            "phone_dock_slots",
+            "phone_compact_margins",
+            "phone_one_hand_reachability",
+            "phone_icon_shape",
+            "phone_icon_scale",
+            "phone_home_labels",
+            "phone_drawer_labels",
+            "phone_notif_dots",
+            "phone_hybrid_dock",
+            "phone_swipe_down",
+            "phone_double_tap",
+            "phone_qsb_voice",
+            "phone_qsb_qr",
+            "phone_qsb_ai",
+        )
+
+        val ALLOWED_PHONE_KEYS: Set<String> = setOf(
+            "phone_auto_dpi_grid",
+            "phone_grid_cols",
+            "phone_grid_rows",
+            "phone_dock_slots",
+            "phone_compact_margins",
+            "phone_one_hand_reachability",
+            "phone_icon_shape",
+            "phone_icon_scale",
+            "phone_home_labels",
+            "phone_drawer_labels",
+            "phone_notif_dots",
+            "phone_hybrid_dock",
+            "phone_swipe_down",
+            "phone_double_tap",
+            "phone_qsb_voice",
+            "phone_qsb_qr",
+            "phone_qsb_ai",
         )
 
         val ALLOWED_TUNING_KEYS: Set<String> = setOf(
             "ambilight_room_profile",
             "ambilight_whole_entities",
             "ambilight_lamps_json",
+            "app_language",
+            "phone_hotseat_packages",
+            "phone_home_packages",
+            "phone_themed_icons",
+            "phone_auto_dpi_grid",
+            "phone_grid_cols",
+            "phone_grid_rows",
+            "phone_dock_slots",
+            "phone_compact_margins",
+            "phone_one_hand_reachability",
+            "phone_icon_shape",
+            "phone_icon_scale",
+            "phone_home_labels",
+            "phone_drawer_labels",
+            "phone_notif_dots",
+            "phone_hybrid_dock",
+            "phone_swipe_down",
+            "phone_double_tap",
+            "phone_qsb_voice",
+            "phone_qsb_qr",
+            "phone_qsb_ai",
+        )
+
+        val ALLOWED_PHONE_KEYS: Set<String> = setOf(
+            "phone_auto_dpi_grid",
+            "phone_grid_cols",
+            "phone_grid_rows",
+            "phone_dock_slots",
+            "phone_compact_margins",
+            "phone_one_hand_reachability",
+            "phone_icon_shape",
+            "phone_icon_scale",
+            "phone_home_labels",
+            "phone_drawer_labels",
+            "phone_notif_dots",
+            "phone_hybrid_dock",
+            "phone_swipe_down",
+            "phone_double_tap",
+            "phone_qsb_voice",
+            "phone_qsb_qr",
+            "phone_qsb_ai",
         )
 
         fun filterSafePatch(raw: JSONObject): JSONObject = JSONObject().apply {
@@ -151,11 +238,16 @@ class RemoteSettingsSyncBridge(
             c: FaserfRuntimeConfig,
             platform: String,
             tuning: TuningConfig? = null,
+            phonePrefs: JSONObject? = null,
         ): JSONObject = JSONObject().apply {
             put("device_id", c.deviceId)
             put("device_name", c.deviceName)
             put("platform", platform)
             put("updated_at_ms", System.currentTimeMillis())
+            put("app_language", c.appLanguage)
+            put("phone_hotseat_packages", c.phoneHotseatPackages)
+            put("phone_home_packages", c.phoneHomePackages)
+            put("phone_themed_icons", c.phoneThemedIcons)
             put("dynamic_color_enabled", c.dynamicColorEnabled)
             put("apps_only_mode", c.appsOnlyMode)
             put("form_factor_override", c.formFactorOverride)
@@ -187,6 +279,11 @@ class RemoteSettingsSyncBridge(
                 put("ambilight_room_profile", tuning.ambilightRoomProfile)
                 put("ambilight_whole_entities", tuning.ambilightWholeEntities)
                 put("ambilight_lamps_json", tuning.ambilightLampsJson)
+            }
+            if (phonePrefs != null) {
+                ALLOWED_PHONE_KEYS.forEach { key ->
+                    if (phonePrefs.has(key)) put(key, phonePrefs.opt(key))
+                }
             }
         }
     }

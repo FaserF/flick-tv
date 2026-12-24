@@ -37,7 +37,7 @@ data class PhoneLauncherConfig(
     val dockSlots: Int = 5,
     val compactMargins: Boolean = false,
     val oneHandReachability: Boolean = true,
-    val iconShape: PhoneIconShape = PhoneIconShape.CIRCLE,
+    val iconShape: PhoneIconShape = PhoneIconShape.SQUIRCLE,
     val themedIcons: Boolean = false,
     val iconScale: Float = 1.0f,
     val showHomeLabels: Boolean = true,
@@ -71,7 +71,7 @@ class PhoneLauncherPrefsStore(context: Context) {
         dockSlots = prefs.getInt(K_DOCK_SLOTS, 5).coerceIn(4, 7),
         compactMargins = prefs.getBoolean(K_COMPACT_MARGINS, false),
         oneHandReachability = prefs.getBoolean(K_REACHABILITY, true),
-        iconShape = parseEnum(prefs.getString(K_SHAPE, null), PhoneIconShape.CIRCLE),
+        iconShape = parseEnum(prefs.getString(K_SHAPE, null), PhoneIconShape.SQUIRCLE),
         themedIcons = prefs.getBoolean(K_THEMED, false),
         iconScale = prefs.getFloat(K_SCALE, 1.0f).coerceIn(0.75f, 1.25f),
         showHomeLabels = prefs.getBoolean(K_HOME_LABELS, true),
@@ -125,6 +125,49 @@ class PhoneLauncherPrefsStore(context: Context) {
             .putBoolean(K_LOCK_PROMPT, next.lockPromptShown)
             .apply()
         _state.value = next
+    }
+
+    fun exportSyncJson(): org.json.JSONObject = current.let { c ->
+        org.json.JSONObject()
+            .put("phone_auto_dpi_grid", c.autoDpiGrid)
+            .put("phone_grid_cols", c.gridColumns)
+            .put("phone_grid_rows", c.gridRows)
+            .put("phone_dock_slots", c.dockSlots)
+            .put("phone_compact_margins", c.compactMargins)
+            .put("phone_one_hand_reachability", c.oneHandReachability)
+            .put("phone_icon_shape", c.iconShape.name)
+            .put("phone_icon_scale", c.iconScale.toDouble())
+            .put("phone_home_labels", c.showHomeLabels)
+            .put("phone_drawer_labels", c.showDrawerLabels)
+            .put("phone_notif_dots", c.showNotificationDots)
+            .put("phone_hybrid_dock", c.hybridHotseatEnabled)
+            .put("phone_swipe_down", c.swipeDownAction.name)
+            .put("phone_double_tap", c.doubleTapAction.name)
+            .put("phone_qsb_voice", c.qsbShowVoice)
+            .put("phone_qsb_qr", c.qsbShowLensQr)
+            .put("phone_qsb_ai", c.qsbShowAi)
+    }
+
+    fun applySyncPatch(obj: org.json.JSONObject) = update { cur ->
+        cur.copy(
+            autoDpiGrid = if (obj.has("phone_auto_dpi_grid")) obj.optBoolean("phone_auto_dpi_grid", cur.autoDpiGrid) else cur.autoDpiGrid,
+            gridColumns = if (obj.has("phone_grid_cols")) obj.optInt("phone_grid_cols", cur.gridColumns) else cur.gridColumns,
+            gridRows = if (obj.has("phone_grid_rows")) obj.optInt("phone_grid_rows", cur.gridRows) else cur.gridRows,
+            dockSlots = if (obj.has("phone_dock_slots")) obj.optInt("phone_dock_slots", cur.dockSlots) else cur.dockSlots,
+            compactMargins = if (obj.has("phone_compact_margins")) obj.optBoolean("phone_compact_margins", cur.compactMargins) else cur.compactMargins,
+            oneHandReachability = if (obj.has("phone_one_hand_reachability")) obj.optBoolean("phone_one_hand_reachability", cur.oneHandReachability) else cur.oneHandReachability,
+            iconShape = if (obj.has("phone_icon_shape")) parseEnum(obj.optString("phone_icon_shape"), cur.iconShape) else cur.iconShape,
+            iconScale = if (obj.has("phone_icon_scale")) obj.optDouble("phone_icon_scale", cur.iconScale.toDouble()).toFloat() else cur.iconScale,
+            showHomeLabels = if (obj.has("phone_home_labels")) obj.optBoolean("phone_home_labels", cur.showHomeLabels) else cur.showHomeLabels,
+            showDrawerLabels = if (obj.has("phone_drawer_labels")) obj.optBoolean("phone_drawer_labels", cur.showDrawerLabels) else cur.showDrawerLabels,
+            showNotificationDots = if (obj.has("phone_notif_dots")) obj.optBoolean("phone_notif_dots", cur.showNotificationDots) else cur.showNotificationDots,
+            hybridHotseatEnabled = if (obj.has("phone_hybrid_dock")) obj.optBoolean("phone_hybrid_dock", cur.hybridHotseatEnabled) else cur.hybridHotseatEnabled,
+            swipeDownAction = if (obj.has("phone_swipe_down")) parseEnum(obj.optString("phone_swipe_down"), cur.swipeDownAction) else cur.swipeDownAction,
+            doubleTapAction = if (obj.has("phone_double_tap")) parseEnum(obj.optString("phone_double_tap"), cur.doubleTapAction) else cur.doubleTapAction,
+            qsbShowVoice = if (obj.has("phone_qsb_voice")) obj.optBoolean("phone_qsb_voice", cur.qsbShowVoice) else cur.qsbShowVoice,
+            qsbShowLensQr = if (obj.has("phone_qsb_qr")) obj.optBoolean("phone_qsb_qr", cur.qsbShowLensQr) else cur.qsbShowLensQr,
+            qsbShowAi = if (obj.has("phone_qsb_ai")) obj.optBoolean("phone_qsb_ai", cur.qsbShowAi) else cur.qsbShowAi,
+        )
     }
 
     private inline fun <reified T : Enum<T>> parseEnum(raw: String?, fallback: T): T =

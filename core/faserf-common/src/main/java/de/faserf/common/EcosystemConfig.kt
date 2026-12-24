@@ -2,6 +2,7 @@ package de.faserf.common
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
 import android.provider.Settings
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
@@ -183,12 +184,19 @@ class EcosystemConfigStore(context: Context) {
             Settings.Secure.getString(appContext.contentResolver, Settings.Secure.ANDROID_ID)
         }.getOrNull().orEmpty()
         val safe = raw.replace(Regex("[^a-zA-Z0-9_-]"), "").take(16)
-        return if (safe.isNotBlank()) "tv_$safe" else "tv_launcher"
+        val prefix = if (DeviceModeHelper.isTvHardware(appContext)) "tv" else "phone"
+        return if (safe.isNotBlank()) "${prefix}_$safe" else "${prefix}_launcher"
+    }
+
+    private fun defaultDeviceName(): String {
+        if (DeviceModeHelper.isTvHardware(appContext)) return "Android TV"
+        val model = Build.MODEL?.trim().orEmpty()
+        return model.ifBlank { "Android Phone" }
     }
 
     private fun load(): FaserfRuntimeConfig = FaserfRuntimeConfig(
         deviceId = prefs.getString("device_id", null)?.takeIf { it.isNotBlank() } ?: defaultDeviceId(),
-        deviceName = prefs.getString("device_name", "Android TV") ?: "Android TV",
+        deviceName = prefs.getString("device_name", null)?.takeIf { it.isNotBlank() } ?: defaultDeviceName(),
         topicPrefix = prefs.getString("topic_prefix", "faserf") ?: "faserf",
         discoveryPrefix = prefs.getString("discovery_prefix", "homeassistant") ?: "homeassistant",
         mqttHost = prefs.getString("mqtt_host", "") ?: "",

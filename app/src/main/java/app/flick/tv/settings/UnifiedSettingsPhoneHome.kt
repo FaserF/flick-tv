@@ -65,6 +65,14 @@ internal fun buildPhoneHomeSection(
                 id = "phone_grid_icons",
                 title = "Grid & Adaptive Icons",
                 entries = listOf(
+                    SettingsEntry.Toggle(
+                        id = "phone_auto_dpi_grid",
+                        title = "Auto-Scale Grid to Display DPI",
+                        summary = "Automatically adjusts rows & columns for phones and foldables",
+                        checked = cfg.autoDpiGrid,
+                        visibleOn = phoneOnly,
+                        onCheckedChange = { v -> store.update { it.copy(autoDpiGrid = v) } },
+                    ),
                     SettingsEntry.SingleChoice(
                         id = "phone_grid_size",
                         title = "Home Screen Grid",
@@ -76,14 +84,60 @@ internal fun buildPhoneHomeSection(
                             SettingsChoiceOption("4x4", "4 × 4", "Spacious Pixel layout"),
                             SettingsChoiceOption("4x5", "4 × 5", "Balanced default"),
                             SettingsChoiceOption("5x5", "5 × 5", "High density"),
-                            SettingsChoiceOption("5x6", "5 × 6", "Maximum apps"),
+                            SettingsChoiceOption("5x6", "5 × 6", "Compact flagship"),
+                            SettingsChoiceOption("6x7", "6 × 7", "Tablet / high-DPI"),
+                            SettingsChoiceOption("7x8", "7 × 8", "Foldable dense"),
+                            SettingsChoiceOption("8x10", "8 × 10", "Maximum density"),
                         ),
                         onSelect = { id ->
                             val parts = id.split('x')
                             val c = parts.getOrNull(0)?.toIntOrNull() ?: 4
                             val r = parts.getOrNull(1)?.toIntOrNull() ?: 5
-                            store.update { it.copy(gridColumns = c, gridRows = r) }
+                            store.update { it.copy(autoDpiGrid = false, gridColumns = c, gridRows = r) }
                         },
+                    ),
+                    SettingsEntry.SingleChoice(
+                        id = "phone_dock_slots",
+                        title = "Dock Slots",
+                        selectedId = cfg.dockSlots.toString(),
+                        visibleOn = phoneOnly,
+                        options = (4..7).map { SettingsChoiceOption(it.toString(), "$it icons") },
+                        onSelect = { id ->
+                            val slots = id.toIntOrNull() ?: 5
+                            store.update { it.copy(dockSlots = slots) }
+                        },
+                    ),
+                    SettingsEntry.SingleChoice(
+                        id = "phone_icon_scale",
+                        title = "Icon Scale",
+                        selectedId = ((cfg.iconScale * 100).toInt()).toString(),
+                        visibleOn = phoneOnly,
+                        options = listOf(
+                            SettingsChoiceOption("80", "80%", "Compact"),
+                            SettingsChoiceOption("90", "90%", "Small"),
+                            SettingsChoiceOption("100", "100%", "Default"),
+                            SettingsChoiceOption("110", "110%", "Large"),
+                            SettingsChoiceOption("120", "120%", "Extra Large"),
+                        ),
+                        onSelect = { id ->
+                            val pct = (id.toIntOrNull() ?: 100).coerceIn(75, 125)
+                            store.update { it.copy(iconScale = pct / 100f) }
+                        },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "phone_compact_margins",
+                        title = "Compact Edge Margins",
+                        checked = cfg.compactMargins,
+                        visibleOn = phoneOnly,
+                        onCheckedChange = { v -> store.update { it.copy(compactMargins = v) } },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "phone_one_hand_reachability",
+                        title = "One-Hand Pull-Down",
+                        summary = "Swipe down on dock to bring top icons within thumb reach",
+                        checked = cfg.oneHandReachability,
+                        visibleOn = phoneOnly,
+                        onCheckedChange = { v -> store.update { it.copy(oneHandReachability = v) } },
                     ),
                     SettingsEntry.SingleChoice(
                         id = "phone_icon_shape",
@@ -117,6 +171,14 @@ internal fun buildPhoneHomeSection(
                         checked = cfg.showHomeLabels,
                         visibleOn = phoneOnly,
                         onCheckedChange = { v -> store.update { it.copy(showHomeLabels = v) } },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "phone_drawer_labels",
+                        title = "Drawer App Labels",
+                        summary = "Show app names inside the App Drawer",
+                        checked = cfg.showDrawerLabels,
+                        visibleOn = phoneOnly,
+                        onCheckedChange = { v -> store.update { it.copy(showDrawerLabels = v) } },
                     ),
                     SettingsEntry.Toggle(
                         id = "phone_notif_dots",

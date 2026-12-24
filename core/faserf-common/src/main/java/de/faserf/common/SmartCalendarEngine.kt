@@ -76,19 +76,20 @@ object SmartCalendarEngine {
         val primaryDay = dayKey(primaryCal)
         val waste = isWasteEvent(primary.title)
 
-        val dateFmt = SimpleDateFormat("EEE, dd.MM.", locale).apply { this.timeZone = timeZone }
+        val dateFmt = SimpleDateFormat(if (locale.language.equals("de", true)) "EEE, dd.MM." else "EEE, MMM d", locale).apply { this.timeZone = timeZone }
         val timeFmt = SimpleDateFormat("HH:mm", locale).apply { this.timeZone = timeZone }
+        val isDe = locale.language.equals("de", ignoreCase = true)
 
         val (badge, detail, accent, urgent) = when {
             waste && primaryDay == todayKey && hour < 9 -> Quad(
-                "HEUTE FRÜH",
-                "Abholung heute Morgen — Tonne draußen prüfen!",
+                if (isDe) "HEUTE FRÜH" else "THIS MORNING",
+                if (isDe) "Abholung heute Morgen — Tonne draußen prüfen!" else "Collection this morning — check bin outside!",
                 "#F97316",
                 true,
             )
             waste && primaryDay == tomorrowKey && hour >= 17 -> Quad(
-                "MORGEN FRÜH",
-                "Tonne rausstellen — ${primary.title}",
+                if (isDe) "MORGEN FRÜH" else "TOMORROW AM",
+                if (isDe) "Tonne rausstellen — ${primary.title}" else "Put bin out — ${primary.title}",
                 "#FB923C",
                 true,
             )
@@ -96,24 +97,28 @@ object SmartCalendarEngine {
                 val baseDetail = listOf(primary.description.trim(), primary.location.trim())
                     .filter { it.isNotBlank() }
                     .joinToString(" · ")
-                    .ifBlank { if (primaryDay == todayKey) "Ganztägig heute" else dateFmt.format(Date(primary.startEpochMs)) }
-                Quad("KALENDER · GANZTÄGIG", baseDetail, "#A78BFA", false)
+                    .ifBlank {
+                        if (primaryDay == todayKey) (if (isDe) "Ganztägig heute" else "All day today")
+                        else dateFmt.format(Date(primary.startEpochMs))
+                    }
+                Quad(if (isDe) "KALENDER · GANZTÄGIG" else "CALENDAR · ALL DAY", baseDetail, "#A78BFA", false)
             }
             else -> {
-                val whenStr = if (primaryDay == todayKey) "Heute ${timeFmt.format(Date(primary.startEpochMs))}"
+                val todayPrefix = if (isDe) "Heute" else "Today"
+                val whenStr = if (primaryDay == todayKey) "$todayPrefix ${timeFmt.format(Date(primary.startEpochMs))}"
                 else "${dateFmt.format(Date(primary.startEpochMs))} ${timeFmt.format(Date(primary.startEpochMs))}"
                 val extra = listOf(primary.location.trim(), primary.description.trim())
                     .filter { it.isNotBlank() }
                     .joinToString(" · ")
-                Quad("KALENDER", if (extra.isNotBlank()) "$whenStr · $extra" else whenStr, "#818CF8", false)
+                Quad(if (isDe) "KALENDER" else "CALENDAR", if (extra.isNotBlank()) "$whenStr · $extra" else whenStr, "#818CF8", false)
             }
         }
 
         val upcoming = relevant.drop(1).take(3).map { ev ->
             val cal = Calendar.getInstance(timeZone, locale).apply { timeInMillis = ev.startEpochMs }
             val prefix = when (dayKey(cal)) {
-                todayKey -> "Heute"
-                tomorrowKey -> "Morgen"
+                todayKey -> if (isDe) "Heute" else "Today"
+                tomorrowKey -> if (isDe) "Morgen" else "Tomorrow"
                 else -> dateFmt.format(Date(ev.startEpochMs))
             }
             val desc = ev.description.trim().take(36)

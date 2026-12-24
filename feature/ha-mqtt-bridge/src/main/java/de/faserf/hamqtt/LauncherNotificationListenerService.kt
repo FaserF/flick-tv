@@ -8,8 +8,12 @@ import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import de.faserf.common.DreamNowPlayingSnapshot
+import de.faserf.common.FaserfLogger
+import de.faserf.common.NowPlayingDreamBus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,16 +44,58 @@ data class PhoneNotificationBadge(
     val contentIntent: android.app.PendingIntent?,
 )
 
+data class LiveUpdateNotification(
+    val key: String,
+    val packageName: String,
+    val title: String,
+    val text: String,
+    val category: String,
+    val progress: Float? = null,
+    val contentIntent: android.app.PendingIntent? = null,
+    val postTimeMs: Long = 0L,
+)
+
 /**
  * Tracks active MediaSession playback state, Play Store update notifications,
- * and live per-package notification badges/previews for the smartphone launcher.
+ * Android 16/18 Promoted Ongoing Live Updates, and live per-package notification
+ * badges/previews for the smartphone launcher.
  */
 class LauncherNotificationListenerService : NotificationListenerService() {
+    private var sessionsListener: MediaSessionManager.OnActiveSessionsChangedListener? = null
+
     override fun onListenerConnected() {
         super.onListenerConnected()
         instance = this
+        registerSessionsListener()
         refreshMediaSession(this)
         refreshBadges(this)
+    }
+
+    override fun onListenerDisconnected() {
+        unregisterSessionsListener()
+        super.onListenerDisconnected()
+    }
+
+    private fun registerSessionsListener() {
+        val msm = getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager ?: return
+        unregisterSessionsListener()
+        val listener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
+            updateFromControllers(controllers.orEmpty())
+        }
+        val cn = ComponentName(this, LauncherNotificationListenerService::class.java)
+        runCatching {
+            msm.addOnActiveSessionsChangedListener(listener, cn)
+            sessionsListener = listener
+        }.onFailure {
+            FaserfLogger.d("NotifListener", "ActiveSessions listener failed: ${it.message}")
+        }
+    }
+
+    private fun unregisterSessionsListener() {
+        val listener = sessionsListener ?: return
+        val msm = getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
+        runCatching { msm?.removeOnActiveSessionsChangedListener(listener) }
+        sessionsListener = null
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -107,6 +153,7 @@ class LauncherNotificationListenerService : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        unregisterSessionsListener()
         if (instance === this) instance = null
         super.onDestroy()
     }
@@ -143,14 +190,21 @@ class LauncherNotificationListenerService : NotificationListenerService() {
         private val _badges = MutableStateFlow<Map<String, PhoneNotificationBadge>>(emptyMap())
         val badges: StateFlow<Map<String, PhoneNotificationBadge>> = _badges.asStateFlow()
 
+        private val _liveUpdates = MutableStateFlow<List<LiveUpdateNotification>>(emptyList())
+        val liveUpdates: StateFlow<List<LiveUpdateNotification>> = _liveUpdates.asStateFlow()
+
         fun refreshBadges(service: NotificationListenerService? = instance) {
             val active = service?.let { runCatching { it.activeNotifications }.getOrNull() }
             if (active == null) {
-                if (service == null) _badges.value = emptyMap()
+                if (service == null) {
+                    _badges.value = emptyMap()
+                    _liveUpdates.value = emptyList()
+                }
                 return
             }
             val ownPkg = service.packageName
             val grouped = LinkedHashMap<String, MutableList<StatusBarNotification>>()
+            val ongoingChips = mutableListOf<LiveUpdateNotification>()
             for (sbn in active) {
                 val pkg = sbn.packageName ?: continue
                 if (pkg == ownPkg || pkg == "android" || pkg == "com.android.systemui") continue
@@ -160,6 +214,28 @@ class LauncherNotificationListenerService : NotificationListenerService() {
                 val extras = n.extras
                 val title = extras?.getCharSequence("android.title")?.toString().orEmpty().trim()
                 val text = extras?.getCharSequence("android.text")?.toString().orEmpty().trim()
+                if (isOngoing && title.isNotBlank() && n.category != android.app.Notification.CATEGORY_TRANSPORT) {
+                    val isPromoted = extras?.getBoolean("android.requestPromotedOngoing", false) == true
+                    val maxP = extras?.getInt("android.progressMax", 0) ?: 0
+                    val curP = extras?.getInt("android.progress", 0) ?: 0
+                    val prog = if (maxP > 0) (curP.toFloat() / maxP.toFloat()).coerceIn(0f, 1f) else null
+                    val cat = n.category.orEmpty()
+                    val relevant = isPromoted || prog != null || cat in PROMOTED_CATEGORIES
+                    if (relevant) {
+                        ongoingChips.add(
+                            LiveUpdateNotification(
+                                key = sbn.key,
+                                packageName = pkg,
+                                title = title,
+                                text = text,
+                                category = cat.ifBlank { "ongoing" },
+                                progress = prog,
+                                contentIntent = n.contentIntent,
+                                postTimeMs = sbn.postTime,
+                            ),
+                        )
+                    }
+                }
                 if (isOngoing && title.isBlank() && text.isBlank()) continue
                 if (isOngoing && (n.category == android.app.Notification.CATEGORY_SERVICE || n.category == android.app.Notification.CATEGORY_TRANSPORT)) continue
                 grouped.getOrPut(pkg) { mutableListOf() }.add(sbn)
@@ -178,7 +254,21 @@ class LauncherNotificationListenerService : NotificationListenerService() {
                 )
             }
             _badges.value = next
+            _liveUpdates.value = ongoingChips
+                .sortedByDescending { it.postTimeMs }
+                .distinctBy { "${it.packageName}:${it.title}" }
+                .take(4)
         }
+
+        private val PROMOTED_CATEGORIES = setOf(
+            android.app.Notification.CATEGORY_CALL,
+            android.app.Notification.CATEGORY_NAVIGATION,
+            android.app.Notification.CATEGORY_PROGRESS,
+            android.app.Notification.CATEGORY_STATUS,
+            android.app.Notification.CATEGORY_STOPWATCH,
+            android.app.Notification.CATEGORY_ALARM,
+            android.app.Notification.CATEGORY_WORKOUT,
+        )
 
         fun dismissBadgeNotification(key: String): Boolean {
             val svc = instance ?: return false
@@ -206,7 +296,7 @@ class LauncherNotificationListenerService : NotificationListenerService() {
                 ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
                 ?: md?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
             val actions = pb?.actions ?: 0L
-            _media.value = ActiveMediaSnapshot(
+            val snap = ActiveMediaSnapshot(
                 state = mappedState,
                 title = md?.getString(MediaMetadata.METADATA_KEY_TITLE)
                     ?: md?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE).orEmpty(),
@@ -223,12 +313,27 @@ class LauncherNotificationListenerService : NotificationListenerService() {
                 canSkipPrev = actions == 0L || (actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS) != 0L,
                 mediaHubActive = pkg.contains("mediahub", ignoreCase = true) || pkg.contains("de.fabiseitz.launcher", ignoreCase = true),
             )
+            _media.value = snap
+            // Bridge external system/TV media sessions to Dream screensaver & smart widgets.
+            if (!snap.mediaHubActive) {
+                if (snap.isActive && snap.title.isNotBlank()) {
+                    NowPlayingDreamBus.update(
+                        DreamNowPlayingSnapshot(
+                            title = snap.title,
+                            artist = snap.artist,
+                            artworkUrl = snap.artworkUri,
+                            positionMs = snap.positionMs,
+                            durationMs = snap.durationMs,
+                            isPlaying = snap.state == "playing",
+                        ),
+                    )
+                } else if (snap.state == "idle") {
+                    NowPlayingDreamBus.clear()
+                }
+            }
         }
 
-        fun refreshMediaSession(context: Context): MediaController? {
-            val msm = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager ?: return null
-            val cn = ComponentName(context, LauncherNotificationListenerService::class.java)
-            val controllers = runCatching { msm.getActiveSessions(cn) }.getOrDefault(emptyList())
+        private fun updateFromControllers(controllers: List<MediaController>): MediaController? {
             val active = controllers.firstOrNull {
                 it.playbackState?.state == PlaybackState.STATE_PLAYING
             } ?: controllers.firstOrNull()
@@ -245,6 +350,13 @@ class LauncherNotificationListenerService : NotificationListenerService() {
             }
             publishFromController(active)
             return active
+        }
+
+        fun refreshMediaSession(context: Context): MediaController? {
+            val msm = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager ?: return null
+            val cn = ComponentName(context, LauncherNotificationListenerService::class.java)
+            val controllers = runCatching { msm.getActiveSessions(cn) }.getOrDefault(emptyList())
+            return updateFromControllers(controllers)
         }
 
         fun openActiveApp(context: Context): Boolean {

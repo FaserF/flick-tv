@@ -7,6 +7,9 @@
             android:exported="true"
             android:label="Hermes Agent Ambient Screensaver"
             android:permission="android.permission.BIND_DREAM_SERVICE">
+            <meta-data
+                android:name="android.service.dream"
+                android:resource="@xml/hermes_dream_info" />
             <intent-filter>
                 <action android:name="android.service.dreams.DreamService" />
                 <category android:name="android.intent.category.DEFAULT" />
