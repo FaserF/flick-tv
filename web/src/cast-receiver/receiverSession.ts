@@ -77,7 +77,11 @@ export function parseReceiverSession(raw: unknown): ReceiverSessionPayload | nul
   if (!raw || typeof raw !== "object") return null;
   const envelope = raw as Record<string, unknown>;
   const data = (
-    envelope.session && typeof envelope.session === "object" ? envelope.session : envelope
+    envelope.payload && typeof envelope.payload === "object"
+      ? envelope.payload
+      : envelope.session && typeof envelope.session === "object"
+        ? envelope.session
+        : envelope
   ) as Record<string, unknown>;
   const kind = typeof data.kind === "string" ? data.kind : "";
   const title = typeof data.title === "string" ? data.title : "";

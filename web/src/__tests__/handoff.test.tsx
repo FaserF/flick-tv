@@ -12,6 +12,20 @@ import { WanApprovalDialog } from "../components/handoff/WanApprovalDialog";
 import { ProximityHandoffBanner } from "../components/handoff/ProximityHandoffBanner";
 import { ContinuityDockBar } from "../components/handoff/ContinuityDockBar";
 import {
+  normalizeApprovalRequest,
+  normalizeClipboardEntry,
+  normalizeHandoffTarget,
+  normalizeLiveActivity,
+} from "../lib/handoffNormalize";
+import {
+  deleteClipboardEntry,
+  deleteLiveActivity,
+  pullHandoffFromDevice,
+  saveProximityRule,
+  syncTogetherHandoff,
+  uploadHandoffFile,
+} from "../lib/handoffApi";
+import {
   buildReceiverView,
   extractTokenFromCastMessage,
   extractTokenFromSearch,
@@ -307,5 +321,133 @@ describe("CAF v3 Cast Receiver session parsing", () => {
     expect(view.view).toBe("dbf_departures");
     expect(view.safeUrl).toBeNull();
     expect(view.entries[0]).toEqual({ label: "S6", value: "14:12", meta: "Gleis 2" });
+  });
+
+  it("unwraps server envelope.payload format returned by GET /api/v1/handoff/receiver-session/{token}", () => {
+    const parsed = parseReceiverSession({
+      ok: true,
+      user_id: "owner",
+      payload: {
+        kind: "virtual_app",
+        title: "Hermes Status",
+        virtual_app_id: "hermes",
+        virtual_app_state_json: JSON.stringify({ status: "online", active_runs: 2 }),
+      },
+    });
+    expect(parsed).not.toBeNull();
+    const view = buildReceiverView(parsed);
+    expect(view.view).toBe("hermes");
+    expect(view.title).toBe("Hermes Status");
+    expect(view.entries).toContainEqual({ label: "status", value: "online" });
+  });
+});
+
+describe("server-hub wire format alignment", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("normalizes HandoffDeviceGroup, approval, clipboard, and live-activity envelopes", () => {
+    const target = normalizeHandoffTarget({
+      device_key: "ip:198.51.100.50",
+      name: "Living Room TV",
+      preferred_target_id: "peer_tv",
+      preferred_protocol: "faserf_peer",
+      active_app: "media",
+      active_state: "playing",
+      supports_video: true,
+      routes: [
+        { target_id: "peer_tv", protocol: "faserf_peer", supports_video: true },
+        { target_id: "cc_tv", protocol: "google_cast", supports_video: true },
+      ],
+    });
+    expect(target?.id).toBe("peer_tv");
+    expect(target?.protocol).toBe("faserf_peer");
+    expect(target?.routes).toHaveLength(2);
+    expect(deduplicateAndRankTargets("music_audio", target ? [target] : [], "cc_tv")).toHaveLength(0);
+
+    const approval = normalizeApprovalRequest({
+      type: "handoff_approval_required",
+      handoff: {
+        handoff_id: "hf_wan",
+        source_device: "travel_phone",
+        trust_zone: "remote_wan",
+        payload: { kind: "cinema_video", title: "Dune" },
+      },
+    });
+    expect(approval?.handoff_id).toBe("hf_wan");
+    expect(approval?.sender_name).toBe("travel_phone");
+    expect(approval?.payload.title).toBe("Dune");
+
+    const clip = normalizeClipboardEntry({
+      entry_id: "c_42",
+      content: "Copied from phone",
+      source_device_id: "phone_1",
+      created_ts_ms: 1700000000000,
+    });
+    expect(clip).toMatchObject({ id: "c_42", text: "Copied from phone", source_device_id: "phone_1" });
+
+    const act = normalizeLiveActivity({
+      activity_id: "act_99",
+      kind: "dbf",
+      title: "ICE 618 -> Munich",
+      source_device_id: "phone_1",
+      action_route: "apps",
+      updated_ts_ms: 1700000000100,
+    });
+    expect(act).toMatchObject({ id: "act_99", title: "ICE 618 -> Munich", device_id: "phone_1", route: "apps" });
+  });
+
+  it("matches server REST paths and request/response fields", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/handoff/file")) {
+        return new Response(
+          JSON.stringify({ ok: true, token: "t1", download_url: "http://lan/api/v1/handoff/file/t1", file_name: "a.txt" }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
+
+    const upload = await uploadHandoffFile(new File(["hi"], "a.txt", { type: "text/plain" }));
+    expect(upload.ok).toBe(true);
+    expect(upload.url).toBe("http://lan/api/v1/handoff/file/t1");
+
+    await pullHandoffFromDevice("peer_a", "peer_b");
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toMatchObject({
+      requester_device_id: "peer_b",
+      source_device_id: "peer_a",
+    });
+
+    await deleteClipboardEntry("c_42");
+    expect(String(fetchMock.mock.calls[2]?.[0])).toContain("/api/v1/handoff/clipboard/c_42");
+
+    await deleteClipboardEntry();
+    expect(String(fetchMock.mock.calls[3]?.[0])).toContain("/api/v1/handoff/clipboard/all");
+
+    await deleteLiveActivity("act_99");
+    expect(String(fetchMock.mock.calls[4]?.[0])).toContain("/api/v1/handoff/live-activities/act_99");
+
+    await saveProximityRule({ room: "Office", target_id: "desk_pc", auto_switch: true });
+    expect(JSON.parse(String(fetchMock.mock.calls[5]?.[1]?.body))).toMatchObject({
+      room: "Office",
+      primary_target_id: "desk_pc",
+      auto_switch: true,
+    });
+
+    await syncTogetherHandoff({ action: "join", room_id: "ROOM7" });
+    expect(String(fetchMock.mock.calls[6]?.[0])).toContain("/api/v1/handoff/together/ROOM7/join");
+
+    await syncTogetherHandoff({ action: "sync", room_id: "ROOM7", position_ms: 15000, is_playing: true });
+    expect(String(fetchMock.mock.calls[7]?.[0])).toContain("/api/v1/handoff/together/sync");
+    expect(JSON.parse(String(fetchMock.mock.calls[7]?.[1]?.body))).toMatchObject({
+      room_id: "ROOM7",
+      position_sec: 15,
+      playing: true,
+    });
+
+    await syncTogetherHandoff({ action: "react", room_id: "ROOM7", reaction: "🔥" });
+    expect(String(fetchMock.mock.calls[8]?.[0])).toContain("/api/v1/handoff/together/react");
   });
 });

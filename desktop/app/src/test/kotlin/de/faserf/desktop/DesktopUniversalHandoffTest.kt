@@ -167,4 +167,44 @@ class DesktopUniversalHandoffTest {
         assertEquals(12_500L, room?.positionMs)
         assertEquals(2, room?.participants?.size)
     }
+
+    @Test
+    fun bridgeSendsServerCompliantControlPullAndProximityRuleBodies() = runTest {
+        val captured = mutableMapOf<String, String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        listOf("/api/v1/handoff/control", "/api/v1/handoff/pull", "/api/v1/handoff/proximity/rules").forEach { path ->
+            server.createContext(path) { ex ->
+                captured[path] = ex.requestBody.readBytes().toString(Charsets.UTF_8)
+                val out = """{"ok":true}""".toByteArray()
+                ex.responseHeaders.add("Content-Type", "application/json")
+                ex.sendResponseHeaders(200, out.size.toLong())
+                ex.responseBody.use { it.write(out) }
+            }
+        }
+        server.start()
+        try {
+            val base = "http://127.0.0.1:${server.address.port}"
+            val bridge = DesktopHandoffBridge(OkHttpClient(), { base }, { "tok" }, "win-1", "Desktop") { _, _ -> }
+
+            bridge.controlRemote("gcast:tv1", "seek", 15_000L)
+            val seekBody = JSONObject(captured.getValue("/api/v1/handoff/control"))
+            assertEquals(15_000L, seekBody.getLong("position_ms"))
+
+            bridge.controlRemote("gcast:tv1", "volume", 60)
+            val volBody = JSONObject(captured.getValue("/api/v1/handoff/control"))
+            assertEquals(0.6, volBody.getDouble("volume"), 0.001)
+
+            bridge.requestPull("pixel-1")
+            val pullBody = JSONObject(captured.getValue("/api/v1/handoff/pull"))
+            assertEquals("win-1", pullBody.getString("requester_device_id"))
+            assertEquals("pixel-1", pullBody.getString("source_device_id"))
+
+            bridge.setProximityRule("Living Room", "gcast:tv1", true)
+            val ruleBody = JSONObject(captured.getValue("/api/v1/handoff/proximity/rules"))
+            assertEquals("gcast:tv1", ruleBody.getString("primary_target_id"))
+            assertEquals(true, ruleBody.getBoolean("auto_switch"))
+        } finally {
+            server.stop(0)
+        }
+    }
 }

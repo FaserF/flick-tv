@@ -29,45 +29,57 @@ internal object ServerHandoffJsonParser {
         val type = json.optString("type").ifBlank { json.optString("event") }.lowercase()
         val data = json.optJSONObject("data") ?: json.optJSONObject("payload") ?: json
         return when (type) {
-            "handoff" -> ServerHandoffEvent.HandoffReceived(data)
-            "handoff_approval_required" -> ServerHandoffEvent.ApprovalRequired(
-                PendingWanApproval(
-                    handoffId = data.optString("handoff_id", data.optString("id")),
-                    sourceDeviceName = data.optString("source_device_name", data.optString("from_name", "Remote device")),
-                    title = data.optString("title", "Incoming handoff"),
-                    kind = data.optString("kind", "media"),
-                    trustZone = data.optString("trust_zone", "remote_wan"),
-                    remoteAddress = data.optString("remote_address"),
-                ),
-            )
+            "handoff" -> ServerHandoffEvent.HandoffReceived(json.optJSONObject("handoff") ?: data)
+            "handoff_approval_required" -> {
+                val h = json.optJSONObject("handoff") ?: data
+                val payloadObj = h.optJSONObject("payload")
+                ServerHandoffEvent.ApprovalRequired(
+                    PendingWanApproval(
+                        handoffId = h.optString("handoff_id", h.optString("id")),
+                        sourceDeviceName = h.optString("source_device", h.optString("source_device_name", h.optString("from_name", "Remote device"))),
+                        title = payloadObj?.optString("title")?.takeIf { it.isNotBlank() }
+                            ?: h.optString("title", "Incoming handoff"),
+                        kind = payloadObj?.optString("kind")?.takeIf { it.isNotBlank() }
+                            ?: h.optString("kind", "media"),
+                        trustZone = h.optString("trust_zone", "remote_wan"),
+                        remoteAddress = h.optString("remote_address"),
+                    ),
+                )
+            }
             "handoff_ack" -> ServerHandoffEvent.HandoffAck(
                 handoffId = data.optString("handoff_id", data.optString("id")),
-                ok = data.optBoolean("ok", true),
-                message = data.optString("message"),
+                ok = data.optString("status") != "rejected" && data.optBoolean("ok", true),
+                message = data.optString("message", data.optString("status")),
             )
-            "pull_request" -> ServerHandoffEvent.PullRequest(
-                requesterDeviceId = data.optString("requester_device_id", data.optString("from_device_id")),
-                requesterName = data.optString("requester_device_name", data.optString("from_name", "Peer")),
-            )
+            "pull_request" -> {
+                val reqObj = json.optJSONObject("request") ?: data
+                ServerHandoffEvent.PullRequest(
+                    requesterDeviceId = reqObj.optString("requester_device_id", reqObj.optString("from_device_id")),
+                    requesterName = reqObj.optString("requester_device_name", reqObj.optString("from_name", "Peer")),
+                )
+            }
             "activity_snapshot" -> ServerHandoffEvent.ActivitySnapshot(
-                parseContinuityList(data.optJSONArray("activities") ?: data.optJSONArray("items")),
+                parseContinuityList(json.optJSONArray("devices") ?: data.optJSONArray("activities") ?: data.optJSONArray("items")),
             )
             "live_activities" -> ServerHandoffEvent.LiveActivitiesUpdated(
-                parseLiveActivities(data.optJSONArray("activities") ?: data.optJSONArray("items")),
+                parseLiveActivities(json.optJSONArray("activities") ?: data.optJSONArray("items")),
             )
-            "clipboard_sync" -> parseClipboardEntry(data)?.let { ServerHandoffEvent.ClipboardSynced(it) }
-            "proximity_suggestion" -> ServerHandoffEvent.ProximitySuggested(
-                ProximitySuggestion(
-                    id = data.optString("id", "prox-${System.currentTimeMillis()}"),
-                    room = data.optString("room"),
-                    targetId = data.optString("target_id"),
-                    targetName = data.optString("target_name", data.optString("room", "Nearby device")),
-                    reason = data.optString("reason", "Detected nearby"),
-                    autoSwitchEnabled = data.optBoolean("auto_switch", false),
-                    confidence = data.optDouble("confidence", 0.8).toFloat(),
-                ),
-            )
-            "together_sync" -> parseTogetherState(data)?.let { ServerHandoffEvent.TogetherSynced(it) }
+            "clipboard_sync" -> parseClipboardEntry(json.optJSONObject("entry") ?: data)?.let { ServerHandoffEvent.ClipboardSynced(it) }
+            "proximity_suggestion" -> {
+                val s = json.optJSONObject("suggestion") ?: data
+                ServerHandoffEvent.ProximitySuggested(
+                    ProximitySuggestion(
+                        id = s.optString("id", "prox-${System.currentTimeMillis()}"),
+                        room = s.optString("room"),
+                        targetId = s.optString("target_id", s.optString("primary_target_id")),
+                        targetName = s.optString("target_name", s.optString("room", "Nearby device")),
+                        reason = s.optString("reason", "Detected nearby"),
+                        autoSwitchEnabled = s.optBoolean("auto_switch", false),
+                        confidence = s.optDouble("confidence", 0.8).toFloat(),
+                    ),
+                )
+            }
+            "together_sync" -> parseTogetherState(json.optJSONObject("room") ?: data)?.let { ServerHandoffEvent.TogetherSynced(it) }
             else -> null
         }
     }
@@ -77,26 +89,58 @@ internal object ServerHandoffJsonParser {
         val out = mutableListOf<HandoffTarget>()
         for (i in 0 until array.length()) {
             val o = array.optJSONObject(i) ?: continue
-            val id = o.optString("id")
+            val groupName = o.optString("name")
+            val groupRoom = o.optString("room").ifBlank { o.optString("room_name") }.takeIf { it.isNotBlank() }
+            val groupModel = o.optString("model", o.optString("model_name")).takeIf { it.isNotBlank() }
+            val groupCat = parseCategory(o.optString("device_type", o.optString("category")))
+            val groupActive = o.optString("active_state").equals("playing", ignoreCase = true) || o.optBoolean("is_active_output", false)
+            val routes = o.optJSONArray("routes")
+            if (routes != null && routes.length() > 0) {
+                for (r in 0 until routes.length()) {
+                    val route = routes.optJSONObject(r) ?: continue
+                    val targetId = route.optString("target_id")
+                    if (targetId.isBlank()) continue
+                    val proto = parseProtocol(route.optString("protocol", o.optString("preferred_protocol")))
+                    out.add(
+                        HandoffTarget(
+                            id = targetId,
+                            name = groupName.ifBlank { targetId },
+                            protocol = proto,
+                            category = groupCat,
+                            host = route.optString("host").ifBlank { o.optString("host") }.takeIf { it.isNotBlank() },
+                            port = route.optInt("port", 0).takeIf { it > 0 },
+                            supportsAudio = route.optBoolean("supports_audio", o.optBoolean("supports_audio", true)),
+                            supportsVideo = route.optBoolean("supports_video", o.optBoolean("supports_video", groupCat != HandoffDeviceCategory.SPEAKER && groupCat != HandoffDeviceCategory.SPEAKER_GROUP)),
+                            haEntityId = route.optString("entity_id", route.optString("ha_entity_id")).takeIf { it.isNotBlank() },
+                            modelName = groupModel,
+                            isPaired = !route.optBoolean("requires_pairing", false),
+                            isActiveOutput = groupActive,
+                            roomName = groupRoom,
+                            isOnline = route.optBoolean("online", o.optBoolean("online", true)),
+                        ),
+                    )
+                }
+                continue
+            }
+            val id = o.optString("preferred_target_id").ifBlank { o.optString("target_id") }.ifBlank { o.optString("id") }
             if (id.isBlank()) continue
-            val proto = parseProtocol(o.optString("protocol"))
-            val cat = parseCategory(o.optString("category", o.optString("device_type")))
+            val proto = parseProtocol(o.optString("preferred_protocol", o.optString("protocol")))
             out.add(
                 HandoffTarget(
                     id = id,
-                    name = o.optString("name", id),
+                    name = groupName.ifBlank { id },
                     protocol = proto,
-                    category = cat,
+                    category = groupCat,
                     host = o.optString("host").takeIf { it.isNotBlank() },
                     port = o.optInt("port", 0).takeIf { it > 0 },
                     supportsAudio = o.optBoolean("supports_audio", true),
-                    supportsVideo = o.optBoolean("supports_video", cat != HandoffDeviceCategory.SPEAKER && cat != HandoffDeviceCategory.SPEAKER_GROUP),
-                    haEntityId = o.optString("ha_entity_id").takeIf { it.isNotBlank() },
-                    modelName = o.optString("model_name").takeIf { it.isNotBlank() },
+                    supportsVideo = o.optBoolean("supports_video", groupCat != HandoffDeviceCategory.SPEAKER && groupCat != HandoffDeviceCategory.SPEAKER_GROUP),
+                    haEntityId = o.optString("entity_id", o.optString("ha_entity_id")).takeIf { it.isNotBlank() },
+                    modelName = groupModel,
                     isPaired = o.optBoolean("is_paired", proto == HandoffProtocol.SERVER_RELAY),
-                    isActiveOutput = o.optBoolean("is_active_output", false),
-                    roomName = o.optString("room").ifBlank { o.optString("room_name") }.takeIf { it.isNotBlank() },
-                    isOnline = o.optBoolean("is_online", true),
+                    isActiveOutput = groupActive,
+                    roomName = groupRoom,
+                    isOnline = o.optBoolean("online", o.optBoolean("is_online", true)),
                 ),
             )
         }
@@ -104,15 +148,15 @@ internal object ServerHandoffJsonParser {
     }
 
     fun parseClipboardEntry(o: JSONObject): ClipboardEntry? {
-        val text = o.optString("text")
-        val fileUrl = o.optString("file_url").ifBlank { o.optString("download_url") }.takeIf { it.isNotBlank() }
+        val text = o.optString("content").ifBlank { o.optString("text") }
+        val fileUrl = o.optString("download_url").ifBlank { o.optString("file_url") }.takeIf { it.isNotBlank() }
         if (text.isBlank() && fileUrl == null) return null
         return ClipboardEntry(
             entryId = o.optString("entry_id", o.optString("id", "cb-${System.currentTimeMillis()}")),
             text = text,
             kind = o.optString("kind", if (fileUrl != null) "file" else "text"),
-            sourceDevice = o.optString("source_device", o.optString("device_name")),
-            timestampMs = o.optLong("timestamp_ms", System.currentTimeMillis()),
+            sourceDevice = o.optString("source_device_id", o.optString("source_device", o.optString("device_name"))),
+            timestampMs = o.optLong("created_ts_ms", o.optLong("timestamp_ms", System.currentTimeMillis())),
             fileUrl = fileUrl,
             fileName = o.optString("file_name").takeIf { it.isNotBlank() },
         )

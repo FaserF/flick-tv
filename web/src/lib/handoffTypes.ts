@@ -268,6 +268,7 @@ export interface ProximitySuggestion {
 export interface RoomAutoHandoffRule {
   room: string;
   target_id?: string;
+  primary_target_id?: string;
   auto_switch: boolean;
 }
 
@@ -297,7 +298,8 @@ export function deduplicateAndRankTargets(
   const grouped = new Map<string, HandoffDeviceGroup>();
 
   for (const raw of targets) {
-    if (localDeviceId && raw.id === localDeviceId) continue;
+    const routeIds = (raw.routes ?? []).map((r) => r.target_id);
+    if (localDeviceId && (raw.id === localDeviceId || routeIds.includes(localDeviceId))) continue;
     const normHost = (raw.host ?? "").trim().toLowerCase();
     const normName = raw.name.trim().toLowerCase().replace(/\s+/g, " ");
     const key = normHost ? `host:${normHost}` : `name:${normName || raw.id}`;
