@@ -19,6 +19,7 @@ import de.faserf.privatedns.PrivateDnsMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
+import de.faserf.ecosystem.http.FaserfHttpPool
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -166,9 +167,6 @@ class ShieldDnsConnector(
     companion object {
         const val PANEL_PATH = "shielddns"
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
-        private val defaultClient = OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(8, TimeUnit.SECONDS)
-            .build()
+        private val defaultClient = FaserfHttpPool.client(connectTimeoutMs = 5_000, readTimeoutMs = 8_000)
     }
 }

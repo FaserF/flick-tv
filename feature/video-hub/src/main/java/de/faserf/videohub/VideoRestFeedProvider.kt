@@ -1,6 +1,7 @@
 package de.faserf.videohub
 
 import de.faserf.common.FaserfLogger
+import de.faserf.ecosystem.http.FaserfHttpPool
 import de.faserf.videobridge.VideoFeedItem
 import de.faserf.videobridge.VideoFeedKind
 import de.faserf.videobridge.VideoFeedShelf
@@ -23,10 +24,7 @@ object VideoRestFeedProvider {
     private const val TAG = "VideoRestFeedProvider"
     private const val DEFAULT_PIPED_BASE = "https://pipedapi.kavin.rocks"
 
-    private val defaultHttp = OkHttpClient.Builder()
-        .connectTimeout(6, TimeUnit.SECONDS)
-        .readTimeout(9, TimeUnit.SECONDS)
-        .build()
+    private val defaultHttp = FaserfHttpPool.client(connectTimeoutMs = 6_000, readTimeoutMs = 9_000)
 
     suspend fun fetchFallbackShelves(
         mediaHubUrl: String = "",

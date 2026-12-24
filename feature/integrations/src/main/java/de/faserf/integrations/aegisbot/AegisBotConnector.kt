@@ -13,6 +13,7 @@ import de.faserf.integration.PwaLaunchSpec
 import de.faserf.integration.resolveConnectionMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import de.faserf.ecosystem.http.FaserfHttpPool
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -100,9 +101,6 @@ class AegisBotConnector(
 
     companion object {
         const val PANEL_PATH = "aegisbot"
-        private val defaultClient = OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(8, TimeUnit.SECONDS)
-            .build()
+        private val defaultClient = FaserfHttpPool.client(connectTimeoutMs = 5_000, readTimeoutMs = 8_000)
     }
 }

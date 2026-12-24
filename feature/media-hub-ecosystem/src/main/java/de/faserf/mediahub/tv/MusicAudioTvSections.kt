@@ -48,7 +48,9 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import de.faserf.common.MusicRecItem
 import de.faserf.common.MusicRecShelf
 import de.faserf.common.SmartMusicDiscovery
@@ -79,7 +81,13 @@ internal fun TrackCard(track: PlaybackTrack, onClick: () -> Unit) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF1E293B))) {
                 if (track.artworkUrl.isNotBlank()) {
-                    AsyncImage(model = track.artworkUrl, contentDescription = track.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    val ctx = LocalContext.current
+                    AsyncImage(
+                        model = remember(track.artworkUrl, ctx) { ImageRequest.Builder(ctx).data(track.artworkUrl).size(408, 232).build() },
+                        contentDescription = track.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 }
                 if (track.source.isNotBlank()) {
                     Text(
@@ -136,7 +144,13 @@ internal fun MusicRecCard(item: MusicRecItem, onFocused: () -> Unit = {}, onClic
                 contentAlignment = Alignment.Center,
             ) {
                 if (item.artworkUrl.isNotBlank()) {
-                    AsyncImage(model = item.artworkUrl, contentDescription = item.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    val ctx = LocalContext.current
+                    AsyncImage(
+                        model = remember(item.artworkUrl, ctx) { ImageRequest.Builder(ctx).data(item.artworkUrl).size(328, 216).build() },
+                        contentDescription = item.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 } else {
                     Icon(Icons.Default.MusicNote, contentDescription = null, tint = accent, modifier = Modifier.size(34.dp))
                 }

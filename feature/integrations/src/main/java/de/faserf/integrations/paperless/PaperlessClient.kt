@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
+import de.faserf.ecosystem.http.FaserfHttpPool
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -94,9 +95,6 @@ class PaperlessClient(
     private fun baseUrl(): String = baseUrlProvider().trim().trimEnd('/')
 
     companion object {
-        private val defaultClient = OkHttpClient.Builder()
-            .connectTimeout(6, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
-            .build()
+        private val defaultClient = FaserfHttpPool.client(connectTimeoutMs = 6_000, readTimeoutMs = 20_000)
     }
 }

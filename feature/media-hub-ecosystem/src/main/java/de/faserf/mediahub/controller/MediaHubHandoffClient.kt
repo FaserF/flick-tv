@@ -1,5 +1,6 @@
 package de.faserf.mediahub.controller
 
+import de.faserf.ecosystem.http.FaserfHttpPool
 import de.faserf.mediacore.sync.PlaybackTrack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -17,10 +18,7 @@ data class HandoffResult(val ok: Boolean, val message: String)
  * Falls back gracefully when Media Hub is offline or unconfigured.
  */
 object MediaHubHandoffClient {
-    private val defaultHttp = OkHttpClient.Builder()
-        .connectTimeout(4, TimeUnit.SECONDS)
-        .readTimeout(6, TimeUnit.SECONDS)
-        .build()
+    private val defaultHttp = FaserfHttpPool.client(connectTimeoutMs = 4_000, readTimeoutMs = 6_000)
 
     fun buildPayload(
         targetDevice: String,

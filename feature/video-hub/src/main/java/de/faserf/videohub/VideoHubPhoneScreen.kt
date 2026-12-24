@@ -61,7 +61,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import de.faserf.common.M3ExpressiveTokens
 
 /**
@@ -363,8 +365,11 @@ private fun VideoPhoneRowCard(
                     .background(Color(0xFF152036)),
             ) {
                 if (item.thumbnailUrl.isNotBlank()) {
+                    val thumbCtx = LocalContext.current
                     AsyncImage(
-                        model = item.thumbnailUrl,
+                        model = remember(item.thumbnailUrl, thumbCtx) {
+                            ImageRequest.Builder(thumbCtx).data(item.thumbnailUrl).size(272, 156).build()
+                        },
                         contentDescription = item.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
