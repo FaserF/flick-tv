@@ -42,7 +42,7 @@ class GoogleCastExtraAdapter:
         stream_url: str,
         *,
         content_type: str = "audio/mpeg",
-        title: str = "Smart Home Launcher",
+        title: str = "Media Stream",
         artwork_url: str = "",
         is_live: bool = False,
         position_ms: int = 0,

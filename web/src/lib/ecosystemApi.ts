@@ -1,4 +1,5 @@
 import { apiJson, apiUrl } from "./api";
+import { APP_IDENTITY } from "../config/appIdentity";
 
 export interface NotificationItem {
   id: string;
@@ -211,7 +212,7 @@ export async function fetchCastDevices(refresh = false): Promise<CastDevice[]> {
   return res.devices ?? [];
 }
 
-export async function castToTarget(device: CastDevice, title = "Smart Home Launcher Hub"): Promise<{ ok?: boolean }> {
+export async function castToTarget(device: CastDevice, title = APP_IDENTITY.displayName): Promise<{ ok?: boolean }> {
   if (device.kind === "home_assistant") {
     return apiJson<{ ok?: boolean }>("/api/v1/cast/ha-play", {
       method: "POST",

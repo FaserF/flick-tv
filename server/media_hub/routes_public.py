@@ -216,10 +216,13 @@ def build_public_router(state: Any) -> APIRouter:
 
     @router.get("/manifest.webmanifest")
     async def pwa_manifest() -> JSONResponse:
+        from server.config import get_app_identity
+
+        ident = get_app_identity()
         return JSONResponse(
             {
-                "name": "Smart Home Launcher Hub",
-                "short_name": "Media Hub",
+                "name": ident.display_name,
+                "short_name": ident.short_name,
                 "start_url": ".",
                 "display": "standalone",
                 "background_color": "#08080c",
@@ -326,7 +329,13 @@ self.addEventListener('fetch', (e) => {{
 
     @router.get("/cast-receiver", response_class=HTMLResponse)
     async def cast_custom_receiver() -> HTMLResponse:
-        return HTMLResponse("""<!DOCTYPE html>
+        import html as _html
+
+        from server.config import get_app_identity
+
+        title = _html.escape(get_app_identity().display_name)
+        return HTMLResponse(
+            """<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
@@ -340,7 +349,7 @@ self.addEventListener('fetch', (e) => {{
 </head>
 <body>
   <div class="card">
-    <h1 id="title" style="margin:0 0 8px">Smart Home Launcher Hub</h1>
+    <h1 id="title" style="margin:0 0 8px">__APP_DISPLAY_NAME__</h1>
     <p id="status" style="color:#9ea0ad;margin:0 0 20px">Ready for Cast · Use TV Remote Play/Pause</p>
     <cast-media-player></cast-media-player>
   </div>
@@ -359,7 +368,8 @@ self.addEventListener('fetch', (e) => {{
     ctx.start({ disableIdleTimeout: false });
   </script>
 </body>
-</html>""")
+</html>""".replace("__APP_DISPLAY_NAME__", title)
+        )
 
     @router.get("/session/{token}", response_class=HTMLResponse)
     async def view_group_session(token: str, request: Request) -> HTMLResponse:

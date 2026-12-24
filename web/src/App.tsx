@@ -99,7 +99,7 @@ export function App() {
   const exportLocalState = useCallback((): UniversalHandoffPayload => {
     return {
       kind: route === "media" ? "music_audio" : "virtual_app",
-      title: `Smart Home Launcher · ${route}`,
+      title: `${APP_IDENTITY.displayName} · ${route}`,
       virtual_app_id: route,
       virtual_app_route: route,
     };

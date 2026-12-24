@@ -19,6 +19,8 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from server.config import APP_DISPLAY_NAME
+
 _LOGGER = logging.getLogger("media_hub.pass")
 PASS_INFO = b"mediahub-pass-v1"
 PASS_INFO_ALIASES: tuple[bytes, ...] = (b"mediahub-pass-v1", b"orpheon-pass-v1")
@@ -59,7 +61,7 @@ class PassSession:
     private_key: ec.EllipticCurvePrivateKey
     public_der: bytes
     token: bytes
-    device_name: str = "Smart Home Launcher Hub"
+    device_name: str = APP_DISPLAY_NAME
 
     def invite_uri(self) -> str:
         from urllib.parse import quote
@@ -80,7 +82,7 @@ class PassSession:
 class PassReceiver:
     """Manages active Media Hub Pass QR sessions and decrypts incoming PassCrypto boxes."""
 
-    def __init__(self, port: int = 8098, device_name: str = "Smart Home Launcher Hub") -> None:
+    def __init__(self, port: int = 8098, device_name: str = APP_DISPLAY_NAME) -> None:
         self.port = port
         self.device_name = device_name
         self.active: PassSession | None = None

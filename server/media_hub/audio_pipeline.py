@@ -8,6 +8,8 @@ import subprocess
 from collections.abc import AsyncIterator
 from typing import Any
 
+from server.config import APP_DISPLAY_NAME
+
 _LOGGER = logging.getLogger("media_hub.audio")
 
 MIME_TYPES = {
@@ -44,7 +46,7 @@ class AudioPipeline:
         self.ad_muted = muted if is_ad else self.ad_muted
         val = "1" if muted else "0"
         try:
-            subprocess.run(  # noqa: S603
+            subprocess.run(
                 ["pactl", "set-sink-mute", "mediahub_sink", val],
                 capture_output=True,
                 timeout=3,
@@ -60,7 +62,7 @@ class AudioPipeline:
         self.volume = clamped
         pct = f"{int(clamped * 100)}%"
         try:
-            subprocess.run(  # noqa: S603
+            subprocess.run(
                 ["pactl", "set-sink-volume", "mediahub_sink", pct],
                 capture_output=True,
                 timeout=3,
@@ -154,7 +156,7 @@ class AudioPipeline:
             _LOGGER.warning("Chromecast discovery unavailable: %s", exc)
             return list(cached) if cached else []
 
-    def cast_url(self, device_id: str, stream_url: str, *, title: str = "Smart Home Launcher Hub") -> bool:
+    def cast_url(self, device_id: str, stream_url: str, *, title: str = APP_DISPLAY_NAME) -> bool:
         """Cast an authenticated audio stream URL to a discovered Chromecast device."""
         cc = self._cast_devices.get(device_id)
         if cc is None:

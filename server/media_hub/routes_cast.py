@@ -13,6 +13,8 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
+from server.config import APP_DISPLAY_NAME
+
 from .auth import AuthPrincipal
 from .routes_auth_helpers import request_base_url
 
@@ -21,7 +23,7 @@ _LOGGER = logging.getLogger("media_hub.routes_cast")
 
 class CastPlayRequest(BaseModel):
     device_id: str
-    title: str = "Smart Home Launcher Hub"
+    title: str = APP_DISPLAY_NAME
 
 
 class RemoteCastUrlRequest(BaseModel):
@@ -119,7 +121,7 @@ def build_cast_router(state: Any, get_user: Any) -> APIRouter:
     ) -> dict[str, Any]:
         entity_id = str(payload.get("entity_id") or "")
         track_url = str(payload.get("track_url") or "")
-        title = str(payload.get("title") or "Smart Home Launcher Hub")
+        title = str(payload.get("title") or APP_DISPLAY_NAME)
         if not entity_id.startswith("media_player."):
             raise HTTPException(status_code=400, detail="Invalid media_player entity_id")
         sup_tok = os.getenv("SUPERVISOR_TOKEN", "")

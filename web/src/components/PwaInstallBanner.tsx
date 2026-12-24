@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Download, X } from "lucide-react";
+import { APP_IDENTITY } from "../config/appIdentity";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -44,7 +45,7 @@ export function PwaInstallBanner() {
     <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-text">
       <div className="flex items-center gap-2">
         <Download className="h-4 w-4 text-emerald-400" />
-        <span>Install Smart Home Launcher Hub as an app for offline shell &amp; quick launch.</span>
+        <span>Install {APP_IDENTITY.displayName} as an app for offline shell &amp; quick launch.</span>
       </div>
       <div className="flex items-center gap-2">
         <button

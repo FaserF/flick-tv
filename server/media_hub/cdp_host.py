@@ -230,11 +230,14 @@ class MdnsAdvertiser:
                 return
             self._zc = Zeroconf(interfaces=[ip])
             host_label = socket.gethostname()
+            from server.config import get_app_identity
+
+            identity = get_app_identity()
             props = self.build_txt_properties(ip, self.port, self.version, host_label)
             self._infos = [
                 ServiceInfo(
-                    "_mediahub-hub._tcp.local.",
-                    f"Smart Home Launcher Hub ({host_label})._mediahub-hub._tcp.local.",
+                    identity.mdns_service,
+                    f"{identity.display_name} ({host_label}).{identity.mdns_service}",
                     addresses=[socket.inet_aton(ip)],
                     port=self.port,
                     properties=props,

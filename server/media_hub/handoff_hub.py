@@ -12,6 +12,8 @@ from typing import Any
 
 import httpx
 
+from server.config import APP_DISPLAY_NAME as _APP_NAME
+
 from .cast_airplay import AirPlayCastAdapter
 from .cast_dlna import DlnaCastAdapter
 from .cast_google_extra import GoogleCastExtraAdapter
@@ -326,14 +328,12 @@ class HandoffHub:
                     title=payload.title or "YouTube",
                 )
             if payload.kind in (HandoffContentKind.VIRTUAL_APP, HandoffContentKind.WEB_URL):
-                return await self.google_extra.cast_custom_receiver_payload(
-                    route.target_id, payload.model_dump(mode="json")
-                )
+                return await self.google_extra.cast_custom_receiver_payload(route.target_id, payload.model_dump(mode="json"))
             return await self.google_extra.cast_media(
                 route.target_id,
                 stream_url,
                 content_type=payload.mime_type or ("video/mp4" if payload.kind.requires_video else "audio/mpeg"),
-                title=payload.title or "Smart Home Launcher",
+                title=payload.title or _APP_NAME,
                 artwork_url=payload.artwork_url,
                 is_live=payload.is_live or payload.kind in (HandoffContentKind.LIVE_TV, HandoffContentKind.CAMERA_STREAM),
                 position_ms=payload.position_ms,
@@ -356,9 +356,7 @@ class HandoffHub:
 
         if proto == HandoffProtocol.MATTER_CASTING:
             if payload.kind == HandoffContentKind.VIRTUAL_APP and payload.virtual_app_id:
-                return await self.matter.launch_app(
-                    route.target_id, payload.virtual_app_id, data=payload.virtual_app_state_json
-                )
+                return await self.matter.launch_app(route.target_id, payload.virtual_app_id, data=payload.virtual_app_state_json)
             return await self.matter.launch_url(route.target_id, stream_url, title=payload.title)
 
         sup_tok = os.getenv("SUPERVISOR_TOKEN", "")
@@ -373,7 +371,7 @@ class HandoffHub:
                     "entity_id": route.entity_id or route.target_id,
                     "media_content_id": stream_url,
                     "media_content_type": mtype,
-                    "extra": {"title": payload.title or "Smart Home Launcher"},
+                    "extra": {"title": payload.title or _APP_NAME},
                 },
             )
         if resp.status_code >= 400:
