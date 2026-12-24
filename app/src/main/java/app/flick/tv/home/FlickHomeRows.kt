@@ -70,7 +70,9 @@ internal data class FlickHomeRowContext(
     val seerrTrending: List<SeerrDiscoverItem>,
     val videoSubscriptions: List<VideoHubItem>,
     val videoRecommended: List<VideoHubItem>,
+    val tvInputs: List<TvInputItem>,
     val appsScroll: LazyListState,
+    val tvInputsScroll: LazyListState,
     val continueScroll: LazyListState,
     val jellyfinRecsScroll: LazyListState,
     val seerrHomeScroll: LazyListState,
@@ -131,6 +133,7 @@ internal fun LazyListScope.renderFlickHomeRows(
                             enabled = ctx.backgroundEnabled,
                             rowFocused = isRowActive && !ctx.isIdle,
                             bodyModifier = { _ -> ctx.homeFocus("feed:hero", true, false, "smart_feed", 0) },
+                            miniModifier = { index, card -> ctx.homeFocus("feed:${card.id}", index == 0, index == ctx.smartFeed.lastIndex, "smart_feed", index) },
                             onPrimaryClick = ctx.onSmartFeedClick,
                             onLongPressQr = ctx.onSmartFeedLongPressQr,
                             onQuickAction = ctx.onSmartFeedQuickAction,
@@ -155,7 +158,7 @@ internal fun LazyListScope.renderFlickHomeRows(
                                 label = "Home Assistant",
                                 icon = FlickIcons.HomeAssistant,
                                 enabled = ctx.backgroundEnabled,
-                                modifier = ctx.homeFocus("home-assistant", false, ctx.lastTopAction == "home-assistant", null, 0),
+                                modifier = ctx.homeFocus("home-assistant", false, ctx.lastTopAction == "home-assistant", "your_apps", 0),
                                 onClick = { ctx.onOpenPanel(HomePanel.HomeAssistantControls) },
                             )
                         }
@@ -189,7 +192,7 @@ internal fun LazyListScope.renderFlickHomeRows(
                                 focusedBorderWidth = 2.5.dp,
                                 focusedGlowColor = Color(0x6638BDF8),
                                 focusedGlowElevation = 14.dp,
-                                modifier = ctx.homeFocus("all-apps", ctx.displayedApps.isEmpty(), true, null, 0).width(appWidth).aspectRatio(16f / 9f),
+                                modifier = ctx.homeFocus("all-apps", ctx.displayedApps.isEmpty(), true, "your_apps", ctx.displayedApps.size).width(appWidth).aspectRatio(16f / 9f),
                             ) {
                                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Icon(Icons.Default.Apps, "All apps", Modifier.size(28.dp))
@@ -201,6 +204,26 @@ internal fun LazyListScope.renderFlickHomeRows(
                     if (ctx.state.loading && ctx.appsEmpty) SkeletonAppRow(count = 7, tileWidth = appWidth, horizontalPadding = ctx.rowStartPad)
                     if (!ctx.state.loading && ctx.child && ctx.displayedApps.isEmpty()) {
                         Text(stringResource(R.string.ui_no_allowed_apps), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = ctx.rowStartPad))
+                    }
+                }
+            }
+            "tv_inputs" -> if (!ctx.child && ctx.tvInputs.isNotEmpty()) {
+                item(key = "tv-inputs") {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.graphicsLayer { alpha = rowAlpha }.padding(vertical = rowVPad)
+                            .onFocusChanged { if (it.hasFocus) ctx.onActiveRowChange("tv_inputs") },
+                    ) {
+                        Text("TV Inputs", fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
+                        TvInputsRow(
+                            inputs = ctx.tvInputs,
+                            scrollState = ctx.tvInputsScroll,
+                            startPad = ctx.rowStartPad,
+                            enabled = ctx.backgroundEnabled,
+                            tileWidth = appWidth,
+                            focusedScale = rowStyle.cardFocusedScale,
+                            itemModifier = { idx, input -> ctx.homeFocus("tv_input:${input.id}", idx == 0, idx == ctx.tvInputs.lastIndex, "tv_inputs", idx) },
+                        )
                     }
                 }
             }

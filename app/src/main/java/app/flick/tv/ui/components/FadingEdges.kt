@@ -16,18 +16,24 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import de.faserf.designsystem.glass.FaserfGlassTier
+import de.faserf.designsystem.glass.LocalFaserfGlassTier
 
 /**
  * Applies smooth alpha fade masks to the horizontal edges of a [LazyListState] row.
  * - Left fade appears only when the row can scroll backward (`state.canScrollBackward`)
  * - Right fade appears only when the row can scroll forward (`state.canScrollForward`)
- * Uses an offscreen compositing layer with `BlendMode.DstIn` so wallpapers show cleanly through.
+ * Skips offscreen compositing when fades are inactive or on lightweight TV/OLED glass tiers.
  */
 fun Modifier.horizontalFadingEdges(
     state: LazyListState,
     startFade: Dp = 56.dp,
     endFade: Dp = 40.dp,
 ): Modifier = composed {
+    val glassTier = LocalFaserfGlassTier.current
+    if (glassTier == FaserfGlassTier.TV_TONAL_GLASS || glassTier == FaserfGlassTier.OLED_ZERO_BLUR) {
+        return@composed this
+    }
     val startFraction by animateFloatAsState(
         targetValue = if (state.canScrollBackward) 1f else 0f,
         animationSpec = tween(180),
@@ -38,6 +44,9 @@ fun Modifier.horizontalFadingEdges(
         animationSpec = tween(180),
         label = "fadeEnd",
     )
+    if (startFraction <= 0.01f && endFraction <= 0.01f) {
+        return@composed this
+    }
     this
         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithContent {

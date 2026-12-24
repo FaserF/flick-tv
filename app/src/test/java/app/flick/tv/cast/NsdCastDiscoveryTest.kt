@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package app.flick.tv.cast
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NsdCastDiscoveryTest {
+    @Test fun resolveQueueSerializesAndDrainsInOrder() {
+        val dispatched = mutableListOf<String>()
+        val queue = NsdResolveQueue<String> { item ->
+            dispatched.add(item)
+            true
+        }
+        assertTrue(queue.enqueue("LivingRoom", "LivingRoom"))
+        assertTrue(queue.enqueue("Bedroom", "Bedroom"))
+        assertTrue(queue.enqueue("Kitchen", "Kitchen"))
+        // Only the first resolve is allowed in flight at a time (prevents NSD error 3).
+        assertEquals(listOf("LivingRoom"), dispatched)
+
+        queue.complete("LivingRoom")
+        assertEquals(listOf("LivingRoom", "Bedroom"), dispatched)
+
+        queue.complete("Bedroom")
+        assertEquals(listOf("LivingRoom", "Bedroom", "Kitchen"), dispatched)
+
+        queue.complete("Kitchen")
+        assertEquals(listOf("LivingRoom", "Bedroom", "Kitchen"), dispatched)
+    }
+
+    @Test fun resolveQueueSkipsDuplicatesAndSelfRegisteredNames() {
+        val dispatched = mutableListOf<String>()
+        val queue = NsdResolveQueue<String> { item ->
+            dispatched.add(item)
+            true
+        }
+        queue.registerSelf("My-TV-Receiver")
+        assertTrue(queue.isSelf("my-tv-receiver"))
+        assertFalse(queue.enqueue("MY-TV-RECEIVER", "self"))
+        assertTrue(queue.enqueue("Peer-A", "Peer-A"))
+        assertFalse(queue.enqueue("peer-a", "Peer-A-dup"))
+        assertEquals(listOf("Peer-A"), dispatched)
+
+        queue.unregisterSelf("my-tv-receiver")
+        assertFalse(queue.isSelf("My-TV-Receiver"))
+    }
+
+    @Test fun resolveQueueContinuesWhenDispatchFailsSynchronously() {
+        val dispatched = mutableListOf<String>()
+        val queue = NsdResolveQueue<String> { item ->
+            dispatched.add(item)
+            item != "BadService"
+        }
+        assertTrue(queue.enqueue("BadService", "BadService"))
+        assertTrue(queue.enqueue("GoodService", "GoodService"))
+        assertEquals(listOf("BadService", "GoodService"), dispatched)
+    }
+}

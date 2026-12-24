@@ -1,13 +1,8 @@
 package app.flick.tv.home
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -39,7 +34,9 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,8 +57,12 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.widthIn
@@ -72,6 +73,8 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.flick.tv.profiles.Profile
 import app.flick.tv.weather.WeatherReading
+import de.faserf.designsystem.dpad.SlidingFocusPillIndicator
+import de.faserf.designsystem.motion.FaserfMotion
 
 enum class LauncherTab(val label: String, val icon: ImageVector) {
     ForYou("For you", Icons.Default.Home),
@@ -141,6 +144,7 @@ fun GoogleTvTopTabs(
     weather: WeatherReading? = null,
     onMoveDown: (() -> Unit)? = null,
     onCastClick: (() -> Unit)? = null,
+    focusActiveTabTrigger: Int = 0,
     modifier: Modifier = Modifier,
 ) {
     val navAlpha by animateFloatAsState(if (isIdle) 0.55f else 1f, tween(if (isIdle) 420 else 120), label = "navAlpha")
@@ -159,6 +163,15 @@ fun GoogleTvTopTabs(
     }
     val tabRequesters = remember { LauncherTab.entries.associateWith { FocusRequester() } }
     val activeRequester = tabRequesters[selected] ?: FocusRequester.Default
+    val tabBounds = remember { mutableStateMapOf<LauncherTab, Pair<Dp, Dp>>() }
+    var focusedTab by remember { mutableStateOf<LauncherTab?>(null) }
+    val density = LocalDensity.current
+
+    LaunchedEffect(focusActiveTabTrigger) {
+        if (focusActiveTabTrigger > 0) {
+            runCatching { activeRequester.requestFocus() }
+        }
+    }
 
     Row(
         modifier = modifier
@@ -178,82 +191,88 @@ fun GoogleTvTopTabs(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.graphicsLayer { alpha = navAlpha },
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            visibleTabs.forEach { tab ->
-                val isActive = tab == selected
-                var isTabFocused by remember { mutableStateOf(false) }
-                val collapsed = shouldCollapseActiveTab(isActive, isTabFocused)
-                val labelColor by animateColorAsState(
-                    targetValue = if (isActive) Color.White else Color(0xB8E2E8F0),
-                    animationSpec = tween(160),
-                    label = "tabColor_${tab.name}",
+        val pillTarget = tabBounds[focusedTab ?: selected]
+        Box(modifier = Modifier.graphicsLayer { alpha = navAlpha }) {
+            if (pillTarget != null) {
+                SlidingFocusPillIndicator(
+                    targetOffsetX = pillTarget.first,
+                    targetWidth = pillTarget.second,
+                    height = 38.dp,
+                    fillColor = if (focusedTab != null) Color(0xE6FFFFFF) else Color(0x28FFFFFF),
+                    borderColor = if (focusedTab != null) Color.White else Color(0x52FFFFFF),
                 )
-                Surface(
-                    onClick = { onSelect(tab) },
-                    modifier = Modifier
-                        .height(38.dp)
-                        .focusRequester(tabRequesters.getValue(tab))
-                        .onFocusChanged { isTabFocused = it.isFocused },
-                    shape = ClickableSurfaceDefaults.shape(CircleShape),
-                    colors = ClickableSurfaceDefaults.colors(
-                        containerColor = if (isActive) Color(0x28FFFFFF) else Color.Transparent,
-                        contentColor = labelColor,
-                        focusedContainerColor = Color.White,
-                        focusedContentColor = Color(0xFF0B1120),
-                    ),
-                    border = ClickableSurfaceDefaults.border(
-                        border = if (isActive) Border(BorderStroke(1.dp, Color(0x52FFFFFF)), shape = CircleShape) else Border.None,
-                        focusedBorder = Border(BorderStroke(1.5.dp, Color.White), shape = CircleShape),
-                    ),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
-                ) {
-                    Box(
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                visibleTabs.forEach { tab ->
+                    val isActive = tab == selected
+                    val isTabFocused = focusedTab == tab
+                    val labelColor by animateColorAsState(
+                        targetValue = when {
+                            isTabFocused -> Color(0xFF0B1120)
+                            isActive -> Color.White
+                            else -> Color(0xB8E2E8F0)
+                        },
+                        animationSpec = FaserfMotion.tabPill(),
+                        label = "tabColor_${tab.name}",
+                    )
+                    val iconAlpha by animateFloatAsState(
+                        targetValue = if (isActive || isTabFocused) 1f else 0f,
+                        animationSpec = FaserfMotion.tabPill(),
+                        label = "tabIconAlpha_${tab.name}",
+                    )
+                    Surface(
+                        onClick = { onSelect(tab) },
                         modifier = Modifier
                             .height(38.dp)
-                            .animateContentSize(animationSpec = tween(180)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        AnimatedContent(
-                            targetState = collapsed,
-                            transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(120)) },
-                            label = "tabMorph_${tab.name}",
-                        ) { showIconOnly ->
-                            if (showIconOnly) {
-                                Box(
-                                    modifier = Modifier.size(38.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = tab.icon,
-                                        contentDescription = tab.label,
-                                        modifier = Modifier.size(19.dp),
-                                    )
-                                }
-                            } else {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    if (isActive) {
-                                        Icon(
-                                            imageVector = tab.icon,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                    }
-                                    Text(
-                                        text = tab.label,
-                                        fontSize = 13.5.sp,
-                                        fontWeight = if (isActive || isTabFocused) FontWeight.SemiBold else FontWeight.Medium,
-                                        maxLines = 1,
-                                    )
+                            .focusRequester(tabRequesters.getValue(tab))
+                            .onGloballyPositioned { coords ->
+                                val offsetX = with(density) { coords.positionInParent().x.toDp() }
+                                val width = with(density) { coords.size.width.toDp() }
+                                val current = tabBounds[tab]
+                                if (current == null || kotlin.math.abs((current.first - offsetX).value) > 0.5f || kotlin.math.abs((current.second - width).value) > 0.5f) {
+                                    tabBounds[tab] = offsetX to width
                                 }
                             }
+                            .onFocusChanged { f ->
+                                if (f.isFocused) focusedTab = tab
+                                else if (focusedTab == tab) focusedTab = null
+                            },
+                        shape = ClickableSurfaceDefaults.shape(CircleShape),
+                        colors = ClickableSurfaceDefaults.colors(
+                            containerColor = Color.Transparent,
+                            contentColor = labelColor,
+                            focusedContainerColor = Color.Transparent,
+                            focusedContentColor = Color(0xFF0B1120),
+                        ),
+                        border = ClickableSurfaceDefaults.border(
+                            border = Border.None,
+                            focusedBorder = Border.None,
+                        ),
+                        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .height(38.dp)
+                                .padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = if (isActive && !isTabFocused) tab.label else null,
+                                modifier = Modifier
+                                    .size(16.dp)
+                                    .graphicsLayer { alpha = if (isActive || isTabFocused) iconAlpha else 0.72f },
+                            )
+                            Text(
+                                text = tab.label,
+                                fontSize = 13.5.sp,
+                                fontWeight = if (isActive || isTabFocused) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1,
+                            )
                         }
                     }
                 }

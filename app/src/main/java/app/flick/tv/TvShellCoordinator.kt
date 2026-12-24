@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -76,11 +76,13 @@ import de.faserf.mediahub.fromSeerrItem
 import de.faserf.mediahub.tv.MusicAudioTvScreen
 import de.faserf.mediahub.tv.launchMediaTarget
 import de.faserf.mediahub.tv.resolvePreferredMediaTarget
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Extracted Android TV 10-foot shell coordinator hosting [GoogleTvTopTabs],
@@ -120,8 +122,10 @@ internal fun TvShellCoordinator(
     val scope = rememberCoroutineScope()
     val pkgSet = remember(state.apps) { state.apps.map { it.packageName }.toSet() }
     var qrCard by remember { mutableStateOf<SmartFeedCard?>(null) }
-    var lastActivityMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val activityChannel = remember { Channel<Unit>(Channel.CONFLATED) }
+    val markUserActivity: () -> Unit = remember(activityChannel) { { activityChannel.trySend(Unit) } }
     var isIdle by remember { mutableStateOf(false) }
+    var headerFocusTrigger by remember { mutableIntStateOf(0) }
     var focusTabAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val widgetsFocusRequester = remember { FocusRequester() }
     val emptyPipFlow = remember { MutableStateFlow<TvCameraPipAlert?>(null) }
@@ -131,7 +135,7 @@ internal fun TvShellCoordinator(
         if (homeShortcutVersion > 0) {
             onSelectTab(LauncherTab.ForYou)
             qrCard = null
-            lastActivityMs = System.currentTimeMillis()
+            markUserActivity()
         }
     }
     val startScreensaver: () -> Unit = {
@@ -143,11 +147,19 @@ internal fun TvShellCoordinator(
                 .onFailure { err -> FaserfLogger.w("TvShell", "Failed opening screensaver settings", err) }
         }
     }
-    LaunchedEffect(ecoCfg.idleFadeSeconds, lastActivityMs) {
+    LaunchedEffect(ecoCfg.idleFadeSeconds, activityChannel) {
         isIdle = false
-        if (ecoCfg.idleFadeSeconds > 0) {
-            delay(ecoCfg.idleFadeSeconds * 1000L)
-            isIdle = true
+        val timeoutMs = ecoCfg.idleFadeSeconds * 1000L
+        if (timeoutMs <= 0L) return@LaunchedEffect
+        while (true) {
+            val event = withTimeoutOrNull(timeoutMs) { activityChannel.receive() }
+            if (event == null) {
+                isIdle = true
+                activityChannel.receive()
+                isIdle = false
+            } else {
+                isIdle = false
+            }
         }
     }
 
@@ -165,7 +177,7 @@ internal fun TvShellCoordinator(
     LaunchedEffect(smartFeed.size) { LauncherChannelPublisher.sync(context, smartFeed) }
 
     val dispatchFeedAction: (SmartFeedCard, String, String) -> Unit = { card, actionType, target ->
-        lastActivityMs = System.currentTimeMillis()
+        markUserActivity()
         when (actionType) {
             "qr_card" -> if (card.qrUrl.isNotBlank()) qrCard = card
             "ambilight_toggle" -> {
@@ -196,7 +208,7 @@ internal fun TvShellCoordinator(
 
     Box(
         modifier = Modifier.fillMaxSize().onPreviewKeyEvent { ev ->
-            if (ev.type == KeyEventType.KeyDown) lastActivityMs = System.currentTimeMillis()
+            if (ev.type == KeyEventType.KeyDown) markUserActivity()
             false
         },
     ) {
@@ -216,7 +228,7 @@ internal fun TvShellCoordinator(
                     isIdle = isIdle,
                     smartFeedRotateSeconds = tuning.smartFeedRotateSeconds,
                     smartFeedInlineQr = tuning.smartFeedInlineQr,
-                    onUserActivity = { lastActivityMs = System.currentTimeMillis() },
+                    onUserActivity = markUserActivity,
                     onBindFocusAction = activeBinder,
                     homeShortcutVersion = homeShortcutVersion,
                     onStartScreensaver = startScreensaver,
@@ -234,6 +246,7 @@ internal fun TvShellCoordinator(
                     onVideoItemClick = { vid -> scope.launch { ecosystem.videoHubController.playVideo(vid) } },
                     onOpenVideoHub = { ecosystem.openOverlay(EcosystemOverlay.Video) },
                     onOpenUnifiedSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                    onMoveToHeader = { headerFocusTrigger++ },
                 )
             } else Box(Modifier.fillMaxSize()) {
                 val subTabTopInset = SUB_TAB_TOP_INSET_DP.dp
@@ -350,13 +363,9 @@ internal fun TvShellCoordinator(
         }
 
         val miniPlayerFlow = remember(ecosystem.playbackController) {
-            flow {
-                var last: Triple<Boolean, String, Boolean>? = null
-                ecosystem.playbackController.uiState.collect { ui ->
-                    val next = Triple(ui.track != null, ui.track?.title.orEmpty(), ui.isPlaying)
-                    if (next != last) { last = next; emit(next) }
-                }
-            }
+            ecosystem.playbackController.uiState
+                .map { ui -> Triple(ui.track != null, ui.track?.title.orEmpty(), ui.isPlaying) }
+                .distinctUntilChanged()
         }
         val miniPlayer by miniPlayerFlow.collectAsStateWithLifecycle(initialValue = Triple(false, "", false))
         GoogleTvTopTabs(
@@ -375,7 +384,8 @@ internal fun TvShellCoordinator(
             notificationCount = smartFeed.count { it.id == "ha_alert" || it.id == "ha_calendar" },
             onOpenNotifications = { onShowNotificationsDrawer(true) },
             clock24 = state.settings.clock24, showWeather = state.settings.showWeather, weather = state.weather,
-            onMoveDown = { lastActivityMs = System.currentTimeMillis(); focusTabAction?.invoke() },
+            onMoveDown = { markUserActivity(); focusTabAction?.invoke() },
+            focusActiveTabTrigger = headerFocusTrigger,
             modifier = Modifier.align(Alignment.TopCenter),
         )
 
