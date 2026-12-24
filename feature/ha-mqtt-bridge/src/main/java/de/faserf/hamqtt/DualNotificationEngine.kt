@@ -112,11 +112,13 @@ class DualNotificationEngine(
     private fun postSystemNotification(noticeId: String, title: String, message: String, badge: String, channel: String) {
         val ch = if (channel == CHANNEL_UPDATES) CHANNEL_UPDATES else CHANNEL_ALERTS
         val fullTitle = if (badge.isNotBlank()) "[$badge] $title" else title
+        val groupKey = if (ch == CHANNEL_UPDATES) "System & Netzwerk" else "Haushalt & Küche"
         val notif = NotificationCompat.Builder(context, ch)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(fullTitle)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setGroup(groupKey)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .build()
