@@ -30,7 +30,7 @@ def test_accepts_x_forwarded_prefix_from_trusted_ingress(tmp_path: Path, monkeyp
 def test_rejects_x_forwarded_prefix_from_untrusted_ip(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.delenv("ADDON_API_TOKEN", raising=False)
     mgr = AuthManager(tmp_path)
-    req = _fake_request({"X-Forwarded-Prefix": "/api/hassio_ingress/abc", "X-Forwarded-Host": "ha.local"}, client_host="10.0.0.99")
+    req = _fake_request({"X-Forwarded-Prefix": "/api/hassio_ingress/abc", "X-Forwarded-Host": "ha.local"}, client_host="203.0.113.99")
     assert mgr.resolve_request(req) is None
 
 
