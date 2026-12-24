@@ -1,6 +1,7 @@
 package de.faserf.mediahub.tv
 
 import de.faserf.mediahub.R
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -20,11 +21,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -203,6 +209,14 @@ fun MusicAudioTvScreen(
         return
     }
 
+    BackHandler {
+        when {
+            showCastPicker -> showCastPicker = false
+            section != MusicTvSection.Shelves -> section = MusicTvSection.Shelves
+            else -> onBackHome()
+        }
+    }
+
     TvStreamerAmbientBackdrop(accentColor = ui.palette.vibrant) {
         Column(
             modifier = Modifier
@@ -234,6 +248,12 @@ fun MusicAudioTvScreen(
                                 Icon(Icons.Default.Cast, "Cast", modifier = Modifier.size(15.dp))
                                 Text("Cast", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
+                        }
+                        ActionChip(if (ui.shuffle) "Shuffle: ON" else "Shuffle", selected = ui.shuffle) { controller.toggleShuffle() }
+                        ActionChip("Repeat: ${ui.repeatMode}", selected = ui.repeatMode != "off") { controller.cycleRepeatMode() }
+                        if (ui.track != null) {
+                            val liked = ui.track?.id?.let { it in ui.likedTrackIds } == true
+                            ActionChip(if (liked) "Liked" else "Like", selected = liked) { controller.toggleLikeTrack() }
                         }
                         ActionChip("Now Playing", selected = true) { showFullNowPlaying = true }
                     }

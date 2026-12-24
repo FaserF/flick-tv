@@ -24,8 +24,10 @@ interface VideoHubBridgeGateway {
     fun discoverBackends(): List<InstalledVideoBackend>
     fun resolveBackend(preferredTierOrPkg: String): InstalledVideoBackend?
     suspend fun loadShelves(backend: InstalledVideoBackend): List<VideoFeedShelf>
+    suspend fun loadFallbackShelves(): List<VideoFeedShelf> = emptyList()
     fun triggerSilentRefresh(backend: InstalledVideoBackend): Boolean
     suspend fun searchProvider(backend: InstalledVideoBackend, query: String): List<VideoSearchResult>
+    suspend fun searchFallback(query: String): List<VideoSearchResult> = emptyList()
     fun launchPlayVideo(
         backend: InstalledVideoBackend,
         urlOrId: String,
@@ -50,6 +52,9 @@ interface VideoHubBridgeGateway {
 class AndroidVideoHubBridgeGateway(
     context: Context,
     notificationListenerComponent: ComponentName? = null,
+    private val mediaHubUrlProvider: () -> String = { "" },
+    private val mediaHubTokenProvider: () -> String = { "" },
+    private val pipedBaseUrlProvider: () -> String = { "https://pipedapi.kavin.rocks" },
 ) : VideoHubBridgeGateway {
     private val appContext = context.applicationContext
     private val sessionController = VideoBridgeSessionController(
@@ -63,11 +68,20 @@ class AndroidVideoHubBridgeGateway(
     override fun resolveBackend(preferredTierOrPkg: String): InstalledVideoBackend? =
         VideoBridgeResolver.resolveActiveBackend(appContext, preferredTierOrPkg)
 
-    override suspend fun loadShelves(backend: InstalledVideoBackend): List<VideoFeedShelf> =
-        VideoBridgeFeedRepository.loadShelves(
+    override suspend fun loadShelves(backend: InstalledVideoBackend): List<VideoFeedShelf> {
+        val tvShelves = VideoBridgeFeedRepository.loadShelves(
             context = appContext,
             backend = backend,
             includeFallbackTvBackends = true,
+        )
+        return if (tvShelves.any { it.items.isNotEmpty() }) tvShelves else loadFallbackShelves()
+    }
+
+    override suspend fun loadFallbackShelves(): List<VideoFeedShelf> =
+        VideoRestFeedProvider.fetchFallbackShelves(
+            mediaHubUrl = mediaHubUrlProvider(),
+            mediaHubToken = mediaHubTokenProvider(),
+            pipedBaseUrl = pipedBaseUrlProvider(),
         )
 
     override fun triggerSilentRefresh(backend: InstalledVideoBackend): Boolean =
@@ -76,11 +90,22 @@ class AndroidVideoHubBridgeGateway(
     override suspend fun searchProvider(
         backend: InstalledVideoBackend,
         query: String,
-    ): List<VideoSearchResult> = VideoBridgeSearchClient.search(
-        context = appContext,
-        backend = backend,
-        query = query,
-    )
+    ): List<VideoSearchResult> {
+        val providerResults = VideoBridgeSearchClient.search(
+            context = appContext,
+            backend = backend,
+            query = query,
+        )
+        return providerResults.ifEmpty { searchFallback(query) }
+    }
+
+    override suspend fun searchFallback(query: String): List<VideoSearchResult> =
+        VideoRestFeedProvider.searchFallback(
+            query = query,
+            mediaHubUrl = mediaHubUrlProvider(),
+            mediaHubToken = mediaHubTokenProvider(),
+            pipedBaseUrl = pipedBaseUrlProvider(),
+        )
 
     override fun launchPlayVideo(
         backend: InstalledVideoBackend,

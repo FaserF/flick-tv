@@ -183,20 +183,35 @@ fun FaserfPlaybackController.createTogetherRoom(name: String) {
     scope.launch {
         val res = api.createTogetherRoom(name.ifBlank { "Living Room" })
         if (res.ok) {
-            val code = runCatching { JSONObject(res.body).optString("code") }
-                .onFailure { FaserfLogger.w(FaserfPlaybackController.TAG, "Failed to parse room code", it) }
+            val code = runCatching {
+                val root = JSONObject(res.body)
+                root.optString("code").ifBlank { root.optJSONObject("room")?.optString("room_id").orEmpty() }
+            }.onFailure { FaserfLogger.w(FaserfPlaybackController.TAG, "Failed to parse room code", it) }
                 .getOrNull().orEmpty()
             _uiState.value = _uiState.value.copy(togetherRoomCode = code, statusMessage = "Room created: $code")
+            if (code.isNotBlank()) togetherClient.connect(code)
             refreshTogetherRooms()
         }
     }
 }
 
 fun FaserfPlaybackController.joinTogetherRoom(roomId: String) {
+    val cleanId = roomId.trim().uppercase()
+    if (cleanId.isBlank()) return
     scope.launch {
-        val res = api.joinTogetherRoom(roomId)
-        if (res.ok) _uiState.value = _uiState.value.copy(togetherRoomCode = roomId, statusMessage = "Joined room $roomId")
+        val res = api.joinTogetherRoom(cleanId)
+        if (res.ok) {
+            _uiState.value = _uiState.value.copy(togetherRoomCode = cleanId, statusMessage = "Joined room $cleanId")
+            togetherClient.connect(cleanId)
+        } else {
+            _uiState.value = _uiState.value.copy(statusMessage = "Room $cleanId not found (HTTP ${res.code}).")
+        }
     }
+}
+
+fun FaserfPlaybackController.leaveTogetherRoom() {
+    togetherClient.disconnect()
+    _uiState.value = _uiState.value.copy(togetherRoomCode = "", togetherConnected = false, statusMessage = "Left Together room.")
 }
 
 fun FaserfPlaybackController.refreshCastDevices() {

@@ -2,6 +2,7 @@ package de.faserf.mediahub.phone
 
 import de.faserf.mediahub.R
 import androidx.compose.ui.res.stringResource
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,10 +30,15 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.QueuePlayNext
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -118,8 +124,17 @@ fun MusicPhoneScreen(
             controller = controller,
             tier = tier,
             onCollapse = { expandedPlayer = false },
+            onCastClick = { expandedPlayer = false; showCastPicker = true },
         )
         return
+    }
+
+    BackHandler {
+        when {
+            showCastPicker -> showCastPicker = false
+            activeTab != MusicPhoneTab.DISCOVER -> activeTab = MusicPhoneTab.DISCOVER
+            onBack != null -> onBack()
+        }
     }
 
     Box(modifier = modifier.fillMaxSize().background(Color(0xFF060913))) {
@@ -173,6 +188,28 @@ fun MusicPhoneScreen(
                             .clickable { if (onOpenNowPlaying != null) onOpenNowPlaying() else expandedPlayer = true }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     )
+                }
+                IconButton(onClick = { controller.toggleShuffle() }, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Default.Shuffle, "Shuffle", tint = if (ui.shuffle) Color(0xFF38BDF8) else Color(0xFF94A3B8), modifier = Modifier.size(18.dp))
+                }
+                IconButton(onClick = { controller.cycleRepeatMode() }, modifier = Modifier.size(34.dp)) {
+                    Icon(
+                        if (ui.repeatMode == "one") Icons.Default.RepeatOne else Icons.Default.Repeat,
+                        "Repeat",
+                        tint = if (ui.repeatMode != "off") Color(0xFF38BDF8) else Color(0xFF94A3B8),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                if (ui.track != null) {
+                    val liked = ui.track?.id?.let { it in ui.likedTrackIds } == true
+                    IconButton(onClick = { controller.toggleLikeTrack() }, modifier = Modifier.size(34.dp)) {
+                        Icon(
+                            if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            if (liked) "Unlike" else "Like",
+                            tint = if (liked) Color(0xFFFB7185) else Color(0xFF94A3B8),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
                 IconButton(onClick = { showCastPicker = true }) {
                     Icon(Icons.Default.Cast, "Cast queue", tint = Color(0xFF38BDF8))

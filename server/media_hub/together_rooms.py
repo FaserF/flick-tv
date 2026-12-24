@@ -42,6 +42,32 @@ class TogetherRoomManager:
 
     def __init__(self) -> None:
         self._rooms: dict[str, TogetherRoom] = {}
+        self._sockets: dict[str, set[Any]] = {}
+
+    def register_socket(self, room_id: str, websocket: Any) -> None:
+        key = room_id.strip().upper()
+        self._sockets.setdefault(key, set()).add(websocket)
+
+    def unregister_socket(self, room_id: str, websocket: Any) -> None:
+        key = room_id.strip().upper()
+        bucket = self._sockets.get(key)
+        if not bucket:
+            return
+        bucket.discard(websocket)
+        if not bucket:
+            self._sockets.pop(key, None)
+
+    def get_room(self, room_id: str) -> TogetherRoom | None:
+        return self._rooms.get(room_id.strip().upper())
+
+    async def broadcast(self, room_id: str, payload: dict[str, Any]) -> None:
+        key = room_id.strip().upper()
+        sockets = list(self._sockets.get(key, ()))
+        for ws in sockets:
+            try:
+                await ws.send_json(payload)
+            except (RuntimeError, OSError):
+                self.unregister_socket(key, ws)
 
     def create_room(
         self, host_user_id: str, name: str = "Listening Room", queue_mode: str = "open_guest"

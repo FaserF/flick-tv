@@ -274,7 +274,7 @@ class MediaHubEcosystemClient(
         val base = configStore.current.mediaHubUrl.trimEnd('/')
         if (base.isBlank()) return@withContext null
         runCatching {
-            http.newCall(authReq("$base/api/settings").build()).execute().use { resp ->
+            http.newCall(authReq("$base/api/v1/ecosystem/audio-prefs").build()).execute().use { resp ->
                 if (!resp.isSuccessful) return@use null
                 val o = JSONObject(resp.body?.string().orEmpty())
                 val s = o.optJSONObject("settings") ?: o
@@ -307,7 +307,7 @@ class MediaHubEcosystemClient(
             .toString()
             .toRequestBody("application/json".toMediaType())
         runCatching {
-            http.newCall(authReq("$base/api/settings").put(body).build()).execute().use { it.isSuccessful }
+            http.newCall(authReq("$base/api/v1/ecosystem/audio-prefs").put(body).build()).execute().use { it.isSuccessful }
         }.getOrDefault(false)
     }
 }

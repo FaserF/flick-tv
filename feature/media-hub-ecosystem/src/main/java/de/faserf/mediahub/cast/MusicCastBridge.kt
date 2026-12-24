@@ -1,6 +1,8 @@
 package de.faserf.mediahub.cast
 
+import de.faserf.cast.crypto.CastPairedPeerStore
 import de.faserf.cast.crypto.InMemoryCastPairedPeerStore
+import de.faserf.cast.discovery.CastDiscovery
 import de.faserf.cast.discovery.CastDiscoverySource
 import de.faserf.cast.discovery.CastPeerRegistry
 import de.faserf.cast.discovery.CastServiceAnnouncement
@@ -16,7 +18,16 @@ import de.faserf.cinemaproto.vault.MediaServerConfig
 import de.faserf.cinemaproto.vault.MediaServerKind
 import de.faserf.common.FaserfLogger
 import de.faserf.mediacore.sync.PlaybackTrack
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Pure builders for centralized `cast-core` Music queue payloads and server access grants.
@@ -36,6 +47,20 @@ object MusicCastPayloadBuilder {
             ?.let { id -> valid.indexOfFirst { it.id == id } }
             ?.takeIf { it in valid.indices }
             ?: 0
+        val tracksMeta = JSONArray().apply {
+            valid.forEach { t ->
+                put(
+                    JSONObject()
+                        .put("id", t.id)
+                        .put("title", t.title)
+                        .put("artist", t.artist)
+                        .put("album", t.album)
+                        .put("artworkUrl", t.artworkUrl)
+                        .put("durationMs", t.durationMs)
+                        .put("source", t.source),
+                )
+            }
+        }
         return CastItem.MusicQueue(
             trackIds = valid.map { it.id },
             startIndex = startIndex,
@@ -43,6 +68,7 @@ object MusicCastPayloadBuilder {
             title = title?.takeIf { it.isNotBlank() } ?: valid[startIndex].title.takeIf { it.isNotBlank() },
             context = context,
             shuffle = shuffle,
+            tracksMetaJson = tracksMeta.toString(),
         )
     }
 
@@ -102,15 +128,24 @@ class MusicCastBridge(
     senderId: String,
     senderName: String,
     val peerRegistry: CastPeerRegistry = CastPeerRegistry(),
+    private val castDiscovery: CastDiscovery? = null,
+    pairedPeerStore: CastPairedPeerStore? = null,
     private val senderClient: CastSenderClient = CastSenderClient(
         senderId = senderId,
         senderName = senderName,
-        peerStore = InMemoryCastPairedPeerStore(),
+        peerStore = pairedPeerStore ?: InMemoryCastPairedPeerStore(),
     ),
 ) {
+    private val bridgeScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val sessionState: StateFlow<CastSessionState> = senderClient.sessionState
     val snapshot: StateFlow<CastPlaybackSnapshot?> = senderClient.latestSnapshot
-    val peers: StateFlow<List<CastServiceAnnouncement>> = peerRegistry.peers
+    val peers: StateFlow<List<CastServiceAnnouncement>> = if (castDiscovery != null) {
+        combine(peerRegistry.peers, castDiscovery.peers) { manual, discovered ->
+            (manual + discovered).distinctBy { it.id }
+        }.stateIn(bridgeScope, SharingStarted.Eagerly, peerRegistry.peers.value)
+    } else {
+        peerRegistry.peers
+    }
 
     fun connect(peer: CastServiceAnnouncement, useTls: Boolean = false) {
         senderClient.connect(peer, useTls = useTls)

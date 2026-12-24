@@ -62,10 +62,8 @@ fun launchMediaTarget(
     when (target) {
         MediaPlaybackTarget.NATIVE_MEDIA3,
         MediaPlaybackTarget.NATIVE_MUSIC,
+        MediaPlaybackTarget.NATIVE_CINEMA,
         -> onNativePlay()
-        MediaPlaybackTarget.NATIVE_CINEMA -> {
-            if (streamUrl.isNotBlank()) onNativePlay() else onExternalPlay(title, streamUrl)
-        }
         MediaPlaybackTarget.CAST_RECEIVER -> onCastPlay()
     }
 }

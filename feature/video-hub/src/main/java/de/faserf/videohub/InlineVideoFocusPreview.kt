@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.videohub
 
+import android.view.TextureView
+import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -35,18 +37,29 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
 import coil.compose.AsyncImage
 import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.designsystem.glass.LocalFaserfGlassTier
 import de.faserf.designsystem.motion.FaserfMotion
 import de.faserf.videobridge.VideoInlinePreviewResolver
 import de.faserf.videobridge.VideoInlinePreviewSpec
+import de.faserf.videobridge.VideoPreviewKind
 import kotlinx.coroutines.delay
 
 /**
- * Lightweight muted inline hover/focus video preview played inside focused YouTube/SmartTube
- * cards after a 650 ms settle debounce. Zero audio focus theft; instant cleanup on unfocus.
+ * Muted inline hover/focus video preview played inside focused Video cards after a settle debounce.
+ * Uses a real muted `ExoPlayer` (`volume = 0f`, zero audio focus theft) when a direct preview stream
+ * is available, falling back seamlessly to multi-frame storyboard Ken Burns animation on error/OLED.
  */
+@OptIn(UnstableApi::class)
 @Composable
 fun InlineVideoFocusPreview(
     focused: Boolean,
@@ -57,8 +70,11 @@ fun InlineVideoFocusPreview(
     debounceMs: Long = VideoInlinePreviewSpec.DEFAULT_FOCUS_DEBOUNCE_MS,
 ) {
     val tier = LocalFaserfGlassTier.current
+    val ctx = LocalContext.current
     var previewActive by remember(videoUrlOrId) { mutableStateOf(false) }
     var frameIdx by remember(videoUrlOrId) { mutableIntStateOf(0) }
+    var streamFailed by remember(videoUrlOrId) { mutableStateOf(false) }
+    var videoReady by remember(videoUrlOrId) { mutableStateOf(false) }
 
     val spec = remember(videoUrlOrId, thumbnailUrl, proxyPreviewBaseUrl, debounceMs) {
         VideoInlinePreviewResolver.resolve(
@@ -68,10 +84,15 @@ fun InlineVideoFocusPreview(
             debounceMs = debounceMs,
         )
     }
+    val useExoStream = previewActive &&
+        spec?.kind == VideoPreviewKind.DIRECT_STREAM &&
+        !streamFailed &&
+        tier != FaserfGlassTier.OLED_ZERO_BLUR
 
     LaunchedEffect(focused, spec?.videoId) {
         if (!focused || spec == null || tier == FaserfGlassTier.OLED_ZERO_BLUR) {
             previewActive = false
+            videoReady = false
             frameIdx = 0
             return@LaunchedEffect
         }
@@ -82,13 +103,43 @@ fun InlineVideoFocusPreview(
             val startedAt = System.currentTimeMillis()
             while (System.currentTimeMillis() - startedAt < spec.maxDurationMs) {
                 delay(1_800L)
-                frameIdx = (frameIdx + 1) % frames.size
+                if (!videoReady) frameIdx = (frameIdx + 1) % frames.size
             }
         }
     }
 
-    DisposableEffect(videoUrlOrId) {
-        onDispose { previewActive = false }
+    val previewPlayer = remember(useExoStream, spec?.primaryUrl) {
+        if (!useExoStream || spec == null) return@remember null
+        ExoPlayer.Builder(ctx)
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+                /* handleAudioFocus = */ false,
+            )
+            .build()
+            .apply {
+                volume = 0f
+                repeatMode = Player.REPEAT_MODE_ONE
+                setMediaItem(MediaItem.fromUri(spec.primaryUrl))
+                playWhenReady = true
+                prepare()
+            }
+    }
+
+    DisposableEffect(previewPlayer) {
+        val player = previewPlayer ?: return@DisposableEffect onDispose {}
+        val listener = object : Player.Listener {
+            override fun onRenderedFirstFrame() { videoReady = true }
+            override fun onPlayerError(error: PlaybackException) {
+                streamFailed = true
+                videoReady = false
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            videoReady = false
+            player.removeListener(listener)
+            player.release()
+        }
     }
 
     val motion = rememberInfiniteTransition(label = "inline_preview_kb")
@@ -101,30 +152,40 @@ fun InlineVideoFocusPreview(
 
     Box(modifier = modifier.fillMaxSize()) {
         if (previewActive && spec != null) {
-            val currentUrl = spec.fallbackFrameUrls.getOrElse(frameIdx) { spec.primaryUrl }
-            val ctx = LocalContext.current
-            AnimatedContent(
-                targetState = currentUrl,
-                transitionSpec = { fadeIn(FaserfMotion.previewFadeTween()) togetherWith fadeOut(FaserfMotion.previewFadeTween()) },
-                label = "storyboard_frame",
-            ) { url ->
-                AsyncImage(
-                    model = remember(url, ctx) {
-                        coil.request.ImageRequest.Builder(ctx)
-                            .data(url)
-                            .size(480, 270)
-                            .allowHardware(true)
-                            .crossfade(false)
-                            .build()
-                    },
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = zoom
-                            scaleY = zoom
+            if (!videoReady) {
+                val currentUrl = spec.fallbackFrameUrls.getOrElse(frameIdx) { spec.primaryUrl }
+                AnimatedContent(
+                    targetState = currentUrl,
+                    transitionSpec = { fadeIn(FaserfMotion.previewFadeTween()) togetherWith fadeOut(FaserfMotion.previewFadeTween()) },
+                    label = "storyboard_frame",
+                ) { url ->
+                    AsyncImage(
+                        model = remember(url, ctx) {
+                            coil.request.ImageRequest.Builder(ctx)
+                                .data(url)
+                                .size(480, 270)
+                                .allowHardware(true)
+                                .crossfade(false)
+                                .build()
                         },
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = zoom
+                                scaleY = zoom
+                            },
+                    )
+                }
+            }
+            if (previewPlayer != null) {
+                AndroidView(
+                    factory = { context ->
+                        TextureView(context).apply { previewPlayer.setVideoTextureView(this) }
+                    },
+                    onRelease = { view -> previewPlayer.clearVideoTextureView(view) },
+                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (videoReady) 1f else 0f },
                 )
             }
             Box(
@@ -136,7 +197,7 @@ fun InlineVideoFocusPreview(
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             ) {
                 Text(
-                    text = "PREVIEW",
+                    text = if (videoReady) "LIVE" else "PREVIEW",
                     color = Color(0xFFE2E8F0),
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,

@@ -10,6 +10,8 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import de.faserf.cast.crypto.CastPairedPeerStore
+import de.faserf.cast.discovery.CastDiscovery
 import de.faserf.cast.discovery.CastServiceAnnouncement
 import de.faserf.cinemaproto.api.MusicBitratePreset
 import de.faserf.cinemaproto.vault.MediaServerConfig
@@ -49,11 +51,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import kotlin.math.pow
 
 /**
  * App-scoped unified 100% native playback orchestrator binding Media3 `MediaController`
- * (`FaserfMediaLibraryService`), `/api/ws/playback`, `MediaHubMultiProviderApi`,
- * Jellyfin/Emby `MusicApi`, SponsorBlock skipping, sleep timer, and `cast-core` Music Queue casting.
+ * (`FaserfMediaLibraryService`), 100ms ticker (`positionMsFlow`), DSP, palette sampling,
+ * `/api/ws/playback`, `/api/ws/together/{room_id}`, SponsorBlock, sleep fade, and `cast-core`.
  */
 class FaserfPlaybackController(
     context: Context,
@@ -61,8 +64,10 @@ class FaserfPlaybackController(
     private val serverConfigProvider: () -> MediaServerConfig? = {
         JellyfinMusicRepository.configFromRuntime(configStore.current)
     },
+    castDiscovery: CastDiscovery? = null,
+    castPairedPeerStore: CastPairedPeerStore? = null,
 ) {
-    private val appContext = context.applicationContext
+    internal val appContext = context.applicationContext
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     val progressClock = PlaybackProgressClock()
@@ -80,17 +85,31 @@ class FaserfPlaybackController(
     val castBridge = MusicCastBridge(
         senderId = configStore.current.deviceId.ifBlank { "faserf-music-sender" },
         senderName = configStore.current.deviceName.ifBlank { "FaserF Music" },
+        castDiscovery = castDiscovery,
+        pairedPeerStore = castPairedPeerStore,
     )
     val socket = PlaybackSocket(
         baseUrlProvider = { configStore.current.mediaHubUrl },
         tokenProvider = { configStore.current.mediaHubToken },
     )
+    val togetherClient = TogetherRoomClient(
+        baseUrlProvider = { configStore.current.mediaHubUrl },
+        tokenProvider = { configStore.current.mediaHubToken },
+        onSync = { evt -> scope.launch { handleTogetherSync(evt) } },
+        onReaction = { emoji -> _uiState.value = _uiState.value.copy(togetherLastReaction = emoji) },
+    )
 
     internal val _uiState = MutableStateFlow(NativePlayerUiState())
     val uiState: StateFlow<NativePlayerUiState> = _uiState.asStateFlow()
-    private var mediaController: MediaController? = null
-    private var pendingMove: QueueDragMath.PendingMove? = null
+
+    internal val _positionMsFlow = MutableStateFlow(0L)
+    val positionMsFlow: StateFlow<Long> = _positionMsFlow.asStateFlow()
+
+    internal var mediaController: MediaController? = null
+    internal var pendingMove: QueueDragMath.PendingMove? = null
     private var sleepTimerJob: Job? = null
+    private var tickerJob: Job? = null
+    internal var lastSkippedTargetMs: Long = -1L
 
     init {
         val cfg = configStore.current
@@ -101,52 +120,39 @@ class FaserfPlaybackController(
         val preset = EQ_PRESETS.firstOrNull { it.name.equals(cfg.eqPresetName, ignoreCase = true) }
             ?: BiquadFilterMath.flat10Band()
         deckStateMachine.config = deckStateMachine.config.copy(
-            transitionStyle = style,
-            crossfadeSeconds = cfg.crossfadeSeconds,
-            gaplessEnabled = cfg.gaplessPreload,
-            normalizeLufs = cfg.normalizeVolume,
-            playbackSpeed = cfg.playbackSpeed,
-            playbackPitch = cfg.playbackPitch,
+            transitionStyle = style, crossfadeSeconds = cfg.crossfadeSeconds,
+            gaplessEnabled = cfg.gaplessPreload, normalizeLufs = cfg.normalizeVolume,
+            playbackSpeed = cfg.playbackSpeed, playbackPitch = cfg.playbackPitch,
             skipSilenceEnabled = cfg.skipSilence,
         )
         _uiState.value = _uiState.value.copy(
-            transitionStyle = style,
-            eqPreset = preset,
-            outputMode = output,
-            playbackSpeed = cfg.playbackSpeed,
-            playbackPitch = cfg.playbackPitch,
-            skipSilence = cfg.skipSilence,
-            shuffle = cfg.shuffleEnabled,
-            repeatMode = cfg.repeatMode,
+            transitionStyle = style, eqPreset = preset, outputMode = output,
+            playbackSpeed = cfg.playbackSpeed, playbackPitch = cfg.playbackPitch,
+            skipSilence = cfg.skipSilence, shuffle = cfg.shuffleEnabled, repeatMode = cfg.repeatMode,
         )
         bindMediaControllerAsync()
-        observeSocket()
+        startSocketObserver()
+        observeTogetherConnection()
+        tickerJob?.cancel()
+        tickerJob = launchTickerLoop()
     }
 
-    private fun observeSocket() {
+    private fun observeTogetherConnection() {
         scope.launch {
-            socket.state.collect { snap ->
-                val track = snap.track ?: _uiState.value.track
-                progressClock.update(snap.positionMs, snap.durationMs, snap.isPlaying, _uiState.value.playbackSpeed)
-                val (reconciledIds, nextPending) = QueueDragMath.reconcile(
-                    snap.queue.map { it.id },
-                    pendingMove,
-                    System.currentTimeMillis(),
-                )
-                pendingMove = nextPending
-                val byId = (snap.queue + _uiState.value.queue).associateBy { it.id }
-                _uiState.value = _uiState.value.copy(
-                    track = track,
-                    isPlaying = snap.isPlaying,
-                    positionMs = snap.positionMs,
-                    durationMs = snap.durationMs,
-                    queue = reconciledIds.mapNotNull { byId[it] }.ifEmpty { snap.queue },
-                    shuffle = snap.shuffle,
-                    repeatMode = snap.repeat,
-                )
-                drawSignal.invalidate()
+            togetherClient.connected.collect { ok ->
+                _uiState.value = _uiState.value.copy(togetherConnected = ok)
             }
         }
+    }
+
+    private fun handleTogetherSync(evt: TogetherSyncEvent) {
+        val ui = _uiState.value
+        if (evt.trackId.isNotBlank() && evt.trackId != ui.track?.id) {
+            val match = (ui.queue + ui.libraryTracks + ui.serverMusic.tracks).firstOrNull { it.id == evt.trackId }
+            if (match != null) playTrack(match, ui.queue)
+        }
+        applyTogetherSync(evt.positionMs)
+        if (evt.playing != _uiState.value.isPlaying) togglePlayPause()
     }
 
     private fun bindMediaControllerAsync() {
@@ -158,14 +164,22 @@ class FaserfPlaybackController(
                     val ctrl = future.get()
                     mediaController = ctrl
                     ctrl.playbackParameters = PlaybackParameters(_uiState.value.playbackSpeed, _uiState.value.playbackPitch)
+                    pushDspState()
                     ctrl.addListener(object : Player.Listener {
                         override fun onIsPlayingChanged(isPlaying: Boolean) {
                             if (_uiState.value.outputMode == PlaybackOutputMode.LOCAL_MEDIA3) {
                                 val pos = ctrl.currentPosition.coerceAtLeast(0L)
                                 val dur = ctrl.duration.takeIf { it > 0L } ?: _uiState.value.durationMs
                                 progressClock.update(pos, dur, isPlaying, _uiState.value.playbackSpeed)
+                                _positionMsFlow.value = pos
                                 _uiState.value = _uiState.value.copy(isPlaying = isPlaying, positionMs = pos, durationMs = dur)
                                 drawSignal.invalidate()
+                            }
+                        }
+
+                        override fun onPlaybackStateChanged(playbackState: Int) {
+                            if (playbackState == Player.STATE_ENDED && _uiState.value.outputMode == PlaybackOutputMode.LOCAL_MEDIA3) {
+                                handleTrackEndedInternal()
                             }
                         }
                     })
@@ -177,23 +191,21 @@ class FaserfPlaybackController(
     fun playTrack(track: PlaybackTrack, queue: List<PlaybackTrack> = _uiState.value.queue) {
         val nextQueue = queue.ifEmpty { listOf(track) }
         val bitrate = _uiState.value.musicBitratePreset
+        lastSkippedTargetMs = -1L
         progressClock.update(0L, track.durationMs, true, _uiState.value.playbackSpeed)
+        _positionMsFlow.value = 0L
         _uiState.value = _uiState.value.copy(
-            track = track,
-            isPlaying = true,
-            positionMs = 0L,
-            durationMs = track.durationMs,
-            queue = nextQueue,
-            codecBadge = "${providerBadgeLabel(track.source)} · ${bitrate.label}",
-            lyrics = emptyList(),
-            sponsorSegments = emptyList(),
+            track = track, isPlaying = true, positionMs = 0L, durationMs = track.durationMs,
+            queue = nextQueue, codecBadge = "${providerBadgeLabel(track.source)} · ${bitrate.label}",
+            lyrics = emptyList(), sponsorSegments = emptyList(),
         )
         drawSignal.invalidate()
+        launchPaletteSample(track)
         scope.launch {
             if (_uiState.value.outputMode == PlaybackOutputMode.LOCAL_MEDIA3) {
-                val url = resolvePlayableUrl(track, bitrate)
-                if (!url.isNullOrBlank()) {
-                    loadIntoMediaController(track, url)
+                val resolved = resolvePlayableUrl(track, bitrate)
+                if (resolved != null && resolved.url.isNotBlank()) {
+                    loadIntoMediaController(track, resolved)
                 } else {
                     _uiState.value = _uiState.value.copy(statusMessage = "Stream unavailable for ${track.title}")
                 }
@@ -201,51 +213,26 @@ class FaserfPlaybackController(
             launch { loadLyricsForTrack(track) }
             launch { loadSponsorSegmentsForTrack(track) }
             socket.sendCommand(JSONObject().put("action", "play").put("track_id", track.id))
+            if (_uiState.value.togetherConnected) togetherClient.sendSync(track.id, 0L, true)
         }
     }
 
-    private suspend fun resolvePlayableUrl(track: PlaybackTrack, bitrate: MusicBitratePreset): String? {
-        val provider = MusicSourceProvider.fromRaw(track.source)
-        if (provider == MusicSourceProvider.JELLYFIN || provider == MusicSourceProvider.EMBY) {
-            return serverMusicRepo.buildStreamUrl(track.id, bitrate)
-        }
-        if (track.uri.startsWith("http://") || track.uri.startsWith("https://")) {
-            return track.uri
-        }
-        if (!configStore.current.mediaHubConfigured) return null
-        val resolved = multiProviderApi.resolveStreamUrl(
-            trackId = track.id,
-            provider = provider,
-            qualityKbps = bitrate.toKbpsOrDefault(),
-            title = track.title,
-            artist = track.artist,
-            album = track.album,
-            durationMs = track.durationMs,
+    private fun loadIntoMediaController(track: PlaybackTrack, resolved: ResolvedPlayback) {
+        val mc = mediaController ?: return
+        sendHeadersCommand(mc, resolved.url, resolved.headers)
+        sendVolumeCommand(mc, 1f)
+        mc.setMediaItem(
+            MediaItem.Builder().setMediaId(track.id).setUri(resolved.url).setMediaMetadata(
+                MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist)
+                    .setAlbumTitle(track.album)
+                    .setArtworkUri(track.artworkUrl.takeIf { it.isNotBlank() }?.let(Uri::parse))
+                    .build(),
+            ).build(),
         )
-        return resolved?.url?.takeIf { it.isNotBlank() }
-            ?: resolved?.proxyFallbackUrl?.takeIf { it.isNotBlank() }
-            ?: api.audioStreamUrl(track.id)
-    }
-
-    private fun loadIntoMediaController(track: PlaybackTrack, url: String) {
-        mediaController?.let { mc ->
-            mc.setMediaItem(
-                MediaItem.Builder()
-                    .setMediaId(track.id)
-                    .setUri(url)
-                    .setMediaMetadata(
-                        MediaMetadata.Builder()
-                            .setTitle(track.title)
-                            .setArtist(track.artist)
-                            .setAlbumTitle(track.album)
-                            .setArtworkUri(track.artworkUrl.takeIf { it.isNotBlank() }?.let(Uri::parse))
-                            .build(),
-                    ).build(),
-            )
-            mc.playbackParameters = PlaybackParameters(_uiState.value.playbackSpeed, _uiState.value.playbackPitch)
-            mc.prepare()
-            mc.play()
-        }
+        mc.playbackParameters = PlaybackParameters(_uiState.value.playbackSpeed, _uiState.value.playbackPitch)
+        pushDspState()
+        mc.prepare()
+        mc.play()
     }
 
     fun togglePlayPause() {
@@ -253,12 +240,16 @@ class FaserfPlaybackController(
         val pos = mediaController?.currentPosition?.takeIf { _uiState.value.outputMode == PlaybackOutputMode.LOCAL_MEDIA3 }
             ?: progressClock.currentPositionMs()
         progressClock.update(pos, _uiState.value.durationMs, next, _uiState.value.playbackSpeed)
+        _positionMsFlow.value = pos
         _uiState.value = _uiState.value.copy(isPlaying = next, positionMs = pos)
         drawSignal.invalidate()
         if (_uiState.value.outputMode == PlaybackOutputMode.LOCAL_MEDIA3) {
             if (next) mediaController?.play() else mediaController?.pause()
         }
         scope.launch { socket.sendCommand(JSONObject().put("action", if (next) "play" else "pause")) }
+        if (_uiState.value.togetherConnected) {
+            _uiState.value.track?.id?.let { togetherClient.sendSync(it, pos, next) }
+        }
     }
 
     fun seekToFraction(fraction: Float) =
@@ -270,22 +261,18 @@ class FaserfPlaybackController(
             WaterfallStreamResolver.findSkipTargetMs(clamped, _uiState.value.sponsorSegments) ?: clamped
         } else clamped
         progressClock.update(target, _uiState.value.durationMs, _uiState.value.isPlaying, _uiState.value.playbackSpeed)
+        _positionMsFlow.value = target
         _uiState.value = _uiState.value.copy(positionMs = target)
         drawSignal.invalidate()
         if (_uiState.value.outputMode == PlaybackOutputMode.LOCAL_MEDIA3) mediaController?.seekTo(target)
         scope.launch { socket.sendCommand(JSONObject().put("action", "seek").put("position_ms", target)) }
+        if (_uiState.value.togetherConnected) {
+            _uiState.value.track?.id?.let { togetherClient.sendSync(it, target, _uiState.value.isPlaying) }
+        }
     }
 
-    fun skipNext() = skipBy(1)
-    fun skipPrevious() = skipBy(-1)
-
-    private fun skipBy(delta: Int) {
-        val list = _uiState.value.queue
-        if (list.isEmpty()) return
-        val idx = list.indexOfFirst { it.id == _uiState.value.track?.id }.takeIf { it >= 0 } ?: 0
-        val nextIdx = ((idx + delta) % list.size + list.size) % list.size
-        playTrack(list[nextIdx], list)
-    }
+    fun skipNext() = computeNextQueueIndex(1)?.let { playTrack(_uiState.value.queue[it], _uiState.value.queue) }
+    fun skipPrevious() = computeNextQueueIndex(-1)?.let { playTrack(_uiState.value.queue[it], _uiState.value.queue) }
 
     fun toggleShuffle() {
         val next = !_uiState.value.shuffle
@@ -300,11 +287,19 @@ class FaserfPlaybackController(
         configStore.update { it.copy(repeatMode = next) }
         _uiState.value = _uiState.value.copy(repeatMode = next)
         mediaController?.repeatMode = when (next) {
-            "all" -> Player.REPEAT_MODE_ALL
-            "one" -> Player.REPEAT_MODE_ONE
-            else -> Player.REPEAT_MODE_OFF
+            "all" -> Player.REPEAT_MODE_ALL; "one" -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF
         }
         scope.launch { socket.sendCommand(JSONObject().put("action", "repeat").put("mode", next)) }
+    }
+
+    fun toggleLikeTrack(trackId: String = _uiState.value.track?.id.orEmpty()) {
+        if (trackId.isBlank()) return
+        val cur = _uiState.value.likedTrackIds
+        val liked = trackId !in cur
+        _uiState.value = _uiState.value.copy(
+            likedTrackIds = if (liked) cur + trackId else cur - trackId,
+            statusMessage = if (liked) "Saved to Liked Songs" else "Removed from Liked Songs",
+        )
     }
 
     fun setOutputMode(mode: PlaybackOutputMode) {
@@ -315,26 +310,19 @@ class FaserfPlaybackController(
 
     fun setProviderFilter(filter: MusicProviderFilter) {
         _uiState.value = _uiState.value.copy(activeProviderFilter = filter)
-        if (filter == MusicProviderFilter.JELLYFIN_EMBY && _uiState.value.serverMusic.tracks.isEmpty()) {
-            refreshServerMusic()
-        }
+        if (filter == MusicProviderFilter.JELLYFIN_EMBY && _uiState.value.serverMusic.tracks.isEmpty()) refreshServerMusic()
     }
 
     fun setMusicBitratePreset(preset: MusicBitratePreset) {
-        _uiState.value = _uiState.value.copy(
-            musicBitratePreset = preset,
-            statusMessage = "Audio quality: ${preset.label}",
-        )
+        _uiState.value = _uiState.value.copy(musicBitratePreset = preset, statusMessage = "Audio quality: ${preset.label}")
     }
 
     fun playNext(track: PlaybackTrack) = updateQueue(
-        MusicQueueOperations.playNext(_uiState.value.queue, _uiState.value.track?.id, track),
-        "Playing next: ${track.title}",
+        MusicQueueOperations.playNext(_uiState.value.queue, _uiState.value.track?.id, track), "Playing next: ${track.title}",
     )
 
     fun addToQueue(track: PlaybackTrack) = updateQueue(
-        MusicQueueOperations.addToQueue(_uiState.value.queue, track),
-        "Queued: ${track.title}",
+        MusicQueueOperations.addToQueue(_uiState.value.queue, track), "Queued: ${track.title}",
     )
 
     fun removeFromQueue(index: Int) {
@@ -350,41 +338,33 @@ class FaserfPlaybackController(
     fun reorderQueue(fromIndex: Int, toIndex: Int) {
         val next = MusicQueueOperations.move(_uiState.value.queue, fromIndex, toIndex)
         if (next === _uiState.value.queue) return
-        val ids = next.map { it.id }
-        pendingMove = QueueDragMath.PendingMove(ids, createdAtMs = System.currentTimeMillis())
+        pendingMove = QueueDragMath.PendingMove(next.map { it.id }, createdAtMs = System.currentTimeMillis())
         updateQueue(next)
     }
 
     private fun updateQueue(next: List<PlaybackTrack>, message: String? = null) {
         _uiState.value = _uiState.value.copy(queue = next, statusMessage = message ?: _uiState.value.statusMessage)
-        outbox.enqueue(
-            OutboxMutation(
-                kind = MutationKind.QUEUE_SAVE,
-                payloadJson = JSONObject().put("ids", next.map { it.id }).toString(),
-                timestampMs = System.currentTimeMillis(),
-            ),
-        )
+        outbox.enqueue(OutboxMutation(MutationKind.QUEUE_SAVE, JSONObject().put("ids", next.map { it.id }).toString(), System.currentTimeMillis()))
         scope.launch { api.syncOutbox(outbox.toBatchRequestJson()) }
     }
 
-    fun setVisualMode(mode: PlayerVisualMode) {
-        _uiState.value = _uiState.value.copy(visualMode = mode)
-    }
+    fun setVisualMode(mode: PlayerVisualMode) { _uiState.value = _uiState.value.copy(visualMode = mode) }
 
     fun setTransitionStyle(style: TransitionStyle) {
         deckStateMachine.config = deckStateMachine.config.copy(transitionStyle = style)
         configStore.update { it.copy(audioTransitionStyle = style.name) }
         _uiState.value = _uiState.value.copy(transitionStyle = style)
+        pushDspState()
     }
 
     fun setEqPreset(preset: EqPreset) {
         configStore.update { it.copy(eqPresetName = preset.name) }
         _uiState.value = _uiState.value.copy(eqPreset = preset, statusMessage = "EQ: ${preset.name}")
+        pushDspState()
     }
 
     fun setSpeedAndPitch(speed: Float, pitch: Float) {
-        val s = speed.coerceIn(0.5f, 2.0f)
-        val p = pitch.coerceIn(0.5f, 2.0f)
+        val s = speed.coerceIn(0.5f, 2.0f); val p = pitch.coerceIn(0.5f, 2.0f)
         deckStateMachine.config = deckStateMachine.config.copy(playbackSpeed = s, playbackPitch = p)
         configStore.update { it.copy(playbackSpeed = s, playbackPitch = p) }
         mediaController?.playbackParameters = PlaybackParameters(s, p)
@@ -397,13 +377,18 @@ class FaserfPlaybackController(
         val endMs = if (mins > 0) System.currentTimeMillis() + mins * 60_000L else null
         deckStateMachine.config = deckStateMachine.config.copy(sleepTimerEndEpochMs = endMs)
         _uiState.value = _uiState.value.copy(sleepTimerMinutes = mins, sleepTimerRemainingSec = mins * 60)
+        if (mins == 0) sendVolumeCommand(mediaController, 1f)
         if (mins > 0 && endMs != null) {
             sleepTimerJob = scope.launch {
                 while (true) {
                     val remainingSec = ((endMs - System.currentTimeMillis()) / 1_000L).toInt().coerceAtLeast(0)
                     _uiState.value = _uiState.value.copy(sleepTimerRemainingSec = remainingSec)
+                    if (remainingSec in 1..15) {
+                        sendVolumeCommand(mediaController, (remainingSec / 15f).pow(2f).coerceIn(0.02f, 1f))
+                    }
                     if (remainingSec <= 0) {
                         if (_uiState.value.isPlaying) togglePlayPause()
+                        sendVolumeCommand(mediaController, 1f)
                         _uiState.value = _uiState.value.copy(sleepTimerMinutes = 0, statusMessage = "Sleep timer paused playback.")
                         break
                     }
@@ -417,6 +402,7 @@ class FaserfPlaybackController(
         deckStateMachine.config = deckStateMachine.config.copy(skipSilenceEnabled = enabled)
         configStore.update { it.copy(skipSilence = enabled) }
         _uiState.value = _uiState.value.copy(skipSilence = enabled)
+        pushDspState()
     }
 
     fun castCurrentQueueTo(peer: CastServiceAnnouncement) {
@@ -426,11 +412,7 @@ class FaserfPlaybackController(
             serverConfig = serverMusicRepo.currentConfig(),
             fallbackBaseUrl = configStore.current.mediaHubUrl,
             fallbackToken = configStore.current.mediaHubToken,
-        )
-        if (access == null) {
-            _uiState.value = snap.copy(statusMessage = "Configure Media Hub or Jellyfin/Emby to cast queue.")
-            return
-        }
+        ) ?: return run { _uiState.value = snap.copy(statusMessage = "Configure Media Hub or Jellyfin/Emby to cast queue.") }
         val pos = progressClock.currentPositionMs().coerceAtLeast(snap.positionMs)
         val result = castBridge.castMusicQueue(access, snap.queue, snap.track?.id, pos, snap.shuffle, snap.track?.title)
         _uiState.value = snap.copy(
@@ -448,34 +430,37 @@ class FaserfPlaybackController(
     }
 
     fun transitionFrame(progress01: Float) = TransitionEngine.evaluate(_uiState.value.transitionStyle, progress01)
-
     fun connect() { socket.connect() }
-    fun disconnect() { socket.close() }
+    fun disconnect() { togetherClient.disconnect(); socket.close() }
 
     companion object {
         internal const val TAG = "FaserfPlaybackCtrl"
 
-        private fun buildPreset(name: String, gains: DoubleArray): EqPreset = EqPreset(
-            name = name,
-            preampDb = 0.0,
-            bands = BiquadFilterMath.ISO_10_BAND_HZ.mapIndexed { idx, freq ->
-                EqBand(freqHz = freq, gainDb = gains.getOrElse(idx) { 0.0 })
-            },
-        )
-
         val EQ_PRESETS = listOf(
             BiquadFilterMath.flat10Band(),
-            buildPreset("Bass Boost", doubleArrayOf(5.0, 4.0, 2.5, 0.5, 0.0, 0.0, 0.0, 0.5, 1.0, 1.5)),
-            buildPreset("Vocal", doubleArrayOf(-2.0, -1.0, 1.0, 3.0, 4.0, 3.0, 1.5, 0.0, -1.0, -1.5)),
-            buildPreset("Acoustic", doubleArrayOf(2.0, 1.5, 1.0, 0.0, 1.0, 2.0, 2.5, 2.0, 1.0, 0.5)),
-            buildPreset("Late Night", doubleArrayOf(-3.0, -2.0, 0.0, 1.5, 2.0, 1.5, 0.0, -1.5, -2.5, -3.5)),
+            buildEqPreset("Bass Boost", doubleArrayOf(5.0, 4.0, 2.5, 0.5, 0.0, 0.0, 0.0, 0.5, 1.0, 1.5)),
+            buildEqPreset("Vocal", doubleArrayOf(-2.0, -1.0, 1.0, 3.0, 4.0, 3.0, 1.5, 0.0, -1.0, -1.5)),
+            buildEqPreset("Acoustic", doubleArrayOf(2.0, 1.5, 1.0, 0.0, 1.0, 2.0, 2.5, 2.0, 1.0, 0.5)),
+            buildEqPreset("Late Night", doubleArrayOf(-3.0, -2.0, 0.0, 1.5, 2.0, 1.5, 0.0, -1.5, -2.5, -3.5)),
         )
 
         @Volatile private var instance: FaserfPlaybackController? = null
 
-        fun getOrCreate(context: Context, configStore: EcosystemConfigStore): FaserfPlaybackController =
+        fun getOrCreate(
+            context: Context,
+            configStore: EcosystemConfigStore,
+            serverConfigProvider: (() -> MediaServerConfig?)? = null,
+            castDiscovery: CastDiscovery? = null,
+            castPairedPeerStore: CastPairedPeerStore? = null,
+        ): FaserfPlaybackController =
             instance ?: synchronized(this) {
-                instance ?: FaserfPlaybackController(context, configStore).also { instance = it }
+                instance ?: FaserfPlaybackController(
+                    context = context,
+                    configStore = configStore,
+                    serverConfigProvider = serverConfigProvider ?: { JellyfinMusicRepository.configFromRuntime(configStore.current) },
+                    castDiscovery = castDiscovery,
+                    castPairedPeerStore = castPairedPeerStore,
+                ).also { instance = it }
             }
     }
 }

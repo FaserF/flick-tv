@@ -3,9 +3,8 @@ package de.faserf.mediahub.tv
 import de.faserf.mediahub.R
 import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,6 +25,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Brightness2
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhoneAndroid
@@ -49,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -88,6 +90,11 @@ fun TvNowPlayingScreen(
     var showQueue by remember { mutableStateOf(false) }
     var chromeVisible by remember { mutableStateOf(true) }
     var lastActivityMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val chromeAlpha by animateFloatAsState(
+        targetValue = if (chromeVisible) 1f else 0.14f,
+        animationSpec = tween(durationMillis = 360),
+        label = "tv_now_playing_chrome_alpha",
+    )
 
     LaunchedEffect(lastActivityMs, oledBlackout) {
         if (oledBlackout) return@LaunchedEffect
@@ -174,37 +181,44 @@ fun TvNowPlayingScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                ElasticThinScrubber(
-                    fraction = controller.progressClock.fraction(),
-                    durationMs = ui.durationMs,
-                    onSeekFraction = controller::seekToFraction,
-                    activeColor = Color(0xFF38BDF8),
-                )
-                AnimatedVisibility(visible = chromeVisible, enter = fadeIn(), exit = fadeOut()) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TvTransportBtn(Icons.Default.Shuffle, if (ui.shuffle) "Shuffle ON" else "Shuffle OFF", onClick = controller::toggleShuffle, primary = ui.shuffle)
-                        TvTransportBtn(Icons.Default.SkipPrevious, "Previous", controller::skipPrevious)
-                        TvTransportBtn(
-                            if (ui.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            "Play or pause",
-                            controller::togglePlayPause,
-                            primary = true,
-                        )
-                        TvTransportBtn(Icons.Default.SkipNext, "Next", controller::skipNext)
-                        TvTransportBtn(
-                            if (ui.repeatMode == "one") Icons.Default.RepeatOne else Icons.Default.Repeat,
-                            "Repeat: ${ui.repeatMode}",
-                            onClick = controller::cycleRepeatMode,
-                            primary = ui.repeatMode != "off",
-                        )
-                        TvTransportBtn(if (showQueue) Icons.Default.Lyrics else Icons.Default.QueueMusic, "Toggle lyrics or queue", onClick = {
-                            showQueue = !showQueue
-                        })
-                        TvTransportBtn(Icons.Default.Brightness2, "OLED Blackout", onClick = { oledBlackout = true })
-                    }
+                TvLiveElasticScrubber(controller = controller, durationMs = ui.durationMs)
+                // Keep focusable transport controls mounted during idle fade so D-Pad focus is never lost.
+                Row(
+                    modifier = Modifier.graphicsLayer { alpha = chromeAlpha },
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TvTransportBtn(Icons.Default.Shuffle, if (ui.shuffle) "Shuffle ON" else "Shuffle OFF", onClick = controller::toggleShuffle, primary = ui.shuffle)
+                    TvTransportBtn(Icons.Default.SkipPrevious, "Previous", controller::skipPrevious)
+                    TvTransportBtn(
+                        if (ui.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        "Play or pause",
+                        controller::togglePlayPause,
+                        primary = true,
+                    )
+                    TvTransportBtn(Icons.Default.SkipNext, "Next", controller::skipNext)
+                    TvTransportBtn(
+                        if (ui.repeatMode == "one") Icons.Default.RepeatOne else Icons.Default.Repeat,
+                        "Repeat: ${ui.repeatMode}",
+                        onClick = controller::cycleRepeatMode,
+                        primary = ui.repeatMode != "off",
+                    )
+                    val liked = ui.track?.id?.let { it in ui.likedTrackIds } == true
+                    TvTransportBtn(
+                        if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        if (liked) "Unlike" else "Like",
+                        onClick = { controller.toggleLikeTrack() },
+                        primary = liked,
+                    )
+                    TvTransportBtn(if (showQueue) Icons.Default.Lyrics else Icons.Default.QueueMusic, "Toggle lyrics or queue", onClick = {
+                        showQueue = !showQueue
+                    })
+                    TvTransportBtn(Icons.Default.Brightness2, "OLED Blackout", onClick = { oledBlackout = true })
                 }
-                AnimatedVisibility(visible = chromeVisible, enter = fadeIn(), exit = fadeOut()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.graphicsLayer { alpha = chromeAlpha },
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                         Surface(
                             onClick = { controller.sendHandoff("phone") },
                             shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
@@ -247,7 +261,6 @@ fun TvNowPlayingScreen(
                         if (ui.statusMessage.isNotBlank()) {
                             Text(ui.statusMessage, color = Color(0xFF7DD3FC), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                    }
                 }
             }
 
@@ -288,17 +301,38 @@ fun TvNowPlayingScreen(
                             Text(stringResource(R.string.media_synced_lyrics_hint), color = Color(0x99CBD5E1), fontSize = 15.sp)
                         }
                     } else {
-                        SweptKaraokeLyricsView(
-                            lines = ui.lyrics,
-                            positionMs = controller.progressClock.currentPositionMs(),
-                            onSeekMs = controller::seekToMs,
-                            baseFontSize = 26.sp,
-                        )
+                        TvLiveKaraokeLyrics(controller = controller, lines = ui.lyrics)
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun TvLiveElasticScrubber(controller: FaserfPlaybackController, durationMs: Long) {
+    val pos by controller.positionMsFlow.collectAsState()
+    val frac = if (durationMs > 0L) (pos.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else controller.progressClock.fraction()
+    ElasticThinScrubber(
+        fraction = frac,
+        durationMs = durationMs,
+        onSeekFraction = controller::seekToFraction,
+        activeColor = Color(0xFF38BDF8),
+    )
+}
+
+@Composable
+private fun TvLiveKaraokeLyrics(
+    controller: FaserfPlaybackController,
+    lines: List<de.faserf.designsystem.lyrics.LyricLine>,
+) {
+    val pos by controller.positionMsFlow.collectAsState()
+    SweptKaraokeLyricsView(
+        lines = lines,
+        positionMs = pos,
+        onSeekMs = controller::seekToMs,
+        baseFontSize = 26.sp,
+    )
 }
 
 @Composable
