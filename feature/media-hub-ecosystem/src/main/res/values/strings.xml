@@ -22,4 +22,6 @@
     <string name="media_library">Library</string>
     <string name="media_configure">Configure</string>
     <string name="media_retry">Retry</string>
+    <string name="media_new_room_name">New room name</string>
+    <string name="media_enter_room_code">Enter room code</string>
 </resources>

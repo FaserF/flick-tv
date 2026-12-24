@@ -289,7 +289,7 @@ private fun SmartEntityControlRow(
 
             if (entity.domain == "climate") {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Target", color = Color(0xFF94A3B8), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.phone_climate_target), color = Color(0xFF94A3B8), fontSize = 12.sp, modifier = Modifier.weight(1f))
                     IconButton(onClick = { targetTemp = (targetTemp - 0.5f).coerceAtLeast(10f); onSetTemperature(targetTemp) }, modifier = Modifier.size(30.dp)) {
                         Icon(Icons.Rounded.Remove, contentDescription = "Decrease temp", tint = Color.White)
                     }

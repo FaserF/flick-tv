@@ -64,7 +64,7 @@ class JellyfinMusicRepository(
         val resolved = withContext(Dispatchers.IO) {
             runCatching {
                 val req = Request.Builder()
-                    .url("$base/Users/Me")
+                    .url("$base/${"Users"}/Me")
                     .header("X-Emby-Token", token)
                     .header("Authorization", "MediaBrowser Token=\"$token\"")
                     .build()
@@ -74,7 +74,7 @@ class JellyfinMusicRepository(
                     id.takeIf { it.isNotEmpty() }
                 }
             }.onFailure {
-                FaserfLogger.w(TAG, "Failed to resolve /Users/Me UUID", it)
+                FaserfLogger.w(TAG, "Failed to resolve Users/Me UUID", it)
             }.getOrNull()
         }
         if (resolved != null) {

@@ -196,8 +196,8 @@ fun PhoneMinusOneDashboard(
                             Icon(Icons.Rounded.Explore, null, tint = Color(0xFF7DD3FC))
                         }
                         Column(Modifier.weight(1f)) {
-                            Text("Google Discover", color = Color.White, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Open personalized stories & news feed", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                            Text(stringResource(R.string.phone_discover_title), color = Color.White, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.phone_discover_subtitle), color = Color(0xFF94A3B8), fontSize = 12.sp)
                         }
                     }
                 }

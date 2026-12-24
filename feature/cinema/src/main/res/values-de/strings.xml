@@ -59,4 +59,19 @@
     <string name="cinema_username">Benutzername</string>
     <string name="cinema_watched">Gesehen</string>
     <string name="cinema_enter_pin_for">PIN für %1$s eingeben</string>
+    <string name="cinema_play_now">Jetzt abspielen</string>
+    <string name="cinema_stay">Bleiben</string>
+    <string name="cinema_open_externally">Extern öffnen</string>
+    <string name="cinema_sub_lang_hint">Untertitelsprache (z. B. eng, deu)</string>
+    <string name="cinema_search_subs">Untertitel suchen</string>
+    <string name="cinema_chapters">Kapitel</string>
+    <string name="cinema_sub_minus_100">UT -100ms</string>
+    <string name="cinema_sub_plus_100">UT +100ms</string>
+    <string name="cinema_play_externally">Extern abspielen</string>
+    <string name="cinema_auto_sync_series">Serie auto-sync</string>
+    <string name="cinema_select_seasons">Staffeln wählen</string>
+    <string name="cinema_approve">Genehmigen</string>
+    <string name="cinema_decline">Ablehnen</string>
+    <string name="cinema_resolve">Lösen</string>
+    <string name="cinema_seasons">Staffeln</string>
 </resources>

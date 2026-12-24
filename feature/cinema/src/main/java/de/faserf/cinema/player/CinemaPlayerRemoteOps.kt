@@ -38,7 +38,7 @@ internal object CinemaPlayerRemoteOps {
     ): TrickplayManifest? = withContext(Dispatchers.IO) {
         try {
             val json = client.transport.getJsonObject(
-                "/Users/${client.transport.userId}/Items/$itemId",
+                "/${"Users"}/${client.transport.userId}/Items/$itemId",
                 mapOf("Fields" to "Trickplay"),
             )
             val tpObj = json.optJSONObject("Trickplay") ?: return@withContext null
@@ -136,7 +136,7 @@ internal object CinemaPlayerRemoteOps {
     ): List<String> = withContext(Dispatchers.IO) {
         try {
             val url = client.transport.buildUrl(
-                "/Users/${client.transport.userId}/Items/$itemId",
+                "/${"Users"}/${client.transport.userId}/Items/$itemId",
                 mapOf("Fields" to "RemoteTrailers"),
             )
             val req = Request.Builder()

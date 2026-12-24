@@ -208,8 +208,8 @@ internal fun NextEpisodeBanner(
                 Button(
                     onClick = onPlayNow,
                     colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-                ) { Text("Play Now", fontWeight = FontWeight.SemiBold) }
-                OutlinedButton(onClick = onCancel) { Text("Stay", color = Color.White) }
+                ) { Text(stringResource(R.string.cinema_play_now), fontWeight = FontWeight.SemiBold) }
+                OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.cinema_stay), color = Color.White) }
             }
         }
     }
@@ -250,7 +250,7 @@ internal fun CinemaPlayerSettingsDrawer(
                         fontSize = 15.sp,
                     )
                     OutlinedButton(onClick = callbacks.onPlayExternally) {
-                        Text("Open Externally", color = Color(0xFF90CAF9), fontSize = 11.sp)
+                        Text(stringResource(R.string.cinema_open_externally), color = Color(0xFF90CAF9), fontSize = 11.sp)
                     }
                 }
 
@@ -286,7 +286,7 @@ internal fun CinemaPlayerSettingsDrawer(
                         OutlinedTextField(
                             value = subLangQuery,
                             onValueChange = { subLangQuery = it },
-                            label = { Text("Subtitle Lang (e.g. eng, deu)") },
+                            label = { Text(stringResource(R.string.cinema_sub_lang_hint)) },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
@@ -297,7 +297,7 @@ internal fun CinemaPlayerSettingsDrawer(
                             if (state.isSearchingSubtitles) {
                                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
                             } else {
-                                Text("Search Subs")
+                                Text(stringResource(R.string.cinema_search_subs))
                             }
                         }
                     }
@@ -315,7 +315,7 @@ internal fun CinemaPlayerSettingsDrawer(
                 }
 
                 if (state.chapters.isNotEmpty()) {
-                    Text("Chapters", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(stringResource(R.string.cinema_chapters), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(state.chapters) { ch ->
                             FilterChip(
@@ -340,8 +340,8 @@ internal fun CinemaPlayerSettingsDrawer(
                     }
                     item { FilterChip(selected = false, onClick = { callbacks.onAdjustAudioOffset(-50) }, label = { Text(stringResource(R.string.cinema_offset_minus_50)) }) }
                     item { FilterChip(selected = false, onClick = { callbacks.onAdjustAudioOffset(50) }, label = { Text(stringResource(R.string.cinema_offset_plus_50)) }) }
-                    item { FilterChip(selected = false, onClick = { callbacks.onAdjustSubtitleOffset(-100) }, label = { Text("Sub -100ms") }) }
-                    item { FilterChip(selected = false, onClick = { callbacks.onAdjustSubtitleOffset(100) }, label = { Text("Sub +100ms") }) }
+                    item { FilterChip(selected = false, onClick = { callbacks.onAdjustSubtitleOffset(-100) }, label = { Text(stringResource(R.string.cinema_sub_minus_100)) }) }
+                    item { FilterChip(selected = false, onClick = { callbacks.onAdjustSubtitleOffset(100) }, label = { Text(stringResource(R.string.cinema_sub_plus_100)) }) }
                 }
 
                 Text("Shaders, Zoom (${state.zoomPercent}%) & Sleep Timer", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)

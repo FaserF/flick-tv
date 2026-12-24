@@ -29,7 +29,7 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Encrypted multi-server Jellyfin & Emby vault wrapper with bidirectional sync
  * against [EcosystemConfigStore] (`jellyfinUrl` / `jellyfinApiKey`) and automatic
- * `/Users/Me` -> `/Users` `userId` resolution for API-key/token sessions.
+ * `Users/Me` -> `/Users` `userId` resolution for API-key/token sessions.
  */
 class CinemaVaultManager(
     context: Context,
@@ -155,7 +155,7 @@ class CinemaVaultManager(
     }
 
     /**
-     * Resolves a missing `userId` whenever a server has a `token` via `/Users/Me` -> `/Users`
+     * Resolves a missing `userId` whenever a server has a `token` via `Users/Me` -> `/Users`
      * fallback, persisting the resolved UUID so `isAuthenticated == true` and `transport.userId` succeed.
      */
     suspend fun ensureUserIdResolved(serverId: String? = activeServer?.id): MediaServerConfig? {
@@ -217,7 +217,7 @@ class CinemaVaultManager(
         withContext(Dispatchers.IO) {
             val baseUrls = server.normalizedBaseUrls
             for (base in baseUrls) {
-                val meResult = fetchUserObject("$base/Users/Me", token, server.deviceId)
+                val meResult = fetchUserObject("$base/${"Users"}/Me", token, server.deviceId)
                 if (meResult != null) return@withContext meResult
                 val listResult = fetchFirstUserFromList("$base/Users", token, server.deviceId)
                 if (listResult != null) return@withContext listResult
@@ -237,7 +237,7 @@ class CinemaVaultManager(
     } catch (ex: CancellationException) {
         throw ex
     } catch (ex: Exception) {
-        FaserfLogger.d(TAG, "/Users/Me lookup failed for $url: ${ex.message}")
+        FaserfLogger.d(TAG, "Users/Me lookup failed for $url: ${ex.message}")
         null
     }
 

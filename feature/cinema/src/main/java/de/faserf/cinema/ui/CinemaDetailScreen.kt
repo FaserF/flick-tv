@@ -150,7 +150,7 @@ fun CinemaDetailScreen(
                     item {
                         OutlinedButton(onClick = { onPlayExternally(detail, selectedSourceId, detail.playbackPositionMs) }) {
                             Icon(Icons.Rounded.OpenInNew, null)
-                            Text("Play Externally")
+                            Text(stringResource(R.string.cinema_play_externally))
                         }
                     }
                     item {
@@ -182,7 +182,7 @@ fun CinemaDetailScreen(
                                 statusNotice = "Auto-sync rule enabled (keep next 3 unwatched)"
                             }) {
                                 Icon(Icons.Rounded.Sync, null)
-                                Text("Auto-Sync Series")
+                                Text(stringResource(R.string.cinema_auto_sync_series))
                             }
                         }
                     }

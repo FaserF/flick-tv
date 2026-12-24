@@ -161,27 +161,6 @@ class RemoteSettingsSyncBridge(
             "phone_qsb_ai",
         )
 
-        val ALLOWED_PHONE_KEYS: Set<String> = setOf(
-            "phone_auto_dpi_grid",
-            "phone_grid_cols",
-            "phone_grid_rows",
-            "phone_dock_slots",
-            "phone_compact_margins",
-            "phone_one_hand_reachability",
-            "phone_icon_shape",
-            "phone_themed_icons",
-            "phone_icon_scale",
-            "phone_home_labels",
-            "phone_drawer_labels",
-            "phone_notif_dots",
-            "phone_hybrid_dock",
-            "phone_swipe_down",
-            "phone_double_tap",
-            "phone_qsb_voice",
-            "phone_qsb_qr",
-            "phone_qsb_ai",
-        )
-
         val ALLOWED_TUNING_KEYS: Set<String> = setOf(
             "ambilight_room_profile",
             "ambilight_whole_entities",

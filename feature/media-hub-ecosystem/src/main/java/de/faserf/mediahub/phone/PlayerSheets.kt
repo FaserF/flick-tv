@@ -233,7 +233,7 @@ fun TogetherRoomSheet(controller: FaserfPlaybackController, onClose: () -> Unit)
             Box(
                 Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Color(0xFF0F172A)).padding(horizontal = 12.dp, vertical = 9.dp),
             ) {
-                if (roomName.isEmpty()) Text("New room name", color = Color(0xFF64748B), fontSize = 13.sp)
+                if (roomName.isEmpty()) Text(stringResource(R.string.media_new_room_name), color = Color(0xFF64748B), fontSize = 13.sp)
                 BasicTextField(
                     value = roomName,
                     onValueChange = { roomName = it },
@@ -260,7 +260,7 @@ fun TogetherRoomSheet(controller: FaserfPlaybackController, onClose: () -> Unit)
             Box(
                 Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Color(0xFF0F172A)).padding(horizontal = 12.dp, vertical = 9.dp),
             ) {
-                if (joinCode.isEmpty()) Text("Enter room code", color = Color(0xFF64748B), fontSize = 13.sp)
+                if (joinCode.isEmpty()) Text(stringResource(R.string.media_enter_room_code), color = Color(0xFF64748B), fontSize = 13.sp)
                 BasicTextField(
                     value = joinCode,
                     onValueChange = { joinCode = it.uppercase() },

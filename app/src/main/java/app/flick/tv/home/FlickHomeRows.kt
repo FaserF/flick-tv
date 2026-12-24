@@ -214,7 +214,7 @@ internal fun LazyListScope.renderFlickHomeRows(
                         modifier = Modifier.graphicsLayer { alpha = rowAlpha }.padding(vertical = rowVPad)
                             .onFocusChanged { if (it.hasFocus) ctx.onActiveRowChange("tv_inputs") },
                     ) {
-                        Text("TV Inputs", fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
+                        Text(stringResource(R.string.tv_row_inputs), fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
                         TvInputsRow(
                             inputs = ctx.tvInputs,
                             scrollState = ctx.tvInputsScroll,

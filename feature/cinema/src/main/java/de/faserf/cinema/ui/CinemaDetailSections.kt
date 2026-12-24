@@ -167,7 +167,7 @@ fun SeerrInlineRequestDialog(
                         Switch(checked = is4k, onCheckedChange = { is4k = it })
                     }
                     if (isTv && availableSeasons.isNotEmpty()) {
-                        Text("Select Seasons", color = CinemaColors.TextMuted, fontSize = 12.sp)
+                        Text(stringResource(R.string.cinema_select_seasons), color = CinemaColors.TextMuted, fontSize = 12.sp)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(availableSeasons) { seasonNum ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {

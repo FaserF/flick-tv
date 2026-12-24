@@ -211,4 +211,8 @@
     <string name="omnidesk_section_pc_logitech">Windows PC &amp; Logitech</string>
     <string name="spatial_lights_title">Räumliche Licht-Steuerung &amp; Ambilight</string>
     <string name="spatial_lights_subtitle">Position, Entfernung, harte Min-/Max-Helligkeit &amp; Nacht-Limit</string>
+    <string name="tv_row_inputs">TV-Eingänge</string>
+    <string name="phone_discover_title">Google Discover</string>
+    <string name="phone_discover_subtitle">Personalisierte Storys &amp; News-Feed öffnen</string>
+    <string name="phone_climate_target">Ziel</string>
 </resources>

@@ -156,7 +156,7 @@ fun ExploreRequestsTab(
                                         }
                                         .onFailure { statusMsg = it.message ?: "Approve failed" }
                                 }
-                            }) { Text("Approve", fontSize = 11.sp) }
+                            }) { Text(stringResource(R.string.cinema_approve), fontSize = 11.sp) }
                             OutlinedButton(onClick = {
                                 scope.launch {
                                     adminClient.decideRequest(req.id, approve = false)
@@ -166,7 +166,7 @@ fun ExploreRequestsTab(
                                         }
                                         .onFailure { statusMsg = it.message ?: "Decline failed" }
                                 }
-                            }) { Text("Decline", fontSize = 11.sp) }
+                            }) { Text(stringResource(R.string.cinema_decline), fontSize = 11.sp) }
                         }
                     }
                 }
@@ -187,7 +187,7 @@ fun ExploreRequestsTab(
                                         }
                                         .onFailure { statusMsg = it.message ?: "Resolve failed" }
                                 }
-                            }) { Text("Resolve", fontSize = 11.sp) }
+                            }) { Text(stringResource(R.string.cinema_resolve), fontSize = 11.sp) }
                         }
                     }
                 }
@@ -251,7 +251,7 @@ fun ExploreRequestsTab(
                         Switch(checked = is4k, onCheckedChange = { is4k = it })
                     }
                     if (isTv) {
-                        Text("Seasons", color = CinemaColors.TextMuted, fontSize = 12.sp)
+                        Text(stringResource(R.string.cinema_seasons), color = CinemaColors.TextMuted, fontSize = 12.sp)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             items(seasonChoices) { sNum ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
