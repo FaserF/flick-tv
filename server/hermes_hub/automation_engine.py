@@ -374,7 +374,6 @@ async def api_list_flow_runs(request: web.Request) -> web.Response:
 
 
 @automation_routes.post("/api/v1/automations/import-automation")
-@automation_routes.post("/api/v1/automations/import-tasker")
 async def api_import_automation(request: web.Request) -> web.Response:
     uid = request_user(request)
     if not uid:
