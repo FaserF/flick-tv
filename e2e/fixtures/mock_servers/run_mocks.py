@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import logging
 import signal
 from pathlib import Path
 
@@ -14,6 +15,8 @@ from aiohttp import web
 from .ha_oidc_server import HaOidcFixture
 from .jellyfin_mock import build_jellyfin_mock_app
 from .media_mock import build_media_mock_app
+
+_LOGGER = logging.getLogger("e2e.mock_servers")
 
 
 async def _start_site(app: web.Application, host: str, port: int) -> web.AppRunner:
@@ -55,7 +58,7 @@ async def run_all_mocks(
         try:
             loop.add_signal_handler(sig, stop_event.set)
         except NotImplementedError:
-            pass
+            _LOGGER.debug("Signal handler %s not supported on this platform", sig)
     try:
         await stop_event.wait()
     finally:
