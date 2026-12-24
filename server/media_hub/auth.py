@@ -80,6 +80,7 @@ class AuthManager:
 
     def __init__(self, data_dir: Path) -> None:
         self.secret_file = data_dir / ".session_secret"
+        self.api_token_file = data_dir / ".api_token"
         self.devices_file = data_dir / "device_tokens.json"
         self._secret = self._load_or_create_secret()
         self._devices: dict[str, dict[str, Any]] = self._load_devices()
@@ -210,6 +211,11 @@ class AuthManager:
             )
 
         addon_api_token = os.environ.get("ADDON_API_TOKEN", "").strip()
+        if not addon_api_token and self.api_token_file.is_file():
+            try:
+                addon_api_token = self.api_token_file.read_text(encoding="utf-8").strip()
+            except OSError:
+                addon_api_token = ""
         if addon_api_token:
             candidate = x_auth_tok or bearer_tok
             if candidate and hmac.compare_digest(candidate, addon_api_token):

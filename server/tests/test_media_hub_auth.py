@@ -55,3 +55,15 @@ def test_accepts_supervisor_token_constant_time(tmp_path: Path, monkeypatch) -> 
     assert mgr.resolve_request(req_ok, supervisor_token="sup-tok-123") is not None
     req_bad = _fake_request({"Authorization": "Bearer sup-tok-999", "X-Forwarded-Host": "ha.local"})
     assert mgr.resolve_request(req_bad, supervisor_token="sup-tok-123") is None
+
+
+def test_accepts_api_token_file_fallback_when_env_unset(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.delenv("ADDON_API_TOKEN", raising=False)
+    (tmp_path / ".api_token").write_text("file-tok-32chars-value-1234567890", encoding="utf-8")
+    mgr = AuthManager(tmp_path)
+
+    req_ok = _fake_request({"X-Auth-Token": "file-tok-32chars-value-1234567890", "X-Forwarded-Host": "127.0.0.1:8198"})
+    assert mgr.resolve_request(req_ok) is not None
+
+    req_bad = _fake_request({"X-Auth-Token": "wrong-token", "X-Forwarded-Host": "127.0.0.1:8198"})
+    assert mgr.resolve_request(req_bad) is None
