@@ -18,8 +18,8 @@ class DeniedArtworkAuthoritiesTest {
     @Test
     fun extractsContentAuthorityAcrossUriShapes() {
         assertEquals(
-            "com.edde746.plezy.watchnext.SystemShelfArtworkProvider",
-            DeniedArtworkAuthorities.extractContentAuthority("content://com.edde746.plezy.watchnext.SystemShelfArtworkProvider/item/42"),
+            "com.example.video.watchnext.SystemShelfArtworkProvider",
+            DeniedArtworkAuthorities.extractContentAuthority("content://com.example.video.watchnext.SystemShelfArtworkProvider/item/42"),
         )
         assertEquals(
             "example.provider",
@@ -33,8 +33,8 @@ class DeniedArtworkAuthoritiesTest {
 
     @Test
     fun recordsDeniedAuthorityOnceAndSuppressesRepeats() {
-        val uri1 = "content://com.edde746.plezy.watchnext.SystemShelfArtworkProvider/a"
-        val uri2 = "content://com.edde746.plezy.watchnext.SystemShelfArtworkProvider/b"
+        val uri1 = "content://com.example.video.watchnext.SystemShelfArtworkProvider/a"
+        val uri2 = "content://com.example.video.watchnext.SystemShelfArtworkProvider/b"
         val okUri = "https://image.tmdb.org/t/p/w500/poster.jpg"
         val seen = mutableListOf<String>()
 
@@ -49,7 +49,7 @@ class DeniedArtworkAuthoritiesTest {
                 seen.add(it)
             },
         )
-        assertEquals(listOf("com.edde746.plezy.watchnext.SystemShelfArtworkProvider"), seen)
+        assertEquals(listOf("com.example.video.watchnext.SystemShelfArtworkProvider"), seen)
         assertTrue(DeniedArtworkAuthorities.isDenied(uri1))
         assertTrue(DeniedArtworkAuthorities.isDenied(uri2))
         assertFalse(DeniedArtworkAuthorities.isAllowed(uri2))
