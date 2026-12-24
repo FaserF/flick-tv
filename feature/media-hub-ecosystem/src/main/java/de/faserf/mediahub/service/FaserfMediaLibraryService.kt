@@ -1,10 +1,12 @@
 package de.faserf.mediahub.service
 
+import android.app.PendingIntent
+import android.content.Intent
 import android.net.Uri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
+import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -12,28 +14,29 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import com.google.common.collect.ImmutableList
-import com.google.common.util.concurrent.Futures
-import com.google.common.util.concurrent.ListenableFuture
 import de.faserf.common.EcosystemConfigStore
+import de.faserf.common.FaserfLogger
+import de.faserf.mediacore.engine.BiquadFilterMath
 import de.faserf.mediacore.engine.CrossfadeFilterAudioProcessor
-import de.faserf.mediacore.sync.PlaybackTrack
 import de.faserf.mediahub.controller.FaserfPlaybackController
 import okhttp3.OkHttpClient
+import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
- * Unified Media3 `MediaLibraryService` exposing authenticated `/api/v1/audio/stream`
- * playback via OkHttpDataSource, live browse trees for Android Auto / System UI,
- * and DSP via [CrossfadeFilterAudioProcessor].
+ * Unified Media3 `MediaLibraryService` exposing authenticated playback via `OkHttpDataSource`,
+ * per-URL header forwarding, `ForwardingPlayer` lockscreen/Bluetooth Next & Previous commands,
+ * Android Auto (`<uses name="media"/>`), `faserf-app://music` session launch intent,
+ * and live DSP via [CrossfadeFilterAudioProcessor].
  */
 @UnstableApi
 class FaserfMediaLibraryService : MediaLibraryService() {
     private var mediaLibrarySession: MediaLibrarySession? = null
     private val dspProcessor = CrossfadeFilterAudioProcessor()
+    private val urlHeaders = ConcurrentHashMap<String, Map<String, String>>()
     private lateinit var configStore: EcosystemConfigStore
 
     override fun onCreate() {
@@ -43,15 +46,21 @@ class FaserfMediaLibraryService : MediaLibraryService() {
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .addInterceptor { chain ->
-                val token = configStore.current.mediaHubToken.trim()
-                val req = if (token.isNotBlank() && chain.request().header("Authorization") == null) {
-                    chain.request().newBuilder().header("Authorization", "Bearer $token").build()
+                val reqUrl = chain.request().url.toString()
+                val builder = chain.request().newBuilder()
+                val extra = urlHeaders[reqUrl]
+                if (extra != null) {
+                    extra.forEach { (k, v) -> if (k.isNotBlank()) builder.header(k, v) }
                 } else {
-                    chain.request()
+                    val token = configStore.current.mediaHubToken.trim()
+                    if (token.isNotBlank() && chain.request().header("Authorization") == null) {
+                        builder.header("Authorization", "Bearer $token")
+                    }
                 }
-                chain.proceed(req)
+                chain.proceed(builder.build())
             }
             .build()
+
         val dataSourceFactory = OkHttpDataSource.Factory(okHttp)
         val renderersFactory = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(
@@ -66,23 +75,109 @@ class FaserfMediaLibraryService : MediaLibraryService() {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
-        val player = ExoPlayer.Builder(this, renderersFactory)
+        val exoPlayer = ExoPlayer.Builder(this, renderersFactory)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
             .build()
-        player.skipSilenceEnabled = configStore.current.skipSilence
-        mediaLibrarySession = MediaLibrarySession.Builder(
+
+        val initialPreset = FaserfPlaybackController.EQ_PRESETS.firstOrNull {
+            it.name.equals(configStore.current.eqPresetName, ignoreCase = true)
+        } ?: BiquadFilterMath.flat10Band()
+        dspProcessor.eqPreset = initialPreset
+        dspProcessor.enabled = initialPreset.bands.any { kotlin.math.abs(it.gainDb) > 0.05 }
+        exoPlayer.skipSilenceEnabled = configStore.current.skipSilence
+
+        val controllerProvider = { FaserfPlaybackController.getOrCreate(this, configStore) }
+        val forwardingPlayer = object : ForwardingPlayer(exoPlayer) {
+            override fun getAvailableCommands(): Player.Commands =
+                super.getAvailableCommands().buildUpon()
+                    .add(COMMAND_SEEK_TO_NEXT)
+                    .add(COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+                    .add(COMMAND_SEEK_TO_PREVIOUS)
+                    .add(COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+                    .build()
+
+            override fun isCommandAvailable(command: Int): Boolean = when (command) {
+                COMMAND_SEEK_TO_NEXT,
+                COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+                COMMAND_SEEK_TO_PREVIOUS,
+                COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+                -> true
+                else -> super.isCommandAvailable(command)
+            }
+
+            override fun seekToNext() {
+                if (super.hasNextMediaItem()) super.seekToNext()
+                else controllerProvider().skipNext()
+            }
+
+            override fun seekToNextMediaItem() {
+                if (super.hasNextMediaItem()) super.seekToNextMediaItem()
+                else controllerProvider().skipNext()
+            }
+
+            override fun seekToPrevious() {
+                if (currentPosition > 3_000L) super.seekTo(0L)
+                else if (super.hasPreviousMediaItem()) super.seekToPrevious()
+                else controllerProvider().skipPrevious()
+            }
+
+            override fun seekToPreviousMediaItem() {
+                if (super.hasPreviousMediaItem()) super.seekToPreviousMediaItem()
+                else controllerProvider().skipPrevious()
+            }
+        }
+
+        val sessionActivityIntent = PendingIntent.getActivity(
             this,
-            player,
-            FaserfLibraryCallback { FaserfPlaybackController.getOrCreate(this, configStore) },
-        ).build()
+            0,
+            Intent(Intent.ACTION_VIEW, Uri.parse("faserf-app://music")).setPackage(packageName),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val callback = FaserfLibraryCallback(
+            controllerProvider = controllerProvider,
+            onApplyDsp = { enabled, presetName, skipSilence, linearGain ->
+                val preset = FaserfPlaybackController.EQ_PRESETS.firstOrNull {
+                    it.name.equals(presetName, ignoreCase = true)
+                } ?: dspProcessor.eqPreset
+                dspProcessor.eqPreset = preset
+                dspProcessor.linearGain = linearGain.coerceIn(0.0, 2.0)
+                dspProcessor.enabled = enabled || preset.bands.any { kotlin.math.abs(it.gainDb) > 0.05 }
+                exoPlayer.skipSilenceEnabled = skipSilence
+            },
+            onRegisterHeaders = { url, headersJson ->
+                runCatching {
+                    val obj = JSONObject(headersJson)
+                    val map = buildMap {
+                        val keys = obj.keys()
+                        while (keys.hasNext()) {
+                            val k = keys.next()
+                            put(k, obj.optString(k))
+                        }
+                    }
+                    if (urlHeaders.size > MAX_CACHED_URL_HEADERS) urlHeaders.clear()
+                    urlHeaders[url] = map
+                }.onFailure {
+                    FaserfLogger.w(TAG, "Invalid headers JSON for $url", it)
+                }
+            },
+            onSetVolume = { vol ->
+                exoPlayer.volume = vol.coerceIn(0f, 1f)
+            },
+        )
+
+        mediaLibrarySession = MediaLibrarySession.Builder(this, forwardingPlayer, callback)
+            .setSessionActivity(sessionActivityIntent)
+            .build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
         mediaLibrarySession
 
     override fun onDestroy() {
+        urlHeaders.clear()
         mediaLibrarySession?.run {
             player.release()
             release()
@@ -91,86 +186,22 @@ class FaserfMediaLibraryService : MediaLibraryService() {
         super.onDestroy()
     }
 
-    private class FaserfLibraryCallback(
-        private val controllerProvider: () -> FaserfPlaybackController,
-    ) : MediaLibrarySession.Callback {
-        private val rootItem = MediaItem.Builder()
-            .setMediaId(ROOT_ID)
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle("FaserF Media Hub")
-                    .setIsBrowsable(true)
-                    .setIsPlayable(false)
-                    .build(),
-            )
-            .build()
-
-        private val rootChildren = ImmutableList.of(
-            folder("for_you", "For You"),
-            folder("liked_songs", "Liked Songs"),
-            folder("queue", "Up Next Queue"),
-            folder("offline_downloads", "Offline Downloads"),
-        )
-
-        override fun onGetLibraryRoot(
-            session: MediaLibrarySession,
-            browser: MediaSession.ControllerInfo,
-            params: LibraryParams?,
-        ): ListenableFuture<LibraryResult<MediaItem>> = Futures.immediateFuture(LibraryResult.ofItem(rootItem, params))
-
-        override fun onGetChildren(
-            session: MediaLibrarySession,
-            browser: MediaSession.ControllerInfo,
-            parentId: String,
-            page: Int,
-            pageSize: Int,
-            params: LibraryParams?,
-        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
-            if (parentId == ROOT_ID) {
-                return Futures.immediateFuture(LibraryResult.ofItemList(rootChildren, params))
-            }
-            val ctrl = controllerProvider()
-            val ui = ctrl.uiState.value
-            val tracks: List<PlaybackTrack> = when (parentId) {
-                "for_you" -> ui.homeShelves.flatMap { it.items }.ifEmpty { ui.queue }
-                "liked_songs" -> ui.libraryTracks
-                "queue" -> ui.queue
-                else -> emptyList()
-            }
-            val items = ImmutableList.copyOf(tracks.take(pageSize.coerceIn(1, 100)).map { track ->
-                val streamUri = ctrl.api.audioStreamUrl(track.id)
-                MediaItem.Builder()
-                    .setMediaId(track.id)
-                    .setUri(streamUri)
-                    .setMediaMetadata(
-                        MediaMetadata.Builder()
-                            .setTitle(track.title)
-                            .setArtist(track.artist)
-                            .setAlbumTitle(track.album)
-                            .setArtworkUri(track.artworkUrl.takeIf { it.isNotBlank() }?.let(Uri::parse))
-                            .setIsBrowsable(false)
-                            .setIsPlayable(true)
-                            .build(),
-                    )
-                    .build()
-            })
-            return Futures.immediateFuture(LibraryResult.ofItemList(items, params))
-        }
-
-        private fun folder(id: String, title: String): MediaItem = MediaItem.Builder()
-            .setMediaId(id)
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle(title)
-                    .setIsBrowsable(true)
-                    .setIsPlayable(false)
-                    .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-                    .build(),
-            )
-            .build()
-    }
-
     companion object {
+        private const val TAG = "FaserfMediaLibSvc"
+        private const val MAX_CACHED_URL_HEADERS = 64
         const val ROOT_ID = "faserf_media_root"
+
+        const val CMD_SET_DSP = "de.faserf.mediahub.CMD_SET_DSP"
+        const val EXTRA_DSP_ENABLED = "dsp_enabled"
+        const val EXTRA_EQ_PRESET = "eq_preset"
+        const val EXTRA_SKIP_SILENCE = "skip_silence"
+        const val EXTRA_LINEAR_GAIN = "linear_gain"
+
+        const val CMD_SET_HEADERS = "de.faserf.mediahub.CMD_SET_HEADERS"
+        const val EXTRA_URL = "url"
+        const val EXTRA_HEADERS_JSON = "headers_json"
+
+        const val CMD_SET_VOLUME = "de.faserf.mediahub.CMD_SET_VOLUME"
+        const val EXTRA_VOLUME = "volume"
     }
 }

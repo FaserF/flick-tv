@@ -46,6 +46,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,8 +83,27 @@ fun VideoHubPhoneScreen(
     onTransportPlayPause: () -> Unit = {},
     onTransportNext: () -> Unit = {},
     onCastClick: (() -> Unit)? = null,
+    enableInAppPlayer: Boolean = true,
+    mediaHubUrl: String = "",
+    mediaHubToken: String = "",
+    sponsorBlockEnabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
+    var activeInlineItem by remember { mutableStateOf<VideoHubItem?>(null) }
+
+    activeInlineItem?.let { current ->
+        PhoneVideoPlayerOverlay(
+            item = current,
+            mediaHubUrl = mediaHubUrl,
+            mediaHubToken = mediaHubToken,
+            sponsorBlockEnabled = sponsorBlockEnabled,
+            onFallbackExternal = onPlayItem,
+            onDismiss = { activeInlineItem = null },
+            modifier = modifier,
+        )
+        return
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -245,7 +268,12 @@ fun VideoHubPhoneScreen(
                 }
             } else {
                 items(items, key = { it.id }) { item ->
-                    VideoPhoneRowCard(item = item, onClick = { onPlayItem(item) })
+                    VideoPhoneRowCard(
+                        item = item,
+                        onClick = {
+                            if (enableInAppPlayer) activeInlineItem = item else onPlayItem(item)
+                        },
+                    )
                 }
             }
         }

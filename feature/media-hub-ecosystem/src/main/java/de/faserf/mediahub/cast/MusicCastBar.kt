@@ -5,6 +5,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
@@ -46,6 +48,20 @@ import androidx.compose.ui.unit.sp
 import de.faserf.cast.discovery.CastServiceAnnouncement
 import de.faserf.cast.model.CastPlaybackState
 import de.faserf.cast.transport.CastSessionState
+
+@Composable
+private fun Modifier.focusRingClickable(
+    shape: RoundedCornerShape = RoundedCornerShape(8.dp),
+    onClick: () -> Unit,
+): Modifier {
+    var focused by remember { mutableStateOf(false) }
+    return this
+        .clip(shape)
+        .onFocusChanged { focused = it.isFocused }
+        .then(if (focused) Modifier.border(2.dp, Color.White, shape) else Modifier)
+        .focusable()
+        .clickable(onClick = onClick)
+}
 
 /**
  * Compact shared Cast transport bar displaying active centralized `cast-core` session state.
@@ -84,25 +100,25 @@ fun MusicCastBar(
             imageVector = if (connected) Icons.Default.CastConnected else Icons.Default.Cast,
             contentDescription = "Cast",
             tint = accent,
-            modifier = Modifier.size(18.dp).clickable(onClick = onOpenPicker),
+            modifier = Modifier.size(22.dp).focusRingClickable(onClick = onOpenPicker).padding(2.dp),
         )
-        Column(Modifier.weight(1f).clickable(onClick = onOpenPicker)) {
+        Column(Modifier.weight(1f).focusRingClickable(onClick = onOpenPicker).padding(horizontal = 4.dp, vertical = 2.dp)) {
             Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val detail = snap?.title?.takeIf { it.isNotBlank() } ?: if (connected) "Ready to cast queue" else "Tap to manage Cast"
             Text(detail, color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (connected) {
-            Icon(Icons.Default.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(20.dp).clickable { bridge.previous() })
+            Icon(Icons.Default.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(26.dp).focusRingClickable { bridge.previous() }.padding(3.dp))
             Icon(
                 if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                 "Play or pause",
                 tint = accent,
-                modifier = Modifier.size(22.dp).clickable { if (isPlaying) bridge.pause() else bridge.play() },
+                modifier = Modifier.size(28.dp).focusRingClickable { if (isPlaying) bridge.pause() else bridge.play() }.padding(3.dp),
             )
-            Icon(Icons.Default.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(20.dp).clickable { bridge.next() })
-            Icon(Icons.Default.Stop, "Stop", tint = Color(0xFFCBD5E1), modifier = Modifier.size(18.dp).clickable { bridge.stop() })
+            Icon(Icons.Default.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(26.dp).focusRingClickable { bridge.next() }.padding(3.dp))
+            Icon(Icons.Default.Stop, "Stop", tint = Color(0xFFCBD5E1), modifier = Modifier.size(24.dp).focusRingClickable { bridge.stop() }.padding(3.dp))
         }
-        Icon(Icons.Default.Close, "Disconnect", tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp).clickable { bridge.disconnect() })
+        Icon(Icons.Default.Close, "Disconnect", tint = Color(0xFF94A3B8), modifier = Modifier.size(24.dp).focusRingClickable { bridge.disconnect() }.padding(3.dp))
     }
 }
 
@@ -130,7 +146,7 @@ fun MusicCastPickerDialog(
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.media_cast_music_queue), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Icon(Icons.Default.Close, "Close", tint = Color.White, modifier = Modifier.size(20.dp).clickable(onClick = onDismiss))
+                Icon(Icons.Default.Close, "Close", tint = Color.White, modifier = Modifier.size(26.dp).focusRingClickable(onClick = onDismiss).padding(3.dp))
             }
             if (session is CastSessionState.PairingRequired) {
                 val pair = session as CastSessionState.PairingRequired
@@ -164,9 +180,8 @@ fun MusicCastPickerDialog(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF38BDF8))
-                        .clickable {
+                        .background(Color(0xFF38BDF8), RoundedCornerShape(10.dp))
+                        .focusRingClickable(RoundedCornerShape(10.dp)) {
                             val peer = bridge.registerManualPeer(manualHost)
                             if (peer != null) {
                                 onSelectPeer(peer)
@@ -184,9 +199,8 @@ fun MusicCastPickerDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF1E293B))
-                                .clickable {
+                                .background(Color(0xFF1E293B), RoundedCornerShape(12.dp))
+                                .focusRingClickable(RoundedCornerShape(12.dp)) {
                                     onSelectPeer(peer)
                                     onDismiss()
                                 }

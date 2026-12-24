@@ -1,7 +1,5 @@
 package de.faserf.mediahub.phone
 
-import de.faserf.mediahub.R
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,26 +14,39 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Icon
-import androidx.tv.material3.Text
 import de.faserf.mediacore.engine.TransitionStyle
+import de.faserf.mediahub.R
 import de.faserf.mediahub.controller.FaserfPlaybackController
+import de.faserf.mediahub.controller.createTogetherRoom
+import de.faserf.mediahub.controller.joinTogetherRoom
+import de.faserf.mediahub.controller.leaveTogetherRoom
+import de.faserf.mediahub.controller.refreshTogetherRooms
 
 @Composable
 private fun BottomGlassModal(title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
@@ -81,6 +92,23 @@ fun AudioLabSheet(controller: FaserfPlaybackController, onClose: () -> Unit) {
                         .clip(RoundedCornerShape(999.dp))
                         .background(if (selected) Color(0xFF38BDF8) else Color(0xFF1E293B))
                         .clickable { controller.setTransitionStyle(style) }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                )
+            }
+        }
+        Text(stringResource(R.string.media_eq_preset), color = Color(0xFF94A3B8), fontSize = 12.sp)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(FaserfPlaybackController.EQ_PRESETS, key = { it.name }) { preset ->
+                val selected = ui.eqPreset.name.equals(preset.name, ignoreCase = true)
+                Text(
+                    preset.name,
+                    color = if (selected) Color(0xFF020617) else Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (selected) Color(0xFF2DD4BF) else Color(0xFF1E293B))
+                        .clickable { controller.setEqPreset(preset) }
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                 )
             }
@@ -164,13 +192,113 @@ fun PhoneQueueSheet(controller: FaserfPlaybackController, onClose: () -> Unit) {
 @Composable
 fun TogetherRoomSheet(controller: FaserfPlaybackController, onClose: () -> Unit) {
     val ui by controller.uiState.collectAsState()
-    BottomGlassModal("Together Room • <25ms Sync", onClose) {
-        Text(
-            if (ui.togetherRoomCode.isBlank()) "Ready to join or host via orpheon://pass QR code."
-            else "Connected to room ${ui.togetherRoomCode} — rate nudge 0.99..1.01x active.",
-            color = Color(0xCCCBD5E1),
-            fontSize = 13.sp,
-        )
-        Text("Pending offline outbox mutations: ${controller.outbox.size()}", color = Color(0xFF7DD3FC), fontSize = 12.sp)
+    var roomName by remember { mutableStateOf("") }
+    var joinCode by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) { controller.refreshTogetherRooms() }
+
+    BottomGlassModal("Together Room • Live WS Sync", onClose) {
+        if (ui.togetherRoomCode.isNotBlank()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0x3322C55E))
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Room ${ui.togetherRoomCode} (${if (ui.togetherConnected) "Live" else "Connecting…"})",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (ui.togetherLastReaction.isNotBlank()) {
+                        Text("Latest reaction: ${ui.togetherLastReaction}", color = Color(0xFFBBF7D0), fontSize = 11.sp)
+                    }
+                }
+                Text(
+                    "Leave",
+                    color = Color(0xFFFCA5A5),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { controller.leaveTogetherRoom() }.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Color(0xFF0F172A)).padding(horizontal = 12.dp, vertical = 9.dp),
+            ) {
+                if (roomName.isEmpty()) Text("New room name", color = Color(0xFF64748B), fontSize = 13.sp)
+                BasicTextField(
+                    value = roomName,
+                    onValueChange = { roomName = it },
+                    singleLine = true,
+                    textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
+                    cursorBrush = SolidColor(Color(0xFF38BDF8)),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Text(
+                "Create",
+                color = Color(0xFF020617),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF38BDF8))
+                    .clickable { controller.createTogetherRoom(roomName); roomName = "" }
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+            )
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Color(0xFF0F172A)).padding(horizontal = 12.dp, vertical = 9.dp),
+            ) {
+                if (joinCode.isEmpty()) Text("Enter room code", color = Color(0xFF64748B), fontSize = 13.sp)
+                BasicTextField(
+                    value = joinCode,
+                    onValueChange = { joinCode = it.uppercase() },
+                    singleLine = true,
+                    textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
+                    cursorBrush = SolidColor(Color(0xFF2DD4BF)),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Text(
+                "Join",
+                color = Color(0xFF020617),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF2DD4BF))
+                    .clickable { if (joinCode.isNotBlank()) { controller.joinTogetherRoom(joinCode); joinCode = "" } }
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+            )
+        }
+
+        if (ui.togetherRooms.isNotEmpty()) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(ui.togetherRooms, key = { it.id }) { room ->
+                    Text(
+                        "${room.name} (${room.members})",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0xFF1E293B))
+                            .clickable { controller.joinTogetherRoom(room.id) }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                    )
+                }
+            }
+        }
+        Text("Pending offline outbox mutations: ${controller.outbox.size()}", color = Color(0xFF7DD3FC), fontSize = 11.sp)
     }
 }

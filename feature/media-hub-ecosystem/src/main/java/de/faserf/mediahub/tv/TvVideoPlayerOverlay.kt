@@ -87,6 +87,7 @@ fun TvVideoPlayerOverlay(
 ) {
     val context = LocalContext.current
     val focusRequester = remember { FocusRequester() }
+    val playPauseFocus = remember { FocusRequester() }
     var retryKey by remember { mutableIntStateOf(0) }
     var isPlaying by remember { mutableStateOf(true) }
     var isBuffering by remember { mutableStateOf(true) }
@@ -130,7 +131,14 @@ fun TvVideoPlayerOverlay(
         onDispose { exoPlayer.removeListener(listener); exoPlayer.release() }
     }
 
-    LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
+    LaunchedEffect(controlsVisible, errorMsg) {
+        if (controlsVisible && errorMsg == null) {
+            delay(50L)
+            runCatching { playPauseFocus.requestFocus() }
+        } else if (!controlsVisible && errorMsg == null) {
+            runCatching { focusRequester.requestFocus() }
+        }
+    }
     LaunchedEffect(exoPlayer, errorMsg) {
         while (errorMsg == null) {
             positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
@@ -149,21 +157,49 @@ fun TvVideoPlayerOverlay(
         lastActivityMs = System.currentTimeMillis()
     }
 
-    BackHandler(onBack = onDismiss)
+    BackHandler {
+        if (controlsVisible && errorMsg == null && isPlaying) controlsVisible = false
+        else onDismiss()
+    }
 
     Box(
         modifier = Modifier.fillMaxSize().background(Color.Black).focusRequester(focusRequester).focusable()
             .onPreviewKeyEvent { ev ->
                 if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 lastActivityMs = System.currentTimeMillis()
-                when (ev.nativeKeyEvent.keyCode) {
-                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ->
-                        if (errorMsg == null) { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play(); true } else false
-                    KeyEvent.KEYCODE_MEDIA_PLAY -> { exoPlayer.play(); true }
-                    KeyEvent.KEYCODE_MEDIA_PAUSE -> { exoPlayer.pause(); true }
-                    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> { seekBy(-10_000L); true }
-                    KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { seekBy(10_000L); true }
-                    else -> { controlsVisible = true; false }
+                val keyCode = ev.nativeKeyEvent.keyCode
+                // Hardware media keys work regardless of overlay visibility.
+                when (keyCode) {
+                    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ->
+                        return@onPreviewKeyEvent if (errorMsg == null) { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play(); true } else false
+                    KeyEvent.KEYCODE_MEDIA_PLAY -> { exoPlayer.play(); return@onPreviewKeyEvent true }
+                    KeyEvent.KEYCODE_MEDIA_PAUSE -> { exoPlayer.pause(); return@onPreviewKeyEvent true }
+                    KeyEvent.KEYCODE_MEDIA_REWIND -> { seekBy(-10_000L); return@onPreviewKeyEvent true }
+                    KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { seekBy(10_000L); return@onPreviewKeyEvent true }
+                }
+                // When controls or error dialog are visible, let D-Pad navigate focusable buttons normally!
+                if (controlsVisible || errorMsg != null) {
+                    return@onPreviewKeyEvent false
+                }
+                when (keyCode) {
+                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                        controlsVisible = true
+                        true
+                    }
+                    KeyEvent.KEYCODE_DPAD_LEFT -> {
+                        controlsVisible = true
+                        seekBy(-10_000L)
+                        true
+                    }
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                        controlsVisible = true
+                        seekBy(10_000L)
+                        true
+                    }
+                    else -> {
+                        controlsVisible = true
+                        true
+                    }
                 }
             },
     ) {
@@ -195,8 +231,16 @@ fun TvVideoPlayerOverlay(
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (!isLive) OverlayActionBtn(Icons.Default.FastRewind, "-10s") { seekBy(-10_000L) }
-                            OverlayActionBtn(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (isPlaying) "Pause" else "Play", primary = true) { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }
+                            OverlayActionBtn(
+                                icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                label = if (isPlaying) "Pause" else "Play",
+                                primary = true,
+                                modifier = Modifier.focusRequester(playPauseFocus),
+                            ) { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }
                             if (!isLive) OverlayActionBtn(Icons.Default.FastForward, "+10s") { seekBy(10_000L) }
+                            if (onFallbackExternal != null) {
+                                OverlayActionBtn(Icons.Default.OpenInNew, "External") { onDismiss(); onFallbackExternal(title, url) }
+                            }
                             Text(if (isBuffering) "Buffering…" else if (isLive) "Live Stream" else "${formatTime(positionMs)} / ${formatTime(durationMs)}", color = Color(0xFFE2E8F0), fontSize = 13.sp)
                         }
                     }
@@ -220,9 +264,16 @@ fun TvVideoPlayerOverlay(
 }
 
 @Composable
-private fun OverlayActionBtn(icon: ImageVector, label: String, primary: Boolean = false, onClick: () -> Unit) {
+private fun OverlayActionBtn(
+    icon: ImageVector,
+    label: String,
+    primary: Boolean = false,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     Surface(
         onClick = onClick,
+        modifier = modifier,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
         colors = ClickableSurfaceDefaults.colors(containerColor = if (primary) Color(0xFF38BDF8) else Color(0x66141822), contentColor = if (primary) Color(0xFF020617) else Color.White, focusedContainerColor = Color.White, focusedContentColor = Color(0xFF020617)),
         border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(999.dp))),

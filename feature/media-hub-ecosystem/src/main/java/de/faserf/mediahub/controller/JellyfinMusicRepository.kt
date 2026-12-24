@@ -12,7 +12,11 @@ import de.faserf.designsystem.lyrics.LyricLine
 import de.faserf.designsystem.lyrics.LyricWord
 import de.faserf.mediacore.sync.PlaybackTrack
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 /**
@@ -40,14 +44,53 @@ class JellyfinMusicRepository(
 ) {
     private var cachedKey: String = ""
     private var cachedMusicApi: MusicApi? = null
+    private val resolvedUserIds = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     val isConfigured: Boolean
         get() = configProvider() != null
 
     fun currentConfig(): MediaServerConfig? = configProvider()
 
-    private fun musicApi(): MusicApi? {
-        val cfg = configProvider() ?: return null
+    private suspend fun resolveUserIdIfNeeded(cfg: MediaServerConfig): MediaServerConfig {
+        val existing = cfg.userId?.trim().orEmpty()
+        if (existing.isNotEmpty() && !existing.equals("me", ignoreCase = true)) {
+            return cfg
+        }
+        val base = cfg.baseUrls.firstOrNull()?.trim()?.trimEnd('/').orEmpty()
+        val token = cfg.token.trim()
+        if (base.isBlank() || token.isBlank()) return cfg
+        val cacheKey = "$base|${token.hashCode()}"
+        resolvedUserIds[cacheKey]?.let { return cfg.copy(userId = it) }
+        val resolved = withContext(Dispatchers.IO) {
+            runCatching {
+                val req = Request.Builder()
+                    .url("$base/Users/Me")
+                    .header("X-Emby-Token", token)
+                    .header("Authorization", "MediaBrowser Token=\"$token\"")
+                    .build()
+                httpClient.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use null
+                    val id = JSONObject(resp.body?.string().orEmpty()).optString("Id").trim()
+                    id.takeIf { it.isNotEmpty() }
+                }
+            }.onFailure {
+                FaserfLogger.w(TAG, "Failed to resolve /Users/Me UUID", it)
+            }.getOrNull()
+        }
+        if (resolved != null) {
+            resolvedUserIds[cacheKey] = resolved
+            return cfg.copy(userId = resolved)
+        }
+        return cfg
+    }
+
+    private fun musicApi(cfgOverride: MediaServerConfig? = null): MusicApi? {
+        val raw = cfgOverride ?: configProvider() ?: return null
+        val base = raw.baseUrls.firstOrNull()?.trim()?.trimEnd('/').orEmpty()
+        val cachedUid = resolvedUserIds["$base|${raw.token.trim().hashCode()}"]
+        val cfg = if (!cachedUid.isNullOrBlank() && (raw.userId.isNullOrBlank() || raw.userId.equals("me", ignoreCase = true))) {
+            raw.copy(userId = cachedUid)
+        } else raw
         val key = "${cfg.id}|${cfg.baseUrls.joinToString(",")}|${cfg.userId}|${cfg.token.hashCode()}"
         if (key == cachedKey && cachedMusicApi != null) return cachedMusicApi
         val transport = MediaServerHttpTransport(cfg, httpClient = httpClient)
@@ -58,8 +101,9 @@ class JellyfinMusicRepository(
     }
 
     suspend fun loadOverview(limit: Int = 40): ServerMusicSnapshot {
-        val cfg = configProvider() ?: return ServerMusicSnapshot(error = "No Jellyfin/Emby server configured.")
-        val api = musicApi() ?: return ServerMusicSnapshot(error = "Music client unavailable.")
+        val rawCfg = configProvider() ?: return ServerMusicSnapshot(error = "No Jellyfin/Emby server configured.")
+        val cfg = resolveUserIdIfNeeded(rawCfg)
+        val api = musicApi(cfg) ?: return ServerMusicSnapshot(error = "Music client unavailable.")
         return try {
             val artists = api.getArtists(limit = limit).items
             val albums = api.getAlbums(limit = limit).items
@@ -80,31 +124,35 @@ class JellyfinMusicRepository(
     }
 
     suspend fun getAlbumTracks(albumId: String, limit: Int = 200): List<PlaybackTrack> {
-        val cfg = configProvider() ?: return emptyList()
-        val api = musicApi() ?: return emptyList()
+        val rawCfg = configProvider() ?: return emptyList()
+        val cfg = resolveUserIdIfNeeded(rawCfg)
+        val api = musicApi(cfg) ?: return emptyList()
         return safeList("getAlbumTracks") {
             api.getTracks(albumId = albumId, limit = limit).items.map { it.toPlaybackTrack(cfg.kind) }
         }
     }
 
     suspend fun getArtistTracks(artistId: String, limit: Int = 100): List<PlaybackTrack> {
-        val cfg = configProvider() ?: return emptyList()
-        val api = musicApi() ?: return emptyList()
+        val rawCfg = configProvider() ?: return emptyList()
+        val cfg = resolveUserIdIfNeeded(rawCfg)
+        val api = musicApi(cfg) ?: return emptyList()
         return safeList("getArtistTracks") {
             api.getTracks(artistId = artistId, limit = limit).items.map { it.toPlaybackTrack(cfg.kind) }
         }
     }
 
     suspend fun getInstantMix(seedItemId: String, limit: Int = 50): List<PlaybackTrack> {
-        val cfg = configProvider() ?: return emptyList()
-        val api = musicApi() ?: return emptyList()
+        val rawCfg = configProvider() ?: return emptyList()
+        val cfg = resolveUserIdIfNeeded(rawCfg)
+        val api = musicApi(cfg) ?: return emptyList()
         return safeList("getInstantMix") {
             api.getInstantMix(seedItemId, limit = limit).map { it.toPlaybackTrack(cfg.kind) }
         }
     }
 
     suspend fun fetchLyrics(trackId: String): List<LyricLine> {
-        val api = musicApi() ?: return emptyList()
+        val rawCfg = configProvider() ?: return emptyList()
+        val api = musicApi(resolveUserIdIfNeeded(rawCfg)) ?: return emptyList()
         return try {
             val res = api.getLyrics(trackId) ?: return emptyList()
             res.lines.mapIndexed { idx, line ->

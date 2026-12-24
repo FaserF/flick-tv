@@ -124,22 +124,38 @@ def build_synthesis_router(state: Any, get_user: Any, get_admin: Any) -> APIRout
     @router.websocket("/api/ws/together/{room_id}")
     async def together_ws(websocket: WebSocket, room_id: str) -> None:
         await websocket.accept()
+        clean_id = room_id.strip().upper()
+        state.together_rooms.register_socket(clean_id, websocket)
+        room = state.together_rooms.get_room(clean_id)
+        if room is not None:
+            await websocket.send_json({"type": "state", "room": room.to_dict()})
         try:
             while True:
                 msg = await websocket.receive_json()
                 action = str(msg.get("action") or "ping")
                 if action == "sync":
                     data = state.together_rooms.sync_state(
-                        room_id,
+                        clean_id,
                         track_id=str(msg.get("track_id") or ""),
                         position_sec=float(msg.get("position_sec") or 0.0),
                         playing=bool(msg.get("playing", False)),
                     )
-                    await websocket.send_json({"type": "sync", "room": data})
+                    if data is not None:
+                        await state.together_rooms.broadcast(clean_id, {"type": "sync", "room": data})
+                elif action == "react":
+                    event = state.together_rooms.add_reaction(
+                        clean_id,
+                        str(msg.get("user_id") or "guest"),
+                        str(msg.get("emoji") or "❤️"),
+                    )
+                    if event is not None:
+                        await state.together_rooms.broadcast(clean_id, {"type": "react", "event": event})
                 else:
-                    await websocket.send_json({"type": "pong", "room_id": room_id})
+                    await websocket.send_json({"type": "pong", "room_id": clean_id})
         except (WebSocketDisconnect, RuntimeError):
             return
+        finally:
+            state.together_rooms.unregister_socket(clean_id, websocket)
 
     # --- Lyrics Sync Offset (WS4) ---
     @router.get("/api/v1/lyrics/offset/{track_id}", dependencies=user_auth)

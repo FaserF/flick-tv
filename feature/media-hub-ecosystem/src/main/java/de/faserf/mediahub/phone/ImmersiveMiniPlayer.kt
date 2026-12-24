@@ -42,8 +42,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Icon
-import androidx.tv.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import coil.compose.AsyncImage
 import de.faserf.designsystem.components.BeatReactiveBars
 import de.faserf.designsystem.glass.FaserfGlassTier
@@ -100,15 +100,7 @@ fun ImmersiveMiniPlayer(
                 }
                 .pressHint { }
                 .clickable(onClick = onExpand)
-                .drawInvalidation(controller.drawSignal) {
-                    val frac = controller.progressClock.fraction()
-                    drawLine(
-                        color = Color(0xFF38BDF8),
-                        start = Offset(18.dp.toPx(), size.height - 2.dp.toPx()),
-                        end = Offset(18.dp.toPx() + (size.width - 36.dp.toPx()) * frac, size.height - 2.dp.toPx()),
-                        strokeWidth = 2.dp.toPx(),
-                    )
-                },
+                .then(Modifier.miniPlayerProgressLine(controller, ui.durationMs)),
         ) {
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
@@ -150,5 +142,22 @@ fun ImmersiveMiniPlayer(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun Modifier.miniPlayerProgressLine(
+    controller: FaserfPlaybackController,
+    durationMs: Long,
+): Modifier {
+    val positionMs by controller.positionMsFlow.collectAsState()
+    val frac = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else controller.progressClock.fraction()
+    return this.drawInvalidation(controller.drawSignal) {
+        drawLine(
+            color = Color(0xFF38BDF8),
+            start = Offset(18.dp.toPx(), size.height - 2.dp.toPx()),
+            end = Offset(18.dp.toPx() + (size.width - 36.dp.toPx()) * frac, size.height - 2.dp.toPx()),
+            strokeWidth = 2.dp.toPx(),
+        )
     }
 }

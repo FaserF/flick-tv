@@ -33,6 +33,7 @@ from .routes_playback import build_playback_router
 from .routes_settings import build_settings_router
 from .routes_sync_outbox import build_sync_outbox_router
 from .routes_synthesis import build_synthesis_router
+from .routes_video import build_video_router
 from .store_models import build_custom_extension_ai_guide
 
 _LOGGER = logging.getLogger("media_hub.routes")
@@ -67,6 +68,7 @@ def build_router(state: Any) -> APIRouter:
     router.include_router(build_backups_router(state, _get_user, Path(_os.getenv("DATA_DIR", "/data"))))
     router.include_router(build_synthesis_router(state, _get_user, _get_admin))
     router.include_router(build_sync_outbox_router(state, _get_user))
+    router.include_router(build_video_router(state, _get_user))
 
     @router.get("/api/v1/status", dependencies=user_auth)
     async def get_status(principal: AuthPrincipal = Depends(_get_user)) -> dict[str, Any]:

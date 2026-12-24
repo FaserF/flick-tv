@@ -21,9 +21,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.OndemandVideo
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -147,7 +152,9 @@ internal fun VideoHomeCard(
     height: Dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    proxyPreviewBaseUrl: String? = null,
 ) {
+    var focused by remember(item.id) { mutableStateOf(false) }
     Column(
         modifier = modifier.width(width),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -166,7 +173,8 @@ internal fun VideoHomeCard(
             scale = ClickableSurfaceDefaults.scale(focusedScale = FaserfTvTokens.FocusScale),
             modifier = Modifier
                 .width(width)
-                .height(height),
+                .height(height)
+                .onFocusChanged { focused = it.isFocused },
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 if (item.thumbnailUrl.isNotBlank()) {
@@ -194,6 +202,15 @@ internal fun VideoHomeCard(
                             modifier = Modifier.size(34.dp),
                         )
                     }
+                }
+
+                if (focused) {
+                    InlineVideoFocusPreview(
+                        focused = true,
+                        videoUrlOrId = item.watchUrl.ifBlank { item.videoId.ifBlank { item.id } },
+                        thumbnailUrl = item.thumbnailUrl.ifBlank { null },
+                        proxyPreviewBaseUrl = proxyPreviewBaseUrl,
+                    )
                 }
 
                 Box(

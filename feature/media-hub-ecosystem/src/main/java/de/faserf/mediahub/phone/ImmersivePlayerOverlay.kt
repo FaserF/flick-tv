@@ -20,12 +20,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Tv
@@ -44,8 +49,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Icon
-import androidx.tv.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import coil.compose.AsyncImage
 import de.faserf.designsystem.components.ElasticThinScrubber
 import de.faserf.designsystem.glass.FaserfGlassTier
@@ -133,11 +138,7 @@ fun ImmersivePlayerOverlay(
             // Center hero: Artwork OR Karaoke Lyrics
             if (activeSheet == ActivePlayerSheet.LYRICS) {
                 Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 14.dp)) {
-                    SweptKaraokeLyricsView(
-                        lines = ui.lyrics,
-                        positionMs = controller.progressClock.currentPositionMs(),
-                        onSeekMs = controller::seekToMs,
-                    )
+                    LiveKaraokeLyricsPane(controller = controller, lines = ui.lyrics)
                 }
             } else {
                 Box(
@@ -169,34 +170,48 @@ fun ImmersivePlayerOverlay(
 
             // Track Info + Scrubber + Transport + Sheet Dock
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        ui.track?.title?.ifBlank { "Nothing Playing" } ?: "Nothing Playing",
-                        color = Color.White,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        "${ui.track?.artist.orEmpty()}  •  ${ui.codecBadge}",
-                        color = Color(0xCCCBD5E1),
-                        fontSize = 14.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            ui.track?.title?.ifBlank { "Nothing Playing" } ?: "Nothing Playing",
+                            color = Color.White,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            "${ui.track?.artist.orEmpty()}  •  ${ui.codecBadge}",
+                            color = Color(0xCCCBD5E1),
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    val liked = ui.track?.id?.let { it in ui.likedTrackIds } == true
+                    Icon(
+                        imageVector = if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = if (liked) "Unlike" else "Like",
+                        tint = if (liked) Color(0xFFFB7185) else Color(0xCCCBD5E1),
+                        modifier = Modifier.size(28.dp).clickable { controller.toggleLikeTrack() }.padding(2.dp),
                     )
                 }
-                ElasticThinScrubber(
-                    fraction = controller.progressClock.fraction(),
-                    durationMs = ui.durationMs,
-                    onSeekFraction = controller::seekToFraction,
-                    activeColor = Color.White,
-                )
+                LiveElasticScrubber(controller = controller, durationMs = ui.durationMs, activeColor = Color.White)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Icon(
+                        Icons.Default.Shuffle,
+                        "Shuffle",
+                        tint = if (ui.shuffle) Color(0xFF38BDF8) else Color(0x99CBD5E1),
+                        modifier = Modifier.size(24.dp).clickable { controller.toggleShuffle() },
+                    )
                     Icon(Icons.Default.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(36.dp).clickable { controller.skipPrevious() })
                     Box(
                         modifier = Modifier.size(66.dp).clip(CircleShape).background(Color.White).clickable { controller.togglePlayPause() },
@@ -207,6 +222,12 @@ fun ImmersivePlayerOverlay(
                         }
                     }
                     Icon(Icons.Default.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(36.dp).clickable { controller.skipNext() })
+                    Icon(
+                        if (ui.repeatMode == "one") Icons.Default.RepeatOne else Icons.Default.Repeat,
+                        "Repeat",
+                        tint = if (ui.repeatMode != "off") Color(0xFF38BDF8) else Color(0x99CBD5E1),
+                        modifier = Modifier.size(24.dp).clickable { controller.cycleRepeatMode() },
+                    )
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                     DockSheetBtn(Icons.Default.Lyrics, "Lyrics", activeSheet == ActivePlayerSheet.LYRICS) {
@@ -245,6 +266,35 @@ fun ImmersivePlayerOverlay(
             else -> Unit
         }
     }
+}
+
+@Composable
+private fun LiveElasticScrubber(
+    controller: FaserfPlaybackController,
+    durationMs: Long,
+    activeColor: Color,
+) {
+    val pos by controller.positionMsFlow.collectAsState()
+    val frac = if (durationMs > 0L) (pos.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else controller.progressClock.fraction()
+    ElasticThinScrubber(
+        fraction = frac,
+        durationMs = durationMs,
+        onSeekFraction = controller::seekToFraction,
+        activeColor = activeColor,
+    )
+}
+
+@Composable
+private fun LiveKaraokeLyricsPane(
+    controller: FaserfPlaybackController,
+    lines: List<de.faserf.designsystem.lyrics.LyricLine>,
+) {
+    val pos by controller.positionMsFlow.collectAsState()
+    SweptKaraokeLyricsView(
+        lines = lines,
+        positionMs = pos,
+        onSeekMs = controller::seekToMs,
+    )
 }
 
 @Composable

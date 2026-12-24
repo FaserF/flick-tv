@@ -34,6 +34,8 @@ class MusicCastQueuePayloadTest {
         assertEquals(42_500L, payload.startMs)
         assertEquals("Evening Mix", payload.title)
         assertTrue(payload.shuffle)
+        assertNotNull(payload.tracksMetaJson)
+        assertTrue(payload.tracksMetaJson!!.contains("\"title\":\"Main\""))
 
         val decoded = CastItem.fromJson(payload.toJson()) as CastItem.MusicQueue
         assertEquals(payload, decoded)

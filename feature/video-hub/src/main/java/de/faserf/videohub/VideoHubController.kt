@@ -67,16 +67,26 @@ class VideoHubController(
         resolvedBackend = active
 
         if (active == null) {
+            val fallbackShelves = try {
+                gateway.loadFallbackShelves()
+            } catch (e: RuntimeException) {
+                FaserfLogger.w(TAG, "Failed loading REST fallback video shelves", e)
+                emptyList()
+            }
+            val fallbackRecommended = fallbackShelves
+                .flatMap { shelf -> shelf.items.map { it.toUiItem(VideoHubSection.RECOMMENDED) } }
+                .distinctBy { it.videoId.ifBlank { it.id } }
             _uiState.update {
                 it.copy(
                     activeBackend = null,
                     installedBackends = emptyList(),
-                    recommendedItems = emptyList(),
+                    recommendedItems = fallbackRecommended,
                     subscriptionItems = emptyList(),
                     historyItems = emptyList(),
                     isLoading = false,
                     nowPlayingSnapshot = null,
-                    errorMessage = "No supported video backend installed.",
+                    errorMessage = if (fallbackRecommended.isEmpty()) "No supported video backend installed." else null,
+                    lastUpdatedEpochMs = if (fallbackRecommended.isNotEmpty()) System.currentTimeMillis() else it.lastUpdatedEpochMs,
                 )
             }
             return
@@ -145,17 +155,35 @@ class VideoHubController(
 
         val active = ensureActiveBackend()
         if (active == null) {
+            _uiState.update { it.copy(isSearching = true) }
+            val fallbackResults = try {
+                gateway.searchFallback(trimmed).map(VideoSearchResult::toUiItem)
+            } catch (e: RuntimeException) {
+                FaserfLogger.w(TAG, "REST fallback video search failed", e)
+                emptyList()
+            }
             _uiState.update {
                 it.copy(
-                    searchResults = emptyList(),
+                    searchResults = fallbackResults,
                     isSearching = false,
-                    errorMessage = "No supported video backend installed.",
+                    errorMessage = if (fallbackResults.isEmpty()) "No supported video backend installed." else null,
                 )
             }
-            return emptyList()
+            return fallbackResults
         }
 
         if (active.searchAuthority.isNullOrBlank()) {
+            _uiState.update { it.copy(isSearching = true) }
+            val fallbackResults = try {
+                gateway.searchFallback(trimmed).map(VideoSearchResult::toUiItem)
+            } catch (e: RuntimeException) {
+                FaserfLogger.w(TAG, "REST fallback video search failed", e)
+                emptyList()
+            }
+            if (fallbackResults.isNotEmpty()) {
+                _uiState.update { it.copy(searchResults = fallbackResults, isSearching = false, errorMessage = null) }
+                return fallbackResults
+            }
             val launched = gateway.launchSearch(active, trimmed)
             _uiState.update {
                 it.copy(
