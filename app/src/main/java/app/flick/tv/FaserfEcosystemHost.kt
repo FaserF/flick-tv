@@ -225,6 +225,10 @@ class FaserfEcosystemHost(private val context: Context) {
 
     private val _overlay = MutableStateFlow<EcosystemOverlay>(EcosystemOverlay.None)
     val overlay: StateFlow<EcosystemOverlay> = _overlay.asStateFlow()
+    private val _requestedTab = MutableStateFlow<app.flick.tv.home.LauncherTab?>(null)
+    val requestedTab: StateFlow<app.flick.tv.home.LauncherTab?> = _requestedTab.asStateFlow()
+    fun requestTab(tab: app.flick.tv.home.LauncherTab) { _requestedTab.value = tab }
+    fun clearRequestedTab() { _requestedTab.value = null }
 
     @Volatile
     private var bridgeStarted = false

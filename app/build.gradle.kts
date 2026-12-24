@@ -96,6 +96,19 @@ val syncBundledPlugins = tasks.register<Sync>("syncBundledPlugins") {
 android.sourceSets.getByName("main").assets.srcDir(bundledPluginsRoot)
 tasks.named("preBuild").configure { dependsOn(syncBundledPlugins) }
 
+tasks.register<Test>("exportAndroidControlManifest") {
+    group = "verification"
+    description = "Exports app/build/control-manifest.json from AndroidControlTarget."
+    val debugTest = tasks.named<Test>("testStandardDebugUnitTest")
+    dependsOn(debugTest)
+    testClassesDirs = debugTest.get().testClassesDirs
+    classpath = debugTest.get().classpath
+    filter {
+        includeTestsMatching("app.flick.tv.control.AndroidControlTargetTest.exportsManifestJson")
+    }
+    systemProperty("control.manifest.out", layout.buildDirectory.file("control-manifest.json").get().asFile.absolutePath)
+}
+
 dependencies {
     implementation(project(":core:ambilight-core"))
     implementation(project(":core:faserf-common"))
@@ -132,6 +145,7 @@ dependencies {
     implementation("de.faserf:wallpaper-style-core:10.0.0")
     implementation("de.faserf:notify-core:10.0.0")
     implementation("de.faserf:notify-android:10.0.0")
+    implementation("de.faserf:app-control-core:10.1.0")
     implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.32.0")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.activity:activity-compose:1.9.3")
