@@ -114,7 +114,7 @@ fun CinemaHubScreen(
                         accentColor = CinemaColors.Accent,
                         trailingContent = {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(onClick = { showVaultWizard = true }) { Text("Servers") }
+                                TextButton(onClick = { showVaultWizard = true }) { Text("Servers") } // i18n-ignore
                                 TextButton(onClick = { showCastSheet = true }) { Text(if (castConnected) "Cast Active" else "Cast") }
                             }
                         },

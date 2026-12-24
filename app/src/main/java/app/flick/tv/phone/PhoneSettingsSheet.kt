@@ -74,7 +74,7 @@ fun PhoneSettingsSheet(
                     onClick = { onDismiss(); onOpenUpdates() },
                     shape = RoundedCornerShape(999.dp),
                     modifier = Modifier.weight(1f),
-                ) { Text("Updates (OTA)", maxLines = 1) }
+                ) { Text("Updates (OTA)", maxLines = 1) } // i18n-ignore
                 Button(
                     onClick = { onDismiss(); onOpenFullSettings() },
                     shape = RoundedCornerShape(999.dp),

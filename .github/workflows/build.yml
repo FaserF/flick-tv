@@ -68,6 +68,14 @@ jobs:
       - name: Install Android SDK 35
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
 
+      - name: Ensure Gitleaks CLI on PATH
+        run: |
+          if ! command -v gitleaks >/dev/null 2>&1; then
+            GL_VER="8.24.2"
+            curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GL_VER}/gitleaks_${GL_VER}_linux_x64.tar.gz" | tar -xz -C /usr/local/bin gitleaks
+          fi
+          gitleaks version
+
       - name: Privacy, Zero-Brand & Plugin Schema Gates
         working-directory: smarthome-launcher
         run: |
