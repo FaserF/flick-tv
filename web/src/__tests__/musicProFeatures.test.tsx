@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CodecBadge } from "../components/media/CodecBadge";
 import { KaraokeLyricsView } from "../components/media/KaraokeLyricsView";
 import { WavyProgress } from "../components/media/WavyProgress";
@@ -11,6 +11,18 @@ import {
   WebOfflineSyncCoordinator,
 } from "../media/offlineSyncVault";
 import type { SyncSnapshotPayload } from "../media/mediaProApi";
+
+function createMemoryStorage(): Storage {
+  const store = new Map<string, string>();
+  return {
+    get length() { return store.size; },
+    clear() { store.clear(); },
+    getItem(k: string) { return store.get(k) ?? null; },
+    key(i: number) { return Array.from(store.keys())[i] ?? null; },
+    removeItem(k: string) { store.delete(k); },
+    setItem(k: string, v: string) { store.set(k, v); },
+  };
+}
 
 function makeSnapshot(revision: number): SyncSnapshotPayload {
   return {
@@ -31,7 +43,11 @@ function makeSnapshot(revision: number): SyncSnapshotPayload {
 
 describe("Music Pro UI & Bitwarden-style Offline Sync", () => {
   beforeEach(() => {
-    localStorage.clear();
+    vi.stubGlobal("localStorage", createMemoryStorage());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it("renders CodecBadge for lossless FLAC and AAC bitrate", () => {
