@@ -316,11 +316,12 @@ class SystemAndPlayUpdater(
             )
         }
         runCatching {
-            val req = Request.Builder()
-                .url("${cfg.mediaHubUrl.trimEnd('/')}/api/v1/extensions")
-                .apply { if (cfg.mediaHubToken.isNotBlank()) header("Authorization", "Bearer ${cfg.mediaHubToken}") }
+            val req = buildMediaHubRequest("${cfg.mediaHubUrl.trimEnd('/')}/api/v1/extensions", cfg.mediaHubToken)
                 .build()
             http.newCall(req).execute().use { resp ->
+                if (resp.code == 401 || resp.code == 403) {
+                    error("HTTP ${resp.code}: Check Media Hub API token in Settings")
+                }
                 if (!resp.isSuccessful) error("HTTP ${resp.code}")
                 val body = resp.body?.string().orEmpty()
                 val arr = runCatching { JSONObject(body).optJSONArray("extensions") }.getOrNull()
@@ -367,17 +368,30 @@ class SystemAndPlayUpdater(
         if (!cfg.mediaHubConfigured) return@withContext
         onProgress(current.copy(phase = InstallPhase.INSTALLING, progressPct = 40))
         runCatching {
-            val req = Request.Builder()
-                .url("${cfg.mediaHubUrl.trimEnd('/')}/api/v1/extensions/update-all")
-                .apply { if (cfg.mediaHubToken.isNotBlank()) header("Authorization", "Bearer ${cfg.mediaHubToken}") }
+            val req = buildMediaHubRequest("${cfg.mediaHubUrl.trimEnd('/')}/api/v1/extensions/update-all", cfg.mediaHubToken)
                 .post("{}".toRequestBody("application/json".toMediaType()))
                 .build()
             http.newCall(req).execute().use { resp ->
+                if (resp.code == 401 || resp.code == 403) {
+                    error("HTTP ${resp.code}: Check Media Hub API token in Settings")
+                }
                 if (!resp.isSuccessful) error("HTTP ${resp.code}")
             }
             onProgress(current.copy(phase = InstallPhase.DONE, progressPct = 100, hasUpdate = false, error = ""))
         }.onFailure { err ->
             onProgress(current.copy(phase = InstallPhase.FAILED, progressPct = null, error = err.message.orEmpty()))
         }
+    }
+
+    private fun buildMediaHubRequest(url: String, rawToken: String): Request.Builder {
+        val token = rawToken.trim()
+        return Request.Builder()
+            .url(url)
+            .apply {
+                if (token.isNotEmpty()) {
+                    header("Authorization", "Bearer $token")
+                    header("X-Auth-Token", token)
+                }
+            }
     }
 }
