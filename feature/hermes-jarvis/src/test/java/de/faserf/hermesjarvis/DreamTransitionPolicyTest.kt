@@ -36,4 +36,31 @@ class DreamTransitionPolicyTest {
             assertEquals(0L, dreamLayerVisibility(phase, animatorScale = -1f).crossfadeDurationMs)
         }
     }
+
+    @Test fun shouldFallbackAfterOutageRespectsSixtySecondGracePeriod() {
+        assertEquals(60_000L, HA_OFFLINE_FALLBACK_MS)
+        assertFalse(shouldFallbackAfterOutage(disconnectedSinceMs = 0L, nowMs = 120_000L))
+        assertFalse(shouldFallbackAfterOutage(disconnectedSinceMs = 1_000L, nowMs = 1_000L))
+        assertFalse(shouldFallbackAfterOutage(disconnectedSinceMs = 1_000L, nowMs = 60_999L))
+        assertTrue(shouldFallbackAfterOutage(disconnectedSinceMs = 1_000L, nowMs = 61_000L))
+        assertTrue(shouldFallbackAfterOutage(disconnectedSinceMs = 1_000L, nowMs = 90_000L))
+        assertTrue(shouldFallbackAfterOutage(disconnectedSinceMs = 10_000L, nowMs = 15_000L, graceMs = 5_000L))
+    }
+
+    @Test fun offlinePillShownOnlyInNativeFallbackWhenHaUrlConfigured() {
+        assertTrue(shouldShowHaOfflinePill(DreamVisualPhase.NATIVE_AMBIENT_FALLBACK, "https://ha.example.invalid"))
+        assertFalse(shouldShowHaOfflinePill(DreamVisualPhase.NATIVE_AMBIENT_FALLBACK, ""))
+        assertFalse(shouldShowHaOfflinePill(DreamVisualPhase.NATIVE_AMBIENT_FALLBACK, "   "))
+        assertFalse(shouldShowHaOfflinePill(DreamVisualPhase.HA_LOADING_SHELL, "https://ha.example.invalid"))
+        assertFalse(shouldShowHaOfflinePill(DreamVisualPhase.HA_WEBVIEW_ACTIVE, "https://ha.example.invalid"))
+    }
+
+    @Test fun resolveScenarioBadgePrioritizesMediaTimeAndEnergy() {
+        assertEquals("MEDIA", resolveDreamScenarioBadge(hasActiveMedia = true, energySaver = true, hourOfDay = 2))
+        assertEquals("MORNING", resolveDreamScenarioBadge(hasActiveMedia = false, energySaver = false, hourOfDay = 7))
+        assertEquals("NIGHT", resolveDreamScenarioBadge(hasActiveMedia = false, energySaver = false, hourOfDay = 23))
+        assertEquals("NIGHT", resolveDreamScenarioBadge(hasActiveMedia = false, energySaver = false, hourOfDay = 3))
+        assertEquals("ENERGY", resolveDreamScenarioBadge(hasActiveMedia = false, energySaver = true, hourOfDay = 15))
+        assertEquals("AUTO", resolveDreamScenarioBadge(hasActiveMedia = false, energySaver = false, hourOfDay = 15))
+    }
 }

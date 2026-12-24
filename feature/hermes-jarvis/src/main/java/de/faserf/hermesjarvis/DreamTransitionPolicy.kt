@@ -15,6 +15,9 @@ internal data class DreamLayerVisibility(
 
 internal const val DREAM_HA_CROSSFADE_MS = 700L
 internal const val DREAM_FALLBACK_FADE_MS = 550L
+internal const val HA_OFFLINE_FALLBACK_MS = 60_000L
+internal const val HA_CONNECTION_POLL_MS = 5_000L
+internal const val HA_HEALTH_PROBE_MS = 30_000L
 
 internal fun dreamLayerVisibility(
     phase: DreamVisualPhase,
@@ -41,4 +44,27 @@ internal fun dreamLayerVisibility(
             crossfadeDurationMs = if (animate) DREAM_FALLBACK_FADE_MS else 0L,
         )
     }
+}
+
+internal fun shouldFallbackAfterOutage(
+    disconnectedSinceMs: Long,
+    nowMs: Long,
+    graceMs: Long = HA_OFFLINE_FALLBACK_MS,
+): Boolean = disconnectedSinceMs > 0L && (nowMs - disconnectedSinceMs) >= graceMs
+
+internal fun shouldShowHaOfflinePill(
+    phase: DreamVisualPhase,
+    haUrl: String,
+): Boolean = phase == DreamVisualPhase.NATIVE_AMBIENT_FALLBACK && haUrl.isNotBlank()
+
+internal fun resolveDreamScenarioBadge(
+    hasActiveMedia: Boolean,
+    energySaver: Boolean,
+    hourOfDay: Int,
+): String = when {
+    hasActiveMedia -> "MEDIA"
+    hourOfDay in 5..10 -> "MORNING"
+    hourOfDay >= 22 || hourOfDay < 5 -> "NIGHT"
+    energySaver -> "ENERGY"
+    else -> "AUTO"
 }
