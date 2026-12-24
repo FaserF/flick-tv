@@ -79,7 +79,7 @@ class DesktopVideoModelsTest {
     @Test
     fun `DesktopVideoSettings JSON round-trip preserves all fields`() {
         val original = DesktopVideoSettings(
-            sponsorPolicy = DesktopSponsorBlockDefaults.DEFAULT_POLICY + ("intro" to "auto_skip", "filler" to "off"),
+            sponsorPolicy = DesktopSponsorBlockDefaults.DEFAULT_POLICY + mapOf("intro" to "auto_skip", "filler" to "off"),
             deArrowEnabled = false,
             rydEnabled = false,
             hideShorts = true,
