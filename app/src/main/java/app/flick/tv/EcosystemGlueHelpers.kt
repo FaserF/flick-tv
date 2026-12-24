@@ -2,6 +2,7 @@
 package app.flick.tv
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.core.content.ContextCompat
 import app.flick.tv.apps.AppEntry

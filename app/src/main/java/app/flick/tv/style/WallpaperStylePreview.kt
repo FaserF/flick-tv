@@ -310,5 +310,5 @@ private fun previewIconShape(shape: PhoneIconShape): Shape = when (shape) {
     PhoneIconShape.CIRCLE -> CircleShape
     PhoneIconShape.SQUIRCLE -> RoundedCornerShape(34)
     PhoneIconShape.ROUNDED_SQUARE -> RoundedCornerShape(24)
-    PhoneIconShape.TEARDROP -> RoundedCornerShape(topStart = 50, topEnd = 50, bottomEnd = 50, bottomStart = 14)
+    PhoneIconShape.TEARDROP -> RoundedCornerShape(topStartPercent = 50, topEndPercent = 50, bottomEndPercent = 50, bottomStartPercent = 14)
 }

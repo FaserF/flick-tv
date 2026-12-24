@@ -11,7 +11,8 @@ import org.json.JSONObject
  * (protected by `android.permission.DUMP`).
  */
 object ExtraDebugCommands {
-    fun handle(cmd: String, context: Context, intent: Intent, host: FaserfEcosystemHost): JSONObject? = when (cmd) {
+    fun handle(cmd: String, context: Context, intent: Intent, host: FaserfEcosystemHost): JSONObject? {
+        return when (cmd) {
         "set_debug_hud" -> {
             val enabled = intent.getBooleanExtra("enabled", true)
             DebugHudState.setEnabled(enabled)
@@ -77,5 +78,6 @@ object ExtraDebugCommands {
             JSONObject().put("ok", true).put("title", title).put("artist", artist)
         }
         else -> null
+    }
     }
 }

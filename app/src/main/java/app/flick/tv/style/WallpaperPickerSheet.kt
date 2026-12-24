@@ -66,7 +66,7 @@ import de.faserf.wallpaperstyle.WallpaperCollectionId
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WallpaperPickerSheet(
+internal fun WallpaperPickerSheet(
     isTv: Boolean,
     selectedUri: String?,
     onSelectBuiltIn: (BuiltInWallpaper, SystemWallpaperTarget) -> Unit,

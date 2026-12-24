@@ -410,7 +410,7 @@ class FaserfEcosystemHost(private val context: Context) {
             if (EcosystemDeepLinkRouter.dispatch(context, data!!, this, standalone = true)) return true
         }
         if (PassDeepLinkHandler.isPassUri(data)) {
-            PassDeepLinkHandler.handle(data!!, configStore, scope)
+            PassDeepLinkHandler.handle(data!!, configStore, ioScope)
             return true
         }
         val extraSurface = intent.getStringExtra(AliasIconManager.EXTRA_START_SURFACE)
@@ -489,5 +489,5 @@ class FaserfEcosystemHost(private val context: Context) {
     }
 
     fun handleAuthCallback(uri: Uri?) =
-        NativeAuthClaimClient.handleCallback(uri, configStore, scope) { pluginRuntime.triggerPluginSync() }
+        NativeAuthClaimClient.handleCallback(uri, configStore, ioScope) { pluginRuntime.triggerPluginSync() }
 }

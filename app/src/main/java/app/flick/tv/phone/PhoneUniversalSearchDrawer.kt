@@ -262,8 +262,8 @@ fun PhoneUniversalSearchDrawer(
                         query = searchQuery.trim(),
                         bundle = liveBundle,
                         showStoreSearchChip = config.liveSearchStore && searchQuery.trim().length >= 2,
-                        onOpenCinemaItem = { id -> searchQuery = ""; onClose(); onOpenCinemaItem?.invoke(id) },
-                        onOpenMusicHub = { searchQuery = ""; onClose(); onOpenMusicHub?.invoke() },
+                        onOpenCinemaItem = { id -> onSearchChange(""); onClose(); onOpenCinemaItem?.invoke(id) },
+                        onOpenMusicHub = { onSearchChange(""); onClose(); onOpenMusicHub?.invoke() },
                         onHideKeyboard = { keyboard?.hide() },
                     )
                     PhoneDrawerSearchExtras(searchResults, contactMatches, shortcutMatches, pluginHits, onToggleHaControl, { keyboard?.hide() }, onOpenPluginHit)
