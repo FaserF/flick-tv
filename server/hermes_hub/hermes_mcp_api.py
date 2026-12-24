@@ -81,34 +81,20 @@ async def _send_telegram_raw(
     silent: bool = False,
     parse_mode: str = "Markdown",
 ) -> dict[str, Any]:
-    token = cfg.BOT_TOKEN or os.getenv("TELEGRAM_BOT_TOKEN", "")
-    if not token:
-        return {"ok": False, "error": "TELEGRAM_BOT_TOKEN not configured"}
-    clean_text, reply_markup = convert_hermes_card_for_telegram(text)
-    payload: dict[str, Any] = {
-        "chat_id": _owner_uid(),
-        "text": clean_text[:4000],
-        "disable_notification": bool(silent),
-        "link_preview_options": {"is_disabled": True},
-    }
-    if parse_mode and parse_mode.lower() not in ("plain", "none"):
-        payload["parse_mode"] = parse_mode
-    if topic_id > 0:
-        payload["message_thread_id"] = topic_id
-    if reply_markup:
-        payload["reply_markup"] = reply_markup
+    from .aegisbot_client import send_via_aegisbot
 
-    if upstream.http is None:
-        return {"ok": False, "error": "HTTP client not initialized"}
-    url = f"https://api.telegram.org/bot{token}/sendMessage"
-    async with upstream.http.post(url, json=payload) as resp:
-        data = await resp.json(content_type=None)
-        if resp.status >= 400 and payload.get("parse_mode"):
-            payload.pop("parse_mode", None)
-            async with upstream.http.post(url, json=payload) as retry_resp:
-                data = await retry_resp.json(content_type=None)
-        msg_id = str(((data.get("result") or {}) if isinstance(data, dict) else {}).get("message_id") or "")
-        return {"ok": bool(data.get("ok")) if isinstance(data, dict) else False, "message_id": msg_id, "raw": data}
+    clean_text, reply_markup = convert_hermes_card_for_telegram(text)
+    res = await send_via_aegisbot(
+        clean_text[:4000],
+        chat_id=_owner_uid(),
+        thread_id=topic_id if topic_id > 0 else None,
+        reply_markup=reply_markup,
+        disable_notification=bool(silent),
+        parse_mode=parse_mode,
+        triage_tier="ambient" if silent else "normal",
+    )
+    msg_id = str(((res.get("result") or {}) if isinstance(res, dict) else {}).get("message_id") or res.get("message_id") or "")
+    return {"ok": bool(res.get("ok")), "message_id": msg_id, "raw": res}
 
 
 @hermes_mcp_routes.get("/api/internal/hermes/bootstrap")

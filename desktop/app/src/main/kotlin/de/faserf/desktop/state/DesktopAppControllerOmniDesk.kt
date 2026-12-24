@@ -75,8 +75,16 @@ internal fun DesktopAppController.createCompanionServer(prefs: DesktopPreference
         onProvisionHa = { body ->
             val url = body.optString("ha_url").ifBlank { body.optString("url") }
             val tok = body.optString("ha_token").ifBlank { body.optString("token") }
+            val devId = body.optString("device_id").ifBlank {
+                "windows-${prefs.receiverName.lowercase().replace(Regex("[^a-z0-9]+"), "-")}"
+            }
+            val devSecret = body.optString("device_secret")
             if (url.isNotBlank()) updatePreferences { it.copy(haUrl = url) }
             if (tok.isNotBlank()) saveHaToken(tok)
+            if (devSecret.isNotBlank()) saveSecret("ha_device_secret", devSecret)
+            if (url.isNotBlank() && tok.isNotBlank() && devSecret.isNotBlank()) {
+                haSyncClient.connect(url, tok, devId, devSecret)
+            }
         },
         onOmniDeskStatus = {
             JSONObject()

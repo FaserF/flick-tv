@@ -13,6 +13,7 @@ import de.faserf.desktop.ambilight.DesktopAmbilightConfig
 import de.faserf.desktop.ambilight.DesktopAmbilightController
 import de.faserf.desktop.ambilight.DesktopCaptureMode
 import de.faserf.desktop.companion.DesktopCompanionServer
+import de.faserf.desktop.companion.DesktopHaSyncClient
 import de.faserf.desktop.omnidesk.OmniDeskClient
 import de.faserf.desktop.omnidesk.OmniDeskSidecarManager
 import de.faserf.desktop.omnidesk.OmniDeskStatus
@@ -98,6 +99,17 @@ class DesktopAppController(
     private val _omnideskStatus = MutableStateFlow(OmniDeskStatus())
     val omnideskStatus: StateFlow<OmniDeskStatus> = _omnideskStatus.asStateFlow()
     private var companionServer: DesktopCompanionServer? = null
+    val haSyncClient = DesktopHaSyncClient(
+        http = http,
+        onConnectedChanged = { connected -> companionServer?.nativeHaConnected = connected },
+        onNotifyCommand = { payload ->
+            val title = payload.optString("title").ifBlank { "Home Assistant" }
+            val body = payload.optString("message").ifBlank { payload.optString("body") }
+            if (title.isNotBlank() || body.isNotBlank()) {
+                onTrayNotification?.invoke(title, body)
+            }
+        },
+    )
 
     internal val _state = MutableStateFlow(DesktopUiState(preferences = initialPrefs, vault = initialVault))
     val state: StateFlow<DesktopUiState> = _state.asStateFlow()
@@ -135,6 +147,12 @@ class DesktopAppController(
         scope.launch { reconnectRelay() }
         scope.launch { pollPlaybackLoop() }
         if (initialPrefs.companionEnabled) startCompanionServer(initialPrefs)
+        val haSecret = getSecret("ha_device_secret")
+        val haTok = getSecret("ha_access_token")
+        if (initialPrefs.haUrl.isNotBlank() && haTok.isNotBlank() && haSecret.isNotBlank()) {
+            val devId = "windows-${initialPrefs.receiverName.lowercase().replace(Regex("[^a-z0-9]+"), "-")}"
+            haSyncClient.connect(initialPrefs.haUrl, haTok, devId, haSecret)
+        }
         if (!initialDeepLink.isNullOrBlank()) handleDeepLink(initialDeepLink)
         refreshActiveServer()
     }
@@ -443,6 +461,7 @@ class DesktopAppController(
     fun clearToast() = _state.update { it.copy(toast = null) }
 
     override fun close() {
+        haSyncClient.disconnect()
         companionServer?.stop()
         phoneLink.close()
         relayClient.close()

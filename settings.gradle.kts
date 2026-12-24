@@ -81,6 +81,8 @@ if (localPackagesDir.resolve("settings.gradle.kts").exists()) {
             substitute(module("de.faserf:google-home-core")).using(project(":google-home-core"))
             substitute(module("de.faserf:recommendation-core")).using(project(":recommendation-core"))
             substitute(module("de.faserf:wallpaper-style-core")).using(project(":wallpaper-style-core"))
+            substitute(module("de.faserf:notify-core")).using(project(":notify-core"))
+            substitute(module("de.faserf:notify-android")).using(project(":notify-android"))
         }
     }
 }

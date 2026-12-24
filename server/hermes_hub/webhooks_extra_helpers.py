@@ -236,3 +236,28 @@ def parse_youtube_webhook_payload(raw_body: str) -> tuple[str | None, dict[str, 
     except Exception as exc:
         log.warning("YouTube WebSub XML parse error: %s", exc)
         return "invalid_xml", None
+
+
+def format_komodo_webhook_event(data: dict[str, Any]) -> tuple[str, str, str, bool]:
+    """Normalize a Komodo Core alert/deployment webhook into Du-Form HTML and triage tier."""
+    event = str(data.get("event") or data.get("type") or "stack_event").strip()
+    stack = str(
+        data.get("stack")
+        or data.get("target")
+        or data.get("name")
+        or (data.get("data") or {}).get("name")
+        or "komodo"
+    ).strip()
+    status = str(data.get("status") or data.get("state") or data.get("level") or "info").strip()
+    message = str(data.get("message") or data.get("detail") or data.get("error") or "").strip()
+    low = f"{event} {status} {message}".lower()
+    is_critical = any(k in low for k in ("fail", "error", "crash", "unhealthy", "down", "oom", "critical"))
+    tier = "urgent" if is_critical else "normal"
+    icon = "🚨" if is_critical else "🐳"
+    text = (
+        f"{icon} <b>Komodo [{html.escape(stack)}]</b> · <code>{html.escape(event)}</code>\n"
+        f"<b>Status:</b> {html.escape(status)}"
+        + (f"\n{html.escape(message[:600])}" if message else "")
+    )
+    notify = data.get("notify", True) is not False
+    return stack, tier, text, notify

@@ -4,7 +4,6 @@ import asyncio
 import logging
 import os
 
-import aiohttp
 from aiohttp import web
 
 from . import auth
@@ -24,12 +23,9 @@ from .calls import voice_routes
 from .company import company_routes
 from .conductor import conductor_events, conductor_routes
 from .config import (
-    ALLOWED_USER_ID,
-    BOT_TOKEN,
     PORT,
     PUBLIC_URL,
     get_bot_username,
-    set_bot_username,
 )
 from .device_settings import device_settings_routes
 from .devices import update_routes
@@ -69,6 +65,7 @@ from .paseo_bridge import start_paseo_bridge, stop_paseo_bridge
 from .paseo_routes import routes as paseo_routes
 from .persona_card import persona_routes
 from .personalization import personalization_routes
+from .pg_pool import close_shared_pg_pool
 from .pg_state import close_pg_state, init_pg_state
 from .pwa_registry import pwa_routes
 from .routes import routes
@@ -80,6 +77,7 @@ from .seerr_interceptor import seerr_routes
 from .self_test import self_test_routes
 from .smart_home import sync_ha_entities_from_mcp
 from .smarthome_routes import smarthome_routes
+from .surface_deliver import surface_deliver_routes
 from .teams import teams_routes
 from .telegram_sync import telegram_sync_routes
 from .telegram_sync_actions import telegram_sync_action_routes
@@ -114,34 +112,6 @@ STATIC = os.path.join(os.path.dirname(__file__), "static")
 BOT = {"username": ""}
 
 
-async def _telegram(method: str, payload: dict) -> dict:
-    async with upstream.http.post(f"https://api.telegram.org/bot{BOT_TOKEN}/{method}", json=payload) as resp:
-        return await resp.json(content_type=None)
-
-
-async def _init_telegram_menu() -> None:
-    if not BOT_TOKEN or not ALLOWED_USER_ID:
-        log.warning("TELEGRAM_BOT_TOKEN / TELEGRAM_ALLOWED_USER_ID missing - login disabled")
-        return
-    try:
-        me = await _telegram("getMe", {})
-        uname = me.get("result", {}).get("username", "")
-        BOT["username"] = uname
-        set_bot_username(uname)
-        primary_id = next((u.strip() for u in ALLOWED_USER_ID.split(",") if u.strip()), "")
-        if primary_id:
-            res = await _telegram(
-                "setChatMenuButton",
-                {
-                    "chat_id": int(primary_id),
-                    "menu_button": {"type": "web_app", "text": "Hermes Hub", "web_app": {"url": f"{PUBLIC_URL}/"}},
-                },
-            )
-            log.info("bot @%s, menu button set: %s", BOT["username"], res.get("ok"))
-    except (aiohttp.ClientError, ValueError, Exception) as exc:
-        log.warning("Telegram setup failed: %s", exc)
-
-
 async def on_startup(_app: web.Application) -> None:
     await init_pg_state()
     await init_finance_db()
@@ -152,7 +122,7 @@ async def on_startup(_app: web.Application) -> None:
     start_on_demand_watchdog()
     _, hmas_loop = get_hmas_instances()
     hmas_loop.start()
-    asyncio.create_task(_init_telegram_menu())
+    BOT["username"] = get_bot_username()
 
 
 async def on_cleanup(_app: web.Application) -> None:
@@ -177,6 +147,7 @@ async def on_cleanup(_app: web.Application) -> None:
     hmas_loop.stop()
     await stop_paseo_bridge(_app)
     await close_pg_state()
+    await close_shared_pg_pool()
     await upstream.close()
 
     # 3. Cancel and drain all pending background asyncio tasks cleanly
@@ -405,6 +376,7 @@ def create_app() -> web.Application:
     app.router.add_routes(updates_v1_routes)
     app.router.add_routes(notification_router_routes)
     app.router.add_routes(notification_routes)
+    app.router.add_routes(surface_deliver_routes)
     app.router.add_routes(device_settings_routes)
     app.router.add_routes(telegram_sync_sse_routes)
     app.router.add_routes(telegram_sync_action_routes)

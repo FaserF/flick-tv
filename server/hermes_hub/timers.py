@@ -4,12 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import html
-import json
 import logging
 import os
 import re
 import time
-import urllib.request
 import uuid
 from typing import Any
 
@@ -21,7 +19,7 @@ from .mobile_link import (
     normalize_device_id,
 )
 from .notifications import dispatch_push_notification
-from .timers_helpers import (  # noqa: F401
+from .timers_helpers import (
     fetch_power_reply,
     fetch_weather_reply,
     format_duration,
@@ -42,30 +40,17 @@ def _send_telegram_with_silent(
     thread_id: int | None = None,
     silent: bool = False,
 ) -> None:
-    bot_token = os.getenv("TELEGRAM_BOT_TOKEN")
-    chat_id = os.getenv("TELEGRAM_ALLOWED_USER_ID", "649657901").split(",")[0].strip()
-    if not bot_token or not chat_id:
-        return
-    payload: dict[str, Any] = {
-        "chat_id": chat_id,
-        "text": html_text,
-        "parse_mode": "HTML",
-        "disable_web_page_preview": True,
-        "disable_notification": bool(silent),
-    }
-    if thread_id:
-        payload["message_thread_id"] = thread_id
-    try:
-        req = urllib.request.Request(
-            f"https://api.telegram.org/bot{bot_token}/sendMessage",
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=8):
-            pass
-    except Exception as exc:
-        log.warning("Telegram timer alert failed: %s", exc)
+    from .aegisbot_client import send_via_aegisbot_sync
+
+    chat_id = os.getenv("TELEGRAM_ALLOWED_USER_ID", "").split(",")[0].strip()
+    send_via_aegisbot_sync(
+        html_text,
+        chat_id=chat_id,
+        thread_id=thread_id,
+        disable_notification=bool(silent),
+        parse_mode="HTML",
+        triage_tier="ambient" if silent else "normal",
+    )
 
 
 async def _fire_timer_when_due(timer_id: str) -> None:
@@ -242,9 +227,9 @@ async def try_intercept_native_assistant_command(
     if is_timer:
         seconds = parse_duration_seconds(lower)
         if seconds and seconds > 0:
-            label_match = re.search(r"(?:für|namens|for|called|named)\s+([A-Za-zÄÖÜäöüß0-9 _-]{2,30})$", text, re.I)
+            label_match = re.search(r"(?:für|namens|for|called|named)\s+([A-Za-zÄÖÜäöüß0-9 _-]{2,30})$", text, re.IGNORECASE)
             label = "Hermes Timer"
-            if label_match and not re.search(r"^\d+\s*(?:min|sek|sec|std|hour)", label_match.group(1), re.I):
+            if label_match and not re.search(r"^\d+\s*(?:min|sek|sec|std|hour)", label_match.group(1), re.IGNORECASE):
                 label = label_match.group(1).strip()
 
             rec = schedule_cross_device_timer(
@@ -274,7 +259,7 @@ async def try_intercept_native_assistant_command(
     if is_reminder:
         seconds = parse_duration_seconds(lower)
         if seconds and seconds > 0:
-            rem_match = re.search(r"(?:an|dass|to|about)\s+(.+)$", text, re.I)
+            rem_match = re.search(r"(?:an|dass|to|about)\s+(.+)$", text, re.IGNORECASE)
             label = rem_match.group(1).strip() if rem_match else "Hermes Reminder"
             rec = schedule_cross_device_timer(
                 seconds=seconds,
