@@ -112,6 +112,11 @@ def get_upstream_hub_url() -> str:
     return os.environ.get("HUB_UPSTREAM_URL", "").strip().rstrip("/")
 
 
+def get_stream_gateway_url() -> str:
+    """Return optional external stream gateway URL (e.g. nginx stream_gateway :8097)."""
+    return os.environ.get("STREAM_GATEWAY_URL", "").strip().rstrip("/")
+
+
 DEFAULT_HOST: str = str(IDENTITY["defaultHost"])
 DEFAULT_PORT: int = int(IDENTITY["defaultPort"])
 DEFAULT_MEDIA_INTERNAL_PORT: int = int(IDENTITY["mediaInternalPort"])

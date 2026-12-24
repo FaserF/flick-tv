@@ -27,6 +27,7 @@ from server.config import (
     env_bool,
     get_app_identity,
     get_feature_flags,
+    get_stream_gateway_url,
     get_upstream_hub_url,
 )
 
@@ -169,6 +170,7 @@ def create_gateway_app(
                     "canonical_name": identity.slug,
                     "display_name": identity.display_name,
                     "mode": "thin-proxy",
+                    "stream_gateway_configured": bool(get_stream_gateway_url()),
                     "features": flags,
                     "upstreams": {"hub": probe},
                 }
@@ -185,6 +187,7 @@ def create_gateway_app(
                 "canonical_name": identity.slug,
                 "display_name": identity.display_name,
                 "mode": "full",
+                "stream_gateway_configured": bool(get_stream_gateway_url()),
                 "features": flags,
                 "upstreams": checks,
             }
