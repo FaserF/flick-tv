@@ -4,6 +4,7 @@ package app.flick.tv.phone
 import android.app.WallpaperManager
 import android.content.Context
 import android.os.Build
+import android.os.IBinder
 import android.view.View
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -269,17 +270,21 @@ fun Modifier.phoneHomeGestures(
     }
 }
 
-/** Drives Android OS WallpaperManager zoom-out quantized to 0.02f steps (API 30+). */
+/** Drives Android OS WallpaperManager zoom-out quantized to 0.02f steps (API 30+, reflection for hidden SystemApi). */
 @Composable
 fun HomeWallpaperZoomEffect(context: Context, view: View, motion: PhoneDrawerMotion) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
     LaunchedEffect(motion, view) {
         var lastQ = -1f
         val wm = runCatching { WallpaperManager.getInstance(context) }.getOrNull() ?: return@LaunchedEffect
+        val zoomMethod = runCatching {
+            WallpaperManager::class.java.getMethod("setWallpaperZoomOut", IBinder::class.java, Float::class.javaPrimitiveType)
+        }.getOrNull() ?: return@LaunchedEffect
         snapshotFlow { (motion.currentFraction() * 50f).toInt() / 50f }.distinctUntilChanged().collect { q ->
-            if (q != lastQ && view.windowToken != null) {
+            val token = view.windowToken
+            if (q != lastQ && token != null) {
                 lastQ = q
-                runCatching { wm.setWallpaperZoomOut(view.windowToken, q.coerceIn(0f, 1f)) }
+                runCatching { zoomMethod.invoke(wm, token, q.coerceIn(0f, 1f)) }
             }
         }
     }

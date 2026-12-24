@@ -413,6 +413,16 @@ class AndroidCatalogue(context: Context) {
     }
 
     companion object {
+        private val KNOWN_HOME_LAUNCHERS = setOf(
+            "com.google.android.apps.nexuslauncher",
+            "com.android.launcher3",
+            "com.android.launcher",
+            "com.google.android.tvlauncher",
+        )
+
+        fun shouldExcludeLauncherPackage(pkg: String, ownPackage: String, homePackages: Set<String>): Boolean =
+            pkg == ownPackage || pkg in homePackages || pkg in KNOWN_HOME_LAUNCHERS
+
         fun humanizePackageLabel(pkg: String): String = when (pkg.lowercase()) {
             "tv.emby.embyatv" -> "Emby"
             "org.jellyfin.androidtv" -> "Jellyfin"
@@ -482,16 +492,4 @@ class AndroidCatalogue(context: Context) {
 
     fun canUninstall(app: AppEntry): Boolean =
         !app.system && app.packageName != context.packageName && app.packageName !in homePackages()
-
-    companion object {
-        private val KNOWN_HOME_LAUNCHERS = setOf(
-            "com.google.android.apps.nexuslauncher",
-            "com.android.launcher3",
-            "com.android.launcher",
-            "com.google.android.tvlauncher",
-        )
-
-        fun shouldExcludeLauncherPackage(pkg: String, ownPackage: String, homePackages: Set<String>): Boolean =
-            pkg == ownPackage || pkg in homePackages || pkg in KNOWN_HOME_LAUNCHERS
-    }
 }
