@@ -136,7 +136,7 @@ export function OverviewView({
               </div>
             )}
             <div className="min-w-0">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--faserf-accent,#fa233b)]">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-rose-300">
                 {track ? "Now Playing" : "Media Hub"}
               </div>
               <h2 className="mt-0.5 truncate text-xl font-bold tracking-tight text-[var(--faserf-text)] sm:text-2xl">
@@ -177,7 +177,6 @@ export function OverviewView({
             key={a.id}
             type="button"
             onClick={() => onNavigate(a.id)}
-            aria-label={a.label}
             title={a.label}
             className="group flex w-44 shrink-0 flex-col justify-between gap-4 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-4 text-left backdrop-blur-xl transition hover:-translate-y-0.5 hover:bg-[var(--faserf-glass-surface-2)] sm:w-48"
           >
