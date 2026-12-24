@@ -1,18 +1,11 @@
 package de.faserf.desktop.state
 
-import de.faserf.cast.model.CastCommand
 import de.faserf.cast.model.CastItem
-import de.faserf.cast.model.CastServerAccess
-import de.faserf.cast.model.CastServerKind
-import de.faserf.cinemaproto.api.MediaItem
 import de.faserf.cinemaproto.api.MediaServerApiClient
 import de.faserf.cinemaproto.settings.CinemaSettings
 import de.faserf.cinemaproto.settings.FaserfDeepLink
 import de.faserf.cinemaproto.settings.FaserfDeepLinks
-import de.faserf.cinemaproto.settings.ShaderPreset
 import de.faserf.cinemaproto.vault.MediaServerConfig
-import de.faserf.cinemaproto.vault.MediaServerKind
-import de.faserf.cinemaproto.vault.MediaServerVault
 import de.faserf.ambilight.SpatialHaLightClient
 import de.faserf.desktop.DesktopDownloads
 import de.faserf.desktop.DesktopLog
@@ -40,45 +33,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.io.Closeable
-
-enum class DesktopRoute(val label: String) {
-    CINEMA("Cinema"),
-    MUSIC("Music"),
-    OMNIDESK("Lights & PC"),
-    TV_REMOTE("TV Remote"),
-    HUB("Hub"),
-    SETTINGS("Settings"),
-}
-
-data class ActivePlaybackState(
-    val title: String,
-    val streamUrl: String,
-    val paused: Boolean = false,
-    val volume: Double = 100.0,
-    val muted: Boolean = false,
-    val positionSeconds: Double = 0.0,
-    val shaderPreset: ShaderPreset = ShaderPreset.NONE,
-    val passthroughActive: Boolean = false,
-    val hdrActive: Boolean = false,
-    val statusMessage: String = "",
-)
-
-data class DesktopUiState(
-    val route: DesktopRoute = DesktopRoute.CINEMA,
-    val preferences: DesktopPreferences = DesktopPreferences(),
-    val vault: MediaServerVault = MediaServerVault(),
-    val cinemaItems: List<MediaItem> = emptyList(),
-    val musicTracks: List<DesktopMusicTrack> = emptyList(),
-    val musicQueue: List<DesktopMusicTrack> = emptyList(),
-    val activeTrack: DesktopMusicTrack? = null,
-    val musicLyrics: List<DesktopLyricsLine> = emptyList(),
-    val selectedMusicProvider: DesktopMusicProvider = DesktopMusicProvider.ALL,
-    val searchQuery: String = "",
-    val playback: ActivePlaybackState? = null,
-    val showCastSheet: Boolean = false,
-    val toast: String? = null,
-    val isLoading: Boolean = false,
-)
 
 /** Unified state coordinator for the Smart Home Launcher Compose Desktop Super-App. */
 class DesktopAppController(
@@ -120,12 +74,12 @@ class DesktopAppController(
     val omnideskStatus: StateFlow<OmniDeskStatus> = _omnideskStatus.asStateFlow()
     private var companionServer: DesktopCompanionServer? = null
 
-    private val _state = MutableStateFlow(DesktopUiState(preferences = initialPrefs, vault = initialVault))
+    internal val _state = MutableStateFlow(DesktopUiState(preferences = initialPrefs, vault = initialVault))
     val state: StateFlow<DesktopUiState> = _state.asStateFlow()
 
     val cast = DesktopCastCoordinator(
         receiverName = initialPrefs.receiverName,
-        onRemoteCommand = ::handleIncomingCastCommand,
+        onRemoteCommand = { handleIncomingCastCommand(it) },
     )
 
     fun start(initialDeepLink: String? = null) {
@@ -396,52 +350,6 @@ class DesktopAppController(
     }
 
     fun clearToast() = _state.update { it.copy(toast = null) }
-
-    private fun startMpvPlayback(url: String, title: String, startSeconds: Double = 0.0) {
-        try {
-            if (!mpvHost.isInitialized) {
-                mpvHost.initialize(extraOptions = mapOf("title" to title))
-            }
-            mpvHost.setAudioPassthrough(_state.value.preferences.cinema.audioPassthroughEnabled)
-            mpvHost.loadMedia(url, startSeconds = startSeconds)
-        } catch (e: RuntimeException) {
-            DesktopLog.w(TAG, e) { "libmpv unavailable; keeping overlay state only" }
-            _state.update { state ->
-                state.copy(playback = state.playback?.copy(statusMessage = "libmpv not loaded: ${e.message}"))
-            }
-        }
-    }
-
-    private suspend fun handleIncomingCastCommand(command: CastCommand) {
-        when (command) {
-            CastCommand.Play -> _state.value.playback?.let { if (it.paused) togglePause() }
-            CastCommand.Pause -> _state.value.playback?.let { if (!it.paused) togglePause() }
-            CastCommand.Stop -> stopPlayback()
-            is CastCommand.Seek -> mpvHost.seekAbsolute(command.positionMs / 1000.0)
-            is CastCommand.SetVolume -> mpvHost.setVolume((command.volume * 100.0).coerceIn(0.0, 200.0))
-            is CastCommand.Load -> when (val item = command.item) {
-                is CastItem.Video -> playVideo("Cast Video ${item.itemId}", "${command.access.baseUrls.firstOrNull().orEmpty()}/Videos/${item.itemId}/stream", item.startMs / 1000.0)
-                is CastItem.LiveTv -> playVideo("Live TV ${item.channelId}", "${command.access.baseUrls.firstOrNull().orEmpty()}/LiveTv/Channels/${item.channelId}/stream")
-                is CastItem.MusicQueue -> _state.update { it.copy(route = DesktopRoute.MUSIC, toast = "Received cast queue (${item.trackIds.size} tracks)") }
-                is CastItem.YouTubeVideo -> playVideo(item.title ?: "YouTube ${item.videoId}", "https://www.youtube.com/watch?v=${item.videoId}", item.startMs / 1000.0)
-            }
-            else -> Unit
-        }
-    }
-
-    private fun MediaServerConfig.toCastServerAccess(): CastServerAccess? {
-        val tok = token ?: return null
-        return CastServerAccess(
-            kind = if (kind == MediaServerKind.EMBY) CastServerKind.EMBY else CastServerKind.JELLYFIN,
-            serverId = id,
-            name = name,
-            baseUrls = normalizedBaseUrls,
-            token = tok,
-            userId = userId.orEmpty(),
-            userName = userName.orEmpty(),
-            deviceId = deviceId,
-        )
-    }
 
     override fun close() {
         companionServer?.stop()
