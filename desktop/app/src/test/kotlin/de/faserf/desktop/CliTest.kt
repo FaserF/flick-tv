@@ -25,6 +25,13 @@ class CliTest {
     }
 
     @Test
+    fun minimizedFlagIsParsed() {
+        assertEquals(Cli(minimized = true), parse("--minimized"))
+        val link = "faserf-app://phone-link"
+        assertEquals(Cli(link = link, minimized = true), parse("--minimized", link))
+    }
+
+    @Test
     fun faserfAppDeepLinkMustBeLastArgument() {
         val link = "faserf-app://cinema/open?tmdb=4242"
         assertEquals(Cli(link = link), parse(link))

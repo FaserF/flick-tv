@@ -63,6 +63,60 @@ class DesktopCompanionTest {
                 setRequestProperty("Authorization", "Bearer $token")
             }
             assertEquals(200, omniConn.responseCode)
+
+            val vitalsConn = (URI("http://127.0.0.1:$freePort/api/v1/vitals").toURL().openConnection() as HttpURLConnection).apply {
+                setRequestProperty("Authorization", "Bearer $token")
+            }
+            val vitals = JSONObject(vitalsConn.inputStream.bufferedReader().readText())
+            assertTrue(vitals.has("os_vitals"))
+
+            val permConn = (URI("http://127.0.0.1:$freePort/api/v1/permissions").toURL().openConnection() as HttpURLConnection).apply {
+                setRequestProperty("Authorization", "Bearer $token")
+            }
+            val perms = JSONObject(permConn.inputStream.bufferedReader().readText())
+            assertTrue(perms.getJSONArray("checks").length() >= 9)
+
+            val blockedSys = (URI("http://127.0.0.1:$freePort/api/v1/system/lock").toURL().openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                setRequestProperty("Authorization", "Bearer $token")
+                setRequestProperty("Content-Type", "application/json")
+            }
+            blockedSys.outputStream.use { it.write("{}".toByteArray()) }
+            assertEquals(403, blockedSys.responseCode)
+        } finally {
+            srv.stop()
+        }
+    }
+
+    @Test
+    fun `system action succeeds when telegram approval passed`() {
+        val freePort = ServerSocket(0).use { it.localPort }
+        val srv = DesktopCompanionServer(
+            port = freePort,
+            deviceId = "win-test-2",
+            deviceName = "Test PC",
+            onSystemAction = { action, _ -> JSONObject().put("ok", true).put("action", action) },
+        )
+        val pin = srv.rotatePin()
+        srv.start()
+        try {
+            val pairConn = (URI("http://127.0.0.1:$freePort/api/v1/pair").toURL().openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+            }
+            pairConn.outputStream.use { it.write(JSONObject().put("pin", pin).toString().toByteArray()) }
+            val token = JSONObject(pairConn.inputStream.bufferedReader().readText()).getString("token")
+
+            val okSys = (URI("http://127.0.0.1:$freePort/api/v1/system/play_pause").toURL().openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                setRequestProperty("Authorization", "Bearer $token")
+                setRequestProperty("Content-Type", "application/json")
+            }
+            okSys.outputStream.use { it.write("""{"telegram_approved":true}""".toByteArray()) }
+            assertEquals(200, okSys.responseCode)
         } finally {
             srv.stop()
         }

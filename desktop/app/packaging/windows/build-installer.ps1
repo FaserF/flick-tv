@@ -73,6 +73,8 @@ ElevationRequired=Smart Home Launcher is installed in %1, which requires adminis
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "autostart"; Description: "Start Smart Home Launcher minimized with Windows"; GroupDescription: "Windows Integration:"; Flags: unchecked
+Name: "firewall"; Description: "Allow Phone Link & Companion ports in Windows Firewall (TCP 8765/8766, UDP 5353)"; GroupDescription: "Windows Integration:"; Flags: unchecked
 
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\app"
@@ -86,13 +88,17 @@ Root: HKA; Subkey: "Software\Classes\faserf-app"; ValueType: string; ValueName: 
 Root: HKA; Subkey: "Software\Classes\faserf-app"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
 Root: HKA; Subkey: "Software\Classes\faserf-app\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#ExeName}"",0"
 Root: HKA; Subkey: "Software\Classes\faserf-app\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#ExeName}"" ""%1"""
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "SmartHomeLauncher"; ValueData: """{app}\{#ExeName}"" --minimized"; Flags: uninsdeletevalue; Tasks: autostart
 
 [Icons]
-Name: "{group}\{#Name}"; Filename: "{app}\{#ExeName}"
+Name: "{group}\{#Name}"; Filename: "{app}\{#ExeName}"; AppUserModelID: "FaserF.SmartHomeLauncher"
 Name: "{group}\{cm:UninstallProgram,{#Name}}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#Name}"; Filename: "{app}\{#ExeName}"; Tasks: desktopicon
 
 [Run]
+Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""SmartHomeLauncher Companion 8765"" dir=in action=allow protocol=TCP localport=8765 profile=private,domain"; Flags: runhidden waituntilterminated; Tasks: firewall
+Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""SmartHomeLauncher PhoneLink 8766"" dir=in action=allow protocol=TCP localport=8766 profile=private,domain"; Flags: runhidden waituntilterminated; Tasks: firewall
+Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""SmartHomeLauncher mDNS 5353"" dir=in action=allow protocol=UDP localport=5353 profile=private,domain"; Flags: runhidden waituntilterminated; Tasks: firewall
 Filename: "{app}\{#ExeName}"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall; Check: not IsNoRun
 
 [Code]

@@ -76,6 +76,7 @@ fun DesktopShell(
     val pluginStore by controller.pluginHost.state.collectAsState()
     val relayThreads by controller.relayClient.messagingThreads.collectAsState()
     val relayHomeSnapshot by controller.relayClient.googleHomeSnapshot.collectAsState()
+    val phoneLinkState by controller.phoneLink.state.collectAsState()
     val scope = rememberCoroutineScope()
 
     val bundle = remember(state.preferences.language) { DesktopI18n.bundleFor(state.preferences.language) }
@@ -152,8 +153,15 @@ fun DesktopShell(
                         )
                     }
 
-                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                        when (state.route) {
+                    Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        de.faserf.desktop.ui.phonelink.IncomingCallBanner(
+                            alert = phoneLinkState.incomingCall,
+                            client = controller.phoneLink,
+                            autoMuteOnCall = state.preferences.autoMuteOnCall,
+                            onDismiss = { controller.phoneLink.clearIncomingCall() },
+                        )
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            when (state.route) {
                             DesktopRoute.CINEMA -> CinemaView(state, controller)
                             DesktopRoute.MUSIC -> MusicView(state, controller)
                             DesktopRoute.PHONE_LINK -> de.faserf.desktop.ui.phonelink.PhoneLinkView(controller.phoneLink)
@@ -203,6 +211,7 @@ fun DesktopShell(
                             DesktopRoute.TV_REMOTE -> TvRemoteView(state, controller)
                             DesktopRoute.HUB -> HermesHubView(controller)
                             DesktopRoute.SETTINGS -> SettingsView(state, controller)
+                            }
                         }
                     }
                 }

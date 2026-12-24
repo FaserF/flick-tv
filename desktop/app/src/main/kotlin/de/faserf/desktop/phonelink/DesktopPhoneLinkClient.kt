@@ -54,9 +54,10 @@ class DesktopPhoneLinkClient(
     private var frameJob: Job? = null
     private val seenNotifs = ConcurrentHashMap.newKeySet<String>()
 
-    val clipboardSync = DesktopClipboardSync(onLocalTextChanged = { txt ->
-        scope.launch { pushClipboard(txt) }
-    })
+    val clipboardSync = DesktopClipboardSync(
+        onLocalTextChanged = { txt -> scope.launch { pushClipboard(txt) } },
+        onLocalImageChanged = { bytes -> scope.launch { pushClipboardImage(bytes) } },
+    )
 
     fun startDiscovery() {
         if (jmdns != null) return
@@ -240,6 +241,21 @@ class DesktopPhoneLinkClient(
         val ok = sendRpc("set_clipboard", JSONObject().put("text", text)).optBoolean("ok")
         _state.update { it.copy(clipboardText = text, statusNote = if (ok) "Clipboard pushed" else "Clipboard push failed") }
         return ok
+    }
+
+    suspend fun pushClipboardImage(pngBytes: ByteArray): Boolean {
+        if (pngBytes.isEmpty()) return false
+        val b64 = Base64.getEncoder().encodeToString(pngBytes)
+        val ok = sendRpc(
+            "set_clipboard_image",
+            JSONObject().put("image_b64", b64).put("mime", "image/png"),
+        ).optBoolean("ok")
+        _state.update { it.copy(statusNote = if (ok) "Screenshot pushed to phone" else "Screenshot push failed") }
+        return ok
+    }
+
+    fun clearIncomingCall() {
+        _state.update { it.copy(incomingCall = null) }
     }
 
     suspend fun fetchPhotoFull(photoId: String): ByteArray? {

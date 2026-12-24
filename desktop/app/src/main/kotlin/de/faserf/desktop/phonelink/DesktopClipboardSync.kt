@@ -27,6 +27,7 @@ import javax.imageio.ImageIO
  */
 class DesktopClipboardSync(
     private val onLocalTextChanged: (String) -> Unit,
+    private val onLocalImageChanged: (ByteArray) -> Unit = {},
 ) : Closeable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var pollJob: Job? = null
@@ -74,6 +75,20 @@ class DesktopClipboardSync(
         if (GraphicsEnvironment.isHeadless()) return
         runCatching {
             val cb = Toolkit.getDefaultToolkit().systemClipboard
+            if (cb.isDataFlavorAvailable(DataFlavor.imageFlavor)) {
+                val img = cb.getData(DataFlavor.imageFlavor) as? Image
+                if (img != null) {
+                    val png = encodeImageToPng(img)
+                    if (png != null && png.isNotEmpty()) {
+                        val hash = sha256Bytes(png)
+                        if (hash != lastHash) {
+                            lastHash = hash
+                            onLocalImageChanged(png)
+                        }
+                        return
+                    }
+                }
+            }
             if (cb.isDataFlavorAvailable(DataFlavor.stringFlavor)) {
                 val txt = cb.getData(DataFlavor.stringFlavor) as? String ?: return
                 checkTextCandidate(txt)
@@ -83,6 +98,20 @@ class DesktopClipboardSync(
         }
     }
 
+    private fun encodeImageToPng(img: Image): ByteArray? = runCatching {
+        val w = img.getWidth(null)
+        val h = img.getHeight(null)
+        if (w <= 0 || h <= 0) return null
+        val buffered = java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+        val g = buffered.createGraphics()
+        g.drawImage(img, 0, 0, null)
+        g.dispose()
+        java.io.ByteArrayOutputStream().use { out ->
+            ImageIO.write(buffered, "png", out)
+            out.toByteArray()
+        }
+    }.getOrNull()
+
     override fun close() {
         pollJob?.cancel()
         scope.cancel()
@@ -91,9 +120,11 @@ class DesktopClipboardSync(
     companion object {
         private const val TAG = "DesktopClipboardSync"
 
-        fun sha256(text: String): String {
+        fun sha256(text: String): String = sha256Bytes(text.toByteArray(Charsets.UTF_8))
+
+        private fun sha256Bytes(bytes: ByteArray): String {
             val md = MessageDigest.getInstance("SHA-256")
-            return md.digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+            return md.digest(bytes).joinToString("") { "%02x".format(it) }
         }
 
         fun copyImageBytesToClipboard(bytes: ByteArray): Boolean {

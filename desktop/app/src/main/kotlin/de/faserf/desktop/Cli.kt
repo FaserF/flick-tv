@@ -12,6 +12,7 @@ data class Cli(
     val mpvLog: Path? = null,
     val mpvOptions: Map<String, String> = emptyMap(),
     val link: String? = null,
+    val minimized: Boolean = false,
 ) {
     class Error(message: String) : Exception(message)
 
@@ -19,9 +20,10 @@ data class Cli(
         const val SCHEME = "faserf-app"
 
         val USAGE: String = """
-            usage: SmartHomeLauncher [--mpv-log <file>] [--mpv-opt <name>=<value>]... [<$SCHEME:// link>]
+            usage: SmartHomeLauncher [--minimized] [--mpv-log <file>] [--mpv-opt <name>=<value>]... [<$SCHEME:// link>]
               <$SCHEME:// link>
                             hand this deep link to the app once it runs; must be the last argument
+              --minimized   start hidden in the system tray (used by Windows autostart)
               --mpv-log     write mpv's debug log (links redacted) to this file
               --mpv-opt     extra mpv option, repeatable (e.g. mute=yes)
         """.trimIndent()
@@ -33,11 +35,13 @@ data class Cli(
             var mpvLog: Path? = null
             val mpvOptions = linkedMapOf<String, String>()
             var link: String? = null
+            var minimized = false
             var i = 0
             fun value(name: String): String = args.getOrNull(++i) ?: throw Error("$name needs a value")
             while (i < args.size) {
                 if (link != null) throw Error("nothing may follow the $SCHEME:// link, got '${args[i]}'")
                 when (val arg = args[i]) {
+                    "--minimized" -> minimized = true
                     "--mpv-log" -> mpvLog = Path.of(value(arg))
                     "--mpv-opt" -> {
                         val kv = value(arg)
@@ -53,7 +57,7 @@ data class Cli(
                 }
                 i++
             }
-            return Cli(mpvLog, mpvOptions, link)
+            return Cli(mpvLog, mpvOptions, link, minimized)
         }
     }
 }

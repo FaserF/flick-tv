@@ -39,6 +39,13 @@ class DesktopCompanionServer(
     },
     private val onAmbilightStatus: () -> JSONObject = { JSONObject().put("ok", true) },
     private val onAmbilightConfig: (JSONObject) -> JSONObject = { JSONObject().put("ok", true) },
+    private val telegramApprovalRequiredProvider: () -> Boolean = { true },
+    private val onPermissionsQuery: () -> JSONObject = {
+        de.faserf.desktop.windows.WindowsPermissionsInspector.inspect().toJson()
+    },
+    private val onSystemAction: (String, JSONObject) -> JSONObject = { action, params ->
+        de.faserf.desktop.windows.WindowsSystemControl.executeAction(action, params)
+    },
 ) {
     private val random = SecureRandom()
     private val tokens = ConcurrentHashMap.newKeySet<String>()
@@ -159,6 +166,7 @@ class DesktopCompanionServer(
             method == "GET" && path == "/api/v1/vitals" -> {
                 val rt = Runtime.getRuntime()
                 val usedPct = ((rt.totalMemory() - rt.freeMemory()) * 100.0 / rt.maxMemory().coerceAtLeast(1L))
+                val osVitals = de.faserf.desktop.windows.WindowsSystemControl.readVitals()
                 sendJson(
                     ex,
                     200,
@@ -167,8 +175,29 @@ class DesktopCompanionServer(
                         .put("ram_percent", usedPct)
                         .put("screen_on", true)
                         .put("local_adb_ready", false)
-                        .put("accessibility_ready", false),
+                        .put("accessibility_ready", false)
+                        .put("os_vitals", osVitals.toJson()),
                 )
+            }
+            method == "GET" && path == "/api/v1/permissions" ->
+                sendJson(ex, 200, onPermissionsQuery())
+            method == "POST" && path.startsWith("/api/v1/system/") -> {
+                val action = path.removePrefix("/api/v1/system/").trim('/')
+                val body = readJson(ex)
+                if (telegramApprovalRequiredProvider() && !body.optBoolean("telegram_approved", false)) {
+                    sendJson(
+                        ex,
+                        403,
+                        JSONObject()
+                            .put("ok", false)
+                            .put("blocked", true)
+                            .put("telegram_approval_required", true)
+                            .put("status", "TELEGRAM_APPROVAL_REQUIRED"),
+                    )
+                    return
+                }
+                val res = onSystemAction(action, body)
+                sendJson(ex, if (res.optBoolean("ok", false)) 200 else 400, res)
             }
             method == "POST" && path == "/api/v1/remote/key" -> {
                 val ok = onRemoteKey(readJson(ex).optString("key"))

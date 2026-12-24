@@ -233,6 +233,8 @@ fun SettingsView(state: DesktopUiState, controller: DesktopAppController) {
 
         PluginStoreView(controller = controller)
 
+        WindowsPermissionsPanel(preferences = state.preferences, controller = controller)
+
         GlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr("desk_backup_credits"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
