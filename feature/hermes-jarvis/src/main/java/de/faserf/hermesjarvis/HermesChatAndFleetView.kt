@@ -54,6 +54,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import de.faserf.hermesjarvis.R
 
 data class CanonicalTopicUi(val slug: String, val badge: String, val title: String)
 
@@ -214,7 +215,7 @@ fun HermesChatAndFleetStrip(
             ) {
                 Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(Icons.Default.Cast, null, modifier = Modifier.size(13.dp))
-                    Text("Handoff", fontSize = 11.sp)
+                    Text(stringResource(R.string.hj_handoff), fontSize = 11.sp)
                 }
             }
             Surface(
@@ -224,7 +225,7 @@ fun HermesChatAndFleetStrip(
             ) {
                 Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(Icons.Default.Mic, null, modifier = Modifier.size(13.dp))
-                    Text("Voice Handoff", fontSize = 11.sp)
+                    Text(stringResource(R.string.hj_voice_handoff), fontSize = 11.sp)
                 }
             }
             Surface(
@@ -234,7 +235,7 @@ fun HermesChatAndFleetStrip(
             ) {
                 Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(Icons.Default.Videocam, null, modifier = Modifier.size(13.dp))
-                    Text("Cam", fontSize = 11.sp)
+                    Text(stringResource(R.string.hj_cam), fontSize = 11.sp)
                 }
             }
         }

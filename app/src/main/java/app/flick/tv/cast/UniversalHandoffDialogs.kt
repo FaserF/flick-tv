@@ -41,6 +41,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import app.flick.tv.R
 
 @Composable
 internal fun AirPlayMatterPairingDialog(
@@ -70,17 +72,17 @@ internal fun AirPlayMatterPairingDialog(
             OutlinedTextField(
                 value = pin,
                 onValueChange = { pin = it.take(12) },
-                label = { Text("PIN / Code") },
+                label = { Text(stringResource(R.string.handoff_pin_code)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.handoff_cancel)) }
                 Button(
                     onClick = { onSubmitPin(pin.trim()) },
                     enabled = pin.isNotBlank(),
                     modifier = Modifier.weight(1f),
-                ) { Text("Pair") }
+                ) { Text(stringResource(R.string.handoff_pair)) }
             }
         }
     }
@@ -101,7 +103,7 @@ internal fun WanApprovalDialog(
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Rounded.Security, contentDescription = null, tint = Color(0xFFFBBF24))
-                Text("Remote Handoff Approval", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.handoff_remote_approval), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
             Text(
                 text = "${approval.sourceDeviceName} wants to send \"${approval.title}\" (${approval.kind}) from ${approval.trustZone}.",
@@ -112,8 +114,8 @@ internal fun WanApprovalDialog(
                 Text("Source: ${approval.remoteAddress}", color = Color(0x99CBD5E1), fontSize = 11.5.sp)
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = onReject, modifier = Modifier.weight(1f)) { Text("Reject") }
-                Button(onClick = onApprove, modifier = Modifier.weight(1f)) { Text("Approve") }
+                OutlinedButton(onClick = onReject, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.handoff_reject)) }
+                Button(onClick = onApprove, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.handoff_approve)) }
             }
         }
     }
@@ -139,14 +141,14 @@ internal fun NfcTagWriterDialog(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.Nfc, contentDescription = null, tint = Color(0xFF38BDF8))
-                    Text("Write NFC Handoff Tag", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.handoff_write_nfc), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 }
                 IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White) }
             }
             OutlinedTextField(
                 value = room,
                 onValueChange = { room = it },
-                label = { Text("Room label (optional)") },
+                label = { Text(stringResource(R.string.handoff_room_label)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -173,7 +175,7 @@ internal fun NfcTagWriterDialog(
                 color = Color(0xB8CBD5E1),
                 fontSize = 11.5.sp,
             )
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Done") }
+            OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.handoff_done)) }
         }
     }
 }
@@ -195,12 +197,12 @@ internal fun ClipboardHistoryDrawer(
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("Clipboard 2.0", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.handoff_clipboard_title), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 Switch(checked = syncEnabled, onCheckedChange = onToggleSync)
                 IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White) }
             }
             if (entries.isEmpty()) {
-                Text("No synced snippets yet.", color = Color(0x99CBD5E1), fontSize = 13.sp, modifier = Modifier.padding(vertical = 16.dp))
+                Text(stringResource(R.string.handoff_clipboard_empty), color = Color(0x99CBD5E1), fontSize = 13.sp, modifier = Modifier.padding(vertical = 16.dp))
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(entries, key = { it.entryId }) { entry ->

@@ -13,4 +13,7 @@
     <string name="pl_recent_rpc_event_log">Recent RPC &amp; Event Log</string>
     <string name="pl_refresh_log">Refresh Log</string>
     <string name="pl_save">Save</string>
+    <string name="hj_handoff">Handoff</string>
+    <string name="hj_voice_handoff">Voice Handoff</string>
+    <string name="hj_cam">Cam</string>
 </resources>

@@ -30,4 +30,6 @@
     <string name="google_home_off">Aus</string>
     <string name="google_home_locked">Verriegelt</string>
     <string name="google_home_unlocked">Entriegelt</string>
+    <string name="gh_cast_ha">HA casten</string>
+    <string name="gh_cast_cam">Kamera casten</string>
 </resources>

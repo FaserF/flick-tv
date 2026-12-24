@@ -24,4 +24,5 @@
     <string name="media_retry">Erneut versuchen</string>
     <string name="media_new_room_name">Neuer Raumname</string>
     <string name="media_enter_room_code">Raumcode eingeben</string>
+    <string name="mh_together">Zusammen</string>
 </resources>

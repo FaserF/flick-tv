@@ -13,4 +13,7 @@
     <string name="pl_recent_rpc_event_log">Aktuelles RPC- &amp; Ereignisprotokoll</string>
     <string name="pl_refresh_log">Protokoll aktualisieren</string>
     <string name="pl_save">Speichern</string>
+    <string name="hj_handoff">Übergabe</string>
+    <string name="hj_voice_handoff">Sprachübergabe</string>
+    <string name="hj_cam">Kamera</string>
 </resources>

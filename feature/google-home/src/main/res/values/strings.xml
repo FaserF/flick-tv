@@ -30,4 +30,6 @@
     <string name="google_home_off">Off</string>
     <string name="google_home_locked">Locked</string>
     <string name="google_home_unlocked">Unlocked</string>
+    <string name="gh_cast_ha">Cast HA</string>
+    <string name="gh_cast_cam">Cast Cam</string>
 </resources>

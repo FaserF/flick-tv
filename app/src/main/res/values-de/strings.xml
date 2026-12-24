@@ -280,4 +280,16 @@
     <string name="phone_search_web">Web</string>
     <string name="action_save">Speichern</string>
     <string name="action_cancel">Abbrechen</string>
+    <string name="handoff_pin_code">PIN / Code</string>
+    <string name="handoff_cancel">Abbrechen</string>
+    <string name="handoff_pair">Koppeln</string>
+    <string name="handoff_remote_approval">Remote-Handoff-Freigabe</string>
+    <string name="handoff_reject">Ablehnen</string>
+    <string name="handoff_approve">Freigeben</string>
+    <string name="handoff_write_nfc">NFC-Handoff-Tag schreiben</string>
+    <string name="handoff_room_label">Raumname (optional)</string>
+    <string name="handoff_done">Fertig</string>
+    <string name="handoff_clipboard_title">Zwischenablage 2.0</string>
+    <string name="handoff_clipboard_empty">Noch keine synchronisierten Schnipsel.</string>
+    <string name="handoff_protocol_override">Protokoll-Überschreibung</string>
 </resources>

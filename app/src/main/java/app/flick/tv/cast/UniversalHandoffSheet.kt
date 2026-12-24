@@ -74,6 +74,8 @@ import de.faserf.cast.handoff.UniversalHandoffFilter
 import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.designsystem.motion.FaserfMotion
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import app.flick.tv.R
 
 /**
  * Capability-filtered, deduplicated Universal Handoff sheet shared by TV (D-Pad focusable)
@@ -360,7 +362,7 @@ private fun HandoffGroupRow(
             }
             AnimatedVisibility(visible = expanded && group.routes.size > 1) {
                 Column(modifier = Modifier.padding(start = 52.dp, end = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Protocol Override", color = Color(0x99CBD5E1), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.handoff_protocol_override), color = Color(0x99CBD5E1), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                     group.routes.forEach { route ->
                         Surface(
                             onClick = { onSelectRoute(route) },

@@ -281,4 +281,16 @@
     <string name="phone_search_web">Web</string>
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
+    <string name="handoff_pin_code">PIN / Code</string>
+    <string name="handoff_cancel">Cancel</string>
+    <string name="handoff_pair">Pair</string>
+    <string name="handoff_remote_approval">Remote Handoff Approval</string>
+    <string name="handoff_reject">Reject</string>
+    <string name="handoff_approve">Approve</string>
+    <string name="handoff_write_nfc">Write NFC Handoff Tag</string>
+    <string name="handoff_room_label">Room label (optional)</string>
+    <string name="handoff_done">Done</string>
+    <string name="handoff_clipboard_title">Clipboard 2.0</string>
+    <string name="handoff_clipboard_empty">No synced snippets yet.</string>
+    <string name="handoff_protocol_override">Protocol Override</string>
 </resources>

@@ -51,6 +51,7 @@ import de.faserf.common.M3ExpressiveTokens
 import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import de.faserf.googlehome.R
 
 /**
  * Adaptive Android TV & Phone Google Home screen with source-mode switcher chips
@@ -170,7 +171,7 @@ fun GoogleHomeScreen(
                             ),
                             "HA Dashboard",
                         )
-                    }) { Text("Cast HA") }
+                    }) { Text(stringResource(R.string.gh_cast_ha)) }
                     OutlinedButton(onClick = { showCreateDialog = true }) { Text(stringResource(R.string.google_home_help_create)) }
                     Button(onClick = { scope.launch { statusMessage = driver.startCommissioning().message } }) {
                         Text(stringResource(R.string.google_home_add_device))
@@ -412,7 +413,7 @@ private fun DeviceTraitRow(device: GoogleHomeDevice, highlighted: Boolean = fals
                             ),
                             device.name,
                         )
-                    }) { Text("Cast Cam") }
+                    }) { Text(stringResource(R.string.gh_cast_cam)) }
                 }
                 device.trait<GoogleHomeTrait.OnOff>()?.let { onOff ->
                     Button(onClick = { onCommand(GoogleHomeCommand(device.id, "on_off", if (onOff.isOn) "turn_off" else "turn_on")) }) {

@@ -268,7 +268,7 @@ fun TvNowPlayingScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Icon(Icons.Default.QrCode2, "Together Mode", modifier = Modifier.size(16.dp))
-                                    Text("Together", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(stringResource(R.string.mh_together), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
