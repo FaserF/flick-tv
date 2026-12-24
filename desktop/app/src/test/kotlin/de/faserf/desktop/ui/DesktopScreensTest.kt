@@ -2,11 +2,16 @@
 package de.faserf.desktop.ui
 
 import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import de.faserf.desktop.DesktopCache
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopRoute
@@ -57,8 +62,9 @@ class DesktopScreensTest {
 
         for (route in DesktopRoute.entries) {
             val tag = "route/${route.name.lowercase()}"
-            composeRule.onNodeWithTag(tag).assertExists()
-            composeRule.onNodeWithTag(tag).performClick()
+            val navNode = composeRule.onNode(hasTestTag(tag) and hasClickAction())
+            navNode.assertExists()
+            navNode.performSemanticsAction(SemanticsActions.OnClick)
             composeRule.waitForIdle()
             assertEquals(route, controller.state.value.route)
             composeRule.onNodeWithTag("route/active/${route.name.lowercase()}").assertExists()
@@ -74,7 +80,8 @@ class DesktopScreensTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("route/settings").assertExists()
+        composeRule.onAllNodesWithTag("route/settings").onFirst().assertExists()
+        composeRule.onNodeWithTag("route/active/settings").assertExists()
         composeRule.onNodeWithTag("setting/forceTvMode").assertExists()
         composeRule.onNodeWithTag("setting/cinema.autoFrameRate").assertExists()
         composeRule.onNodeWithTag("action/update.check").assertExists()

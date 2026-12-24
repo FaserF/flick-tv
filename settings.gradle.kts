@@ -88,7 +88,6 @@ if (localPackagesDir.resolve("settings.gradle.kts").exists()) {
             substitute(module("de.faserf:wallpaper-style-core")).using(project(":wallpaper-style-core"))
             substitute(module("de.faserf:notify-core")).using(project(":notify-core"))
             substitute(module("de.faserf:notify-android")).using(project(":notify-android"))
-            substitute(module("de.faserf:app-control-core")).using(project(":app-control-core"))
         }
     }
 }
