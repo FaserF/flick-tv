@@ -119,11 +119,14 @@ fun PhoneWorkspaceGrid(
         val cellHPx = with(density) { cellH.toPx() }.coerceAtLeast(1f)
         val fitScale = (minOf(cellW.value, cellH.value) / 78f).coerceIn(0.62f, 1.15f)
         val cellMetrics = viewportMetrics?.computeCellMetrics(
-            columns = config.gridColumns,
-            rows = config.gridRows,
             availableWidthDp = maxWidth.value,
             availableHeightDp = maxHeight.value,
-            userIconScale = config.iconScale,
+            overrideColumns = config.gridColumns,
+            overrideRows = config.gridRows,
+            overrideDockSlots = config.dockSlots,
+            iconScale = config.iconScale,
+            compactMargins = config.compactMargins,
+            wantsLabels = config.showHomeLabels,
         )
         val scaledTileCfg = remember(config, fitScale) {
             config.copy(

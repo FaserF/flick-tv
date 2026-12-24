@@ -3,6 +3,7 @@ package app.flick.tv
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import app.flick.tv.phone.PhoneLauncherPrefsStore
 import app.flick.tv.settings.LauncherSettings
 import de.faserf.common.FaserfLogger
 import de.faserf.common.ParsedSettingValue
@@ -76,7 +77,7 @@ class FaserfConfigReceiver : BroadcastReceiver() {
                         "phone_icon_shape", "phone_themed_icons", "phone_grid_cols", "phone_grid_rows",
                         "phone_auto_dpi", "phone_auto_dpi_grid", "phone_dock_slots", -> {
                             val normKey = if (key == "phone_auto_dpi") "phone_auto_dpi_grid" else key
-                            val prefs = app.flick.tv.phone.PhoneLauncherPrefsStore.get(context)
+                            val prefs = PhoneLauncherPrefsStore.get(context)
                             val patch = JSONObject().apply {
                                 when (normKey) {
                                     "phone_icon_shape" -> put(normKey, value.uppercase())
@@ -101,7 +102,7 @@ class FaserfConfigReceiver : BroadcastReceiver() {
                     val key = intent.getStringExtra("key").orEmpty()
                     val normKey = if (key == "phone_auto_dpi") "phone_auto_dpi_grid" else key
                     if (normKey in setOf("phone_icon_shape", "phone_themed_icons", "phone_grid_cols", "phone_grid_rows", "phone_auto_dpi_grid", "phone_dock_slots")) {
-                        val v = app.flick.tv.phone.PhoneLauncherPrefsStore.get(context).exportSyncJson().opt(normKey)
+                        val v = PhoneLauncherPrefsStore.get(context).exportSyncJson().opt(normKey)
                         JSONObject().put("ok", true).put("store", "phone_prefs").put("key", key).put("value", v)
                     } else ConfigCommandRouter.get(adapter, key)
                 }

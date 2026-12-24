@@ -130,9 +130,9 @@ internal object EcosystemGlueHelpers {
         val activeId = st.track?.id
         val entries = st.queue.map { track ->
             CastQueueEntry(
-                id = track.id,
+                itemId = track.id,
                 title = track.title,
-                artist = track.artist,
+                subtitle = track.artist.ifBlank { null },
                 artworkUrl = track.artworkUrl.ifBlank { null },
                 durationMs = track.durationMs,
             )

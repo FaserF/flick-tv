@@ -300,12 +300,18 @@ fun PhoneFolderPreviewTile(
     var swipeAccum by remember { mutableFloatStateOf(0f) }
 
     val resolvedMetrics = cellMetrics ?: CellLayoutMetrics(
-        tileWidthDp = 74f,
+        columns = config.gridColumns,
+        rows = config.gridRows,
+        dockSlots = config.dockSlots,
+        cellWidthDp = 74f,
         cellHeightDp = iconSize.value + 22f,
+        tileWidthDp = 74f,
         iconSizeDp = iconSize.value,
         badgeSizeDp = 18f,
         labelSp = 11.5f,
         showLabelFits = showLabel,
+        horizontalEdgePaddingDp = 8f,
+        targetIconBitmapPx = 192,
     )
 
     val swipeModifier = if (config.swipeOnIconEnabled && onSwipeUp != null) {

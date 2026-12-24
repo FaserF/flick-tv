@@ -102,7 +102,10 @@ class NsdCastDiscovery(
     private val discovering = AtomicBoolean(false)
     private val registered = AtomicBoolean(false)
 
-    private val resolveQueue = NsdResolveQueue<NsdServiceInfo> { serviceInfo ->
+    private lateinit var resolveQueue: NsdResolveQueue<NsdServiceInfo>
+
+    init {
+        resolveQueue = NsdResolveQueue<NsdServiceInfo> { serviceInfo ->
         val manager = nsd ?: return@NsdResolveQueue false
         val listener = object : NsdManager.ResolveListener {
             override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
@@ -145,6 +148,7 @@ class NsdCastDiscovery(
         }.onFailure {
             FaserfLogger.w(TAG, "NSD resolve invocation failed: ${it.message}", it)
         }.getOrDefault(false)
+        }
     }
 
     override val peers: StateFlow<List<CastServiceAnnouncement>> = registry.peers
