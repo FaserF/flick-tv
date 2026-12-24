@@ -1,0 +1,40 @@
+slug: antigravity
+name: Antigravity Agents
+version: 1.0.0
+schema_version: "1.0"
+author: FaserF
+description: Centralized Antigravity agent monitoring, native chat, quota failover, Android 17 AVF node control, and Zero-G Tamagotchi companion powered by the Home Assistant plugin.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/antigravity
+builtin: true
+removable: false
+engine: native:antigravity
+requires_plugins:
+  - homeassistant
+capabilities:
+  - home_shelves
+  - automation_actions
+  - settings_panel
+  - theme_tokens
+permissions:
+  - network
+  - notifications
+  - background_sync
+  - ui_overlay
+allowed_domains: []
+options:
+  enabled: false
+  agy_skin_mascot_enabled: true
+  show_onboarding_tips: true
+  global_companion_enabled: false
+  companion_ai_quips_enabled: true
+  proactive_alerts_enabled: true
+  local_android_node_enabled: true
+schema:
+  enabled: bool
+  agy_skin_mascot_enabled: bool
+  show_onboarding_tips: bool
+  global_companion_enabled: bool
+  companion_ai_quips_enabled: bool
+  proactive_alerts_enabled: bool
+  local_android_node_enabled: bool
+secrets: []

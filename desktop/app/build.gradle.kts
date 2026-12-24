@@ -48,6 +48,7 @@ dependencies {
     implementation("de.faserf:cinema-protocol-core:8.10.0")
     implementation("de.faserf:cast-core:8.10.0")
     implementation("de.faserf:plugin-core:8.10.0")
+    implementation("de.faserf:agy-core:8.10.0")
     // Note: media-core, virtual-apps-core, and updater-core are currently Android AAR libraries;
     // desktop mirrors their pure JVM contracts in de.faserf.desktop.state / updates until KMP/JVM jars ship.
 

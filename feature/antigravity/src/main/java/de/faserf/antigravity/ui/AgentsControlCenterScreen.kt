@@ -1,0 +1,294 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package de.faserf.antigravity.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import de.faserf.agy.client.HaAgyServiceClient
+import de.faserf.agy.mascot.AgyOnboardingTips
+import de.faserf.agy.mascot.ZeroGGreetings
+import de.faserf.agy.quota.AgyQuotaSmartRanker
+import de.faserf.agy.smart.AgySmartSuggestions
+import de.faserf.antigravity.AgyFeatureController
+import de.faserf.common.FaserfRuntimeConfig
+import de.faserf.designsystem.agy.ZeroGBackdropCanvas
+import de.faserf.designsystem.agy.ZeroGMascotView
+import de.faserf.designsystem.dpad.faserfFocus
+import kotlinx.coroutines.launch
+
+/**
+ * Adaptive TV & Pixel Agents Control Center backed by `ha-agy-headless`
+ * with live foreground sync, smart contextual actions, voice input & local Android 17 AVF control.
+ */
+@Composable
+fun AgentsControlCenterScreen(
+    controller: AgyFeatureController,
+    ecoCfg: FaserfRuntimeConfig,
+    isTv: Boolean,
+    lang: String = "en",
+    onOpenHomeAssistantSetup: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
+    onBindFocusAction: ((() -> Unit) -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val state by controller.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    val entryFocus = remember { FocusRequester() }
+
+    LaunchedEffect(onBindFocusAction) {
+        onBindFocusAction?.invoke { runCatching { entryFocus.requestFocus() } }
+    }
+    LaunchedEffect(Unit) {
+        controller.recordAgentsVisit()
+        controller.refreshAll()
+        controller.runForegroundSyncLoop()
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        if (ecoCfg.agySkinMascotEnabled) {
+            ZeroGBackdropCanvas(
+                season = state.season,
+                time = state.timeOfDay,
+                weather = state.weather,
+                reducedMotion = isTv && state.cinemaPlaying,
+            )
+        }
+
+        if (!controller.haConfigured(ecoCfg)) {
+            Surface(
+                modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = Color(0xEE0E1422),
+                border = BorderStroke(1.dp, Color(0x666D8DFF)),
+            ) {
+                Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Home Assistant required", color = Color(0xFFEEF2F9), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "The official Antigravity Agents plugin connects through the official Home Assistant plugin (ha-agy-headless).",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 13.sp,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(onClick = onOpenHomeAssistantSetup, modifier = Modifier.focusRequester(entryFocus).faserfFocus(RoundedCornerShape(12.dp))) {
+                            Text("Configure Home Assistant")
+                        }
+                        if (onBack != null) OutlinedButton(onClick = onBack, modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp))) { Text("Back") }
+                    }
+                }
+            }
+            return@Box
+        }
+
+        val greetings = ZeroGGreetings.buildGreetings(
+            name = "", lang = lang, season = state.season, time = state.timeOfDay, weather = state.weather,
+        )
+        val activeNode = state.activeNode
+        val bestSwitch = activeNode?.let { AgyQuotaSmartRanker.recommendBestSwitch(state.snapshot.accounts, it.activeAccount) }
+        val activeTip = if (ecoCfg.agyOnboardingTipsEnabled) AgyOnboardingTips.nextTip(state.onboarding) else null
+        val smartActions = remember(activeNode, state.snapshot.accounts, state.pendingAlert, state.activeSessionId) {
+            AgySmartSuggestions.buildSmartActions(activeNode, state.snapshot.accounts, state.pendingAlert, state.activeSessionId)
+        }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(
+                start = if (isTv) 44.dp else 16.dp,
+                end = if (isTv) 44.dp else 16.dp,
+                top = if (isTv) 96.dp else 14.dp,
+                bottom = 24.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (ecoCfg.agySkinMascotEnabled) {
+                            ZeroGMascotView(
+                                modifier = Modifier.size(64.dp).clickable { controller.setWardrobeOpen(true) },
+                                mood = state.soul.mood,
+                                hat = state.soul.equippedHat,
+                                season = state.season,
+                                weather = state.weather,
+                                patrolAmplitude = 0.14f,
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Antigravity Agents", color = Color(0xFFEEF2F9), fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                            Text(
+                                "${greetings.first()} · ${state.snapshot.runningCount} active · ${state.snapshot.instances.size} node(s)",
+                                color = Color(0xFF7DD3FC),
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { scope.launch { controller.refreshSnapshot() } },
+                            modifier = Modifier.focusRequester(entryFocus).faserfFocus(RoundedCornerShape(12.dp)),
+                        ) { Text("Refresh", fontSize = 12.sp) }
+                        OutlinedButton(
+                            onClick = { controller.avfController.openExternalUrl(HaAgyServiceClient.buildHaPanelUrl(ecoCfg.haUrl, activeNode?.entryId)) },
+                            modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
+                        ) { Text("HA Panel", fontSize = 12.sp) }
+                        if (ecoCfg.agySkinMascotEnabled) {
+                            OutlinedButton(onClick = { controller.setWardrobeOpen(true) }, modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp))) {
+                                Text("Lv.${state.soul.level}", fontSize = 12.sp)
+                            }
+                        }
+                        if (onBack != null) OutlinedButton(onClick = onBack, modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp))) { Text("Back", fontSize = 12.sp) }
+                    }
+                }
+            }
+
+            state.toastMessage?.let { toast ->
+                item {
+                    Surface(shape = RoundedCornerShape(12.dp), color = Color(0xCC0F766E)) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(toast, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("OK", color = Color(0xFFCCFBF1), fontSize = 11.sp, modifier = Modifier.clickable { controller.clearToast() })
+                        }
+                    }
+                }
+            }
+
+            if (activeTip != null) {
+                item {
+                    Surface(shape = RoundedCornerShape(14.dp), color = Color(0xBB1E293B), border = BorderStroke(1.dp, Color(0x4456B6C2))) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(activeTip.title(lang), color = Color(0xFF7DD3FC), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text(activeTip.body(lang), color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                            }
+                            OutlinedButton(onClick = { controller.dismissTip(activeTip.id) }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text("Got it", fontSize = 11.sp) }
+                        }
+                    }
+                }
+            }
+
+            if (ecoCfg.agyLocalAndroidNodeEnabled && controller.avfController.isAndroid17OrAvfCapable()) {
+                item {
+                    AndroidAvfNodeCard(
+                        status = state.localAndroidStatus,
+                        avfController = controller.avfController,
+                        haUrl = ecoCfg.haUrl,
+                        haToken = ecoCfg.haToken,
+                        onRefresh = { controller.refreshAll() },
+                    )
+                }
+            }
+
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(state.snapshot.instances, key = { it.entryId }) { node ->
+                        val selected = node.entryId == activeNode?.entryId
+                        Surface(
+                            modifier = Modifier.faserfFocus(RoundedCornerShape(16.dp)).clickable { controller.selectNode(node.entryId) },
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (selected) Color(0xEE1E2B4F) else Color(0xCC0E1422),
+                            border = BorderStroke(1.dp, if (node.needsAttention) Color(0xFFFBBF24) else if (selected) Color(0xFF6D8DFF) else Color(0x33FFFFFF)),
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(node.remoteName, color = Color(0xFFEEF2F9), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(
+                                    "${node.state.uppercase()} · G5h ${node.gemini5hPct?.toInt() ?: 0}% · ${node.activeAccount.ifBlank { "—" }}",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 11.sp,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    OutlinedButton(onClick = { scope.launch { controller.nodeService("wake_node", node.entryId) } }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text("Wake", fontSize = 10.sp) }
+                                    OutlinedButton(onClick = { scope.launch { controller.nodeService("restart_instance", node.entryId) } }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text("Restart", fontSize = 10.sp) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (bestSwitch != null && activeNode != null) {
+                item {
+                    Surface(shape = RoundedCornerShape(14.dp), color = Color(0xCC0E1422), border = BorderStroke(1.dp, Color(0x4456B6C2))) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Best switch: ${bestSwitch.email} (${bestSwitch.tierLabel} · ${bestSwitch.effectivePct?.toInt() ?: 0}%)",
+                                color = Color(0xFFEEF2F9),
+                                fontSize = 12.sp,
+                            )
+                            Button(
+                                onClick = { scope.launch { controller.switchAccount(bestSwitch.email, activeNode.entryId) } },
+                                modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
+                            ) { Text("1-Click Switch", fontSize = 11.sp) }
+                        }
+                    }
+                }
+            }
+
+            item {
+                AgySessionsAndChatPane(
+                    sessions = state.sessions,
+                    projects = state.projects,
+                    selectedProject = state.selectedProject,
+                    autoRouteNewTasks = state.autoRouteNewTasks,
+                    activeSessionId = state.activeSessionId,
+                    activeNodeName = activeNode?.remoteName ?: "Fleet",
+                    isNodeWorking = activeNode?.running == true || state.isSending,
+                    smartActions = smartActions,
+                    messages = state.messages,
+                    entryId = activeNode?.entryId,
+                    isTv = isTv,
+                    isSending = state.isSending,
+                    lang = lang,
+                    onSelectSession = { sid -> scope.launch { controller.openSession(sid, activeNode?.entryId) } },
+                    onNewSession = { controller.startNewSession() },
+                    onSelectProject = { controller.selectProject(it) },
+                    onToggleAutoRoute = { controller.setAutoRouteNewTasks(!state.autoRouteNewTasks) },
+                    onSmartAction = { act -> scope.launch { controller.executeSmartAction(act, lang) } },
+                    onSendPrompt = { txt -> scope.launch { controller.dispatchSmartTask(txt, lang) } },
+                    onSessionAction = { action, sid ->
+                        scope.launch {
+                            if (action == "compact" && activeNode != null) controller.nodeService("compact_session", activeNode.entryId, sid)
+                            else controller.sessionAction(action, sid, pinned = if (action == "pin") true else null)
+                        }
+                    },
+                    onOpenHaWebUi = { url -> controller.avfController.openExternalUrl(url) },
+                    haBaseUrl = ecoCfg.haUrl,
+                )
+            }
+        }
+
+        if (state.wardrobeOpen) {
+            TamagotchiWardrobeSheet(
+                soul = state.soul, season = state.season, weather = state.weather, lang = lang,
+                onPet = { controller.petCompanion(lang) }, onFeedCube = { controller.feedCodeCube(lang) },
+                onEquipHat = { controller.equipHat(it) }, onDismiss = { controller.setWardrobeOpen(false) },
+            )
+        }
+    }
+}

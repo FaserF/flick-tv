@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package de.faserf.antigravity.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import de.faserf.agy.model.AgyAlertEvent
+import de.faserf.agy.model.AgySnapshot
+
+/**
+ * Subtle alert pill rendered ONLY when agents are running, waiting for approval, or degraded.
+ * Renders nothing (`Unit`) when the fleet is idle and healthy.
+ */
+@Composable
+fun AgyHomeAlertPill(
+    snapshot: AgySnapshot,
+    pendingAlert: AgyAlertEvent?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (!snapshot.hasAnyActivityOrIssue && pendingAlert == null) return
+
+    val attention = pendingAlert != null || snapshot.attentionCount > 0
+    val accent = if (attention) Color(0xFFFBBF24) else Color(0xFF56B6C2)
+    val label = when {
+        pendingAlert != null -> "Approval needed · ${pendingAlert.nodeName}"
+        snapshot.attentionCount > 0 -> "${snapshot.attentionCount} agent alert(s)"
+        else -> "${snapshot.runningCount} agent(s) running"
+    }
+
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        color = Color(0xCC0E1422),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.72f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = if (attention) Icons.Default.Warning else Icons.Default.Bolt,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(label, color = Color(0xFFEEF2F9), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/**
+ * Compact live status card placed on Pixel's `-1` Minus-One Dashboard when `antigravity` is enabled.
+ */
+@Composable
+fun AgyMinusOneCard(
+    snapshot: AgySnapshot,
+    pendingAlert: AgyAlertEvent?,
+    onOpenAgents: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val onlineCount = snapshot.instances.count { it.online || it.sleepingIdle }
+    val statusText = when {
+        pendingAlert != null -> "Waiting for approval: ${pendingAlert.nodeName}"
+        snapshot.runningCount > 0 -> "${snapshot.runningCount} running · $onlineCount/${snapshot.instances.size} ready"
+        snapshot.instances.isEmpty() -> "Tap to connect Home Assistant fleet"
+        else -> "$onlineCount/${snapshot.instances.size} nodes ready · idle"
+    }
+    Surface(
+        modifier = modifier
+            .background(Color.Transparent)
+            .clickable(onClick = onOpenAgents),
+        shape = RoundedCornerShape(20.dp),
+        color = Color(0xDD0E1422),
+        border = BorderStroke(1.dp, Color(0x446D8DFF)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                imageVector = if (pendingAlert != null) Icons.Default.Warning else Icons.Default.Bolt,
+                contentDescription = null,
+                tint = if (pendingAlert != null) Color(0xFFFBBF24) else Color(0xFF56B6C2),
+                modifier = Modifier.size(24.dp),
+            )
+            androidx.compose.foundation.layout.Column(
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Text("Antigravity Agents", color = Color(0xFFEEF2F9), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(statusText, color = Color(0xFF94A3B8), fontSize = 12.sp)
+            }
+            Text("Open →", color = Color(0xFF6D8DFF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}

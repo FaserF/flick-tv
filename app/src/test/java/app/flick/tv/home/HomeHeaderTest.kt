@@ -46,10 +46,28 @@ class HomeHeaderTest {
         }
     }
 
-    @Test fun tabsStayStablePillsWithoutCollapsingToIcon() {
-        assertEquals(false, shouldCollapseActiveTab(true))
-        assertEquals(false, shouldCollapseActiveTab(false))
+    @Test fun activeTabCollapsesWhenUnfocusedAndExpandsWhenFocused() {
+        assertEquals(true, shouldCollapseActiveTab(isActive = true, isFocused = false))
+        assertEquals(false, shouldCollapseActiveTab(isActive = true, isFocused = true))
+        assertEquals(false, shouldCollapseActiveTab(isActive = false, isFocused = false))
         assertEquals("Media", LauncherTab.MoviesTv.label)
+        assertEquals("Agents", LauncherTab.Agents.label)
+    }
+
+    @Test fun initialHomeFocusAlwaysPrioritizesFirstAppOverAllApps() {
+        val fakeApps = listOf(
+            app.flick.tv.apps.AppEntry("com.example.first", "First", null, system = false),
+            app.flick.tv.apps.AppEntry("com.example.second", "Second", null, system = false),
+        )
+        val candidates = resolveInitialHomeFocusCandidates(
+            returnFocus = "all-apps",
+            visibleAppKeys = emptyList(),
+            displayedApps = fakeApps,
+            continueItems = emptyList(),
+            smartFeed = emptyList(),
+        )
+        assertEquals("app:com.example.first", candidates.first())
+        assertEquals("all-apps", candidates.last())
     }
 
     @Test fun rowVisualStyleKeepsConstantDimensionsAcrossFocusChanges() {

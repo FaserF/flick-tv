@@ -106,10 +106,10 @@ internal fun resolveInitialHomeFocusCandidates(
     continueItems: List<ContinueItem>,
     smartFeed: List<SmartFeedCard>,
 ): List<String> = buildList {
-    if (returnFocus.isNotBlank()) add(returnFocus)
-    addAll(visibleAppKeys)
-    add("all-apps")
+    if (returnFocus.isNotBlank() && returnFocus != "all-apps") add(returnFocus)
     addAll(displayedApps.map { "app:${it.packageName}" })
+    addAll(visibleAppKeys.filter { it != "all-apps" })
     addAll(continueItems.take(5).map { "show:${it.id}" })
     if (smartFeed.isNotEmpty()) add("feed:hero")
+    add("all-apps")
 }.distinct()

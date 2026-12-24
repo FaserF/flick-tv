@@ -30,11 +30,16 @@ class BuiltinPluginMigrationTest {
         val pluginsDir = resolveRepoPluginsDir()
         val catalog = BundledOfficialPluginsLoader.loadFromDirectory(pluginsDir)
         assertNotNull(catalog)
-        assertEquals(4, catalog!!.officialPlugins.size)
+        assertEquals(5, catalog!!.officialPlugins.size)
         assertTrue(catalog.audioExtensions.size >= 4)
 
         val slugs = catalog.officialPlugins.map { it.manifest.slug }.toSet()
-        assertEquals(setOf("media-hub", "jellyfin", "seerr", "homeassistant"), slugs)
+        assertEquals(setOf("media-hub", "jellyfin", "seerr", "homeassistant", "antigravity"), slugs)
+        val agyManifest = catalog.officialPlugins.first { it.manifest.slug == "antigravity" }.manifest
+        assertEquals(listOf("homeassistant"), agyManifest.requiresPlugins)
+        assertEquals(false, agyManifest.options["enabled"])
+        assertEquals(true, agyManifest.options["agy_skin_mascot_enabled"])
+        assertEquals(false, agyManifest.options["global_companion_enabled"])
         catalog.officialPlugins.forEach { asset ->
             assertTrue("${asset.manifest.slug} must be builtin", asset.manifest.builtin)
             assertFalse("${asset.manifest.slug} must not be removable", asset.manifest.removable)

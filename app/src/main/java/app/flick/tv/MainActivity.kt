@@ -156,7 +156,25 @@ class MainActivity : ComponentActivity() {
             var showNotificationsDrawer by remember { mutableStateOf(false) }
             var pendingMusicAiMood by remember { mutableStateOf("") }
             val musicEnabled = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubTabEnabled
-            LaunchedEffect(musicEnabled) { if (!musicEnabled && selectedTab == LauncherTab.Music) selectedTab = LauncherTab.ForYou }
+            LaunchedEffect(
+                ecoCfg.tvMediaTabEnabled,
+                musicEnabled,
+                ecoCfg.tvHomeTabEnabled,
+                ecoCfg.tvHermesTabEnabled,
+                ecoCfg.agyPluginEnabled,
+                ecoCfg.tvWidgetsTabEnabled,
+            ) {
+                val hidden = when (selectedTab) {
+                    LauncherTab.ForYou -> false
+                    LauncherTab.MoviesTv -> !ecoCfg.tvMediaTabEnabled
+                    LauncherTab.Music -> !musicEnabled
+                    LauncherTab.HomeAssistant -> !ecoCfg.tvHomeTabEnabled
+                    LauncherTab.Hermes -> !ecoCfg.tvHermesTabEnabled
+                    LauncherTab.Agents -> !ecoCfg.agyPluginEnabled
+                    LauncherTab.Widgets -> !ecoCfg.tvWidgetsTabEnabled
+                }
+                if (hidden) selectedTab = LauncherTab.ForYou
+            }
             val djHandler = remember(ecosystem, model, djScope) {
                 HermesDjHandler(djScope, ecosystem.configStore, ecosystem.tuning, ecosystem.playbackController, { selectedTab = it }, model::message)
             }

@@ -170,6 +170,7 @@ fun FlickScreen(
     var returnFocus by remember { mutableStateOf("") }
     var hadPanel by remember { mutableStateOf(false) }
     var initialHomeFocusPending by remember { mutableStateOf(true) }
+    var initialAppsAligned by remember(profile.id, state.profileSession.generation) { mutableStateOf(false) }
     var homePlaced by remember { mutableStateOf(false) }
     var activeRowKey by remember { mutableStateOf("your_apps") }
     var focusedIndexInRow by remember { mutableIntStateOf(0) }
@@ -257,12 +258,27 @@ fun FlickScreen(
             withFrameNanos { }; focusEntry()
         }
     }
-    LaunchedEffect(initialHomeFocusPending, homePlaced, windowFocused, panel, backgroundEnabled, hadPanel, displayedApps.size, smartFeed.size) {
+    LaunchedEffect(initialHomeFocusPending, homePlaced, windowFocused, panel, backgroundEnabled, hadPanel, displayedApps.size, smartFeed.size, state.loading) {
         if (initialHomeFocusPending && homePlaced && windowFocused && panel == null && backgroundEnabled && !hadPanel) {
+            if (state.loading && displayedApps.isEmpty()) return@LaunchedEffect
             val target = displayedApps.firstOrNull()?.let { "app:${it.packageName}" }
                 ?: smartFeed.firstOrNull()?.let { "feed:${it.id}" }
                 ?: state.continueItems.firstOrNull()?.let { "show:${it.id}" } ?: "all-apps"
+            if (target.startsWith("app:")) appsScroll.scrollToItem(0)
             runCatching { requesters[target]?.requestFocus() }
+        }
+    }
+    LaunchedEffect(displayedApps.firstOrNull()?.packageName, homePlaced, windowFocused, panel, backgroundEnabled, hadPanel) {
+        val firstApp = displayedApps.firstOrNull() ?: return@LaunchedEffect
+        if (!initialAppsAligned && homePlaced && windowFocused && panel == null && backgroundEnabled && !hadPanel) {
+            initialAppsAligned = true
+            if (returnFocus.isBlank() || returnFocus == "all-apps") {
+                val firstKey = "app:${firstApp.packageName}"
+                activeRowKey = "your_apps"; focusedIndexInRow = 0; returnFocus = firstKey
+                appsScroll.scrollToItem(0)
+                withFrameNanos { }
+                runCatching { requesters[firstKey]?.requestFocus() }
+            }
         }
     }
     val fontScale = if (state.settings.largeText) 1.12f else 1f

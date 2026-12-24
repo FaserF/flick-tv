@@ -70,7 +70,10 @@ data class FaserfRuntimeConfig(
     val hiddenHomeRows: String = "",
     val homeTopSpacerDp: Int = 220,
     val jellyfinClientPackage: String = "",
-    val tvWidgetsTabEnabled: Boolean = false,
+    val tvMediaTabEnabled: Boolean = true,
+    val tvHomeTabEnabled: Boolean = true,
+    val tvHermesTabEnabled: Boolean = true,
+    val tvWidgetsTabEnabled: Boolean = true,
     val wolMac: String = "",
     val mediaHubNativeEnabled: Boolean = true,
     val mediaHubTabEnabled: Boolean = true,
@@ -119,6 +122,13 @@ data class FaserfRuntimeConfig(
     val tailscaleApiKey: String = "",
     val pixelAiPreferLocal: Boolean = true,
     val omniRouteFallbackEnabled: Boolean = false,
+    val agyPluginEnabled: Boolean = false,
+    val agySkinMascotEnabled: Boolean = true,
+    val agyOnboardingTipsEnabled: Boolean = true,
+    val agyGlobalCompanionEnabled: Boolean = false,
+    val agyCompanionAiQuipsEnabled: Boolean = true,
+    val agyProactiveAlertsEnabled: Boolean = true,
+    val agyLocalAndroidNodeEnabled: Boolean = true,
 ) {
     val mqttConfigured: Boolean get() = mqttHost.isNotBlank()
     val haConfigured: Boolean get() = haUrl.isNotBlank()
@@ -236,7 +246,10 @@ class EcosystemConfigStore(context: Context) {
         hiddenHomeRows = prefs.getString("hidden_home_rows", "").orEmpty(),
         homeTopSpacerDp = prefs.getInt("home_top_spacer_dp", 220).coerceIn(48, 340),
         jellyfinClientPackage = prefs.getString("jellyfin_client_package", "").orEmpty(),
-        tvWidgetsTabEnabled = prefs.getBoolean("tv_widgets_tab_enabled", false),
+        tvMediaTabEnabled = prefs.getBoolean("tv_media_tab_enabled", true),
+        tvHomeTabEnabled = prefs.getBoolean("tv_home_tab_enabled", true),
+        tvHermesTabEnabled = prefs.getBoolean("tv_hermes_tab_enabled", true),
+        tvWidgetsTabEnabled = prefs.getBoolean("tv_widgets_tab_enabled", true),
         wolMac = prefs.getString("wol_mac", "") ?: "",
         mediaHubNativeEnabled = prefs.getBoolean("media_hub_native_enabled", true),
         mediaHubTabEnabled = prefs.getBoolean("media_hub_tab_enabled", true),
@@ -287,6 +300,13 @@ class EcosystemConfigStore(context: Context) {
         tailscaleApiKey = prefs.getString("tailscale_api_key", "").orEmpty(),
         pixelAiPreferLocal = prefs.getBoolean("pixel_ai_prefer_local", true),
         omniRouteFallbackEnabled = prefs.getBoolean("omniroute_fallback_enabled", false),
+        agyPluginEnabled = prefs.getBoolean("agy_plugin_enabled", false),
+        agySkinMascotEnabled = prefs.getBoolean("agy_skin_mascot_enabled", true),
+        agyOnboardingTipsEnabled = prefs.getBoolean("agy_onboarding_tips_enabled", true),
+        agyGlobalCompanionEnabled = prefs.getBoolean("agy_global_companion_enabled", false),
+        agyCompanionAiQuipsEnabled = prefs.getBoolean("agy_companion_ai_quips_enabled", true),
+        agyProactiveAlertsEnabled = prefs.getBoolean("agy_proactive_alerts_enabled", true),
+        agyLocalAndroidNodeEnabled = prefs.getBoolean("agy_local_android_node_enabled", true),
     )
 
     fun update(transform: (FaserfRuntimeConfig) -> FaserfRuntimeConfig) {
@@ -351,6 +371,9 @@ class EcosystemConfigStore(context: Context) {
             .putString("hidden_home_rows", next.hiddenHomeRows)
             .putInt("home_top_spacer_dp", next.homeTopSpacerDp.coerceIn(48, 340))
             .putString("jellyfin_client_package", next.jellyfinClientPackage)
+            .putBoolean("tv_media_tab_enabled", next.tvMediaTabEnabled)
+            .putBoolean("tv_home_tab_enabled", next.tvHomeTabEnabled)
+            .putBoolean("tv_hermes_tab_enabled", next.tvHermesTabEnabled)
             .putBoolean("tv_widgets_tab_enabled", next.tvWidgetsTabEnabled)
             .putString("wol_mac", next.wolMac)
             .putBoolean("media_hub_native_enabled", next.mediaHubNativeEnabled)
@@ -400,6 +423,13 @@ class EcosystemConfigStore(context: Context) {
             .putString("tailscale_api_key", next.tailscaleApiKey)
             .putBoolean("pixel_ai_prefer_local", next.pixelAiPreferLocal)
             .putBoolean("omniroute_fallback_enabled", next.omniRouteFallbackEnabled)
+            .putBoolean("agy_plugin_enabled", next.agyPluginEnabled)
+            .putBoolean("agy_skin_mascot_enabled", next.agySkinMascotEnabled)
+            .putBoolean("agy_onboarding_tips_enabled", next.agyOnboardingTipsEnabled)
+            .putBoolean("agy_global_companion_enabled", next.agyGlobalCompanionEnabled)
+            .putBoolean("agy_companion_ai_quips_enabled", next.agyCompanionAiQuipsEnabled)
+            .putBoolean("agy_proactive_alerts_enabled", next.agyProactiveAlertsEnabled)
+            .putBoolean("agy_local_android_node_enabled", next.agyLocalAndroidNodeEnabled)
             .apply()
         FaserfLocaleManager.persistFastMode(appContext, next.appLanguage)
         _state.value = next

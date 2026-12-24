@@ -319,6 +319,13 @@ internal fun TvShellCoordinator(
                         onOpenMusicTab = { onSelectTab(LauncherTab.Music) },
                         topContentInset = subTabTopInset,
                     )
+                    LauncherTab.Agents -> AgyControlCenterOverlay(
+                        ecosystem = ecosystem,
+                        ecoCfg = ecoCfg,
+                        isTv = true,
+                        onBack = { onSelectTab(LauncherTab.ForYou) },
+                        onBindFocusAction = activeBinder,
+                    )
                     LauncherTab.Widgets -> {
                         LaunchedEffect(isTabActive) {
                             if (isTabActive) focusTabAction = { runCatching { widgetsFocusRequester.requestFocus() } }
@@ -359,7 +366,8 @@ internal fun TvShellCoordinator(
             onOpenAiAssistant = { DeviceModeHelper.launchAiAssistant(context, ecoCfg) { onSelectTab(LauncherTab.Hermes) } },
             activeProfile = activeProfile, onOpenProfiles = { onSelectTab(LauncherTab.ForYou) },
             isIdle = isIdle, isScrolled = selectedTab == LauncherTab.ForYou && !heroMetaVisible,
-            showMusicTab = musicEnabled, showWidgetsTab = ecoCfg.tvWidgetsTabEnabled,
+            showMediaTab = ecoCfg.tvMediaTabEnabled, showMusicTab = musicEnabled, showHomeTab = ecoCfg.tvHomeTabEnabled,
+            showHermesTab = ecoCfg.tvHermesTabEnabled, showAgentsTab = ecoCfg.agyPluginEnabled, showWidgetsTab = ecoCfg.tvWidgetsTabEnabled,
             showMiniPlayer = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubMiniPlayerEnabled && miniPlayer.first,
             nowPlayingTitle = miniPlayer.second, nowPlayingPlaying = miniPlayer.third,
             onOpenNowPlaying = { onShowNowPlaying(true) },
@@ -445,6 +453,19 @@ internal fun TvShellCoordinator(
             onExpandFullscreen = onOpenHomeCamera,
             onRunConfirmedAction = onRunCameraPipAction,
             modifier = Modifier.align(Alignment.TopEnd),
+        )
+        Box(modifier = Modifier.align(Alignment.TopEnd).padding(top = 88.dp, end = 44.dp)) {
+            if (selectedTab == LauncherTab.ForYou) {
+                AgyConditionalAlertPill(ecosystem, ecoCfg) { onSelectTab(LauncherTab.Agents) }
+            }
+        }
+        AgyCompanionHost(
+            ecosystem = ecosystem,
+            ecoCfg = ecoCfg,
+            isTv = true,
+            cinemaPlaying = false,
+            weatherCondition = state.weather?.condition?.label,
+            onOpenAgents = { onSelectTab(LauncherTab.Agents) },
         )
     }
 }

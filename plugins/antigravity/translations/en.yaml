@@ -1,0 +1,22 @@
+configuration:
+  enabled:
+    name: Enable Antigravity Agents
+    description: Show the Agents tab on TV, the Agents virtual app on Pixel, and live alert pills when tasks need attention.
+  agy_skin_mascot_enabled:
+    name: Zero-G Skin & Mascot
+    description: Display the animated Zero-G backdrop and Levitation Pod mascot inside the Agents view.
+  show_onboarding_tips:
+    name: First-Time Tips
+    description: Show subtle progressive helper tips during the first few visits to Agents.
+  global_companion_enabled:
+    name: Global Tamagotchi Companion
+    description: Opt-in floating mascot across the launcher with moods, XP leveling, and unlockable hats (never steals TV D-Pad focus).
+  companion_ai_quips_enabled:
+    name: Smart AI Quips
+    description: Allow short contextual AI lines via Home Assistant or OmniRoute when interacting with the mascot.
+  proactive_alerts_enabled:
+    name: Proactive Agent Alerts
+    description: Surface approval prompts and quota alerts (automatically suppressed while watching Cinema or Video).
+  local_android_node_enabled:
+    name: Local Android 17 AVF Node
+    description: Enable direct localhost:7681 control, terminal intents, and 1-click onboarding on Android 17+ devices.

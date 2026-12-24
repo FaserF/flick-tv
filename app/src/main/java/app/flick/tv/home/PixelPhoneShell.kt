@@ -327,6 +327,7 @@ fun PixelPhoneShell(
                                 playbackController = playbackController,
                                 onExpandPlayer = { oneHandPulledDown = false; playerExpanded = true },
                                 onOpenAtAGlance = { oneHandPulledDown = false; ecosystem?.openOverlay(EcosystemOverlay.LauncherThreeWay) },
+                                extraPill = ecosystem?.let { eco -> { AgyConditionalAlertPill(eco, cfg) { eco.openOverlay(EcosystemOverlay.Agents()) } } },
                             )
                             Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.SpaceBetween) {
                                 HorizontalPager(state = pagerState, userScrollEnabled = !draggingTile, modifier = Modifier.fillMaxWidth().weight(1f)) { pageIdx ->
@@ -349,6 +350,7 @@ fun PixelPhoneShell(
                                             },
                                             onRequestHandoff = { payload -> ecosystem?.universalHandoff?.openPicker(payload) },
                                             onOpenHomeAssistant = { ecosystem?.openOverlay(EcosystemOverlay.LauncherThreeWay) },
+                                            agentsCard = ecosystem?.let { eco -> { AgyMinusOneCardHost(eco, cfg) { eco.openOverlay(EcosystemOverlay.Agents()) } } },
                                         )
                                     } else {
                                         PhoneWorkspaceGrid(
@@ -431,7 +433,17 @@ fun PixelPhoneShell(
                         onDismissLockOptIn = { showLockOptIn = false }, onLaunchWithReveal = launchWithReveal,
                         folderColumns = viewportMetrics.folderColumns, backTarget = backTarget, predictiveBackProgress = { backProgress },
                     )
-                    if (ecosystem != null) UniversalHandoffSheetHost(coordinator = ecosystem.universalHandoff)
+                    if (ecosystem != null) {
+                        UniversalHandoffSheetHost(coordinator = ecosystem.universalHandoff)
+                        AgyCompanionHost(
+                            ecosystem = ecosystem,
+                            ecoCfg = cfg,
+                            isTv = false,
+                            cinemaPlaying = false,
+                            weatherCondition = weather?.condition?.label,
+                            onOpenAgents = { ecosystem.openOverlay(EcosystemOverlay.Agents()) },
+                        )
+                    }
                 }
             },
             sheet = { if (playbackController != null) ImmersivePlayerOverlay(controller = playbackController, tier = glassTier, onCollapse = { playerExpanded = false }) },

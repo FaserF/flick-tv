@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 REQUIRED_PLUGIN_FILES = ("config.yaml", "DOCS.md", "README.md", "icon.svg", "translations/en.yaml", "translations/de.yaml")
-REQUIRED_OFFICIAL_SLUGS = ("media-hub", "jellyfin", "seerr", "homeassistant")
+REQUIRED_OFFICIAL_SLUGS = ("media-hub", "jellyfin", "seerr", "homeassistant", "antigravity")
 
 
 def _parse_scalar(raw: str) -> Any:
@@ -141,6 +141,15 @@ def validate_plugins_dir(plugins_dir: Path, require_official: bool = True) -> li
             errors.append(f"{slug}/config.yaml: schema_version must be '1.0'")
         if cfg.get("builtin") is not True or cfg.get("removable") is not False:
             errors.append(f"{slug}/config.yaml: official plugins must set builtin=true and removable=false")
+        requires = cfg.get("requires_plugins")
+        if requires is not None:
+            if not isinstance(requires, list):
+                errors.append(f"{slug}/config.yaml: requires_plugins must be a list")
+            else:
+                known_slugs = {str(e.get("slug", "")).strip() for e in entries}
+                for dep in requires:
+                    if str(dep).strip() not in known_slugs:
+                        errors.append(f"{slug}/config.yaml: unknown required plugin '{dep}'")
         options = cfg.get("options") if isinstance(cfg.get("options"), dict) else {}
         schema = cfg.get("schema") if isinstance(cfg.get("schema"), dict) else {}
         if set(options.keys()) != set(schema.keys()):

@@ -1,9 +1,13 @@
 package app.flick.tv.home
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Hub
@@ -35,7 +40,9 @@ import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -43,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -71,6 +79,7 @@ enum class LauncherTab(val label: String, val icon: ImageVector) {
     Music("Music", Icons.Default.LibraryMusic),
     HomeAssistant("Home", Icons.Default.Hub),
     Hermes("Hermes", Icons.Default.SmartToy),
+    Agents("Agents", Icons.Default.AutoAwesome),
     Widgets("Widgets", Icons.Default.Widgets),
 }
 
@@ -79,7 +88,7 @@ internal const val SUB_TAB_TOP_INSET_DP = 92
 
 internal fun subTabScrimAlpha(isSubTab: Boolean): Float = if (isSubTab) SUB_TAB_SCRIM_ALPHA else 0f
 
-internal fun shouldCollapseActiveTab(isActive: Boolean): Boolean = isActive
+internal fun shouldCollapseActiveTab(isActive: Boolean, isFocused: Boolean = false): Boolean = isActive && !isFocused
 
 internal fun topBarGradientStops(isScrolled: Boolean): Array<Pair<Float, Color>> =
     if (isScrolled) {
@@ -115,8 +124,12 @@ fun GoogleTvTopTabs(
     onOpenProfiles: () -> Unit = {},
     isIdle: Boolean = false,
     isScrolled: Boolean = false,
+    showMediaTab: Boolean = true,
     showMusicTab: Boolean = true,
-    showWidgetsTab: Boolean = false,
+    showHomeTab: Boolean = true,
+    showHermesTab: Boolean = true,
+    showAgentsTab: Boolean = false,
+    showWidgetsTab: Boolean = true,
     showMiniPlayer: Boolean = false,
     nowPlayingTitle: String = "",
     nowPlayingPlaying: Boolean = false,
@@ -131,12 +144,16 @@ fun GoogleTvTopTabs(
     modifier: Modifier = Modifier,
 ) {
     val navAlpha by animateFloatAsState(if (isIdle) 0.55f else 1f, tween(if (isIdle) 420 else 120), label = "navAlpha")
-    val visibleTabs = remember(showMusicTab, showWidgetsTab) {
+    val visibleTabs = remember(showMediaTab, showMusicTab, showHomeTab, showHermesTab, showAgentsTab, showWidgetsTab) {
         LauncherTab.entries.filter { tab ->
             when (tab) {
+                LauncherTab.ForYou -> true
+                LauncherTab.MoviesTv -> showMediaTab
                 LauncherTab.Music -> showMusicTab
+                LauncherTab.HomeAssistant -> showHomeTab
+                LauncherTab.Hermes -> showHermesTab
+                LauncherTab.Agents -> showAgentsTab
                 LauncherTab.Widgets -> showWidgetsTab
-                else -> true
             }
         }
     }
@@ -163,64 +180,80 @@ fun GoogleTvTopTabs(
     ) {
         Row(
             modifier = Modifier.graphicsLayer { alpha = navAlpha },
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             visibleTabs.forEach { tab ->
                 val isActive = tab == selected
+                var isTabFocused by remember { mutableStateOf(false) }
+                val collapsed = shouldCollapseActiveTab(isActive, isTabFocused)
                 val labelColor by animateColorAsState(
-                    targetValue = if (isActive) Color.White else Color(0xA6E2E8F0),
-                    animationSpec = tween(180),
+                    targetValue = if (isActive) Color.White else Color(0xB8E2E8F0),
+                    animationSpec = tween(160),
                     label = "tabColor_${tab.name}",
                 )
                 Surface(
                     onClick = { onSelect(tab) },
                     modifier = Modifier
-                        .focusRequester(tabRequesters.getValue(tab)),
-                    shape = ClickableSurfaceDefaults.shape(if (isActive) CircleShape else RoundedCornerShape(8.dp)),
+                        .height(38.dp)
+                        .focusRequester(tabRequesters.getValue(tab))
+                        .onFocusChanged { isTabFocused = it.isFocused },
+                    shape = ClickableSurfaceDefaults.shape(CircleShape),
                     colors = ClickableSurfaceDefaults.colors(
-                        containerColor = if (isActive) Color(0x2EFFFFFF) else Color.Transparent,
+                        containerColor = if (isActive) Color(0x28FFFFFF) else Color.Transparent,
                         contentColor = labelColor,
-                        focusedContainerColor = Color(0x3DFFFFFF),
-                        focusedContentColor = Color.White,
+                        focusedContainerColor = Color.White,
+                        focusedContentColor = Color(0xFF0B1120),
                     ),
                     border = ClickableSurfaceDefaults.border(
-                        border = if (isActive) Border(BorderStroke(0.8.dp, Color(0x40FFFFFF)), shape = CircleShape) else Border.None,
-                        focusedBorder = Border(BorderStroke(1.2.dp, Color(0x99FFFFFF)), shape = if (isActive) CircleShape else RoundedCornerShape(8.dp)),
+                        border = if (isActive) Border(BorderStroke(1.dp, Color(0x52FFFFFF)), shape = CircleShape) else Border.None,
+                        focusedBorder = Border(BorderStroke(1.5.dp, Color.White), shape = CircleShape),
                     ),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
                 ) {
-                    if (shouldCollapseActiveTab(isActive)) {
-                        Box(
-                            modifier = Modifier.size(36.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = tab.icon,
-                                contentDescription = tab.label,
-                                tint = Color.White,
-                                modifier = Modifier.size(19.dp),
-                            )
-                        }
-                    } else {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            Text(
-                                tab.label,
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                            )
-                            Box(
-                                Modifier
-                                    .width(18.dp)
-                                    .height(2.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.Transparent),
-                            )
+                    Box(
+                        modifier = Modifier
+                            .height(38.dp)
+                            .animateContentSize(animationSpec = tween(180)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AnimatedContent(
+                            targetState = collapsed,
+                            transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(120)) },
+                            label = "tabMorph_${tab.name}",
+                        ) { showIconOnly ->
+                            if (showIconOnly) {
+                                Box(
+                                    modifier = Modifier.size(38.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = tab.icon,
+                                        contentDescription = tab.label,
+                                        modifier = Modifier.size(19.dp),
+                                    )
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    if (isActive) {
+                                        Icon(
+                                            imageVector = tab.icon,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                    Text(
+                                        text = tab.label,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = if (isActive || isTabFocused) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
                         }
                     }
                 }

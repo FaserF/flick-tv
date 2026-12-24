@@ -142,6 +142,23 @@ internal fun LazyListScope.renderSettingsCategoryItems(
                     onNotice("Apps-Only Mode: ${if (!cfg.appsOnlyMode) "ON" else "OFF"}")
                 }
             }
+            item {
+                val tabSummary = listOfNotNull(
+                    "Media".takeIf { cfg.tvMediaTabEnabled },
+                    "Music".takeIf { cfg.mediaHubTabEnabled },
+                    "Home".takeIf { cfg.tvHomeTabEnabled },
+                    "Hermes".takeIf { cfg.tvHermesTabEnabled },
+                    "Agents".takeIf { cfg.agyPluginEnabled },
+                    "Widgets".takeIf { cfg.tvWidgetsTabEnabled },
+                ).joinToString(" · ").ifBlank { "For you only" }
+                OsSettingRow("TV Header Tabs", tabSummary, Icons.Default.Tv, onClick = onOpenCoreSettings)
+            }
+            item { OsSettingRow("TV Tab: Media", if (cfg.tvMediaTabEnabled) "ON (opt-out)" else "OFF", Icons.Default.Tv) { configStore.update { it.copy(tvMediaTabEnabled = !it.tvMediaTabEnabled) } } }
+            item { OsSettingRow("TV Tab: Music", if (cfg.mediaHubTabEnabled) "ON (opt-out)" else "OFF", Icons.Default.GraphicEq) { configStore.update { it.copy(mediaHubTabEnabled = !it.mediaHubTabEnabled) } } }
+            item { OsSettingRow("TV Tab: Home", if (cfg.tvHomeTabEnabled) "ON (opt-out)" else "OFF", Icons.Default.Hub) { configStore.update { it.copy(tvHomeTabEnabled = !it.tvHomeTabEnabled) } } }
+            item { OsSettingRow("TV Tab: Hermes", if (cfg.tvHermesTabEnabled) "ON (opt-out)" else "OFF", Icons.Default.SmartToy) { configStore.update { it.copy(tvHermesTabEnabled = !it.tvHermesTabEnabled) } } }
+            item { OsSettingRow("TV Tab: Widgets", if (cfg.tvWidgetsTabEnabled) "ON (opt-out)" else "OFF", Icons.Default.Apps) { configStore.update { it.copy(tvWidgetsTabEnabled = !it.tvWidgetsTabEnabled) } } }
+            item { OsSettingRow("TV Tab: Agents (Opt-In)", if (cfg.agyPluginEnabled) "ON" else "OFF", Icons.Default.SmartToy) { configStore.update { it.copy(agyPluginEnabled = !it.agyPluginEnabled) } } }
             item { OsSettingRow("Reset Home Layout to Default (13 Apps)", "Restores the 12 core slots + Media Hub before All Apps", Icons.Default.Home) { onResetDefaultLayout(); onNotice("Default layout restored") } }
             item { OsSettingRow("Core Themes, Clock & Controls", "Open classic launcher drawer options", Icons.Default.Palette, onClick = onOpenCoreSettings) }
         }

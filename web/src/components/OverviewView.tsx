@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Disc3, Bot, Tv, Settings, CheckCircle2, AlertCircle } from "lucide-react";
+import { AgyShowcaseCard } from "./AgyShowcaseCard";
 import { useI18n } from "../i18n";
 import type { HubHealth } from "../lib/api";
 import type { RouteId } from "../App";
@@ -60,6 +61,8 @@ export function OverviewView({
           ))}
         </div>
       </section>
+
+      <AgyShowcaseCard />
 
       <section className="rounded-2xl border border-white/10 bg-zinc-900/50 p-5">
         <h2 className="mb-3 text-sm font-medium uppercase tracking-wider text-zinc-400">

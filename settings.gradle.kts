@@ -34,6 +34,7 @@ include(
     ":feature:cinema",
     ":feature:video-hub",
     ":feature:plugin-store",
+    ":feature:antigravity",
     ":feature:launcher-ux",
     ":feature:privatedns",
     ":feature:pixel-ai",
@@ -65,6 +66,7 @@ if (localPackagesDir.resolve("settings.gradle.kts").exists()) {
             substitute(module("de.faserf:cinema-protocol-core")).using(project(":cinema-protocol-core"))
             substitute(module("de.faserf:video-bridge-core")).using(project(":video-bridge-core"))
             substitute(module("de.faserf:plugin-core")).using(project(":plugin-core"))
+            substitute(module("de.faserf:agy-core")).using(project(":agy-core"))
             substitute(module("de.faserf:integration-core")).using(project(":integration-core"))
             substitute(module("de.faserf:privatedns-core")).using(project(":privatedns-core"))
             substitute(module("de.faserf:pixel-ai-core")).using(project(":pixel-ai-core"))

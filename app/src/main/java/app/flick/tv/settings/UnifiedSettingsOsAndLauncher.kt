@@ -257,6 +257,54 @@ internal fun buildOsAndLauncherSections(
                 ),
             ),
             SettingsCardGroup(
+                id = "tv_header_tabs",
+                title = "TV Header Tabs",
+                entries = listOf(
+                    SettingsEntry.Toggle(
+                        id = "tv_tab_media",
+                        title = "Media Tab",
+                        summary = "Movies, series, Cinema & Video hub (opt-out)",
+                        checked = cfg.tvMediaTabEnabled,
+                        onCheckedChange = { v -> configStore.update { it.copy(tvMediaTabEnabled = v) } },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "tv_tab_music",
+                        title = "Music Tab",
+                        summary = "Music hub, radio & synced lyrics (opt-out)",
+                        checked = cfg.mediaHubTabEnabled,
+                        onCheckedChange = { v -> configStore.update { it.copy(mediaHubTabEnabled = v) } },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "tv_tab_home",
+                        title = "Home Tab",
+                        summary = "Home Assistant smart home dashboard (opt-out)",
+                        checked = cfg.tvHomeTabEnabled,
+                        onCheckedChange = { v -> configStore.update { it.copy(tvHomeTabEnabled = v) } },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "tv_tab_hermes",
+                        title = "Hermes Tab",
+                        summary = "AI assistant & automations hub (opt-out)",
+                        checked = cfg.tvHermesTabEnabled,
+                        onCheckedChange = { v -> configStore.update { it.copy(tvHermesTabEnabled = v) } },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "tv_tab_widgets",
+                        title = "Widgets Tab",
+                        summary = "Universal smart cards & alerts grid (opt-out)",
+                        checked = cfg.tvWidgetsTabEnabled,
+                        onCheckedChange = { v -> configStore.update { it.copy(tvWidgetsTabEnabled = v) } },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "tv_tab_agents",
+                        title = "Antigravity Agents Tab",
+                        summary = "Opt-in agent monitoring & control center (requires Home Assistant)",
+                        checked = cfg.agyPluginEnabled,
+                        onCheckedChange = { v -> configStore.update { it.copy(agyPluginEnabled = v) } },
+                    ),
+                ),
+            ),
+            SettingsCardGroup(
                 id = "launcher_data",
                 title = "Core Panels & Backup",
                 entries = listOf(

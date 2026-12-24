@@ -89,6 +89,7 @@ fun PhoneMinusOneDashboard(
     onRequestHandoff: (UniversalHandoffPayload) -> Unit,
     onOpenHomeAssistant: () -> Unit,
     modifier: Modifier = Modifier,
+    agentsCard: (@Composable () -> Unit)? = null,
 ) {
     val playerUi = playbackController?.uiState?.collectAsState()?.value
     val activeTrack = playerUi?.track
@@ -103,6 +104,11 @@ fun PhoneMinusOneDashboard(
         modifier = modifier.fillMaxSize(),
     ) {
         // 1. Music Media Hub Live Deck (full span)
+        if (agentsCard != null) {
+            item(key = "antigravity_agents", span = { GridItemSpan(bentoCols) }) {
+                agentsCard()
+            }
+        }
         item(key = "music_deck", span = { GridItemSpan(bentoCols) }) {
             Surface(
                 onClick = onOpenMusic,

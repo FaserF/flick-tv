@@ -48,6 +48,7 @@ object BuiltinPluginConfigBridge {
     const val SLUG_JELLYFIN = "jellyfin"
     const val SLUG_SEERR = "seerr"
     const val SLUG_HOME_ASSISTANT = "homeassistant"
+    const val SLUG_ANTIGRAVITY = "antigravity"
 
     fun createBuiltinPlugin(
         manifest: PluginManifest,
@@ -116,6 +117,16 @@ object BuiltinPluginConfigBridge {
                 mqttPassword = secrets["mqtt_password"] ?: current.mqttPassword,
             )
 
+            SLUG_ANTIGRAVITY -> current.copy(
+                agyPluginEnabled = options["enabled"] as? Boolean ?: current.agyPluginEnabled,
+                agySkinMascotEnabled = options["agy_skin_mascot_enabled"] as? Boolean ?: current.agySkinMascotEnabled,
+                agyOnboardingTipsEnabled = options["show_onboarding_tips"] as? Boolean ?: current.agyOnboardingTipsEnabled,
+                agyGlobalCompanionEnabled = options["global_companion_enabled"] as? Boolean ?: current.agyGlobalCompanionEnabled,
+                agyCompanionAiQuipsEnabled = options["companion_ai_quips_enabled"] as? Boolean ?: current.agyCompanionAiQuipsEnabled,
+                agyProactiveAlertsEnabled = options["proactive_alerts_enabled"] as? Boolean ?: current.agyProactiveAlertsEnabled,
+                agyLocalAndroidNodeEnabled = options["local_android_node_enabled"] as? Boolean ?: current.agyLocalAndroidNodeEnabled,
+            )
+
             else -> current
         }
     }
@@ -149,6 +160,16 @@ object BuiltinPluginConfigBridge {
             "mqtt_password" to runtime.mqttPassword.ifBlank { null },
         )
 
+        SLUG_ANTIGRAVITY -> mapOf(
+            "enabled" to runtime.agyPluginEnabled,
+            "agy_skin_mascot_enabled" to runtime.agySkinMascotEnabled,
+            "show_onboarding_tips" to runtime.agyOnboardingTipsEnabled,
+            "global_companion_enabled" to runtime.agyGlobalCompanionEnabled,
+            "companion_ai_quips_enabled" to runtime.agyCompanionAiQuipsEnabled,
+            "proactive_alerts_enabled" to runtime.agyProactiveAlertsEnabled,
+            "local_android_node_enabled" to runtime.agyLocalAndroidNodeEnabled,
+        ) to emptyMap()
+
         else -> emptyMap<String, Any?>() to emptyMap()
     }
 
@@ -179,6 +200,12 @@ object BuiltinPluginConfigBridge {
                 PluginHealthStatus.HEALTHY to "Home Assistant URL configured"
             } else {
                 PluginHealthStatus.DEGRADED to "Home Assistant URL not configured"
+            }
+
+            SLUG_ANTIGRAVITY -> if (runtime.haUrl.isBlank() || runtime.haToken.isBlank()) {
+                PluginHealthStatus.DEGRADED to "Requires Home Assistant plugin to be configured"
+            } else {
+                PluginHealthStatus.HEALTHY to "Connected via Home Assistant"
             }
 
             else -> PluginHealthStatus.HEALTHY to "Ready"

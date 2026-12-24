@@ -70,6 +70,7 @@ sealed interface EcosystemOverlay {
     data object IntegrationsHub : EcosystemOverlay
     data object Tailscale : EcosystemOverlay
     data object DbfDepartures : EcosystemOverlay
+    data class Agents(val entryId: String? = null, val sessionId: String? = null) : EcosystemOverlay
     data class StoreAndPlugins(val initialTab: String? = null) : EcosystemOverlay
     data class VirtualApp(val appId: String) : EcosystemOverlay
 }
@@ -125,6 +126,12 @@ class FaserfEcosystemHost(private val context: Context) {
             googleCastBridge = googleCastBridge,
             haLiveRepo = haLiveRepo,
             peerStore = castPeerStore,
+        )
+    }
+    val agyController: de.faserf.antigravity.AgyFeatureController by lazy {
+        de.faserf.antigravity.AgyFeatureController(
+            context = context.applicationContext,
+            configProvider = { configStore.current },
         )
     }
     val pluginStoreController: PluginStoreController by lazy {
@@ -421,6 +428,9 @@ class FaserfEcosystemHost(private val context: Context) {
         }
         VirtualApps.HERMES_PKG -> {
             launchedStandalone = false; _overlay.value = EcosystemOverlay.HermesAgent; true
+        }
+        "de.faserf.virtual.hermes.agy" -> {
+            launchedStandalone = false; _overlay.value = EcosystemOverlay.Agents(); true
         }
         VirtualApps.TV_REMOTE_PKG -> {
             launchedStandalone = false; _overlay.value = EcosystemOverlay.TvRemote; true

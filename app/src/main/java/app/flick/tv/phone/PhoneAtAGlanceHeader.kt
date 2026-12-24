@@ -65,6 +65,7 @@ fun PhoneAtAGlanceHeader(
     onExpandPlayer: () -> Unit,
     onOpenAtAGlance: () -> Unit,
     modifier: Modifier = Modifier,
+    extraPill: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var dateLabel by remember { mutableStateOf(OsDateTimeFormat.formatShortDate(context, Date())) }
@@ -131,6 +132,8 @@ fun PhoneAtAGlanceHeader(
                 )
             }
         }
+
+        extraPill?.invoke()
 
         AnimatedContent(
             targetState = showMedia,

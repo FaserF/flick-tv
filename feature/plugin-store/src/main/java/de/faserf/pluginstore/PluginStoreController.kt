@@ -340,6 +340,17 @@ class PluginStoreController(
         }
     }
 
+    fun unmetDependencies(slug: String): List<String> {
+        val runtime = runtimeConfigProvider()
+        return registry.evaluateDependencies(slug, configStore) { dep ->
+            if (dep == BuiltinPluginConfigBridge.SLUG_HOME_ASSISTANT && (runtime.haUrl.isBlank() || runtime.haToken.isBlank())) {
+                "Configure Home Assistant URL and access token first."
+            } else {
+                null
+            }
+        }
+    }
+
     private fun syncIfBuiltin(manifest: PluginManifest) {
         if (!manifest.isProtected) return
         val resolved = configStore.getResolvedOptions(manifest)
@@ -360,10 +371,16 @@ class PluginStoreController(
 
     private fun refreshPluginCards() {
         val cards = registry.list().map { plugin ->
+            val deps = unmetDependencies(plugin.manifest.slug)
+            val health = if (deps.isNotEmpty()) {
+                PluginHealthReport(plugin.manifest.slug, de.faserf.plugin.PluginHealthStatus.DEGRADED, deps.first())
+            } else {
+                healthBySlug[plugin.manifest.slug]
+            }
             PluginCardItem(
                 manifest = plugin.manifest,
                 config = configStore.load(plugin.manifest),
-                health = healthBySlug[plugin.manifest.slug],
+                health = health,
                 docsMarkdown = docsBySlug[plugin.manifest.slug].orEmpty(),
                 translations = translationsBySlug[plugin.manifest.slug],
             )

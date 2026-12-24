@@ -102,6 +102,7 @@ dependencies {
     implementation(project(":feature:cinema"))
     implementation(project(":feature:video-hub"))
     implementation(project(":feature:plugin-store"))
+    implementation(project(":feature:antigravity"))
     implementation(project(":feature:launcher-ux"))
     implementation(project(":feature:privatedns"))
     implementation(project(":feature:pixel-ai"))

@@ -52,6 +52,17 @@
       "builtin": true,
       "removable": false,
       "channel": "stable"
+    },
+    {
+      "slug": "antigravity",
+      "name": "Antigravity Agents",
+      "version": "1.0.0",
+      "description": "Opt-in agent control center, native chat, smart quota failover, Android 17 AVF node control, and Zero-G Tamagotchi companion powered by Home Assistant.",
+      "path": "antigravity",
+      "engine": "native:antigravity",
+      "builtin": true,
+      "removable": false,
+      "channel": "stable"
     }
   ]
 }

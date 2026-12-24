@@ -1,0 +1,22 @@
+configuration:
+  enabled:
+    name: Antigravity-Agenten aktivieren
+    description: Zeigt den Tab Agenten am TV, die virtuelle App auf dem Pixel und dezente Hinweis-Pills bei Aktivität.
+  agy_skin_mascot_enabled:
+    name: Zero-G-Skin & Maskottchen
+    description: Zeigt den animierten Zero-G-Hintergrund und das Levitation-Pod-Maskottchen im Agenten-Bereich.
+  show_onboarding_tips:
+    name: Dezente Einstiegstipps
+    description: Zeigt hilfreiche Tipps bei den ersten Besuchen im Agenten-Bereich und blendet sie danach automatisch aus.
+  global_companion_enabled:
+    name: Globales Tamagotchi-Maskottchen
+    description: Opt-in-Begleiter im gesamten Launcher mit Launen, XP-Leveln und freischaltbaren Hüten (klaut am TV nie den D-Pad-Fokus).
+  companion_ai_quips_enabled:
+    name: Smarte KI-Sprüche
+    description: Erlaubt kurze situative KI-Kommentare über Home Assistant oder OmniRoute beim Interagieren.
+  proactive_alerts_enabled:
+    name: Proaktive Agenten-Hinweise
+    description: Zeigt Freigabe-Aufforderungen und Quota-Warnungen (automatisch stumm während Cinema/Video).
+  local_android_node_enabled:
+    name: Lokaler Android-17-AVF-Node
+    description: Aktiviert direkte localhost:7681-Steuerung, Terminal-Intents und 1-Click-Onboarding auf Android-17+-Geräten.

@@ -95,6 +95,8 @@ internal fun FaserfOverlayHost(
                 val tab = uri.pathSegments.firstOrNull()?.takeIf { it.isNotBlank() }
                     ?: uri.getQueryParameter("tab")?.takeIf { it.isNotBlank() }
                 ecosystem.openOverlay(EcosystemOverlay.StoreAndPlugins(initialTab = tab))
+            } else if (id.equals("agents", ignoreCase = true) || id.equals("agy", ignoreCase = true) || id.equals("antigravity", ignoreCase = true)) {
+                ecosystem.openOverlay(EcosystemOverlay.Agents(uri.getQueryParameter("entry_id"), uri.getQueryParameter("session_id")))
             } else {
                 ecosystem.openSurfaceById(id, standalone = false)
             }
@@ -238,6 +240,12 @@ internal fun FaserfOverlayHost(
                         )
                     }
                 }
+                is EcosystemOverlay.Agents -> AgyControlCenterOverlay(
+                    ecosystem = ecosystem,
+                    ecoCfg = ecoCfg,
+                    isTv = isTv,
+                    onBack = dismissOverlay,
+                )
                 is EcosystemOverlay.StoreAndPlugins -> {
                     LaunchedEffect(target.initialTab) {
                         target.initialTab?.takeIf { it.isNotBlank() }?.let { rawTab ->
@@ -260,15 +268,19 @@ internal fun FaserfOverlayHost(
                     onExitHost = dismissOverlay,
                     sharedDomainClient = ecosystem.hermesDomainClient,
                 )
-                is EcosystemOverlay.VirtualApp -> de.faserf.hermesjarvis.suite.HermesSuperAppScreen(
-                    configStore = ecosystem.configStore,
-                    onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
-                    initialVirtualAppId = target.appId,
-                    isFullFleet = BuildConfig.FULL_FLEET,
-                    onOpenCoreSurface = { id -> ecosystem.openSurfaceById(id, standalone = false) },
-                    onExitHost = dismissOverlay,
-                    sharedDomainClient = ecosystem.hermesDomainClient,
-                )
+                is EcosystemOverlay.VirtualApp -> if (target.appId.lowercase() in setOf("agy", "agy_headless", "agents", "antigravity")) {
+                    AgyControlCenterOverlay(ecosystem = ecosystem, ecoCfg = ecoCfg, isTv = isTv, onBack = dismissOverlay)
+                } else {
+                    de.faserf.hermesjarvis.suite.HermesSuperAppScreen(
+                        configStore = ecosystem.configStore,
+                        onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings) },
+                        initialVirtualAppId = target.appId,
+                        isFullFleet = BuildConfig.FULL_FLEET,
+                        onOpenCoreSurface = { id -> ecosystem.openSurfaceById(id, standalone = false) },
+                        onExitHost = dismissOverlay,
+                        sharedDomainClient = ecosystem.hermesDomainClient,
+                    )
+                }
                 EcosystemOverlay.QrSsoLogin -> app.flick.tv.home.QrSsoLoginDialog(
                     configStore = ecosystem.configStore,
                     onAuthenticated = { user -> onMessage("Signed in as $user") },
