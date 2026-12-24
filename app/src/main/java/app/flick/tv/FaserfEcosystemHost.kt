@@ -466,7 +466,7 @@ class FaserfEcosystemHost(private val context: Context) {
         VirtualApps.HERMES_PKG -> {
             launchedStandalone = false; _overlay.value = EcosystemOverlay.HermesAgent; true
         }
-        "de.faserf.virtual.hermes.agy", VirtualApps.AGENTS_PKG -> {
+        "de.faserf.virtual.hermes.agy", "de.faserf.virtual.hermes.agy" -> {
             launchedStandalone = false; _overlay.value = EcosystemOverlay.Agents(); true
         }
         VirtualApps.TV_REMOTE_PKG -> { launchedStandalone = false; _overlay.value = EcosystemOverlay.TvRemote; true }
