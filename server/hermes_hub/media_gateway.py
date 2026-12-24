@@ -20,7 +20,6 @@ import aiohttp
 from aiohttp import web
 
 from .auth import request_user
-
 from .media_gateway_helpers import (  # noqa: F401
     INCOMPATIBLE_TV_CODECS,
     LAN_NETWORKS,

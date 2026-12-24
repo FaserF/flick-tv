@@ -342,7 +342,7 @@ fun PixelPhoneShell(
                                     extraPill = ecosystem?.let { eco -> { AgyConditionalAlertPill(eco, cfg) { eco.openOverlay(EcosystemOverlay.Agents()) } } },
                                 )
                             }
-                            if (heroBrowse != null) heroBrowse.PhoneHeader(!drawerOpen && !editMode, phoneHeader) else phoneHeader()
+                            if (heroBrowse != null) heroBrowse.PhoneHeader(!drawerSettledOpen && !editMode, phoneHeader) else phoneHeader()
                             Column(modifier = Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.SpaceBetween) {
                                 HorizontalPager(state = pagerState, userScrollEnabled = !draggingTile, modifier = Modifier.fillMaxWidth().weight(1f)) { pageIdx ->
                                     if (pageIdx == 0) {

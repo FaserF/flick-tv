@@ -255,22 +255,6 @@ class MainActivity : ComponentActivity() {
                                 // Draw-phase provider updated once on mount so 120Hz drags never recompose MainActivity.
                                 var phoneBackdropProvider by remember { mutableStateOf<() -> Float>({ 0f }) }
 
-                                LaunchedEffect(unifiedWall.sourceMode, ecoCfg.seerrConnected, ecoCfg.seerrUserOverride) {
-                                    if (unifiedWall.sourceMode == WallpaperSourceMode.Seerr && ecoCfg.seerrConnected) {
-                                        seerrItems = SeerrWallpaperEngine.fetchRecommendations(ecoCfg)
-                                    }
-                                }
-                                val wallLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-                                LaunchedEffect(unifiedWall.intervalSeconds, unifiedWall.sourceMode, seerrItems.size, wallLifecycle) {
-                                    wallLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
-                                        while (true) {
-                                            delay(unifiedWall.intervalSeconds.coerceIn(15, 900) * 1000L)
-                                            if (unifiedWall.sourceMode == WallpaperSourceMode.Seerr && seerrItems.isNotEmpty()) {
-                                                seerrIdx = (seerrIdx + 1) % seerrItems.size
-                                            } else UnifiedWallpaperStore.advanceFallback(context)
-                                        }
-                                    }
-                                }
                                 LaunchedEffect(isPhoneMode) { configureWindowMode(isPhoneMode) }
 
                                 val activeSeerr = heroBrowse.activeItem
