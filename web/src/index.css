@@ -1,7 +1,4 @@
-@import "@faserf/tokens/faserf-tokens.css";
-@import "@faserf/tokens/themes.css";
-@import "@faserf/tokens/base.css";
-@import "@faserf/addon-ui/tailwind.css";
+@import "tailwindcss";
 
 :root {
   color-scheme: light dark;
