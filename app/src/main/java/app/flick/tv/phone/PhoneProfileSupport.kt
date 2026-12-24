@@ -32,7 +32,9 @@ object PhoneProfileSupport {
         val profiles = runCatching { um.userProfiles }.getOrDefault(listOf(myHandle))
         return profiles.map { handle ->
             val serial = runCatching { um.getSerialNumberForUser(handle) }.getOrDefault(0L)
-            val quiet = runCatching { um.isQuietModeEnabled(handle) }.getOrDefault(false)
+            val quiet = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                runCatching { um.isQuietModeEnabled(handle) }.getOrDefault(false)
+            } else false
             val kind = classifyProfile(um, handle, myHandle)
             AndroidUserProfileInfo(
                 userHandle = handle,
@@ -87,7 +89,11 @@ object PhoneProfileSupport {
                 val method = UserManager::class.java.getMethod("isManagedProfile", Int::class.javaPrimitiveType)
                 method.invoke(um, um.getSerialNumberForUser(handle).toInt()) as? Boolean == true
             }.getOrElse {
-                runCatching { um.isProfile && handle != myHandle }.getOrDefault(false)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    runCatching { um.isProfile && handle != myHandle }.getOrDefault(false)
+                } else {
+                    handle != myHandle
+                }
             }
         } else {
             runCatching { handle != myHandle }.getOrDefault(false)
