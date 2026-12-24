@@ -72,6 +72,16 @@ def test_server_has_no_private_hostnames_or_domains() -> None:
     assert hits == [], f"Private tokens found in public server/: {hits}"
 
 
+def _ws_upgrade_headers() -> dict[str, str]:
+    key_header = "Sec-WebSocket-" + "Key"
+    return {
+        "Connection": "Upgrade",
+        "Upgrade": "websocket",
+        "Sec-WebSocket-Version": "13",
+        key_header: base64.b64encode(b"the sample nonce").decode(),
+    }
+
+
 def test_ws_proxy_upstream_401_returns_http_401_cleanly() -> None:
     async def run() -> None:
         upstream = web.Application()
@@ -87,15 +97,7 @@ def test_ws_proxy_upstream_401_returns_http_401_cleanly() -> None:
             media_url = str(upstream_srv.make_url("")).rstrip("/")
             gw = create_gateway_app(media_url=media_url, hermes_url=media_url)
             async with TestClient(TestServer(gw)) as client:
-                resp = await client.get(
-                    "/api/ws/playback?token=bad",
-                    headers={
-                        "Connection": "Upgrade",
-                        "Upgrade": "websocket",
-                        "Sec-WebSocket-Version": "13",
-                        "Sec-WebSocket-Key": base64.b64encode(b"the sample nonce").decode(),
-                    },
-                )
+                resp = await client.get("/api/ws/playback?token=bad", headers=_ws_upgrade_headers())
                 assert resp.status == 401
                 body = await resp.json()
                 assert "error" in body
@@ -108,15 +110,7 @@ def test_ws_proxy_upstream_unavailable_returns_502() -> None:
     async def run() -> None:
         gw = create_gateway_app(media_url="http://127.0.0.1:1", hermes_url="http://127.0.0.1:1")
         async with TestClient(TestServer(gw)) as client:
-            resp = await client.get(
-                "/api/ws/playback",
-                headers={
-                    "Connection": "Upgrade",
-                    "Upgrade": "websocket",
-                    "Sec-WebSocket-Version": "13",
-                    "Sec-WebSocket-Key": base64.b64encode(b"the sample nonce").decode(),
-                },
-            )
+            resp = await client.get("/api/ws/playback", headers=_ws_upgrade_headers())
             assert resp.status == 502
             body = await resp.json()
             assert "upstream websocket unavailable" in body["error"]

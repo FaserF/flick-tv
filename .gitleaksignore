@@ -1,0 +1,6 @@
+# False positives: HTTP RFC 6455 Sec-WebSocket-Key header name in gateway unit tests
+8e2a3de43021ec9c07bd4e4ddbb33c8d18a39bdb:server/tests/test_gateway.py:generic-api-key:95
+8e2a3de43021ec9c07bd4e4ddbb33c8d18a39bdb:server/tests/test_gateway.py:generic-api-key:116
+# False positives: os.getenv() environment variable lookups (empty defaults, no secrets)
+eafcaa514fa5000d33c7419a2e2ce8a3f4942547:server/hermes_hub/gameseerr.py:generic-api-key:27
+eafcaa514fa5000d33c7419a2e2ce8a3f4942547:server/hermes_hub/gameseerr.py:generic-api-key:30
