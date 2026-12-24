@@ -183,9 +183,14 @@ internal class FaserfLibraryCallback(
         val uri = when {
             track.uri.startsWith("file://") || track.uri.startsWith("content://") -> track.uri
             track.uri.startsWith("http://") || track.uri.startsWith("https://") -> track.uri
-            provider == MusicSourceProvider.JELLYFIN || provider == MusicSourceProvider.EMBY ->
-                ctrl.serverMusicRepo.buildStreamUrl(track.id, ctrl.uiState.value.musicBitratePreset)
+            provider == MusicSourceProvider.JELLYFIN || provider == MusicSourceProvider.EMBY -> {
+                val effectiveBitrate = de.faserf.mediahub.controller.MusicNetworkBitratePolicy.resolveEffectivePreset(
+                    ctrl.appContext,
+                    ctrl.manualBitrateOverride,
+                )
+                ctrl.serverMusicRepo.buildStreamUrl(track.id, effectiveBitrate)
                     ?: ctrl.api.audioStreamUrl(track.id)
+            }
             else -> ctrl.api.audioStreamUrl(track.id)
         }
         return MediaItem.Builder()

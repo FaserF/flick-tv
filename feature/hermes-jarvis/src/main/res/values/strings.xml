@@ -5,4 +5,12 @@
     <string name="hermes_quick_commands">Hermes Quick Commands &amp; Fleet</string>
     <string name="hermes_overview_sub">Live overview, Home Assistant context, movie picks &amp; fleet health.</string>
     <string name="hermes_updating">updating…</string>
+    <string name="pl_back">Back</string>
+    <string name="pl_clean_cache">Clean Cache</string>
+    <string name="pl_muted_packages_ad_silence">Muted packages (Ad-Silence)</string>
+    <string name="pl_new_pin">New PIN</string>
+    <string name="pl_phone_link_remote">Phone Link &amp; Remote</string>
+    <string name="pl_recent_rpc_event_log">Recent RPC &amp; Event Log</string>
+    <string name="pl_refresh_log">Refresh Log</string>
+    <string name="pl_save">Save</string>
 </resources>

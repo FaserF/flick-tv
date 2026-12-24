@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -81,7 +82,7 @@ fun PluginConfigForm(
                         color = PluginStoreDesign.AccentPrimary,
                     )
                 }
-                OutlinedButton(onClick = onClose) { Text("Close") }
+                OutlinedButton(onClick = onClose) { Text(stringResource(R.string.plugin_store_close)) }
             }
 
             manifest.schema.entries.forEach { (key, spec) ->
@@ -104,14 +105,14 @@ fun PluginConfigForm(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Encrypted Secrets",
+                        text = stringResource(R.string.plugin_store_encrypted_secrets),
                         style = MaterialTheme.typography.labelLarge,
                         color = PluginStoreDesign.AccentSecondary,
                     )
                     FilterChip(
                         selected = revealSecrets,
                         onClick = { revealSecrets = !revealSecrets },
-                        label = { Text(if (revealSecrets) "Hide" else "Show") },
+                        label = { Text(stringResource(if (revealSecrets) R.string.plugin_store_hide else R.string.plugin_store_show)) },
                     )
                 }
                 manifest.allSecretKeys().forEach { secretKey ->
@@ -119,7 +120,7 @@ fun PluginConfigForm(
                         value = draftSecrets[secretKey].orEmpty(),
                         onValueChange = { draftSecrets = draftSecrets + (secretKey to it) },
                         label = { Text(secretKey) },
-                        placeholder = { Text("Leave blank to keep stored secret") },
+                        placeholder = { Text(stringResource(R.string.plugin_store_secret_placeholder)) },
                         singleLine = true,
                         visualTransformation = if (revealSecrets) VisualTransformation.None else PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth(),
@@ -131,9 +132,9 @@ fun PluginConfigForm(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Button(onClick = { onSave(draftOptions, draftSecrets) }) { Text("Save") }
-                OutlinedButton(onClick = onExportJson) { Text("Export JSON") }
-                OutlinedButton(onClick = onReset) { Text("Reset") }
+                Button(onClick = { onSave(draftOptions, draftSecrets) }) { Text(stringResource(R.string.plugin_store_save)) }
+                OutlinedButton(onClick = onExportJson) { Text(stringResource(R.string.plugin_store_export_json)) }
+                OutlinedButton(onClick = onReset) { Text(stringResource(R.string.plugin_store_reset)) }
             }
         }
     }

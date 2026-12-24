@@ -9,7 +9,7 @@ class DynamicBrightnessEngineTest {
     @Test
     fun `hard min brightness floor is never violated on zero luma`() {
         val engine = DynamicBrightnessEngine()
-        val lamp = SpatialLampSpec("light.led_stehlampe", "Left", LampZone.LEFT, LampDistance.NEAR, minBrightnessPct = 20, maxBrightnessPct = 75)
+        val lamp = SpatialLampSpec("light.floor_lamp_left", "Left", LampZone.LEFT, LampDistance.NEAR, minBrightnessPct = 20, maxBrightnessPct = 75)
         val bri = engine.computeTarget(lamp, zoneLuma = 0f, dynamicEnabled = true, nightModeActive = true, nightMaxBrightnessPct = 10, smoothing = 0f)
         assertEquals(20, bri)
     }
@@ -17,7 +17,7 @@ class DynamicBrightnessEngineTest {
     @Test
     fun `night cap limits maximum without dropping below min`() {
         val engine = DynamicBrightnessEngine()
-        val lamp = SpatialLampSpec("light.fernseher_leds", "TV", LampZone.BEHIND_TV, LampDistance.NEAR, minBrightnessPct = 25, maxBrightnessPct = 90)
+        val lamp = SpatialLampSpec("light.tv_backlight", "TV", LampZone.BEHIND_TV, LampDistance.NEAR, minBrightnessPct = 25, maxBrightnessPct = 90)
         val dayBri = engine.computeTarget(lamp, zoneLuma = 255f, dynamicEnabled = true, nightModeActive = false, nightMaxBrightnessPct = 45, smoothing = 0f)
         engine.reset()
         val nightBri = engine.computeTarget(lamp, zoneLuma = 255f, dynamicEnabled = true, nightModeActive = true, nightMaxBrightnessPct = 45, smoothing = 0f)

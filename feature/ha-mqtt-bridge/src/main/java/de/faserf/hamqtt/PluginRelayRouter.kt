@@ -88,22 +88,25 @@ object PluginRelayRouter {
     }
 
     fun registerPluginsSyncChangedListener(listener: (payload: String) -> Unit) {
-        registerHandler(NAMESPACE_PLUGINS) { topic, payload ->
-            if (topic.endsWith("/$SUBTOPIC_SYNC_CHANGED") || topic == "$NAMESPACE_PLUGINS/$SUBTOPIC_SYNC_CHANGED") {
-                listener(payload)
-            }
+        registerHandler("$NAMESPACE_PLUGINS/$SUBTOPIC_SYNC_CHANGED") { _, payload ->
+            listener(payload)
         }
     }
 
     fun unregisterPluginsSyncChangedListener() {
-        unregisterHandler(NAMESPACE_PLUGINS)
+        unregisterHandler("$NAMESPACE_PLUGINS/$SUBTOPIC_SYNC_CHANGED")
     }
 
     private fun normalizeNamespace(namespace: String): String =
         namespace.trim().trim('/').lowercase()
 
-    private fun matchesNamespace(topic: String, namespace: String): Boolean =
-        topic.contains("/synergy/$namespace/") ||
-            topic.startsWith("synergy/$namespace/") ||
-            topic.startsWith("$namespace/")
+    private fun matchesNamespace(topic: String, namespace: String): Boolean {
+        val clean = topic.lowercase()
+        return clean.contains("/synergy/$namespace/") ||
+            clean.endsWith("/synergy/$namespace") ||
+            clean.startsWith("synergy/$namespace/") ||
+            clean == "synergy/$namespace" ||
+            clean.startsWith("$namespace/") ||
+            clean == namespace
+    }
 }

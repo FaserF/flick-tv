@@ -150,7 +150,7 @@ class GoogleHomeTest {
                     devices = listOf(
                         // Duplicate of Google Home "Sofa Lamp" in Wohnzimmer (must be deduped in MERGED)
                         GoogleHomeDevice("ha-light-dup", "sofa lamp", "ha-living", "ha-1", GoogleHomeDeviceType.LIGHT, listOf(GoogleHomeTrait.OnOff(false))),
-                        GoogleHomeDevice("ha-plug-1", "TV Plug", "ha-living", "ha-1", GoogleHomeDeviceType.OUTLET, listOf(GoogleHomeTrait.OnOff(true))),
+                        GoogleHomeDevice("ha-plug-1", "TV Plug", "ha-living", "ha-1", GoogleHomeDeviceType.PLUG, listOf(GoogleHomeTrait.OnOff(true))),
                     ),
                 ),
             ),

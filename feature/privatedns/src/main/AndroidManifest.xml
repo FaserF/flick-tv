@@ -11,5 +11,15 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/private_dns_widget_info" />
         </receiver>
+
+        <service
+            android:name="de.faserf.feature.privatedns.PrivateDnsTileService"
+            android:exported="true"
+            android:label="@string/pdns_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

@@ -406,7 +406,7 @@ internal fun FaserfOverlayHost(
                                         runCatching { fleet.haClient.callUpdateService("cancel", item.id) }
                                             .onFailure { FaserfLogger.w("OverlayHost", "Cancel update failed for ${item.id}", it) }
                                     }
-                                    onMessage(context.getString(R.string.update_cancelled, item.name))
+                                    onMessage(context.getString(R.string.update_cancelled, item.title))
                                 },
                                 onSkipItem = { item -> scope.launch { fleet.haClient.callUpdateService("skip", item.id) } },
                                 onUpdateAll = { pending -> scope.launch { pending.forEach { fleet.runUpdate(it) } } },

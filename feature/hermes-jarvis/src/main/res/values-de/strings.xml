@@ -5,4 +5,12 @@
     <string name="hermes_quick_commands">Hermes Schnellbefehle &amp; Flotte</string>
     <string name="hermes_overview_sub">Live-Übersicht, Home-Assistant-Kontext, Filmtipps &amp; Flottenstatus.</string>
     <string name="hermes_updating">wird aktualisiert…</string>
+    <string name="pl_back">Zurück</string>
+    <string name="pl_clean_cache">Cache leeren</string>
+    <string name="pl_muted_packages_ad_silence">Stummgeschaltete Apps (Werbe-Filter)</string>
+    <string name="pl_new_pin">Neue PIN</string>
+    <string name="pl_phone_link_remote">Phone Link &amp; Fernbedienung</string>
+    <string name="pl_recent_rpc_event_log">Aktuelles RPC- &amp; Ereignisprotokoll</string>
+    <string name="pl_refresh_log">Protokoll aktualisieren</string>
+    <string name="pl_save">Speichern</string>
 </resources>

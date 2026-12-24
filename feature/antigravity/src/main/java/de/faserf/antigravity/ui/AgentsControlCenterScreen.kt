@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import de.faserf.antigravity.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -91,7 +93,7 @@ fun AgentsControlCenterScreen(
                 border = BorderStroke(1.dp, Color(0x666D8DFF)),
             ) {
                 Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Home Assistant required", color = Color(0xFFEEF2F9), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.agy_ha_required), color = Color(0xFFEEF2F9), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text(
                         "The official Antigravity Agents plugin connects through the official Home Assistant plugin (ha-agy-headless).",
                         color = Color(0xFF94A3B8),
@@ -99,9 +101,9 @@ fun AgentsControlCenterScreen(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(onClick = onOpenHomeAssistantSetup, modifier = Modifier.focusRequester(entryFocus).faserfFocus(RoundedCornerShape(12.dp))) {
-                            Text("Configure Home Assistant")
+                            Text(stringResource(R.string.agy_configure_ha))
                         }
-                        if (onBack != null) OutlinedButton(onClick = onBack, modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp))) { Text("Back") }
+                        if (onBack != null) OutlinedButton(onClick = onBack, modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp))) { Text(stringResource(R.string.agy_back)) }
                     }
                 }
             }
@@ -141,7 +143,7 @@ fun AgentsControlCenterScreen(
                             )
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Antigravity Agents", color = Color(0xFFEEF2F9), fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                            Text(stringResource(R.string.agy_card_title), color = Color(0xFFEEF2F9), fontWeight = FontWeight.Bold, fontSize = 20.sp)
                             Text(
                                 "${greetings.first()} · ${state.snapshot.runningCount} active · ${state.snapshot.instances.size} node(s)",
                                 color = Color(0xFF7DD3FC),
@@ -153,17 +155,17 @@ fun AgentsControlCenterScreen(
                         OutlinedButton(
                             onClick = { scope.launch { controller.refreshSnapshot() } },
                             modifier = Modifier.focusRequester(entryFocus).faserfFocus(RoundedCornerShape(12.dp)),
-                        ) { Text("Refresh", fontSize = 12.sp) }
+                        ) { Text(stringResource(R.string.agy_refresh), fontSize = 12.sp) }
                         OutlinedButton(
                             onClick = { controller.avfController.openExternalUrl(HaAgyServiceClient.buildHaPanelUrl(ecoCfg.haUrl, activeNode?.entryId)) },
                             modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
-                        ) { Text("HA Panel", fontSize = 12.sp) }
+                        ) { Text(stringResource(R.string.agy_ha_panel), fontSize = 12.sp) }
                         if (ecoCfg.agySkinMascotEnabled) {
                             OutlinedButton(onClick = { controller.setWardrobeOpen(true) }, modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp))) {
                                 Text("Lv.${state.soul.level}", fontSize = 12.sp)
                             }
                         }
-                        if (onBack != null) OutlinedButton(onClick = onBack, modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp))) { Text("Back", fontSize = 12.sp) }
+                        if (onBack != null) OutlinedButton(onClick = onBack, modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp))) { Text(stringResource(R.string.agy_back), fontSize = 12.sp) }
                     }
                 }
             }
@@ -187,7 +189,7 @@ fun AgentsControlCenterScreen(
                                 Text(activeTip.title(lang), color = Color(0xFF7DD3FC), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 Text(activeTip.body(lang), color = Color(0xFFCBD5E1), fontSize = 11.sp)
                             }
-                            OutlinedButton(onClick = { controller.dismissTip(activeTip.id) }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text("Got it", fontSize = 11.sp) }
+                            OutlinedButton(onClick = { controller.dismissTip(activeTip.id) }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text(stringResource(R.string.agy_got_it), fontSize = 11.sp) }
                         }
                     }
                 }
@@ -223,8 +225,8 @@ fun AgentsControlCenterScreen(
                                     fontSize = 11.sp,
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    OutlinedButton(onClick = { scope.launch { controller.nodeService("wake_node", node.entryId) } }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text("Wake", fontSize = 10.sp) }
-                                    OutlinedButton(onClick = { scope.launch { controller.nodeService("restart_instance", node.entryId) } }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text("Restart", fontSize = 10.sp) }
+                                    OutlinedButton(onClick = { scope.launch { controller.nodeService("wake_node", node.entryId) } }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text(stringResource(R.string.agy_wake), fontSize = 10.sp) }
+                                    OutlinedButton(onClick = { scope.launch { controller.nodeService("restart_instance", node.entryId) } }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text(stringResource(R.string.agy_restart), fontSize = 10.sp) }
                                 }
                             }
                         }
@@ -244,7 +246,7 @@ fun AgentsControlCenterScreen(
                             Button(
                                 onClick = { scope.launch { controller.switchAccount(bestSwitch.email, activeNode.entryId) } },
                                 modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                            ) { Text("1-Click Switch", fontSize = 11.sp) }
+                            ) { Text(stringResource(R.string.agy_one_click_switch), fontSize = 11.sp) }
                         }
                     }
                 }

@@ -53,6 +53,11 @@ class PaperlessConnector(
         IntegrationQuickAction("scan", "Scan Document", "document_scanner"),
     )
 
+    override suspend fun executeQuickAction(actionId: String): Result<String> = when (actionId) {
+        "scan" -> Result.success("open_document_picker")
+        else -> super.executeQuickAction(actionId)
+    }
+
     override fun pwaLaunchSpec(): PwaLaunchSpec? {
         val base = baseUrlProvider().trim().trimEnd('/')
         if (!base.startsWith("http")) return null

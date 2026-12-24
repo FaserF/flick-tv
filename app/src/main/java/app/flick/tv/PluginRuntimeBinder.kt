@@ -215,13 +215,17 @@ internal class PluginRuntimeBinder(
             coreBuiltins.forEach { (slug, name) ->
                 if (store.registry.get(slug) == null) {
                     val m = PluginManifest(slug = slug, name = name, version = "1.0.0", builtin = true, removable = false, engine = "native:$slug")
-                    store.registerNativePlugin(BuiltinPluginConfigBridge.createBuiltinPlugin(m, store.configStore) { ecosystem.configStore.current })
+                    val builtin = BuiltinPluginConfigBridge.createBuiltinPlugin(m, store.configStore) { ecosystem.configStore.current }
+                    BuiltinPluginConfigBridge.migrateFromRuntimeConfig(m, store.configStore, ecosystem.configStore.current)
+                    store.registry.register(builtin)
                 }
             }
-            store.registerNativePlugin(streamingHubPlugin)
-            store.registerNativePlugin(messagingHubPlugin)
-            store.registerNativePlugin(appStorePlugin)
-            store.registerNativePlugin(googleHomePlugin)
+            listOf(streamingHubPlugin, messagingHubPlugin, appStorePlugin, googleHomePlugin).forEach { native ->
+                BuiltinPluginConfigBridge.migrateFromRuntimeConfig(native.manifest.copy(builtin = true, removable = false), store.configStore, ecosystem.configStore.current)
+                store.registry.register(native)
+            }
+            runCatching { store.loadInstalledThirdPartyPlugins() }
+                .onFailure { FaserfLogger.w(TAG, "Failed loading persisted third-party plugins", it) }
             messagingRelayDriver.start()
             googleHomeRelayDriver.start()
             appStorePlugin.registerRelayHandler()
@@ -236,7 +240,7 @@ internal class PluginRuntimeBinder(
                 }
             }
             scope.launch {
-                runCatching { googleHomeRelayDriver.refresh() }
+                runCatching { googleHomeRelayDriver.refreshStructures() }
                     .onFailure { FaserfLogger.w(TAG, "Initial Google Home refresh failed", it) }
             }
             FaserfLogger.i(TAG, "Bound all 9 native built-in plugins to PluginStoreController")
@@ -247,14 +251,28 @@ internal class PluginRuntimeBinder(
 
     suspend fun refreshShelves(): List<PluginShelf> {
         bindAll()
-        val collected = ecosystem.pluginStoreController.collectHomeShelves()
+        val store = ecosystem.pluginStoreController
+        val collected = store.registry.list().flatMap { plugin ->
+            if (!store.configStore.load(plugin.manifest).enabled) return@flatMap emptyList()
+            runCatching { plugin.homeShelves() }
+                .onFailure { FaserfLogger.w(TAG, "Failed collecting shelves for '${plugin.manifest.slug}'", it) }
+                .getOrDefault(emptyList())
+        }
         _shelves.value = collected
         return collected
     }
 
     suspend fun searchAll(query: String): List<PluginSearchHit> {
         bindAll()
-        return ecosystem.pluginStoreController.searchAll(query)
+        val clean = query.trim()
+        if (clean.isEmpty()) return emptyList()
+        val store = ecosystem.pluginStoreController
+        return store.registry.list().flatMap { plugin ->
+            if (!store.configStore.load(plugin.manifest).enabled) return@flatMap emptyList()
+            runCatching { plugin.search(clean) }
+                .onFailure { FaserfLogger.w(TAG, "Failed searching plugin '${plugin.manifest.slug}'", it) }
+                .getOrDefault(emptyList())
+        }.sortedByDescending { it.score }
     }
 
     fun messagingThreads(): List<de.faserf.messaginghub.core.ConversationThread> =
@@ -287,8 +305,7 @@ internal class PluginRuntimeBinder(
         }
         if (dnsMonitor == null) {
             runCatching {
-                val backend = de.faserf.feature.privatedns.AndroidPrivateDnsBackend(context.applicationContext)
-                val dnsCtrl = de.faserf.privatedns.PrivateDnsController(backend)
+                val dnsCtrl = de.faserf.privatedns.PrivateDnsController.create(context.applicationContext)
                 dnsMonitor = de.faserf.feature.privatedns.PrivateDnsAutoSwitchMonitor(
                     context = context.applicationContext,
                     controller = dnsCtrl,

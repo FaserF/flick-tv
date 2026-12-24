@@ -50,13 +50,15 @@ fun ConnectedPcOmniDeskSheet(
     val http = remember {
         OkHttpClient.Builder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(5, TimeUnit.SECONDS).build()
     }
-    var statusText by remember { mutableStateOf("Bereit") }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val readyLabel = stringResource(R.string.omnidesk_ready)
+    var statusText by remember { mutableStateOf(readyLabel) }
     var telemetry by remember { mutableStateOf<JSONObject?>(null) }
     val endpoint = discoveredEndpoints.firstOrNull()
 
     fun sendCommand(action: String, params: JSONObject = JSONObject()) {
         val target = endpoint ?: run {
-            statusText = "Kein Windows-PC mit OmniDesk gekoppelt (:8765)"
+            statusText = context.getString(R.string.omnidesk_no_pc)
             return
         }
         scope.launch {
@@ -70,9 +72,9 @@ fun ConnectedPcOmniDeskSheet(
                         .post(body)
                         .build()
                     http.newCall(req).execute().use { resp ->
-                        if (resp.isSuccessful) "Gesendet: $action" else "HTTP ${resp.code}: $action"
+                        if (resp.isSuccessful) context.getString(R.string.omnidesk_sent_fmt, action) else "HTTP ${resp.code}: $action"
                     }
-                }.getOrElse { "Fehler: ${it.message}" }
+                }.getOrElse { context.getString(R.string.omnidesk_error_fmt, it.message.orEmpty()) }
             }
             statusText = res
         }
@@ -107,46 +109,51 @@ fun ConnectedPcOmniDeskSheet(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
                     Text(
-                        endpoint?.let { "PC & OmniDesk · ${it.name}" } ?: "PC & OmniDesk (Fernsteuerung)",
+                        endpoint?.let { "PC & OmniDesk · ${it.name}" } ?: stringResource(R.string.omnidesk_title_default),
                         color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold,
                     )
                     Text(statusText, color = Color(0xFF94A3B8), fontSize = 12.sp)
                 }
-                RemoteChip("Schließen", onClick = onClose)
+                RemoteChip(stringResource(R.string.spatial_close), onClick = onClose)
             }
 
             if (endpoint == null) {
                 Text(
-                    "Starte SmartHomeLauncher.exe auf deinem Windows-PC und kopple ihn im Companion (:8765), um Raum-Ambilight, Monitor-Strip, Tastatur-LEDs/TFT, Case-LEDs, Logitech-Maus und PC-Aktionen von überall zu steuern.",
+                    stringResource(R.string.omnidesk_empty_hint),
                     color = Color(0xFFCBD5E1), fontSize = 13.sp,
                 )
             } else {
                 telemetry?.optJSONObject("pc")?.let { pc ->
                     Text(
-                        "CPU ${pc.optDouble("cpu_usage_pct", 0.0).toInt()}% · RAM ${pc.optDouble("ram_usage_pct", 0.0).toInt()}% · Aktiv: ${pc.optString("active_window", "-")}",
+                        stringResource(
+                            R.string.omnidesk_telemetry_fmt,
+                            pc.optDouble("cpu_usage_pct", 0.0).toInt(),
+                            pc.optDouble("ram_usage_pct", 0.0).toInt(),
+                            pc.optString("active_window", "-"),
+                        ),
                         color = Color(0xFF38BDF8), fontSize = 12.sp,
                     )
                 }
                 Text(stringResource(R.string.omnidesk_section_room_monitor), color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RemoteChip("Raum-Ambilight An") { sendCommand("room_ambilight_toggle", JSONObject().put("enabled", true)) }
-                    RemoteChip("Raum-Ambilight Aus") { sendCommand("room_ambilight_toggle", JSONObject().put("enabled", false)) }
-                    RemoteChip("Monitor-Strip An") { sendCommand("monitor_ambilight_power", JSONObject().put("power", true)) }
-                    RemoteChip("Monitor-Strip Aus") { sendCommand("monitor_ambilight_power", JSONObject().put("power", false)) }
+                    RemoteChip(stringResource(R.string.omnidesk_room_ambilight_on)) { sendCommand("room_ambilight_toggle", JSONObject().put("enabled", true)) }
+                    RemoteChip(stringResource(R.string.omnidesk_room_ambilight_off)) { sendCommand("room_ambilight_toggle", JSONObject().put("enabled", false)) }
+                    RemoteChip(stringResource(R.string.omnidesk_monitor_strip_on)) { sendCommand("monitor_ambilight_power", JSONObject().put("power", true)) }
+                    RemoteChip(stringResource(R.string.omnidesk_monitor_strip_off)) { sendCommand("monitor_ambilight_power", JSONObject().put("power", false)) }
                 }
                 Text(stringResource(R.string.omnidesk_section_keyboard_case), color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RemoteChip("Win11 LampArray") { sendCommand("keyboard_source", JSONObject().put("mode", "win11_lamparray")) }
                     RemoteChip("Screen Ambilight") { sendCommand("keyboard_source", JSONObject().put("mode", "screen_ambilight")) }
                     RemoteChip("Audio Rhythm") { sendCommand("keyboard_source", JSONObject().put("mode", "audio_rhythm")) }
-                    RemoteChip("Case LED An") { sendCommand("pc_case_light", JSONObject().put("power", true)) }
-                    RemoteChip("Case LED Aus") { sendCommand("pc_case_light", JSONObject().put("power", false)) }
+                    RemoteChip(stringResource(R.string.omnidesk_case_led_on)) { sendCommand("pc_case_light", JSONObject().put("power", true)) }
+                    RemoteChip(stringResource(R.string.omnidesk_case_led_off)) { sendCommand("pc_case_light", JSONObject().put("power", false)) }
                 }
                 Text(stringResource(R.string.omnidesk_section_pc_logitech), color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RemoteChip("Monitor Aus") { sendCommand("pc_action", JSONObject().put("command", "monitor_off")) }
-                    RemoteChip("Sperren") { sendCommand("pc_action", JSONObject().put("command", "lock")) }
-                    RemoteChip("Ruhezustand") { sendCommand("pc_action", JSONObject().put("command", "sleep")) }
+                    RemoteChip(stringResource(R.string.omnidesk_monitor_off)) { sendCommand("pc_action", JSONObject().put("command", "monitor_off")) }
+                    RemoteChip(stringResource(R.string.omnidesk_lock)) { sendCommand("pc_action", JSONObject().put("command", "lock")) }
+                    RemoteChip(stringResource(R.string.omnidesk_sleep)) { sendCommand("pc_action", JSONObject().put("command", "sleep")) }
                     RemoteChip("SmartShift Toggle") { sendCommand("logitech_smartshift", JSONObject().put("mode", "toggle")) }
                 }
             }

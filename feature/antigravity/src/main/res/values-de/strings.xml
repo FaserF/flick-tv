@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agy_avf_card_title">Pixel Android 17 AVF-Knoten</string>
+    <string name="agy_avf_status_online">Online (:7681)</string>
+    <string name="agy_avf_status_staged">Vorbereitet · Terminal starten</string>
+    <string name="agy_avf_status_unboarded">Noch nicht eingerichtet</string>
+    <string name="agy_avf_start_wake">Starten / Wecken</string>
+    <string name="agy_avf_launched_terminal">Linux-Terminal (AVF) wurde gestartet</string>
+    <string name="agy_avf_terminal_missing">Linux-Terminal-App wurde nicht gefunden</string>
+    <string name="agy_avf_update_cli">CLI aktualisieren</string>
+    <string name="agy_avf_cli_update_triggered">CLI-Aktualisierung gestartet</string>
+    <string name="agy_avf_update_failed">Aktualisierung fehlgeschlagen</string>
+    <string name="agy_avf_staging">Wird vorbereitet…</string>
+    <string name="agy_avf_one_click_setup">1-Klick-Einrichtung</string>
+    <string name="agy_avf_open_app">AGY-App</string>
+    <string name="agy_pill_approval_needed">Freigabe erforderlich · %1$s</string>
+    <string name="agy_pill_alerts">%1$d Agent-Warnung(en)</string>
+    <string name="agy_pill_running">%1$d Agent(en) aktiv</string>
+    <string name="agy_card_waiting_approval">Wartet auf Freigabe: %1$s</string>
+    <string name="agy_card_running_ready">%1$d aktiv · %2$d/%3$d bereit</string>
+    <string name="agy_card_connect_fleet">Tippe, um die Home-Assistant-Flotte zu verbinden</string>
+    <string name="agy_card_nodes_idle">%1$d/%2$d Knoten bereit · Leerlauf</string>
+    <string name="agy_card_title">Antigravity-Agenten</string>
+    <string name="agy_card_open">Öffnen →</string>
+    <string name="agy_ha_required">Home Assistant erforderlich</string>
+    <string name="agy_configure_ha">Home Assistant einrichten</string>
+    <string name="agy_back">Zurück</string>
+    <string name="agy_refresh">Aktualisieren</string>
+    <string name="agy_ha_panel">HA-Panel</string>
+    <string name="agy_got_it">Verstanden</string>
+    <string name="agy_wake">Wecken</string>
+    <string name="agy_restart">Neu starten</string>
+    <string name="agy_one_click_switch">1-Klick-Wechsel</string>
+    <string name="agy_ha_web_ui">HA-Web-UI</string>
+    <string name="agy_action_pin">Anheften</string>
+    <string name="agy_action_compact">Komprimieren</string>
+    <string name="agy_action_delete">Löschen</string>
+    <string name="agy_continue_on_pixel">Auf Pixel fortsetzen</string>
+    <string name="agy_close">Schließen</string>
+</resources>

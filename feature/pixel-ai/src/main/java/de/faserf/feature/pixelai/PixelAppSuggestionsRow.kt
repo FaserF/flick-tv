@@ -2,6 +2,8 @@
 package de.faserf.feature.pixelai
 
 import android.content.Intent
+import android.util.LruCache
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,12 +30,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import de.faserf.pixelai.AppPredictionBridge
+import androidx.core.graphics.drawable.toBitmap
 import de.faserf.pixelai.PredictedApp
+
+private val AppIconCache = LruCache<String, ImageBitmap>(48)
 
 /**
  * Dynamic on-device Pixel AI app suggestion strip powered by `AppPredictionManager`
@@ -48,7 +56,9 @@ fun PixelAppSuggestionsRow(
     onLaunchPackage: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val bridge = remember { AppPredictionBridge(context) }
+    val density = LocalDensity.current
+    val iconPx = with(density) { 40.dp.roundToPx().coerceAtLeast(48) }
+    val bridge = remember { SafeAppPredictionBridge(context) }
     var items by remember { mutableStateOf<List<PredictedApp>>(emptyList()) }
 
     DisposableEffect(bridge) {
@@ -97,6 +107,14 @@ fun PixelAppSuggestionsRow(
                         context.packageManager.getApplicationLabel(info).toString()
                     }.getOrDefault(pred.packageName.substringAfterLast('.'))
                 }
+                val appIcon = remember(pred.packageName, iconPx) {
+                    AppIconCache.get(pred.packageName) ?: runCatching {
+                        val drawable = context.packageManager.getApplicationIcon(pred.packageName)
+                        drawable.toBitmap(width = iconPx, height = iconPx).asImageBitmap().also { bmp ->
+                            AppIconCache.put(pred.packageName, bmp)
+                        }
+                    }.getOrNull()
+                }
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -114,19 +132,30 @@ fun PixelAppSuggestionsRow(
                         .padding(vertical = 4.dp, horizontal = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF1E293B)),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            text = label.take(1).uppercase(),
-                            color = Color(0xFF38BDF8),
-                            style = MaterialTheme.typography.titleSmall,
+                    if (appIcon != null) {
+                        Image(
+                            bitmap = appIcon,
+                            contentDescription = label,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp)),
                         )
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF1E293B)),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = label.take(1).uppercase(),
+                                color = Color(0xFF38BDF8),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                        }
                     }
                     Text(
                         text = label,

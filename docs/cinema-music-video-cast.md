@@ -77,8 +77,8 @@ Cinema is built on the native V3 `libmpv` stack (`edde746/mpv-build`, pinned in
 
 ## Music (`:feature:media-hub-ecosystem`)
 
-Music is a **100% native** multi-provider audio hub backed by `de.faserf:media-core:8.6.0` and
-`de.faserf:cinema-protocol-core:8.6.0`. External Spotify and YouTube Music app launches are removed.
+Music is a **100% native** multi-provider audio hub backed by `de.faserf:media-core:9.2.0` and
+`de.faserf:cinema-protocol-core:9.2.0`. External Spotify and YouTube Music app launches are removed.
 
 - **Unified Providers:** Filterable shelves and search across **All**, **Spotify**, **YouTube Music**,
   **Jellyfin & Emby**, **SoundCloud**, and **Radio**.
@@ -93,7 +93,7 @@ Music is a **100% native** multi-provider audio hub backed by `de.faserf:media-c
 
 ---
 
-## Video (`:feature:video-hub` + `de.faserf:video-bridge-core:8.6.0`)
+## Video (`:feature:video-hub` + `de.faserf:video-bridge-core:9.2.0`)
 
 Video provides a native 10-ft TV and Material 3 phone frontend over the strict **4-tier Video
 Bridge** priority chain:
@@ -113,7 +113,7 @@ Bridge** priority chain:
 
 ---
 
-## Centralized Cast (`de.faserf:cast-core:8.6.0`)
+## Centralized Cast (`de.faserf:cast-core:9.2.0`)
 
 Cinema and Music share a single clean-room MIT Cast protocol across Android Phone, Android TV, and
 Windows Desktop:

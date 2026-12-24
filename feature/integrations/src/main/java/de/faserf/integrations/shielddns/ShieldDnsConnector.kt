@@ -124,7 +124,7 @@ class ShieldDnsConnector(
             }
             if (directRes.isSuccess) return@withContext directRes
         }
-        haBridge.callService("shielddns", "block_domain", JSONObject().put("pause_minutes", minutes))
+        haBridge.callService("shielddns", "pause", JSONObject().put("minutes", minutes))
             .map { "Pause requested via HA" }
     }
 

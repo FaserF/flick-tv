@@ -1,5 +1,6 @@
 package de.faserf.cinema.player
 
+import android.content.Context
 import de.faserf.cinema.engine.CinemaPlaybackOutput
 import de.faserf.cinema.engine.mpv.Anime4kMode
 import de.faserf.cinema.engine.mpv.Anime4kQuality
@@ -77,6 +78,7 @@ internal object CinemaPlayerMediaLoader {
         settingsStore: CinemaSettingsStore,
         playbackOutput: CinemaPlaybackOutput,
         isTvMode: Boolean,
+        context: Context? = null,
     ): RemoteLoadOutcome {
         val initialServer = vaultManager.resolveProfile(req.profile, req.serverId)
             ?: throw IllegalStateException("No Jellyfin or Emby server configured")
@@ -112,12 +114,35 @@ internal object CinemaPlayerMediaLoader {
             details = client.browse.getItemDetails(ep.id)
         }
 
-        val resolution = client.playback.resolvePlayback(
+        val isMetered = context?.let(CinemaNetworkQualityResolver::isMeteredOrCellular) ?: false
+        val isRemoteNetwork = !CinemaNetworkQualityResolver.isLanServerUrl(client.transport.currentBaseUrl)
+        val effectiveQuality = CinemaNetworkQualityResolver.resolveStreamQuality(
+            settings = s,
+            isMeteredOrCellular = isMetered,
+            isRemoteNetwork = isRemoteNetwork,
+        )
+        val rawResolution = client.playback.resolvePlayback(
             itemId = targetItemId,
             mediaSourceId = if (targetItemId == rawItemId) req.mediaSourceId else null,
-            quality = s.defaultQualityPreset,
+            quality = effectiveQuality,
             startPositionMs = req.startMs,
         )
+        val resolution = if (CinemaNetworkQualityResolver.shouldForceHlsTranscode(s, rawResolution)) {
+            val hlsUrl = client.playback.buildHlsTranscodeUrl(
+                itemId = targetItemId,
+                mediaSourceId = rawResolution.mediaSourceId,
+                playSessionId = rawResolution.playSessionId,
+                quality = effectiveQuality,
+            )
+            rawResolution.copy(
+                streamUrl = hlsUrl,
+                isDirectPlay = false,
+                isHlsTranscode = true,
+                container = "hls",
+            )
+        } else {
+            rawResolution
+        }
         if (wantsExternal) {
             return RemoteLoadOutcome.LaunchExternal(resolution.streamUrl, details.name, s.externalPlayerPackage)
         }

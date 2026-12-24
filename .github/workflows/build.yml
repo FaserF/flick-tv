@@ -91,12 +91,27 @@ jobs:
           TASKS=(
             testStandardDebugUnitTest
             testFullFleetDebugUnitTest
+            :core:ambilight-core:test
+            :core:faserf-common:testDebugUnitTest
             :core:cinema-engine:testDebugUnitTest
             :feature:cinema:testDebugUnitTest
             :feature:video-hub:testDebugUnitTest
             :feature:media-hub-ecosystem:testDebugUnitTest
             :feature:ha-mqtt-bridge:testDebugUnitTest
+            :feature:hermes-jarvis:testStandardDebugUnitTest
+            :feature:hermes-jarvis:testFullFleetDebugUnitTest
+            :feature:plugin-store:testDebugUnitTest
+            :feature:antigravity:testDebugUnitTest
             :feature:launcher-ux:testDebugUnitTest
+            :feature:privatedns:testDebugUnitTest
+            :feature:pixel-ai:testDebugUnitTest
+            :feature:integrations:testDebugUnitTest
+            :feature:streaming-hub:testDebugUnitTest
+            :feature:messaging-hub:testDebugUnitTest
+            :feature:app-store:testStandardDebugUnitTest
+            :feature:app-store:testFullFleetDebugUnitTest
+            :feature:google-home:testDebugUnitTest
+            :app-desktop:test
           )
           if [ "${{ github.event_name }}" != "workflow_dispatch" ] || [ "${{ inputs.run_lint }}" = "true" ]; then
             TASKS+=(lintStandardRelease)

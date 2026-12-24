@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.integrations
 
+import android.provider.OpenableColumns
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +22,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,18 +39,22 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.faserf.common.EcosystemConfigStore
+import de.faserf.common.FaserfLogger
 import de.faserf.feature.integrations.R
-import de.faserf.integration.EmbeddedPwaChrome
 import de.faserf.integration.IntegrationConnector
 import de.faserf.integration.IntegrationId
 import de.faserf.integration.IntegrationWidgetSnapshot
 import de.faserf.integration.PwaLaunchSpec
+import de.faserf.integrations.paperless.PaperlessClient
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Unified Integrations Hub displaying all registered connectors with live Bento metrics,
- * native quick actions, and embedded PWA launch with HA/token auth reuse.
+ * native quick actions (including Paperless document upload), and HA-authenticated embedded PWAs.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun IntegrationsHubScreen(
     configStore: EcosystemConfigStore,
@@ -57,6 +67,45 @@ fun IntegrationsHubScreen(
     var snapshots by remember { mutableStateOf<Map<IntegrationId, IntegrationWidgetSnapshot>>(emptyMap()) }
     var activePwa by remember { mutableStateOf<PwaLaunchSpec?>(null) }
 
+    val paperlessPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val cfg = configStore.current
+        val client = PaperlessClient({ cfg.paperlessUrl }, { cfg.paperlessToken })
+        if (!client.isConfigured()) {
+            Toast.makeText(context, context.getString(R.string.int_paperless_not_configured), Toast.LENGTH_LONG).show()
+            return@rememberLauncherForActivityResult
+        }
+        Toast.makeText(context, context.getString(R.string.int_paperless_uploading), Toast.LENGTH_SHORT).show()
+        scope.launch {
+            val resultMsg = withContext(Dispatchers.IO) {
+                val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                val fileName = runCatching {
+                    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                        if (c.moveToFirst()) c.getString(0) else null
+                    }
+                }.getOrNull() ?: "scan_${System.currentTimeMillis()}"
+                val bytes = runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                }.getOrNull()
+                if (bytes == null || bytes.isEmpty()) {
+                    context.getString(R.string.int_paperless_read_failed)
+                } else {
+                    client.uploadDocument(bytes, fileName, mime, title = fileName.substringBeforeLast('.'))
+                        .fold(
+                            onSuccess = { context.getString(R.string.int_paperless_uploaded, fileName) },
+                            onFailure = { err ->
+                                FaserfLogger.w("IntegrationsHub", "Paperless upload failed for $fileName", err)
+                                context.getString(R.string.int_paperless_upload_failed, err.message.orEmpty())
+                            },
+                        )
+                }
+            }
+            Toast.makeText(context, resultMsg, Toast.LENGTH_LONG).show()
+        }
+    }
+
     LaunchedEffect(connectors) {
         val loaded = linkedMapOf<IntegrationId, IntegrationWidgetSnapshot>()
         connectors.filter { it.isConfigured() }.forEach { conn ->
@@ -66,7 +115,7 @@ fun IntegrationsHubScreen(
     }
 
     activePwa?.let { spec ->
-        EmbeddedPwaChrome(spec = spec, modifier = modifier, onClose = { activePwa = null })
+        HaAuthenticatedPwaView(spec = spec, modifier = modifier, onClose = { activePwa = null })
         return
     }
 
@@ -98,14 +147,44 @@ fun IntegrationsHubScreen(
                             fontWeight = FontWeight.Bold,
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!snap?.metrics.isNullOrEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            snap!!.metrics.forEach { metric ->
+                                Surface(
+                                    color = if (metric.isAlert) Color(0xFF4C1D24) else Color(0xFF1E293B),
+                                    shape = RoundedCornerShape(10.dp),
+                                ) {
+                                    Text(
+                                        text = "${metric.label}: ${metric.value}",
+                                        color = if (metric.isAlert) Color(0xFFFCA5A5) else Color(0xFFCBD5E1),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         conn.quickActions().take(2).forEach { act ->
                             OutlinedButton(
                                 onClick = {
-                                    scope.launch {
-                                        val msg = conn.executeQuickAction(act.id)
-                                            .fold(onSuccess = { it }, onFailure = { it.message ?: "Failed" })
-                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                    if (conn.id == IntegrationId.PAPERLESS_NGX && act.id == "scan") {
+                                        paperlessPicker.launch(arrayOf("application/pdf", "image/*"))
+                                    } else {
+                                        scope.launch {
+                                            val msg = conn.executeQuickAction(act.id)
+                                                .fold(
+                                                    onSuccess = { it },
+                                                    onFailure = { it.message ?: context.getString(R.string.int_action_failed) },
+                                                )
+                                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                        }
                                     }
                                 },
                             ) {

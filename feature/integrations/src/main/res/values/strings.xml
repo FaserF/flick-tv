@@ -11,6 +11,11 @@
     <string name="int_paperless_title">Paperless-ngx</string>
     <string name="int_paperless_share_label">Upload to Paperless-ngx</string>
     <string name="int_paperless_scan">Scan Document</string>
+    <string name="int_paperless_not_configured">Configure Paperless-ngx in Settings first</string>
+    <string name="int_paperless_uploading">Uploading document to Paperless-ngx…</string>
+    <string name="int_paperless_uploaded">Uploaded %1$s to Paperless-ngx</string>
+    <string name="int_paperless_upload_failed">Upload failed: %1$s</string>
+    <string name="int_paperless_read_failed">Could not read selected file</string>
     <string name="int_shielddns_title">ShieldDNS</string>
     <string name="int_shielddns_use_dot">Use as Android Private DNS</string>
     <string name="int_shielddns_pause_15m">Pause 15m</string>
@@ -19,4 +24,9 @@
     <string name="int_financehub_title">Finance Hub</string>
     <string name="int_aegisbot_title">AegisBot</string>
     <string name="int_open_pwa">Open PWA</string>
+    <string name="int_action_failed">Action failed</string>
+    <string name="int_pwa_close">Close</string>
+    <string name="int_pwa_back">Back</string>
+    <string name="int_pwa_reload">Reload</string>
+    <string name="int_pwa_open_browser">Open in browser</string>
 </resources>

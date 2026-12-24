@@ -170,20 +170,25 @@ class SpatialHaLightClient(
         postService("input_boolean", service, JSONObject().put("entity_id", entityId), quietError = true)
     }
 
-    /** Queries HA `binary_sensor.dark_outside`, falling back to local evening/night hours. */
-    suspend fun isDarkOutside(): Boolean {
-        val obj = getEntityState("binary_sensor.dark_outside", quiet404 = true)
+    /** Queries a configurable HA darkness binary sensor, falling back to local evening/night hours. */
+    suspend fun isDarkOutside(entityId: String = DEFAULT_DARK_SENSOR_ENTITY): Boolean {
+        val obj = if (entityId.isNotBlank()) getEntityState(entityId, quiet404 = true) else null
         if (obj != null) return obj.optString("state").equals("on", ignoreCase = true)
         val now = LocalTime.now()
         return now.hour >= 18 || now.hour < 7
     }
 
-    /** Queries HA sleep mode helper, falling back to local late-night hours. */
-    suspend fun isSleepModeActive(): Boolean {
-        val obj = getEntityState("input_boolean.sleep_mode_active", quiet404 = true)
+    /** Queries a configurable HA sleep mode helper, falling back to local late-night hours. */
+    suspend fun isSleepModeActive(entityId: String = DEFAULT_SLEEP_MODE_ENTITY): Boolean {
+        val obj = if (entityId.isNotBlank()) getEntityState(entityId, quiet404 = true) else null
         if (obj != null && obj.optString("state").equals("on", ignoreCase = true)) return true
         val now = LocalTime.now()
         return DynamicBrightnessEngine.isNightHour(now.hour, now.minute)
+    }
+
+    companion object {
+        const val DEFAULT_DARK_SENSOR_ENTITY = "binary_sensor.outdoor_dark"
+        const val DEFAULT_SLEEP_MODE_ENTITY = "input_boolean.sleep_mode"
     }
 
     private fun postService(domain: String, service: String, payload: JSONObject, quietError: Boolean = false): Boolean {

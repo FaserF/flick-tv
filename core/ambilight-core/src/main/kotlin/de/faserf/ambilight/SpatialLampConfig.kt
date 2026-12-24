@@ -6,12 +6,12 @@ import org.json.JSONObject
 
 /** Physical placement of a lamp relative to the display (TV or monitor). */
 enum class LampZone(val id: String, val label: String) {
-    LEFT("left", "Links"),
-    RIGHT("right", "Rechts"),
-    TOP("top", "Oben"),
-    BOTTOM("bottom", "Unten"),
-    BEHIND_TV("behind_tv", "Hinter TV"),
-    AMBIENT("ambient", "Raum"),
+    LEFT("left", "Left"),
+    RIGHT("right", "Right"),
+    TOP("top", "Top"),
+    BOTTOM("bottom", "Bottom"),
+    BEHIND_TV("behind_tv", "Behind TV"),
+    AMBIENT("ambient", "Room"),
     ;
 
     companion object {
@@ -28,9 +28,9 @@ enum class LampDistance(
     val smoothingBonus: Float,
     val dominantBlend: Float,
 ) {
-    NEAR("near", "Nah", brightnessReactivity = 1.00f, smoothingBonus = 0.00f, dominantBlend = 0.00f),
-    MID("mid", "Mittel", brightnessReactivity = 0.75f, smoothingBonus = 0.08f, dominantBlend = 0.15f),
-    FAR("far", "Fern", brightnessReactivity = 0.50f, smoothingBonus = 0.15f, dominantBlend = 0.35f),
+    NEAR("near", "Near", brightnessReactivity = 1.00f, smoothingBonus = 0.00f, dominantBlend = 0.00f),
+    MID("mid", "Medium", brightnessReactivity = 0.75f, smoothingBonus = 0.08f, dominantBlend = 0.15f),
+    FAR("far", "Far", brightnessReactivity = 0.50f, smoothingBonus = 0.15f, dominantBlend = 0.35f),
     ;
 
     companion object {
@@ -96,86 +96,92 @@ data class SpatialLampSpec(
 
 /** Room presets and JSON codec for spatial lamp layouts. */
 object RoomPresets {
+    const val PROFILE_LIVING_ROOM = "living_room"
+    const val PROFILE_BEDROOM = "bedroom"
     const val PROFILE_WOHNZIMMER = "wohnzimmer"
     const val PROFILE_SCHLAFZIMMER = "schlafzimmer"
     const val PROFILE_CUSTOM = "custom"
-    val ALL_PROFILES = listOf(PROFILE_WOHNZIMMER, PROFILE_SCHLAFZIMMER, PROFILE_CUSTOM)
+    val ALL_PROFILES = listOf(PROFILE_LIVING_ROOM, PROFILE_BEDROOM, PROFILE_CUSTOM)
 
-    val WOHNZIMMER: List<SpatialLampSpec> = listOf(
+    val LIVING_ROOM: List<SpatialLampSpec> = listOf(
         SpatialLampSpec(
-            entityId = "light.fernseher_leds",
-            label = "Fernseher LEDs",
+            entityId = "light.tv_backlight",
+            label = "TV Backlight",
             zone = LampZone.BEHIND_TV,
             distance = LampDistance.NEAR,
             minBrightnessPct = 25,
             maxBrightnessPct = 90,
             dynamicBrightness = true,
-            adaptiveLightingSwitch = "switch.adaptive_lighting_wohnzimmer",
+            adaptiveLightingSwitch = "switch.adaptive_lighting_living_room",
         ),
         SpatialLampSpec(
-            entityId = "light.led_stehlampe",
-            label = "LED Stehlampe (Links)",
+            entityId = "light.floor_lamp_left",
+            label = "Floor Lamp (Left)",
             zone = LampZone.LEFT,
             distance = LampDistance.NEAR,
             minBrightnessPct = 20,
             maxBrightnessPct = 75,
             dynamicBrightness = true,
-            adaptiveLightingSwitch = "switch.adaptive_lighting_wohnzimmer",
+            adaptiveLightingSwitch = "switch.adaptive_lighting_living_room",
         ),
         SpatialLampSpec(
-            entityId = "light.stehlampe_esstisch",
-            label = "Stehlampe Esstisch (Rechts nah)",
+            entityId = "light.floor_lamp_right_near",
+            label = "Floor Lamp (Right Near)",
             zone = LampZone.RIGHT,
             distance = LampDistance.NEAR,
             minBrightnessPct = 20,
             maxBrightnessPct = 75,
             dynamicBrightness = true,
-            adaptiveLightingSwitch = "switch.adaptive_lighting_wohnzimmer",
+            adaptiveLightingSwitch = "switch.adaptive_lighting_living_room",
         ),
         SpatialLampSpec(
-            entityId = "light.stehlampe",
-            label = "Stehlampe (Rechts fern)",
+            entityId = "light.floor_lamp_right_far",
+            label = "Floor Lamp (Right Far)",
             zone = LampZone.RIGHT,
             distance = LampDistance.FAR,
             minBrightnessPct = 15,
             maxBrightnessPct = 60,
             dynamicBrightness = true,
-            adaptiveLightingSwitch = "switch.adaptive_lighting_wohnzimmer",
+            adaptiveLightingSwitch = "switch.adaptive_lighting_living_room",
         ),
     )
 
-    val SCHLAFZIMMER: List<SpatialLampSpec> = listOf(
+    val BEDROOM: List<SpatialLampSpec> = listOf(
         SpatialLampSpec(
-            entityId = "light.stehlampe_schlafzimmer",
-            label = "Stehlampe Schlafzimmer",
+            entityId = "light.bedroom_floor_lamp",
+            label = "Bedroom Floor Lamp",
             zone = LampZone.LEFT,
             distance = LampDistance.NEAR,
             minBrightnessPct = 10,
             maxBrightnessPct = 50,
             dynamicBrightness = true,
-            adaptiveLightingSwitch = "switch.adaptive_lighting_schlafzimmer",
+            adaptiveLightingSwitch = "switch.adaptive_lighting_bedroom",
         ),
         SpatialLampSpec(
-            entityId = "light.yeelink_bslamp2_22e2_light",
-            label = "Nachttischlampe",
+            entityId = "light.bedroom_nightstand_lamp",
+            label = "Nightstand Lamp",
             zone = LampZone.RIGHT,
             distance = LampDistance.MID,
             minBrightnessPct = 10,
             maxBrightnessPct = 45,
             dynamicBrightness = true,
-            adaptiveLightingSwitch = "switch.adaptive_lighting_schlafzimmer",
+            adaptiveLightingSwitch = "switch.adaptive_lighting_bedroom",
         ),
     )
 
+    // Backwards-compatible aliases referencing neutral generic template presets.
+    val WOHNZIMMER: List<SpatialLampSpec> = LIVING_ROOM
+    val SCHLAFZIMMER: List<SpatialLampSpec> = BEDROOM
+
     fun forProfile(profileId: String): List<SpatialLampSpec> = when (profileId.trim().lowercase()) {
-        PROFILE_SCHLAFZIMMER -> SCHLAFZIMMER
-        PROFILE_WOHNZIMMER -> WOHNZIMMER
-        else -> WOHNZIMMER
+        PROFILE_BEDROOM, PROFILE_SCHLAFZIMMER -> BEDROOM
+        PROFILE_LIVING_ROOM, PROFILE_WOHNZIMMER -> LIVING_ROOM
+        else -> LIVING_ROOM
     }
 
     fun defaultAdaptiveLightingSwitch(profileId: String): String = when (profileId.trim().lowercase()) {
-        PROFILE_SCHLAFZIMMER -> "switch.adaptive_lighting_schlafzimmer"
-        PROFILE_WOHNZIMMER -> "switch.adaptive_lighting_wohnzimmer"
+        PROFILE_BEDROOM, PROFILE_SCHLAFZIMMER -> "switch.adaptive_lighting_bedroom"
+        PROFILE_LIVING_ROOM, PROFILE_WOHNZIMMER -> "switch.adaptive_lighting_living_room"
         else -> ""
     }
 

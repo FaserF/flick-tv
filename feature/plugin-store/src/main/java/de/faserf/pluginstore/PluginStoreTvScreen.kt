@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Delete
@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,7 +58,7 @@ import de.faserf.designsystem.tokens.FaserfTvTokens
 import de.faserf.plugin.RemotePluginPackage
 
 /**
- * 10-ft `TV_TONAL_GLASS` D-Pad surface for the SmartHome Launcher Store (`faserf-app://store`).
+ * 10-ft `TV_TONAL_GLASS` D-Pad surface for the SmartHome Launcher Unified Store Hub (`faserf-app://store`).
  */
 @Composable
 fun PluginStoreTvScreen(
@@ -78,55 +80,62 @@ fun PluginStoreTvScreen(
     onPersonalizeAiPlugin: (String, String) -> Unit,
     onInstallGeneratedAiBundle: () -> Unit,
     onExportGeneratedAiZip: () -> Unit,
+    onSyncNow: () -> Unit = {},
+    appsTabContent: (@Composable () -> Unit)? = null,
     onBackHome: () -> Unit,
     topContentInset: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
     var repoUrlDraft by remember { mutableStateOf("") }
     var aiPromptDraft by remember { mutableStateOf(state.aiStudio.prompt) }
+    val unifiedMode = appsTabContent != null
+    val visibleTabs = if (unifiedMode) PluginStoreTab.UNIFIED_TABS else PluginStoreTab.PLUGIN_ONLY_TABS
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.linearGradient(
-                    listOf(Color(0xFF060E1F), PluginStoreDesign.SurfaceBase, Color(0xFF0A1429)),
-                ),
-            ),
+            .background(Brush.linearGradient(listOf(Color(0xFF060E1F), PluginStoreDesign.SurfaceBase, Color(0xFF0A1429)))),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = topContentInset + 22.dp, bottom = 18.dp),
+            modifier = Modifier.fillMaxSize().padding(top = topContentInset + 22.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = FaserfTvTokens.ShelfStartDp.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = FaserfTvTokens.ShelfStartDp.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                TvPillButton("Back", Icons.AutoMirrored.Filled.ArrowBack, false, onBackHome)
-                Icon(Icons.Default.Storefront, null, tint = PluginStoreDesign.AccentPrimary, modifier = Modifier.size(28.dp))
-                Column {
-                    Text("Store", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Text("Plugins, Audio Extensions & AI Studio", color = PluginStoreDesign.AccentSecondary, fontSize = 11.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TvPillButton(stringResource(R.string.plugin_store_back), Icons.AutoMirrored.Filled.ArrowBack, false, onBackHome)
+                    Icon(Icons.Default.Storefront, null, tint = PluginStoreDesign.AccentPrimary, modifier = Modifier.size(28.dp))
+                    Column {
+                        Text(stringResource(R.string.plugin_store_title), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.plugin_store_subtitle), color = PluginStoreDesign.AccentSecondary, fontSize = 11.sp)
+                    }
                 }
+                TvPillButton(
+                    label = stringResource(if (state.isSyncing) R.string.plugin_store_syncing else R.string.plugin_store_sync_now),
+                    icon = Icons.Default.Sync,
+                    selected = state.isSyncing,
+                    onClick = onSyncNow,
+                )
             }
 
             LazyRow(
                 contentPadding = PaddingValues(horizontal = FaserfTvTokens.ShelfStartDp.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                items(PluginStoreTab.entries) { tab ->
-                    val icon = when (tab) {
-                        PluginStoreTab.OFFICIAL -> Icons.Default.Extension
-                        PluginStoreTab.AUDIO_EXTENSIONS -> Icons.Default.MusicNote
-                        PluginStoreTab.GITHUB_PLUGINS -> Icons.Default.Code
-                        PluginStoreTab.AI_STUDIO -> Icons.Default.AutoAwesome
+                items(visibleTabs) { tab ->
+                    val (icon, label) = when (tab) {
+                        PluginStoreTab.APPS -> Icons.Default.Apps to stringResource(R.string.plugin_store_tab_apps)
+                        PluginStoreTab.OFFICIAL -> Icons.Default.Extension to stringResource(
+                            if (unifiedMode) R.string.plugin_store_tab_launcher_plugins else R.string.plugin_store_tab_official,
+                        )
+                        PluginStoreTab.AUDIO_EXTENSIONS -> Icons.Default.MusicNote to stringResource(R.string.plugin_store_tab_audio)
+                        PluginStoreTab.GITHUB_PLUGINS -> Icons.Default.Code to stringResource(R.string.plugin_store_tab_github)
+                        PluginStoreTab.AI_STUDIO -> Icons.Default.AutoAwesome to stringResource(R.string.plugin_store_tab_ai)
                     }
-                    TvPillButton(tab.label, icon, state.activeTab == tab) { onSelectTab(tab) }
+                    TvPillButton(label, icon, state.activeTab == tab) { onSelectTab(tab) }
                 }
             }
 
@@ -144,16 +153,14 @@ fun PluginStoreTvScreen(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = FaserfTvTokens.ShelfStartDp.dp),
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Permission Escalation: ${pending.pkg.manifest.name}", color = PluginStoreDesign.AccentWarning, fontWeight = FontWeight.Bold)
-                        Text(
-                            "New permissions: ${pending.diff.addedPermissions.joinToString { it.wireName }.ifEmpty { "none" }} · " +
-                                "Domains: ${pending.diff.addedDomains.joinToString().ifEmpty { "none" }}",
-                            color = Color.White,
-                            fontSize = 12.sp,
-                        )
+                        Text(stringResource(R.string.plugin_store_permission_escalation, pending.pkg.manifest.name), color = PluginStoreDesign.AccentWarning, fontWeight = FontWeight.Bold)
+                        val noneLabel = stringResource(R.string.plugin_store_none)
+                        val perms = pending.diff.addedPermissions.joinToString { it.wireName }.ifEmpty { noneLabel }
+                        val domains = pending.diff.addedDomains.joinToString().ifEmpty { noneLabel }
+                        Text(stringResource(R.string.plugin_store_permissions_and_domains, perms, domains), color = Color.White, fontSize = 12.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TvPillButton("Approve & Install", Icons.Default.Extension, true, onConfirmPendingInstall)
-                            TvPillButton("Cancel", Icons.Default.Delete, false, onDismissPendingInstall)
+                            TvPillButton(stringResource(R.string.plugin_store_approve_install), Icons.Default.Extension, true, onConfirmPendingInstall)
+                            TvPillButton(stringResource(R.string.plugin_store_cancel), Icons.Default.Delete, false, onDismissPendingInstall)
                         }
                     }
                 }
@@ -176,6 +183,10 @@ fun PluginStoreTvScreen(
                         )
                     }
                 }
+            } else if (state.activeTab == PluginStoreTab.APPS && appsTabContent != null) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = FaserfTvTokens.ShelfStartDp.dp)) {
+                    appsTabContent()
+                }
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(horizontal = FaserfTvTokens.ShelfStartDp.dp, vertical = 4.dp),
@@ -183,20 +194,31 @@ fun PluginStoreTvScreen(
                     modifier = Modifier.weight(1f),
                 ) {
                     when (state.activeTab) {
+                        PluginStoreTab.APPS -> Unit
+
                         PluginStoreTab.OFFICIAL -> {
+                            item { Text(stringResource(R.string.plugin_store_section_official), color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp) }
                             items(state.officialPlugins, key = { it.slug }) { item ->
-                                TvPluginCard(
-                                    item = item,
-                                    onConfigure = { onSelectPlugin(item.slug) },
-                                    onToggle = { onTogglePluginEnabled(item.slug, !item.isEnabled) },
-                                    onAiCustomize = { onPersonalizeAiPlugin(item.slug, "Optimize defaults for TV") },
-                                    onUninstall = null,
-                                )
+                                TvPluginCard(item, { onSelectPlugin(item.slug) }, { onTogglePluginEnabled(item.slug, !item.isEnabled) }, { onPersonalizeAiPlugin(item.slug, "Optimize defaults for TV") }, null)
+                            }
+                            if (unifiedMode) {
+                                item { Text(stringResource(R.string.plugin_store_section_third_party), color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
+                                item {
+                                    TvInputRow(repoUrlDraft, "https://github.com/owner/repo", stringResource(R.string.plugin_store_add_repo), { repoUrlDraft = it }) {
+                                        onAddGitHubRepo(repoUrlDraft)
+                                    }
+                                }
+                                items(state.availableRemotePackages, key = { "u_remote_${it.manifest.slug}" }) { pkg ->
+                                    TvRemotePackageCard(pkg, state.githubRepoUrls.lastOrNull().orEmpty(), onRequestInstallRemote)
+                                }
+                                items(state.installedThirdPartyPlugins, key = { "u_tp_${it.slug}" }) { item ->
+                                    TvPluginCard(item, { onSelectPlugin(item.slug) }, { onTogglePluginEnabled(item.slug, !item.isEnabled) }, { onPersonalizeAiPlugin(item.slug, "Refine labels for TV") }, { onUninstallPlugin(item.slug) })
+                                }
                             }
                         }
 
                         PluginStoreTab.AUDIO_EXTENSIONS -> {
-                            item { TvPillButton("Sync Media Hub Extensions", Icons.Default.MusicNote, false, onRefreshAudioExtensions) }
+                            item { TvPillButton(stringResource(R.string.plugin_store_sync_audio), Icons.Default.MusicNote, false, onRefreshAudioExtensions) }
                             items(state.liveAudioExtensions, key = { "live_${it.id}" }) { ext ->
                                 GlassSurface(tier = FaserfGlassTier.TV_TONAL_GLASS, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                                     Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -204,7 +226,7 @@ fun PluginStoreTvScreen(
                                             Text("${ext.name} ${ext.version}", color = Color.White, fontWeight = FontWeight.SemiBold)
                                             Text(ext.description, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
-                                        TvPillButton(if (ext.enabled) "Disable" else "Enable", Icons.Default.Settings, ext.enabled) {
+                                        TvPillButton(stringResource(if (ext.enabled) R.string.plugin_store_disable else R.string.plugin_store_enable), Icons.Default.Settings, ext.enabled) {
                                             onToggleAudioExtension(ext.id, !ext.enabled)
                                         }
                                     }
@@ -222,35 +244,15 @@ fun PluginStoreTvScreen(
 
                         PluginStoreTab.GITHUB_PLUGINS -> {
                             item {
-                                TvInputRow(
-                                    value = repoUrlDraft,
-                                    placeholder = "https://github.com/owner/repo",
-                                    buttonLabel = "Add Repo",
-                                    onValueChange = { repoUrlDraft = it },
-                                    onSubmit = { onAddGitHubRepo(repoUrlDraft) },
-                                )
-                            }
-                            items(state.availableRemotePackages, key = { "remote_${it.manifest.slug}" }) { pkg ->
-                                GlassSurface(tier = FaserfGlassTier.TV_TONAL_GLASS, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                                    Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text("${pkg.manifest.name} v${pkg.manifest.version}", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                            Text(pkg.manifest.description, color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp)
-                                        }
-                                        TvPillButton("Install", Icons.Default.Extension, true) {
-                                            onRequestInstallRemote(state.githubRepoUrls.lastOrNull().orEmpty(), pkg)
-                                        }
-                                    }
+                                TvInputRow(repoUrlDraft, "https://github.com/owner/repo", stringResource(R.string.plugin_store_add_repo), { repoUrlDraft = it }) {
+                                    onAddGitHubRepo(repoUrlDraft)
                                 }
                             }
+                            items(state.availableRemotePackages, key = { "remote_${it.manifest.slug}" }) { pkg ->
+                                TvRemotePackageCard(pkg, state.githubRepoUrls.lastOrNull().orEmpty(), onRequestInstallRemote)
+                            }
                             items(state.installedThirdPartyPlugins, key = { "tp_${it.slug}" }) { item ->
-                                TvPluginCard(
-                                    item = item,
-                                    onConfigure = { onSelectPlugin(item.slug) },
-                                    onToggle = { onTogglePluginEnabled(item.slug, !item.isEnabled) },
-                                    onAiCustomize = { onPersonalizeAiPlugin(item.slug, "Refine labels for TV") },
-                                    onUninstall = { onUninstallPlugin(item.slug) },
-                                )
+                                TvPluginCard(item, { onSelectPlugin(item.slug) }, { onTogglePluginEnabled(item.slug, !item.isEnabled) }, { onPersonalizeAiPlugin(item.slug, "Refine labels for TV") }, { onUninstallPlugin(item.slug) })
                             }
                         }
 
@@ -258,8 +260,8 @@ fun PluginStoreTvScreen(
                             item {
                                 TvInputRow(
                                     value = aiPromptDraft,
-                                    placeholder = "Describe a plugin to generate...",
-                                    buttonLabel = if (state.aiStudio.isGenerating) "Working..." else "Generate",
+                                    placeholder = stringResource(R.string.plugin_store_ai_prompt_placeholder),
+                                    buttonLabel = stringResource(if (state.aiStudio.isGenerating) R.string.plugin_store_ai_generating else R.string.plugin_store_ai_generate),
                                     onValueChange = { aiPromptDraft = it },
                                     onSubmit = { onGenerateAiPlugin(aiPromptDraft) },
                                 )
@@ -270,8 +272,8 @@ fun PluginStoreTvScreen(
                                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                             PluginDslRenderer(document = doc)
                                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                TvPillButton("Install Locally", Icons.Default.Extension, true, onInstallGeneratedAiBundle)
-                                                TvPillButton("Export ZIP", Icons.Default.Code, false, onExportGeneratedAiZip)
+                                                TvPillButton(stringResource(R.string.plugin_store_ai_install_local), Icons.Default.Extension, true, onInstallGeneratedAiBundle)
+                                                TvPillButton(stringResource(R.string.plugin_store_ai_export_zip), Icons.Default.Code, false, onExportGeneratedAiZip)
                                             }
                                         }
                                     }
@@ -286,6 +288,25 @@ fun PluginStoreTvScreen(
 }
 
 @Composable
+private fun TvRemotePackageCard(
+    pkg: RemotePluginPackage,
+    repoUrl: String,
+    onRequestInstallRemote: (String, RemotePluginPackage) -> Unit,
+) {
+    GlassSurface(tier = FaserfGlassTier.TV_TONAL_GLASS, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("${pkg.manifest.name} v${pkg.manifest.version}", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(pkg.manifest.description, color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp)
+            }
+            TvPillButton(stringResource(R.string.plugin_store_install), Icons.Default.Extension, true) {
+                onRequestInstallRemote(repoUrl, pkg)
+            }
+        }
+    }
+}
+
+@Composable
 private fun TvPluginCard(
     item: PluginCardItem,
     onConfigure: () -> Unit,
@@ -293,32 +314,24 @@ private fun TvPluginCard(
     onAiCustomize: () -> Unit,
     onUninstall: (() -> Unit)?,
 ) {
-    GlassSurface(
-        tier = FaserfGlassTier.TV_TONAL_GLASS,
-        shape = RoundedCornerShape(PluginStoreDesign.CardRadius),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    GlassSurface(tier = FaserfGlassTier.TV_TONAL_GLASS, shape = RoundedCornerShape(PluginStoreDesign.CardRadius), modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(item.displayTitle, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     if (item.isProtected) {
-                        Icon(Icons.Default.Lock, contentDescription = "Built-in protected", tint = PluginStoreDesign.AccentSecondary, modifier = Modifier.size(14.dp))
+                        Icon(Icons.Default.Lock, contentDescription = stringResource(R.string.plugin_store_builtin_protected), tint = PluginStoreDesign.AccentSecondary, modifier = Modifier.size(14.dp))
                     }
                 }
                 Text(item.manifest.description, color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Spacer(modifier = Modifier.size(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TvPillButton("Configure", Icons.Default.Settings, false, onConfigure)
-                TvPillButton(if (item.isEnabled) "On" else "Off", Icons.Default.Extension, item.isEnabled, onToggle)
+                TvPillButton(stringResource(R.string.plugin_store_configure), Icons.Default.Settings, false, onConfigure)
+                TvPillButton(stringResource(if (item.isEnabled) R.string.plugin_store_on else R.string.plugin_store_off), Icons.Default.Extension, item.isEnabled, onToggle)
                 TvPillButton("AI", Icons.Default.AutoAwesome, false, onAiCustomize)
                 if (onUninstall != null && !item.isProtected) {
-                    TvPillButton("Remove", Icons.Default.Delete, false, onUninstall)
+                    TvPillButton(stringResource(R.string.plugin_store_remove), Icons.Default.Delete, false, onUninstall)
                 }
             }
         }
@@ -326,13 +339,7 @@ private fun TvPluginCard(
 }
 
 @Composable
-private fun TvInputRow(
-    value: String,
-    placeholder: String,
-    buttonLabel: String,
-    onValueChange: (String) -> Unit,
-    onSubmit: () -> Unit,
-) {
+private fun TvInputRow(value: String, placeholder: String, buttonLabel: String, onValueChange: (String) -> Unit, onSubmit: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         GlassSurface(tier = FaserfGlassTier.TV_TONAL_GLASS, shape = RoundedCornerShape(PluginStoreDesign.PillRadius), modifier = Modifier.weight(1f)) {
             Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {

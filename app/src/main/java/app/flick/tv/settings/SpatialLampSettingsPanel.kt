@@ -74,12 +74,16 @@ fun SpatialLampSettingsDialog(
                     Text(stringResource(R.string.spatial_lights_title), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                     Text(stringResource(R.string.spatial_lights_subtitle), color = Color(0xFF94A3B8), fontSize = 12.sp)
                 }
-                SpatialPill("Schließen", onClick = onClose, icon = Icons.Default.Close)
+                SpatialPill(stringResource(R.string.spatial_close), onClick = onClose, icon = Icons.Default.Close)
             }
 
             // Room preset & global toggles
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                listOf("wohnzimmer" to "Wohnzimmer", "schlafzimmer" to "Schlafzimmer", "custom" to "Custom").forEach { (id, label) ->
+                listOf(
+                    "living_room" to stringResource(R.string.spatial_room_living),
+                    "bedroom" to stringResource(R.string.spatial_room_bedroom),
+                    "custom" to stringResource(R.string.spatial_room_custom),
+                ).forEach { (id, label) ->
                     val active = tuning.ambilightRoomProfile.equals(id, ignoreCase = true)
                     SpatialChip(label, active) {
                         val preset = if (id == "custom") lamps else RoomPresets.forProfile(id)
@@ -93,13 +97,19 @@ fun SpatialLampSettingsDialog(
                     }
                 }
                 Spacer(Modifier.width(8.dp))
-                SpatialChip("Dynamisch: ${if (tuning.ambilightDynamicBrightness) "AN" else "AUS"}", tuning.ambilightDynamicBrightness) {
+                SpatialChip(
+                    stringResource(R.string.spatial_dynamic_state, stringResource(if (tuning.ambilightDynamicBrightness) R.string.spatial_on else R.string.spatial_off)),
+                    tuning.ambilightDynamicBrightness,
+                ) {
                     tuningStore.update { it.copy(ambilightDynamicBrightness = !it.ambilightDynamicBrightness) }
                 }
-                SpatialChip("Auto-An (Dunkel): ${if (tuning.ambilightAutoTurnOnDark) "AN" else "AUS"}", tuning.ambilightAutoTurnOnDark) {
+                SpatialChip(
+                    stringResource(R.string.spatial_auto_dark_state, stringResource(if (tuning.ambilightAutoTurnOnDark) R.string.spatial_on else R.string.spatial_off)),
+                    tuning.ambilightAutoTurnOnDark,
+                ) {
                     tuningStore.update { it.copy(ambilightAutoTurnOnDark = !it.ambilightAutoTurnOnDark) }
                 }
-                SpatialChip("Nacht-Max: ${tuning.ambilightNightMaxBrightness}%", false) {
+                SpatialChip(stringResource(R.string.spatial_night_max, tuning.ambilightNightMaxBrightness), false) {
                     val next = if (tuning.ambilightNightMaxBrightness >= 80) 30 else tuning.ambilightNightMaxBrightness + 5
                     tuningStore.update { it.copy(ambilightNightMaxBrightness = next.coerceIn(15, 100)) }
                 }
@@ -125,28 +135,28 @@ fun SpatialLampSettingsDialog(
                             Text(lamp.label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(lamp.entityId, color = Color(0xFF94A3B8), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        SpatialChip(if (lamp.enabled) "AN" else "AUS", lamp.enabled) {
+                        SpatialChip(stringResource(if (lamp.enabled) R.string.spatial_on else R.string.spatial_off), lamp.enabled) {
                             saveLamps(lamps.toMutableList().apply { set(idx, lamp.copy(enabled = !lamp.enabled)) })
                         }
-                        SpatialChip("Ort: ${lamp.zone.label}", false) {
+                        SpatialChip(stringResource(R.string.spatial_zone_fmt, lamp.zone.label), false) {
                             val zones = LampZone.entries
                             val next = zones[(zones.indexOf(lamp.zone) + 1) % zones.size]
                             saveLamps(lamps.toMutableList().apply { set(idx, lamp.copy(zone = next)) })
                         }
-                        SpatialChip("Dist: ${lamp.distance.label}", false) {
+                        SpatialChip(stringResource(R.string.spatial_dist_fmt, lamp.distance.label), false) {
                             val dists = LampDistance.entries
                             val next = dists[(dists.indexOf(lamp.distance) + 1) % dists.size]
                             saveLamps(lamps.toMutableList().apply { set(idx, lamp.copy(distance = next)) })
                         }
-                        SpatialChip("Min ${lamp.minBrightnessPct}%", false) {
+                        SpatialChip(stringResource(R.string.spatial_min_fmt, lamp.minBrightnessPct), false) {
                             val nextMin = if (lamp.minBrightnessPct >= 50) 5 else lamp.minBrightnessPct + 5
                             saveLamps(lamps.toMutableList().apply { set(idx, lamp.copy(minBrightnessPct = nextMin).normalized()) })
                         }
-                        SpatialChip("Max ${lamp.maxBrightnessPct}%", false) {
+                        SpatialChip(stringResource(R.string.spatial_max_fmt, lamp.maxBrightnessPct), false) {
                             val nextMax = if (lamp.maxBrightnessPct >= 100) lamp.minBrightnessPct else (lamp.maxBrightnessPct + 5).coerceAtMost(100)
                             saveLamps(lamps.toMutableList().apply { set(idx, lamp.copy(maxBrightnessPct = nextMax).normalized()) })
                         }
-                        SpatialChip(if (lamp.dynamicBrightness) "Dyn" else "Fix", lamp.dynamicBrightness) {
+                        SpatialChip(stringResource(if (lamp.dynamicBrightness) R.string.spatial_dyn else R.string.spatial_fix), lamp.dynamicBrightness) {
                             saveLamps(lamps.toMutableList().apply { set(idx, lamp.copy(dynamicBrightness = !lamp.dynamicBrightness)) })
                         }
                         Surface(
@@ -154,15 +164,15 @@ fun SpatialLampSettingsDialog(
                             shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                             colors = ClickableSurfaceDefaults.colors(Color(0x44EF4444), Color.White, Color(0xFFEF4444), Color.White),
                         ) {
-                            Icon(Icons.Default.Delete, "Entfernen", modifier = Modifier.padding(8.dp).size(15.dp))
+                            Icon(Icons.Default.Delete, stringResource(R.string.spatial_remove), modifier = Modifier.padding(8.dp).size(15.dp))
                         }
                     }
                 }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                SpatialPill("Lampe hinzufügen", onClick = { showAddPicker = !showAddPicker }, icon = Icons.Default.Add)
-                SpatialChip("Preset zurücksetzen", false) {
+                SpatialPill(stringResource(R.string.spatial_add_lamp), onClick = { showAddPicker = !showAddPicker }, icon = Icons.Default.Add)
+                SpatialChip(stringResource(R.string.spatial_reset_preset), false) {
                     val reset = RoomPresets.forProfile(tuning.ambilightRoomProfile)
                     saveLamps(reset, profile = tuning.ambilightRoomProfile)
                 }

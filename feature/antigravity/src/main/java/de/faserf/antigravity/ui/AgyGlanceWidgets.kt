@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,11 +20,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.faserf.agy.model.AgyAlertEvent
 import de.faserf.agy.model.AgySnapshot
+import de.faserf.antigravity.R
 
 /**
  * Subtle alert pill rendered ONLY when agents are running, waiting for approval, or degraded.
@@ -41,9 +44,9 @@ fun AgyHomeAlertPill(
     val attention = pendingAlert != null || snapshot.attentionCount > 0
     val accent = if (attention) Color(0xFFFBBF24) else Color(0xFF56B6C2)
     val label = when {
-        pendingAlert != null -> "Approval needed · ${pendingAlert.nodeName}"
-        snapshot.attentionCount > 0 -> "${snapshot.attentionCount} agent alert(s)"
-        else -> "${snapshot.runningCount} agent(s) running"
+        pendingAlert != null -> stringResource(R.string.agy_pill_approval_needed, pendingAlert.nodeName)
+        snapshot.attentionCount > 0 -> stringResource(R.string.agy_pill_alerts, snapshot.attentionCount)
+        else -> stringResource(R.string.agy_pill_running, snapshot.runningCount)
     }
 
     Surface(
@@ -80,10 +83,15 @@ fun AgyMinusOneCard(
 ) {
     val onlineCount = snapshot.instances.count { it.online || it.sleepingIdle }
     val statusText = when {
-        pendingAlert != null -> "Waiting for approval: ${pendingAlert.nodeName}"
-        snapshot.runningCount > 0 -> "${snapshot.runningCount} running · $onlineCount/${snapshot.instances.size} ready"
-        snapshot.instances.isEmpty() -> "Tap to connect Home Assistant fleet"
-        else -> "$onlineCount/${snapshot.instances.size} nodes ready · idle"
+        pendingAlert != null -> stringResource(R.string.agy_card_waiting_approval, pendingAlert.nodeName)
+        snapshot.runningCount > 0 -> stringResource(
+            R.string.agy_card_running_ready,
+            snapshot.runningCount,
+            onlineCount,
+            snapshot.instances.size,
+        )
+        snapshot.instances.isEmpty() -> stringResource(R.string.agy_card_connect_fleet)
+        else -> stringResource(R.string.agy_card_nodes_idle, onlineCount, snapshot.instances.size)
     }
     Surface(
         modifier = modifier
@@ -104,14 +112,24 @@ fun AgyMinusOneCard(
                 tint = if (pendingAlert != null) Color(0xFFFBBF24) else Color(0xFF56B6C2),
                 modifier = Modifier.size(24.dp),
             )
-            androidx.compose.foundation.layout.Column(
+            Column(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier.weight(1f),
             ) {
-                Text("Antigravity Agents", color = Color(0xFFEEF2F9), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(
+                    stringResource(R.string.agy_card_title),
+                    color = Color(0xFFEEF2F9),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                )
                 Text(statusText, color = Color(0xFF94A3B8), fontSize = 12.sp)
             }
-            Text("Open →", color = Color(0xFF6D8DFF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                stringResource(R.string.agy_card_open),
+                color = Color(0xFF6D8DFF),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
         }
     }
 }

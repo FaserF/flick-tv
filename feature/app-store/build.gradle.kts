@@ -60,7 +60,7 @@ dependencies {
     implementation("de.faserf:updater-root:9.2.0")
     implementation("de.faserf:compose-designsystem:9.2.0")
     if (enableGplayApi) {
-        "fullFleetImplementation"("com.auroraoss:gplayapi:3.6.4")
+        "fullFleetImplementation"("com.auroraoss:gplayapi:3.4.0")
     }
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.foundation:foundation")

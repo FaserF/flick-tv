@@ -81,11 +81,11 @@ class HaLightVisualTest {
 
     @Test
     fun spatialMinBrightnessRespectsRoomPresetFloors() {
-        val wz = de.faserf.ambilight.RoomPresets.WOHNZIMMER
-        assertEquals(25, de.faserf.ambilight.RoomPresets.minBrightnessFor("light.fernseher_leds", wz))
-        assertEquals(20, de.faserf.ambilight.RoomPresets.minBrightnessFor("light.led_stehlampe", wz))
-        assertEquals(20, de.faserf.ambilight.RoomPresets.minBrightnessFor("light.stehlampe_esstisch", wz))
-        assertEquals(15, de.faserf.ambilight.RoomPresets.minBrightnessFor("light.stehlampe", wz))
+        val wz = de.faserf.ambilight.RoomPresets.LIVING_ROOM
+        assertEquals(25, de.faserf.ambilight.RoomPresets.minBrightnessFor("light.tv_backlight", wz))
+        assertEquals(20, de.faserf.ambilight.RoomPresets.minBrightnessFor("light.floor_lamp_left", wz))
+        assertEquals(20, de.faserf.ambilight.RoomPresets.minBrightnessFor("light.floor_lamp_right_near", wz))
+        assertEquals(15, de.faserf.ambilight.RoomPresets.minBrightnessFor("light.floor_lamp_right_far", wz))
         assertEquals(10, de.faserf.ambilight.RoomPresets.minBrightnessFor("light.unknown", wz, fallbackMinPct = 10))
     }
 }

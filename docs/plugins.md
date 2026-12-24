@@ -1,8 +1,8 @@
-# SmartHome Launcher Plugins & Store
+# SmartHome Launcher Plugins & Unified Store
 
 SmartHome Launcher (`GPL-3.0-only`) includes a Home Assistant-style plugin system (`schema_version: "1.0"`)
-shared across Android TV, Android smartphones/tablets, and Windows Desktop via the clean-room MIT
-`de.faserf:plugin-core` runtime.
+shared across Android TV, Android smartphones/tablets, Windows Desktop, React Web SPA, and Media Hub / Hermes Hub
+via the `de.faserf:plugin-core:9.2.0` runtime.
 
 ---
 
@@ -10,7 +10,7 @@ shared across Android TV, Android smartphones/tablets, and Windows Desktop via t
 
 ```text
 plugins/
-├── repository.json                # Monorepo index (channels, official plugins, extensions path)
+├── repository.json                # Monorepo index (channels, 9 built-in plugins, extensions path)
 ├── audio-extensions/
 │   └── index.json                 # First-party audio source & bridge catalog
 └── <slug>/
@@ -20,71 +20,53 @@ plugins/
     ├── icon.svg                   # Vector icon
     └── translations/
         ├── en.yaml                # English labels & descriptions
-        └── de.yaml                # German labels & descriptions (100% key parity)
+        └── de.yaml                # Formal German ("Sie") labels & descriptions (100% key parity)
 ```
 
 ---
 
-## Official Built-In Plugins
+## Official Built-In Plugins (All 9 Bound via `PluginRuntimeBinder`)
 
-All 4 official plugins ship with `builtin: true` and `removable: false`. Users can configure,
-enable/disable, export/import non-secret JSON configs, reset to defaults, or apply AI customization
-overrides — uninstalling them is locked.
+All 9 official plugins ship with `builtin: true` and `removable: false`. Users can configure,
+enable/disable, export/import JSON configs, reset to defaults, or apply AI customization overrides.
 
-| Slug | Engine | Purpose | Vault Secrets |
-|---|---|---|---|
-| `media-hub` | `native:media-hub` | 100% native multi-provider Music Hub (Spotify, YouTube Music, SoundCloud, Radio, lyrics, SponsorBlock) | `api_token` |
-| `jellyfin` | `native:cinema` | Multi-server Jellyfin & Emby Cinema vault, V3 `libmpv` playback, Live TV EPG, offline sync, Music library | `server_tokens` |
-| `seerr` | `native:seerr` | Movie/TV discovery and 1-click or advanced 4K / per-season requests | `api_key` |
-| `homeassistant` | `native:homeassistant` | Smart home dashboard, MQTT discovery, and companion remote port | `access_token`, `mqtt_password` |
-
-Non-secret configuration persists under `plugins_config/<slug>.json`. Secrets are delegated to the
-platform secret vault (Android `EncryptedSharedPreferences`, Windows DPAPI) and omitted from
-default JSON exports.
-
----
-
-## Audio Extensions (`plugins/audio-extensions/index.json`)
-
-The **Audio Extensions** tab surfaces curated first-party audio sources and companion bridges
-(Spotify, YouTube Music, SoundCloud, Internet Radio, Synced Lyrics, SponsorBlock) alongside
-headless `MediaHubApi` `/api/v1/extensions*` discovery and custom extension repository URLs.
+| Slug | Engine | Purpose |
+|---|---|---|
+| `media-hub` | `native:media-hub` | Native multi-provider Music Hub (Spotify, YT Music, SoundCloud, Radio, lyrics, SponsorBlock) |
+| `jellyfin` | `native:cinema` | Multi-server Jellyfin & Emby Cinema vault, V3 `libmpv`/Media3 playback, Live TV EPG, offline sync |
+| `seerr` | `native:seerr` | Movie/TV discovery and 1-click or advanced 4K / per-season requests |
+| `homeassistant` | `native:homeassistant` | Smart home dashboard, MQTT discovery, and companion remote port |
+| `antigravity` | `native:antigravity` | Agent control center, native chat, smart quota failover, Android 17 AVF node control |
+| `streaming-hub` | `native:streaming-hub` | Unified Disney+, Prime Video, Netflix hub with regional watch providers & Watch-Next |
+| `messaging-hub` | `native:messaging-hub` | Unified WhatsApp & Telegram inbox, contacts enrichment, encrypted 50-message ring buffer |
+| `app-store` | `native:app-store` | Unified Store Hub (F-Droid, GitHub Releases, WinGet, multi-APK installer, `fullFleet` `gplayapi`) |
+| `google-home` | `native:google-home` | `Merged | Google Home | Home Assistant` smart home hub, Matter commissioning & Gemini for Home |
 
 ---
 
-## Third-Party GitHub Plugin Repositories
+## Embedded Rhino JVM JS Sandbox (`plugin-core:9.2.0`) & Node 24 Server Host
 
-Users can install HA-style third-party plugins by adding any `https://github.com/<owner>/<repo>` URL
-in the **GitHub Plugins** tab:
-
-- Repository metadata is read from `repository.json` and `<slug>/{config.yaml,ui.json,plugin.js,DOCS.md}`
-  (or SHA-256 verified release archives with zip-slip protection).
-- Updates compute a **permission escalation diff** before applying new domains or capabilities.
-- Plugin scripts run in a **sandboxed runtime**: `http.fetch` is restricted to `allowed_domains`,
-  storage is scoped per slug, timeouts/payload sizes are capped, and `eval`, `Function`, reflection,
-  and process execution are rejected.
+Third-party GitHub and AI-generated plugins execute real JavaScript on **every** platform:
+- **Android & Windows Desktop:** Pure-JVM **Mozilla Rhino `1.7.15`** in interpreted mode (`optimizationLevel = -1`, DEX-safe) with strict `ClassShutter` blocking all Java/Kotlin/Android classes, instruction-count quota (`250,000`), `5 s` wall-clock timeout, domain-allowlisted `http.fetch`, and per-slug scoped `storage`.
+- **Server Audio Extensions (`hermes_music`):** Isolated **Node.js 24 LTS** `node:vm` runner (`server/plugins/music/runtime/sandbox_host.mjs`) bundled inside the container runtime image.
+- Installed third-party and AI bundles persist locally on disk under `thirdPartyStorageDir/<slug>/` and reload on startup.
 
 ---
 
-## AI Plugin Studio
+## Bidirectional Launcher ↔ Media Hub Sync via Launcher Login
 
-The **AI Plugin Studio** tab connects to an OpenAI-compatible `/v1/chat/completions` endpoint
-(Hermes/OmniRoute default or custom URL/API key) to:
+`PluginFleetSyncEngine` keeps all installed/uninstalled plugins, options, audio extensions, and versions synchronized across Android TV, Android Phone, Windows Desktop, React Web SPA, and Media Hub / Hermes Hub using the authenticated Launcher Login (`GET/POST /api/v1/launcher/plugins/sync`):
 
-1. **Customize** existing plugins into validated `PluginPersonalizationOverride` rules.
-2. **Generate** new sandboxed plugins (`config.yaml`, `plugin.js`, `ui.json`, `DOCS.md`,
-   `translations/en.yaml`) with live Compose UI DSL preview, 1-click local install, and `.zip` export.
+- **Highest SemVer always wins:** Newer versions roll out automatically whenever no new `allowed_domains` are requested.
+- **Synced permission approval:** Domain escalations prompt once; once approved, `approvedDomains` syncs across all devices.
+- **Tombstone uninstalls:** Uninstalling on any device or Media Hub writes an LWW tombstone that uninstalls everywhere.
+- **E2EE secrets:** Plugin secrets are encrypted client-side with **AES-256-GCM** using an `HKDF-SHA256` key derived from the Launcher Login token (`PluginSecretCrypto`).
 
 ---
 
 ## Validation
 
-Run the zero-dependency validator locally and in CI:
-
 ```bash
 python3 scripts/validate-plugins.py --self-test
 python3 scripts/validate-plugins.py
 ```
-
-It verifies `repository.json`, `audio-extensions/index.json`, required plugin files, SVG XML
-validity, `builtin`/`removable` invariants, `options`/`schema` parity, and EN/DE translation parity.

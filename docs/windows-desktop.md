@@ -6,15 +6,16 @@ Smart Home Launcher Desktop (`:app-desktop`, `desktop/app/`) is a **GPL-3.0-only
 
 - **UI shell**: Adaptive Compose Desktop Material 3 shell (`de.faserf.desktop.ui.DesktopShell`) with a persistent navigation rail, **Force 10-ft TV Mode**, customizable hotkey bindings (`DesktopHotkeyConfig`), and `XInput` controller navigation.
 - **Core views**:
-  - **Cinema**: Discover, Libraries, Live TV EPG grid, Seerr 4K/per-season requests, Offline Downloads capacity checks, Cross-server search, Cast button, and native `DesktopMpvHost` video overlay.
-  - **Music**: 100% native multi-provider hub (Spotify, YouTube Music, Jellyfin/Emby, SoundCloud, Radio) via `DesktopMusicApi` with Range-stream URLs, synced lyrics, and Cast Queue handoff — zero external music app launches.
+  - **Cinema**: Discover, Libraries, interactive **Live TV 2D EPG grid**, **Seerr 4K/per-season requests**, background **Offline Downloads queue**, **Cross-server search**, Jellyfin & Emby auth (password/API token/Quick-Connect), Cast button, and native `DesktopMpvHost` video overlay with interactive Shader/HDR/WASAPI chips.
+  - **Music**: 100% native multi-provider hub (Spotify, YouTube Music, Jellyfin/Emby, SoundCloud, Radio) via `DesktopMusicApi` with Range-stream URLs, SponsorBlock auto-skip, active-line synced lyrics, Queue drawer, and Cast Queue handoff.
+  - **Unified Hubs & First-Class Routes**: **Store** (Unified Apps/WinGet/Fleet + Launcher Plugins + Audio Extensions + AI Studio), **Streaming**, **Messaging** (dual-transport `DesktopRelayClient` + DPAPI 50-message ring buffer), **Google Home** (`Merged | Google Home | Home Assistant`), **Agents** (`DesktopAgentsPanel`), and **Hermes Chat** (`DesktopHermesChatView`).
   - **TV Remote**: Companion client targeting paired Android TVs on LAN port `:8765`.
-  - **Hub**: Core-6 Virtual Apps launcher (Cinema, Music, Video, TV Remote, Hermes & Rules, Settings).
-  - **Settings**: `CinemaSettings` controls, custom `mpv.conf`, shader presets, display/HDR/WASAPI toggles, hotkeys, Cast paired devices, JSON export, updater, and GPL-3.0 credits.
-- **Shared JVM modules**: Consumes `de.faserf:cinema-protocol-core`, `de.faserf:cast-core`, and `de.faserf:plugin-core` directly as pure JVM JARs. Android-only AAR modules (`media-core`, `virtual-apps-core`, `updater-core`) are mirrored by lightweight pure-JVM contracts inside `de.faserf.desktop`.
-- **Store & Plugins** (`DesktopPluginHost.kt`, `DesktopPluginSecretVault.kt`, `PluginStoreView.kt`, `DesktopPluginDslRenderer.kt`):
-  - Loads bundled HA-style `plugins/` (`media-hub`, `jellyfin`, `seerr`, `homeassistant` — all `builtin: true, removable: false`) plus `plugins/audio-extensions/index.json`.
-  - Four tabs inside Settings (`faserf-app://store`): **Official Plugins** (uninstall locked, DPAPI-backed secrets, preference sync), **Audio Extensions**, **GitHub Plugins** (remote repo install/uninstall), and **AI Plugin Studio** (live Server-Driven UI preview & `.zip` export).
+  - **Hub**: Virtual Apps launcher linking directly to all core and Wave-2 surfaces.
+  - **Settings**: `CinemaSettings` controls, custom `mpv.conf`, shader presets, display/HDR/WASAPI toggles, interactive hotkey rebinding (`hk.openSearch`), Cast paired devices, native file-dialog JSON import/export, `WindowsUpdater` UI, and GPL-3.0 credits.
+- **Shared JVM modules**: Consumes `de.faserf:cinema-protocol-core:9.2.0`, `de.faserf:cast-core:9.2.0`, `de.faserf:plugin-core:9.2.0` (with **Mozilla Rhino `1.7.15`** & `PluginFleetSyncEngine`), `de.faserf:agy-core:9.2.0`, `de.faserf:streaming-hub-core:9.2.0`, `de.faserf:messaging-hub-core:9.2.0`, `de.faserf:app-store-core:9.2.0`, and `de.faserf:google-home-core:9.2.0`.
+- **Store & Plugins** (`DesktopPluginHost.kt`, `DesktopPluginSyncHelper.kt`, `DesktopPluginSecretVault.kt`, `PluginStoreView.kt`, `DesktopPluginDslRenderer.kt`):
+  - Loads all **9** bundled HA-style `plugins/` (`builtin: true, removable: false`) plus `plugins/audio-extensions/index.json`.
+  - Unified tabs inside Store (`faserf-app://store`): **Apps & Updates (WinGet + Fleet Push)**, **Official Plugins** (dynamic options + DPAPI secrets), **Audio Extensions**, **GitHub Plugins** (fetch + 1-click install/uninstall), and **AI Plugin Studio** (Rhino sandbox execution, 1-click local install, customize existing plugin, `.zip` export), all synchronized via **Launcher Login** (`/api/v1/launcher/plugins/sync`).
 
 ## Native `libmpv` & JNA Binding
 

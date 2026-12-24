@@ -40,6 +40,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import de.faserf.antigravity.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -148,7 +150,7 @@ fun AgySessionsAndChatPane(
             OutlinedButton(
                 onClick = { onOpenHaWebUi(HaAgyServiceClient.buildHaPanelUrl(haBaseUrl, entryId, "chat", activeSessionId)) },
                 modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
-            ) { Text("HA Web UI", fontSize = 12.sp) }
+            ) { Text(stringResource(R.string.agy_ha_web_ui), fontSize = 12.sp) }
             if (isTv) {
                 OutlinedButton(
                     onClick = { qrUri = HaAgyServiceClient.buildPhoneHandoffUri(entryId, activeSessionId) },
@@ -210,9 +212,9 @@ fun AgySessionsAndChatPane(
 
         if (activeSessionId != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(onClick = { onSessionAction("pin", activeSessionId) }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text("Pin", fontSize = 11.sp) }
-                OutlinedButton(onClick = { onSessionAction("compact", activeSessionId) }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text("Compact", fontSize = 11.sp) }
-                OutlinedButton(onClick = { onSessionAction("delete", activeSessionId) }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text("Delete", fontSize = 11.sp) }
+                OutlinedButton(onClick = { onSessionAction("pin", activeSessionId) }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text(stringResource(R.string.agy_action_pin), fontSize = 11.sp) }
+                OutlinedButton(onClick = { onSessionAction("compact", activeSessionId) }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text(stringResource(R.string.agy_action_compact), fontSize = 11.sp) }
+                OutlinedButton(onClick = { onSessionAction("delete", activeSessionId) }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text(stringResource(R.string.agy_action_delete), fontSize = 11.sp) }
             }
         }
 
@@ -262,10 +264,10 @@ private fun QrHandoffDialog(uri: String, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(18.dp), color = Color(0xF50E1422), border = BorderStroke(1.dp, Color(0x666D8DFF))) {
             Column(modifier = Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Continue on Pixel", color = Color(0xFFEEF2F9), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(stringResource(R.string.agy_continue_on_pixel), color = Color(0xFFEEF2F9), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 bitmap?.let { Image(it.asImageBitmap(), contentDescription = "QR Handoff", modifier = Modifier.size(200.dp)) }
                 Text(uri, color = Color(0xFF94A3B8), fontSize = 11.sp)
-                OutlinedButton(onClick = onDismiss) { Text("Close") }
+                OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.agy_close)) }
             }
         }
     }

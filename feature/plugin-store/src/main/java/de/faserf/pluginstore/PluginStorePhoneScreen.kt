@@ -2,6 +2,7 @@ package de.faserf.pluginstore
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -36,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -43,7 +46,7 @@ import de.faserf.common.M3ExpressiveTokens
 import de.faserf.plugin.RemotePluginPackage
 
 /**
- * Clean `M3 Expressive` Smartphone variant for the SmartHome Launcher Store.
+ * Clean `M3 Expressive` Smartphone variant for the SmartHome Launcher Unified Store Hub.
  * Omitted on TV-only builds via [PluginStoreAdaptiveHost].
  */
 @Composable
@@ -66,11 +69,15 @@ fun PluginStorePhoneScreen(
     onPersonalizeAiPlugin: (String, String) -> Unit,
     onInstallGeneratedAiBundle: () -> Unit,
     onExportGeneratedAiZip: () -> Unit,
+    onSyncNow: () -> Unit = {},
+    appsTabContent: (@Composable () -> Unit)? = null,
     onBackHome: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var repoUrlDraft by remember { mutableStateOf("") }
     var aiPromptDraft by remember { mutableStateOf(state.aiStudio.prompt) }
+    val unifiedMode = appsTabContent != null
+    val visibleTabs = if (unifiedMode) PluginStoreTab.UNIFIED_TABS else PluginStoreTab.PLUGIN_ONLY_TABS
 
     Column(
         modifier = modifier
@@ -79,19 +86,39 @@ fun PluginStorePhoneScreen(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            IconButton(onClick = onBackHome) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = M3ExpressiveTokens.OnSurface)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                IconButton(onClick = onBackHome) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.plugin_store_back), tint = M3ExpressiveTokens.OnSurface)
+                }
+                Column {
+                    Text(stringResource(R.string.plugin_store_title), color = M3ExpressiveTokens.OnSurface, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.plugin_store_subtitle), color = M3ExpressiveTokens.AccentPrimary, style = MaterialTheme.typography.labelSmall)
+                }
             }
-            Column {
-                Text("Store", color = M3ExpressiveTokens.OnSurface, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Plugins, Audio Extensions & AI Studio", color = M3ExpressiveTokens.AccentPrimary, style = MaterialTheme.typography.labelSmall)
-            }
+            AssistChip(
+                onClick = onSyncNow,
+                enabled = !state.isSyncing,
+                leadingIcon = { Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                label = { Text(stringResource(if (state.isSyncing) R.string.plugin_store_syncing else R.string.plugin_store_sync_now)) },
+            )
         }
 
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(PluginStoreTab.entries) { tab ->
-                FilterChip(selected = state.activeTab == tab, onClick = { onSelectTab(tab) }, label = { Text(tab.label) })
+            items(visibleTabs) { tab ->
+                val label = when {
+                    tab == PluginStoreTab.APPS -> stringResource(R.string.plugin_store_tab_apps)
+                    tab == PluginStoreTab.OFFICIAL && unifiedMode -> stringResource(R.string.plugin_store_tab_launcher_plugins)
+                    tab == PluginStoreTab.OFFICIAL -> stringResource(R.string.plugin_store_tab_official)
+                    tab == PluginStoreTab.AUDIO_EXTENSIONS -> stringResource(R.string.plugin_store_tab_audio)
+                    tab == PluginStoreTab.GITHUB_PLUGINS -> stringResource(R.string.plugin_store_tab_github)
+                    else -> stringResource(R.string.plugin_store_tab_ai)
+                }
+                FilterChip(selected = state.activeTab == tab, onClick = { onSelectTab(tab) }, label = { Text(label) })
             }
         }
 
@@ -101,15 +128,12 @@ fun PluginStorePhoneScreen(
         state.pendingApproval?.let { pending ->
             Surface(color = M3ExpressiveTokens.SurfaceContainerHigh, shape = RoundedCornerShape(M3ExpressiveTokens.RadiusMd), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Approve Permissions: ${pending.pkg.manifest.name}", color = M3ExpressiveTokens.AccentWarning, fontWeight = FontWeight.Bold)
-                    Text(
-                        "Permissions: ${pending.diff.addedPermissions.joinToString { it.wireName }.ifEmpty { "none" }}",
-                        color = M3ExpressiveTokens.OnSurface,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                    Text(stringResource(R.string.plugin_store_approve_permissions, pending.pkg.manifest.name), color = M3ExpressiveTokens.AccentWarning, fontWeight = FontWeight.Bold)
+                    val perms = pending.diff.addedPermissions.joinToString { it.wireName }.ifEmpty { stringResource(R.string.plugin_store_none) }
+                    Text(stringResource(R.string.plugin_store_permissions_list, perms), color = M3ExpressiveTokens.OnSurface, style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onConfirmPendingInstall) { Text("Install") }
-                        OutlinedButton(onClick = onDismissPendingInstall) { Text("Cancel") }
+                        Button(onClick = onConfirmPendingInstall) { Text(stringResource(R.string.plugin_store_install)) }
+                        OutlinedButton(onClick = onDismissPendingInstall) { Text(stringResource(R.string.plugin_store_cancel)) }
                     }
                 }
             }
@@ -129,6 +153,8 @@ fun PluginStorePhoneScreen(
                     )
                 }
             }
+        } else if (state.activeTab == PluginStoreTab.APPS && appsTabContent != null) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) { appsTabContent() }
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
@@ -136,7 +162,12 @@ fun PluginStorePhoneScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 when (state.activeTab) {
+                    PluginStoreTab.APPS -> Unit
+
                     PluginStoreTab.OFFICIAL -> {
+                        item {
+                            Text(stringResource(R.string.plugin_store_section_official), color = M3ExpressiveTokens.OnSurfaceMuted, style = MaterialTheme.typography.labelMedium)
+                        }
                         items(state.officialPlugins, key = { it.slug }) { item ->
                             PhonePluginCard(
                                 item = item,
@@ -146,10 +177,27 @@ fun PluginStorePhoneScreen(
                                 onUninstall = null,
                             )
                         }
+                        if (unifiedMode) {
+                            item {
+                                Text(stringResource(R.string.plugin_store_section_third_party), color = M3ExpressiveTokens.OnSurfaceMuted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 6.dp))
+                            }
+                            item {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(value = repoUrlDraft, onValueChange = { repoUrlDraft = it }, label = { Text(stringResource(R.string.plugin_store_github_url_label)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                    Button(onClick = { onAddGitHubRepo(repoUrlDraft) }) { Text(stringResource(R.string.plugin_store_add_repo)) }
+                                }
+                            }
+                            items(state.availableRemotePackages, key = { "u_remote_${it.manifest.slug}" }) { pkg ->
+                                PhoneRemotePackageCard(pkg, state.githubRepoUrls.lastOrNull().orEmpty(), onRequestInstallRemote)
+                            }
+                            items(state.installedThirdPartyPlugins, key = { "u_tp_${it.slug}" }) { item ->
+                                PhonePluginCard(item, { onSelectPlugin(item.slug) }, { onTogglePluginEnabled(item.slug, it) }, { onPersonalizeAiPlugin(item.slug, "Polish mobile defaults") }, { onUninstallPlugin(item.slug) })
+                            }
+                        }
                     }
 
                     PluginStoreTab.AUDIO_EXTENSIONS -> {
-                        item { AssistChip(onClick = onRefreshAudioExtensions, label = { Text("Sync Media Hub Extensions") }) }
+                        item { AssistChip(onClick = onRefreshAudioExtensions, label = { Text(stringResource(R.string.plugin_store_sync_audio)) }) }
                         items(state.liveAudioExtensions, key = { "live_${it.id}" }) { ext ->
                             Surface(color = M3ExpressiveTokens.SurfaceContainer, shape = RoundedCornerShape(M3ExpressiveTokens.RadiusMd), modifier = Modifier.fillMaxWidth()) {
                                 Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -174,38 +222,24 @@ fun PluginStorePhoneScreen(
                     PluginStoreTab.GITHUB_PLUGINS -> {
                         item {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(value = repoUrlDraft, onValueChange = { repoUrlDraft = it }, label = { Text("GitHub Repository URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                                Button(onClick = { onAddGitHubRepo(repoUrlDraft) }) { Text("Add Repository") }
+                                OutlinedTextField(value = repoUrlDraft, onValueChange = { repoUrlDraft = it }, label = { Text(stringResource(R.string.plugin_store_github_url_label)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                Button(onClick = { onAddGitHubRepo(repoUrlDraft) }) { Text(stringResource(R.string.plugin_store_add_repo)) }
                             }
                         }
                         items(state.availableRemotePackages, key = { "remote_${it.manifest.slug}" }) { pkg ->
-                            Surface(color = M3ExpressiveTokens.SurfaceContainer, shape = RoundedCornerShape(M3ExpressiveTokens.RadiusMd), modifier = Modifier.fillMaxWidth()) {
-                                Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text("${pkg.manifest.name} v${pkg.manifest.version}", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                        Text(pkg.manifest.description, color = M3ExpressiveTokens.OnSurfaceMuted, style = MaterialTheme.typography.bodySmall)
-                                    }
-                                    Button(onClick = { onRequestInstallRemote(state.githubRepoUrls.lastOrNull().orEmpty(), pkg) }) { Text("Install") }
-                                }
-                            }
+                            PhoneRemotePackageCard(pkg, state.githubRepoUrls.lastOrNull().orEmpty(), onRequestInstallRemote)
                         }
                         items(state.installedThirdPartyPlugins, key = { "tp_${it.slug}" }) { item ->
-                            PhonePluginCard(
-                                item = item,
-                                onConfigure = { onSelectPlugin(item.slug) },
-                                onToggle = { checked -> onTogglePluginEnabled(item.slug, checked) },
-                                onAiCustomize = { onPersonalizeAiPlugin(item.slug, "Polish mobile defaults") },
-                                onUninstall = { onUninstallPlugin(item.slug) },
-                            )
+                            PhonePluginCard(item, { onSelectPlugin(item.slug) }, { onTogglePluginEnabled(item.slug, it) }, { onPersonalizeAiPlugin(item.slug, "Polish mobile defaults") }, { onUninstallPlugin(item.slug) })
                         }
                     }
 
                     PluginStoreTab.AI_STUDIO -> {
                         item {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(value = aiPromptDraft, onValueChange = { aiPromptDraft = it }, label = { Text("Describe a new plugin") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(value = aiPromptDraft, onValueChange = { aiPromptDraft = it }, label = { Text(stringResource(R.string.plugin_store_ai_prompt_label)) }, modifier = Modifier.fillMaxWidth())
                                 Button(onClick = { onGenerateAiPlugin(aiPromptDraft) }) {
-                                    Text(if (state.aiStudio.isGenerating) "Generating..." else "Generate Plugin")
+                                    Text(stringResource(if (state.aiStudio.isGenerating) R.string.plugin_store_ai_generating else R.string.plugin_store_ai_generate))
                                 }
                             }
                         }
@@ -215,8 +249,8 @@ fun PluginStorePhoneScreen(
                                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                         PluginDslRenderer(document = doc)
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Button(onClick = onInstallGeneratedAiBundle) { Text("Install") }
-                                            OutlinedButton(onClick = onExportGeneratedAiZip) { Text("Export ZIP") }
+                                            Button(onClick = onInstallGeneratedAiBundle) { Text(stringResource(R.string.plugin_store_install)) }
+                                            OutlinedButton(onClick = onExportGeneratedAiZip) { Text(stringResource(R.string.plugin_store_ai_export_zip)) }
                                         }
                                     }
                                 }
@@ -225,6 +259,23 @@ fun PluginStorePhoneScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PhoneRemotePackageCard(
+    pkg: RemotePluginPackage,
+    repoUrl: String,
+    onRequestInstallRemote: (String, RemotePluginPackage) -> Unit,
+) {
+    Surface(color = M3ExpressiveTokens.SurfaceContainer, shape = RoundedCornerShape(M3ExpressiveTokens.RadiusMd), modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("${pkg.manifest.name} v${pkg.manifest.version}", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(pkg.manifest.description, color = M3ExpressiveTokens.OnSurfaceMuted, style = MaterialTheme.typography.bodySmall)
+            }
+            Button(onClick = { onRequestInstallRemote(repoUrl, pkg) }) { Text(stringResource(R.string.plugin_store_install)) }
         }
     }
 }
@@ -243,17 +294,17 @@ private fun PhonePluginCard(
                 Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(item.displayTitle, color = Color.White, fontWeight = FontWeight.SemiBold)
                     if (item.isProtected) {
-                        Icon(Icons.Default.Lock, "Built-in protected", tint = M3ExpressiveTokens.AccentSecondary, modifier = Modifier.size(14.dp))
+                        Icon(Icons.Default.Lock, stringResource(R.string.plugin_store_builtin_protected), tint = M3ExpressiveTokens.AccentSecondary, modifier = Modifier.size(14.dp))
                     }
                 }
                 Switch(checked = item.isEnabled, onCheckedChange = onToggle)
             }
             Text(item.manifest.description, color = M3ExpressiveTokens.OnSurfaceMuted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(onClick = onConfigure, label = { Text("Configure") })
-                AssistChip(onClick = onAiCustomize, label = { Text("AI Customize") })
+                AssistChip(onClick = onConfigure, label = { Text(stringResource(R.string.plugin_store_configure)) })
+                AssistChip(onClick = onAiCustomize, label = { Text(stringResource(R.string.plugin_store_ai_customize)) })
                 if (onUninstall != null && !item.isProtected) {
-                    AssistChip(onClick = onUninstall, label = { Text("Uninstall") })
+                    AssistChip(onClick = onUninstall, label = { Text(stringResource(R.string.plugin_store_uninstall)) })
                 }
             }
         }

@@ -13,12 +13,15 @@ import de.faserf.plugin.RemotePluginPackage
 import de.faserf.plugin.StoredPluginConfig
 
 /**
- * Top-level tabs inside the SmartHome Launcher Store (`faserf-app://store`).
+ * Top-level tabs inside the SmartHome Launcher Unified Store Hub (`faserf-app://store`).
+ * When embedded with `appsTabContent`, the hub surfaces 4 unified tabs:
+ * [APPS], [OFFICIAL] ("Launcher Plugins"), [AUDIO_EXTENSIONS], and [AI_STUDIO].
  */
 enum class PluginStoreTab(
     val id: String,
     val label: String,
 ) {
+    APPS("apps", "Apps & Updates"),
     OFFICIAL("official", "Official Plugins"),
     AUDIO_EXTENSIONS("audio_extensions", "Audio Extensions"),
     GITHUB_PLUGINS("github_plugins", "GitHub Plugins"),
@@ -26,11 +29,15 @@ enum class PluginStoreTab(
     ;
 
     companion object {
+        val UNIFIED_TABS: List<PluginStoreTab> = listOf(APPS, OFFICIAL, AUDIO_EXTENSIONS, AI_STUDIO)
+        val PLUGIN_ONLY_TABS: List<PluginStoreTab> = listOf(OFFICIAL, AUDIO_EXTENSIONS, GITHUB_PLUGINS, AI_STUDIO)
+
         fun fromId(raw: String?): PluginStoreTab {
             val normalized = raw?.trim()?.lowercase()?.replace('-', '_').orEmpty()
             return entries.firstOrNull {
                 it.id == normalized || it.name.equals(normalized, ignoreCase = true)
             } ?: when (normalized) {
+                "app", "store", "updates", "apps_updates" -> APPS
                 "audio", "extensions" -> AUDIO_EXTENSIONS
                 "github", "community", "repos" -> GITHUB_PLUGINS
                 "ai", "studio" -> AI_STUDIO
@@ -110,6 +117,8 @@ data class PluginStoreUiState(
     val aiStudio: AiStudioUiState = AiStudioUiState(),
     val activeDslDocument: PluginUiDocument? = null,
     val isLoading: Boolean = false,
+    val isSyncing: Boolean = false,
+    val lastSyncEpochMs: Long = 0L,
     val statusMessage: String? = null,
     val errorMessage: String? = null,
 ) {

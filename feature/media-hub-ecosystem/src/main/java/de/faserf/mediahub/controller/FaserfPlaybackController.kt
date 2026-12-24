@@ -106,6 +106,7 @@ class FaserfPlaybackController(
     val positionMsFlow: StateFlow<Long> = _positionMsFlow.asStateFlow()
 
     internal var mediaController: MediaController? = null
+    internal var manualBitrateOverride: MusicBitratePreset? = null
     internal var pendingMove: QueueDragMath.PendingMove? = null
     private var sleepTimerJob: Job? = null
     private var tickerJob: Job? = null
@@ -129,6 +130,7 @@ class FaserfPlaybackController(
             transitionStyle = style, eqPreset = preset, outputMode = output,
             playbackSpeed = cfg.playbackSpeed, playbackPitch = cfg.playbackPitch,
             skipSilence = cfg.skipSilence, shuffle = cfg.shuffleEnabled, repeatMode = cfg.repeatMode,
+            musicBitratePreset = MusicNetworkBitratePolicy.resolveEffectivePreset(appContext),
         )
         bindMediaControllerAsync()
         startSocketObserver()
@@ -190,13 +192,14 @@ class FaserfPlaybackController(
 
     fun playTrack(track: PlaybackTrack, queue: List<PlaybackTrack> = _uiState.value.queue) {
         val nextQueue = queue.ifEmpty { listOf(track) }
-        val bitrate = _uiState.value.musicBitratePreset
+        val bitrate = MusicNetworkBitratePolicy.resolveEffectivePreset(appContext, manualBitrateOverride)
         lastSkippedTargetMs = -1L
         progressClock.update(0L, track.durationMs, true, _uiState.value.playbackSpeed)
         _positionMsFlow.value = 0L
         _uiState.value = _uiState.value.copy(
             track = track, isPlaying = true, positionMs = 0L, durationMs = track.durationMs,
-            queue = nextQueue, codecBadge = "${providerBadgeLabel(track.source)} · ${bitrate.label}",
+            queue = nextQueue, musicBitratePreset = bitrate,
+            codecBadge = "${providerBadgeLabel(track.source)} · ${bitrate.label}",
             lyrics = emptyList(), sponsorSegments = emptyList(),
         )
         drawSignal.invalidate()
@@ -314,6 +317,7 @@ class FaserfPlaybackController(
     }
 
     fun setMusicBitratePreset(preset: MusicBitratePreset) {
+        manualBitrateOverride = preset
         _uiState.value = _uiState.value.copy(musicBitratePreset = preset, statusMessage = "Audio quality: ${preset.label}")
     }
 

@@ -167,7 +167,7 @@ internal class CinemaPlayerController(
     }
 
     private suspend fun playRemote(req: CinemaPlayerLaunchRequest) {
-        when (val outcome = CinemaPlayerMediaLoader.resolveRemote(req, vaultManager, settingsStore, playbackOutput, isTvMode)) {
+        when (val outcome = CinemaPlayerMediaLoader.resolveRemote(req, vaultManager, settingsStore, playbackOutput, isTvMode, context)) {
             is RemoteLoadOutcome.LaunchExternal -> onLaunchExternal(outcome.url, outcome.title, outcome.packageName)
             is RemoteLoadOutcome.LiveReady -> {
                 activeClient = outcome.client; activeLiveChannelId = outcome.channelId

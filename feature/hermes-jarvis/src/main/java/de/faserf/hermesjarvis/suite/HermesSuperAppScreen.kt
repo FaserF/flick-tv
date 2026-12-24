@@ -62,7 +62,11 @@ fun HermesSuperAppScreen(
     }
 
     var activeAppId by remember(initialVirtualAppId) {
-        mutableStateOf(initialVirtualAppId?.takeIf { HermesVirtualAppId.fromId(it) != null })
+        mutableStateOf(
+            initialVirtualAppId?.takeIf {
+                it == "remote_devices" || it == "phone_link" || HermesVirtualAppId.fromId(it) != null
+            },
+        )
     }
     var capabilities by remember { mutableStateOf(domainClient.peekCapabilities() ?: HermesCapabilities()) }
     var isSyncing by remember { mutableStateOf(false) }
@@ -119,7 +123,15 @@ fun HermesSuperAppScreen(
                 },
             )
         }
-        if (currentApp == de.faserf.hermes.apps.HermesVirtualAppId.AUTOMATIONS.id) {
+        if (currentApp == "remote_devices" || currentApp == "phone_link") {
+            de.faserf.hermesjarvis.phonelink.PhoneLinkCompanionScreen(
+                onBack = {
+                    if (initialVirtualAppId != null && onExitHost != null) onExitHost()
+                    else activeAppId = null
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else if (currentApp == de.faserf.hermes.apps.HermesVirtualAppId.AUTOMATIONS.id) {
             de.faserf.hermes.apps.AutomationsApp(
                 env = env,
                 isFullFleet = isFullFleet,

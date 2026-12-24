@@ -145,6 +145,9 @@ fun FlickScreen(
     onOpenVideoHub: () -> Unit = {},
     onOpenUnifiedSettings: (() -> Unit)? = null,
     onMoveToHeader: (() -> Unit)? = null,
+    pluginShelves: List<de.faserf.plugin.PluginShelf> = emptyList(),
+    onOpenPluginLink: (String) -> Unit = {},
+    pluginQuickBar: (@Composable () -> Unit)? = null,
 ) {
     if (state.recoveryRequired) { RecoveryScreen(actions.openRecoverySettings); return }
     if (state.profileSession.authorizedProfileId == null || state.profileSession.authorizedProfileId != state.settings.activeProfileId) {
@@ -429,6 +432,7 @@ fun FlickScreen(
             onSmartFeedClick = onSmartFeedClick, onSmartFeedLongPressQr = onSmartFeedLongPressQr, onSmartFeedQuickAction = onSmartFeedQuickAction,
             onContinueFocus = onContinueFocus, onJellyfinRecClick = onJellyfinRecClick, onSeerrItemClick = onSeerrItemClick,
             onVideoItemClick = onVideoItemClick, onOpenVideoHub = onOpenVideoHub,
+            pluginShelves = pluginShelves, onOpenPluginLink = onOpenPluginLink, pluginQuickBar = pluginQuickBar,
         )
         LazyColumn(
             state = homeListState,
