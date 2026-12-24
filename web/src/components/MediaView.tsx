@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useI18n } from "../i18n";
 import { WebLiveTvEpg } from "./media/WebLiveTvEpg";
+import { MediaHubSuiteTabs } from "./media/MediaHubSuiteTabs";
 import { HandoffActionButton } from "./handoff/HandoffActionButton";
 import type { UniversalHandoffPayload } from "../lib/handoffTypes";
 import {
@@ -354,6 +355,8 @@ export function MediaView({
           )}
         </section>
       </div>
+      <MediaHubSuiteTabs />
+
       <WebLiveTvEpg onHandoff={onHandoff} />
     </div>
   );

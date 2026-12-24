@@ -5,6 +5,7 @@ import type { HubHealth } from "../lib/api";
 import { saveRuntimeFeatureFlag } from "../lib/ecosystemApi";
 import { fetchPluginSyncState, pushPluginSync } from "../lib/pluginsApi";
 import { applyTheme, readStoredTheme, type ThemeMode } from "../lib/theme";
+import { MediaHubSettingsSection } from "./media/MediaHubSettingsSection";
 
 const FEATURE_LIST = [
   ["media", "settings.plugin_media"],
@@ -211,6 +212,8 @@ export function SettingsView({
           })}
         </div>
       </section>
+
+      <MediaHubSettingsSection />
     </div>
   );
 }

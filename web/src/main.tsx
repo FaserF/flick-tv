@@ -14,3 +14,12 @@ if (rootEl) {
     </React.StrictMode>,
   );
 }
+
+if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+  const inIngress = window.location.pathname.includes("/api/hassio_ingress/");
+  if (!inIngress && (window.isSecureContext || window.location.hostname === "localhost")) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => undefined);
+    });
+  }
+}

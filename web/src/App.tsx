@@ -19,6 +19,13 @@ import { ActiveHandoffBar } from "./components/handoff/ActiveHandoffBar";
 import { ContinuityDockBar } from "./components/handoff/ContinuityDockBar";
 import { ProximityHandoffBanner } from "./components/handoff/ProximityHandoffBanner";
 import { WanApprovalDialog } from "./components/handoff/WanApprovalDialog";
+import { PwaInstallBanner } from "./components/PwaInstallBanner";
+import { MediaPlayerProvider, useMediaPlayer } from "./media/MediaPlayerContext";
+import { MediaPlayerBar } from "./components/media/MediaPlayerBar";
+import { ImmersivePlayerOverlay } from "./components/media/ImmersivePlayerOverlay";
+import { MediaRightDrawer } from "./components/media/MediaRightDrawer";
+import { MediaCastModal } from "./components/media/MediaCastModal";
+import { ShortcutsModal } from "./components/media/ShortcutsModal";
 
 export type RouteId = "home" | "media" | "apps" | "plugins" | "smarthome" | "hermes" | "comms" | "settings";
 
@@ -57,6 +64,19 @@ function payloadFromActivity(act: LiveActivityRecord): UniversalHandoffPayload {
     virtual_app_route: act.route ?? undefined,
     virtual_app_state_json: act.state ? JSON.stringify(act.state) : undefined,
   };
+}
+
+function AppOverlaysHost() {
+  const mp = useMediaPlayer();
+  return (
+    <>
+      <MediaPlayerBar />
+      <ImmersivePlayerOverlay />
+      <MediaRightDrawer />
+      <MediaCastModal />
+      <ShortcutsModal open={mp.shortcutsOpen} onClose={() => mp.setShortcutsOpen(false)} />
+    </>
+  );
 }
 
 export function App() {
@@ -138,7 +158,8 @@ export function App() {
   ];
 
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
+    <MediaPlayerProvider>
+    <div className="flex min-h-screen flex-col pb-20 md:flex-row">
       <aside className="flex shrink-0 flex-row items-center gap-1 overflow-x-auto border-b border-white/10 bg-zinc-950/70 p-2 backdrop-blur-xl md:w-60 md:flex-col md:items-stretch md:border-r md:border-b-0 md:p-4">
         <div className="hidden px-2 pb-4 md:block">
           <div className="text-base font-semibold tracking-tight text-white">{t("app.title")}</div>
@@ -175,6 +196,7 @@ export function App() {
       </aside>
 
       <main className="flex flex-1 flex-col gap-4 p-4 md:p-8">
+        <PwaInstallBanner />
         <ProximityHandoffBanner
           suggestion={handoff.proximitySuggestion}
           onAccept={(s) => void handleAcceptProximity(s)}
@@ -245,6 +267,8 @@ export function App() {
         onApprove={() => void handoff.approvePending()}
         onReject={() => void handoff.rejectPending()}
       />
+      <AppOverlaysHost />
     </div>
+    </MediaPlayerProvider>
   );
 }
