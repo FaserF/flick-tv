@@ -20,6 +20,7 @@ import { ContinuityDockBar } from "./components/handoff/ContinuityDockBar";
 import { ProximityHandoffBanner } from "./components/handoff/ProximityHandoffBanner";
 import { WanApprovalDialog } from "./components/handoff/WanApprovalDialog";
 import { PwaInstallBanner } from "./components/PwaInstallBanner";
+import { APP_IDENTITY } from "./config/appIdentity";
 import { MediaPlayerProvider, useMediaPlayer } from "./media/MediaPlayerContext";
 import { MediaPlayerBar } from "./components/media/MediaPlayerBar";
 import { ImmersivePlayerOverlay } from "./components/media/ImmersivePlayerOverlay";
@@ -143,7 +144,7 @@ export function App() {
   const mergedHealth: HubHealth | null = health
     ? { ...health, features: { ...health.features, ...featureOverrides } }
     : Object.keys(featureOverrides).length > 0
-      ? { status: "offline", service: "smarthome-launcher-hub", features: featureOverrides, upstreams: {} }
+      ? { status: "offline", service: APP_IDENTITY.serviceId, features: featureOverrides, upstreams: {} }
       : null;
 
   const features = mergedHealth?.features;

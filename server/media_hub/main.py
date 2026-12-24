@@ -14,6 +14,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from server.config import APP_DISPLAY_NAME, DEFAULT_PORT
+
 from .audio_pipeline import AudioPipeline
 from .auth import AuthManager
 from .cache import MediaCacheService
@@ -47,7 +49,7 @@ from .users import UserStateManager
 from .vault import ProviderVault
 
 DATA_DIR = Path(os.getenv("DATA_DIR", "/data"))
-PORT = int(os.getenv("PORT", "8198"))
+PORT = int(os.getenv("PORT", str(DEFAULT_PORT)))
 APP_VERSION = os.getenv("APP_VERSION", "1.0.0")
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -294,7 +296,7 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 app = create_addon_app(
-    title="Smart Home Launcher Hub",
+    title=APP_DISPLAY_NAME,
     version=APP_VERSION,
     ws_bus=state.ws_bus,
     lifespan_hook=_lifespan,
@@ -338,4 +340,4 @@ async def serve_index() -> HTMLResponse:
     index_file = STATIC_DIR / "index.html"
     if index_file.is_file():
         return HTMLResponse(index_file.read_text(encoding="utf-8"))
-    return HTMLResponse("<h1>Smart Home Launcher Hub</h1>")
+    return HTMLResponse(f"<h1>{APP_DISPLAY_NAME}</h1>")

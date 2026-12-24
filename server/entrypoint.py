@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Process supervisor starting Media Hub, Hermes Hub, and the unified Gateway."""
+"""Process supervisor starting hub engines and gateway (or thin-proxy mode)."""
 
 from __future__ import annotations
 
@@ -12,9 +12,16 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
-from server.gateway import env_bool
+from server.config import (
+    DEFAULT_HERMES_INTERNAL_PORT,
+    DEFAULT_MEDIA_INTERNAL_PORT,
+    DEFAULT_PORT,
+    get_app_identity,
+    get_feature_flags,
+    get_upstream_hub_url,
+)
 
-log = logging.getLogger("smarthome_hub.entrypoint")
+log = logging.getLogger("hub.entrypoint")
 
 RESTART_BASE_DELAY_S = 2.0
 RESTART_MAX_DELAY_S = 60.0
@@ -41,22 +48,38 @@ def _spawn(cmd: list[str], env: dict[str, str], name: str) -> subprocess.Popen[A
 def main() -> int:
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO").upper())
     base_env = os.environ.copy()
-    children: list[_ManagedChild] = []
+    identity = get_app_identity()
+    flags = get_feature_flags()
+    upstream_hub_url = get_upstream_hub_url()
+    mode = "thin-proxy" if upstream_hub_url else "full"
 
-    media_port = base_env.get("MEDIA_HUB_INTERNAL_PORT", "8199")
-    hermes_port = base_env.get("HERMES_HUB_INTERNAL_PORT", "8091")
-    gateway_port = base_env.get("HUB_PORT", "8198")
+    media_port = base_env.get("MEDIA_HUB_INTERNAL_PORT", str(DEFAULT_MEDIA_INTERNAL_PORT))
+    hermes_port = base_env.get("HERMES_HUB_INTERNAL_PORT", str(DEFAULT_HERMES_INTERNAL_PORT))
+    gateway_port = base_env.get("HUB_PORT", str(DEFAULT_PORT))
     now = time.monotonic()
 
-    if env_bool("HUB_ENABLE_MEDIA", True):
-        env_m = dict(base_env, PORT=media_port)
-        cmd_m = [sys.executable, "-m", "uvicorn", "server.media_hub.main:app", "--host", "127.0.0.1", "--port", media_port]
-        children.append(_ManagedChild("media_hub", cmd_m, env_m, _spawn(cmd_m, env_m, "media_hub"), now))
+    enabled_list = ",".join(k for k, v in flags.items() if v) or "none"
+    log.info(
+        "Starting %s (slug=%s, mode=%s, port=%s, features=%s%s)",
+        identity.display_name,
+        identity.slug,
+        mode,
+        gateway_port,
+        enabled_list,
+        f", upstream={upstream_hub_url}" if upstream_hub_url else "",
+    )
 
-    if env_bool("HUB_ENABLE_HERMES", True):
-        env_h = dict(base_env, PORT=hermes_port, HUB_PORT=hermes_port)
-        cmd_h = [sys.executable, "-m", "server.hermes_hub.main"]
-        children.append(_ManagedChild("hermes_hub", cmd_h, env_h, _spawn(cmd_h, env_h, "hermes_hub"), now))
+    children: list[_ManagedChild] = []
+    if not upstream_hub_url:
+        if flags["media"]:
+            env_m = dict(base_env, PORT=media_port)
+            cmd_m = [sys.executable, "-m", "uvicorn", "server.media_hub.main:app", "--host", "127.0.0.1", "--port", media_port]
+            children.append(_ManagedChild("media_hub", cmd_m, env_m, _spawn(cmd_m, env_m, "media_hub"), now))
+
+        if flags["hermes"]:
+            env_h = dict(base_env, PORT=hermes_port, HUB_PORT=hermes_port)
+            cmd_h = [sys.executable, "-m", "server.hermes_hub.main"]
+            children.append(_ManagedChild("hermes_hub", cmd_h, env_h, _spawn(cmd_h, env_h, "hermes_hub"), now))
 
     env_g = dict(
         base_env,

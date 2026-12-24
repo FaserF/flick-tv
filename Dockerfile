@@ -2,6 +2,7 @@
 # Builds unified React 19 EN+DE Web PWA + Python Media Hub (FastAPI) & Hermes Hub (aiohttp) gateway.
 
 FROM node:24-alpine AS web-builder
+COPY app-identity.json /app-identity.json
 WORKDIR /web
 COPY web/package*.json web/.npmrc* ./
 RUN npm install --no-audit --no-fund --legacy-peer-deps
@@ -40,6 +41,7 @@ COPY server/requirements.txt ./server/requirements.txt
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir -r server/requirements.txt
 
+COPY app-identity.json ./app-identity.json
 COPY server/ ./server/
 COPY plugins/ ./plugins/
 COPY --from=web-builder /web/dist ./web/dist

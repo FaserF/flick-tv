@@ -1,13 +1,49 @@
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
+const identityPath = resolve(__dirname, "../app-identity.json");
+const appIdentity = JSON.parse(readFileSync(identityPath, "utf-8")) as {
+  displayName: string;
+  shortName: string;
+  subtitle: string;
+  description: string;
+  slug: string;
+  serviceId: string;
+  imageRepo: string;
+  repoSlug: string;
+  packageId: string;
+  defaultPort: number;
+};
+
 export default defineConfig({
   base: "./",
+  define: {
+    __APP_IDENTITY__: JSON.stringify(appIdentity),
+  },
   plugins: [
     react(),
     tailwindcss(),
+    {
+      name: "app-identity-html-and-manifest",
+      transformIndexHtml(html) {
+        return html.replace(/<title>.*?<\/title>/, `<title>${appIdentity.displayName}</title>`);
+      },
+      generateBundle() {
+        const manifestPath = resolve(__dirname, "public/manifest.webmanifest");
+        const manifest = JSON.parse(readFileSync(manifestPath, "utf-8")) as Record<string, unknown>;
+        manifest.name = appIdentity.displayName;
+        manifest.short_name = appIdentity.shortName;
+        manifest.description = appIdentity.description;
+        this.emitFile({
+          type: "asset",
+          fileName: "manifest.webmanifest",
+          source: `${JSON.stringify(manifest, null, 2)}\n`,
+        });
+      },
+    },
     {
       name: "cast-receiver-dev-alias",
       configureServer(server) {
@@ -37,8 +73,8 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      "/api": "http://127.0.0.1:8198",
-      "/ws": { target: "ws://127.0.0.1:8198", ws: true },
+      "/api": `http://127.0.0.1:${appIdentity.defaultPort}`,
+      "/ws": { target: `ws://127.0.0.1:${appIdentity.defaultPort}`, ws: true },
     },
   },
 });

@@ -1,0 +1,16 @@
+{
+  "displayName": "Smart Home Launcher Hub",
+  "shortName": "Launcher Hub",
+  "subtitle": "Unified Smart Home, Media & AI Hub",
+  "description": "Unified Super-App Hub for Media, Live Radio, Smart Home, TV Remote, and AI.",
+  "slug": "smarthome-hub",
+  "serviceId": "smarthome-launcher-hub",
+  "imageRepo": "ghcr.io/faserf/smarthome-launcher-hub",
+  "repoSlug": "FaserF/smarthome-launcher",
+  "packageId": "de.fabiseitz.launcher",
+  "mdnsService": "_mediahub-hub._tcp.local.",
+  "defaultHost": "0.0.0.0",
+  "defaultPort": 8198,
+  "mediaInternalPort": 8199,
+  "hermesInternalPort": 8091
+}

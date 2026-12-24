@@ -18,7 +18,29 @@ from typing import Any
 import aiohttp
 from aiohttp import WSMsgType, web
 
-log = logging.getLogger("smarthome_hub.gateway")
+from server.config import (
+    DEFAULT_HERMES_INTERNAL_PORT,
+    DEFAULT_HOST,
+    DEFAULT_MEDIA_INTERNAL_PORT,
+    DEFAULT_PORT,
+    FEATURE_FLAG_KEYS,
+    env_bool,
+    get_app_identity,
+    get_feature_flags,
+    get_upstream_hub_url,
+)
+
+__all__ = [
+    "FEATURE_FLAG_KEYS",
+    "MEDIA_HUB_PREFIXES",
+    "create_gateway_app",
+    "env_bool",
+    "get_feature_flags",
+    "main",
+    "resolve_upstream",
+]
+
+log = logging.getLogger("hub.gateway")
 
 KEY_MEDIA_URL = web.AppKey("media_url", str)
 KEY_HERMES_URL = web.AppKey("hermes_url", str)
@@ -72,16 +94,6 @@ MEDIA_HUB_PREFIXES: tuple[str, ...] = (
     "/ws/playback",
 )
 
-FEATURE_FLAG_KEYS: tuple[str, ...] = (
-    "HUB_ENABLE_MEDIA",
-    "HUB_ENABLE_HERMES",
-    "HUB_ENABLE_WEBHOOKS",
-    "HUB_ENABLE_CALLS",
-    "HUB_ENABLE_FINANCE",
-    "HUB_ENABLE_OCR",
-    "HUB_ENABLE_SHOP",
-)
-
 HOP_BY_HOP_HEADERS = frozenset(
     {
         "connection",
@@ -95,25 +107,6 @@ HOP_BY_HOP_HEADERS = frozenset(
         "host",
     }
 )
-
-
-def env_bool(name: str, default: bool) -> bool:
-    raw = os.environ.get(name)
-    if raw is None or raw.strip() == "":
-        return default
-    return raw.strip().lower() in ("1", "true", "yes", "on")
-
-
-def get_feature_flags() -> dict[str, bool]:
-    return {
-        "media": env_bool("HUB_ENABLE_MEDIA", True),
-        "hermes": env_bool("HUB_ENABLE_HERMES", True),
-        "webhooks": env_bool("HUB_ENABLE_WEBHOOKS", True),
-        "calls": env_bool("HUB_ENABLE_CALLS", True),
-        "finance": env_bool("HUB_ENABLE_FINANCE", False),
-        "ocr": env_bool("HUB_ENABLE_OCR", False),
-        "shop": env_bool("HUB_ENABLE_SHOP", False),
-    }
 
 
 def resolve_upstream(path: str, media_url: str, hermes_url: str) -> tuple[str, str]:
@@ -136,9 +129,16 @@ def create_gateway_app(
     media_url: str | None = None,
     hermes_url: str | None = None,
     static_dir: Path | None = None,
+    upstream_url: str | None = None,
 ) -> web.Application:
-    resolved_media = (media_url or os.environ.get("MEDIA_HUB_INTERNAL_URL", "http://127.0.0.1:8199")).rstrip("/")
-    resolved_hermes = (hermes_url or os.environ.get("HERMES_HUB_INTERNAL_URL", "http://127.0.0.1:8091")).rstrip("/")
+    identity = get_app_identity()
+    resolved_upstream = (upstream_url if upstream_url is not None else get_upstream_hub_url()).rstrip("/")
+    resolved_media = (
+        media_url or os.environ.get("MEDIA_HUB_INTERNAL_URL", f"http://127.0.0.1:{DEFAULT_MEDIA_INTERNAL_PORT}")
+    ).rstrip("/")
+    resolved_hermes = (
+        hermes_url or os.environ.get("HERMES_HUB_INTERNAL_URL", f"http://127.0.0.1:{DEFAULT_HERMES_INTERNAL_PORT}")
+    ).rstrip("/")
     resolved_static = static_dir or Path(os.environ.get("HUB_STATIC_DIR", str(Path(__file__).resolve().parent.parent / "web" / "dist")))
 
     app = web.Application(client_max_size=64 * 1024 * 1024)
@@ -160,6 +160,19 @@ def create_gateway_app(
     async def handle_health(request: web.Request) -> web.Response:
         flags = get_feature_flags()
         session: aiohttp.ClientSession = request.app[KEY_HTTP_SESSION]
+        if resolved_upstream:
+            probe = await _probe(session, f"{resolved_upstream}/api/health")
+            return web.json_response(
+                {
+                    "status": "ok" if probe.get("ok") else "degraded",
+                    "service": identity.service_id,
+                    "canonical_name": identity.slug,
+                    "display_name": identity.display_name,
+                    "mode": "thin-proxy",
+                    "features": flags,
+                    "upstreams": {"hub": probe},
+                }
+            )
         checks: dict[str, Any] = {}
         if flags["media"]:
             checks["media_hub"] = await _probe(session, f"{resolved_media}/api/health")
@@ -168,7 +181,10 @@ def create_gateway_app(
         return web.json_response(
             {
                 "status": "ok",
-                "service": "smarthome-launcher-hub",
+                "service": identity.service_id,
+                "canonical_name": identity.slug,
+                "display_name": identity.display_name,
+                "mode": "full",
                 "features": flags,
                 "upstreams": checks,
             }
@@ -224,12 +240,15 @@ def create_gateway_app(
         return ws_server
 
     async def handle_proxy(request: web.Request) -> web.StreamResponse:
-        service, base = resolve_upstream(request.path, resolved_media, resolved_hermes)
-        flags = get_feature_flags()
-        if service == "media_hub" and not flags["media"]:
-            return web.json_response({"error": "media_hub disabled"}, status=503)
-        if service == "hermes_hub" and not flags["hermes"]:
-            return web.json_response({"error": "hermes_hub disabled"}, status=503)
+        if resolved_upstream:
+            service, base = ("hub", resolved_upstream)
+        else:
+            service, base = resolve_upstream(request.path, resolved_media, resolved_hermes)
+            flags = get_feature_flags()
+            if service == "media_hub" and not flags["media"]:
+                return web.json_response({"error": "media_hub disabled"}, status=503)
+            if service == "hermes_hub" and not flags["hermes"]:
+                return web.json_response({"error": "hermes_hub disabled"}, status=503)
 
         target_url = f"{base}{request.rel_url}"
         if request.headers.get("Upgrade", "").lower() == "websocket":
@@ -273,7 +292,7 @@ def create_gateway_app(
         index = resolved_static / "index.html"
         if index.is_file():
             return web.FileResponse(index)
-        return web.json_response({"service": "smarthome-launcher-hub", "status": "spa_not_built"}, status=200)
+        return web.json_response({"service": identity.service_id, "canonical_name": identity.slug, "status": "spa_not_built"}, status=200)
 
     app.router.add_get("/api/health", handle_health)
     app.router.add_route("*", "/api/{tail:.*}", handle_proxy)
@@ -286,9 +305,11 @@ def create_gateway_app(
 
 def main() -> None:
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO").upper())
-    host = os.environ.get("HUB_HOST", "0.0.0.0")
-    port = int(os.environ.get("HUB_PORT", "8198"))
-    log.info("Starting Smart Home Launcher unified gateway on %s:%s", host, port)
+    identity = get_app_identity()
+    host = os.environ.get("HUB_HOST", DEFAULT_HOST)
+    port = int(os.environ.get("HUB_PORT", str(DEFAULT_PORT)))
+    mode = "thin-proxy" if get_upstream_hub_url() else "full"
+    log.info("Starting %s gateway (slug=%s, mode=%s) on %s:%s", identity.display_name, identity.slug, mode, host, port)
     web.run_app(create_gateway_app(), host=host, port=port, access_log=None)
 
 
