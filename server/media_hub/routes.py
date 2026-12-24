@@ -30,6 +30,7 @@ from .routes_extensions import build_extensions_router
 from .routes_handoff import build_handoff_router
 from .routes_library import build_library_router
 from .routes_playback import build_playback_router
+from .routes_plugin_sync import build_plugin_sync_router
 from .routes_settings import build_settings_router
 from .routes_sync_outbox import build_sync_outbox_router
 from .routes_synthesis import build_synthesis_router
@@ -66,6 +67,7 @@ def build_router(state: Any) -> APIRouter:
     from pathlib import Path
 
     router.include_router(build_backups_router(state, _get_user, Path(_os.getenv("DATA_DIR", "/data"))))
+    router.include_router(build_plugin_sync_router(state, _get_user, Path(_os.getenv("DATA_DIR", "/data"))))
     router.include_router(build_synthesis_router(state, _get_user, _get_admin))
     router.include_router(build_sync_outbox_router(state, _get_user))
     router.include_router(build_video_router(state, _get_user))
@@ -79,6 +81,31 @@ def build_router(state: Any) -> APIRouter:
             "anonymous_only": principal.role == "guest",
         }
         return payload
+
+    @router.get("/api/playback/state", dependencies=user_auth)
+    async def get_playback_state_alias() -> dict[str, Any]:
+        """Web SPA alias matching `/api/v1/playback/state`."""
+        return dict(getattr(state, "_last_playback", {"state": "idle"}))
+
+    @router.get("/api/backups/list", dependencies=user_auth)
+    async def list_backups_alias(device_id: str = "default") -> dict[str, Any]:
+        """Web SPA alias listing backup metadata for SmartHomeView."""
+        from pathlib import Path as _Path
+
+        safe_dev = "".join(c for c in device_id.strip() if c.isalnum() or c in "._-")[:64] or "default"
+        base_dir = _Path(_os.getenv("DATA_DIR", "/data")) / "launcher_backups" / safe_dev
+        items: list[dict[str, Any]] = []
+        if base_dir.is_dir():
+            import json as _json
+
+            for meta_path in sorted(base_dir.glob("*.json"), reverse=True):
+                try:
+                    meta = _json.loads(meta_path.read_text(encoding="utf-8"))
+                    if isinstance(meta, dict):
+                        items.append(meta)
+                except (OSError, ValueError):
+                    continue
+        return {"device_id": safe_dev, "backups": items}
 
     @router.get("/api/v1/guides/custom-extension", dependencies=admin_auth)
     async def get_custom_extension_guide() -> dict[str, Any]:

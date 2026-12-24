@@ -34,6 +34,7 @@ MEDIA_HUB_PREFIXES: tuple[str, ...] = (
     "/api/settings/media",
     "/api/handoff/",
     "/api/pass/",
+    "/api/v1/launcher/plugins/sync",
     "/ws/playback",
 )
 

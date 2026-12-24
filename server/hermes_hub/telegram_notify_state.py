@@ -139,8 +139,21 @@ def normalize_du_and_html(text: str, expandable_details: str | None = None) -> s
             out = out.replace(formal, informal)
         if not has_html:
             out = html.escape(out)
+            out = re.sub(r"\*\*([^\n*]+?)\*\*", r"<b>\1</b>", out)
         if expandable_details:
-            out = f"{out}\n<blockquote expandable>{html.escape(expandable_details)}</blockquote>"
+            det = expandable_details.replace("für Ihnen", "für dich")
+            for formal, informal in (
+                ("Können Sie", "Kannst du"),
+                ("Möchten Sie", "Möchtest du"),
+                ("Bitte prüfen Sie", "Bitte prüfe"),
+                ("für Sie", "für dich"),
+                ("Ihnen", "dir"),
+                ("Ihre ", "deine "),
+                ("Ihren ", "deinen "),
+                ("Ihr ", "dein "),
+            ):
+                det = det.replace(formal, informal)
+            out = f"{out}\n<blockquote expandable>{html.escape(det)}</blockquote>"
         return out
 
 

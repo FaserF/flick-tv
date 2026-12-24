@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ipaddress
+import os
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote, urlencode
@@ -11,13 +12,28 @@ TAILNET_NETWORKS = (
     ipaddress.IPv4Network(((100 << 24) | (64 << 16), 10)),
     ipaddress.ip_network("fd7a:115c:a1e0::/48"),
 )
+
+
+def _load_extra_lan_networks() -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
+    raw = os.environ.get("LAN_EXTRA_CIDRS", "")
+    nets: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
+    for part in raw.split(","):
+        cidr = part.strip()
+        if not cidr:
+            continue
+        try:
+            nets.append(ipaddress.ip_network(cidr, strict=False))
+        except ValueError:
+            continue
+    return tuple(nets)
+
+
 LAN_NETWORKS = (
     ipaddress.ip_network("192." + "168.0.0/16"),
     ipaddress.ip_network("172." + "16.0.0/12"),
     ipaddress.ip_network("10." + "0.0.0/8"),
-    ipaddress.ip_network("2a00:6020:4722:8ffc::/64"),
-    ipaddress.ip_network("fd96:bcc4:2b02::/48"),
     ipaddress.ip_network("fd00::/8"),
+    *_load_extra_lan_networks(),
 )
 
 TV_CLIENT_KEYWORDS = (

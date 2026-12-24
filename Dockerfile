@@ -9,6 +9,7 @@ COPY web/ ./
 RUN npm run build
 
 FROM python:3.14-slim AS runtime
+COPY --from=node:24-slim /usr/local/bin/node /usr/local/bin/node
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     DEBIAN_FRONTEND=noninteractive \

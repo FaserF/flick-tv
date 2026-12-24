@@ -28,18 +28,17 @@ DELL_WORKER_WATTS = 45.0  # i5-6300HQ on-demand
 GAMING_PC_RTX_WATTS = 170.0  # i5-12400F + RTX 3060 on-demand
 KWH_COST_USD = 0.32
 
-TAILNET_HOST_RE = re.compile(r"^[a-z0-9-]+(\.tailnet)?\.fabiseitz\.de$", re.IGNORECASE)
+TAILNET_HOST_RE = re.compile(
+    os.environ.get("TAILNET_HOST_PATTERN", r"^[a-z0-9-]+\.tailnet\.example$"),
+    re.IGNORECASE,
+)
 
 
 def _redact_path(p: str) -> str:
     if not p:
         return ""
-    return (
-        p.replace("/opt/docker/stacks/jarvis", "<STACK_ROOT>")
-        .replace(os.path.expanduser("~"), "~")
-        .replace("c:\\Users\\fabia", "~")
-        .replace("C:\\Users\\fabia", "~")
-    )
+    cleaned = p.replace(os.environ.get("STACK_ROOT", "/opt/docker/stacks/hub"), "<STACK_ROOT>").replace(os.path.expanduser("~"), "~")
+    return re.sub(r"[A-Za-z]:\\Users\\[^\\]+", "~", cleaned)
 
 
 def compute_savings_metrics() -> dict[str, Any]:

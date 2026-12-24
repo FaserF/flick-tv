@@ -45,20 +45,19 @@ async def _proxy_hermes_agora(method: str, path: str, payload: dict[str, Any] | 
         ) as resp:
             data = await resp.json()
             return web.json_response(data, status=resp.status)
-    except aiohttp.ClientConnectorError:
-        # Fallback simulated response if Agora plugin is still initializing
-        log.debug("Hermes Agora proxy connector fallback for %s", path)
+    except aiohttp.ClientConnectorError as exc:
+        log.warning("Hermes Agora daemon unreachable for %s: %s", path, exc)
         return web.json_response(
             {
-                "status": "offline_fallback",
-                "message": "Hermes Agora daemon initializing or running locally",
+                "error": "upstream_unavailable",
+                "message": "Hermes Agora daemon unreachable",
                 "path": path,
             },
-            status=200,
+            status=503,
         )
     except Exception as exc:
         log.warning("Hermes Agora proxy error: %s", exc)
-        return web.json_response({"error": str(exc)}, status=502)
+        return web.json_response({"error": "upstream_error"}, status=502)
 
 
 @agora_routes.get("/api/agora/projects")

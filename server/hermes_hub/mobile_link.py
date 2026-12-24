@@ -33,6 +33,8 @@ from .mobile_link_helpers import (  # noqa: F401
     find_matching_ws_connection,
     get_server_fingerprint,
     handle_ws_text_frame,
+    is_paired_owner_bypass_allowed,
+    is_verified_owner_request,
     is_virtual_device_id,
     resolve_filter_script,
 )
@@ -146,14 +148,16 @@ async def dispatch_mobile_command(
     session_id = str(params.get("session_id") or "").strip()
     is_crit, cat = classify_mobile_action(action, params)
     is_virtual = is_virtual_device_id(target_id)
+    owner_direct = is_paired_owner_bypass_allowed(target_id, params, _DEVICES)
 
-    if is_crit and not is_virtual and not (session_id and is_session_approved(session_id)):
+    if is_crit and not is_virtual and not owner_direct and not (session_id and is_session_approved(session_id)):
         return build_session_gate_block(target_id, action, cat, session_id, _DEVICES, _send_telegram, TOPIC_OFFICE)
 
+    wire_params = {k: v for k, v in params.items() if k != "_owner_authenticated"}
     ws, target_id = find_matching_ws_connection(target_id, is_virtual, _WS_CONNECTIONS)
 
     req_id = f"rpc_{uuid.uuid4().hex[:10]}"
-    frame = {"jsonrpc": "2.0", "id": req_id, "method": action, "params": params}
+    frame = {"jsonrpc": "2.0", "id": req_id, "method": action, "params": wire_params}
 
     if ws is not None and not ws.closed:
         loop = asyncio.get_running_loop()
@@ -356,7 +360,12 @@ async def mobile_command_api(request: web.Request) -> web.Response:
     action = str(body.get("action") or body.get("method") or "").strip()
     if not action:
         return web.json_response({"error": "missing action"}, status=400)
-    params = body.get("params") if isinstance(body.get("params"), dict) else body
+    raw_params = body.get("params") if isinstance(body.get("params"), dict) else body
+    params = {k: v for k, v in raw_params.items() if k != "_owner_authenticated"}
+    if body.get("caller"):
+        params["caller"] = body["caller"]
+    if is_verified_owner_request(request):
+        params["_owner_authenticated"] = True
     res = await dispatch_mobile_command(
         action=action, params=params, device_id=body.get("device_id"), timeout=float(body.get("timeout", 15.0))
     )

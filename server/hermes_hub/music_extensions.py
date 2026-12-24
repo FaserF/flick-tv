@@ -335,3 +335,57 @@ async def api_hermes_music_extension_page(request: web.Request) -> web.Response:
         rec["storage"] = res["storage"]
         _write_state(state)
     return web.json_response({"ok": bool(res.get("ok")), "page": res.get("result"), "logs": res.get("logs"), "error": res.get("error")})
+
+
+@music_ext_routes.get("/api/v1/launcher/plugins/sync")
+async def api_get_launcher_plugin_sync(request: web.Request) -> web.Response:
+    """Return merged plugin sync ledger (aiohttp parity for standalone hermes_hub mode)."""
+    uid = request_user(request)
+    if not uid:
+        return web.json_response({"error": "unauthorized"}, status=401)
+    from pathlib import Path
+
+    from server.media_hub.routes_plugin_sync import (
+        bridge_hermes_music_extensions,
+        load_ledger,
+        save_ledger,
+    )
+
+    from .config import DATA_DIR
+
+    data_dir = Path(DATA_DIR)
+    ledger = load_ledger(data_dir, uid)
+    ledger = bridge_hermes_music_extensions(ledger, uid)
+    save_ledger(data_dir, uid, ledger)
+    return web.json_response(ledger)
+
+
+@music_ext_routes.post("/api/v1/launcher/plugins/sync")
+async def api_post_launcher_plugin_sync(request: web.Request) -> web.Response:
+    """Merge incoming plugin sync ledger and bridge AUDIO_EXTENSION state (aiohttp parity)."""
+    uid = request_user(request)
+    if not uid:
+        return web.json_response({"error": "unauthorized"}, status=401)
+    try:
+        body = await request.json()
+    except (ValueError, TypeError):
+        return web.json_response({"error": "invalid json"}, status=400)
+    if not isinstance(body, dict):
+        return web.json_response({"error": "json object required"}, status=400)
+    from pathlib import Path
+
+    from server.media_hub.routes_plugin_sync import (
+        bridge_hermes_music_extensions,
+        load_ledger,
+        merge_ledgers,
+        save_ledger,
+    )
+
+    from .config import DATA_DIR
+
+    data_dir = Path(DATA_DIR)
+    server = load_ledger(data_dir, uid)
+    merged = merge_ledgers(server, body)
+    merged = bridge_hermes_music_extensions(merged, uid)
+    save_ledger(data_dir, uid, merged)
+    return web.json_response(merged)

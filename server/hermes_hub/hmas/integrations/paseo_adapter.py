@@ -12,6 +12,14 @@ from ..core.config import PASEO_API_KEY, PASEO_SERVER_URL
 log = logging.getLogger("hmas.paseo")
 
 
+class PaseoUpstreamError(RuntimeError):
+    """Raised when Paseo upstream fails or is unreachable."""
+
+    def __init__(self, message: str, status_code: int = 502) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
 class PaseoAdapter:
     """Dispatches autonomous coding jobs to Paseo worker nodes."""
 
@@ -28,7 +36,7 @@ class PaseoAdapter:
     async def spawn_session(
         self,
         prompt: str,
-        repo: str = "Jarvis",
+        repo: str = "smarthome-launcher",
         branch: str | None = None,
         timeout_minutes: int = 30,
     ) -> dict[str, Any]:
@@ -40,17 +48,23 @@ class PaseoAdapter:
             "branch": branch or f"auto/hmas-feature-{int(timeout_minutes)}",
             "timeout_minutes": timeout_minutes,
         }
-        async with aiohttp.ClientSession() as session:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
             try:
                 async with session.post(url, headers=self._get_headers(), json=payload) as resp:
                     if resp.status == 200:
                         return await resp.json()
                     err = await resp.text()
                     log.warning("Paseo spawn returned %s: %s", resp.status, err[:200])
-                    return {"session_id": f"mock-paseo-{repo}", "status": "simulated", "branch": payload["branch"]}
-            except Exception as exc:
-                log.warning("Paseo connection failed, returning fallback session: %s", exc)
-                return {"session_id": f"mock-paseo-{repo}", "status": "simulated", "branch": payload["branch"]}
+                    raise PaseoUpstreamError(
+                        f"Paseo spawn failed with HTTP {resp.status}",
+                        status_code=502 if resp.status >= 500 else 502,
+                    )
+            except aiohttp.ClientConnectorError as exc:
+                log.warning("Paseo unreachable at %s: %s", self.server_url, exc)
+                raise PaseoUpstreamError("Paseo worker node unreachable", status_code=503) from exc
+            except aiohttp.ClientError as exc:
+                log.warning("Paseo request error: %s", exc)
+                raise PaseoUpstreamError("Paseo upstream request failed", status_code=502) from exc
 
 
 paseo_adapter = PaseoAdapter()

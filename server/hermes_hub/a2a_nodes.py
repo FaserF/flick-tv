@@ -91,7 +91,7 @@ A2A_NODES: dict[str, dict[str, Any]] = {
                 "tags": ["windows", "desktop"],
             },
         ],
-        "default_workspace": "C:\\Users\\fabia\\GitHub\\Jarvis",
+        "default_workspace": os.environ.get("WIN_WORKSPACE_DIR", "~/GitHub/workspace"),
         "capabilities": ["windows", "gpu", "cuda", "rtx3060"],
     },
     "colab": {

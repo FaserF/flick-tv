@@ -212,27 +212,27 @@ def build_company_organigram() -> dict:
         )
 
     founder = {
-        "id": "fabian-seitz",
-        "name": "Smart Home Launcher Contributors",
+        "id": os.getenv("COMPANY_OWNER_ID", "owner"),
+        "name": os.getenv("COMPANY_OWNER_NAME", "Smart Home Launcher Contributors"),
         "title": "Owner & System Architect",
         "role": "Chief Decision Maker & Principal",
         "type": "human",
         "avatar": "👑",
         "status": "Online (Principal)",
-        "location": "Zorneding / Remote",
+        "location": os.getenv("COMPANY_OWNER_LOCATION", "Remote"),
         "direct_reports": ["hermes"],
     }
 
     ceo = {
         "id": "hermes",
-        "name": "Hermes (Jarvis)",
+        "name": "Hermes",
         "title": "Chief Executive Agent / Managing Director",
         "role": "General Intake, Router, Conductor & Executive Orchestrator",
         "type": "ai_lead",
         "avatar": "⚡",
         "status": "Active 24/7",
         "model": "Kilo / Hermes Hybrid Cascade",
-        "reports_to": "fabian-seitz",
+        "reports_to": os.getenv("COMPANY_OWNER_ID", "owner"),
         "manages_count": len(employees),
     }
 

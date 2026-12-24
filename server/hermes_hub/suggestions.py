@@ -55,16 +55,17 @@ async def query_live_ha_context() -> dict[str, Any]:
     if _HA_CACHE["data"] and (now - _HA_CACHE["ts"] < _HA_CACHE_TTL):
         return _HA_CACHE["data"]
 
+    import os
+
+    pc_entity = os.getenv("DESKTOP_POWER_ENTITY", "input_boolean.desktop_power")
     template = (
         "{% set on_lights_all = states.light | selectattr('state','eq','on')"
-        " | rejectattr('entity_id','search','xiaomi_ax3600')"
         " | rejectattr('entity_id','search','_segment_')"
-        " | rejectattr('entity_id','in',['light.stehlampe_oben','light.stehlampe_unten'])"
         " | list %}"
         "{% set on_lights_vis = on_lights_all | rejectattr('entity_id','is_hidden_entity') | list %}"
         "{% set on_lights = on_lights_vis | map(attribute='name') | list %}"
         "{% set on_light_ids = on_lights_vis | map(attribute='entity_id') | list %}"
-        "{% set pc = states('input_boolean.fabian_pc_strom') %}"
+        f"{{% set pc = states('{pc_entity}') %}}"
         "{% set media = states.media_player | selectattr('state','in',['playing','paused']) | map(attribute='name') | list %}"
         "{% set media_ids = states.media_player | selectattr('state','in',['playing','paused']) | map(attribute='entity_id') | list %}"
         "lights={{ on_lights | join(';;;') }}|||light_ids={{ on_light_ids | join(';;;') }}|||pc={{ pc }}|||media={{ media | join(';;;') }}|||media_ids={{ media_ids | join(';;;') }}"
@@ -255,8 +256,8 @@ def build_smart_suggestions(
                 "tone": "default",
                 "action_id": "gaming_pc_start",
                 "options": [
-                    {"text": "⚡ WoL Boot", "prompt": "Wake desktop-node via OpenWrt WoL and enable desk power"},
-                    {"text": "🔌 Power Only", "prompt": "Turn on input_boolean.fabian_pc_strom"},
+                    {"text": "⚡ WoL Boot", "prompt": "Wake desktop-node via Wake-on-LAN and enable desk power"},
+                    {"text": "🔌 Power Only", "prompt": "Turn on the configured desktop power switch"},
                 ],
             }
         )
@@ -267,17 +268,17 @@ def build_smart_suggestions(
             {
                 "icon": "🚆",
                 "label": "Commute & Weather Check",
-                "prompt": "How is the S-Bahn connection Zorneding ↔ Starnberg Nord and the weather forecast?",
+                "prompt": "How are upcoming local transit departures and the weather forecast?",
                 "tone": "cyan",
                 "action_id": "commute_check",
                 "options": [
                     {
-                        "text": "🚆 S6 Departures",
-                        "prompt": "Show upcoming S-Bahn departures for Zorneding / Starnberg Nord",
+                        "text": "🚆 Departures",
+                        "prompt": "Show upcoming transit departures for the configured commute route",
                     },
                     {
                         "text": "🌦️ Weather Forecast",
-                        "prompt": "What is the weather forecast today in Zorneding and Starnberg?",
+                        "prompt": "What is the weather forecast today for my configured location?",
                     },
                 ],
             }

@@ -55,28 +55,41 @@ async def handle_inline_callback(request: web.Request) -> web.Response:
     result_message = ""
 
     if callback_data.startswith("wol:"):
+        import os
+
         target = callback_data.split(":", 1)[1]
         if target in ("gaming-pc", "desktop-node"):
-            try:
-                from .smart_home import call_ha_mcp_service
+            wol_entity = os.getenv("DESKTOP_WOL_BUTTON_ENTITY", "").strip()
+            if not wol_entity:
+                result_message = "DESKTOP_WOL_BUTTON_ENTITY is not configured."
+            else:
+                try:
+                    from .smart_home import call_ha_mcp_service
 
-                await call_ha_mcp_service("button", "press", "button.fabian_pc_lan_wake_on_lan")
-                result_message = "⚡ WoL-Signal an deinen Gaming PC (desktop-node) gesendet."
-            except Exception as exc:
-                result_message = f"Fehler beim Senden des WoL-Signals: {exc}"
+                    await call_ha_mcp_service("button", "press", wol_entity)
+                    result_message = "⚡ Wake-on-LAN signal sent to desktop node."
+                except Exception as exc:
+                    log.warning("Desktop WoL error: %s", exc)
+                    result_message = "Failed to send Wake-on-LAN signal."
         elif target in ("dell", "build-worker"):
-            try:
-                from .smart_home import call_ha_mcp_service
+            wol_target = os.getenv("WORKER_WOL_TARGET", "").strip()
+            wol_mac = os.getenv("WORKER_WOL_MAC", "").strip()
+            if not (wol_target and wol_mac):
+                result_message = "WORKER_WOL_TARGET / WORKER_WOL_MAC are not configured."
+            else:
+                try:
+                    from .smart_home import call_ha_mcp_service
 
-                await call_ha_mcp_service(
-                    "openwrt",
-                    "wake_on_lan",
-                    "01KVGA4W9XZ8EXGH8SQWYKQ5W1",
-                    {"mac": "8c:04:ba:0d:87:31", "interface": "br-lan"},
-                )
-                result_message = "⚡ WoL-Signal an den Dell Precision Worker gesendet."
-            except Exception as exc:
-                result_message = f"Fehler bei Dell WoL: {exc}"
+                    await call_ha_mcp_service(
+                        "openwrt",
+                        "wake_on_lan",
+                        wol_target,
+                        {"mac": wol_mac, "interface": os.getenv("WORKER_WOL_INTERFACE", "br-lan")},
+                    )
+                    result_message = "⚡ Wake-on-LAN signal sent to build worker."
+                except Exception as exc:
+                    log.warning("Worker WoL error: %s", exc)
+                    result_message = "Failed to send Wake-on-LAN signal."
     elif callback_data.startswith("ha:"):
         from .smart_home import try_execute_instant_smarthome
 

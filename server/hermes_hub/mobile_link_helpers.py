@@ -213,6 +213,51 @@ def is_virtual_device_id(device_id: str) -> bool:
     return any(k in device_id.lower() for k in ("virtual", "redroid", "google-hermes"))
 
 
+def is_windows_device_target(target_id: str, devices: dict[str, dict[str, Any]]) -> bool:
+    """Return True when the target device is a physical Windows desktop/PC."""
+    low = (target_id or "").lower()
+    if any(k in low for k in ("windows", "win32", "desktop", "gaming-pc", "workstation", "laptop", "notebook")):
+        return True
+    dev = devices.get(normalize_device_id(target_id)) or {}
+    plat = str(dev.get("platform") or "").lower()
+    dcls = str(dev.get("device_class") or "").lower()
+    return plat == "windows" or dcls == "windows"
+
+
+def is_verified_owner_request(request: web.Request) -> bool:
+    """Return True for authenticated interactive owner sessions or paired device tokens (never AI/MCP tokens)."""
+    uid = auth.request_user(request)
+    if uid:
+        from .users import has_perm
+
+        if has_perm(uid, "admin") or has_perm(uid, "manage_users"):
+            return True
+    token = (
+        request.headers.get("X-Device-Token")
+        or request.headers.get("X-Mobile-Token")
+        or request.headers.get("Authorization", "").replace("Bearer ", "").strip()
+    )
+    if not token or token == "desktop-tailnet-peer":
+        return False
+    from .pairing import verify_device_token
+
+    return bool(verify_device_token(token))
+
+
+def is_paired_owner_bypass_allowed(
+    target_id: str,
+    params: dict[str, Any],
+    devices: dict[str, dict[str, Any]],
+) -> bool:
+    """Allow direct control only for verified interactive owner calls targeting non-Windows devices."""
+    if params.get("_owner_authenticated") is not True:
+        return False
+    caller = str(params.get("caller") or "").strip().lower()
+    if caller in ("mcp", "agent", "bot", "webhook", "ai"):
+        return False
+    return not is_windows_device_target(target_id, devices)
+
+
 def find_matching_ws_connection(
     target_id: str,
     is_virtual: bool,

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import re
 import time
 from datetime import datetime
@@ -30,16 +31,19 @@ _S6_TTL = 30.0
 
 
 async def _fetch_dwd_weather() -> dict[str, Any]:
-    """Query official DWD weather for Zorneding/Ebersberg via HA template & BrightSky."""
+    """Query configured weather via Home Assistant template & optional BrightSky coordinates."""
     now = time.time()
     if _DWD_CACHE["data"] and (now - _DWD_CACHE["ts"] < _DWD_TTL):
         return _DWD_CACHE["data"]
 
+    weather_entity = os.getenv("WEATHER_ENTITY_ID", "weather.home")
+    rain_sensor = os.getenv("WEATHER_RAIN_SENSOR", "sensor.precipitation_probability")
+    warn_sensor = os.getenv("WEATHER_WARNING_SENSOR", "sensor.weather_warning_level")
     tpl = (
-        "state={{ states('weather.ebersberg_ebersberg') }}|||"
-        "temp={{ state_attr('weather.ebersberg_ebersberg', 'temperature') }}|||"
-        "rain={{ states('sensor.ebersberg_precipitation_probability_2') }}|||"
-        "warn={{ state_attr('sensor.dwd_weather_warnings_ebersberg_current_warning_level', 'warning_1_name') or states('sensor.dwd_weather_warnings_ebersberg_current_warning_level') }}|||"
+        f"state={{{{ states('{weather_entity}') }}}}|||"
+        f"temp={{{{ state_attr('{weather_entity}', 'temperature') }}}}|||"
+        f"rain={{{{ states('{rain_sensor}') }}}}|||"
+        f"warn={{{{ state_attr('{warn_sensor}', 'warning_1_name') or states('{warn_sensor}') }}}}|||"
         "cal_msg={{ state_attr((states.calendar | map(attribute='entity_id') | first | default('')), 'message') }}|||"
         "cal_start={{ state_attr((states.calendar | map(attribute='entity_id') | first | default('')), 'start_time') }}"
     )
@@ -71,44 +75,47 @@ async def _fetch_dwd_weather() -> dict[str, Any]:
         except ValueError:
             pass
 
-    try:
-        today_str = datetime.now(ZoneInfo("Europe/Berlin")).strftime("%Y-%m-%d")
-        bs_url = f"https://api.brightsky.dev/weather?lat=48.08&lon=11.83&date={today_str}&tz=Europe/Berlin"
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=3.0)) as session:
-            async with session.get(bs_url) as resp:
-                if resp.status == 200:
-                    bs_data = await resp.json(content_type=None)
-                    records = bs_data.get("weather") or []
-                    temps = [float(r["temperature"]) for r in records if r.get("temperature") is not None]
-                    if temps:
-                        temp_min, temp_max = round(min(temps), 1), round(max(temps), 1)
-                    now_iso = datetime.now(ZoneInfo("Europe/Berlin")).strftime("%Y-%m-%dT%H")
-                    cur_idx = next(
-                        (i for i, r in enumerate(records) if str(r.get("timestamp", "")).startswith(now_iso)), 0
-                    )
-                    if records:
-                        cur = records[cur_idx]
-                        if dwd_temp is None and cur.get("temperature") is not None:
-                            dwd_temp = round(float(cur["temperature"]), 1)
-                        if not dwd_cond_key or dwd_cond_key in ("unknown", "unavailable", "none"):
-                            dwd_cond_key = str(cur.get("icon") or cur.get("condition") or "partly-cloudy-day").lower()
-                        if not dwd_rain_prob and cur.get("precipitation_probability") is not None:
-                            dwd_rain_prob = int(cur["precipitation_probability"])
-                        for step in records[cur_idx + 1 : cur_idx + 10 : 2][:4]:
-                            ts_raw = str(step.get("timestamp") or "")
-                            hr = ts_raw[11:16] if len(ts_raw) >= 16 else ""
-                            st_icon, _ = HA_CONDITION_MAP.get(
-                                str(step.get("icon") or step.get("condition") or "").lower(), ("🌤️", "")
-                            )
-                            hourly_strip.append(
-                                {
-                                    "time": hr,
-                                    "icon": st_icon,
-                                    "temp": f"{round(float(step.get('temperature') or dwd_temp or 14.0))}°",
-                                }
-                            )
-    except Exception as exc:
-        log.debug("DWD BrightSky API query fallback: %s", exc)
+    lat = os.getenv("WEATHER_LAT", "").strip()
+    lon = os.getenv("WEATHER_LON", "").strip()
+    if lat and lon:
+        try:
+            today_str = datetime.now(ZoneInfo("Europe/Berlin")).strftime("%Y-%m-%d")
+            bs_url = f"https://api.brightsky.dev/weather?lat={lat}&lon={lon}&date={today_str}&tz=Europe/Berlin"
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=3.0)) as session:
+                async with session.get(bs_url) as resp:
+                    if resp.status == 200:
+                        bs_data = await resp.json(content_type=None)
+                        records = bs_data.get("weather") or []
+                        temps = [float(r["temperature"]) for r in records if r.get("temperature") is not None]
+                        if temps:
+                            temp_min, temp_max = round(min(temps), 1), round(max(temps), 1)
+                        now_iso = datetime.now(ZoneInfo("Europe/Berlin")).strftime("%Y-%m-%dT%H")
+                        cur_idx = next(
+                            (i for i, r in enumerate(records) if str(r.get("timestamp", "")).startswith(now_iso)), 0
+                        )
+                        if records:
+                            cur = records[cur_idx]
+                            if dwd_temp is None and cur.get("temperature") is not None:
+                                dwd_temp = round(float(cur["temperature"]), 1)
+                            if not dwd_cond_key or dwd_cond_key in ("unknown", "unavailable", "none"):
+                                dwd_cond_key = str(cur.get("icon") or cur.get("condition") or "partly-cloudy-day").lower()
+                            if not dwd_rain_prob and cur.get("precipitation_probability") is not None:
+                                dwd_rain_prob = int(cur["precipitation_probability"])
+                            for step in records[cur_idx + 1 : cur_idx + 10 : 2][:4]:
+                                ts_raw = str(step.get("timestamp") or "")
+                                hr = ts_raw[11:16] if len(ts_raw) >= 16 else ""
+                                st_icon, _ = HA_CONDITION_MAP.get(
+                                    str(step.get("icon") or step.get("condition") or "").lower(), ("🌤️", "")
+                                )
+                                hourly_strip.append(
+                                    {
+                                        "time": hr,
+                                        "icon": st_icon,
+                                        "temp": f"{round(float(step.get('temperature') or dwd_temp or 14.0))}°",
+                                    }
+                                )
+        except Exception as exc:
+            log.debug("BrightSky API query fallback: %s", exc)
 
     icon, cond_de = HA_CONDITION_MAP.get(dwd_cond_key, ("🌤️", "Heiter"))
     final_temp = dwd_temp if dwd_temp is not None else 14.0
@@ -153,7 +160,7 @@ async def _fetch_dwd_weather() -> dict[str, Any]:
 
 
 async def _fetch_s6_departures(session: aiohttp.ClientSession) -> dict[str, Any]:
-    """Fetch live real-time S6 S-Bahn departures for Zorneding via local DBF."""
+    """Fetch live real-time transit departures via configured TRANSIT_API_URLS."""
     now = time.time()
     if _S6_CACHE["data"] and (now - _S6_CACHE["ts"] < _S6_TTL):
         return _S6_CACHE["data"]
@@ -186,13 +193,12 @@ async def _fetch_s6_departures(session: aiohttp.ClientSession) -> dict[str, Any]
                             "platform": plat,
                             "cancelled": bool(d.get("isCancelled")),
                         }
-                        if (
-                            any(
-                                k in dest.lower()
-                                for k in ["münchen", "pasing", "ost", "tutzing", "starnberg", "gauting"]
-                            )
-                            or plat == "5"
-                        ):
+                        inbound_keywords = [
+                            k.strip().lower()
+                            for k in os.getenv("TRANSIT_INBOUND_KEYWORDS", "center,central,main").split(",")
+                            if k.strip()
+                        ]
+                        if any(k in dest.lower() for k in inbound_keywords):
                             m_deps.append(entry)
                         else:
                             e_deps.append(entry)
@@ -210,14 +216,14 @@ async def _fetch_s6_departures(session: aiohttp.ClientSession) -> dict[str, Any]
     parts = []
     next_m, next_e = m_deps[0] if m_deps else None, e_deps[0] if e_deps else None
     if next_m:
-        parts.append(_fmt(next_m, "München"))
+        parts.append(_fmt(next_m, next_m["dest"] or "Inbound"))
         if len(m_deps) > 1:
             m2 = m_deps[1]
-            parts.append(f"danach {m2['time']} ({'+' + str(m2['delay']) + 'm' if m2['delay'] > 0 else 'Pünktlich'})")
+            parts.append(f"then {m2['time']} ({'+' + str(m2['delay']) + 'm' if m2['delay'] > 0 else 'On time'})")
     elif next_e:
         parts.append(_fmt(next_e, next_e["dest"]))
 
-    commute_str = " • ".join(parts) if parts else "S6 Zorneding: Pünktlich nach Fahrplan"
+    commute_str = " • ".join(parts) if parts else ""
     res = {"summary": commute_str, "next_m": next_m, "next_e": next_e, "m_deps": m_deps[:3], "e_deps": e_deps[:3]}
     _S6_CACHE.update(ts=now, data=res)
     return res
@@ -269,14 +275,15 @@ async def _synthesize_gemini_ambient_briefing(
     lights_count = len(lights_on)
     lights_desc = f"{lights_count} Licht aktiv" if lights_count == 1 else f"{lights_count} Lichter aktiv"
 
+    loc_label = str(weather.get("location") or "Local")
     sys_prompt = (
-        "Du bist der Ambient-Status-Assistent auf Fabians Wohnzimmer-TV. "
+        "Du bist der Ambient-Status-Assistent auf dem Wohnzimmer-TV. "
         "Formuliere sachlich, präzise, professionell und auf den Punkt auf Deutsch. "
         "Verwende KEIN Marketing-Sprech, keine übertrieben blumigen Phrasen und keine Phantasie- oder Projektnamen. "
         "STRIKTE VORGABE: Nenne KEINE Uhrzeiten ('X:XX Uhr'), da die Uhrzeit bereits groß auf dem TV angezeigt wird! "
         f"Heute ist {weekday_de}. Antworte AUSSCHLIESSLICH als valides JSON-Objekt mit genau diesen 4 Feldern:\n"
-        '{"greeting": "Kurze, professionelle Begrüßung für Owner (OHNE Uhrzeit, max 60 Zeichen)", '
-        '"narrative": "Präziser 2-Satz-Überblick über Smart Home, S-Bahn S6, Systemstatus & Wetter in Zorneding (OHNE Uhrzeit, max 190 Zeichen)", '
+        '{"greeting": "Kurze, professionelle Begrüßung (OHNE Uhrzeit, max 60 Zeichen)", '
+        f'"narrative": "Präziser 2-Satz-Überblick über Smart Home, ÖPNV, Systemstatus & Wetter in {loc_label} (OHNE Uhrzeit, max 190 Zeichen)", '
         '"proactive_tip": "Konkrete, vorausschauende Beobachtung oder Empfehlung (max 110 Zeichen)", '
         '"voice_prompt_hint": "Ein natürlicher Sprachbefehl für die TV-Fernbedienung (max 65 Zeichen)"}'
     )
@@ -284,9 +291,9 @@ async def _synthesize_gemini_ambient_briefing(
         f"Wochentag: {weekday_de} ({day_phase})\n"
         f"Wetter: {weather.get('formatted')}, {weather.get('condition')}, Regen {weather.get('rain_prob_pct')}%, "
         f"Min {weather.get('temp_min_c')}° / Max {weather.get('temp_max_c')}°\n"
-        f"S6 S-Bahn Zorneding: {commute}\n"
-        f"Smart Home: Hausverbrauch Shelly {power_str}, {lights_desc}: {', '.join(lights_on[:3]) or 'keine'}\n"
-        f"Systemstatus: {headline} | {stats.get('paseo_running', 0)} aktive Coding-Agents, {stats.get('containers', 26)} Container\n"
+        f"Transit: {commute}\n"
+        f"Smart Home: Hausverbrauch {power_str}, {lights_desc}: {', '.join(lights_on[:3]) or 'keine'}\n"
+        f"Systemstatus: {headline} | {stats.get('paseo_running', 0)} aktive Coding-Agents, {stats.get('containers', 0)} Container\n"
         f"Wallpaper: {sample_wallpaper_title}"
     )
 
@@ -315,9 +322,9 @@ async def _synthesize_gemini_ambient_briefing(
 
     fallback = {
         "greeting": f"{day_phase}, Owner",
-        "narrative": f"Wetter in Zorneding: {weather.get('condition')} bei {weather.get('temp_c')}°C. Hausverbrauch liegt bei {power_str} ({lights_desc}) • {commute}.",
+        "narrative": f"Weather ({loc_label}): {weather.get('condition')} at {weather.get('temp_c')}°C. Power usage {power_str} ({lights_desc}).",
         "proactive_tip": headline,
-        "voice_prompt_hint": "🎙️ Taste drücken: „Hermes, wie wird das Wetter?“",
+        "voice_prompt_hint": "🎙️ Press voice key to ask for the forecast",
     }
     _AI_BRIEFING_CACHE.update(ts=now, data=fallback)
     return fallback

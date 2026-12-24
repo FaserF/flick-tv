@@ -119,7 +119,10 @@ async def _spawn_paseo_worker(query: str, title: str, repo: str, target_node: st
 
         if target_node in (HW_DELL, HW_LENOVO):
             cw_target = "lenovo" if target_node == HW_LENOVO else "dell"
-            workdir = f"C:\\Users\\fabian\\GitHub\\{repo}" if cw_target == "lenovo" else f"/workspace/{repo}"
+            import os
+
+            win_base = os.getenv("WINDOWS_WORKER_WORKSPACE_ROOT", "").rstrip("\\/")
+            workdir = f"{win_base}/{repo}" if (cw_target == "lenovo" and win_base) else f"/workspace/{repo}"
             try:
                 res = await upstream.mcphub_call_tool(
                     "compute-workers",

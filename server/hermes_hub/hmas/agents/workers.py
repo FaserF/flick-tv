@@ -6,7 +6,7 @@ import logging
 from typing import Any
 
 from ..core.types import AgentTier, TaskStatus
-from ..integrations.paseo_adapter import paseo_adapter
+from ..integrations.paseo_adapter import PaseoUpstreamError, paseo_adapter
 from .base_agent import BaseAgent
 
 log = logging.getLogger("hmas.workers")
@@ -42,9 +42,22 @@ class WorkerAgent(BaseAgent):
         p_low = task_prompt.lower()
 
         if any(w in p_low for w in ("code", "refactor", "bug", "script", "repo", "test", "github", "paseo", "agy")):
-            paseo_res = await paseo_adapter.spawn_session(prompt=task_prompt, repo="Jarvis")
-            artifacts.append({"type": "paseo_session", "details": paseo_res})
-            summary += f" Delegated coding implementation to Paseo worktree ({paseo_res.get('branch')})."
+            try:
+                paseo_res = await paseo_adapter.spawn_session(prompt=task_prompt, repo="smarthome-launcher")
+                artifacts.append({"type": "paseo_session", "details": paseo_res})
+                summary += f" Delegated coding implementation to Paseo worktree ({paseo_res.get('branch')})."
+            except PaseoUpstreamError as exc:
+                log.warning("Paseo delegation failed for task %s (HTTP %s): %s", task_id, exc.status_code, exc)
+                await self.send_handoff(
+                    recipient_id=parent_head_id,
+                    task_id=task_id,
+                    summary=f"Paseo upstream unavailable: {exc}",
+                    status=TaskStatus.FAILED,
+                    artifacts=artifacts,
+                    risks=[str(exc)],
+                    confidence=0.0,
+                )
+                return {"status": "ERROR", "http_status": exc.status_code, "error": str(exc), "artifacts": artifacts}
 
         if any(w in p_low for w in ("mail", "m365", "gmail", "yahoo", "calendar", "teams", "paperless")):
             artifacts.append(
@@ -53,7 +66,7 @@ class WorkerAgent(BaseAgent):
                     "providers": ["m365", "gmail", "yahoo", "paperless", "teams"],
                 }
             )
-        if any(w in p_low for w in ("home", "ha", "shisha", "chefkoch", "commute", "zorneding", "dwd", "squash")):
+        if any(w in p_low for w in ("home", "ha", "commute", "weather", "transit")):
             artifacts.append(
                 {
                     "type": "ha_custom_integrations",

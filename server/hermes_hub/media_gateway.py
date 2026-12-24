@@ -9,6 +9,7 @@ Redirect streaming requests to:
 import asyncio
 import hashlib
 import hmac
+import ipaddress
 import logging
 import os
 import secrets
@@ -17,6 +18,8 @@ from urllib.parse import quote
 
 import aiohttp
 from aiohttp import web
+
+from .auth import request_user
 
 from .media_gateway_helpers import (  # noqa: F401
     INCOMPATIBLE_TV_CODECS,
@@ -127,7 +130,10 @@ async def _get_jellyfin_item_info(item_id: str) -> ItemInfo | None:
     if cached and (now - cached.cached_at) < _ITEM_CACHE_TTL:
         return cached
 
-    token = JELLYFIN_API_KEY or "54e84355360e4fd9a2e06a59fed0a3d6"
+    token = JELLYFIN_API_KEY
+    if not token:
+        log.debug("JELLYFIN_API_KEY not configured; skipping item lookup")
+        return None
     headers = {
         "X-Emby-Token": token,
         "Authorization": f'MediaBrowser Client="JarvisGateway", Device="JarvisGateway", DeviceId="gateway", Version="1.0.0", Token="{token}"',
@@ -176,7 +182,10 @@ async def _find_next_media_item(item_id: str) -> tuple[str, str, str] | None:
         return None
 
     clean_series_id = info.series_id.replace("-", "").strip()
-    token = JELLYFIN_API_KEY or "54e84355360e4fd9a2e06a59fed0a3d6"
+    token = JELLYFIN_API_KEY
+    if not token:
+        log.debug("JELLYFIN_API_KEY not configured; skipping item lookup")
+        return None
     headers = {
         "X-Emby-Token": token,
         "Authorization": f'MediaBrowser Client="JarvisGateway", Device="JarvisGateway", DeviceId="gateway", Version="1.0.0", Token="{token}"',
@@ -286,10 +295,44 @@ async def _trigger_smart_prefetch(current_item_id: str) -> None:
         log.debug("Smart prefetch error for %s: %s", current_item_id, err)
 
 
+def _trusted_proxy_networks() -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
+    raw = os.environ.get("TRUSTED_PROXY_CIDRS", "127.0.0.1/32,::1/128")
+    nets: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
+    for part in raw.split(","):
+        cidr = part.strip()
+        if not cidr:
+            continue
+        try:
+            nets.append(ipaddress.ip_network(cidr, strict=False))
+        except ValueError:
+            log.warning("Ignoring invalid TRUSTED_PROXY_CIDRS entry: %s", cidr)
+    return tuple(nets)
+
+
+def _resolve_client_ip(request: web.Request) -> str:
+    """Resolve client IP, trusting forwarded headers only from TRUSTED_PROXY_CIDRS peers."""
+    peer = (request.remote or "127.0.0.1").strip().split("%")[0]
+    try:
+        peer_ip = ipaddress.ip_address(peer)
+        is_trusted_proxy = any(peer_ip in net for net in _trusted_proxy_networks())
+    except ValueError:
+        is_trusted_proxy = False
+    if is_trusted_proxy:
+        fwd = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+        real_ip = request.headers.get("X-Real-IP", "").strip()
+        if fwd:
+            return fwd
+        if real_ip:
+            return real_ip
+    return peer
+
+
 @media_gateway_routes.post("/api/media/prefetch")
 @media_gateway_routes.get("/api/media/prefetch")
 async def media_prefetch_endpoint(request: web.Request) -> web.Response:
     """Manually trigger prefetching of upcoming media or next episode."""
+    if not request_user(request):
+        return web.json_response({"error": "unauthorized"}, status=401)
     item_id = None
     if request.method == "POST":
         try:
@@ -312,7 +355,7 @@ async def media_prefetch_endpoint(request: web.Request) -> web.Response:
         {
             "status": "prefetching",
             "current_item_id": item_id,
-            "next_item": {"id": next_id, "title": next_title, "path": next_path},
+            "next_item": {"id": next_id, "title": next_title},
         }
     )
 
@@ -326,11 +369,7 @@ async def stream_redirect(request: web.Request) -> web.Response:
 
     asyncio.create_task(_trigger_smart_prefetch(item_id))
 
-    client_ip = (
-        request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-        or request.headers.get("X-Real-IP", "")
-        or (request.remote or "127.0.0.1")
-    )
+    client_ip = _resolve_client_ip(request)
     query_lower = {k.lower(): v for k, v in request.query.items()}
     token = (
         query_lower.get("api_key")

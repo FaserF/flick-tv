@@ -75,10 +75,15 @@ def format_duration(seconds: int) -> str:
 
 
 def fetch_weather_reply() -> str:
-    """Query DWD BrightSky (primary) or Open-Meteo (fallback) for Zorneding weather summary."""
+    """Query BrightSky (primary) or Open-Meteo (fallback) for configured weather coordinates."""
+    lat = os.getenv("WEATHER_LAT", "").strip()
+    lon = os.getenv("WEATHER_LON", "").strip()
+    loc_label = os.getenv("WEATHER_LOCATION", "Local").strip() or "Local"
+    if not (lat and lon):
+        return "🌤️ Weather coordinates are not configured (set WEATHER_LAT and WEATHER_LON)."
     try:
         dwd_req = urllib.request.Request(
-            "https://api.brightsky.dev/current_weather?lat=48.087&lon=11.831",
+            f"https://api.brightsky.dev/current_weather?lat={lat}&lon={lon}",
             headers={"User-Agent": "HermesHub/1.0"},
         )
         with urllib.request.urlopen(dwd_req, timeout=2.0) as r:
@@ -86,42 +91,43 @@ def fetch_weather_reply() -> str:
             w = dwd_data.get("weather", {})
             temp = w.get("temperature")
             cond = w.get("condition")
-            station = (dwd_data.get("sources") or [{}])[0].get("station_name", "Zorneding")
+            station = (dwd_data.get("sources") or [{}])[0].get("station_name", loc_label)
             if temp is not None:
                 cond_map = {
-                    "dry": "trocken und heiter",
-                    "fog": "neblig",
-                    "rain": "regnerisch",
-                    "sleet": "Schneeregen",
-                    "snow": "Schneefall",
-                    "hail": "Hagelschauer",
-                    "thunderstorm": "Gewitter",
-                    "wind": "windig",
-                    "clear-day": "klar und sonnig",
+                    "dry": "dry and clear",
+                    "fog": "foggy",
+                    "rain": "rainy",
+                    "sleet": "sleet",
+                    "snow": "snow",
+                    "hail": "hail",
+                    "thunderstorm": "thunderstorm",
+                    "wind": "windy",
+                    "clear-day": "clear and sunny",
                 }
-                cond_str = cond_map.get(cond, "heiter bis wolkig")
+                cond_str = cond_map.get(cond, "partly cloudy")
                 warn_note = ""
                 try:
                     alert_req = urllib.request.Request(
-                        "https://api.brightsky.dev/alerts?lat=48.087&lon=11.831",
+                        f"https://api.brightsky.dev/alerts?lat={lat}&lon={lon}",
                         headers={"User-Agent": "HermesHub/1.0"},
                     )
                     with urllib.request.urlopen(alert_req, timeout=1.5) as ar:
                         al_data = json.loads(ar.read().decode())
                         alerts = al_data.get("alerts", [])
                         if alerts:
-                            warn_note = f" ⚠️ DWD-Warnung: {alerts[0].get('headline', '')}!"
+                            warn_note = f" ⚠️ Weather alert: {alerts[0].get('headline', '')}!"
                 except Exception as exc:
-                    log.debug("DWD alerts check skipped: %s", exc)
-                return f"🌤️ DWD-Wetterstation {station}: Aktuell {temp:.1f} °C ({cond_str}).{warn_note}"
+                    log.debug("Weather alerts check skipped: %s", exc)
+                return f"🌤️ Station {station}: Currently {temp:.1f} °C ({cond_str}).{warn_note}"
     except Exception as dwd_err:
-        log.debug("DWD primary check failed (%s), falling back to Open-Meteo", dwd_err)
+        log.debug("BrightSky check failed (%s), falling back to Open-Meteo", dwd_err)
 
     try:
+        tz_param = os.getenv("WEATHER_TZ", "UTC").replace("/", "%2F")
         w_url = (
-            "https://api.open-meteo.com/v1/forecast?latitude=48.0844&longitude=11.8294"
+            f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
             "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m"
-            "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Europe%2FBerlin"
+            f"&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone={tz_param}"
         )
         req = urllib.request.Request(w_url, headers={"User-Agent": "HermesHub/1.0"})
         with urllib.request.urlopen(req, timeout=2.5) as r:
@@ -152,20 +158,23 @@ def fetch_weather_reply() -> str:
                 condition = "Gewitter"
 
             parts = [
-                f"In Zorneding und Umgebung sind es aktuell {temp:.1f} °C ({condition}, gefühlt {app_temp:.1f} °C)."
+                f"In {loc_label} it is currently {temp:.1f} °C ({condition}, feels like {app_temp:.1f} °C)."
             ]
             if t_max is not None and t_min is not None:
-                parts.append(f"Tageshöchstwert {t_max:.1f} °C, Tiefstwert {t_min:.1f} °C.")
+                parts.append(f"High {t_max:.1f} °C, low {t_min:.1f} °C.")
             if pop is not None and pop > 15:
-                parts.append(f"Regenwahrscheinlichkeit liegt bei {pop} %.")
+                parts.append(f"Precipitation probability {pop} %.")
             return "🌤️ " + " ".join(parts)
     except Exception as wea_err:
         log.debug("Direct weather fallback failed: %s", wea_err)
-    return "🌤️ Es ist aktuell heiter bis bewölkt bei rund 7 °C in der Region Ebersberg."
+    return "🌤️ Current weather data is temporarily unavailable."
 
 
 def fetch_power_reply() -> str:
-    """Query current household power consumption from Home Assistant MCP Shelly Pro 3EM."""
+    """Query current household power consumption from configured Home Assistant power sensor."""
+    power_entity = os.getenv("HA_POWER_SENSOR_ENTITY", "").strip()
+    if not power_entity:
+        return "⚡ Power meter sensor is not configured (set HA_POWER_SENSOR_ENTITY)."
     try:
         ha_url = os.getenv("HA_MCP_URL", "http://mcphub:3000/mcp/home-assistant")
         pl = {
@@ -174,7 +183,7 @@ def fetch_power_reply() -> str:
             "method": "tools/call",
             "params": {
                 "name": "ha_get_state",
-                "arguments": {"entity_id": "sensor.shellypro3em_007007427c18_leistung"},
+                "arguments": {"entity_id": power_entity},
             },
         }
         mcphub_token = os.getenv("MCPHUB_TOKEN", "")

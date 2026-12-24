@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
 import json
 import logging
 import os
@@ -25,8 +27,9 @@ TOPIC_MEDIA = 305747
 JELLYFIN_API_KEY = os.environ.get("JELLYFIN_API_KEY", "").strip()
 MCPHUB_URL = os.environ.get("MCPHUB_INTERNAL_URL", os.environ.get("MCPHUB_URL", "http://mcphub:3000")).rstrip("/")
 DELL_HOST = os.environ.get("DELL_WORKER_HOST", "127.0.0.1")
-DELL_MAC = os.environ.get("DELL_WORKER_MAC", "8c:04:ba:0d:87:31")
-DELL_WOL_TARGET = os.environ.get("DELL_WOL_TARGET", "01KVGA4W9XZ8EXGH8SQWYKQ5W1")
+DELL_MAC = os.environ.get("DELL_WORKER_MAC", "").strip()
+DELL_WOL_TARGET = os.environ.get("DELL_WOL_TARGET", "").strip()
+WEBHOOK_HMAC_SECRET = os.environ.get("WEBHOOK_HMAC_SECRET", "").strip()
 QUEUE_FILE = os.path.join(os.environ.get("HUB_DATA_DIR", "/data"), "media_convert", "queue.json")
 
 INCOMPATIBLE_VIDEO_CODECS = {"av1", "vc1", "mpeg2video", "wmv3", "msmpeg4"}
@@ -228,11 +231,37 @@ async def scan_jellyfin_incompatible() -> list[dict[str, str]]:
     return found
 
 
+def _verify_webhook_hmac(raw_body: bytes, request: web.Request) -> bool:
+    secret = os.environ.get("WEBHOOK_HMAC_SECRET", WEBHOOK_HMAC_SECRET).strip()
+    if not secret:
+        return False
+    sig = (
+        request.headers.get("X-Webhook-Signature")
+        or request.headers.get("X-Hub-Signature-256")
+        or ""
+    ).strip()
+    if sig.lower().startswith("sha256="):
+        sig = sig[7:].strip()
+    if not sig:
+        return False
+    expected = hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, sig.lower())
+
+
 def _is_authorized_caller(request: web.Request) -> bool:
-    if request_user(request):
-        return True
-    remote = (request.remote or "").strip().split("%")[0]
-    return remote.startswith(("127.", "::1", "172.", "100.64.", "192.168."))
+    return bool(request_user(request))
+
+
+def _sanitize_queue_items(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    sanitized: list[dict[str, Any]] = []
+    for entry in items:
+        if not isinstance(entry, dict):
+            continue
+        clean = {k: v for k, v in entry.items() if k != "path"}
+        if "title" not in clean and entry.get("path"):
+            clean["title"] = os.path.basename(str(entry["path"]))
+        sanitized.append(clean)
+    return sanitized
 
 
 @media_converter_routes.get("/api/media/convert/status")
@@ -242,7 +271,16 @@ async def convert_status(request: web.Request) -> web.Response:
         return web.json_response({"error": "unauthorized"}, status=401)
     async with _QUEUE_LOCK:
         _load_queue_locked()
-        return web.json_response({"ok": True, **_STATE})
+        public_state = {
+            "queued": _sanitize_queue_items(_STATE["queued"]),
+            "in_progress": _sanitize_queue_items(_STATE["in_progress"]),
+            "completed": _sanitize_queue_items(_STATE["completed"]),
+            "failed": _sanitize_queue_items(_STATE["failed"]),
+            "last_scan_at": _STATE["last_scan_at"],
+            "last_dispatch_at": _STATE["last_dispatch_at"],
+            "last_error": _STATE["last_error"],
+        }
+        return web.json_response({"ok": True, **public_state})
 
 
 @media_converter_routes.post("/api/media/convert/scan")
@@ -253,7 +291,8 @@ async def convert_scan(request: web.Request) -> web.Response:
     try:
         items = await scan_jellyfin_incompatible()
     except Exception as exc:
-        return web.json_response({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, status=500)
+        log.warning("Jellyfin incompatible media scan failed: %s", exc)
+        return web.json_response({"ok": False, "error": "scan_failed"}, status=500)
 
     added = 0
     for it in items:
@@ -289,8 +328,11 @@ async def convert_enqueue(request: web.Request) -> web.Response:
 @media_converter_routes.post("/api/webhook/arr_import")
 async def arr_import_webhook(request: web.Request) -> web.Response:
     """Handle Sonarr/Radarr OnImport & OnDownload webhooks to auto-queue AV1/Hi10P."""
+    raw_body = await request.read()
+    if not (_is_authorized_caller(request) or _verify_webhook_hmac(raw_body, request)):
+        return web.json_response({"error": "unauthorized"}, status=401)
     try:
-        payload = await request.json()
+        payload = json.loads(raw_body.decode("utf-8"))
     except Exception:
         return web.json_response({"error": "Invalid JSON"}, status=400)
 

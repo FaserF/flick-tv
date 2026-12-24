@@ -130,7 +130,7 @@ def get_linked_account(user_id: str | None, provider: str) -> dict[str, Any] | N
                     "provider": "ytmusic",
                     "linked": True,
                     "source": "infisical_env",
-                    "display_name": os.getenv("YTMUSIC_ACCOUNT_NAME", "FaserF (fabianseitz98@gmail.com)"),
+                    "display_name": os.getenv("YTMUSIC_ACCOUNT_NAME", "YouTube Music (Hub Synced)"),
                     "auth_mode": "cookie" if ytm_cookie else "oauth",
                     "cookie": ytm_cookie,
                     "access_token": ytm_tok,

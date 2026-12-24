@@ -88,19 +88,20 @@ async def get_autopilot_snapshot() -> dict[str, Any]:
         )
 
     if 6 <= now_dt.hour <= 10 or 15 <= now_dt.hour <= 19:
+        commute_label = os.getenv("COMMUTE_ROUTE_LABEL", "Local Transit & Weather")
         recommendations.append(
             {
                 "category": "commute_mobility",
-                "title": "Pendel-Check Zorneding ↔ Starnberg Nord (S6) & DWD Wetter",
-                "action_prompt": "Prüfe aktuelle S-Bahn Abfahrten Zorneding ↔ Starnberg Nord und das DWD Wetter.",
+                "title": f"Commute Check: {commute_label}",
+                "action_prompt": "Check upcoming local transit departures and current weather forecast.",
             }
         )
 
     recommendations.append(
         {
             "category": "github_and_ha",
-            "title": "GitHub Repos, AGY Fleet & 21 HA Custom Integrations überwacht",
-            "action_prompt": "Prüfe den Status meiner FaserF GitHub-Repos, AGY Fleet / Paseo Status und Home Assistant Integrationen (Rezepte, Deals, Geräte).",
+            "title": "GitHub Repos, AGY Fleet & HA Custom Integrations monitored",
+            "action_prompt": "Check status of configured GitHub repositories, fleet workers, and Home Assistant integrations.",
         }
     )
 
@@ -121,16 +122,14 @@ async def get_autopilot_snapshot() -> dict[str, Any]:
         "mail_and_office": mail_office,
         "github_and_coding": github_coding,
         "personal_life": {
-            "commute_route": "Zorneding ↔ Starnberg Nord (DB S6 / ha-db_infoscreen)",
+            "commute_route": os.getenv("COMMUTE_ROUTE_LABEL", "Configured Transit Route"),
             "smart_home": ha_ctx,
             "ha_custom_integrations": list(HA_CUSTOM_INTEGRATIONS),
             "appliances_monitored": [
-                "Shisha Kohleanzünder (sensor.coal_lighter_finish_duration)",
-                "Heißluftfritteuse / Airfryer (sensor.careli_maf05a_d482_left_time)",
-                "Waschmaschine (sensor.washing_machine_mode)",
-                "Reiskocher (sensor.chunmi_eh1_f9ef_left_time)",
-                "Shelly Pro 3EM Hausverbrauch (sensor.shellypro3em_007007427c18_leistung)",
-                "Eversports Squash & Phönix-Bad Ottobrunn",
+                "Air Fryer (configured sensor)",
+                "Washing Machine (configured sensor)",
+                "Rice Cooker (configured sensor)",
+                "Home Power Meter (configured sensor)",
             ],
             "connected_devices": len(devices),
             "devices": devices[:6],

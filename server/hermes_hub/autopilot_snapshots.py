@@ -33,10 +33,6 @@ HA_CUSTOM_INTEGRATIONS = (
     "ha-edeka",
     "ha-lidl",
     "ha-dhl",
-    "ha-boulderwelt",
-    "ha-dieliga",
-    "ha-kadermanager",
-    "ha-keyforsteam",
     "ha-googlehome",
     "dwd-illuminance",
 )
@@ -163,8 +159,8 @@ def _load_passive_income_snapshot() -> dict[str, Any]:
                 "conviction_multiplier": fints_mentor.get("conviction_multiplier", 1.35),
                 "vector_table": "trading_vector_memory",
                 "tracked_accounts": [
-                    "sensor.finanzfluss_account_xxx_8409",
-                    "sensor.finanzfluss_account_xxx_2376",
+                    os.getenv("FINANCE_ACCOUNT_PRIMARY_SENSOR", "sensor.finance_account_primary"),
+                    os.getenv("FINANCE_ACCOUNT_DEPOT_SENSOR", "sensor.finance_account_depot"),
                 ],
                 "mentor_watchlist": fints_mentor.get("mentor_watchlist", []),
                 "harvested_trades_count": fints_mentor.get("trades_count", 0),
@@ -225,11 +221,11 @@ def _load_mail_and_office_snapshot() -> dict[str, Any]:
     )
     return {
         "mail_providers": [
-            {"id": "m365_fabian", "account": "admin@example.com", "mode": "Graph Webhook + Poll"},
-            {"id": "m365_hermes", "account": "admin@example.com", "mode": "Dedicated AI Inbox"},
-            {"id": "gmail", "account": "fabianseitz98@gmail.com", "mode": "GCP Pub/Sub Push + Poll"},
-            {"id": "yahoo", "account": "fabi.seitz@yahoo.de & seitzf1", "mode": "IMAP Dedup Supervisor"},
-            {"id": "ha_newsletter", "account": "sensor.reviewernetwork_mail", "mode": "HA Deal/Newsletter Watcher"},
+            {"id": "m365_primary", "account": os.getenv("MAIL_M365_ACCOUNT", "user@example.com"), "mode": "Graph Webhook + Poll"},
+            {"id": "m365_agent", "account": os.getenv("MAIL_AGENT_ACCOUNT", "assistant@example.com"), "mode": "Dedicated AI Inbox"},
+            {"id": "gmail", "account": os.getenv("MAIL_GMAIL_ACCOUNT", "user@example.com"), "mode": "Pub/Sub Push + Poll"},
+            {"id": "imap", "account": os.getenv("MAIL_IMAP_ACCOUNT", "user@example.com"), "mode": "IMAP Dedup Supervisor"},
+            {"id": "ha_newsletter", "account": os.getenv("MAIL_NEWSLETTER_SENSOR", "sensor.newsletter_mail"), "mode": "HA Deal/Newsletter Watcher"},
         ],
         "gmail_pubsub_active": bool(gmail_watch.get("active", True)) if isinstance(gmail_watch, dict) else True,
         "pending_reply_drafts_count": len(drafts) if isinstance(drafts, dict) else 0,

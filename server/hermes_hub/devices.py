@@ -296,3 +296,20 @@ async def updates_asset_proxy(request: web.Request) -> web.StreamResponse:
                 await resp.write(chunk)
             await resp.write_eof()
             return resp
+
+
+@update_routes.get("/api/updates/status")
+async def updates_status_summary(_request: web.Request) -> web.Response:
+    """Return lightweight update check status for Web SPA SmartHomeView."""
+    releases = _RELEASES_CACHE.get("data") or []
+    latest_tag = ""
+    if releases and isinstance(releases[0], dict):
+        latest_tag = str(releases[0].get("tag_name") or releases[0].get("name") or "")
+    return web.json_response(
+        {
+            "ok": True,
+            "latest_tag": latest_tag,
+            "cached_releases": len(releases),
+            "checked_at": _RELEASES_CACHE.get("ts") or 0.0,
+        }
+    )

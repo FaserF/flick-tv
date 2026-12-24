@@ -1,9 +1,9 @@
 """Dynamic Android TV Ambient Screensaver & Assistant Engine (`/api/v1/tv/screensaver`).
 
 Provides rotating 4K/UHD wallpapers (Reddit, Bing Daily 4K, NASA/Unsplash) paired with:
-1. Official DWD Weather & WarnWetter for Zorneding/Ebersberg via HA & BrightSky.
-2. Real-time S-Bahn S6 departures for Zorneding with departure times, platforms, and delays.
-3. Live Tagesschau news headlines and smart home telemetry (Shelly 3EM power in W, active lights).
+1. Configurable weather forecast via Home Assistant & BrightSky.
+2. Optional real-time transit departures via configured transit API URLs.
+3. Live news headlines and smart home telemetry (power meter in W, active lights).
 4. Proactive AI ambient status overview without repetitive time or marketing jargon.
 """
 
@@ -73,11 +73,11 @@ async def _compute_tv_screensaver_payload(
             return_exceptions=True,
         )
 
-    weather = weather if isinstance(weather, dict) else {"location": "Zorneding (DWD)", "formatted": "", "subtitle": ""}
+    weather = weather if isinstance(weather, dict) else {"location": "Local", "formatted": "", "subtitle": ""}
     ha_life = ha_life if isinstance(ha_life, dict) else {}
     ha_live = ha_live if isinstance(ha_live, dict) else {}
     summary_data = summary_data if isinstance(summary_data, dict) else {}
-    s6_data = s6_data if isinstance(s6_data, dict) else {"summary": "S6 Zorneding: Fahrplan aktiv"}
+    s6_data = s6_data if isinstance(s6_data, dict) else {"summary": ""}
     news_items = news_items if isinstance(news_items, list) else []
     media_recs = media_recs if isinstance(media_recs, list) else []
 
@@ -104,7 +104,7 @@ async def _compute_tv_screensaver_payload(
     states, stats = ha_life.get("states") or {}, summary_data.get("stats") or {}
     headline, summary_bullets = _clean_markdown_headline(str(summary_data.get("summary") or ""))
     open_loops = load_active_open_loops()
-    commute_s6 = s6_data.get("summary") or states.get("commute_s6") or "S6 Zorneding: Pünktlich nach Fahrplan"
+    commute_s6 = s6_data.get("summary") or states.get("commute_s6") or ""
 
     power_raw = states.get("power_watts", "unavailable")
     try:
