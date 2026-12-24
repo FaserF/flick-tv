@@ -39,23 +39,28 @@ class FlickApplication : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         // Defer non-critical background initialization past the first rendered frame.
+        // Foreground services (HaMqttBridgeService) are started strictly from MainActivity.onStart()
+        // so Android 12-16 background starts never crash with ForegroundServiceStartNotAllowedException.
         appScope.launch {
             delay(400L)
-            ecosystem.ambilight = app.flick.tv.ambilight.AmbilightController(
-                context = this@FlickApplication,
-                ecosystemStore = ecosystem.configStore,
-                tuningStore = ecosystem.tuning,
-            )
-            ecosystem.startBridge()
-            CinemaWatchNextSyncWorker.schedulePeriodic(this@FlickApplication)
-            UpdateWorker.schedule(
-                context = this@FlickApplication,
-                ownerRepo = "FaserF/smarthome-launcher",
-                channel = UpdateChannel.STABLE,
-                policy = AutoUpdatePolicy.AUTO_INSTALL,
-                wifiOnly = true,
-                flavor = if (BuildConfig.FULL_FLEET) "fullfleet" else null,
-            )
+            runCatching {
+                ecosystem.ambilight = app.flick.tv.ambilight.AmbilightController(
+                    context = this@FlickApplication,
+                    ecosystemStore = ecosystem.configStore,
+                    tuningStore = ecosystem.tuning,
+                )
+            }
+            runCatching { CinemaWatchNextSyncWorker.schedulePeriodic(this@FlickApplication) }
+            runCatching {
+                UpdateWorker.schedule(
+                    context = this@FlickApplication,
+                    ownerRepo = "FaserF/smarthome-launcher",
+                    channel = UpdateChannel.STABLE,
+                    policy = AutoUpdatePolicy.AUTO_INSTALL,
+                    wifiOnly = true,
+                    flavor = if (BuildConfig.FULL_FLEET) "fullfleet" else null,
+                )
+            }
         }
     }
 

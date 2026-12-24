@@ -179,10 +179,19 @@ class FaserfEcosystemHost(private val context: Context) {
     private val _overlay = MutableStateFlow<EcosystemOverlay>(EcosystemOverlay.None)
     val overlay: StateFlow<EcosystemOverlay> = _overlay.asStateFlow()
 
+    @Volatile
+    private var bridgeStarted = false
+
     fun startBridge() {
-        FaserfLogger.i("EcosystemHost", "Starting HA MQTT bridge & centralized Cast receiver")
-        runCatching { HaMqttBridgeService.start(context) }
-            .onFailure { FaserfLogger.w("EcosystemHost", "Bridge start skipped: ${it.message}", it) }
+        if (!bridgeStarted) {
+            bridgeStarted = true
+            FaserfLogger.i("EcosystemHost", "Starting HA MQTT bridge & centralized Cast receiver")
+            runCatching { HaMqttBridgeService.start(context) }
+                .onFailure {
+                    bridgeStarted = false
+                    FaserfLogger.w("EcosystemHost", "Bridge start skipped: ${it.message}", it)
+                }
+        }
         startCastReceiver()
     }
 

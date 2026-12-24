@@ -43,10 +43,17 @@ internal object UpdatePolicy {
         val tag = json.getString("tag_name")
         require(versionParts(tag) != null)
         val version = tag.removePrefix("v")
-        val acceptedNames = setOf("Smart-Home-Launcher-$version.apk", "smarthome-launcher-release.apk", "Flick-TV-$version.apk")
+        val acceptedNames = listOf(
+            "SmartHomeLauncher-$version-arm64.apk",
+            "Smart-Home-Launcher-$version.apk",
+            "smarthome-launcher-release.apk",
+            "Flick-TV-$version.apk",
+        )
         val assets = json.getJSONArray("assets")
-        val matches = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }
-            .filter { it.optString("name") in acceptedNames }
+        val candidates = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }
+        val selectedName = acceptedNames.firstOrNull { name -> candidates.any { it.optString("name") == name } }
+            ?: throw IllegalArgumentException("No supported APK asset found for $tag")
+        val matches = candidates.filter { it.optString("name") == selectedName }
         require(matches.size == 1)
         val asset = matches.single()
         val expectedName = asset.getString("name")

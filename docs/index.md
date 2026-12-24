@@ -38,12 +38,12 @@ Welcome to **Smart Home Launcher** (`de.fabiseitz.launcher`, `GPL-3.0-only`) —
 | 11 | SoundCloud |
 | 12 | Hermes Virtual App |
 
-## Per-ABI Downloads
+## Downloads
 
-- `smarthome-launcher-tv-armeabi-v7a-tvonly.apk` — Android TV-only optimized build (`leanback required="true"`).
-- `smarthome-launcher-arm64-v8a.apk` / `smarthome-launcher-fullfleet-arm64-v8a.apk` — Dual Android TV + Smartphone/Tablet builds.
-- `smarthome-launcher-release.apk` — Universal fallback APK.
-- `SmartHomeLauncher-windows-x64.zip` / `.exe` — Windows Desktop build with bundled `libmpv-2.dll`.
+- `SmartHomeLauncher-<version>-arm64.apk` — **Recommended**: Phones, Tablets & modern Android TV (64-bit `arm64-v8a`).
+- `SmartHomeLauncher-<version>-arm64-fullfleet.apk` — **Optional**: Same as above plus SMS/Call fleet automation permissions.
+- `SmartHomeLauncher-<version>-tv-armv7.apk` — **Legacy TV**: 32-bit `armeabi-v7a` Android TV-only build (`leanback required="true"`).
+- `SmartHomeLauncher-windows-x64.exe` / `-portable.zip` — Windows Desktop build with bundled `libmpv-2.dll`.
 
 ## Setup
 

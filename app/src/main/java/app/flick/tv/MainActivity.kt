@@ -364,7 +364,11 @@ class MainActivity : ComponentActivity() {
         if (::model.isInitialized) {
             model.setContinueAccess(checkSelfPermission(READ_TV_LISTINGS_PERMISSION) == PackageManager.PERMISSION_GRANTED)
             model.setActive(true); runtime.resume()
-            lifecycleScope.launch { delay(600L); runtime.updates.refresh() }
+            lifecycleScope.launch {
+                delay(600L)
+                runCatching { ecosystem.startBridge() }
+                runCatching { runtime.updates.refresh() }
+            }
         }
     }
 

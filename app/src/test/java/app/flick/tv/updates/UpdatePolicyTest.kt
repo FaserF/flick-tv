@@ -30,6 +30,24 @@ class UpdatePolicyTest {
         assertEquals(4096L, value.size)
     }
 
+    @Test fun prefersCleanArm64AssetNameAmongMultipleReleaseAssets() {
+        val assets = JSONArray()
+            .put(JSONObject().put("name", "SmartHomeLauncher-0.5.0-tv-armv7.apk").put("state", "uploaded")
+                .put("size", 2048).put("digest", "sha256:$digest")
+                .put("browser_download_url", "https://github.com/$repository/releases/download/v0.5.0/SmartHomeLauncher-0.5.0-tv-armv7.apk"))
+            .put(JSONObject().put("name", "SmartHomeLauncher-0.5.0-arm64-fullfleet.apk").put("state", "uploaded")
+                .put("size", 4097).put("digest", "sha256:$digest")
+                .put("browser_download_url", "https://github.com/$repository/releases/download/v0.5.0/SmartHomeLauncher-0.5.0-arm64-fullfleet.apk"))
+            .put(JSONObject().put("name", "SmartHomeLauncher-0.5.0-arm64.apk").put("state", "uploaded")
+                .put("size", 4096).put("digest", "sha256:$digest")
+                .put("browser_download_url", "https://github.com/$repository/releases/download/v0.5.0/SmartHomeLauncher-0.5.0-arm64.apk"))
+        val json = JSONObject().put("tag_name", "v0.5.0").put("draft", false).put("prerelease", false).put("assets", assets)
+        val value = UpdatePolicy.release(json, setOf(repository))
+        assertEquals("0.5.0", value.version)
+        assertEquals(4096L, value.size)
+        assertTrue(value.assetUrl.endsWith("/SmartHomeLauncher-0.5.0-arm64.apk"))
+    }
+
     @Test fun renameSupportsBothExactRepositoryNames() {
         val former = repository
         val current = "example/flick-tv"

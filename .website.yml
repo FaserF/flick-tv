@@ -217,27 +217,27 @@ editions_or_downloads:
   heading: Per-ABI Builds & Downloads
   lead: 100% free GPL-3.0-only builds published on GitHub Releases — choose the package matching your device.
   items:
-    - title: Android TV-Only (armeabi-v7a)
-      subtitle: Optimized leanback-required build for 32-bit Android TV / Google TV boxes & TCL TVs.
-      badge: TV Only
-      icon: tv
-      href: https://github.com/FaserF/smarthome-launcher/releases
-      cta_label: Open Releases
-      meta: [smarthome-launcher-tv-armeabi-v7a-tvonly.apk, GPL-3.0-only]
-    - title: Dual TV + Phone (arm64-v8a)
-      subtitle: Full adaptive launcher combining 10-ft TV D-Pad UI and Material 3 Expressive smartphone mode.
+    - title: Android TV & Phone (arm64-v8a)
+      subtitle: Recommended adaptive launcher combining 10-ft TV D-Pad UI and Material 3 Expressive smartphone mode.
       badge: Recommended
       icon: cpu
       href: https://github.com/FaserF/smarthome-launcher/releases
       cta_label: Open Releases
-      meta: [smarthome-launcher-arm64-v8a.apk, smarthome-launcher-fullfleet-arm64-v8a.apk]
-    - title: Universal Fallback APK
-      subtitle: Broad compatibility APK covering multiple ABIs when you are unsure of device architecture.
-      badge: Universal
+      meta: [SmartHomeLauncher-vX.Y.Z-arm64.apk, GPL-3.0-only]
+    - title: Android Full Fleet (arm64-v8a)
+      subtitle: Optional private/fleet build adding SMS & call automation receiver permissions.
+      badge: Full Fleet
       icon: download
       href: https://github.com/FaserF/smarthome-launcher/releases
       cta_label: Open Releases
-      meta: [smarthome-launcher-release.apk, GitHub Releases]
+      meta: [SmartHomeLauncher-vX.Y.Z-arm64-fullfleet.apk, Optional]
+    - title: Legacy Android TV (armeabi-v7a)
+      subtitle: Optimized leanback-required build for 32-bit Android TV / Google TV boxes & older TVs.
+      badge: TV Only
+      icon: tv
+      href: https://github.com/FaserF/smarthome-launcher/releases
+      cta_label: Open Releases
+      meta: [SmartHomeLauncher-vX.Y.Z-tv-armv7.apk, 32-bit TV]
     - title: Windows Desktop (x64)
       subtitle: Compose Desktop app bundling libmpv-2.dll, XInput gamepad support, DPAPI secrets & JmDNS Cast.
       badge: Desktop

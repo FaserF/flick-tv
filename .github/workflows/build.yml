@@ -110,7 +110,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.apk_targets == 'all') && fromJSON('[{"shard":"arm64"},{"shard":"armv7-tv"},{"shard":"universal"}]') || fromJSON('[{"shard":"arm64"}]') }}
+        include: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.apk_targets == 'all') && fromJSON('[{"shard":"arm64"},{"shard":"armv7-tv"}]') || fromJSON('[{"shard":"arm64"}]') }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -183,25 +183,22 @@ jobs:
           mkdir -p out-apks
           BT="$ANDROID_HOME/build-tools/35.0.0"
 
+          APP_VER="$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)"/\1/')"
+          if [ -z "$APP_VER" ]; then APP_VER="0.5.0"; fi
+
           if [ "$SHARD" = "arm64" ]; then
             env "${SIGN_ENV[@]}" sh ./gradlew --parallel --build-cache \
               -PtvOnly=false -PtargetAbi=arm64-v8a assembleStandardRelease assembleFullFleetRelease
-            cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" "out-apks/smarthome-launcher-arm64-v8a.apk"
-            cp "app/build/outputs/apk/fullFleet/release/app-fullFleet-release${APK_SUFFIX}.apk" "out-apks/smarthome-launcher-fullfleet-arm64-v8a.apk"
-            APP_VER="$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)"/\1/')"
-            cp "out-apks/smarthome-launcher-arm64-v8a.apk" "out-apks/Smart-Home-Launcher-${APP_VER}.apk"
-            ARM64_BADGING="$("$BT/aapt2" dump badging out-apks/smarthome-launcher-arm64-v8a.apk)"
+            cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" "out-apks/SmartHomeLauncher-${APP_VER}-arm64.apk"
+            cp "app/build/outputs/apk/fullFleet/release/app-fullFleet-release${APK_SUFFIX}.apk" "out-apks/SmartHomeLauncher-${APP_VER}-arm64-fullfleet.apk"
+            ARM64_BADGING="$("$BT/aapt2" dump badging "out-apks/SmartHomeLauncher-${APP_VER}-arm64.apk")"
             printf '%s\n' "$ARM64_BADGING" | grep -E "uses-feature-not-required:( name=)?'android\.software\.leanback'"
-          elif [ "$SHARD" = "armv7-tv" ]; then
-            env "${SIGN_ENV[@]}" sh ./gradlew --parallel --build-cache \
-              -PtvOnly=true -PtargetAbi=armeabi-v7a assembleStandardRelease
-            cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" "out-apks/smarthome-launcher-tv-armeabi-v7a-tvonly.apk"
-            TV_BADGING="$("$BT/aapt2" dump badging out-apks/smarthome-launcher-tv-armeabi-v7a-tvonly.apk)"
-            printf '%s\n' "$TV_BADGING" | grep -E "uses-feature:( name=)?'android\.software\.leanback'"
           else
             env "${SIGN_ENV[@]}" sh ./gradlew --parallel --build-cache \
-              -PtvOnly=false -PtargetAbi=universal assembleStandardRelease
-            cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" "out-apks/smarthome-launcher-release.apk"
+              -PtvOnly=true -PtargetAbi=armeabi-v7a assembleStandardRelease
+            cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" "out-apks/SmartHomeLauncher-${APP_VER}-tv-armv7.apk"
+            TV_BADGING="$("$BT/aapt2" dump badging "out-apks/SmartHomeLauncher-${APP_VER}-tv-armv7.apk")"
+            printf '%s\n' "$TV_BADGING" | grep -E "uses-feature:( name=)?'android\.software\.leanback'"
           fi
 
           for apk in out-apks/*.apk; do
@@ -264,15 +261,15 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
-          APK_PACKAGE_MAP_JSON: '{"Smart-Home-Launcher":"de.fabiseitz.launcher","smarthome-launcher":"de.fabiseitz.launcher"}'
+          APK_PACKAGE_MAP_JSON: '{"SmartHomeLauncher":"de.fabiseitz.launcher","Smart-Home-Launcher":"de.fabiseitz.launcher","smarthome-launcher":"de.fabiseitz.launcher"}'
         run: |
           if [ -z "$MCPHUB_URL" ] || [ -z "$MCPHUB_TOKEN" ]; then
             echo "::notice::MCPHUB_URL/MCPHUB_TOKEN not configured on repository; skipping CI ADB push."
             exit 0
           fi
           mkdir -p ./deploy-pixel ./deploy-tv
-          cp smarthome-launcher-fullfleet-arm64-v8a.apk ./deploy-pixel/
-          cp smarthome-launcher-arm64-v8a.apk ./deploy-tv/
+          cp SmartHomeLauncher-*-arm64-fullfleet.apk ./deploy-pixel/
+          cp SmartHomeLauncher-*-arm64.apk ./deploy-tv/
           APKS_DIR=./deploy-pixel ADB_DEVICE="pixel" python3 ../repo-template/scripts/mcphub_adb_deploy.py || true
           APKS_DIR=./deploy-tv ADB_DEVICE="wohnzimmer" TELEGRAM_NOTIFY_ENABLED="false" python3 ../repo-template/scripts/mcphub_adb_deploy.py || true
 
@@ -355,7 +352,7 @@ jobs:
     uses: FaserF/repo-template/.github/workflows/reusable-android-e2e.yml@main
     with:
       apk_artifact_name: apk-shard-arm64
-      apk_path: .e2e-apk/smarthome-launcher-arm64-v8a.apk
+      apk_path: ""
       package_name: de.fabiseitz.launcher
       main_activity: de.fabiseitz.launcher/app.flick.tv.MainActivity
       dpad_smoke_keys: "22 20 19 4"

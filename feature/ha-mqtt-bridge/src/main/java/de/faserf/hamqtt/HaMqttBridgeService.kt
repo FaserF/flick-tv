@@ -56,8 +56,11 @@ class HaMqttBridgeService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        if (!promoteForeground()) {
+            stopSelf()
+            return
+        }
         instance = this
-        promoteForeground()
         configStore = EcosystemConfigStore(this)
         audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         adb = LoopbackAdbClient(File(filesDir, "adb_keys"))
@@ -137,8 +140,9 @@ class HaMqttBridgeService : Service() {
         super.onDestroy()
     }
 
-    private fun promoteForeground() {
+    private fun promoteForeground(): Boolean {
         val mgr = getSystemService(NotificationManager::class.java)
+            ?: return false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             mgr.createNotificationChannel(NotificationChannel(CH_BRIDGE, "HA MQTT Bridge", NotificationManager.IMPORTANCE_LOW))
         }
@@ -148,10 +152,16 @@ class HaMqttBridgeService : Service() {
             .setContentText("Connected to Home Assistant MQTT")
             .setOngoing(true)
             .build()
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(NOTIF_ID, notif)
+        return try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                startForeground(NOTIF_ID, notif)
+            }
+            true
+        } catch (t: Throwable) {
+            de.faserf.common.FaserfLogger.w("BridgeService", "startForeground deferred/denied on API ${Build.VERSION.SDK_INT}: ${t.message}", t)
+            false
         }
     }
 
