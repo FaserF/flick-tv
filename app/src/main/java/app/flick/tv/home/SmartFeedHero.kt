@@ -1,8 +1,6 @@
 package app.flick.tv.home
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -10,7 +8,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.Dp
-import de.faserf.designsystem.motion.FaserfMotion
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -87,6 +84,7 @@ fun SmartFeedHeroRow(
     enabled: Boolean,
     rowFocused: Boolean,
     bodyModifier: (SmartFeedCard) -> Modifier,
+    miniModifier: (Int, SmartFeedCard) -> Modifier = { _, _ -> Modifier },
     onPrimaryClick: (SmartFeedCard) -> Unit,
     onLongPressQr: (SmartFeedCard) -> Unit,
     onQuickAction: (SmartFeedCard, SmartFeedAction) -> Unit,
@@ -152,11 +150,7 @@ fun SmartFeedHeroRow(
     ) {
         itemsIndexed(cards, key = { _, c -> c.id }) { index, card ->
             val isExpanded = card.id == activeCard.id
-            val cardWidth by animateDpAsState(
-                targetValue = if (isExpanded) 580.dp else 124.dp,
-                animationSpec = FaserfMotion.spatialStandard(),
-                label = "smart_feed_card_width",
-            )
+            val cardWidth = if (isExpanded) 580.dp else 124.dp
             Box(modifier = Modifier.width(cardWidth)) {
                 if (isExpanded) {
                     SmartFeedHeroCard(
@@ -179,6 +173,7 @@ fun SmartFeedHeroRow(
                         isActive = card.id == focusedMiniCardId,
                         enabled = enabled,
                         cardWidth = cardWidth,
+                        modifier = miniModifier(index, card),
                         onFocusChanged = { hasFocus ->
                             if (hasFocus) focusedMiniCardId = card.id
                             else if (focusedMiniCardId == card.id) focusedMiniCardId = null
@@ -433,6 +428,7 @@ private fun SmartFeedMiniCard(
     isActive: Boolean,
     enabled: Boolean,
     cardWidth: Dp,
+    modifier: Modifier = Modifier,
     onFocusChanged: (Boolean) -> Unit,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -442,7 +438,7 @@ private fun SmartFeedMiniCard(
         onClick = onClick,
         onLongClick = onLongClick,
         enabled = enabled,
-        modifier = Modifier.size(cardWidth, 142.dp).onFocusChanged { onFocusChanged(it.isFocused) },
+        modifier = modifier.size(cardWidth, 142.dp).onFocusChanged { onFocusChanged(it.isFocused) },
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
         colors = ClickableSurfaceDefaults.colors(containerColor = if (isActive) Color(0x7A1E293B) else Color(0x520F172A), focusedContainerColor = Color(0x991E293B)),
         border = ClickableSurfaceDefaults.border(

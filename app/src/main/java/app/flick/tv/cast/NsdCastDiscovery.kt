@@ -11,8 +11,84 @@ import de.faserf.cast.discovery.CastServiceAdvertiser
 import de.faserf.cast.discovery.CastServiceAnnouncement
 import de.faserf.cast.protocol.CastProtocol
 import de.faserf.common.FaserfLogger
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Serializes Android [NsdManager.resolveService] calls so only one resolve is ever
+ * in flight at a time (preventing `FAILURE_ALREADY_ACTIVE` / error code 3), deduplicates
+ * queued service names, and ignores self-registered DNS-SD announcements.
+ */
+internal class NsdResolveQueue<T>(
+    private val dispatch: (T) -> Boolean,
+) {
+    private val pending = ConcurrentLinkedQueue<Pair<String, T>>()
+    private val queuedOrActive = ConcurrentHashMap.newKeySet<String>()
+    private val selfNames = ConcurrentHashMap.newKeySet<String>()
+    private val inFlight = AtomicBoolean(false)
+
+    fun registerSelf(serviceName: String) {
+        val norm = serviceName.trim().lowercase()
+        if (norm.isNotBlank()) selfNames.add(norm)
+    }
+
+    fun unregisterSelf(serviceName: String) {
+        selfNames.remove(serviceName.trim().lowercase())
+    }
+
+    fun clearSelf() {
+        selfNames.clear()
+    }
+
+    fun isSelf(serviceName: String): Boolean =
+        serviceName.trim().lowercase() in selfNames
+
+    fun enqueue(serviceName: String, item: T): Boolean {
+        val norm = serviceName.trim().lowercase()
+        if (norm.isBlank() || norm in selfNames) return false
+        if (!queuedOrActive.add(norm)) return false
+        pending.add(norm to item)
+        drain()
+        return true
+    }
+
+    fun complete(serviceName: String) {
+        queuedOrActive.remove(serviceName.trim().lowercase())
+        inFlight.set(false)
+        drain()
+    }
+
+    fun clearPending() {
+        pending.clear()
+        queuedOrActive.clear()
+        inFlight.set(false)
+    }
+
+    private fun drain() {
+        while (inFlight.compareAndSet(false, true)) {
+            val next = pending.poll()
+            if (next == null) {
+                inFlight.set(false)
+                return
+            }
+            val (norm, item) = next
+            if (norm in selfNames) {
+                queuedOrActive.remove(norm)
+                inFlight.set(false)
+                continue
+            }
+            val started = dispatch(item)
+            if (!started) {
+                queuedOrActive.remove(norm)
+                inFlight.set(false)
+            } else {
+                return
+            }
+        }
+    }
+}
 
 /**
  * Android [NsdManager]-backed discovery & DNS-SD advertiser for `_faserf-cast._tcp.`.
@@ -26,16 +102,63 @@ class NsdCastDiscovery(
     private val discovering = AtomicBoolean(false)
     private val registered = AtomicBoolean(false)
 
+    private val resolveQueue = NsdResolveQueue<NsdServiceInfo> { serviceInfo ->
+        val manager = nsd ?: return@NsdResolveQueue false
+        val listener = object : NsdManager.ResolveListener {
+            override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
+                FaserfLogger.w(TAG, "NSD resolve failed for ${info.serviceName}: $errorCode")
+                resolveQueue.complete(info.serviceName.orEmpty().ifBlank { serviceInfo.serviceName.orEmpty() })
+            }
+
+            override fun onServiceResolved(info: NsdServiceInfo) {
+                try {
+                    val host = info.host?.hostAddress ?: return
+                    val attrs = info.attributes
+                    val id = attrs["id"]?.toString(Charsets.UTF_8).orEmpty().ifBlank { info.serviceName }
+                    val name = attrs["name"]?.toString(Charsets.UTF_8).orEmpty().ifBlank { info.serviceName }
+                    val path = attrs["path"]?.toString(Charsets.UTF_8).orEmpty().ifBlank { CastProtocol.DEFAULT_WS_PATH }
+                    val caps = attrs["caps"]?.toString(Charsets.UTF_8)
+                        ?.split(',')
+                        ?.map { it.trim() }
+                        ?.filter { it.isNotBlank() }
+                        ?.toSet()
+                        ?: setOf("video", "live_tv", "music_queue")
+                    registry.upsert(
+                        CastServiceAnnouncement(
+                            id = id,
+                            name = name,
+                            host = host,
+                            port = info.port,
+                            wsPath = path,
+                            capabilities = caps,
+                            source = CastDiscoverySource.MDNS,
+                        ),
+                    )
+                } finally {
+                    resolveQueue.complete(info.serviceName.orEmpty().ifBlank { serviceInfo.serviceName.orEmpty() })
+                }
+            }
+        }
+        runCatching {
+            manager.resolveService(serviceInfo, listener)
+            true
+        }.onFailure {
+            FaserfLogger.w(TAG, "NSD resolve invocation failed: ${it.message}", it)
+        }.getOrDefault(false)
+    }
+
     override val peers: StateFlow<List<CastServiceAnnouncement>> = registry.peers
 
     private val discoveryListener = object : NsdManager.DiscoveryListener {
         override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
             discovering.set(false)
+            resolveQueue.clearPending()
             FaserfLogger.w(TAG, "NSD start discovery failed ($serviceType): $errorCode")
         }
 
         override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
             discovering.set(false)
+            resolveQueue.clearPending()
             FaserfLogger.w(TAG, "NSD stop discovery failed ($serviceType): $errorCode")
         }
 
@@ -44,46 +167,17 @@ class NsdCastDiscovery(
         }
 
         override fun onDiscoveryStopped(serviceType: String) {
+            resolveQueue.clearPending()
             FaserfLogger.i(TAG, "NSD discovery stopped for $serviceType")
         }
 
         override fun onServiceFound(serviceInfo: NsdServiceInfo) {
-            val manager = nsd ?: return
-            runCatching {
-                manager.resolveService(
-                    serviceInfo,
-                    object : NsdManager.ResolveListener {
-                        override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
-                            FaserfLogger.w(TAG, "NSD resolve failed for ${info.serviceName}: $errorCode")
-                        }
-
-                        override fun onServiceResolved(info: NsdServiceInfo) {
-                            val host = info.host?.hostAddress ?: return
-                            val attrs = info.attributes
-                            val id = attrs["id"]?.toString(Charsets.UTF_8).orEmpty().ifBlank { info.serviceName }
-                            val name = attrs["name"]?.toString(Charsets.UTF_8).orEmpty().ifBlank { info.serviceName }
-                            val path = attrs["path"]?.toString(Charsets.UTF_8).orEmpty().ifBlank { CastProtocol.DEFAULT_WS_PATH }
-                            val caps = attrs["caps"]?.toString(Charsets.UTF_8)
-                                ?.split(',')
-                                ?.map { it.trim() }
-                                ?.filter { it.isNotBlank() }
-                                ?.toSet()
-                                ?: setOf("video", "live_tv", "music_queue")
-                            registry.upsert(
-                                CastServiceAnnouncement(
-                                    id = id,
-                                    name = name,
-                                    host = host,
-                                    port = info.port,
-                                    wsPath = path,
-                                    capabilities = caps,
-                                    source = CastDiscoverySource.MDNS,
-                                ),
-                            )
-                        }
-                    },
-                )
-            }.onFailure { FaserfLogger.w(TAG, "NSD resolve invocation failed: ${it.message}", it) }
+            val name = serviceInfo.serviceName.orEmpty()
+            if (resolveQueue.isSelf(name)) {
+                FaserfLogger.d(TAG, "Skipping self-registered NSD service: $name")
+                return
+            }
+            resolveQueue.enqueue(name, serviceInfo)
         }
 
         override fun onServiceLost(serviceInfo: NsdServiceInfo) {
@@ -94,19 +188,23 @@ class NsdCastDiscovery(
     private val registrationListener = object : NsdManager.RegistrationListener {
         override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
             registered.set(false)
+            resolveQueue.unregisterSelf(serviceInfo.serviceName.orEmpty())
             FaserfLogger.w(TAG, "NSD registration failed: $errorCode")
         }
 
         override fun onUnregistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
             registered.set(false)
+            resolveQueue.unregisterSelf(serviceInfo.serviceName.orEmpty())
             FaserfLogger.w(TAG, "NSD unregistration failed: $errorCode")
         }
 
         override fun onServiceRegistered(serviceInfo: NsdServiceInfo) {
+            resolveQueue.registerSelf(serviceInfo.serviceName.orEmpty())
             FaserfLogger.i(TAG, "NSD registered Cast receiver as ${serviceInfo.serviceName}")
         }
 
         override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) {
+            resolveQueue.unregisterSelf(serviceInfo.serviceName.orEmpty())
             FaserfLogger.i(TAG, "NSD unregistered Cast receiver ${serviceInfo.serviceName}")
         }
     }
@@ -125,6 +223,7 @@ class NsdCastDiscovery(
     override fun stop() {
         val manager = nsd ?: return
         if (!discovering.compareAndSet(true, false)) return
+        resolveQueue.clearPending()
         runCatching {
             manager.stopServiceDiscovery(discoveryListener)
         }.onFailure { FaserfLogger.w(TAG, "Failed stopping NSD discovery: ${it.message}", it) }
@@ -135,8 +234,10 @@ class NsdCastDiscovery(
     override fun advertise(announcement: CastServiceAnnouncement) {
         val manager = nsd ?: return
         if (registered.get()) withdraw()
+        val chosenName = announcement.name.ifBlank { announcement.id }
+        resolveQueue.registerSelf(chosenName)
         val info = NsdServiceInfo().apply {
-            serviceName = announcement.name.ifBlank { announcement.id }
+            serviceName = chosenName
             this.serviceType = this@NsdCastDiscovery.serviceType
             port = announcement.port
             setAttribute("id", announcement.id)
@@ -150,6 +251,7 @@ class NsdCastDiscovery(
             manager.registerService(info, NsdManager.PROTOCOL_DNS_SD, registrationListener)
         }.onFailure {
             registered.set(false)
+            resolveQueue.unregisterSelf(chosenName)
             FaserfLogger.w(TAG, "Failed advertising Cast receiver: ${it.message}", it)
         }
     }
@@ -157,6 +259,7 @@ class NsdCastDiscovery(
     override fun withdraw() {
         val manager = nsd ?: return
         if (!registered.compareAndSet(true, false)) return
+        resolveQueue.clearSelf()
         runCatching {
             manager.unregisterService(registrationListener)
         }.onFailure { FaserfLogger.w(TAG, "Failed withdrawing Cast receiver: ${it.message}", it) }

@@ -1,8 +1,7 @@
 package app.flick.tv.home
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,22 +75,12 @@ internal fun AppCard(
         if (moving) Icon(Icons.Default.SwapHoriz, "Moving ${app.name}", Modifier.align(Alignment.BottomCenter).padding(6.dp))
     }
 
-    if (!showFocusedLabel) {
-        TvFocusSurface(
-            onClick = onClick,
-            onLongClick = onLongClick,
-            enabled = enabled,
-            focusedScale = focusedScale,
-            focusedBorderColor = Color.White,
-            focusedBorderWidth = 2.5.dp,
-            focusedGlowColor = Color(0x6638BDF8),
-            focusedGlowElevation = 14.dp,
-            modifier = modifier.width(tileWidth).aspectRatio(16f / 9f),
-            content = surfaceContent,
-        )
-        return
-    }
-
+    val labelAlpha by animateFloatAsState(
+        targetValue = if (showFocusedLabel && focused) 1f else 0f,
+        animationSpec = tween(140),
+        label = "appCardLabelAlpha",
+    )
+    // Single stable Column tree so FocusTargetNode never unmounts on row change.
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp),
@@ -110,11 +100,7 @@ internal fun AppCard(
                 .onFocusChanged { focused = it.isFocused },
             content = surfaceContent,
         )
-        AnimatedVisibility(
-            visible = focused,
-            enter = fadeIn(),
-            exit = fadeOut(),
-        ) {
+        Box(modifier = Modifier.width(tileWidth).height(15.dp).graphicsLayer { alpha = labelAlpha }, contentAlignment = Alignment.Center) {
             Text(
                 app.name,
                 color = Color.White,
@@ -123,12 +109,14 @@ internal fun AppCard(
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.width(tileWidth),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
         }
     }
 }
+
+private val fallbackArtworkCache = java.util.concurrent.ConcurrentHashMap<String, android.graphics.drawable.Drawable>()
+private val missingFallbackArtwork = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
 private val deniedArtworkAuthorities: MutableSet<String> =
     java.util.concurrent.ConcurrentHashMap.newKeySet()
@@ -223,17 +211,35 @@ internal fun ContinueCard(
                 }
             },
     ) {
-        val appBanner = remember(item.packageName, context) {
-            runCatching { context.packageManager.getApplicationBanner(item.packageName) }.getOrNull()
-        }
-        val appIcon = remember(item.packageName, context) {
-            runCatching { context.packageManager.getApplicationIcon(item.packageName) }.getOrNull()
+        val fallbackArtwork by produceState<Pair<android.graphics.drawable.Drawable?, android.graphics.drawable.Drawable?>?>(
+            initialValue = null,
+            key1 = item.packageName,
+            key2 = displayUrl == null,
+        ) {
+            if (displayUrl != null || item.packageName.isBlank()) {
+                value = null
+                return@produceState
+            }
+            val bannerKey = "b:${item.packageName}"
+            val iconKey = "i:${item.packageName}"
+            val cachedBanner = fallbackArtworkCache[bannerKey]
+            val cachedIcon = fallbackArtworkCache[iconKey]
+            if (cachedBanner != null || cachedIcon != null || (bannerKey in missingFallbackArtwork && iconKey in missingFallbackArtwork)) {
+                value = cachedBanner to cachedIcon
+                return@produceState
+            }
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val pm = context.packageManager
+                val b = cachedBanner ?: if (bannerKey in missingFallbackArtwork) null else runCatching { pm.getApplicationBanner(item.packageName) }.getOrNull()?.also { fallbackArtworkCache[bannerKey] = it } ?: run { missingFallbackArtwork.add(bannerKey); null }
+                val ic = cachedIcon ?: if (b != null || iconKey in missingFallbackArtwork) null else runCatching { pm.getApplicationIcon(item.packageName) }.getOrNull()?.also { fallbackArtworkCache[iconKey] = it } ?: run { missingFallbackArtwork.add(iconKey); null }
+                b to ic
+            }
         }
         if (displayUrl != null) {
             val cardReq = remember(displayUrl, context) {
                 coil.request.ImageRequest.Builder(context)
                     .data(displayUrl)
-                    .size(392, 220)
+                    .size(360, 202)
                     .allowHardware(true)
                     .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
                     .diskCachePolicy(coil.request.CachePolicy.ENABLED)
@@ -293,6 +299,8 @@ internal fun ContinueCard(
                             ),
                         ),
                 )
+                val appBanner = fallbackArtwork?.first
+                val appIcon = fallbackArtwork?.second
                 when {
                     appBanner != null -> AsyncImage(
                         model = appBanner,

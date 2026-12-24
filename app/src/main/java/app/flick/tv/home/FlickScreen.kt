@@ -6,10 +6,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,13 +28,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -79,9 +84,11 @@ import de.faserf.common.JellyfinRecItem
 import de.faserf.common.SeerrWallpaperItem
 import de.faserf.common.SmartFeedAction
 import de.faserf.common.SmartFeedCard
+import de.faserf.designsystem.motion.FaserfMotion
 import de.faserf.mediahub.SeerrDiscoverItem
 import de.faserf.videohub.VideoHubItem
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 internal sealed interface HomePanel {
@@ -137,6 +144,7 @@ fun FlickScreen(
     onVideoItemClick: (VideoHubItem) -> Unit = {},
     onOpenVideoHub: () -> Unit = {},
     onOpenUnifiedSettings: (() -> Unit)? = null,
+    onMoveToHeader: (() -> Unit)? = null,
 ) {
     if (state.recoveryRequired) { RecoveryScreen(actions.openRecoverySettings); return }
     if (state.profileSession.authorizedProfileId == null || state.profileSession.authorizedProfileId != state.settings.activeProfileId) {
@@ -158,6 +166,7 @@ fun FlickScreen(
     var focusedAllApp by remember { mutableStateOf<String?>(null) }
     val feedScroll = rememberLazyListState()
     val appsScroll = rememberLazyListState()
+    val tvInputsScroll = rememberLazyListState()
     val continueScroll = rememberLazyListState()
     val jellyfinRecsScroll = rememberLazyListState()
     val seerrHomeScroll = rememberLazyListState()
@@ -167,6 +176,9 @@ fun FlickScreen(
     val homeListState = rememberLazyListState()
     val shortcutScope = rememberCoroutineScope()
     val requesters = remember { mutableMapOf<String, FocusRequester>() }
+    val lastFocusedKeyByRow = remember { mutableStateMapOf<String, String>() }
+    val tvInputs = rememberConnectedTvInputs()
+    val tvInputIds = remember(tvInputs) { tvInputs.map { it.id } }
     var returnFocus by remember { mutableStateOf("") }
     var hadPanel by remember { mutableStateOf(false) }
     var initialHomeFocusPending by remember { mutableStateOf(true) }
@@ -181,8 +193,10 @@ fun FlickScreen(
     LaunchedEffect(activeRowKey) {
         if (activeRowKey !in setOf("continue_watching", "jellyfin_recs", "seerr_trending")) onContinueFocus(null)
     }
-    LaunchedEffect(homeListState.firstVisibleItemIndex, homeListState.firstVisibleItemScrollOffset) {
-        onHeroMetaVisible(homeListState.firstVisibleItemIndex == 0 && homeListState.firstVisibleItemScrollOffset < 40)
+    LaunchedEffect(homeListState) {
+        snapshotFlow { homeListState.firstVisibleItemIndex == 0 && homeListState.firstVisibleItemScrollOffset < 40 }
+            .distinctUntilChanged()
+            .collect(onHeroMetaVisible)
     }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -208,7 +222,11 @@ fun FlickScreen(
         }.focusRequester(requesters.getOrPut(id) { FocusRequester() }).onFocusChanged {
             if (it.isFocused) {
                 initialHomeFocusPending = false
-                if (rowKey != null) { activeRowKey = rowKey; focusedIndexInRow = itemIndex }
+                if (rowKey != null) {
+                    activeRowKey = rowKey
+                    focusedIndexInRow = itemIndex
+                    lastFocusedKeyByRow[rowKey] = id
+                }
                 if (backgroundEnabled && !hadPanel) returnFocus = id
             }
         }
@@ -230,10 +248,20 @@ fun FlickScreen(
     SideEffect {
         val valid = computeValidHomeFocusKeys(
             displayedApps, state.continueItems, smartFeed, state.previewChannels,
-            jellyfinRecs, seerrTrending, videoSubscriptions, videoRecommended,
+            jellyfinRecs, seerrTrending, videoSubscriptions, videoRecommended, tvInputIds,
         )
         retainValidHomeRequesters(requesters, valid)
     }
+    val orderedRows = remember(rowOrder, hiddenRows, tvInputIds.isNotEmpty()) {
+        resolveEffectiveOrderedRows(rowOrder, hiddenRows, tvInputIds.isNotEmpty())
+    }
+    val visibleRowKeys = remember(orderedRows, hiddenRows, child, state.settings.showContinue, smartFeed.isNotEmpty(), state.continueItems.isNotEmpty(), jellyfinRecs.isNotEmpty(), seerrTrending.isNotEmpty(), videoSubscriptions.isNotEmpty(), videoRecommended.isNotEmpty(), state.previewChannels.isNotEmpty(), tvInputIds.isNotEmpty()) {
+        computeVisibleHomeRowKeys(orderedRows, hiddenRows, child, state.settings.showContinue, smartFeed.isNotEmpty(), state.continueItems.isNotEmpty(), jellyfinRecs.isNotEmpty(), seerrTrending.isNotEmpty(), videoSubscriptions.isNotEmpty(), videoRecommended.isNotEmpty(), state.previewChannels.isNotEmpty(), tvInputIds.isNotEmpty())
+    }
+    fun rowStartKey(rowKey: String): String? = resolveRowStartKey(
+        rowKey, displayedApps, state.continueItems, smartFeed, state.previewChannels,
+        jellyfinRecs, seerrTrending, videoSubscriptions, videoRecommended, tvInputIds,
+    )
 
     fun openPanel(destination: HomePanel) {
         moving = null; movePress.cancel()
@@ -250,8 +278,17 @@ fun FlickScreen(
         val candidates = resolveInitialHomeFocusCandidates(returnFocus, visibleAppKeys, displayedApps, state.continueItems, smartFeed)
         return candidates.any { key -> requesters[key]?.let { runCatching { it.requestFocus() }.isSuccess } == true }
     }
-
-    LaunchedEffect(onBindFocusAction, displayedApps.size, smartFeed.size, state.continueItems.size) { onBindFocusAction?.invoke { focusEntry() } }
+    val fontScale = if (state.settings.largeText) 1.12f else 1f
+    val messageStyle = homeMetadataStyle(fontScale)
+    val homeText = if (panel == null && state.bridge.homeTextEnabled && state.bridge.paired && state.bridge.connection == BridgeConnection.Connected) {
+        state.homeText.visibleFor(profile.id, child, state.profileSession.generation)?.text
+    } else null
+    val headerItemsCount = (if (!homeText.isNullOrBlank()) 1 else 0) + (if (moving != null) 1 else 0)
+    fun focusTopRowFromHeader() {
+        val target = resolveTopRowFocusTarget(visibleRowKeys, lastFocusedKeyByRow, ::rowStartKey) ?: return
+        shortcutScope.launch { scrollAndFocusRowTarget(target, visibleRowKeys, headerItemsCount, homeListState, requesters, ::rowStartKey) }
+    }
+    LaunchedEffect(onBindFocusAction, visibleRowKeys, headerItemsCount) { onBindFocusAction?.invoke { focusTopRowFromHeader() } }
     LaunchedEffect(resumeToken, state.homeRequestVersion) {
         if ((resumeToken > 0 || state.homeRequestVersion > 0) && homePlaced && windowFocused && panel == null && backgroundEnabled && !hadPanel) {
             delay(180L); if (System.currentTimeMillis() - lastHomeShortcutAtMs < 600L) return@LaunchedEffect
@@ -281,13 +318,6 @@ fun FlickScreen(
             }
         }
     }
-    val fontScale = if (state.settings.largeText) 1.12f else 1f
-    val messageStyle = homeMetadataStyle(fontScale)
-    val homeText = if (panel == null && state.bridge.homeTextEnabled && state.bridge.paired && state.bridge.connection == BridgeConnection.Connected) {
-        state.homeText.visibleFor(profile.id, child, state.profileSession.generation)?.text
-    } else null
-
-    LaunchedEffect(panel) { if (panel != null) { if (panel?.isOverlay() == false) retainedPanel = panel; hadPanel = true }; panelVisibility.targetState = panel != null && panel?.isOverlay() == false }
     LaunchedEffect(panel, windowFocused, panelVisibility.isIdle, panelVisibility.currentState, panelVisibility.targetState) {
         if (hadPanel && windowFocused && panelVisibility.isIdle && !panelVisibility.currentState && !panelVisibility.targetState && panel == null) {
             displayedApps.indexOfFirst { "app:${it.packageName}" == returnFocus }.takeIf { it >= 0 }?.let { appsScroll.scrollToItem(it) }
@@ -321,6 +351,7 @@ fun FlickScreen(
         if (state.homeRequestVersion > 0) { if (panel is HomePanel.Pin) actions.cancelProfileSelection(); closePanel(); moving = null }
     }
 
+    LaunchedEffect(panel) { if (panel != null) { if (panel?.isOverlay() == false) retainedPanel = panel; hadPanel = true }; panelVisibility.targetState = panel != null && panel?.isOverlay() == false }
     BackHandler {
         onUserActivity()
         if (panel != null) { closePanel(); moving = null; lastBackPressMs = 0L; return@BackHandler }
@@ -333,6 +364,7 @@ fun FlickScreen(
                     activeRowKey, displayedApps, state.continueItems, smartFeed, state.previewChannels,
                     jellyfinRecs, seerrTrending, videoSubscriptions, videoRecommended,
                     feedScroll, appsScroll, continueScroll, jellyfinRecsScroll, seerrHomeScroll, videoSubsScroll, videoRecsScroll, channelScroll,
+                    tvInputIds = tvInputIds, tvInputsScroll = tvInputsScroll,
                 )
                 shortcutScope.launch {
                     runCatching { jump.scrollState.animateScrollToItem(0) }
@@ -349,6 +381,15 @@ fun FlickScreen(
             if (panel?.isOverlay() == true) return@onPreviewKeyEvent true
             if (event.type == KeyEventType.KeyDown && !child) openSettings()
             return@onPreviewKeyEvent true
+        }
+        if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp && panel == null && moving == null && backgroundEnabled) {
+            val target = resolveUpwardRowFocusTarget(activeRowKey, visibleRowKeys, lastFocusedKeyByRow, ::rowStartKey)
+            if (target != null) {
+                shortcutScope.launch { scrollAndFocusRowTarget(target, visibleRowKeys, headerItemsCount, homeListState, requesters, ::rowStartKey) }
+                return@onPreviewKeyEvent true
+            }
+            if (onMoveToHeader != null) { onMoveToHeader(); return@onPreviewKeyEvent true }
+            return@onPreviewKeyEvent false
         }
         val pkg = moving ?: return@onPreviewKeyEvent false
         if (panel != null || !backgroundEnabled) return@onPreviewKeyEvent false
@@ -369,15 +410,20 @@ fun FlickScreen(
             else -> false
         }
     }) {
-        val orderedRows = remember(rowOrder, hiddenRows) { rowOrder.filter { it !in hiddenRows }.distinct().ifEmpty { listOf("your_apps") } }
         val rowStartPad = TvLayout.SafeHorizontal + TvLayout.HomeRowPadding
+        val isScrolledDown by remember { derivedStateOf { homeListState.firstVisibleItemIndex > 0 } }
+        val effectiveTopSpacerDp by animateDpAsState(
+            targetValue = if (isScrolledDown) 88.dp else topSpacerDp.coerceIn(48, 340).dp,
+            animationSpec = FaserfMotion.spatialStandard(),
+            label = "heroTopSpacer",
+        )
         val rowCtx = FlickHomeRowContext(
             state = state, actions = actions, child = child, appsEmpty = apps.isEmpty(), displayedApps = displayedApps,
             moving = moving, moveOrder = moveOrder, lastTopAction = lastTopAction, activeRowKey = activeRowKey, isIdle = isIdle,
             fontScale = fontScale, backgroundEnabled = backgroundEnabled, rowStartPad = rowStartPad, smartFeed = smartFeed,
             smartFeedRotateSeconds = smartFeedRotateSeconds, smartFeedInlineQr = smartFeedInlineQr,
             jellyfinRecs = jellyfinRecs, seerrTrending = seerrTrending, videoSubscriptions = videoSubscriptions, videoRecommended = videoRecommended,
-            appsScroll = appsScroll, continueScroll = continueScroll, jellyfinRecsScroll = jellyfinRecsScroll, seerrHomeScroll = seerrHomeScroll, channelScroll = channelScroll,
+            tvInputs = tvInputs, appsScroll = appsScroll, tvInputsScroll = tvInputsScroll, continueScroll = continueScroll, jellyfinRecsScroll = jellyfinRecsScroll, seerrHomeScroll = seerrHomeScroll, channelScroll = channelScroll,
             homeFocus = homeFocus, onActiveRowChange = { activeRowKey = it }, onOpenPanel = ::openPanel,
             onSaveMove = { actions.reorderApps(profile.id, moveOrder); moving = null },
             onSmartFeedClick = onSmartFeedClick, onSmartFeedLongPressQr = onSmartFeedLongPressQr, onSmartFeedQuickAction = onSmartFeedQuickAction,
@@ -386,8 +432,8 @@ fun FlickScreen(
         )
         LazyColumn(
             state = homeListState,
-            modifier = Modifier.fillMaxSize().onPlaced { homePlaced = true }.then(homeSemantics),
-            contentPadding = PaddingValues(top = topSpacerDp.coerceIn(48, 340).dp, bottom = 24.dp),
+            modifier = Modifier.fillMaxSize().focusGroup().onPlaced { homePlaced = true }.then(homeSemantics),
+            contentPadding = PaddingValues(top = effectiveTopSpacerDp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (!homeText.isNullOrBlank()) item(key = "home-banner-text") { Text(homeText, style = messageStyle, color = Color(0xFFE2E8F0), modifier = Modifier.padding(horizontal = rowStartPad)) }

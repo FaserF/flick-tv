@@ -1,20 +1,46 @@
+# Application & Shell Startup
 HSPLapp/flick/tv/FlickApplication;-><init>()V
 HSPLapp/flick/tv/MainActivity;->onCreate(Landroid/os/Bundle;)V
 HSPLapp/flick/tv/FaserfEcosystemHost;-><init>(Landroid/content/Context;)V
 HSPLapp/flick/tv/FaserfOverlayHostKt;->FaserfOverlayHost**(**)V
+HSPLapp/flick/tv/LauncherBackdropHostKt;->LauncherBackdropHost**(**)V
+HSPLapp/flick/tv/TvShellCoordinatorKt;->TvShellCoordinator**(**)V
+
+# TV Home 10-Foot Shell
 HSPLapp/flick/tv/home/FlickScreenKt;->FlickScreen**(**)V
+HSPLapp/flick/tv/home/FlickHomeRowsKt;->renderFlickHomeRows**(**)V
+HSPLapp/flick/tv/home/FlickFocusRegistryKt;->**(**)V
 HSPLapp/flick/tv/home/GoogleTvShellKt;->GoogleTvTopTabs**(**)V
 HSPLapp/flick/tv/home/KeepAliveTabHostKt;->KeepAliveTabHost**(**)V
 HSPLapp/flick/tv/home/SmartFeedHeroKt;->SmartFeedHeroRow**(**)V
+HSPLapp/flick/tv/home/HomeCardsKt;->AppCard**(**)V
 HSPLapp/flick/tv/home/HomeCardsKt;->ContinueCard**(**)V
+HSPLapp/flick/tv/home/TvInputsRowKt;->**(**)V
+HSPLapp/flick/tv/home/SeerrWallpaperBackdropKt;->SeerrWallpaperBackdrop**(**)V
+HSPLapp/flick/tv/ui/components/FadingEdgesKt;->horizontalFadingEdges**(**)V
+HSPLapp/flick/tv/ui/components/TvControlsKt;->TvFocusSurface**(**)V
+
+# Phone Shell & Gestures
 HSPLapp/flick/tv/home/PixelPhoneShellKt;->PixelPhoneShell**(**)V
 HSPLapp/flick/tv/phone/PhoneWorkspaceGridKt;->PhoneWorkspaceGrid**(**)V
 HSPLapp/flick/tv/phone/PhoneMinusOneDashboardKt;->PhoneMinusOneDashboard**(**)V
 HSPLapp/flick/tv/phone/PhoneBottomDockAndQsbKt;->PhoneBottomDockAndQsb**(**)V
 HSPLapp/flick/tv/phone/PhoneUniversalSearchDrawerKt;->PhoneUniversalSearchDrawer**(**)V
 HSPLapp/flick/tv/phone/PhoneGestureControllerKt;->resolvePhoneBackTarget**(**)V
+
+# Cinema / Player / Media Hub Hot Paths
+HSPLde/faserf/cinema/engine/mpv/MpvPlayerEngine;->**(**)V
+HSPLde/faserf/cinema/player/CinemaPlayerActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLde/faserf/mediahub/MediaHubEcosystemScreenKt;->MediaHubEcosystemScreen**(**)V
+HSPLde/faserf/mediahub/tv/MusicAudioTvScreenKt;->MusicAudioTvScreen**(**)V
+HSPLde/faserf/mediahub/MediaDetailOverlayKt;->MediaDetailOverlay**(**)V
+HSPLde/faserf/videohub/VideoHomeFeedRowKt;->VideoHomeFeedRow**(**)V
+
+# Cast, Discovery & Shared Fleet Modules
 HSPLapp/flick/tv/cast/UniversalHandoffCoordinator;->**(**)V
 HSPLapp/flick/tv/cast/UniversalHandoffSheetKt;->UniversalHandoffSheetHost**(**)V
+HSPLapp/flick/tv/cast/NsdCastDiscovery;->**(**)V
+HSPLapp/flick/tv/apps/LauncherChannelPublisher;->**(**)V
 HSPLde/faserf/common/EcosystemConfigStore;-><init>(Landroid/content/Context;)V
 HSPLde/faserf/common/DeviceModeHelper;->isPhoneMode**(**)V
 HSPLde/faserf/designsystem/adaptive/AdaptiveViewportCalculator;->compute**(**)V
