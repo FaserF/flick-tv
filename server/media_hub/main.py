@@ -90,7 +90,7 @@ class MediaHubState:
         self.together_rooms = TogetherRoomManager()
         self.lyrics_offsets = LyricsOffsetStore()
         self.users = UserStateManager(self.db)
-        self.cast = HybridCastManager(self.auth, public_url=self.public_url)
+        self.cast = HybridCastManager(self.auth, public_url=self.public_url, port=self.port)
         self.group_sessions = GroupSessionManager(
             self.db,
             self.auth,

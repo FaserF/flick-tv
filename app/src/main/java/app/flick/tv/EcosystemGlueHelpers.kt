@@ -68,6 +68,7 @@ internal object EcosystemGlueHelpers {
         videoBackendPreference: String,
         playbackController: FaserfPlaybackController,
         sendEvent: (CastEvent) -> Unit,
+        callbacks: CastLoadDispatcher.Callbacks? = null,
     ) {
         when (command) {
             is CastCommand.Load -> CastLoadDispatcher.dispatch(
@@ -76,7 +77,25 @@ internal object EcosystemGlueHelpers {
                 videoBackendPreference = videoBackendPreference,
                 playbackController = playbackController,
                 sendError = { err -> sendEvent(err) },
+                callbacks = callbacks ?: object : CastLoadDispatcher.Callbacks {
+                    override fun onSendAck(ack: CastEvent.LoadAck) = sendEvent(ack)
+                    override fun onSendError(err: CastEvent.Error) = sendEvent(err)
+                },
             )
+            is CastCommand.RequestTransferOut -> {
+                val st = playbackController.uiState.value
+                val payload = JSONObject()
+                    .put("requester_device_id", command.requesterDeviceId)
+                    .put("requester_device_name", command.requesterDeviceName)
+                    .put("title", st.track?.title.orEmpty())
+                    .put("artist", st.track?.artist.orEmpty())
+                    .put("item_id", st.track?.id.orEmpty())
+                    .put("position_ms", st.positionMs)
+                    .put("duration_ms", st.durationMs)
+                    .put("is_playing", st.isPlaying)
+                sendEvent(CastEvent.TransferState(payload.toString()))
+                if (st.isPlaying) playbackController.togglePlayPause()
+            }
             is CastCommand.Play -> {
                 if (!playbackController.uiState.value.isPlaying) playbackController.togglePlayPause()
             }
@@ -296,4 +315,36 @@ internal object EcosystemGlueHelpers {
         }
         return out.toByteArray()
     }
+
+    fun buildCastLoadCallbacks(
+        ecosystem: FaserfEcosystemHost,
+        sendEvent: (CastEvent) -> Unit,
+    ): app.flick.tv.cast.CastLoadDispatcher.Callbacks = object : app.flick.tv.cast.CastLoadDispatcher.Callbacks {
+        override fun onOpenOverlay(overlay: EcosystemOverlay) = ecosystem.openOverlay(overlay)
+        override fun onClipboardReceived(item: de.faserf.cast.model.CastItem.ClipboardFile) {
+            ecosystem.universalHandoff.clipboardService.ingestRemoteEntry(
+                app.flick.tv.cast.ClipboardEntry(
+                    entryId = "cb-${System.currentTimeMillis()}",
+                    text = item.text.orEmpty(),
+                    kind = item.kind,
+                    fileUrl = item.downloadUrl,
+                    fileName = item.fileName,
+                ),
+            )
+        }
+        override fun onTogetherJoin(item: de.faserf.cast.model.CastItem.TogetherJoin) {
+            ecosystem.universalHandoff.startTogetherRoom(item.mediaKind, item.itemId, item.roomId, item.startMs)
+        }
+        override fun onSendAck(ack: CastEvent.LoadAck) = sendEvent(ack)
+        override fun onSendError(err: CastEvent.Error) = sendEvent(err)
+    }
+
+    fun handleNfcHandoffIfPresent(intent: android.content.Intent, ecosystem: FaserfEcosystemHost): Boolean {
+        val req = app.flick.tv.cast.NfcHandoffManager.parseIncomingIntent(intent) ?: return false
+        ecosystem.universalHandoff.handleNfcTap(req)
+        return true
+    }
+
+    fun hubFingerprint(cfg: FaserfRuntimeConfig): String? =
+        cfg.mediaHubToken.ifBlank { cfg.haToken }.takeIf { it.isNotBlank() }?.hashCode()?.toUInt()?.toString(16)
 }

@@ -72,7 +72,8 @@ import de.faserf.designsystem.glass.TvAntiBandingBackdrop
 import de.faserf.designsystem.lyrics.SweptKaraokeLyricsView
 import de.faserf.designsystem.tokens.FaserfTvTokens
 import de.faserf.mediahub.controller.FaserfPlaybackController
-import de.faserf.mediahub.controller.sendHandoff
+import de.faserf.mediahub.controller.sendUniversalHandoff
+import de.faserf.mediahub.controller.startTogetherForCurrentTrack
 import kotlinx.coroutines.delay
 
 /**
@@ -223,27 +224,52 @@ fun TvNowPlayingScreen(
                     modifier = Modifier.graphicsLayer { alpha = chromeAlpha },
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                        Surface(
-                            onClick = { controller.sendHandoff("phone") },
-                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                            colors = ClickableSurfaceDefaults.colors(
-                                containerColor = Color(0x55141822),
-                                contentColor = Color.White,
-                                focusedContainerColor = FaserfTvTokens.FocusFill,
-                                focusedContentColor = FaserfTvTokens.FocusInverseText,
-                            ),
-                            border = ClickableSurfaceDefaults.border(
-                                border = Border(BorderStroke(1.dp, Color(0x3338BDF8)), shape = RoundedCornerShape(999.dp)),
-                                focusedBorder = Border(BorderStroke(FaserfTvTokens.FocusBorderDp.dp, Color.White), shape = RoundedCornerShape(999.dp)),
-                            ),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Surface(
+                                onClick = { controller.sendUniversalHandoff("phone") },
+                                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                                colors = ClickableSurfaceDefaults.colors(
+                                    containerColor = Color(0x55141822),
+                                    contentColor = Color.White,
+                                    focusedContainerColor = FaserfTvTokens.FocusFill,
+                                    focusedContentColor = FaserfTvTokens.FocusInverseText,
+                                ),
+                                border = ClickableSurfaceDefaults.border(
+                                    border = Border(BorderStroke(1.dp, Color(0x3338BDF8)), shape = RoundedCornerShape(999.dp)),
+                                    focusedBorder = Border(BorderStroke(FaserfTvTokens.FocusBorderDp.dp, Color.White), shape = RoundedCornerShape(999.dp)),
+                                ),
                             ) {
-                                Icon(Icons.Default.PhoneAndroid, "Continue on Phone", modifier = Modifier.size(16.dp))
-                                Text(stringResource(R.string.media_continue_phone), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Default.PhoneAndroid, "Handoff / Multi-Room", modifier = Modifier.size(16.dp))
+                                    Text(stringResource(R.string.media_continue_phone), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            Surface(
+                                onClick = { controller.startTogetherForCurrentTrack() },
+                                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                                colors = ClickableSurfaceDefaults.colors(
+                                    containerColor = Color(0x55141822),
+                                    contentColor = Color.White,
+                                    focusedContainerColor = FaserfTvTokens.FocusFill,
+                                    focusedContentColor = FaserfTvTokens.FocusInverseText,
+                                ),
+                                border = ClickableSurfaceDefaults.border(
+                                    border = Border(BorderStroke(1.dp, Color(0x332DD4BF)), shape = RoundedCornerShape(999.dp)),
+                                    focusedBorder = Border(BorderStroke(FaserfTvTokens.FocusBorderDp.dp, Color.White), shape = RoundedCornerShape(999.dp)),
+                                ),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Default.QrCode2, "Together Mode", modifier = Modifier.size(16.dp))
+                                    Text("Together", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                }
                             }
                         }
                         Row(

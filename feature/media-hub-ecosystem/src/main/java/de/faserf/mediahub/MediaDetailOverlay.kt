@@ -55,7 +55,10 @@ import androidx.tv.material3.Text
 import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import de.faserf.cast.handoff.HandoffContentKind
+import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.common.EcosystemConfigStore
+import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.common.MediaRatings
 import de.faserf.common.MediaRatingsEngine
 import de.faserf.cinemaproto.settings.ExternalJellyfinIntentSpec
@@ -278,11 +281,29 @@ fun MediaDetailOverlay(
                             onClick = onPlayPrimary,
                         )
                     }
-                    if (onCastHandoff != null) {
+                    val bridge = UniversalHandoffBridgeHost.instance
+                    if (onCastHandoff != null || bridge != null) {
                         DetailActionButton(
                             label = if (isDe) "Cast / Handoff" else "Cast / Handoff",
                             icon = Icons.Default.Cast,
-                            onClick = onCastHandoff,
+                            onClick = {
+                                if (onCastHandoff != null) {
+                                    onCastHandoff()
+                                } else {
+                                    val payload = UniversalHandoffPayload(
+                                        kind = if (item.isLive) HandoffContentKind.LIVE_TV else HandoffContentKind.CINEMA_VIDEO,
+                                        title = item.title,
+                                        subtitle = item.genres.take(2).joinToString(" · "),
+                                        artworkUrl = item.posterUrl.ifBlank { item.heroImageUrl },
+                                        streamUrl = item.streamUrl,
+                                        contentType = if (item.isLive) "application/x-mpegURL" else "video/mp4",
+                                        itemId = item.jellyfinItemId.ifBlank { item.id },
+                                        durationMs = item.runtimeMin.toLong() * 60_000L,
+                                        isPlaying = true,
+                                    )
+                                    bridge?.requestHandoff(payload, item.title)
+                                }
+                            },
                         )
                     }
                     DetailActionButton(

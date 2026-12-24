@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -187,7 +188,8 @@ fun PhonePlayerGestureOverlay(
             ) {
                 IconButton(onClick = callbacks.onClose) { Icon(Icons.Rounded.Close, "Close", tint = Color.White) }
                 Text(state.title, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                IconButton(onClick = callbacks.onCastCurrent) { Icon(Icons.Rounded.Cast, "Cast", tint = Color.White) }
+                IconButton(onClick = callbacks.onStartTogether) { Icon(Icons.Rounded.Groups, "Together Mode", tint = Color(0xFF7DD3FC)) }
+                IconButton(onClick = callbacks.onCastCurrent) { Icon(Icons.Rounded.Cast, "Cast / Handoff", tint = Color.White) }
                 IconButton(onClick = { showSheet = true }) { Icon(Icons.Rounded.Tune, "Controls", tint = Color.White) }
                 IconButton(onClick = callbacks.onEnterPip) { Icon(Icons.Rounded.PictureInPictureAlt, "PiP", tint = Color.White) }
             }

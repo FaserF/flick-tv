@@ -20,6 +20,7 @@ android {
 }
 
 dependencies {
+    api("de.faserf:cast-core:9.2.0")
     api("de.faserf:compose-designsystem:9.2.0")
     api("de.faserf:ecosystem-core:9.2.0")
     api("de.faserf:recommendation-core:9.2.0")

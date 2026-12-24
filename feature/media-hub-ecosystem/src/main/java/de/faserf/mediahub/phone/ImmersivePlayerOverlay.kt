@@ -62,7 +62,8 @@ import de.faserf.designsystem.motion.pauseShrink
 import de.faserf.designsystem.palette.AmbientMeshBackdrop
 import de.faserf.mediahub.controller.FaserfPlaybackController
 import de.faserf.mediahub.controller.PlayerVisualMode
-import de.faserf.mediahub.controller.sendHandoff
+import de.faserf.mediahub.controller.sendUniversalHandoff
+import de.faserf.mediahub.controller.startTogetherForCurrentTrack
 
 private enum class ActivePlayerSheet { NONE, LYRICS, QUEUE, AUDIO_LAB, TOGETHER }
 
@@ -125,15 +126,15 @@ fun ImmersivePlayerOverlay(
                         )
                     }
                 }
-                if (onCastClick != null) {
-                    Box(
-                        Modifier.size(40.dp).clip(CircleShape).background(Color(0x33FFFFFF)).clickable(onClick = onCastClick),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Default.Cast, "Cast to device", tint = Color.White, modifier = Modifier.size(20.dp))
-                    }
-                } else {
-                    Spacer(Modifier.size(40.dp))
+                Box(
+                    Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x33FFFFFF))
+                        .clickable { onCastClick?.invoke() ?: controller.sendUniversalHandoff("picker") },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Default.Cast, "Handoff or Multi-Room", tint = Color.White, modifier = Modifier.size(20.dp))
                 }
             }
 
@@ -244,10 +245,11 @@ fun ImmersivePlayerOverlay(
                         activeSheet = ActivePlayerSheet.AUDIO_LAB
                     }
                     DockSheetBtn(Icons.Default.Groups, "Together", activeSheet == ActivePlayerSheet.TOGETHER) {
+                        controller.startTogetherForCurrentTrack()
                         activeSheet = ActivePlayerSheet.TOGETHER
                     }
-                    DockSheetBtn(Icons.Default.Tv, "Play on TV", false) {
-                        onCastClick?.invoke() ?: controller.sendHandoff("tv")
+                    DockSheetBtn(Icons.Default.Tv, "Handoff", false) {
+                        controller.sendUniversalHandoff("tv")
                     }
                 }
                 if (ui.statusMessage.isNotBlank()) {

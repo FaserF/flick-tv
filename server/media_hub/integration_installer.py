@@ -83,9 +83,15 @@ async def ensure_ha_mediahub_integration(*, enabled: bool = True) -> dict[str, s
             if tmp_dir.exists():
                 shutil.rmtree(tmp_dir)
             tmp_dir.mkdir(parents=True, exist_ok=True)
+            tmp_root = tmp_dir.resolve()
             for member in members:
                 rel_path = member.split("/custom_components/mediahub/", 1)[1]
-                out_path = tmp_dir / rel_path
+                out_path = (tmp_dir / rel_path).resolve()
+                try:
+                    out_path.relative_to(tmp_root)
+                except ValueError:
+                    _LOGGER.warning("Blocked unsafe zip member in ha-mediahub archive: %s", member)
+                    continue
                 out_path.parent.mkdir(parents=True, exist_ok=True)
                 out_path.write_bytes(zf.read(member))
 

@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { useI18n } from "../i18n";
 import { WebLiveTvEpg } from "./media/WebLiveTvEpg";
+import { HandoffActionButton } from "./handoff/HandoffActionButton";
+import type { UniversalHandoffPayload } from "../lib/handoffTypes";
 import {
   castToTarget,
   createTogetherRoom,
@@ -37,7 +39,13 @@ function formatMs(ms?: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-export function MediaView({ onOpenPlugins }: { onOpenPlugins?: () => void }) {
+export function MediaView({
+  onOpenPlugins,
+  onHandoff,
+}: {
+  onOpenPlugins?: () => void;
+  onHandoff?: (payload: UniversalHandoffPayload) => void;
+}) {
   const { t } = useI18n();
   const [playback, setPlayback] = useState<PlaybackState | null>(null);
   const [castDevices, setCastDevices] = useState<CastDevice[]>([]);
@@ -135,6 +143,20 @@ export function MediaView({ onOpenPlugins }: { onOpenPlugins?: () => void }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {notice && <span className="text-xs text-sky-300">{notice}</span>}
+          <HandoffActionButton
+            onOpen={onHandoff}
+            payload={{
+              kind: "music_audio",
+              title: playback?.title || t("media.title"),
+              subtitle: playback?.artist || undefined,
+              position_ms: posMs,
+              duration_ms: durMs,
+              is_playing: isPlaying,
+              volume: vol,
+              virtual_app_id: "media",
+              virtual_app_route: "media",
+            }}
+          />
           {onOpenPlugins && (
             <button
               type="button"
@@ -332,7 +354,7 @@ export function MediaView({ onOpenPlugins }: { onOpenPlugins?: () => void }) {
           )}
         </section>
       </div>
-      <WebLiveTvEpg />
+      <WebLiveTvEpg onHandoff={onHandoff} />
     </div>
   );
 }

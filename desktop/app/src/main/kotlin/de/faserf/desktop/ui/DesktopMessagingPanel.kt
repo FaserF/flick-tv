@@ -88,6 +88,7 @@ fun DesktopMessagingPanel(
     isKidsBlocked: Boolean = false,
     onSendReply: (threadId: String, text: String) -> Unit,
     onMarkRead: (threadId: String) -> Unit = {},
+    onHandoff: (threadId: String?) -> Unit = {},
     onOpenDeepLink: (ConversationThread, String?) -> String? = { thread, draft ->
         DesktopMessagingLauncher.openFirstSupported(thread, draft)
     },
@@ -109,11 +110,14 @@ fun DesktopMessagingPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(tr("desk_msg_title"), color = Color(0xFFEEF2F9), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text(
-                text = if (isRelayEnabled) tr("desk_msg_relay_active") else tr("desk_msg_relay_disabled"),
-                color = if (isRelayEnabled) Color(0xFF34D399) else Color(0xFF94A3B8),
-                fontSize = 12.sp,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                de.faserf.desktop.ui.handoff.HandoffActionButton(onClick = { onHandoff(selectedThreadId) })
+                Text(
+                    text = if (isRelayEnabled) tr("desk_msg_relay_active") else tr("desk_msg_relay_disabled"),
+                    color = if (isRelayEnabled) Color(0xFF34D399) else Color(0xFF94A3B8),
+                    fontSize = 12.sp,
+                )
+            }
         }
         if (isKidsBlocked) {
             Text(tr("desk_msg_kids_blocked"), color = Color(0xFFFCD34D))

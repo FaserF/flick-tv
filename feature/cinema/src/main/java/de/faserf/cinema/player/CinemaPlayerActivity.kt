@@ -149,6 +149,7 @@ class CinemaPlayerActivity : ComponentActivity() {
                         onEnterPip = ::tryEnterPip,
                         onToggleOsd = { uiState.update { it.copy(isOsdVisible = !it.isOsdVisible) } },
                         onCastCurrent = controller::openCastHandoff,
+                        onStartTogether = controller::startTogetherMode,
                         onClose = ::exitPlayer,
                     ),
                 )

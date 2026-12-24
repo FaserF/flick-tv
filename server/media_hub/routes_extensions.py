@@ -158,6 +158,7 @@ def build_extensions_router(state: Any, get_admin: Any) -> APIRouter:
                 *(state.extensions.refresh_repo(u, github_token=state.github_token) for u in repo_urls),
                 return_exceptions=True,
             )
+        state.extensions.refresh_pending_updates()
         summary = _enriched_extensions_summary(state)
         updates_available = sum(1 for item in summary if item.get("pending_update"))
         return {

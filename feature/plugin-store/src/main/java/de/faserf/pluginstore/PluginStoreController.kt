@@ -45,6 +45,7 @@ class PluginStoreController(
     private val loginTokenProvider: () -> String = { runtimeConfigProvider().mediaHubToken },
     private val deviceIdProvider: () -> String = { runtimeConfigProvider().deviceId },
     private val autoSyncScope: CoroutineScope? = null,
+    private val onPluginsSyncChanged: (deviceId: String, reason: String) -> Unit = { _, _ -> },
 ) {
     constructor(
         ecosystemConfigStore: EcosystemConfigStore,
@@ -58,6 +59,8 @@ class PluginStoreController(
                 tokenProvider = { ecosystemConfigStore.current.mediaHubToken },
             )
         },
+        autoSyncScope: CoroutineScope? = null,
+        onPluginsSyncChanged: (deviceId: String, reason: String) -> Unit = { _, _ -> },
     ) : this(
         registry = PluginRegistry(),
         configStore = PluginConfigStore(storageDir, secretVault),
@@ -65,6 +68,8 @@ class PluginStoreController(
         runtimeConfigUpdater = { transform -> ecosystemConfigStore.update(transform) },
         mediaHubApiProvider = mediaHubApiProvider,
         thirdPartyStorageDir = File(storageDir, "installed"),
+        autoSyncScope = autoSyncScope,
+        onPluginsSyncChanged = onPluginsSyncChanged,
     )
 
     private val _uiState = MutableStateFlow(PluginStoreUiState())
@@ -359,6 +364,9 @@ class PluginStoreController(
         )
         return result.onSuccess { count ->
             refreshPluginCards()
+            if (count > 0) {
+                runCatching { onPluginsSyncChanged(deviceIdProvider(), "sync") }
+            }
             _uiState.update { it.copy(isSyncing = false, lastSyncEpochMs = System.currentTimeMillis(), statusMessage = "Plugin sync complete ($count updated).", errorMessage = null) }
         }.onFailure { err ->
             _uiState.update { it.copy(isSyncing = false, errorMessage = "Sync failed: ${err.message}") }
@@ -451,7 +459,9 @@ class PluginStoreController(
         val scope = autoSyncScope ?: return
         if (runtimeConfigProvider().mediaHubUrl.isBlank() || loginTokenProvider().isBlank()) return
         scope.launch {
-            syncWithMediaHub()
+            syncWithMediaHub().onSuccess {
+                runCatching { onPluginsSyncChanged(deviceIdProvider(), "update") }
+            }
         }
     }
 

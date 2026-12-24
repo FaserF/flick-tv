@@ -83,24 +83,29 @@ async def api_start_remote_webrtc(request: web.Request) -> web.Response:
         )
 
     controller_id = str(request.get("auth_device_id") or body.get("controller_device_id") or "hub-ui")
+    requested_mode = str(body.get("mode") or "webrtc_with_webp_fallback").strip().lower()
+    continuity_modes = ("continuity_camera", "continuity_mic")
     rec = {
         "session_id": session_id,
         "user_id": uid,
         "controller_device_id": controller_id,
         "target_device_id": target_id,
-        "mode": str(body.get("mode") or "webrtc_with_webp_fallback"),
+        "mode": requested_mode,
         "status": "negotiating",
         "created_at": time.time(),
     }
     _REMOTE_SESSIONS[session_id] = rec
-    await publish_sync_event(uid, "webrtc.session_requested", rec, origin_device_id=controller_id)
+    event_name = "webrtc.continuity_requested" if requested_mode in continuity_modes else "webrtc.session_requested"
+    await publish_sync_event(uid, event_name, rec, origin_device_id=controller_id)
     if not is_windows_device_target(target_id, _DEVICES) and not target_id.startswith("adb:"):
+        rpc_method = f"{requested_mode}_start" if requested_mode in continuity_modes else "screen_stream_start"
         rpc_params: dict[str, Any] = {
             "session_id": session_id,
+            "mode": requested_mode,
             "fps": max(1, min(int(body.get("fps") or 12), 30)),
             "_owner_authenticated": owner_interactive,
         }
-        asyncio.create_task(dispatch_mobile_command("screen_stream_start", rpc_params, device_id=target_id))
+        asyncio.create_task(dispatch_mobile_command(rpc_method, rpc_params, device_id=target_id))
     return web.json_response({"ok": True, "session": rec})
 
 

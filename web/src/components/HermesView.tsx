@@ -16,6 +16,8 @@ import {
   type InlineActionSpec,
 } from "../lib/chatTypes";
 import { ThreadMessageBubble } from "./ThreadMessageBubble";
+import { HandoffActionButton } from "./handoff/HandoffActionButton";
+import type { UniversalHandoffPayload } from "../lib/handoffTypes";
 
 function buildFallbackThreads(tr: (key: string) => string): ChatThreadDTO[] {
   return CANONICAL_TOPICS.map((t) => ({
@@ -34,7 +36,7 @@ function buildFallbackThreads(tr: (key: string) => string): ChatThreadDTO[] {
   }));
 }
 
-export function HermesView() {
+export function HermesView({ onHandoff }: { onHandoff?: (payload: UniversalHandoffPayload) => void } = {}) {
   const { t } = useI18n();
   const [threads, setThreads] = useState<ChatThreadDTO[]>(() => buildFallbackThreads(t));
   const [activeId, setActiveId] = useState<string>("sp_local_assistant");
@@ -163,6 +165,16 @@ export function HermesView() {
           <p className="text-sm text-zinc-400">{t("hermes.subtitle")}</p>
         </div>
         <div className="flex gap-2">
+          <HandoffActionButton
+            onOpen={onHandoff}
+            payload={{
+              kind: "virtual_app",
+              title: activeThread ? `${t("hermes.title")} · ${activeThread.title}` : t("hermes.title"),
+              virtual_app_id: "hermes",
+              virtual_app_route: "hermes",
+              virtual_app_state_json: JSON.stringify({ thread_id: activeThread?.thread_id, topic: activeThread?.topic_slug }),
+            }}
+          />
           <button
             type="button"
             onClick={() => setShowFleet((v) => !v)}

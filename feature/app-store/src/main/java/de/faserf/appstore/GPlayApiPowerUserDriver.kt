@@ -2,6 +2,11 @@
 package de.faserf.appstore
 
 import de.faserf.common.FaserfLogger
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /**
  * Optional power-user backend powered by `com.auroraoss:gplayapi`.
@@ -47,23 +52,29 @@ class GPlayApiPowerUserDriver(
     override suspend fun checkUpdates(installed: List<InstalledPackageInfo>): List<StoreUpdateNotice> {
         if (!configProvider().isGplayApiPermitted || !bridge.compiledIn) return emptyList()
         val session = ensureSession().getOrElse { return emptyList() }
-        val notices = mutableListOf<StoreUpdateNotice>()
-        for (pkg in installed.filter { !it.isSystemApp }.take(25)) {
-            val remote = bridge.details(session, pkg.packageName).getOrNull() ?: continue
-            if (remote.versionCode > pkg.versionCode) {
-                notices.add(
-                    StoreUpdateNotice(
-                        appId = pkg.packageName,
-                        title = pkg.label.ifBlank { remote.title },
-                        backend = StoreBackend.GPLAY_API,
-                        currentVersion = pkg.versionName,
-                        availableVersion = remote.versionName.ifBlank { remote.versionCode.toString() },
-                        detail = "Direct Play API update",
-                    ),
-                )
-            }
+        val candidates = installed.filter { !it.isSystemApp }
+        val sem = Semaphore(permits = 4)
+        return coroutineScope {
+            candidates.map { pkg ->
+                async {
+                    sem.withPermit {
+                        val remote = bridge.details(session, pkg.packageName).getOrNull() ?: return@withPermit null
+                        if (remote.versionCode > pkg.versionCode) {
+                            StoreUpdateNotice(
+                                appId = pkg.packageName,
+                                title = pkg.label.ifBlank { remote.title },
+                                backend = StoreBackend.GPLAY_API,
+                                currentVersion = pkg.versionName,
+                                availableVersion = remote.versionName.ifBlank { remote.versionCode.toString() },
+                                detail = "Direct Play API update",
+                            )
+                        } else {
+                            null
+                        }
+                    }
+                }
+            }.awaitAll().filterNotNull()
         }
-        return notices
     }
 
     override suspend fun requestInstall(request: InstallRequest): InstallStatus {

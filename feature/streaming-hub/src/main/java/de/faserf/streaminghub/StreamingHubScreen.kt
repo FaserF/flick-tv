@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -60,9 +61,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface as TvSurface
 import coil.compose.AsyncImage
+import de.faserf.cast.handoff.HandoffContentKind
+import de.faserf.cast.handoff.UniversalHandoffPayload
+import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.streaming.StreamingService
 import de.faserf.streaming.StreamingTitle
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 /**
  * Adaptive TV D-Pad & Phone UI for Streaming Hub (Disney+, Prime Video, Netflix).
@@ -78,12 +83,27 @@ fun StreamingHubScreen(
     val scope = rememberCoroutineScope()
     val state by controller.state.collectAsStateWithLifecycle()
     var queryDraft by remember { mutableStateOf(state.searchQuery) }
+    var lastOpenedTitle by remember { mutableStateOf<StreamingTitle?>(null) }
 
     LaunchedEffect(controller) {
         if (state.allMerged.isEmpty()) controller.refresh()
     }
 
+    LaunchedEffect(state.selectedService, state.searchQuery, lastOpenedTitle?.id) {
+        val stateJson = JSONObject()
+            .put("service", state.selectedService?.name.orEmpty())
+            .put("query", state.searchQuery)
+            .put("titleId", lastOpenedTitle?.id.orEmpty())
+            .toString()
+        UniversalHandoffBridgeHost.instance?.reportActiveContext(
+            appId = "streaming_hub",
+            title = lastOpenedTitle?.title ?: "Streaming Hub",
+            stateJson = stateJson,
+        )
+    }
+
     val openTitle: (StreamingTitle) -> Unit = { title ->
+        lastOpenedTitle = title
         controller.launchTitle(context, title, isTv = isTv)
         onTitleOpened?.invoke(title)
     }
@@ -114,8 +134,48 @@ fun StreamingHubScreen(
                         color = Color(0xFF94A3B8),
                     )
                 }
-                IconButton(onClick = { scope.launch { controller.refresh() } }) {
-                    Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.streaming_hub_refresh), tint = Color(0xFF7DD3FC))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = {
+                        val bridge = UniversalHandoffBridgeHost.instance ?: return@IconButton
+                        val active = lastOpenedTitle
+                        val payload = if (active != null && (!active.webUrl.isNullOrBlank() || !active.deepLinkUri.isNullOrBlank())) {
+                            UniversalHandoffPayload(
+                                kind = if (!active.webUrl.isNullOrBlank()) HandoffContentKind.WEB_URL else HandoffContentKind.VIRTUAL_APP,
+                                title = active.title,
+                                subtitle = active.service.displayName,
+                                artworkUrl = active.backdropUrl ?: active.posterUrl.orEmpty(),
+                                webUrl = active.webUrl ?: active.deepLinkUri,
+                                provider = active.service.name.lowercase(),
+                                virtualAppId = "streaming_hub",
+                                virtualAppRoute = "faserf-app://streaming",
+                                virtualAppStateJson = JSONObject()
+                                    .put("deepLinkUri", active.deepLinkUri.orEmpty())
+                                    .put("webUrl", active.webUrl.orEmpty())
+                                    .put("provider", active.service.name.lowercase())
+                                    .put("service", state.selectedService?.name.orEmpty())
+                                    .put("query", queryDraft)
+                                    .toString(),
+                            )
+                        } else {
+                            UniversalHandoffPayload(
+                                kind = HandoffContentKind.VIRTUAL_APP,
+                                title = "Streaming Hub",
+                                provider = state.selectedService?.name?.lowercase(),
+                                virtualAppId = "streaming_hub",
+                                virtualAppRoute = "faserf-app://streaming",
+                                virtualAppStateJson = JSONObject()
+                                    .put("service", state.selectedService?.name.orEmpty())
+                                    .put("query", queryDraft)
+                                    .toString(),
+                            )
+                        }
+                        bridge.requestHandoff(payload, payload.title)
+                    }) {
+                        Icon(Icons.Default.Cast, contentDescription = "Handoff", tint = Color(0xFF7DD3FC))
+                    }
+                    IconButton(onClick = { scope.launch { controller.refresh() } }) {
+                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.streaming_hub_refresh), tint = Color(0xFF7DD3FC))
+                    }
                 }
             }
         }

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -51,11 +52,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import de.faserf.cast.model.CastItem
 import de.faserf.cinema.player.CinemaDeepLinkDispatcher
 import de.faserf.cinema.player.CinemaPlayerRemoteOps
 import de.faserf.cinema.state.CinemaDownloadWorker
 import de.faserf.cinema.state.CinemaOfflineStore
 import de.faserf.cinema.state.CinemaSessionCoordinator
+import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.cinemaproto.api.MediaItem
 import de.faserf.cinemaproto.offline.ShowSyncRule
 import de.faserf.cinemaproto.ratings.AggregatedRatings
@@ -202,7 +205,35 @@ fun CinemaDetailScreen(
                             statusNotice = "Queued for offline download"
                         }) { Icon(Icons.Rounded.Download, "Download", tint = CinemaColors.TextPrimary) }
                     }
-                    item { IconButton(onClick = onOpenCast) { Icon(Icons.Rounded.Cast, "Cast", tint = CinemaColors.TextPrimary) } }
+                    item {
+                        IconButton(onClick = {
+                            val srv = coordinator.vaultManager.clientForServerId(detail.serverId)?.config
+                            val video = CastItem.Video(
+                                itemId = detail.id,
+                                startMs = detail.playbackPositionMs.coerceAtLeast(0L),
+                                mediaSourceId = selectedSourceId,
+                                title = detail.name,
+                                artworkUrl = detail.primaryImageUrl ?: detail.backdropImageUrl,
+                            )
+                            val dispatched = coordinator.handoffItem(
+                                server = srv,
+                                item = video,
+                                title = detail.name,
+                                artworkUrl = detail.primaryImageUrl ?: detail.backdropImageUrl.orEmpty(),
+                            )
+                            if (!dispatched) onOpenCast()
+                        }) { Icon(Icons.Rounded.Cast, "Cast / Handoff", tint = CinemaColors.TextPrimary) }
+                    }
+                    item {
+                        IconButton(onClick = {
+                            UniversalHandoffBridgeHost.instance?.startTogetherRoom(
+                                mediaKind = "cinema",
+                                itemId = detail.id,
+                                title = detail.name,
+                                positionMs = detail.playbackPositionMs.coerceAtLeast(0L),
+                            ) ?: run { statusNotice = "Together Mode unavailable right now" }
+                        }) { Icon(Icons.Rounded.Groups, "Together Mode", tint = CinemaColors.Accent) }
+                    }
                     item {
                         IconButton(onClick = {
                             scope.launch {

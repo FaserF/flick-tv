@@ -486,7 +486,7 @@ fun PixelPhoneShell(
                         onOpenMedia = onOpenMediaHub, onDismiss = { showSmartHomeSheet = false },
                     )
                     if (ecosystem != null) {
-                        UniversalHandoffSheetHost(coordinator = ecosystem.universalHandoff)
+                        app.flick.tv.cast.HandoffOverlayCluster(ecosystem.universalHandoff, { b -> ecosystem.openSurfaceById(b.appId) })
                         AgyCompanionHost(ecosystem, cfg, isTv = false, cinemaPlaying = false, weatherCondition = weather?.condition?.label) {
                             ecosystem.openOverlay(EcosystemOverlay.Agents())
                         }

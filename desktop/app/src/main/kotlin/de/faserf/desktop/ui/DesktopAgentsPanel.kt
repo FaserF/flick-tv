@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 fun DesktopAgentsPanel(
     haUrl: String,
     haToken: String,
+    onHandoff: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val i18nBundle = LocalDesktopI18n.current
@@ -58,13 +59,16 @@ fun DesktopAgentsPanel(
     Column(modifier = modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(tr("desk_agents_title"), color = Color(0xFFEEF2F9), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Button(onClick = {
-                scope.launch {
-                    wsClient.fetchSnapshot(haUrl, haToken)
-                        .onSuccess { snapshot = it; status = i18nBundle.get("desk_refreshed") }
-                        .onFailure { status = it.message.orEmpty() }
-                }
-            }) { Text(tr("desk_omni_refresh")) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                de.faserf.desktop.ui.handoff.HandoffActionButton(onClick = onHandoff)
+                Button(onClick = {
+                    scope.launch {
+                        wsClient.fetchSnapshot(haUrl, haToken)
+                            .onSuccess { snapshot = it; status = i18nBundle.get("desk_refreshed") }
+                            .onFailure { status = it.message.orEmpty() }
+                    }
+                }) { Text(tr("desk_omni_refresh")) }
+            }
         }
         if (haUrl.isBlank() || haToken.isBlank()) {
             Text(tr("desk_agents_ha_missing"), color = Color(0xFF94A3B8))

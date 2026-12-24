@@ -20,8 +20,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -42,9 +46,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import de.faserf.cast.handoff.HandoffContentKind
+import de.faserf.cast.handoff.UniversalHandoffPayload
+import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.messaginghub.core.ConversationThread
 import de.faserf.messaginghub.core.MessagingPrivacyPolicy
 import de.faserf.messaginghub.core.MessengerApp
+import org.json.JSONObject
 
 /**
  * Adaptive Messaging Hub Inbox supporting:
@@ -98,12 +106,39 @@ fun MessagingInboxScreen(
         modifier = modifier.fillMaxSize().padding(if (isTvMode) 28.dp else 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = stringResource(if (isTvMode) R.string.messaging_hub_title_tv else R.string.messaging_hub_title),
-            color = Color(0xFFEEF2F9),
-            fontSize = if (isTvMode) 24.sp else 20.sp,
-            fontWeight = FontWeight.Bold,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(if (isTvMode) R.string.messaging_hub_title_tv else R.string.messaging_hub_title),
+                color = Color(0xFFEEF2F9),
+                fontSize = if (isTvMode) 24.sp else 20.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            if (!isKidsBlocked) {
+                IconButton(onClick = {
+                    val stateJson = JSONObject()
+                        .put("threadId", selectedThreadId.orEmpty())
+                        .put("draft", replyDraft)
+                        .put("targetScope", "faserf_peers_only")
+                        .toString()
+                    UniversalHandoffBridgeHost.instance?.requestHandoff(
+                        UniversalHandoffPayload(
+                            kind = HandoffContentKind.VIRTUAL_APP,
+                            title = "Messages",
+                            virtualAppId = "messaging_hub",
+                            virtualAppRoute = "faserf-app://messaging",
+                            virtualAppStateJson = stateJson,
+                        ),
+                        "Messages",
+                    )
+                }) {
+                    Icon(Icons.Rounded.Cast, contentDescription = "Handoff to FaserF Peer", tint = Color(0xFF7DD3FC))
+                }
+            }
+        }
         if (isKidsBlocked) {
             Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF1F2937), border = BorderStroke(1.dp, Color(0xFFF59E0B))) {
                 Text(stringResource(R.string.messaging_hub_kids_blocked), color = Color(0xFFFDE68A), modifier = Modifier.fillMaxWidth().padding(16.dp))

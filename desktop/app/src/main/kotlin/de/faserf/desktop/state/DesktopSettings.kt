@@ -122,6 +122,10 @@ data class DesktopPreferences(
     val mqttTopicPrefix: String = "homeassistant",
     val launcherAccountBaseUrl: String = "",
     val seerrBaseUrl: String = "",
+    val telegramApprovalRequired: Boolean = true,
+    val respectFocusAssist: Boolean = true,
+    val autoMuteOnCall: Boolean = true,
+    val mutedNotificationApps: Set<String> = emptySet(),
 ) {
     fun exportJson(): String = JSONObject().apply {
         put("schemaVersion", 1)
@@ -152,6 +156,10 @@ data class DesktopPreferences(
         put("mqttTopicPrefix", mqttTopicPrefix)
         put("launcherAccountBaseUrl", launcherAccountBaseUrl)
         put("seerrBaseUrl", seerrBaseUrl)
+        put("telegramApprovalRequired", telegramApprovalRequired)
+        put("respectFocusAssist", respectFocusAssist)
+        put("autoMuteOnCall", autoMuteOnCall)
+        put("mutedNotificationApps", org.json.JSONArray(mutedNotificationApps.sorted()))
     }.toString(2)
 
     companion object {
@@ -159,6 +167,12 @@ data class DesktopPreferences(
             val obj = JSONObject(raw)
             val cinema = obj.optJSONObject("cinema")?.let { CinemaSettings.fromJson(it) } ?: CinemaSettings()
             val hotkeys = obj.optJSONObject("hotkeys")?.let { DesktopHotkeyConfig.fromJson(it) } ?: DesktopHotkeyConfig()
+            val mutedArr = obj.optJSONArray("mutedNotificationApps")
+            val mutedSet = if (mutedArr != null) {
+                (0 until mutedArr.length()).mapNotNull { mutedArr.optString(it).takeIf(String::isNotBlank) }.toSet()
+            } else {
+                emptySet()
+            }
             return DesktopPreferences(
                 cinema = cinema,
                 forceTvMode = obj.optBoolean("forceTvMode", false),
@@ -187,6 +201,10 @@ data class DesktopPreferences(
                 mqttTopicPrefix = obj.optString("mqttTopicPrefix", "homeassistant").ifBlank { "homeassistant" },
                 launcherAccountBaseUrl = obj.optString("launcherAccountBaseUrl", ""),
                 seerrBaseUrl = obj.optString("seerrBaseUrl", ""),
+                telegramApprovalRequired = obj.optBoolean("telegramApprovalRequired", true),
+                respectFocusAssist = obj.optBoolean("respectFocusAssist", true),
+                autoMuteOnCall = obj.optBoolean("autoMuteOnCall", true),
+                mutedNotificationApps = mutedSet,
             )
         }
     }

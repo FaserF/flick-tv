@@ -248,6 +248,38 @@ def update_call_status(call_id: str, status: str) -> dict | None:
     return call
 
 
+def transfer_call(call_id: str, target_device_id: str, *, source_device_id: str = "") -> dict | None:
+    """Signal live voice/call continuity transfer to another paired device."""
+    call = _calls.get(call_id)
+    if not call:
+        return None
+    target = target_device_id.strip()
+    if not target:
+        return None
+    prev_device = source_device_id.strip() or str(call.get("active_device_id") or "")
+    call["active_device_id"] = target
+    call["transferred_from"] = prev_device
+    call["transferred_at"] = time.time()
+    payload = {
+        "id": call_id,
+        "session_id": call.get("session_id"),
+        "source_device_id": prev_device,
+        "target_device_id": target,
+        "status": call.get("status", "answered"),
+    }
+    broadcast_event("call.transferred", payload)
+    try:
+        from . import mobile_link
+
+        ws_frame = {"jsonrpc": "2.0", "method": "call.transfer", "params": payload}
+        for _dev_id, ws_conn in list(mobile_link._WS_CONNECTIONS.items()):
+            if ws_conn and not ws_conn.closed:
+                asyncio.create_task(ws_conn.send_json(ws_frame))
+    except Exception as exc:
+        log.warning("mobile_link ws call.transfer broadcast failed: %s", exc)
+    return {**call, "transfer": payload}
+
+
 def verify_internal_or_user(headers, user_id: str | None) -> bool:
     """Allow either an authenticated user or Hermes internal bearer key."""
     if user_id:
@@ -366,6 +398,19 @@ async def calls_incoming(request: web.Request):
 async def calls_action(request: web.Request):
     cid = re.sub(r"[^A-Za-z0-9_-]", "", request.match_info["cid"])
     action = request.match_info["action"]
+    if action == "transfer":
+        try:
+            body = await request.json()
+        except Exception:
+            return web.json_response({"error": "invalid json"}, status=400)
+        target_id = str((body or {}).get("target_device_id") or "").strip() if isinstance(body, dict) else ""
+        if not target_id:
+            return web.json_response({"error": "target_device_id required"}, status=400)
+        source_id = str((body or {}).get("source_device_id") or "").strip() if isinstance(body, dict) else ""
+        call = transfer_call(cid, target_id, source_device_id=source_id)
+        if not call:
+            return web.json_response({"error": "call not found"}, status=404)
+        return web.json_response({"ok": True, "call": call})
     if action not in ("answer", "dismiss", "end"):
         raise web.HTTPBadRequest(text="invalid call action")
     call = update_call_status(cid, {"answer": "answered", "dismiss": "dismissed", "end": "ended"}[action])

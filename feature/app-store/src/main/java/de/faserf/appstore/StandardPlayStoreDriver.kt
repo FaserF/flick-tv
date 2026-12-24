@@ -175,7 +175,7 @@ class StandardPlayStoreDriver(
                     githubClient.latestRelease(item.githubRepo!!, platform, item.id)
                         .onSuccess { release ->
                             if (release != null && release.versionName.isNotBlank() &&
-                                release.versionName != local.versionName.removePrefix("v")
+                                isNewerVersion(release.versionName, local.versionName)
                             ) {
                                 notices.add(
                                     StoreUpdateNotice(

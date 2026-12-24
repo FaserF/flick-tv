@@ -52,6 +52,11 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.faserf.cast.transport.CastSessionState
+import de.faserf.desktop.ui.handoff.DesktopActiveHandoffBar
+import de.faserf.desktop.ui.handoff.DesktopContinuityDock
+import de.faserf.desktop.ui.handoff.DesktopExternalPairingDialog
+import de.faserf.desktop.ui.handoff.DesktopHandoffModal
+import de.faserf.desktop.ui.handoff.DesktopWanApprovalDialog
 import de.faserf.desktop.i18n.DesktopI18n
 import de.faserf.desktop.i18n.LocalDesktopI18n
 import de.faserf.desktop.i18n.tr
@@ -70,12 +75,15 @@ fun DesktopShell(
     onToggleFullscreen: () -> Unit = {},
 ) {
     val state by controller.state.collectAsState()
-    val castPeers by controller.cast.discoveredPeers.collectAsState()
     val senderState by controller.cast.senderState.collectAsState()
     val pendingPair by controller.cast.pendingPairing.collectAsState()
+    val handoffOpen by controller.universalHandoff.handoffModalOpen.collectAsState()
+    val wanApproval by controller.universalHandoff.pendingWanApproval.collectAsState()
+    val pairingPrompt by controller.universalHandoff.pairingPrompt.collectAsState()
     val pluginStore by controller.pluginHost.state.collectAsState()
     val relayThreads by controller.relayClient.messagingThreads.collectAsState()
     val relayHomeSnapshot by controller.relayClient.googleHomeSnapshot.collectAsState()
+    val phoneLinkState by controller.phoneLink.state.collectAsState()
     val scope = rememberCoroutineScope()
 
     val bundle = remember(state.preferences.language) { DesktopI18n.bundleFor(state.preferences.language) }
@@ -145,18 +153,46 @@ fun DesktopShell(
                         }
                         Spacer(Modifier.padding(top = 8.dp))
                         NavigationRailItem(
-                            selected = state.showCastSheet || senderState is CastSessionState.Connected,
-                            onClick = { controller.toggleCastSheet(true) },
+                            selected = state.showCastSheet || handoffOpen || senderState is CastSessionState.Connected,
+                            onClick = { controller.openHandoff() },
                             icon = { Icon(Icons.Default.Cast, contentDescription = tr("desk_cast")) },
                             label = { Text(tr("desk_cast")) },
                         )
                     }
 
-                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        DesktopContinuityDock(
+                            controller = controller,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
+                        DesktopActiveHandoffBar(
+                            handoff = controller.universalHandoff,
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                        )
+                        de.faserf.desktop.ui.phonelink.IncomingCallBanner(
+                            alert = phoneLinkState.incomingCall,
+                            client = controller.phoneLink,
+                            autoMuteOnCall = state.preferences.autoMuteOnCall,
+                            onDismiss = { controller.phoneLink.clearIncomingCall() },
+                        )
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         when (state.route) {
                             DesktopRoute.CINEMA -> CinemaView(state, controller)
                             DesktopRoute.MUSIC -> MusicView(state, controller)
-                            DesktopRoute.PHONE_LINK -> de.faserf.desktop.ui.phonelink.PhoneLinkView(controller.phoneLink)
+                            DesktopRoute.PHONE_LINK -> de.faserf.desktop.ui.phonelink.PhoneLinkView(
+                                client = controller.phoneLink,
+                                onHandoff = { kind, title, url ->
+                                    controller.openHandoff(
+                                        de.faserf.cast.handoff.UniversalHandoffPayload(
+                                            kind = kind,
+                                            title = title,
+                                            streamUrl = url,
+                                            virtualAppId = "phone_link",
+                                            virtualAppRoute = "phone_link",
+                                        ),
+                                    )
+                                },
+                            )
                             DesktopRoute.STREAMING -> {
                                 val opts = pluginStore.configs["streaming-hub"]?.options.orEmpty()
                                 DesktopStreamingPanel(
@@ -170,6 +206,16 @@ fun DesktopShell(
                                         enableTvContract = false,
                                         tmdbApiToken = controller.pluginHost.getPluginSecret("streaming-hub", "tmdb_api_token"),
                                     ),
+                                    onHandoff = {
+                                        controller.openHandoff(
+                                            de.faserf.cast.handoff.UniversalHandoffPayload(
+                                                kind = de.faserf.cast.handoff.HandoffContentKind.VIRTUAL_APP,
+                                                title = "Streaming Hub",
+                                                virtualAppId = "streaming",
+                                                virtualAppRoute = "streaming",
+                                            ),
+                                        )
+                                    },
                                 )
                             }
                             DesktopRoute.MESSAGING -> {
@@ -185,6 +231,17 @@ fun DesktopShell(
                                         val app = relayThreads.firstOrNull { it.threadId == id }?.app ?: MessengerApp.WHATSAPP
                                         scope.launch { controller.relayClient.sendMessagingMarkRead(id, app) }
                                     },
+                                    onHandoff = { threadId ->
+                                        controller.openHandoff(
+                                            de.faserf.cast.handoff.UniversalHandoffPayload(
+                                                kind = de.faserf.cast.handoff.HandoffContentKind.VIRTUAL_APP,
+                                                title = "Messages",
+                                                virtualAppId = "messaging",
+                                                virtualAppRoute = "messaging",
+                                                virtualAppStateJson = org.json.JSONObject().put("threadId", threadId.orEmpty()).toString(),
+                                            ),
+                                        )
+                                    },
                                 )
                             }
                             DesktopRoute.GOOGLE_HOME -> DesktopGoogleHomePanel(
@@ -192,17 +249,38 @@ fun DesktopShell(
                                 onSendCommand = { cmd -> scope.launch { controller.relayClient.sendGoogleHomeCommand(cmd) } },
                                 onTriggerAutomation = { id -> scope.launch { controller.relayClient.triggerGoogleHomeAutomation(id) } },
                                 llmConfig = resolveGeminiLlmConfig(controller),
+                                onHandoff = {
+                                    controller.openHandoff(
+                                        de.faserf.cast.handoff.UniversalHandoffPayload(
+                                            kind = de.faserf.cast.handoff.HandoffContentKind.VIRTUAL_APP,
+                                            title = "Google Home",
+                                            virtualAppId = "google_home",
+                                            virtualAppRoute = "google_home",
+                                        ),
+                                    )
+                                },
                             )
                             DesktopRoute.STORE -> DesktopStoreHubView(controller)
                             DesktopRoute.AGENTS -> DesktopAgentsPanel(
                                 haUrl = state.preferences.haUrl,
                                 haToken = controller.getSecret("ha_access_token"),
+                                onHandoff = {
+                                    controller.openHandoff(
+                                        de.faserf.cast.handoff.UniversalHandoffPayload(
+                                            kind = de.faserf.cast.handoff.HandoffContentKind.VIRTUAL_APP,
+                                            title = "Agents",
+                                            virtualAppId = "agents",
+                                            virtualAppRoute = "agents",
+                                        ),
+                                    )
+                                },
                             )
                             DesktopRoute.HERMES_CHAT -> DesktopHermesChatView(controller)
                             DesktopRoute.OMNIDESK -> OmniDeskAndLightsView(controller)
                             DesktopRoute.TV_REMOTE -> TvRemoteView(state, controller)
                             DesktopRoute.HUB -> HermesHubView(controller)
                             DesktopRoute.SETTINGS -> SettingsView(state, controller)
+                        }
                         }
                     }
                 }
@@ -225,56 +303,60 @@ fun DesktopShell(
                     )
                 }
 
-                if (state.showCastSheet) {
-                    AlertDialog(
-                        onDismissRequest = { controller.toggleCastSheet(false) },
-                        title = { Text(tr("desk_cast_devices")) },
-                        text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("${tr("desk_status")}: ${senderState::class.simpleName}", color = DesktopColors.TextMuted)
-                                if (castPeers.isEmpty()) {
-                                    Text(tr("desk_searching_cast"))
-                                } else {
-                                    for (peer in castPeers) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Text("${peer.name} (${peer.host})", fontWeight = FontWeight.Medium)
-                                            Button(onClick = {
-                                                controller.cast.connectTo(peer)
-                                                controller.toggleCastSheet(false)
-                                            }) { Text(tr("desk_connect")) }
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        confirmButton = {
-                            if (senderState is CastSessionState.Connected) {
-                                OutlinedButton(onClick = controller.cast::disconnectSender) { Text(tr("desk_disconnect")) }
-                            }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { controller.toggleCastSheet(false) }) { Text(tr("desk_close")) }
+                if (handoffOpen || state.showCastSheet) {
+                    DesktopHandoffModal(
+                        controller = controller,
+                        onDismiss = {
+                            controller.universalHandoff.closeModal()
+                            controller.toggleCastSheet(false)
                         },
                     )
                 }
 
-                pendingPair?.let { req ->
-                    AlertDialog(
-                        onDismissRequest = { controller.cast.resolvePairing(false) },
-                        title = { Text(tr("desk_confirm_cast_pair")) },
-                        text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("${tr("desk_device")}: ${req.peerName}")
-                                Text("${tr("desk_verification_code")}: ${req.verificationCode}", fontWeight = FontWeight.Bold)
-                            }
+                wanApproval?.let { approval ->
+                    DesktopWanApprovalDialog(
+                        approval = approval,
+                        onDecision = { approved, remember ->
+                            controller.universalHandoff.resolveWanApproval(approved, remember)
                         },
-                        confirmButton = { Button(onClick = { controller.cast.resolvePairing(true) }) { Text(tr("desk_approve")) } },
-                        dismissButton = { OutlinedButton(onClick = { controller.cast.resolvePairing(false) }) { Text(tr("desk_reject")) } },
                     )
+                }
+
+                pairingPrompt?.let { prompt ->
+                    DesktopExternalPairingDialog(
+                        prompt = prompt,
+                        onSubmit = { controller.universalHandoff.submitExternalPairing(it) },
+                        onDismiss = controller.universalHandoff::dismissPairingPrompt,
+                    )
+                }
+
+                pendingPair?.let { req ->
+                    if (req.trustZone == de.faserf.cast.crypto.TrustZone.REMOTE_WAN) {
+                        DesktopWanApprovalDialog(
+                            approval = de.faserf.desktop.state.PendingWanApproval(
+                                handoffId = req.peerId,
+                                peerName = req.peerName,
+                                trustZone = "remote_wan",
+                                summary = "Encrypted Cast pairing request from ${req.remoteAddress.ifBlank { "remote peer" }}",
+                                fromCastServer = true,
+                                verificationCode = req.verificationCode,
+                            ),
+                            onDecision = { approved, _ -> controller.cast.resolvePairing(approved) },
+                        )
+                    } else {
+                        AlertDialog(
+                            onDismissRequest = { controller.cast.resolvePairing(false) },
+                            title = { Text(tr("desk_confirm_cast_pair")) },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("${tr("desk_device")}: ${req.peerName}")
+                                    Text("${tr("desk_verification_code")}: ${req.verificationCode}", fontWeight = FontWeight.Bold)
+                                }
+                            },
+                            confirmButton = { Button(onClick = { controller.cast.resolvePairing(true) }) { Text(tr("desk_approve")) } },
+                            dismissButton = { OutlinedButton(onClick = { controller.cast.resolvePairing(false) }) { Text(tr("desk_reject")) } },
+                        )
+                    }
                 }
             }
         }

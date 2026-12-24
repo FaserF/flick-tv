@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Edit
@@ -44,6 +45,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import de.faserf.cast.handoff.HandoffContentKind
+import de.faserf.cast.handoff.UniversalHandoffPayload
+import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.privatedns.AndroidPrivateDnsBackend
 import de.faserf.privatedns.DnsAutoRule
 import de.faserf.privatedns.DnsProviderProfile
@@ -51,6 +55,7 @@ import de.faserf.privatedns.PrivateDnsApplyResult
 import de.faserf.privatedns.PrivateDnsController
 import de.faserf.privatedns.PrivateDnsElevationTier
 import de.faserf.privatedns.PrivateDnsMode
+import org.json.JSONObject
 
 /** Adaptive Phone + TV Private DNS manager (full `karasevm/PrivateDNSAndroid` parity). */
 @OptIn(ExperimentalLayoutApi::class)
@@ -131,14 +136,38 @@ fun PrivateDnsScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Rounded.Dns, contentDescription = null, tint = Color(0xFF38BDF8))
-                        Text(
-                            text = stringResource(R.string.pdns_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Rounded.Dns, contentDescription = null, tint = Color(0xFF38BDF8))
+                            Text(
+                                text = stringResource(R.string.pdns_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                            )
+                        }
+                        IconButton(onClick = {
+                            val stateJson = JSONObject()
+                                .put("mode", state.mode.settingValue)
+                                .put("hostname", state.hostname)
+                                .toString()
+                            UniversalHandoffBridgeHost.instance?.requestHandoff(
+                                UniversalHandoffPayload(
+                                    kind = HandoffContentKind.VIRTUAL_APP,
+                                    title = "Private DNS",
+                                    virtualAppId = "privatedns",
+                                    virtualAppRoute = "faserf-app://privatedns",
+                                    virtualAppStateJson = stateJson,
+                                ),
+                                "Private DNS",
+                            )
+                        }) {
+                            Icon(Icons.Rounded.Cast, contentDescription = "Handoff Private DNS", tint = Color(0xFF7DD3FC))
+                        }
                     }
                     Text(
                         text = "${state.displayLabel()} • ${state.elevationTier.name}",

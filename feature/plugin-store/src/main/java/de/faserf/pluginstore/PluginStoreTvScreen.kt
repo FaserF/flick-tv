@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Extension
@@ -52,10 +53,14 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import de.faserf.cast.handoff.HandoffContentKind
+import de.faserf.cast.handoff.UniversalHandoffPayload
+import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.designsystem.glass.GlassSurface
 import de.faserf.designsystem.tokens.FaserfTvTokens
 import de.faserf.plugin.RemotePluginPackage
+import org.json.JSONObject
 
 /**
  * 10-ft `TV_TONAL_GLASS` D-Pad surface for the SmartHome Launcher Unified Store Hub (`faserf-app://store`).
@@ -113,12 +118,30 @@ fun PluginStoreTvScreen(
                         Text(stringResource(R.string.plugin_store_subtitle), color = PluginStoreDesign.AccentSecondary, fontSize = 11.sp)
                     }
                 }
-                TvPillButton(
-                    label = stringResource(if (state.isSyncing) R.string.plugin_store_syncing else R.string.plugin_store_sync_now),
-                    icon = Icons.Default.Sync,
-                    selected = state.isSyncing,
-                    onClick = onSyncNow,
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TvPillButton("Handoff", Icons.Default.Cast, false) {
+                        val stateJson = JSONObject()
+                            .put("initialTab", state.activeTab.name.lowercase())
+                            .put("initialAppId", state.selectedPlugin?.slug.orEmpty())
+                            .toString()
+                        UniversalHandoffBridgeHost.instance?.requestHandoff(
+                            UniversalHandoffPayload(
+                                kind = HandoffContentKind.VIRTUAL_APP,
+                                title = state.selectedPlugin?.manifest?.name ?: "Plugin Store",
+                                virtualAppId = "store",
+                                virtualAppRoute = "faserf-app://store",
+                                virtualAppStateJson = stateJson,
+                            ),
+                            state.selectedPlugin?.manifest?.name ?: "Plugin Store",
+                        )
+                    }
+                    TvPillButton(
+                        label = stringResource(if (state.isSyncing) R.string.plugin_store_syncing else R.string.plugin_store_sync_now),
+                        icon = Icons.Default.Sync,
+                        selected = state.isSyncing,
+                        onClick = onSyncNow,
+                    )
+                }
             }
 
             LazyRow(
@@ -209,7 +232,7 @@ fun PluginStoreTvScreen(
                                     }
                                 }
                                 items(state.availableRemotePackages, key = { "u_remote_${it.manifest.slug}" }) { pkg ->
-                                    TvRemotePackageCard(pkg, state.githubRepoUrls.lastOrNull().orEmpty(), onRequestInstallRemote)
+                                    TvRemotePackageCard(pkg, pkg.repo.htmlUrl, onRequestInstallRemote)
                                 }
                                 items(state.installedThirdPartyPlugins, key = { "u_tp_${it.slug}" }) { item ->
                                     TvPluginCard(item, { onSelectPlugin(item.slug) }, { onTogglePluginEnabled(item.slug, !item.isEnabled) }, { onPersonalizeAiPlugin(item.slug, "Refine labels for TV") }, { onUninstallPlugin(item.slug) })
@@ -249,7 +272,7 @@ fun PluginStoreTvScreen(
                                 }
                             }
                             items(state.availableRemotePackages, key = { "remote_${it.manifest.slug}" }) { pkg ->
-                                TvRemotePackageCard(pkg, state.githubRepoUrls.lastOrNull().orEmpty(), onRequestInstallRemote)
+                                TvRemotePackageCard(pkg, pkg.repo.htmlUrl, onRequestInstallRemote)
                             }
                             items(state.installedThirdPartyPlugins, key = { "tp_${it.slug}" }) { item ->
                                 TvPluginCard(item, { onSelectPlugin(item.slug) }, { onTogglePluginEnabled(item.slug, !item.isEnabled) }, { onPersonalizeAiPlugin(item.slug, "Refine labels for TV") }, { onUninstallPlugin(item.slug) })

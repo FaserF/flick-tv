@@ -33,7 +33,7 @@ private class ReflectiveGPlayApiBridge(
                 val req = Request.Builder()
                     .url(dispenserUrl.trim())
                     .header("Accept", "application/json")
-                    .header("User-Agent", "SmartHomeLauncher-AppStore/1.0")
+                    .header("User-Agent", "com.aurora.store-4.6.1-63")
                     .build()
                 val (email, token) = http.newCall(req).execute().use { resp ->
                     check(resp.isSuccessful) { "Aurora dispenser HTTP ${resp.code}" }

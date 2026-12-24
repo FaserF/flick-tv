@@ -44,6 +44,13 @@ class WindowsPackagingTest(unittest.TestCase):
         self.assertIn("SmartHomeLauncher-windows-x64", content)
         self.assertIn("SmartHomeLauncher-windows-$Architecture-portable.zip", content)
         self.assertIn("8f3c6b21-4a92-4d17-b84e-29d7f51c04ab", content)
+        self.assertIn('AppUserModelID: "FaserF.SmartHomeLauncher"', content)
+        self.assertIn('Name: "autostart"', content)
+        self.assertIn('Name: "firewall"', content)
+        self.assertIn("localport=8765", content)
+        self.assertIn("localport=8766", content)
+        self.assertIn("localport=5353", content)
+        self.assertIn("--minimized", content)
 
     def test_msix_manifest_declares_capabilities_and_protocol(self) -> None:
         content = MSIX.read_text(encoding="utf-8")

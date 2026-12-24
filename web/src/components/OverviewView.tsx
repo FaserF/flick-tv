@@ -1,16 +1,20 @@
 import type { ReactNode } from "react";
 import { Disc3, Bot, Tv, Settings, CheckCircle2, AlertCircle } from "lucide-react";
 import { AgyShowcaseCard } from "./AgyShowcaseCard";
+import { HandoffActionButton } from "./handoff/HandoffActionButton";
 import { useI18n } from "../i18n";
 import type { HubHealth } from "../lib/api";
+import type { UniversalHandoffPayload } from "../lib/handoffTypes";
 import type { RouteId } from "../App";
 
 export function OverviewView({
   health,
   onNavigate,
+  onHandoff,
 }: {
   health: HubHealth | null;
   onNavigate: (r: RouteId) => void;
+  onHandoff?: (payload: UniversalHandoffPayload) => void;
 }) {
   const { t } = useI18n();
   const upstreams = health?.upstreams ?? {};
@@ -26,18 +30,30 @@ export function OverviewView({
   return (
     <div className="space-y-6">
       <div className="rounded-2xl border border-white/10 bg-zinc-900/60 p-6 backdrop-blur-xl">
-        <div className="flex items-center gap-3">
-          {allOk ? (
-            <CheckCircle2 className="h-6 w-6 text-emerald-400" />
-          ) : (
-            <AlertCircle className="h-6 w-6 text-amber-400" />
-          )}
-          <div>
-            <h1 className="text-xl font-semibold text-white">{t("app.title")}</h1>
-            <p className="text-sm text-zinc-400">
-              {allOk ? t("home.status_online") : t("home.status_degraded")}
-            </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            {allOk ? (
+              <CheckCircle2 className="h-6 w-6 text-emerald-400" />
+            ) : (
+              <AlertCircle className="h-6 w-6 text-amber-400" />
+            )}
+            <div>
+              <h1 className="text-xl font-semibold text-white">{t("app.title")}</h1>
+              <p className="text-sm text-zinc-400">
+                {allOk ? t("home.status_online") : t("home.status_degraded")}
+              </p>
+            </div>
           </div>
+          <HandoffActionButton
+            onOpen={onHandoff}
+            payload={{
+              kind: "virtual_app",
+              title: t("app.title"),
+              virtual_app_id: "home",
+              virtual_app_route: "home",
+              virtual_app_state_json: JSON.stringify({ status: health?.status ?? "unknown", upstreams: Object.keys(upstreams).length }),
+            }}
+          />
         </div>
       </div>
 

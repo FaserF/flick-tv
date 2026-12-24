@@ -2,6 +2,9 @@
 package app.flick.tv.cast
 
 import android.app.Activity
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaFormat
 import android.os.Bundle
@@ -20,19 +23,23 @@ import de.faserf.hamqtt.companion.ReceivedCastFrame
 
 /**
  * Fullscreen landscape TV cast receiver binding `/ws/cast` H.264 frames from [CastFrameHub]
- * directly to a hardware [MediaCodec] [SurfaceView] decoder (zero external app install).
+ * directly to a hardware [MediaCodec] [SurfaceView] decoder, and decoding incoming PCM audio
+ * frames through [AudioTrack] simultaneously.
  */
 class TvCastReceiverActivity : Activity(), SurfaceHolder.Callback {
     private var statusView: TextView? = null
     private var videoDecoder: MediaCodec? = null
+    private var audioTrack: AudioTrack? = null
     private var activeSurface: Surface? = null
     private var videoFramesRendered: Long = 0L
-    private var audioFramesReceived: Long = 0L
+    private var audioFramesPlayed: Long = 0L
+    private var audioEnabled: Boolean = true
     private val decoderLock = Any()
+    private val audioLock = Any()
 
     private val frameSink = CastFrameSink { frame ->
         if (frame.isAudio) {
-            audioFramesReceived += 1L
+            if (audioEnabled) playAudioFrame(frame)
         } else {
             decodeVideoFrame(frame)
         }
@@ -40,6 +47,7 @@ class TvCastReceiverActivity : Activity(), SurfaceHolder.Callback {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        audioEnabled = intent?.getBooleanExtra("audio_enabled", true) ?: true
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val root = FrameLayout(this).apply { setBackgroundColor(0xFF060A11.toInt()) }
         val surface = SurfaceView(this).also { it.holder.addCallback(this) }
@@ -58,8 +66,9 @@ class TvCastReceiverActivity : Activity(), SurfaceHolder.Callback {
     override fun surfaceCreated(holder: SurfaceHolder) {
         activeSurface = holder.surface
         initDecoder(holder.surface)
+        if (audioEnabled) initAudioTrack()
         CastFrameHub.register(frameSink)
-        FaserfLogger.i("TvCastReceiver", "Cast receiver surface ready and registered with CastFrameHub")
+        FaserfLogger.i(TAG, "Cast receiver surface ready (audio=$audioEnabled)")
         statusView?.text = "Waiting for /ws/cast stream (press Back to exit)"
     }
 
@@ -68,13 +77,15 @@ class TvCastReceiverActivity : Activity(), SurfaceHolder.Callback {
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         CastFrameHub.unregister(frameSink)
         releaseDecoder()
+        releaseAudioTrack()
         activeSurface = null
-        FaserfLogger.i("TvCastReceiver", "Cast receiver surface destroyed (video=$videoFramesRendered audio=$audioFramesReceived)")
+        FaserfLogger.i(TAG, "Cast receiver destroyed (video=$videoFramesRendered audio=$audioFramesPlayed)")
     }
 
     override fun onDestroy() {
         CastFrameHub.unregister(frameSink)
         releaseDecoder()
+        releaseAudioTrack()
         super.onDestroy()
     }
 
@@ -88,11 +99,55 @@ class TvCastReceiverActivity : Activity(), SurfaceHolder.Callback {
                 codec.start()
                 videoDecoder = codec
             }.onFailure { err ->
-                FaserfLogger.w("TvCastReceiver", "Failed to initialize H.264 MediaCodec decoder", err)
+                FaserfLogger.w(TAG, "Failed to initialize H.264 MediaCodec decoder", err)
                 runOnUiThread {
                     statusView?.text = "H.264 decoder unavailable on this device"
                     statusView?.visibility = View.VISIBLE
                 }
+            }
+        }
+    }
+
+    private fun initAudioTrack() {
+        synchronized(audioLock) {
+            releaseAudioTrackLocked()
+            runCatching {
+                val minBuf = AudioTrack.getMinBufferSize(
+                    AUDIO_SAMPLE_RATE,
+                    AudioFormat.CHANNEL_OUT_STEREO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                ).coerceAtLeast(MIN_AUDIO_BUFFER_BYTES)
+                val attrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                    .build()
+                val fmt = AudioFormat.Builder()
+                    .setSampleRate(AUDIO_SAMPLE_RATE)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .build()
+                audioTrack = AudioTrack.Builder()
+                    .setAudioAttributes(attrs)
+                    .setAudioFormat(fmt)
+                    .setBufferSizeInBytes(minBuf * 2)
+                    .setTransferMode(AudioTrack.MODE_STREAM)
+                    .build()
+                    .also { it.play() }
+            }.onFailure { err ->
+                FaserfLogger.w(TAG, "Failed initializing PCM AudioTrack", err)
+            }
+        }
+    }
+
+    private fun playAudioFrame(frame: ReceivedCastFrame) {
+        if (frame.payload.isEmpty()) return
+        synchronized(audioLock) {
+            val track = audioTrack ?: return
+            runCatching {
+                val written = track.write(frame.payload, 0, frame.payload.size, AudioTrack.WRITE_NON_BLOCKING)
+                if (written > 0) audioFramesPlayed += 1L
+            }.onFailure { err ->
+                FaserfLogger.d(TAG, "AudioTrack write skipped: ${err.message}")
             }
         }
     }
@@ -120,7 +175,7 @@ class TvCastReceiverActivity : Activity(), SurfaceHolder.Callback {
                     outIndex = codec.dequeueOutputBuffer(bufferInfo, 0L)
                 }
             }.onFailure { err ->
-                FaserfLogger.w("TvCastReceiver", "Video decode error; resetting decoder on next keyframe", err)
+                FaserfLogger.w(TAG, "Video decode error; resetting decoder on next keyframe", err)
                 if (frame.isKeyFrame) {
                     activeSurface?.let { initDecoder(it) }
                 }
@@ -136,14 +191,30 @@ class TvCastReceiverActivity : Activity(), SurfaceHolder.Callback {
         val codec = videoDecoder ?: return
         videoDecoder = null
         runCatching { codec.stop() }
-            .onFailure { FaserfLogger.w("TvCastReceiver", "MediaCodec stop warning", it) }
+            .onFailure { FaserfLogger.w(TAG, "MediaCodec stop warning", it) }
         runCatching { codec.release() }
-            .onFailure { FaserfLogger.w("TvCastReceiver", "MediaCodec release warning", it) }
+            .onFailure { FaserfLogger.w(TAG, "MediaCodec release warning", it) }
+    }
+
+    private fun releaseAudioTrack() {
+        synchronized(audioLock) { releaseAudioTrackLocked() }
+    }
+
+    private fun releaseAudioTrackLocked() {
+        val track = audioTrack ?: return
+        audioTrack = null
+        runCatching { track.stop() }
+            .onFailure { FaserfLogger.d(TAG, "AudioTrack stop warning: ${it.message}") }
+        runCatching { track.release() }
+            .onFailure { FaserfLogger.d(TAG, "AudioTrack release warning: ${it.message}") }
     }
 
     companion object {
+        private const val TAG = "TvCastReceiver"
         private const val DEFAULT_WIDTH = 1280
         private const val DEFAULT_HEIGHT = 720
         private const val INPUT_TIMEOUT_US = 10_000L
+        private const val AUDIO_SAMPLE_RATE = 48_000
+        private const val MIN_AUDIO_BUFFER_BYTES = 8_192
     }
 }

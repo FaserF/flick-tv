@@ -194,16 +194,18 @@ def bridge_media_hub_extensions(ledger: dict[str, Any], ext_mgr: Any) -> dict[st
     tombstones = ledger.get("tombstones") or {}
     entries = ledger.get("entries") or {}
 
-    for slug, deleted_at in tombstones.items():
+    for raw_slug, deleted_at in tombstones.items():
+        slug = str(raw_slug).removeprefix("audio:")
         if slug in ext_map and deleted_at >= 0 and hasattr(ext_mgr, "uninstall_extension"):
             try:
                 ext_mgr.uninstall_extension(slug)
             except Exception as exc:  # noqa: BLE001
                 _LOGGER.warning("Failed uninstalling tombstoned extension %s: %s", slug, exc)
 
-    for slug, entry in entries.items():
+    for raw_slug, entry in entries.items():
         if str(entry.get("kind") or "AUDIO_EXTENSION").upper() != "AUDIO_EXTENSION":
             continue
+        slug = str(raw_slug).removeprefix("audio:")
         ext = ext_map.get(slug)
         if ext is not None:
             want_enabled = bool(entry.get("enabled", True))
@@ -215,7 +217,7 @@ def bridge_media_hub_extensions(ledger: dict[str, Any], ext_mgr: Any) -> dict[st
 
     now_ms = int(time.time() * 1000)
     for eid, ext in list(ext_map.items()):
-        if eid in tombstones:
+        if eid in tombstones or f"audio:{eid}" in tombstones:
             continue
         manifest = getattr(ext, "manifest", None)
         version = str(getattr(manifest, "version", "0.0.0") or "0.0.0")

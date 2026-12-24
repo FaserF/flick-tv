@@ -2,26 +2,25 @@
 package app.flick.tv.cast
 
 import android.content.Context
+import de.faserf.cast.continuity.NfcHandoffRequest
 import de.faserf.cast.crypto.CastPairedPeerStore
 import de.faserf.cast.discovery.CastServiceAnnouncement
 import de.faserf.cast.handoff.HandoffContentKind
 import de.faserf.cast.handoff.HandoffDeviceCategory
+import de.faserf.cast.handoff.HandoffDeviceGroup
 import de.faserf.cast.handoff.HandoffProtocol
 import de.faserf.cast.handoff.HandoffTarget
+import de.faserf.cast.handoff.LiveActivityRecord
+import de.faserf.cast.handoff.TogetherRoomState
 import de.faserf.cast.handoff.UniversalHandoffFilter
 import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.cast.model.CastCommand
-import de.faserf.cast.model.CastItem
-import de.faserf.cast.model.CastServerAccess
-import de.faserf.cast.model.CastServerKind
-import de.faserf.cast.transport.CastSenderClient
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
+import de.faserf.common.handoff.UniversalHandoffBridge
 import de.faserf.ecosystem.ha.HaLiveEntity
 import de.faserf.ecosystem.ha.HaLiveStateRepository
-import de.faserf.mediahub.controller.MediaHubHandoffClient
-import de.faserf.mediacore.sync.PlaybackTrack
-import de.faserf.ecosystem.http.FaserfHttpPool
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,45 +30,41 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONObject
-import java.util.concurrent.TimeUnit
-
-data class UniversalHandoffRequest(
-    val payload: UniversalHandoffPayload,
-    val titleOverride: String? = null,
-)
-
-data class UniversalHandoffOutcome(
-    val ok: Boolean,
-    val message: String,
-    val target: HandoffTarget,
-)
+import kotlinx.coroutines.launch
 
 /**
- * Unified cross-device handoff coordinator merging:
- * 1. FaserF Peer Cast (`_faserf-cast._tcp.`, encrypted ECDH + AES-256-GCM)
- * 2. Google Cast (`_googlecast._tcp.`, audio speakers, speaker groups, Chromecasts, Google TVs)
- * 3. Home Assistant `media_player.*` entities (speakers, AVRs, TVs)
- *
- * Strictly capability-filtered: Music shows all audio + TV targets; Video/Cinema/YouTube/LiveTV
- * show video-capable TVs/displays ONLY.
+ * Unified cross-device handoff & Next-Gen Continuity coordinator implementing [UniversalHandoffBridge].
+ * Merges FaserF Peer, Google Cast, DLNA, Server Relay (AirPlay 2, Matter, Web/Tailscale), and HA
+ * into deduplicated [HandoffDeviceGroup] rows, and pauses local playback ONLY after receiver ACK.
  */
 class UniversalHandoffCoordinator(
-    context: Context,
+    private val context: Context,
     private val configStore: EcosystemConfigStore,
     private val faserfDiscovery: NsdCastDiscovery,
-    private val googleCastBridge: GoogleCastNsdBridge,
+    val googleCastBridge: GoogleCastNsdBridge,
     private val haLiveRepo: HaLiveStateRepository,
     private val peerStore: CastPairedPeerStore,
-) {
+    private val onPauseLocalMedia: () -> Unit = {},
+) : UniversalHandoffBridge {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val http = FaserfHttpPool.client(
-        connectTimeoutMs = 4_000L,
-        readTimeoutMs = 6_000L,
+    private val prefs = context.applicationContext.getSharedPreferences(PREFS_ROOM_RULES, Context.MODE_PRIVATE)
+    private val roomAutoSwitchCache = ConcurrentHashMap<String, Boolean>()
+
+    val dlnaBridge = DlnaAndroidBridge(context)
+    val serverClient = ServerHandoffClient(configStore)
+    val clipboardService = UniversalClipboardService(
+        context = context,
+        serverClient = serverClient,
+        deviceNameProvider = { configStore.current.deviceName.ifBlank { "Android" } },
+    )
+    val continuityMedia = ContinuityMediaCapture(configStore)
+    private val dispatcher = UniversalHandoffDispatcher(
+        configStore = configStore,
+        faserfDiscovery = faserfDiscovery,
+        googleCastBridge = googleCastBridge,
+        dlnaBridge = dlnaBridge,
+        serverClient = serverClient,
+        peerStore = peerStore,
     )
 
     private val _activeRequest = MutableStateFlow<UniversalHandoffRequest?>(null)
@@ -78,221 +73,309 @@ class UniversalHandoffCoordinator(
     private val _lastOutcome = MutableStateFlow<UniversalHandoffOutcome?>(null)
     val lastOutcome: StateFlow<UniversalHandoffOutcome?> = _lastOutcome.asStateFlow()
 
+    private val _activeRemoteSession = MutableStateFlow<ActiveRemoteSession?>(null)
+    val activeRemoteSession: StateFlow<ActiveRemoteSession?> = _activeRemoteSession.asStateFlow()
+
+    private val _virtualAppSyncBanner = MutableStateFlow<VirtualAppSyncBanner?>(null)
+    val virtualAppSyncBanner: StateFlow<VirtualAppSyncBanner?> = _virtualAppSyncBanner.asStateFlow()
+
+    private val _proximitySuggestion = MutableStateFlow<ProximitySuggestion?>(null)
+    val proximitySuggestion: StateFlow<ProximitySuggestion?> = _proximitySuggestion.asStateFlow()
+
+    private val _pendingWanApproval = MutableStateFlow<PendingWanApproval?>(null)
+    val pendingWanApproval: StateFlow<PendingWanApproval?> = _pendingWanApproval.asStateFlow()
+
+    private val _liveActivities = MutableStateFlow<List<LiveActivityRecord>>(emptyList())
+    val liveActivities: StateFlow<List<LiveActivityRecord>> = _liveActivities.asStateFlow()
+
+    private val _continuityEntries = MutableStateFlow<List<ContinuityEntry>>(emptyList())
+    val continuityEntries: StateFlow<List<ContinuityEntry>> = _continuityEntries.asStateFlow()
+
+    private val _togetherRoom = MutableStateFlow<TogetherRoomState?>(null)
+    val togetherRoom: StateFlow<TogetherRoomState?> = _togetherRoom.asStateFlow()
+
+    private val _pairingPrompt = MutableStateFlow<HandoffPairingPrompt?>(null)
+    val pairingPrompt: StateFlow<HandoffPairingPrompt?> = _pairingPrompt.asStateFlow()
+
+    private val _nfcWriterTarget = MutableStateFlow<NfcWriterTarget?>(null)
+    val nfcWriterTarget: StateFlow<NfcWriterTarget?> = _nfcWriterTarget.asStateFlow()
+
+    val clipboardHistory: StateFlow<List<ClipboardEntry>> = clipboardService.history
+
     val allTargets: StateFlow<List<HandoffTarget>> = combine(
         faserfDiscovery.peers,
         googleCastBridge.targets,
+        dlnaBridge.targets,
+        serverClient.serverTargets,
         haLiveRepo.state,
-    ) { faserfPeers, gcastTargets, haSnap ->
+    ) { faserfPeers, gcastTargets, dlnaTargets, srvTargets, haSnap ->
         val pairedIds = runCatching { peerStore.getAll().map { it.peerId }.toSet() }.getOrDefault(emptySet())
-        val peerTargets = faserfPeers.map { peer -> mapFaserfPeer(peer, peer.id in pairedIds) }
-        val haTargets = haSnap.entities
-            .filter { it.domain == "media_player" }
-            .mapNotNull { mapHaMediaPlayer(it) }
-        peerTargets + gcastTargets + haTargets
+        val peerTargets = faserfPeers.map { mapFaserfPeer(it, it.id in pairedIds) }
+        val haTargets = haSnap.entities.filter { it.domain == "media_player" }.mapNotNull(::mapHaMediaPlayer)
+        peerTargets + gcastTargets + dlnaTargets + srvTargets + haTargets
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
-    fun targetsFor(kind: HandoffContentKind): List<HandoffTarget> =
-        UniversalHandoffFilter.filterForContent(
-            kind = kind,
-            targets = allTargets.value,
-            localDeviceId = configStore.current.deviceId,
-        )
+    val deduplicatedGroups: StateFlow<List<HandoffDeviceGroup>> = combine(
+        allTargets,
+        _activeRequest,
+    ) { targets, req ->
+        val kind = req?.payload?.kind ?: HandoffContentKind.MUSIC_AUDIO
+        UniversalHandoffFilter.deduplicateAndRank(kind, targets, configStore.current.deviceId)
+    }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    init {
+        observeServerEvents()
+    }
 
     fun startDiscovery() {
         googleCastBridge.start()
+        serverClient.connectWebSocket()
+        clipboardService.start()
+        scope.launch {
+            dlnaBridge.discover()
+            serverClient.refreshTargets()
+            val live = serverClient.fetchLiveActivities()
+            if (live.isNotEmpty()) _liveActivities.value = live
+        }
     }
 
     fun stopDiscovery() {
         googleCastBridge.stop()
+        serverClient.disconnectWebSocket()
+        clipboardService.stop()
+    }
+
+    fun refreshAllTargets() {
+        faserfDiscovery.refreshNow()
+        googleCastBridge.refreshNow()
+        scope.launch {
+            dlnaBridge.discover()
+            serverClient.refreshTargets()
+        }
+    }
+
+    override fun requestHandoff(payload: UniversalHandoffPayload, titleOverride: String?) {
+        openPicker(payload, titleOverride)
+    }
+
+    override fun requestPull(fromDeviceId: String?) {
+        scope.launch {
+            val targetPeerId = fromDeviceId ?: _activeRemoteSession.value?.targetId
+            if (targetPeerId != null && faserfDiscovery.peers.value.any { it.id == targetPeerId }) {
+                val cfg = configStore.current
+                dispatcher.getOrCreateSender(targetPeerId).sendCommand(
+                    CastCommand.RequestTransferOut(cfg.deviceId, cfg.deviceName),
+                )
+            }
+            serverClient.pullFrom(fromDeviceId)
+            _activeRemoteSession.value = null
+        }
+    }
+
+    override fun reportActiveContext(appId: String, title: String, stateJson: String?) {
+        serverClient.reportContext(appId, title, stateJson)
+    }
+
+    override fun openNfcTagWriter(targetId: String, roomName: String) {
+        _nfcWriterTarget.value = NfcWriterTarget(targetId = targetId, roomName = roomName)
+    }
+
+    fun dismissNfcTagWriter() {
+        _nfcWriterTarget.value = null
+    }
+
+    override fun startTogetherRoom(mediaKind: String, itemId: String, title: String, positionMs: Long) {
+        scope.launch {
+            serverClient.createTogetherRoom(mediaKind, itemId, title, positionMs)?.let { room ->
+                _togetherRoom.value = room
+            }
+        }
+    }
+
+    override fun setRoomAutoSwitch(room: String, enabled: Boolean) {
+        val key = room.trim().lowercase()
+        if (key.isEmpty()) return
+        roomAutoSwitchCache[key] = enabled
+        prefs.edit().putBoolean("room_$key", enabled).apply()
+        scope.launch { serverClient.setProximityRule(room, enabled) }
+    }
+
+    override fun isRoomAutoSwitchEnabled(room: String): Boolean {
+        val key = room.trim().lowercase()
+        return roomAutoSwitchCache.getOrPut(key) { prefs.getBoolean("room_$key", false) }
+    }
+
+    override fun startContinuityCamera(mode: String) {
+        scope.launch {
+            continuityMedia.startSession(mode, _activeRemoteSession.value?.targetId)
+        }
     }
 
     fun openPicker(payload: UniversalHandoffPayload, titleOverride: String? = null) {
         _activeRequest.value = UniversalHandoffRequest(payload = payload, titleOverride = titleOverride)
+        refreshAllTargets()
     }
 
-    fun dismissPicker() {
-        _activeRequest.value = null
-    }
+    fun dismissPicker() { _activeRequest.value = null }
+    fun dismissVirtualAppBanner() { _virtualAppSyncBanner.value = null }
+    fun dismissProximitySuggestion() { _proximitySuggestion.value = null }
+    fun clearOutcome() { _lastOutcome.value = null }
 
-    fun clearOutcome() {
-        _lastOutcome.value = null
-    }
-
-    suspend fun handoff(
-        target: HandoffTarget,
-        payload: UniversalHandoffPayload,
-    ): UniversalHandoffOutcome {
-        val outcome = when (target.protocol) {
-            HandoffProtocol.FASERF_PEER -> dispatchToFaserfPeer(target, payload)
-            HandoffProtocol.GOOGLE_CAST -> dispatchToGoogleCast(target, payload)
-            HandoffProtocol.HOME_ASSISTANT -> dispatchToHomeAssistant(target, payload)
+    fun answerWanApproval(handoffId: String, approved: Boolean) {
+        _pendingWanApproval.value = null
+        scope.launch {
+            if (approved) serverClient.approveHandoff(handoffId) else serverClient.rejectHandoff(handoffId)
         }
+    }
+
+    fun submitPairingPin(pin: String) {
+        val prompt = _pairingPrompt.value ?: return
+        _pairingPrompt.value = null
+        scope.launch { serverClient.submitPairingPin(prompt.protocol.name, prompt.targetId, pin) }
+    }
+
+    fun dismissPairingPrompt() { _pairingPrompt.value = null }
+
+    suspend fun handoff(target: HandoffTarget, payload: UniversalHandoffPayload): UniversalHandoffOutcome {
+        val outcome = dispatcher.dispatch(target, payload)
         _lastOutcome.value = outcome
-        if (outcome.ok) _activeRequest.value = null
+        if (outcome.ok && outcome.ackedByReceiver) {
+            _activeRequest.value = null
+            if (payload.pauseSourceOnSuccess && payload.kind.isMedia) {
+                onPauseLocalMedia()
+            }
+            if (payload.kind.isMedia) {
+                _activeRemoteSession.value = ActiveRemoteSession(
+                    targetId = target.id,
+                    targetName = target.name,
+                    protocol = target.protocol,
+                    kind = payload.kind,
+                    title = payload.title,
+                    subtitle = payload.subtitle,
+                    isPlaying = payload.isPlaying,
+                    positionMs = payload.positionMs,
+                    durationMs = payload.durationMs,
+                    payload = payload,
+                )
+            }
+        } else if (!outcome.ok && (target.protocol == HandoffProtocol.AIRPLAY_2 || target.protocol == HandoffProtocol.MATTER_CASTING) &&
+            outcome.message.contains("401")
+        ) {
+            _pairingPrompt.value = HandoffPairingPrompt(target.id, target.name, target.protocol, outcome.message)
+        }
         return outcome
     }
 
-    private suspend fun dispatchToFaserfPeer(
-        target: HandoffTarget,
-        payload: UniversalHandoffPayload,
-    ): UniversalHandoffOutcome = withContext(Dispatchers.IO) {
-        val peer = faserfDiscovery.peers.value.firstOrNull { it.id == target.id }
-            ?: return@withContext UniversalHandoffOutcome(false, "Peer ${target.name} offline", target)
-        val castItem: CastItem = when (payload.kind) {
-            HandoffContentKind.MUSIC_AUDIO -> CastItem.MusicQueue(
-                trackIds = payload.trackIds.ifEmpty { listOf(payload.itemId ?: payload.title.ifBlank { "current" }) },
-                startIndex = payload.startIndex.coerceAtLeast(0),
-                startMs = payload.positionMs.coerceAtLeast(0L),
-                title = payload.title,
-                context = payload.subtitle,
-                shuffle = payload.shuffle,
-                repeatMode = payload.repeatMode,
-                provider = payload.provider,
-                lyricsOffsetMs = payload.lyricsOffsetMs,
-                paletteArgb = payload.paletteArgb,
-                tracksMetaJson = payload.tracksMetaJson,
-            )
-            HandoffContentKind.VIDEO_YOUTUBE -> CastItem.YouTubeVideo(
-                videoId = payload.videoId.orEmpty().ifBlank { payload.itemId.orEmpty() },
-                startMs = payload.positionMs.coerceAtLeast(0L),
-                title = payload.title,
-                channelName = payload.subtitle,
-                sponsorBlock = payload.sponsorBlock,
-            )
-            HandoffContentKind.LIVE_TV -> CastItem.LiveTv(
-                channelId = payload.itemId.orEmpty().ifBlank { payload.title },
-            )
-            HandoffContentKind.CINEMA_VIDEO,
-            HandoffContentKind.CAMERA_STREAM,
-            -> CastItem.Video(
-                itemId = payload.itemId.orEmpty().ifBlank { payload.streamUrl },
-                startMs = payload.positionMs.coerceAtLeast(0L),
-                mediaSourceId = payload.mediaSourceId,
-            )
-        }
-        val cfg = configStore.current
-        if (payload.kind == HandoffContentKind.MUSIC_AUDIO && cfg.mediaHubUrl.isNotBlank()) {
-            MediaHubHandoffClient.postHandoff(
-                baseUrl = cfg.mediaHubUrl,
-                token = cfg.mediaHubToken,
-                targetDevice = target.name,
-                track = PlaybackTrack(
-                    id = payload.trackIds.getOrNull(payload.startIndex) ?: payload.itemId.orEmpty(),
-                    title = payload.title,
-                    artist = payload.subtitle,
-                    artworkUrl = payload.artworkUrl,
-                    durationMs = payload.durationMs,
-                ),
-                positionMs = payload.positionMs,
-                durationMs = payload.durationMs,
-                isPlaying = payload.isPlaying,
-            )
-        }
-        val serverAccess = CastServerAccess(
-            kind = CastServerKind.JELLYFIN,
-            serverId = payload.serverId?.takeIf { it.isNotBlank() } ?: cfg.deviceId.ifBlank { "launcher-local" },
-            name = cfg.deviceName.ifBlank { "Smart Home Launcher" },
-            baseUrls = listOf(cfg.jellyfinUrl.ifBlank { cfg.mediaHubUrl }.ifBlank { "http://localhost" }),
-            token = cfg.jellyfinApiKey.ifBlank { cfg.mediaHubToken }.ifBlank { "ephemeral" },
-            userId = cfg.deviceId.ifBlank { "user" },
-            deviceId = cfg.deviceId.ifBlank { "launcher-sender" },
-        )
-        val sent = runCatching {
-            CastSenderClient(
-                senderId = cfg.deviceId.ifBlank { "launcher-sender" },
-                senderName = cfg.deviceName.ifBlank { "Smart Home Launcher" },
-                peerStore = peerStore,
-            ).use { client ->
-                client.connect(peer)
-                client.sendCommand(CastCommand.Load(access = serverAccess, item = castItem))
-                true
+    fun sendRemoteControl(action: String, value: Any? = null) {
+        val session = _activeRemoteSession.value ?: return
+        scope.launch {
+            when (action) {
+                "disconnect" -> {
+                    _activeRemoteSession.value = null
+                    if (session.protocol == HandoffProtocol.GOOGLE_CAST) googleCastBridge.closeActiveSession()
+                }
+                "toggle_play" -> {
+                    val next = !session.isPlaying
+                    _activeRemoteSession.value = session.copy(isPlaying = next)
+                    dispatchControl(session, if (next) "play" else "pause", value)
+                }
+                else -> dispatchControl(session, action, value)
             }
-        }.onFailure { err ->
-            FaserfLogger.w(TAG, "FaserF peer cast send failed for ${target.name}: ${err.message}", err)
-        }.getOrDefault(false)
-        if (sent) {
-            UniversalHandoffOutcome(true, "Handed off to ${target.name}", target)
-        } else {
-            UniversalHandoffOutcome(false, "Could not reach ${target.name}", target)
         }
     }
 
-    private suspend fun dispatchToGoogleCast(
-        target: HandoffTarget,
-        payload: UniversalHandoffPayload,
-    ): UniversalHandoffOutcome {
-        val url = when {
-            payload.streamUrl.isNotBlank() -> payload.streamUrl
-            payload.kind == HandoffContentKind.VIDEO_YOUTUBE && !payload.videoId.isNullOrBlank() ->
-                "https://www.youtube.com/watch?v=${payload.videoId}"
-            else -> ""
+    fun handleNfcTap(request: NfcHandoffRequest, activePayload: UniversalHandoffPayload? = null) {
+        NfcHandoffManager.triggerHapticPulse(context)
+        val playingOnTarget = _activeRemoteSession.value?.targetId == request.target
+        when (NfcHandoffManager.resolveAction(request, playingOnTarget)) {
+            NfcToggleAction.PULL -> requestPull(request.target)
+            NfcToggleAction.PUSH -> {
+                val target = allTargets.value.firstOrNull { it.id == request.target } ?: return
+                val payload = activePayload ?: _activeRemoteSession.value?.payload ?: return
+                scope.launch { handoff(target, payload) }
+            }
         }
-        if (url.isBlank()) {
-            return UniversalHandoffOutcome(false, "No direct stream URL available for ${target.name}", target)
-        }
-        val result = googleCastBridge.loadMedia(
-            target = target,
-            contentUrl = url,
-            contentType = payload.contentType.ifBlank {
-                if (payload.kind == HandoffContentKind.MUSIC_AUDIO) "audio/mpeg" else "video/mp4"
-            },
-            title = payload.title,
-            subtitle = payload.subtitle,
-            artworkUrl = payload.artworkUrl,
-            positionMs = payload.positionMs,
-        )
-        return UniversalHandoffOutcome(result.ok, if (result.ok) "Casting to ${target.name}" else result.message, target)
     }
 
-    private suspend fun dispatchToHomeAssistant(
-        target: HandoffTarget,
-        payload: UniversalHandoffPayload,
-    ): UniversalHandoffOutcome = withContext(Dispatchers.IO) {
-        val entityId = target.haEntityId ?: return@withContext UniversalHandoffOutcome(false, "Missing HA entity ID", target)
-        val cfg = configStore.current
-        val base = cfg.haUrl.trimEnd('/')
-        if (base.isBlank() || cfg.haToken.isBlank()) {
-            return@withContext UniversalHandoffOutcome(false, "Home Assistant not configured", target)
-        }
-        val mediaContentId = when {
-            payload.streamUrl.isNotBlank() -> payload.streamUrl
-            payload.kind == HandoffContentKind.VIDEO_YOUTUBE && !payload.videoId.isNullOrBlank() ->
-                "https://www.youtube.com/watch?v=${payload.videoId}"
-            else -> payload.itemId.orEmpty()
-        }
-        val mediaContentType = when (payload.kind) {
-            HandoffContentKind.MUSIC_AUDIO -> "music"
-            HandoffContentKind.LIVE_TV -> "channel"
-            else -> "video"
-        }
-        val body = JSONObject()
-            .put("entity_id", entityId)
-            .put("media_content_id", mediaContentId)
-            .put("media_content_type", mediaContentType)
-            .put("extra", JSONObject().put("title", payload.title).put("thumb", payload.artworkUrl))
-        val req = Request.Builder()
-            .url("$base/api/services/media_player/play_media")
-            .header("Authorization", "Bearer ${cfg.haToken}")
-            .post(body.toString().toRequestBody("application/json".toMediaType()))
-            .build()
-        runCatching {
-            http.newCall(req).execute().use { resp ->
-                if (resp.isSuccessful) {
-                    UniversalHandoffOutcome(true, "Playing on ${target.name}", target)
-                } else {
-                    UniversalHandoffOutcome(false, "HA error HTTP ${resp.code}", target)
+    fun dispose() {
+        stopDiscovery()
+        dispatcher.closeAll()
+    }
+
+    private suspend fun dispatchControl(session: ActiveRemoteSession, action: String, value: Any?) {
+        when (session.protocol) {
+            HandoffProtocol.FASERF_PEER -> {
+                val cmd = when (action) {
+                    "play" -> CastCommand.Play
+                    "pause" -> CastCommand.Pause
+                    "next" -> CastCommand.QueueNext
+                    "prev" -> CastCommand.QueuePrev
+                    "seek" -> CastCommand.Seek((value as? Number)?.toLong() ?: 0L)
+                    "volume" -> CastCommand.SetVolume((value as? Number)?.toFloat() ?: 0.7f)
+                    else -> CastCommand.RequestSnapshot
+                }
+                dispatcher.getOrCreateSender(session.targetId).sendCommand(cmd)
+            }
+            HandoffProtocol.DLNA_UPNP -> when (action) {
+                "play" -> dlnaBridge.play(session.targetId)
+                "pause" -> dlnaBridge.pause(session.targetId)
+                "seek" -> dlnaBridge.seek(session.targetId, (value as? Number)?.toLong() ?: 0L)
+                "volume" -> dlnaBridge.setVolume(session.targetId, (((value as? Number)?.toFloat() ?: 0.7f) * 100).toInt())
+            }
+            HandoffProtocol.GOOGLE_CAST -> googleCastBridge.activeSession?.let { s ->
+                when (action) {
+                    "play" -> s.play()
+                    "pause" -> s.pause()
+                    "seek" -> s.seek((value as? Number)?.toLong() ?: 0L)
+                    "volume" -> s.setVolume((value as? Number)?.toFloat() ?: 0.7f)
                 }
             }
-        }.getOrElse { err ->
-            FaserfLogger.w(TAG, "HA play_media failed for $entityId: ${err.message}", err)
-            UniversalHandoffOutcome(false, "Home Assistant unreachable", target)
+            else -> serverClient.sendControl(session.targetId, action, value)
+        }
+    }
+
+    private fun observeServerEvents() {
+        scope.launch {
+            serverClient.events.collect { event ->
+                when (event) {
+                    is ServerHandoffEvent.ApprovalRequired -> _pendingWanApproval.value = event.approval
+                    is ServerHandoffEvent.LiveActivitiesUpdated -> _liveActivities.value = event.activities
+                    is ServerHandoffEvent.ActivitySnapshot -> _continuityEntries.value = event.entries
+                    is ServerHandoffEvent.ClipboardSynced -> clipboardService.ingestRemoteEntry(event.entry)
+                    is ServerHandoffEvent.ProximitySuggested -> {
+                        val s = event.suggestion
+                        val auto = isRoomAutoSwitchEnabled(s.room)
+                        _proximitySuggestion.value = s.copy(autoSwitchEnabled = auto)
+                    }
+                    is ServerHandoffEvent.TogetherSynced -> _togetherRoom.value = event.state
+                    is ServerHandoffEvent.HandoffReceived -> {
+                        val appId = event.raw.optString("virtual_app_id")
+                        if (appId.isNotBlank()) {
+                            _virtualAppSyncBanner.value = VirtualAppSyncBanner(
+                                appId = appId,
+                                title = event.raw.optString("title", appId),
+                                route = event.raw.optString("virtual_app_route").takeIf { it.isNotBlank() },
+                                stateJson = event.raw.optString("virtual_app_state_json").takeIf { it.isNotBlank() },
+                                sourceDeviceName = event.raw.optString("source_device_name"),
+                            )
+                        }
+                    }
+                    is ServerHandoffEvent.HandoffAck -> {
+                        if (!event.ok) FaserfLogger.w(TAG, "Handoff ACK failed (${event.handoffId}): ${event.message}")
+                    }
+                    is ServerHandoffEvent.PullRequest -> {
+                        onPauseLocalMedia()
+                        _activeRemoteSession.value = null
+                    }
+                }
+            }
         }
     }
 
     private fun mapFaserfPeer(peer: CastServiceAnnouncement, isPaired: Boolean): HandoffTarget {
-        val lower = peer.name.lowercase()
-        val isDesktop = lower.contains("desktop") || lower.contains("windows") || lower.contains("pc")
-        val isPhone = lower.contains("phone") || lower.contains("pixel") || lower.contains("handy")
+        val hint = "${peer.deviceType} ${peer.name}".lowercase()
+        val isDesktop = hint.contains("desktop") || hint.contains("windows") || hint.contains("pc")
+        val isPhone = hint.contains("phone") || hint.contains("pixel") || hint.contains("handy")
         return HandoffTarget(
             id = peer.id,
             name = peer.name,
@@ -307,6 +390,7 @@ class UniversalHandoffCoordinator(
             supportsAudio = true,
             supportsVideo = "video" in peer.capabilities || !isPhone,
             isPaired = isPaired,
+            roomName = faserfDiscovery.roomFor(peer.id),
         )
     }
 
@@ -320,5 +404,6 @@ class UniversalHandoffCoordinator(
 
     companion object {
         private const val TAG = "UniversalHandoff"
+        private const val PREFS_ROOM_RULES = "faserf_handoff_room_rules"
     }
 }

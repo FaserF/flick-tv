@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Bell, Check, Clock, Copy, MessageSquare, PhoneCall, RefreshCw, Send, Webhook, X } from "lucide-react";
 import { useI18n } from "../i18n";
 import { WebPhoneLinkPanel } from "./phonelink/WebPhoneLinkPanel";
+import { HandoffActionButton } from "./handoff/HandoffActionButton";
+import type { UniversalHandoffPayload } from "../lib/handoffTypes";
 import type { HubHealth } from "../lib/api";
 import { fetchChatThreads, fetchThreadMessages, sendThreadMessage } from "../lib/chatApi";
 import { CANONICAL_TOPICS, type ChatMessageDTO, type ChatThreadDTO } from "../lib/chatTypes";
@@ -34,7 +36,13 @@ function fallbackThreads(): ChatThreadDTO[] {
   }));
 }
 
-export function CommsView({ health }: { health?: HubHealth | null }) {
+export function CommsView({
+  health,
+  onHandoff,
+}: {
+  health?: HubHealth | null;
+  onHandoff?: (payload: UniversalHandoffPayload) => void;
+}) {
   const { t } = useI18n();
   const [threads, setThreads] = useState<ChatThreadDTO[]>(fallbackThreads);
   const [activeThreadId, setActiveThreadId] = useState<string>(fallbackThreads()[0].thread_id);
@@ -135,16 +143,28 @@ export function CommsView({ health }: { health?: HubHealth | null }) {
           <h1 className="text-xl font-semibold text-white">{t("comms.title")}</h1>
           <p className="text-sm text-zinc-400">{t("comms.subtitle")}</p>
         </div>
-        <button
-          type="button"
-          onClick={() => void loadAll()}
-          aria-label={t("comms.refresh")}
-          title={t("comms.refresh")}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800"
-        >
-          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{t("comms.refresh")}</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <HandoffActionButton
+            onOpen={onHandoff}
+            payload={{
+              kind: calls.length > 0 ? "voice_call" : "virtual_app",
+              title: calls.length > 0 ? calls[0].caller || t("comms.calls") : t("comms.title"),
+              virtual_app_id: "comms",
+              virtual_app_route: "comms",
+              virtual_app_state_json: JSON.stringify({ thread_id: activeThread?.thread_id, pending_calls: calls.length }),
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => void loadAll()}
+            aria-label={t("comms.refresh")}
+            title={t("comms.refresh")}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t("comms.refresh")}</span>
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

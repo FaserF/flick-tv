@@ -43,7 +43,11 @@ import org.json.JSONObject
  * remote typing, hardware keys, High-FPS MediaProjection request, and SensitiveAppShield badge.
  */
 @Composable
-fun PhoneScreenStreamTab(state: PhoneLinkState, client: DesktopPhoneLinkClient) {
+fun PhoneScreenStreamTab(
+    state: PhoneLinkState,
+    client: DesktopPhoneLinkClient,
+    onHandoff: () -> Unit = {},
+) {
     val scope = rememberCoroutineScope()
     var boxSize by remember { mutableStateOf(IntSize(1, 1)) }
     var textToSend by remember { mutableStateOf("") }
@@ -67,6 +71,7 @@ fun PhoneScreenStreamTab(state: PhoneLinkState, client: DesktopPhoneLinkClient) 
             OutlinedButton(onClick = { scope.launch { client.sendRpc("ui_press_home") } }) { Text(tr("desk_pl_home")) }
             OutlinedButton(onClick = { scope.launch { client.sendRpc("ui_press_recents") } }) { Text(tr("desk_pl_recents")) }
             OutlinedButton(onClick = { scope.launch { client.sendRpc("ui_open_notifications") } }) { Text(tr("desk_pl_shade")) }
+            de.faserf.desktop.ui.handoff.HandoffActionButton(onClick = onHandoff)
         }
 
         if (state.telegramApprovalRequired) {

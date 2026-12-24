@@ -1,4 +1,5 @@
-"""Chromecast, Home Assistant media_player, and signed AirPlay/Web Sender casting routes."""
+# SPDX-License-Identifier: GPL-3.0-only
+"""Chromecast, DLNA, AirPlay, Matter, and Home Assistant casting routes."""
 
 from __future__ import annotations
 
@@ -26,6 +27,8 @@ class CastPlayRequest(BaseModel):
 class RemoteCastUrlRequest(BaseModel):
     track_url: str
     ttl_seconds: int = 14400
+    mime_type: str = ""
+    source_kind: str = "generic"
 
 
 def _norm_name(raw: str) -> str:
@@ -37,6 +40,14 @@ def _is_virtual_ha_player(entity_id: str, attrs: dict[str, Any]) -> bool:
     friendly = str(attrs.get("friendly_name") or "").lower()
     virtual_markers = ("jellyha_jellyfin_", "browser_mod_", "library_browser", "_browser")
     return any(m in eid for m in virtual_markers) or "library browser" in friendly
+
+
+def _routable_base(state: Any, request: Request) -> str:
+    raw = request_base_url(state, request)
+    resolver = getattr(getattr(state, "cast", None), "resolve_external_base_url", None)
+    if callable(resolver):
+        return str(resolver(raw))
+    return raw
 
 
 def build_cast_router(state: Any, get_user: Any) -> APIRouter:
@@ -77,7 +88,6 @@ def build_cast_router(state: Any, get_user: Any) -> APIRouter:
                             ha_name_norm = _norm_name(friendly)
                             ha_slug_norm = _norm_name(eid.removeprefix("media_player."))
                             ha_host = str(attrs.get("host") or attrs.get("ip_address") or "").strip()
-                            # Local Cast always wins on matching name/slug/host.
                             if (
                                 (ha_name_norm and ha_name_norm in seen_names)
                                 or (ha_slug_norm and ha_slug_norm in seen_names)
@@ -115,7 +125,7 @@ def build_cast_router(state: Any, get_user: Any) -> APIRouter:
         sup_tok = os.getenv("SUPERVISOR_TOKEN", "")
         if not sup_tok:
             raise HTTPException(status_code=503, detail="Home Assistant Supervisor API unavailable")
-        base_url = request_base_url(state, request)
+        base_url = _routable_base(state, request)
         media_url = track_url
         if track_url:
             signed = state.cast.create_signed_stream_url(
@@ -132,7 +142,7 @@ def build_cast_router(state: Any, get_user: Any) -> APIRouter:
                     json={
                         "entity_id": entity_id,
                         "media_content_id": media_url,
-                        "media_content_type": "music",
+                        "media_content_type": str(payload.get("content_type") or "music"),
                         "extra": {"title": title},
                     },
                 )
@@ -144,11 +154,14 @@ def build_cast_router(state: Any, get_user: Any) -> APIRouter:
 
     @router.post("/api/v1/cast/play", dependencies=user_auth)
     async def cast_to_device(req: CastPlayRequest, request: Request) -> dict[str, Any]:
-        stream_url = f"{request_base_url(state, request)}/api/v1/audio/stream"
+        root = _routable_base(state, request)
+        if not root:
+            raise HTTPException(status_code=503, detail="No routable LAN or public HTTPS URL available for casting")
+        stream_url = f"{root}/api/v1/audio/stream"
         ok = state.audio.cast_url(req.device_id, stream_url, title=req.title)
         if not ok:
             raise HTTPException(status_code=404, detail="Cast target unreachable")
-        return {"ok": True, "device_id": req.device_id}
+        return {"ok": True, "device_id": req.device_id, "stream_url": stream_url}
 
     @router.post("/api/v1/cast/remote-url", dependencies=user_auth)
     async def create_remote_cast_url(
@@ -156,12 +169,21 @@ def build_cast_router(state: Any, get_user: Any) -> APIRouter:
         request: Request,
         principal: AuthPrincipal = Depends(get_user),
     ) -> dict[str, Any]:
-        base = request_base_url(state, request)
+        base = _routable_base(state, request)
         return state.cast.create_signed_stream_url(
             user_id=principal.user_id,
             track_url=req.track_url,
             base_url=base,
             ttl_seconds=req.ttl_seconds,
+            mime_type=req.mime_type,
+            source_kind=req.source_kind,
         )
+
+    @router.get("/api/v1/cast/diagnostics", dependencies=user_auth)
+    async def cast_diagnostics() -> dict[str, Any]:
+        hub = getattr(state, "handoff_hub", None)
+        if hub is not None and hasattr(hub, "diagnostics"):
+            return hub.diagnostics()
+        return {"google_cast": {"available": True}, "note": "handoff_hub not initialized"}
 
     return router

@@ -11,8 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,7 +31,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import de.faserf.cast.handoff.HandoffContentKind
+import de.faserf.cast.handoff.UniversalHandoffPayload
+import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.feature.integrations.R
+import org.json.JSONObject
 
 @Composable
 fun DbfDeparturesScreen(
@@ -49,12 +57,38 @@ fun DbfDeparturesScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Text(
-                text = station.ifBlank { stringResource(R.string.int_dbf_title) },
-                style = MaterialTheme.typography.titleLarge,
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = station.ifBlank { stringResource(R.string.int_dbf_title) },
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = {
+                    val stateJson = JSONObject()
+                        .put("station", station)
+                        .put("stationName", board?.station.orEmpty().ifBlank { station })
+                        .put("receiverDashboard", true)
+                        .toString()
+                    UniversalHandoffBridgeHost.instance?.requestHandoff(
+                        UniversalHandoffPayload(
+                            kind = HandoffContentKind.VIRTUAL_APP,
+                            title = station.ifBlank { "Departures" },
+                            virtualAppId = "dbf",
+                            virtualAppRoute = "faserf-app://dbf",
+                            virtualAppStateJson = stateJson,
+                        ),
+                        station.ifBlank { "Departures" },
+                    )
+                }) {
+                    Icon(Icons.Rounded.Cast, contentDescription = "Cast departures board", tint = Color(0xFF7DD3FC))
+                }
+            }
         }
         val list = board?.departures.orEmpty()
         if (list.isEmpty()) {

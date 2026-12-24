@@ -67,5 +67,23 @@ class NsdCastDiscoveryTest {
         assertTrue(text.contains("activeDiscoveryListener"))
         assertTrue(text.contains("activeRegistrationListener"))
         assertTrue(text.contains("AUTO_STOP_TIMEOUT_MS = 15_000L"))
+        assertTrue(text.contains("fun refreshNow()"))
+        assertTrue(text.contains("deviceType"))
+        assertTrue(text.contains("room"))
+        assertTrue(
+            NsdCastDiscovery.DEFAULT_CAPABILITIES.containsAll(
+                setOf(
+                    "video",
+                    "live_tv",
+                    "music_queue",
+                    "virtual_apps",
+                    "web_url",
+                    "clipboard",
+                    "screen_mirror",
+                    "together",
+                    "continuity_camera",
+                ),
+            ),
+        )
     }
 }

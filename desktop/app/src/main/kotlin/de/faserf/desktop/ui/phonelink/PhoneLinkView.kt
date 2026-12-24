@@ -46,7 +46,10 @@ private enum class PhoneLinkTab(val label: String) {
 
 /** Full Windows Link (Phone Link) workspace connecting Android Phone/TV via LAN P2P + Hub fallback. */
 @Composable
-fun PhoneLinkView(client: DesktopPhoneLinkClient) {
+fun PhoneLinkView(
+    client: DesktopPhoneLinkClient,
+    onHandoff: (de.faserf.cast.handoff.HandoffContentKind, String, String) -> Unit = { _, _, _ -> },
+) {
     val state by client.state.collectAsState()
     val scope = rememberCoroutineScope()
     var activeTab by remember { mutableStateOf(PhoneLinkTab.NOTIFICATIONS) }
@@ -72,6 +75,15 @@ fun PhoneLinkView(client: DesktopPhoneLinkClient) {
                 } ?: "Pair an Android phone or TV via LAN PIN or Hub URL",
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                de.faserf.desktop.ui.handoff.HandoffActionButton(
+                    onClick = {
+                        onHandoff(
+                            de.faserf.cast.handoff.HandoffContentKind.VIRTUAL_APP,
+                            selected?.name ?: "Phone Link",
+                            "",
+                        )
+                    },
+                )
                 OutlinedButton(onClick = { showPairDialog = true }) { Text(tr("desk_pl_pair_lan")) }
                 Button(onClick = { scope.launch { client.refreshAll() } }) { Text(tr("desk_pl_refresh")) }
             }
@@ -124,7 +136,17 @@ fun PhoneLinkView(client: DesktopPhoneLinkClient) {
             PhoneLinkTab.INBOX -> PhoneCommsInboxTab(state, client)
             PhoneLinkTab.PHOTOS -> PhonePhotosTab(state, client)
             PhoneLinkTab.FILES -> PhoneFilesTab(state, client)
-            PhoneLinkTab.SCREEN -> PhoneScreenStreamTab(state, client)
+            PhoneLinkTab.SCREEN -> PhoneScreenStreamTab(
+                state = state,
+                client = client,
+                onHandoff = {
+                    onHandoff(
+                        de.faserf.cast.handoff.HandoffContentKind.SCREEN_MIRROR,
+                        selected?.name?.let { "$it Screen" } ?: "Screen Stream",
+                        "",
+                    )
+                },
+            )
         }
     }
 

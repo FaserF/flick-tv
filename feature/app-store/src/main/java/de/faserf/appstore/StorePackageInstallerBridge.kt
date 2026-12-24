@@ -123,7 +123,7 @@ class StorePackageInstallerBridge(
                 "root" -> installViaRoot(apks)
                 "loopback_adb" -> {
                     if (apks.size == 1) adbClient.installApk(apks.first(), replace = true).map { }
-                    else Result.failure(UnsupportedOperationException("Loopback ADB supports single APK only"))
+                    else adbClient.installMultipleApks(apks, replace = true).map { }
                 }
                 else -> installViaPackageInstallerSession(apks, request.appId)
             }

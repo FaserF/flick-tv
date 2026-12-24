@@ -67,15 +67,29 @@ fun PluginStoreView(controller: DesktopAppController) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(tr("desk_plugin_store_title"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
-                OutlinedButton(onClick = {
-                    val baseUrl = state.preferences.launcherAccountBaseUrl.ifBlank { state.preferences.mediaHubBaseUrl }
-                    val token = controller.getSecret("launcher_bearer_token")
-                    if (baseUrl.isNotBlank() && token.isNotBlank()) {
-                        scope.launch { host.syncFleetPlugins(baseUrl, token) }
-                    } else {
-                        host.selectTab("official")
-                    }
-                }) { Text(tr("desk_plugin_sync_now")) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    de.faserf.desktop.ui.handoff.HandoffActionButton(
+                        onClick = {
+                            controller.openHandoff(
+                                de.faserf.cast.handoff.UniversalHandoffPayload(
+                                    kind = de.faserf.cast.handoff.HandoffContentKind.VIRTUAL_APP,
+                                    title = "Plugin Store",
+                                    virtualAppId = "plugin_store",
+                                    virtualAppRoute = "store",
+                                ),
+                            )
+                        },
+                    )
+                    OutlinedButton(onClick = {
+                        val baseUrl = state.preferences.launcherAccountBaseUrl.ifBlank { state.preferences.mediaHubBaseUrl }
+                        val token = controller.getSecret("launcher_bearer_token")
+                        if (baseUrl.isNotBlank() && token.isNotBlank()) {
+                            scope.launch { host.syncFleetPlugins(baseUrl, token) }
+                        } else {
+                            host.selectTab("official")
+                        }
+                    }) { Text(tr("desk_plugin_sync_now")) }
+                }
             }
             store.syncSummary?.let { summary ->
                 Text(summary, color = DesktopColors.Accent, style = MaterialTheme.typography.labelSmall)

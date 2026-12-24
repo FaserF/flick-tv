@@ -41,6 +41,16 @@ fun DesktopStoreHubView(controller: DesktopAppController) {
                     enableWinget = appStoreWingetEnabled,
                     pairedDevices = pairedPeers.map { it.peerId to it.peerName },
                     onSendRemoteInstall = { target, payload -> controller.relayClient.sendRemoteInstall(target, payload) },
+                    onHandoff = {
+                        controller.openHandoff(
+                            de.faserf.cast.handoff.UniversalHandoffPayload(
+                                kind = de.faserf.cast.handoff.HandoffContentKind.VIRTUAL_APP,
+                                title = "App Store",
+                                virtualAppId = "store",
+                                virtualAppRoute = "store",
+                            ),
+                        )
+                    },
                 )
                 "plugins" -> Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     PluginStoreView(controller = controller)

@@ -175,10 +175,15 @@ export async function fetchFleetUpdateStatus(): Promise<UpdateStatus> {
   }
 }
 
-export async function resolveFleetUpdate(platform = "web", channel = "beta"): Promise<UpdateStatus> {
+export async function resolveFleetUpdate(
+  packageName = "de.fabiseitz.launcher",
+  sourceHint = "fdroid",
+  slug = "",
+  arch = "arm64-v8a",
+): Promise<UpdateStatus> {
   return apiJson<UpdateStatus>("/api/v1/updates/resolve", {
     method: "POST",
-    body: JSON.stringify({ platform, channel }),
+    body: JSON.stringify({ package_name: packageName, source_hint: sourceHint, slug, arch }),
   });
 }
 

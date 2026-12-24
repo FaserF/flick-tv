@@ -1,4 +1,5 @@
-"""Self-hosted Together Mode synchronized listening rooms manager (WS4)."""
+# SPDX-License-Identifier: GPL-3.0-only
+"""Self-hosted Together Mode synchronized listening/watching rooms manager."""
 
 from __future__ import annotations
 
@@ -7,6 +8,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
+VALID_MEDIA_KINDS = frozenset({"music", "cinema", "youtube", "live_tv"})
+
 
 @dataclass(slots=True)
 class TogetherRoom:
@@ -14,6 +17,7 @@ class TogetherRoom:
     host_user_id: str
     name: str
     queue_mode: str = "host_only"  # host_only | open_guest
+    media_kind: str = "music"  # music | cinema | youtube | live_tv
     track_id: str = ""
     position_sec: float = 0.0
     playing: bool = False
@@ -27,6 +31,7 @@ class TogetherRoom:
             "host_user_id": self.host_user_id,
             "name": self.name,
             "queue_mode": self.queue_mode,
+            "media_kind": self.media_kind,
             "track_id": self.track_id,
             "position_sec": self.position_sec,
             "playing": self.playing,
@@ -38,7 +43,7 @@ class TogetherRoom:
 
 
 class TogetherRoomManager:
-    """Manages active Together Mode rooms, RTT clock sync payloads, and reactions."""
+    """Manages active Together Mode rooms, RTT clock drift sync payloads, and reactions."""
 
     def __init__(self) -> None:
         self._rooms: dict[str, TogetherRoom] = {}
@@ -70,16 +75,24 @@ class TogetherRoomManager:
                 self.unregister_socket(key, ws)
 
     def create_room(
-        self, host_user_id: str, name: str = "Listening Room", queue_mode: str = "open_guest"
+        self,
+        host_user_id: str,
+        name: str = "Listening Room",
+        queue_mode: str = "open_guest",
+        media_kind: str = "music",
+        item_id: str = "",
     ) -> TogetherRoom:
         room_id = secrets.token_urlsafe(6).replace("-", "").replace("_", "")[:8].upper()
         while room_id in self._rooms:
             room_id = secrets.token_urlsafe(6).replace("-", "").replace("_", "")[:8].upper()
+        norm_kind = media_kind if media_kind in VALID_MEDIA_KINDS else "music"
         room = TogetherRoom(
             room_id=room_id,
             host_user_id=host_user_id,
             name=name.strip() or "Listening Room",
             queue_mode=queue_mode if queue_mode in ("host_only", "open_guest") else "open_guest",
+            media_kind=norm_kind,
+            track_id=item_id.strip(),
             participants={host_user_id},
         )
         self._rooms[room_id] = room
@@ -100,15 +113,33 @@ class TogetherRoomManager:
         if not room.participants:
             self._rooms.pop(room.room_id, None)
 
-    def sync_state(self, room_id: str, *, track_id: str, position_sec: float, playing: bool) -> dict[str, Any] | None:
+    def sync_state(
+        self,
+        room_id: str,
+        *,
+        track_id: str,
+        position_sec: float,
+        playing: bool,
+        media_kind: str | None = None,
+        client_ts_ms: int | None = None,
+    ) -> dict[str, Any] | None:
         room = self._rooms.get(room_id.strip().upper())
         if not room:
             return None
+        now_ms = int(time.time() * 1000)
         room.track_id = track_id
         room.position_sec = max(0.0, float(position_sec))
         room.playing = bool(playing)
-        room.server_ts_ms = int(time.time() * 1000)
-        return room.to_dict()
+        if media_kind and media_kind in VALID_MEDIA_KINDS:
+            room.media_kind = media_kind
+        room.server_ts_ms = now_ms
+        data = room.to_dict()
+        if client_ts_ms is not None:
+            drift_ms = now_ms - int(client_ts_ms)
+            data["client_ts_ms"] = int(client_ts_ms)
+            data["clock_offset_ms"] = drift_ms
+            data["rtt_estimate_ms"] = max(0, abs(drift_ms))
+        return data
 
     def add_reaction(self, room_id: str, user_id: str, emoji: str) -> dict[str, Any] | None:
         room = self._rooms.get(room_id.strip().upper())

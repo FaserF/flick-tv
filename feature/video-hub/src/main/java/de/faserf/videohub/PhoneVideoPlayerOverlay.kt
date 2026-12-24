@@ -21,9 +21,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Pause
@@ -240,6 +242,23 @@ fun PhoneVideoPlayerOverlay(
                     Column(Modifier.weight(1f)) {
                         Text(activeStream?.title?.ifBlank { item.title } ?: item.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(activeStream?.channelName?.ifBlank { item.channelName } ?: item.channelName, color = Color(0xCCCBD5E1), fontSize = 12.sp, maxLines = 1)
+                    }
+                    IconButton(onClick = {
+                        val started = VideoHubHandoffHelper.startTogether(item, positionMs)
+                        if (started) toastMsg = "Together room requested"
+                    }) {
+                        Icon(Icons.Default.Groups, "Together Mode", tint = Color(0xFF7DD3FC))
+                    }
+                    IconButton(onClick = {
+                        val ok = VideoHubHandoffHelper.dispatchHandoff(
+                            item = item,
+                            positionMs = positionMs,
+                            sponsorBlock = sponsorBlockEnabled,
+                            streamUrl = activeStream?.streamUrl.orEmpty(),
+                        )
+                        if (ok) toastMsg = "Handoff opened"
+                    }) {
+                        Icon(Icons.Default.Cast, "Cast / Handoff", tint = Color.White)
                     }
                     IconButton(onClick = { backgroundAudio = !backgroundAudio; VideoPipHelper.updateAutoEnter(activity, isPlaying && !backgroundAudio) }) {
                         Icon(Icons.Default.Headphones, "Background audio", tint = if (backgroundAudio) Color(0xFF2DD4BF) else Color.White)

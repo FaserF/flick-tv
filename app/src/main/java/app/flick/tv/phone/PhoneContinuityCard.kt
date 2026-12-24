@@ -171,7 +171,19 @@ private fun EveningHandoffBanner(candidate: EveningHandoffCandidate) {
             .background(Color(0xA6111827))
             .border(1.dp, Color(0x55A78BFA), RoundedCornerShape(22.dp))
             .clickable {
-                CrossDeviceSynergyBus.handoffMediaToPeer("", candidate.title, candidate.packageName, candidate.positionMs)
+                val bridge = de.faserf.common.handoff.UniversalHandoffBridgeHost.instance
+                if (bridge != null) {
+                    bridge.requestHandoff(
+                        de.faserf.cast.handoff.UniversalHandoffPayload(
+                            kind = de.faserf.cast.handoff.HandoffContentKind.CINEMA_VIDEO,
+                            title = candidate.title,
+                            itemId = candidate.packageName,
+                            positionMs = candidate.positionMs,
+                        ),
+                    )
+                } else {
+                    CrossDeviceSynergyBus.handoffMediaToPeer("", candidate.title, candidate.packageName, candidate.positionMs)
+                }
                 CrossDeviceSynergyBus.clearEveningHandoff()
             }
             .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),

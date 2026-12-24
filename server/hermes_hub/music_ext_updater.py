@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import time
 from typing import Any
 
@@ -45,14 +46,24 @@ async def safe_download_zip(url: str) -> bytes:
     raise ValueError("Too many redirects while downloading extension")
 
 
+def _github_headers() -> dict[str, str]:
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "HermesMusic/1.0"}
+    gh_tok = os.getenv("GITHUB_TOKEN", "").strip()
+    if gh_tok:
+        headers["Authorization"] = f"Bearer {gh_tok}"
+    return headers
+
+
 async def _fetch_github_latest_zip(repo: str) -> tuple[str, str]:
     """Return (version, zip_download_url) for a GitHub owner/repo's latest release."""
     clean = repo.strip().strip("/")
     if "/" not in clean or " " in clean:
         raise ValueError("Invalid GitHub repository format (expected owner/repo)")
     api_url = f"https://api.github.com/repos/{clean}/releases/latest"
-    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10.0)) as session:
-        async with session.get(api_url, headers={"Accept": "application/vnd.github+json", "User-Agent": "HermesMusic/1.0"}) as resp:
+    async with (
+        aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10.0)) as session,
+        session.get(api_url, headers=_github_headers()) as resp,
+    ):
             if resp.status >= 400:
                 raise ValueError(f"GitHub release lookup HTTP {resp.status} for {clean}")
             data = await resp.json(content_type=None)
@@ -109,7 +120,7 @@ async def api_discover_music_extensions(request: web.Request) -> web.Response:
     try:
         url = "https://api.github.com/search/repositories?q=topic:myspoti-extension&sort=stars&per_page=12"
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=8.0)) as session:
-            async with session.get(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "HermesMusic/1.0"}) as resp:
+            async with session.get(url, headers=_github_headers()) as resp:
                 if resp.status == 200:
                     data = await resp.json(content_type=None)
                     for it in (data.get("items") or []) if isinstance(data, dict) else []:

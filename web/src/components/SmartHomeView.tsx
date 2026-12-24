@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Archive, Download, Lightbulb, RefreshCw, Thermometer, Trash2, UploadCloud } from "lucide-react";
 import { useI18n } from "../i18n";
 import { TvRemoteCard } from "./TvRemoteCard";
+import { HandoffActionButton } from "./handoff/HandoffActionButton";
+import type { UniversalHandoffPayload } from "../lib/handoffTypes";
 import {
   callSmartHomeService,
   createLauncherBackupSnapshot,
@@ -32,7 +34,7 @@ const DEFAULT_ENTITIES: EntityCardSpec[] = [
   { key: "commute_s6", entityId: "sensor.zorneding_departures_via_starnberg_nord", labelKey: "smarthome.entity_commute", kind: "sensor" },
 ];
 
-export function SmartHomeView() {
+export function SmartHomeView({ onHandoff }: { onHandoff?: (payload: UniversalHandoffPayload) => void } = {}) {
   const { t } = useI18n();
   const [entityStates, setEntityStates] = useState<Record<string, string>>({});
   const [entityIds, setEntityIds] = useState<Record<string, string>>({});
@@ -149,6 +151,16 @@ export function SmartHomeView() {
         </div>
         <div className="flex items-center gap-2">
           {feedback && <span className="text-xs text-sky-300">{feedback}</span>}
+          <HandoffActionButton
+            onOpen={onHandoff}
+            payload={{
+              kind: "virtual_app",
+              title: t("smarthome.title"),
+              virtual_app_id: "google_home",
+              virtual_app_route: "smarthome",
+              virtual_app_state_json: JSON.stringify({ states: entityStates, remote: remoteEntity }),
+            }}
+          />
           <button
             type="button"
             onClick={() => void loadAll()}

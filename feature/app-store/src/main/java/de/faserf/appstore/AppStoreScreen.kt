@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
@@ -35,6 +36,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -61,8 +63,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import de.faserf.appstore.feature.R
+import de.faserf.cast.handoff.HandoffContentKind
+import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.common.FaserfLogger
+import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 private enum class StoreTab(val labelRes: Int) {
     FEATURED(R.string.app_store_tab_featured),
@@ -131,7 +137,26 @@ fun AppStoreScreen(
                     Text(stringResource(modeRes), color = Color(0xFF94A3B8), fontSize = 12.sp)
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = {
+                    val stateJson = JSONObject()
+                        .put("initialTab", "apps")
+                        .put("subTab", activeTab.name.lowercase())
+                        .put("initialAppId", selectedApp?.id.orEmpty())
+                        .toString()
+                    UniversalHandoffBridgeHost.instance?.requestHandoff(
+                        UniversalHandoffPayload(
+                            kind = HandoffContentKind.VIRTUAL_APP,
+                            title = selectedApp?.title ?: "App Store",
+                            virtualAppId = "store",
+                            virtualAppRoute = "faserf-app://store",
+                            virtualAppStateJson = stateJson,
+                        ),
+                        selectedApp?.title ?: "App Store",
+                    )
+                }) {
+                    Icon(Icons.Default.Cast, contentDescription = "Handoff Store", tint = Color(0xFF7DD3FC))
+                }
                 OutlinedButton(onClick = { showTosDialog = true }) {
                     Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))

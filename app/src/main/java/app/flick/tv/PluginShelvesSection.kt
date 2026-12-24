@@ -233,6 +233,10 @@ internal fun PluginOverlayScreenRouter(
 ) {
     val scope = rememberCoroutineScope()
     val runtime = ecosystem.pluginRuntime
+    androidx.compose.runtime.LaunchedEffect(target) {
+        val label = target::class.simpleName.orEmpty()
+        de.faserf.common.handoff.UniversalHandoffBridgeHost.instance?.reportActiveContext(label.lowercase(), label)
+    }
     when (target) {
         EcosystemOverlay.StreamingHub -> PluginFeatureOverlayHost(stringResource(R.string.vapp_streaming_hub_long), ecosystem, ecoCfg, isTv, onBack) {
             StreamingHubScreen(controller = runtime.streamingHubController, isTv = isTv)

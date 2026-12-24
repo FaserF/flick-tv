@@ -22,7 +22,48 @@ updates_v1_routes = web.RouteTableDef()
 
 _RELEASE_CACHE: dict[str, tuple[float, list[dict[str, Any]]]] = {}
 CACHE_TTL_SEC = 300.0
-PLUGINS_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "plugins")
+SERVER_DIR = os.path.dirname(os.path.dirname(__file__))
+REPO_ROOT = os.path.dirname(SERVER_DIR)
+PLUGINS_DIR = os.path.join(SERVER_DIR, "plugins")
+MONO_PLUGINS_DIR = os.path.join(REPO_ROOT, "plugins")
+
+
+def _split_version(ver: str) -> tuple[list[int], str]:
+    clean = str(ver or "").strip().lstrip("vV").split("+", 1)[0]
+    core_str, _, pre_str = clean.partition("-")
+    core: list[int] = []
+    for part in core_str.split("."):
+        digits = ""
+        for ch in part:
+            if ch.isdigit():
+                digits += ch
+            else:
+                break
+        core.append(int(digits) if digits else 0)
+    return core, pre_str
+
+
+def _is_newer_version(candidate: str, current: str) -> bool:
+    """Return True strictly when candidate SemVer is newer than current."""
+    cand_s = str(candidate or "").strip().lstrip("vV")
+    curr_s = str(current or "").strip().lstrip("vV")
+    if not cand_s or not curr_s or cand_s == curr_s:
+        return False
+    c_core, c_pre = _split_version(cand_s)
+    k_core, k_pre = _split_version(curr_s)
+    n = max(len(c_core), len(k_core))
+    for i in range(n):
+        cv = c_core[i] if i < len(c_core) else 0
+        kv = k_core[i] if i < len(k_core) else 0
+        if cv != kv:
+            return cv > kv
+    if c_pre == k_pre:
+        return False
+    if not c_pre:
+        return True
+    if not k_pre:
+        return False
+    return c_pre.split(".") > k_pre.split(".")
 
 
 def _pick_asset(assets: list[dict[str, Any]], platform: str) -> dict[str, Any] | None:
@@ -100,18 +141,66 @@ async def _fetch_releases(repo: str) -> list[dict[str, Any]]:
     return []
 
 
+def _parse_simple_yaml_scalars(path: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if not line or line.startswith((" ", "\t", "#")) or ":" not in line:
+                continue
+            k, v = line.split(":", 1)
+            key = k.strip()
+            val = v.strip().strip('"').strip("'")
+            if key and val and not val.startswith(("[", "{", "|", ">")):
+                out[key] = val
+    return out
+
+
 def load_local_plugin_manifests() -> list[dict[str, Any]]:
-    """Discover registered optional plugins from plugins/*/plugin.manifest.json."""
+    """Discover plugins from server/plugins/*/plugin.manifest.json and monorepo plugins/repository.json."""
     manifests: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
     pattern = os.path.join(PLUGINS_DIR, "*", "plugin.manifest.json")
     for path in sorted(glob.glob(pattern)):
         try:
             with open(path, encoding="utf-8") as f:
                 raw = json.load(f)
                 if isinstance(raw, dict) and raw.get("id"):
+                    pid = str(raw["id"]).strip().lower()
+                    seen_ids.add(pid)
                     manifests.append(raw)
         except (OSError, ValueError) as exc:
             log.warning("Failed reading plugin manifest %s: %s", path, exc)
+
+    repo_index = os.path.join(MONO_PLUGINS_DIR, "repository.json")
+    if os.path.isfile(repo_index):
+        try:
+            with open(repo_index, encoding="utf-8") as f:
+                index = json.load(f)
+            for item in index.get("plugins") or [] if isinstance(index, dict) else []:
+                if not isinstance(item, dict):
+                    continue
+                slug = str(item.get("slug") or item.get("id") or "").strip().lower()
+                if not slug or slug in seen_ids:
+                    continue
+                cfg_path = os.path.join(MONO_PLUGINS_DIR, slug, "config.yaml")
+                meta = _parse_simple_yaml_scalars(cfg_path) if os.path.isfile(cfg_path) else {}
+                manifests.append(
+                    {
+                        "id": slug,
+                        "slug": slug,
+                        "name": str(item.get("name") or meta.get("name") or slug),
+                        "version": str(item.get("version") or meta.get("version") or "1.0.0"),
+                        "description": str(item.get("description") or meta.get("description") or ""),
+                        "builtin": bool(item.get("builtin", True)),
+                        "removable": bool(item.get("removable", False)),
+                        "engine": str(meta.get("engine") or f"native:{slug}"),
+                        "platforms": item.get("platforms") or ["universal"],
+                        "url": str(item.get("url") or meta.get("url") or ""),
+                    }
+                )
+                seen_ids.add(slug)
+        except (OSError, ValueError) as exc:
+            log.warning("Failed reading monorepo plugin repository %s: %s", repo_index, exc)
     return manifests
 
 
@@ -153,7 +242,7 @@ async def api_check_updates(request: web.Request) -> web.Response:
             "channel": channel,
             "current_version": current_ver,
             "latest_version": latest_ver or current_ver,
-            "has_update": bool(latest_ver and latest_ver != current_ver),
+            "has_update": _is_newer_version(latest_ver, current_ver),
             "release_url": latest.get("html_url", ""),
             "download_url": asset.get("browser_download_url") if asset else latest.get("html_url", ""),
             "asset_name": asset.get("name") if asset else "",

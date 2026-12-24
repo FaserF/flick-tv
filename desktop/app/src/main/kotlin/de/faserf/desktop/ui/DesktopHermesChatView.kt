@@ -89,7 +89,21 @@ fun DesktopHermesChatView(controller: DesktopAppController) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SectionHeader(tr("desk_hermes_chat_title"), tr("desk_hermes_chat_subtitle"))
-            OutlinedButton(onClick = { messages.clear() }) { Text(tr("desk_clear")) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                de.faserf.desktop.ui.handoff.HandoffActionButton(
+                    onClick = {
+                        controller.openHandoff(
+                            de.faserf.cast.handoff.UniversalHandoffPayload(
+                                kind = de.faserf.cast.handoff.HandoffContentKind.VIRTUAL_APP,
+                                title = "Hermes Chat",
+                                virtualAppId = "hermes_chat",
+                                virtualAppRoute = "hermes_chat",
+                            ),
+                        )
+                    },
+                )
+                OutlinedButton(onClick = { messages.clear() }) { Text(tr("desk_clear")) }
+            }
         }
 
         if (hubUrl.isBlank() && haUrl.isBlank()) {

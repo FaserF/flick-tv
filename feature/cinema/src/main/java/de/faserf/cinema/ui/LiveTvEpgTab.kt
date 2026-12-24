@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.CircularProgressIndicator
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.faserf.cast.model.CastItem
 import de.faserf.cinema.R
 import de.faserf.cinema.state.CinemaSessionCoordinator
 import de.faserf.cinemaproto.api.EpgGridWindow
@@ -190,6 +192,17 @@ fun LiveTvEpgTab(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("${ch.number?.let { "$it · " }.orEmpty()}${ch.name}", color = CinemaColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(ch.currentProgram?.name ?: "Live", color = CinemaColors.TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        IconButton(onClick = {
+                            val srv = coordinator.vaultManager.clientForServerId(ch.serverId)?.config
+                            coordinator.handoffItem(
+                                server = srv,
+                                item = CastItem.LiveTv(channelId = ch.id, channelNumber = ch.number),
+                                title = ch.name,
+                                artworkUrl = ch.logoUrl.orEmpty(),
+                            )
+                        }) {
+                            Icon(Icons.Rounded.Cast, "Cast channel", tint = CinemaColors.Accent)
                         }
                         IconButton(onClick = {
                             val client = coordinator.vaultManager.clientForServerId(ch.serverId) ?: return@IconButton

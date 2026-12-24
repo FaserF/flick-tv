@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AssistChip
@@ -42,8 +43,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import de.faserf.cast.handoff.HandoffContentKind
+import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.common.M3ExpressiveTokens
+import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.plugin.RemotePluginPackage
+import org.json.JSONObject
 
 /**
  * Clean `M3 Expressive` Smartphone variant for the SmartHome Launcher Unified Store Hub.
@@ -100,12 +105,32 @@ fun PluginStorePhoneScreen(
                     Text(stringResource(R.string.plugin_store_subtitle), color = M3ExpressiveTokens.AccentPrimary, style = MaterialTheme.typography.labelSmall)
                 }
             }
-            AssistChip(
-                onClick = onSyncNow,
-                enabled = !state.isSyncing,
-                leadingIcon = { Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                label = { Text(stringResource(if (state.isSyncing) R.string.plugin_store_syncing else R.string.plugin_store_sync_now)) },
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                IconButton(onClick = {
+                    val stateJson = JSONObject()
+                        .put("initialTab", state.activeTab.name.lowercase())
+                        .put("initialAppId", state.selectedPlugin?.slug.orEmpty())
+                        .toString()
+                    UniversalHandoffBridgeHost.instance?.requestHandoff(
+                        UniversalHandoffPayload(
+                            kind = HandoffContentKind.VIRTUAL_APP,
+                            title = state.selectedPlugin?.manifest?.name ?: "Plugin Store",
+                            virtualAppId = "store",
+                            virtualAppRoute = "faserf-app://store",
+                            virtualAppStateJson = stateJson,
+                        ),
+                        state.selectedPlugin?.manifest?.name ?: "Plugin Store",
+                    )
+                }) {
+                    Icon(Icons.Default.Cast, contentDescription = "Handoff Store", tint = M3ExpressiveTokens.AccentPrimary)
+                }
+                AssistChip(
+                    onClick = onSyncNow,
+                    enabled = !state.isSyncing,
+                    leadingIcon = { Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    label = { Text(stringResource(if (state.isSyncing) R.string.plugin_store_syncing else R.string.plugin_store_sync_now)) },
+                )
+            }
         }
 
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -188,7 +213,7 @@ fun PluginStorePhoneScreen(
                                 }
                             }
                             items(state.availableRemotePackages, key = { "u_remote_${it.manifest.slug}" }) { pkg ->
-                                PhoneRemotePackageCard(pkg, state.githubRepoUrls.lastOrNull().orEmpty(), onRequestInstallRemote)
+                                PhoneRemotePackageCard(pkg, pkg.repo.htmlUrl, onRequestInstallRemote)
                             }
                             items(state.installedThirdPartyPlugins, key = { "u_tp_${it.slug}" }) { item ->
                                 PhonePluginCard(item, { onSelectPlugin(item.slug) }, { onTogglePluginEnabled(item.slug, it) }, { onPersonalizeAiPlugin(item.slug, "Polish mobile defaults") }, { onUninstallPlugin(item.slug) })
@@ -227,7 +252,7 @@ fun PluginStorePhoneScreen(
                             }
                         }
                         items(state.availableRemotePackages, key = { "remote_${it.manifest.slug}" }) { pkg ->
-                            PhoneRemotePackageCard(pkg, state.githubRepoUrls.lastOrNull().orEmpty(), onRequestInstallRemote)
+                            PhoneRemotePackageCard(pkg, pkg.repo.htmlUrl, onRequestInstallRemote)
                         }
                         items(state.installedThirdPartyPlugins, key = { "tp_${it.slug}" }) { item ->
                             PhonePluginCard(item, { onSelectPlugin(item.slug) }, { onTogglePluginEnabled(item.slug, it) }, { onPersonalizeAiPlugin(item.slug, "Polish mobile defaults") }, { onUninstallPlugin(item.slug) })

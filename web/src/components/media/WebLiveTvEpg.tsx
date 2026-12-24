@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { RefreshCw, Tv } from "lucide-react";
 import { apiJson } from "../../lib/api";
+import { HandoffActionButton } from "../handoff/HandoffActionButton";
+import type { UniversalHandoffPayload } from "../../lib/handoffTypes";
 
 interface LiveChannel {
   id: string;
@@ -11,7 +13,7 @@ interface LiveChannel {
   is_favorite?: boolean;
 }
 
-export function WebLiveTvEpg() {
+export function WebLiveTvEpg({ onHandoff }: { onHandoff?: (payload: UniversalHandoffPayload) => void } = {}) {
   const [channels, setChannels] = useState<LiveChannel[]>([]);
   const [favOnly, setFavOnly] = useState(false);
   const [active, setActive] = useState<LiveChannel | null>(null);
@@ -41,6 +43,18 @@ export function WebLiveTvEpg() {
           <h2 className="text-base font-semibold">Live TV & 2D EPG (Jellyfin / Emby)</h2>
         </div>
         <div className="flex gap-2">
+          <HandoffActionButton
+            onOpen={onHandoff}
+            payload={{
+              kind: "live_tv",
+              title: active?.name || "Live TV",
+              subtitle: active?.program_title,
+              item_id: active?.id,
+              stream_url: active?.stream_url,
+              virtual_app_id: "live_tv",
+              virtual_app_route: "media",
+            }}
+          />
           <button
             type="button"
             onClick={() => setFavOnly((v) => !v)}

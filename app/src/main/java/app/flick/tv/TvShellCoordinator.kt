@@ -475,7 +475,7 @@ internal fun TvShellCoordinator(
             )
         }
 
-        UniversalHandoffSheetHost(coordinator = ecosystem.universalHandoff)
+        app.flick.tv.cast.HandoffOverlayCluster(ecosystem.universalHandoff, { b -> ecosystem.openSurfaceById(b.appId) }, onMessage)
 
         TvDoorbellCameraPipOverlay(activeCameraPip, onDismissCameraPip, onOpenHomeCamera, onRunCameraPipAction, modifier = Modifier.align(Alignment.TopEnd))
         Box(modifier = Modifier.align(Alignment.TopEnd).padding(top = 88.dp, end = 44.dp)) {

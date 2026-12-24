@@ -151,14 +151,17 @@ fun VideoHubPhoneScreen(
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (onCastClick != null) {
-                    IconButton(onClick = onCastClick) {
-                        Icon(
-                            imageVector = Icons.Default.Cast,
-                            contentDescription = "Cast to device",
-                            tint = M3ExpressiveTokens.OnSurface,
-                        )
-                    }
+                val effectiveCast = onCastClick ?: {
+                    state.nowPlayingSnapshot?.let { VideoHubHandoffHelper.dispatchFromSnapshot(it) }
+                        ?: state.activeItems.firstOrNull()?.let { VideoHubHandoffHelper.dispatchHandoff(it) }
+                    Unit
+                }
+                IconButton(onClick = effectiveCast) {
+                    Icon(
+                        imageVector = Icons.Default.Cast,
+                        contentDescription = "Cast / Handoff",
+                        tint = M3ExpressiveTokens.OnSurface,
+                    )
                 }
                 IconButton(onClick = onToggleIncognito) {
                     Icon(

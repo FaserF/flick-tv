@@ -5,7 +5,10 @@ import android.content.Intent
 import de.faserf.cast.crypto.CastPairedPeerStore
 import de.faserf.cast.crypto.InMemoryCastPairedPeerStore
 import de.faserf.cast.discovery.CastPeerRegistry
+import de.faserf.cast.handoff.HandoffContentKind
+import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.cinema.ui.SeerrAdminAndIssuesClient
+import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.cast.discovery.CastServiceAnnouncement
 import de.faserf.cast.model.CastCommand
 import de.faserf.cast.model.CastItem
@@ -190,6 +193,52 @@ class CinemaSessionCoordinator(
             config = RatingsConfig(mdbListApiKey = runtime?.mdblistApiKey?.takeIf { it.isNotBlank() }),
             httpClient = httpClient,
         )
+    }
+
+    fun handoffItem(
+        server: MediaServerConfig?,
+        item: CastItem,
+        title: String,
+        artworkUrl: String = "",
+        streamUrl: String = "",
+    ): Boolean {
+        val bridge = UniversalHandoffBridgeHost.instance
+        if (bridge != null) {
+            val payload = when (item) {
+                is CastItem.LiveTv -> UniversalHandoffPayload(
+                    kind = HandoffContentKind.LIVE_TV,
+                    title = title,
+                    artworkUrl = artworkUrl,
+                    streamUrl = streamUrl,
+                    contentType = "application/x-mpegURL",
+                    serverId = server?.id,
+                    itemId = item.channelId,
+                    isPlaying = true,
+                    virtualAppId = "cinema",
+                )
+                is CastItem.Video -> UniversalHandoffPayload(
+                    kind = HandoffContentKind.CINEMA_VIDEO,
+                    title = item.title ?: title,
+                    artworkUrl = item.artworkUrl ?: artworkUrl,
+                    streamUrl = item.streamUrl ?: streamUrl,
+                    contentType = "video/mp4",
+                    positionMs = item.startMs.coerceAtLeast(0L),
+                    serverId = server?.id,
+                    itemId = item.itemId,
+                    mediaSourceId = item.mediaSourceId,
+                    audioStreamIndex = item.audioStreamIndex,
+                    subtitleStreamIndex = item.subtitleStreamIndex,
+                    isPlaying = true,
+                    virtualAppId = "cinema",
+                )
+                else -> return false
+            }
+            bridge.requestHandoff(payload, payload.title)
+            return true
+        }
+        val peer = castPeerRegistry.peers.value.firstOrNull() ?: return false
+        val srv = server ?: return false
+        return castItemToPeer(peer, srv, item).isSuccess
     }
 
     fun castItemToPeer(

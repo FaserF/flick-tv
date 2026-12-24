@@ -123,7 +123,8 @@ internal class UpdateDownload(
 /** Caller owns the streams; a partial result is never accepted as an update. */
 internal fun copyUpdate(input: InputStream, output: OutputStream, expectedSize: Long,
     active: () -> Boolean, progress: (Int) -> Unit): String {
-    if (expectedSize !in 1..UpdatePolicy.MAX_APK_BYTES) throw UpdateException("The update size is not supported.")
+    val maxBytes = UpdatePolicy.maxApkBytes(app.flick.tv.BuildConfig.FULL_FLEET)
+    if (expectedSize !in 1..maxBytes) throw UpdateException("The update size is not supported.")
     val digest = MessageDigest.getInstance("SHA-256")
     var received = 0L
     var reported = -1

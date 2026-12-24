@@ -91,16 +91,30 @@ export async function fetchPluginSyncState(): Promise<PluginSyncState> {
     const syncRes = await apiJson<{
       synced?: boolean;
       last_synced_at?: string;
-      tombstones?: string[];
+      updated_at_ms?: number;
+      tombstones?: string[] | Record<string, number>;
       plugins?: Array<Record<string, unknown>>;
+      entries?: Record<string, Record<string, unknown>>;
     }>("/api/v1/launcher/plugins/sync");
     synced = Boolean(syncRes.synced ?? true);
-    lastSyncedAt = syncRes.last_synced_at ?? new Date().toISOString();
+    lastSyncedAt =
+      syncRes.last_synced_at ??
+      (typeof syncRes.updated_at_ms === "number" && syncRes.updated_at_ms > 0
+        ? new Date(syncRes.updated_at_ms).toISOString()
+        : new Date().toISOString());
     if (Array.isArray(syncRes.tombstones)) {
       tombstones = Array.from(new Set([...localTombstones, ...syncRes.tombstones.map(String)]));
       writeLocalTombstones(tombstones);
+    } else if (syncRes.tombstones && typeof syncRes.tombstones === "object") {
+      tombstones = Array.from(new Set([...localTombstones, ...Object.keys(syncRes.tombstones)]));
+      writeLocalTombstones(tombstones);
     }
-    for (const p of syncRes.plugins ?? []) {
+    const rawItems = Array.isArray(syncRes.plugins)
+      ? syncRes.plugins
+      : syncRes.entries && typeof syncRes.entries === "object"
+        ? Object.entries(syncRes.entries).map(([slug, entry]) => ({ id: slug, slug, ...entry }))
+        : [];
+    for (const p of rawItems) {
       const item = normalizePlugin(p);
       if (item.id && !tombstones.includes(item.id)) byId.set(item.id, item);
     }
@@ -123,34 +137,64 @@ export async function fetchPluginSyncState(): Promise<PluginSyncState> {
 }
 
 export async function pushPluginSync(tombstones: string[], plugins?: SyncedPluginItem[]): Promise<PluginSyncState> {
+  const nowMs = Date.now();
   const cleanTombstones = Array.from(new Set([...readLocalTombstones(), ...tombstones]));
   writeLocalTombstones(cleanTombstones);
+  const tombstonesMap: Record<string, number> = {};
+  for (const id of cleanTombstones) {
+    tombstonesMap[id] = nowMs;
+  }
+  const entriesMap: Record<string, Record<string, unknown>> = {};
+  for (const p of plugins ?? []) {
+    entriesMap[p.id] = {
+      slug: p.id,
+      kind: p.category === "audio" ? "AUDIO_EXTENSION" : "OFFICIAL",
+      version: p.version,
+      repo_url: p.repo_url ?? "",
+      enabled: p.enabled,
+      options: p.settings ?? {},
+      secrets_enc: "",
+      updated_at_ms: nowMs,
+      permission_approval_token: "",
+    };
+  }
   const res = await apiJson<{
     synced?: boolean;
     last_synced_at?: string;
-    tombstones?: string[];
+    updated_at_ms?: number;
+    tombstones?: string[] | Record<string, number>;
     plugins?: Array<Record<string, unknown>>;
+    entries?: Record<string, Record<string, unknown>>;
   }>("/api/v1/launcher/plugins/sync", {
     method: "POST",
     body: JSON.stringify({
-      tombstones: cleanTombstones,
-      plugins: (plugins ?? []).map((p) => ({
-        id: p.id,
-        name: p.name,
-        version: p.version,
-        enabled: p.enabled,
-        category: p.category,
-        settings: p.settings ?? {},
-      })),
+      custom_repos: [],
+      entries: entriesMap,
+      tombstones: tombstonesMap,
+      updated_at_ms: nowMs,
     }),
   });
-  const mergedTombstones = Array.from(new Set([...cleanTombstones, ...(res.tombstones ?? []).map(String)]));
+  const serverTombstones = Array.isArray(res.tombstones)
+    ? res.tombstones.map(String)
+    : res.tombstones && typeof res.tombstones === "object"
+      ? Object.keys(res.tombstones)
+      : [];
+  const mergedTombstones = Array.from(new Set([...cleanTombstones, ...serverTombstones]));
   writeLocalTombstones(mergedTombstones);
+  const rawItems = Array.isArray(res.plugins)
+    ? res.plugins
+    : res.entries && typeof res.entries === "object"
+      ? Object.entries(res.entries).map(([slug, entry]) => ({ id: slug, slug, ...entry }))
+      : [];
   return {
     synced: Boolean(res.synced ?? true),
-    lastSyncedAt: res.last_synced_at ?? new Date().toISOString(),
+    lastSyncedAt:
+      res.last_synced_at ??
+      (typeof res.updated_at_ms === "number" && res.updated_at_ms > 0
+        ? new Date(res.updated_at_ms).toISOString()
+        : new Date().toISOString()),
     tombstones: mergedTombstones,
-    plugins: (res.plugins ?? []).map(normalizePlugin).filter((p) => p.id && !mergedTombstones.includes(p.id)),
+    plugins: rawItems.map(normalizePlugin).filter((p) => p.id && !mergedTombstones.includes(p.id)),
   };
 }
 

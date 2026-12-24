@@ -61,6 +61,8 @@ data class DesktopUiState(
     val showQuickSearch: Boolean = false,
     val toast: String? = null,
     val isLoading: Boolean = false,
+    val activeVirtualAppId: String? = null,
+    val virtualAppStateJson: String? = null,
 )
 
 /**
@@ -74,7 +76,14 @@ fun buildAuthenticatedStreamUrl(server: MediaServerConfig, itemId: String): Stri
     return "$base/Videos/$itemId/stream?static=true&api_key=$encoded&X-Emby-Token=$encoded&DeviceId=$device"
 }
 
-internal fun DesktopAppController.startMpvPlayback(url: String, title: String, startSeconds: Double = 0.0, tokenHeader: String? = null) {
+internal fun DesktopAppController.startMpvPlayback(
+    url: String,
+    title: String,
+    startSeconds: Double = 0.0,
+    tokenHeader: String? = null,
+    audioStreamIndex: Int? = null,
+    subtitleStreamIndex: Int? = null,
+) {
     try {
         if (!mpvHost.isInitialized) {
             mpvHost.initialize(extraOptions = mapOf("title" to title))
@@ -83,6 +92,8 @@ internal fun DesktopAppController.startMpvPlayback(url: String, title: String, s
         if (!tokenHeader.isNullOrBlank()) {
             mpvHost.setProperty("http-header-fields", "X-Emby-Token: $tokenHeader")
         }
+        audioStreamIndex?.let { mpvHost.setProperty("aid", it.toString()) }
+        subtitleStreamIndex?.let { mpvHost.setProperty("sid", if (it < 0) "no" else it.toString()) }
         mpvHost.loadMedia(url, startSeconds = startSeconds)
     } catch (e: RuntimeException) {
         DesktopLog.w(TAG, e) { "libmpv unavailable; keeping overlay state only" }
@@ -93,28 +104,7 @@ internal fun DesktopAppController.startMpvPlayback(url: String, title: String, s
 }
 
 internal suspend fun DesktopAppController.handleIncomingCastCommand(command: CastCommand) {
-    when (command) {
-        CastCommand.Play -> _state.value.playback?.let { if (it.paused) togglePause() }
-        CastCommand.Pause -> _state.value.playback?.let { if (!it.paused) togglePause() }
-        CastCommand.Stop -> stopPlayback()
-        is CastCommand.Seek -> mpvHost.seekAbsolute(command.positionMs / 1000.0)
-        is CastCommand.SetVolume -> mpvHost.setVolume((command.volume * 100.0).coerceIn(0.0, 200.0))
-        is CastCommand.Load -> when (val item = command.item) {
-            is CastItem.Video -> {
-                val base = command.access.baseUrls.firstOrNull().orEmpty().trimEnd('/')
-                val tok = command.access.token
-                playVideo("Cast Video ${item.itemId}", "$base/Videos/${item.itemId}/stream?static=true&api_key=$tok", item.startMs / 1000.0)
-            }
-            is CastItem.LiveTv -> {
-                val base = command.access.baseUrls.firstOrNull().orEmpty().trimEnd('/')
-                val tok = command.access.token
-                playVideo("Live TV ${item.channelId}", "$base/Videos/${item.channelId}/master.m3u8?api_key=$tok")
-            }
-            is CastItem.MusicQueue -> _state.update { it.copy(route = DesktopRoute.MUSIC, toast = "Received cast queue (${item.trackIds.size} tracks)") }
-            is CastItem.YouTubeVideo -> playVideo(item.title ?: "YouTube ${item.videoId}", "https://www.youtube.com/watch?v=${item.videoId}", item.startMs / 1000.0)
-        }
-        else -> Unit
-    }
+    handleIncomingCastCommandFull(command)
 }
 
 internal fun MediaServerConfig.toCastServerAccess(): CastServerAccess? {

@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,7 +55,12 @@ import de.faserf.agy.client.HaAgyServiceClient
 import de.faserf.agy.model.AgyChatMessage
 import de.faserf.agy.model.AgyChatSession
 import de.faserf.agy.smart.AgySmartAction
+import de.faserf.cast.handoff.HandoffContentKind
+import de.faserf.cast.handoff.UniversalHandoffPayload
+import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.designsystem.dpad.faserfFocus
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Full native session browser, smart action strip, voice composer, and chat transcript pane.
@@ -166,6 +172,34 @@ fun AgySessionsAndChatPane(
                 onClick = { onOpenHaWebUi(HaAgyServiceClient.buildHaPanelUrl(haBaseUrl, entryId, "chat", activeSessionId)) },
                 modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
             ) { Text(stringResource(R.string.agy_ha_web_ui), fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            IconButton(
+                onClick = {
+                    val approvals = JSONArray().apply {
+                        smartActions.filter { it.kind == AgySmartAction.Kind.APPROVE_PROMPT }.forEach { act ->
+                            put(JSONObject().put("id", act.id).put("label", act.label(lang)))
+                        }
+                    }
+                    val stateJson = JSONObject()
+                        .put("entryId", entryId.orEmpty())
+                        .put("sessionId", activeSessionId.orEmpty())
+                        .put("draft", draft)
+                        .put("pendingApprovals", approvals)
+                        .toString()
+                    UniversalHandoffBridgeHost.instance?.requestHandoff(
+                        UniversalHandoffPayload(
+                            kind = HandoffContentKind.VIRTUAL_APP,
+                            title = activeSessionId?.let { "Agents · ${it.take(8)}" } ?: "Agents",
+                            virtualAppId = "agents",
+                            virtualAppRoute = HaAgyServiceClient.buildPhoneHandoffUri(entryId, activeSessionId),
+                            virtualAppStateJson = stateJson,
+                        ),
+                        "Agents",
+                    )
+                },
+                modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
+            ) {
+                Icon(Icons.Default.Cast, contentDescription = "Handoff session", tint = Color(0xFF7DD3FC))
+            }
             if (isTv) {
                 OutlinedButton(
                     onClick = { qrUri = HaAgyServiceClient.buildPhoneHandoffUri(entryId, activeSessionId) },

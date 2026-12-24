@@ -16,6 +16,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.security.MessageDigest
 
 /**
  * Downloads single APKs or split bundles (`.apkm`/`.xapk`/`.apks`) and installs via
@@ -74,6 +75,23 @@ internal class FleetApkInstaller(
         }
         if (!ok) return@withContext
 
+        val expectedSha = item.sha256.trim().removePrefix("sha256:").lowercase()
+        if (expectedSha.length == 64) {
+            val actualSha = computeSha256(file)
+            if (actualSha != expectedSha) {
+                file.delete()
+                onProgress(
+                    item.copy(
+                        phase = InstallPhase.FAILED,
+                        progressPct = null,
+                        subtitle = "SHA-256 mismatch",
+                        error = "[integrity] Expected $expectedSha, got $actualSha",
+                    ),
+                )
+                return@withContext
+            }
+        }
+
         val method = resolveInstallMethod(cfg)
         onProgress(item.copy(phase = InstallPhase.INSTALLING, progressPct = 95, subtitle = "Installing via $method...", error = ""))
         val installRes = if (cfg.localAdbEnabled) {
@@ -117,6 +135,19 @@ internal class FleetApkInstaller(
     }
 
     companion object {
+        fun computeSha256(file: File): String {
+            val md = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buf = ByteArray(32 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n <= 0) break
+                    md.update(buf, 0, n)
+                }
+            }
+            return md.digest().joinToString("") { "%02x".format(it) }
+        }
+
         fun resolveInstallMethod(cfg: de.faserf.common.FaserfRuntimeConfig): String = when {
             cfg.localAdbEnabled -> "adb"
             cfg.updateShizukuEnabled -> "shizuku"

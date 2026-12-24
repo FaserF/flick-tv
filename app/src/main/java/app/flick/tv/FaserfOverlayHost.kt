@@ -304,6 +304,7 @@ internal fun FaserfOverlayHost(
                                     val m = ecosystem.pluginRuntime.appStorePlugin.manifest
                                     val opts = ecosystem.pluginStoreController.configStore.load(m).options.toMutableMap()
                                     opts["gplayapi_tos_accepted"] = true
+                                    opts["enable_gplayapi"] = true
                                     ecosystem.pluginStoreController.savePluginConfig(m.slug, opts)
                                     onMessage(context.getString(R.string.store_gplay_tos_accepted))
                                 },

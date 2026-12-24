@@ -57,6 +57,19 @@ fun CinemaView(state: DesktopUiState, controller: DesktopAppController) {
                     )
                 }
                 OutlinedButton(onClick = { showAddServer = true }) { Text(tr("desk_add")) }
+                val defaultCinemaTitle = tr("desk_route_cinema")
+                de.faserf.desktop.ui.handoff.HandoffActionButton(
+                    onClick = {
+                        controller.openHandoff(
+                            de.faserf.cast.handoff.UniversalHandoffPayload(
+                                kind = de.faserf.cast.handoff.HandoffContentKind.CINEMA_VIDEO,
+                                title = state.playback?.title ?: defaultCinemaTitle,
+                                streamUrl = state.playback?.streamUrl.orEmpty(),
+                                positionMs = ((state.playback?.positionSeconds ?: 0.0) * 1000.0).toLong(),
+                            ),
+                        )
+                    },
+                )
             }
         }
 

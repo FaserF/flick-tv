@@ -15,13 +15,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SmartToy
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -191,7 +194,7 @@ fun HermesChatAndFleetStrip(
         if (detailsExpanded) {
             Text(detailsText, color = Color(0xFF94A3B8), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
             listOf("fb:up" to "👍 Hilfreich", "fb:snooze_2h" to "⏰ 2h Snooze", "ack:status" to "✓ Status").forEach { (id, label) ->
                 Surface(
                     onClick = { triggerAction(id, label) },
@@ -199,6 +202,39 @@ fun HermesChatAndFleetStrip(
                     colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x441E293B), contentColor = Color(0xFFE2E8F0), focusedContainerColor = Color(0xFF38BDF8), focusedContentColor = Color(0xFF020617)),
                 ) {
                     Text(label, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                }
+            }
+            Surface(
+                onClick = {
+                    val ctx = JSONObject().put("topic", activeTopic.slug).put("status", statusText).put("resolvedBy", resolvedBy).toString()
+                    HermesHandoffHelper.handoffConversation("sp_default_${activeTopic.slug}", "", ctx, "Hermes · ${activeTopic.title}")
+                },
+                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x441E293B), contentColor = Color(0xFF7DD3FC), focusedContainerColor = Color(0xFF38BDF8), focusedContentColor = Color(0xFF020617)),
+            ) {
+                Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Default.Cast, null, modifier = Modifier.size(13.dp))
+                    Text("Handoff", fontSize = 11.sp)
+                }
+            }
+            Surface(
+                onClick = { HermesHandoffHelper.handoffVoiceCall("sp_default_${activeTopic.slug}") },
+                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x441E293B), contentColor = Color(0xFF34D399), focusedContainerColor = Color(0xFF34D399), focusedContentColor = Color(0xFF020617)),
+            ) {
+                Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Default.Mic, null, modifier = Modifier.size(13.dp))
+                    Text("Voice Handoff", fontSize = 11.sp)
+                }
+            }
+            Surface(
+                onClick = { HermesHandoffHelper.triggerContinuityCamera("camera") },
+                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x441E293B), contentColor = Color(0xFFA78BFA), focusedContainerColor = Color(0xFFA78BFA), focusedContentColor = Color(0xFF020617)),
+            ) {
+                Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Default.Videocam, null, modifier = Modifier.size(13.dp))
+                    Text("Cam", fontSize = 11.sp)
                 }
             }
         }

@@ -66,8 +66,24 @@ fun DesktopPlayerOverlay(
                     )
                 }
             }
-            IconButton(onClick = controller::stopPlayback) {
-                Icon(Icons.Default.Close, contentDescription = tr("desk_close"), tint = DesktopColors.TextPrimary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                de.faserf.desktop.ui.handoff.HandoffActionButton(
+                    compact = true,
+                    onClick = {
+                        controller.openHandoff(
+                            de.faserf.cast.handoff.UniversalHandoffPayload(
+                                kind = de.faserf.cast.handoff.HandoffContentKind.CINEMA_VIDEO,
+                                title = playback.title,
+                                streamUrl = playback.streamUrl,
+                                positionMs = (playback.positionSeconds * 1000.0).toLong(),
+                                isPlaying = !playback.paused,
+                            ),
+                        )
+                    },
+                )
+                IconButton(onClick = controller::stopPlayback) {
+                    Icon(Icons.Default.Close, contentDescription = tr("desk_close"), tint = DesktopColors.TextPrimary)
+                }
             }
         }
 

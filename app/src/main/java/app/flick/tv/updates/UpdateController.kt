@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import app.flick.tv.BuildConfig
+import de.faserf.common.EcosystemConfigStore
 import de.faserf.updater.AppUpdateCheck
 import de.faserf.updater.UpdateCacheStore
 import de.faserf.updater.UpdateChannel
@@ -67,11 +68,14 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
             mutableState.value = UpdateState(phase = UpdatePhase.Checking)
             val deviceAbi = BuildConfig.TARGET_ABI.takeIf { it != "universal" }
                 ?: Build.SUPPORTED_ABIS.firstOrNull()
+            val ecoCfg = EcosystemConfigStore.get(app).current
+            val ownerRepo = ecoCfg.launcherRepo.trim().ifBlank { "FaserF/smarthome-launcher" }
+            val channel = UpdateChannel.fromWire(ecoCfg.updateChannel)
             val checked = withTimeout(30_000) {
                 repository.check(
-                    ownerRepo = "FaserF/smarthome-launcher",
+                    ownerRepo = ownerRepo,
                     installedVersion = BuildConfig.VERSION_NAME,
-                    channel = UpdateChannel.STABLE,
+                    channel = channel,
                     force = true,
                     flavor = if (BuildConfig.FULL_FLEET) "fullfleet" else null,
                     abi = deviceAbi,

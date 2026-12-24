@@ -17,9 +17,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -38,8 +42,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import de.faserf.cast.handoff.HandoffContentKind
+import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
+import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.feature.integrations.R
 import de.faserf.integration.IntegrationConnector
 import de.faserf.integration.IntegrationId
@@ -49,6 +56,7 @@ import de.faserf.integrations.paperless.PaperlessClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 /**
  * Unified Integrations Hub displaying all registered connectors with live Bento metrics,
@@ -123,6 +131,38 @@ fun IntegrationsHubScreen(
         modifier = modifier.fillMaxSize().background(Color(0xFF0B1221)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Integrations",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                )
+                IconButton(onClick = {
+                    val stateJson = JSONObject()
+                        .put("activePwa", activePwa?.title.orEmpty())
+                        .put("connectorCount", connectors.size)
+                        .toString()
+                    UniversalHandoffBridgeHost.instance?.requestHandoff(
+                        UniversalHandoffPayload(
+                            kind = HandoffContentKind.VIRTUAL_APP,
+                            title = "Integrations",
+                            virtualAppId = "integrations",
+                            virtualAppRoute = "faserf-app://integrations",
+                            virtualAppStateJson = stateJson,
+                        ),
+                        "Integrations",
+                    )
+                }) {
+                    Icon(Icons.Rounded.Cast, contentDescription = "Handoff Integrations", tint = Color(0xFF7DD3FC))
+                }
+            }
+        }
         items(connectors, key = { it.id.slug }) { conn: IntegrationConnector ->
             val snap = snapshots[conn.id]
             Card(

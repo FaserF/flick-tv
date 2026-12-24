@@ -109,6 +109,7 @@ fun DesktopAppStorePanel(
     onSendRemoteInstall: suspend (targetDeviceId: String, payloadJson: String) -> Result<String> = { _, _ ->
         Result.failure(UnsupportedOperationException("No remote companion relay bound"))
     },
+    onHandoff: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val i18n = LocalDesktopI18n.current
@@ -141,14 +142,17 @@ fun DesktopAppStorePanel(
                     fontSize = 12.sp,
                 )
             }
-            if (pairedDevices.isNotEmpty()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    pairedDevices.forEach { (id, label) ->
-                        FilterChip(
-                            selected = selectedTargetDevice == id,
-                            onClick = { selectedTargetDevice = id },
-                            label = { Text(tr("desk_app_store_push_to", label)) },
-                        )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                de.faserf.desktop.ui.handoff.HandoffActionButton(onClick = onHandoff)
+                if (pairedDevices.isNotEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        pairedDevices.forEach { (id, label) ->
+                            FilterChip(
+                                selected = selectedTargetDevice == id,
+                                onClick = { selectedTargetDevice = id },
+                                label = { Text(tr("desk_app_store_push_to", label)) },
+                            )
+                        }
                     }
                 }
             }

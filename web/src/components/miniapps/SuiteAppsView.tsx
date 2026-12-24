@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, RefreshCw } from "lucide-react";
 import { apiJson } from "../../lib/api";
+import { HandoffActionButton } from "../handoff/HandoffActionButton";
+import type { UniversalHandoffPayload } from "../../lib/handoffTypes";
 import type { RouteId } from "../../App";
 
 interface MiniAppDef {
@@ -29,7 +31,13 @@ export const ALL_JARVIS_MINI_APPS: MiniAppDef[] = [
   { id: "omnidesk", title: "OmniDesk", subtitle: "Keyboard, GPU Ambilight & Desk Glow", endpoint: "/api/v1/devices" },
 ];
 
-export function SuiteAppsView({ onNavigate }: { onNavigate?: (route: RouteId) => void }) {
+export function SuiteAppsView({
+  onNavigate,
+  onHandoff,
+}: {
+  onNavigate?: (route: RouteId) => void;
+  onHandoff?: (payload: UniversalHandoffPayload) => void;
+}) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [payload, setPayload] = useState<string>("");
   const [loading, setLoading] = useState(false);
@@ -62,6 +70,16 @@ export function SuiteAppsView({ onNavigate }: { onNavigate?: (route: RouteId) =>
             <p className="text-sm text-zinc-400">{active.subtitle}</p>
           </div>
           <div className="flex gap-2">
+            <HandoffActionButton
+              onOpen={onHandoff}
+              payload={{
+                kind: "virtual_app",
+                title: active.title,
+                subtitle: active.subtitle,
+                virtual_app_id: active.id,
+                virtual_app_route: active.route ?? "apps",
+              }}
+            />
             {active.endpoint && (
               <button
                 type="button"
@@ -89,9 +107,15 @@ export function SuiteAppsView({ onNavigate }: { onNavigate?: (route: RouteId) =>
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold text-white">Jarvis Mini-Apps & OmniDesk</h1>
-        <p className="text-sm text-zinc-400">All 14 unified Super-App modules available directly in Web & Telegram Mini App.</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-semibold text-white">Jarvis Mini-Apps & OmniDesk</h1>
+          <p className="text-sm text-zinc-400">All 14 unified Super-App modules available directly in Web & Telegram Mini App.</p>
+        </div>
+        <HandoffActionButton
+          onOpen={onHandoff}
+          payload={{ kind: "virtual_app", title: "Mini-Apps", virtual_app_id: "apps", virtual_app_route: "apps" }}
+        />
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {ALL_JARVIS_MINI_APPS.map((app) => (

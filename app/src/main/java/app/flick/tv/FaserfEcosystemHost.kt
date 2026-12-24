@@ -137,7 +137,8 @@ class FaserfEcosystemHost(private val context: Context) {
             googleCastBridge = googleCastBridge,
             haLiveRepo = haLiveRepo,
             peerStore = castPeerStore,
-        )
+            onPauseLocalMedia = { if (playbackController.uiState.value.isPlaying) playbackController.togglePlayPause() },
+        ).also { de.faserf.common.handoff.UniversalHandoffBridgeHost.instance = it }
     }
     val agyController: de.faserf.antigravity.AgyFeatureController by lazy {
         de.faserf.antigravity.AgyFeatureController(
@@ -157,6 +158,10 @@ class FaserfEcosystemHost(private val context: Context) {
             ecosystemConfigStore = configStore,
             storageDir = File(context.applicationContext.filesDir, "plugins_config"),
             secretVault = AndroidPluginSecretVault(context.applicationContext),
+            autoSyncScope = ioScope,
+            onPluginsSyncChanged = { devId, reason ->
+                de.faserf.hamqtt.PluginRelayRouter.notifyPluginsSyncChanged(devId, reason)
+            },
         )
     }
 
@@ -220,6 +225,7 @@ class FaserfEcosystemHost(private val context: Context) {
     private var bridgeStarted = false
 
     fun startBridge() {
+        de.faserf.common.handoff.UniversalHandoffBridgeHost.instance = universalHandoff
         de.faserf.hamqtt.RemoteSettingsSyncBridge.phonePrefsExporter = {
             app.flick.tv.phone.PhoneLauncherPrefsStore.get(context).exportSyncJson()
         }
@@ -248,6 +254,8 @@ class FaserfEcosystemHost(private val context: Context) {
             receiverId = cfg.deviceId,
             receiverName = receiverName,
             peerStore = castPeerStore,
+            capabilities = NsdCastDiscovery.DEFAULT_CAPABILITIES,
+            expectedHubFingerprint = EcosystemGlueHelpers.hubFingerprint(cfg),
             handler = object : CastReceiverHandler {
                 override suspend fun onPairingRequest(request: CastPairingRequest): Boolean {
                     val deferred = CompletableDeferred<Boolean>()
@@ -269,6 +277,9 @@ class FaserfEcosystemHost(private val context: Context) {
                         videoBackendPreference = configStore.current.videoBackendPreference,
                         playbackController = playbackController,
                         sendEvent = { ev -> castReceiverServer?.sendEvent(session.sessionId, ev) },
+                        callbacks = EcosystemGlueHelpers.buildCastLoadCallbacks(this@FaserfEcosystemHost) { ev ->
+                            castReceiverServer?.sendEvent(session.sessionId, ev)
+                        },
                     )
                 }
             },
@@ -286,7 +297,7 @@ class FaserfEcosystemHost(private val context: Context) {
                     host = EcosystemGlueHelpers.resolveCastAdvertiseIpv4(),
                     port = port,
                     wsPath = CastProtocol.DEFAULT_WS_PATH,
-                    capabilities = setOf("video", "live_tv", "music_queue"),
+                    capabilities = NsdCastDiscovery.DEFAULT_CAPABILITIES,
                     source = CastDiscoverySource.MDNS,
                 ),
             )
@@ -313,6 +324,7 @@ class FaserfEcosystemHost(private val context: Context) {
     fun openOverlay(target: EcosystemOverlay, standalone: Boolean = launchedStandalone) {
         launchedStandalone = standalone
         _overlay.value = target
+        universalHandoff.reportActiveContext(target::class.simpleName.orEmpty(), target::class.simpleName.orEmpty())
     }
 
     fun closeOverlay() {
@@ -333,13 +345,13 @@ class FaserfEcosystemHost(private val context: Context) {
             playbackController.resumeSocket()
             if (castReceiverServer?.isRunning == true) {
                 runCatching { castDiscovery.start() }
-                runCatching { googleCastBridge.start() }
+                runCatching { universalHandoff.startDiscovery() }
             }
         } else {
             haLiveRepo.pause()
             playbackController.pauseSocket()
             runCatching { castDiscovery.stop() }
-            runCatching { googleCastBridge.stop() }
+            runCatching { universalHandoff.stopDiscovery() }
             if (configStore.current.agyPluginEnabled) runCatching { agyController.wsClient.close() }
         }
     }
@@ -376,6 +388,7 @@ class FaserfEcosystemHost(private val context: Context) {
 
     fun handleIncomingIntent(intent: Intent?): Boolean {
         if (intent == null) return false
+        if (EcosystemGlueHelpers.handleNfcHandoffIfPresent(intent, this)) return true
         val data = intent.data
         if (data?.scheme.equals("faserf-app", ignoreCase = true)) {
             if (EcosystemDeepLinkRouter.dispatch(context, data!!, this, standalone = true)) return true
@@ -453,22 +466,18 @@ class FaserfEcosystemHost(private val context: Context) {
         VirtualApps.HERMES_PKG -> {
             launchedStandalone = false; _overlay.value = EcosystemOverlay.HermesAgent; true
         }
-        "de.faserf.virtual.hermes.agy" -> {
+        "de.faserf.virtual.hermes.agy", VirtualApps.AGENTS_PKG -> {
             launchedStandalone = false; _overlay.value = EcosystemOverlay.Agents(); true
         }
-        VirtualApps.TV_REMOTE_PKG -> {
-            launchedStandalone = false; _overlay.value = EcosystemOverlay.TvRemote; true
-        }
+        VirtualApps.TV_REMOTE_PKG -> { launchedStandalone = false; _overlay.value = EcosystemOverlay.TvRemote; true }
         VirtualApps.PLAY_STORE_PKG -> {
             launchedStandalone = false
             if (configStore.current.appStoreEnabled) {
                 _overlay.value = EcosystemOverlay.StoreAndPlugins(initialTab = "apps")
             } else {
-                val intent = context.packageManager.getLeanbackLaunchIntentForPackage(VirtualApps.REAL_PLAY_STORE_PKG)
-                    ?: Intent(Intent.ACTION_VIEW, Uri.parse("market://home"))
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                runCatching { context.startActivity(intent) }
-                    .onFailure { FaserfLogger.w("EcosystemHost", "Play Store launch failed", it) }
+                val intent = (context.packageManager.getLeanbackLaunchIntentForPackage(VirtualApps.REAL_PLAY_STORE_PKG)
+                    ?: Intent(Intent.ACTION_VIEW, Uri.parse("market://home"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                runCatching { context.startActivity(intent) }.onFailure { FaserfLogger.w("EcosystemHost", "Play Store launch failed", it) }
             }
             true
         }

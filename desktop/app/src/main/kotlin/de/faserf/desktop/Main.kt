@@ -17,8 +17,11 @@ import de.faserf.desktop.ui.DesktopShell
 import de.faserf.desktop.windows.DesktopSystemTray
 import de.faserf.desktop.windows.DisplayRecovery
 import de.faserf.desktop.windows.RegistryRecoveryBackend
+import de.faserf.desktop.windows.WindowsToastBridge
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
+import java.net.URI
+import java.net.URLDecoder
 import kotlin.system.exitProcess
 
 /**
@@ -58,7 +61,7 @@ fun main(args: Array<String>) {
     application {
         val controller = remember { DesktopAppController() }
         val windowState = rememberWindowState(width = 1280.dp, height = 760.dp)
-        var windowVisible by remember { mutableStateOf(true) }
+        var windowVisible by remember { mutableStateOf(!cli.minimized) }
         val tray = remember {
             DesktopSystemTray(
                 onShowWindow = { windowVisible = true },
@@ -74,16 +77,52 @@ fun main(args: Array<String>) {
                     controller.close()
                     exitApplication()
                 },
+                onRemotePlayPause = {
+                    val active = controller.universalHandoff.activeRemoteSession.value
+                    if (active != null) {
+                        controller.universalHandoff.sendRemoteControl(if (active.isPlaying) "pause" else "play")
+                    }
+                },
+                onPullToHere = {
+                    controller.universalHandoff.pullToHere()
+                    windowVisible = true
+                },
+                onOpenHandoffPicker = {
+                    controller.openHandoff()
+                    windowVisible = true
+                },
+                onQuickPasteClipboard = { idx ->
+                    controller.clipboardSync.history.value.getOrNull(idx)?.let {
+                        controller.clipboardSync.pasteFromHistory(it)
+                    }
+                },
             )
         }
 
         LaunchedEffect(cli.link) {
             val installed = tray.install()
             controller.onTrayNotification = { title, body ->
-                if (installed) tray.showNotification(title, body)
+                val prefs = controller.state.value.preferences
+                WindowsToastBridge.showToast(
+                    title = title,
+                    body = body,
+                    mutedApps = prefs.mutedNotificationApps,
+                    respectFocusAssist = prefs.respectFocusAssist,
+                    fallbackTrayNotify = { t, b -> if (installed) tray.showNotification(t, b) },
+                )
             }
-            controller.start(initialDeepLink = cli.link)
+            val initialLink = cli.link
+            if (initialLink != null && handleNotificationDeepLink(initialLink, controller)) {
+                controller.start(initialDeepLink = null)
+            } else {
+                controller.start(initialDeepLink = initialLink)
+            }
             controller.phoneLink.startDiscovery()
+            launch {
+                controller.clipboardSync.history.collect { entries ->
+                    tray.updateClipboardHistoryItems(entries.map { it.text })
+                }
+            }
         }
         DisposableEffect(Unit) {
             onDispose {
@@ -118,5 +157,37 @@ fun main(args: Array<String>) {
                 },
             )
         }
+    }
+}
+
+internal fun handleNotificationDeepLink(rawLink: String, controller: DesktopAppController): Boolean {
+    val uri = runCatching { URI(rawLink) }.getOrNull() ?: return false
+    if (!uri.scheme.equals(Cli.SCHEME, ignoreCase = true) || !uri.host.equals("notif", ignoreCase = true)) {
+        return false
+    }
+    val params = uri.rawQuery.orEmpty()
+        .split('&')
+        .mapNotNull { part ->
+            val eq = part.indexOf('=')
+            if (eq <= 0) null
+            else part.substring(0, eq) to URLDecoder.decode(part.substring(eq + 1), Charsets.UTF_8)
+        }
+        .toMap()
+    val key = params["key"].orEmpty()
+    if (key.isBlank()) return false
+    @Suppress("OPT_IN_USAGE")
+    return when (uri.path.trim('/')) {
+        "dismiss" -> {
+            GlobalScope.launch { controller.phoneLink.dismissNotification(key) }
+            true
+        }
+        "reply" -> {
+            val text = params["text"].orEmpty()
+            if (text.isNotBlank()) {
+                GlobalScope.launch { controller.phoneLink.replyNotification(key, text) }
+            }
+            true
+        }
+        else -> false
     }
 }

@@ -3,7 +3,10 @@ package de.faserf.cinema.player
 import android.content.Context
 import android.view.SurfaceView
 import android.view.Window
+import de.faserf.cast.handoff.HandoffContentKind
+import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.cast.model.CastItem
+import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.cinema.engine.AmbientLightingController
 import de.faserf.cinema.engine.CinemaMpvEngine
 import de.faserf.cinema.engine.CinemaPlaybackDiagnostics
@@ -86,6 +89,8 @@ internal class CinemaPlayerController(
     private var activeSeriesId: String? = null
     private var activeTrickplay: TrickplayManifest? = null
     private var activeStreamUrl: String? = null
+    private var activeAudioStreamIndex: Int? = null
+    private var activeSubtitleStreamIndex: Int? = null
     private var tracksAppliedForItemId: String? = null
     private var nextEpisodeFetchedForItemId: String? = null
     private var nextEpisodeCancelled: Boolean = false
@@ -299,8 +304,8 @@ internal class CinemaPlayerController(
     fun togglePlayPause() = setPaused(!uiState.value.isPaused)
     fun seekByMs(deltaMs: Long) = seekToMs((uiState.value.positionMs + deltaMs).coerceAtLeast(0L))
     fun seekToMs(posMs: Long) { if (useMedia3Engine) media3Player?.seek(posMs / 1000.0) else mpvEngine?.seek(posMs / 1000.0, exact = false) }
-    fun selectAudio(id: Long) { if (useMedia3Engine) media3Player?.selectAudioTrack(id) else mpvEngine?.selectAudioTrack(id); persistTrackChoice(audioIdx = id.toInt()) }
-    fun selectSubtitle(id: Long?) { if (useMedia3Engine) media3Player?.selectSubtitleTrack(id) else mpvEngine?.selectSubtitleTrack(id); persistTrackChoice(subIdx = id?.toInt()) }
+    fun selectAudio(id: Long) { activeAudioStreamIndex = id.toInt(); if (useMedia3Engine) media3Player?.selectAudioTrack(id) else mpvEngine?.selectAudioTrack(id); persistTrackChoice(audioIdx = id.toInt()) }
+    fun selectSubtitle(id: Long?) { activeSubtitleStreamIndex = id?.toInt(); if (useMedia3Engine) media3Player?.selectSubtitleTrack(id) else mpvEngine?.selectSubtitleTrack(id); persistTrackChoice(subIdx = id?.toInt()) }
     fun dismissActiveSkip() { uiState.value.activeSkip?.let { dismissedSkipIds.add(it.segment.id) }; uiState.update { it.copy(activeSkip = null) } }
     fun executeActiveSkip() { uiState.value.activeSkip?.let { dismissedSkipIds.add(it.segment.id); seekToMs(it.segment.endPositionMs) } }
     fun toggleAmbientGlow() { ambientLighting.toggle().let { on -> uiState.update { it.copy(ambientGlowEnabled = on) } } }
@@ -345,15 +350,70 @@ internal class CinemaPlayerController(
         }
     }
 
+    fun buildUniversalHandoffPayload(): UniversalHandoffPayload? {
+        val server = activeClient?.config ?: return null
+        val req = activeRequest ?: return null
+        val state = uiState.value
+        val isLive = req.isLive && !req.channelId.isNullOrBlank()
+        val itemId = if (isLive) req.channelId else activeResolvedItemId ?: return null
+        val baseUrl = server.normalizedBaseUrls.firstOrNull()?.trimEnd('/').orEmpty()
+        val artworkUrl = if (baseUrl.isNotBlank() && !itemId.isNullOrBlank()) "$baseUrl/Items/$itemId/Images/Primary" else ""
+        return UniversalHandoffPayload(
+            kind = if (isLive) HandoffContentKind.LIVE_TV else HandoffContentKind.CINEMA_VIDEO,
+            title = state.title.ifBlank { req.title.orEmpty().ifBlank { if (isLive) "Live TV" else "Cinema" } },
+            subtitle = state.subtitle,
+            artworkUrl = artworkUrl,
+            streamUrl = activeStreamUrl.orEmpty(),
+            contentType = if (isLive) "application/x-mpegURL" else "video/mp4",
+            positionMs = if (isLive) 0L else state.positionMs.coerceAtLeast(0L),
+            durationMs = state.durationMs.coerceAtLeast(0L),
+            isPlaying = !state.isPaused,
+            serverId = server.id,
+            itemId = itemId,
+            mediaSourceId = activeMediaSourceId,
+            audioStreamIndex = activeAudioStreamIndex,
+            subtitleStreamIndex = activeSubtitleStreamIndex,
+            virtualAppId = "cinema",
+        )
+    }
+
     fun openCastHandoff() {
+        val bridge = UniversalHandoffBridgeHost.instance
+        if (bridge != null) {
+            val payload = buildUniversalHandoffPayload() ?: return
+            bridge.requestHandoff(payload, payload.title)
+            return
+        }
         val peer = coordinator.castPeerRegistry.peers.value.firstOrNull() ?: return
         val server = activeClient?.config ?: return; val req = activeRequest ?: return
         val castItem = when {
             req.isLive && !req.channelId.isNullOrBlank() -> CastItem.LiveTv(req.channelId, req.channelNumber)
-            activeResolvedItemId != null -> CastItem.Video(activeResolvedItemId!!, uiState.value.positionMs, mediaSourceId = activeMediaSourceId)
+            activeResolvedItemId != null -> CastItem.Video(
+                itemId = activeResolvedItemId!!,
+                startMs = uiState.value.positionMs,
+                mediaSourceId = activeMediaSourceId,
+                audioStreamIndex = activeAudioStreamIndex,
+                subtitleStreamIndex = activeSubtitleStreamIndex,
+                streamUrl = activeStreamUrl,
+                title = uiState.value.title.takeIf { it.isNotBlank() },
+            )
             else -> return
         }
         coordinator.castItemToPeer(peer, server, castItem).onSuccess { setPaused(true) }
+    }
+
+    fun startTogetherMode() {
+        val bridge = UniversalHandoffBridgeHost.instance ?: return
+        val req = activeRequest ?: return
+        val isLive = req.isLive && !req.channelId.isNullOrBlank()
+        val itemId = if (isLive) req.channelId.orEmpty() else activeResolvedItemId.orEmpty()
+        if (itemId.isBlank()) return
+        bridge.startTogetherRoom(
+            mediaKind = if (isLive) "live_tv" else "cinema",
+            itemId = itemId,
+            title = uiState.value.title.ifBlank { req.title.orEmpty().ifBlank { "Cinema" } },
+            positionMs = if (isLive) 0L else uiState.value.positionMs.coerceAtLeast(0L),
+        )
     }
 
     private fun persistTrackChoice(audioIdx: Int? = null, subIdx: Int? = null, speed: Double? = null) {

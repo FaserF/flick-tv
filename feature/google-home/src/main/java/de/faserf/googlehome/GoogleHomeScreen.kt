@@ -17,9 +17,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -41,8 +45,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import de.faserf.cast.handoff.HandoffContentKind
+import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.common.M3ExpressiveTokens
+import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 /**
  * Adaptive Android TV & Phone Google Home screen with source-mode switcher chips
@@ -109,6 +117,15 @@ fun GoogleHomeScreen(
         }
     }
 
+    LaunchedEffect(selectedRoomId, focusedDeviceId, initialKind) {
+        val stateJson = JSONObject()
+            .put("initialFocusId", focusedDeviceId.orEmpty())
+            .put("initialKind", initialKind.orEmpty())
+            .put("roomId", selectedRoomId.orEmpty())
+            .toString()
+        UniversalHandoffBridgeHost.instance?.reportActiveContext("google_home", "Google Home", stateJson)
+    }
+
     val rooms = remember(structures) { structures.flatMap { it.rooms } }
     val allDevices = remember(rooms, selectedRoomId) {
         if (selectedRoomId == null) rooms.flatMap { it.devices }
@@ -124,6 +141,36 @@ fun GoogleHomeScreen(
                     Text(stringResource(R.string.google_home_subtitle, caps.driverKind, allDevices.size), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IconButton(onClick = {
+                        val stateJson = JSONObject()
+                            .put("initialFocusId", focusedDeviceId.orEmpty())
+                            .put("initialKind", initialKind.orEmpty())
+                            .put("roomId", selectedRoomId.orEmpty())
+                            .toString()
+                        UniversalHandoffBridgeHost.instance?.requestHandoff(
+                            UniversalHandoffPayload(
+                                kind = HandoffContentKind.VIRTUAL_APP,
+                                title = "Google Home",
+                                virtualAppId = "google_home",
+                                virtualAppRoute = "faserf-app://google-home",
+                                virtualAppStateJson = stateJson,
+                            ),
+                            "Google Home",
+                        )
+                    }) {
+                        Icon(Icons.Rounded.Cast, contentDescription = "Handoff Google Home", tint = M3ExpressiveTokens.AccentPrimary)
+                    }
+                    OutlinedButton(onClick = {
+                        UniversalHandoffBridgeHost.instance?.requestHandoff(
+                            UniversalHandoffPayload(
+                                kind = HandoffContentKind.WEB_URL,
+                                title = "HA Dashboard",
+                                virtualAppId = "google_home",
+                                virtualAppStateJson = JSONObject().put("mode", "ha_dashboard").put("roomId", selectedRoomId.orEmpty()).toString(),
+                            ),
+                            "HA Dashboard",
+                        )
+                    }) { Text("Cast HA") }
                     OutlinedButton(onClick = { showCreateDialog = true }) { Text(stringResource(R.string.google_home_help_create)) }
                     Button(onClick = { scope.launch { statusMessage = driver.startCommissioning().message } }) {
                         Text(stringResource(R.string.google_home_add_device))
@@ -350,6 +397,23 @@ private fun DeviceTraitRow(device: GoogleHomeDevice, highlighted: Boolean = fals
                 Text(device.type.wireName.uppercase(), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                device.trait<GoogleHomeTrait.Camera>()?.let { cam ->
+                    OutlinedButton(onClick = {
+                        UniversalHandoffBridgeHost.instance?.requestHandoff(
+                            UniversalHandoffPayload(
+                                kind = HandoffContentKind.CAMERA_STREAM,
+                                title = device.name,
+                                subtitle = device.type.wireName.uppercase(),
+                                streamUrl = cam.streamUrl.orEmpty(),
+                                contentType = "application/x-mpegURL",
+                                itemId = device.id,
+                                isPlaying = true,
+                                virtualAppId = "google_home",
+                            ),
+                            device.name,
+                        )
+                    }) { Text("Cast Cam") }
+                }
                 device.trait<GoogleHomeTrait.OnOff>()?.let { onOff ->
                     Button(onClick = { onCommand(GoogleHomeCommand(device.id, "on_off", if (onOff.isOn) "turn_off" else "turn_on")) }) {
                         Text(stringResource(if (onOff.isOn) R.string.google_home_on else R.string.google_home_off))

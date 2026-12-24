@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import logging
 from collections import deque
 from typing import Any
@@ -90,44 +89,6 @@ def build_sync_outbox_router(state: Any, get_user: Any) -> APIRouter:
             "applied": applied,
             "skipped_duplicates": skipped_duplicates,
             "server_rev": server_rev,
-        }
-
-    @router.get("/api/v1/extensions/bundle-manifest", dependencies=user_auth)
-    async def get_extensions_bundle_manifest() -> dict[str, Any]:
-        ext_mgr = getattr(state, "extensions", None)
-        ext_map = getattr(ext_mgr, "extensions", {}) or {}
-        items: list[dict[str, Any]] = []
-        for ext_id, ext in ext_map.items():
-            entry_js = ""
-            ext_dir = getattr(ext, "directory", None)
-            if ext_dir is not None:
-                for candidate in ("index.js", "main.js", "entry.js"):
-                    path = ext_dir / candidate
-                    if path.is_file():
-                        try:
-                            entry_js = path.read_text(encoding="utf-8")
-                            break
-                        except OSError as exc:
-                            _LOGGER.warning("Could not read extension script %s: %s", path, exc)
-            digest = str(getattr(ext, "sha256", "") or "")
-            if not digest and entry_js:
-                digest = hashlib.sha256(entry_js.encode("utf-8")).hexdigest()
-            manifest = getattr(ext, "manifest", None)
-            actions_raw = getattr(manifest, "actions", {}) or {}
-            items.append(
-                {
-                    "id": str(getattr(manifest, "id", ext_id) or ext_id),
-                    "name": str(getattr(manifest, "name", ext_id) or ext_id),
-                    "version": str(getattr(manifest, "version", "0.0.0") or "0.0.0"),
-                    "enabled": bool(getattr(ext, "enabled", False)),
-                    "sha256": digest,
-                    "actions": sorted(str(k) for k in actions_raw),
-                    "entry_js": entry_js,
-                }
-            )
-        return {
-            "extensions": items,
-            "area_priorities": dict(getattr(ext_mgr, "area_priorities", {}) or {}),
         }
 
     return router

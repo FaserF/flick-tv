@@ -30,6 +30,7 @@ data class CinemaPlayerCallbacks(
     val onEnterPip: () -> Unit,
     val onToggleOsd: () -> Unit,
     val onCastCurrent: () -> Unit,
+    val onStartTogether: () -> Unit = {},
     val onClose: () -> Unit,
 )
 

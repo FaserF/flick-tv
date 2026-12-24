@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
+import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.tvremote.apps.HomeLauncherSwitcher
 import de.faserf.tvremote.apps.TvAppsManager
 import de.faserf.tvremote.cast.PhoneAudioMuter
@@ -206,6 +207,20 @@ fun TvRemoteScreen(
             castController.stopSession()
             scope.launch { activeTransport?.disconnect() }
         }
+    }
+
+    LaunchedEffect(uiState.activeDevice?.id, uiState.activeDevice?.name) {
+        val dev = uiState.activeDevice
+        val stateJson = JSONObject()
+            .put("deviceId", dev?.id.orEmpty())
+            .put("host", dev?.host.orEmpty())
+            .put("name", dev?.name.orEmpty())
+            .toString()
+        UniversalHandoffBridgeHost.instance?.reportActiveContext(
+            appId = "tv_remote",
+            title = dev?.name?.let { "TV Remote · $it" } ?: "TV Remote",
+            stateJson = stateJson,
+        )
     }
 
     BackHandler(onBack = onBack)

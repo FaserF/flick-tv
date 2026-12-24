@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Home
@@ -60,6 +61,7 @@ internal enum class SettingsCategory(val label: String, val icon: ImageVector) {
     HomeLayout("Home & Layout", Icons.Default.Home),
     VirtualApps("Virtual Apps", Icons.Default.Apps),
     HomeAssistant("HA & MQTT", Icons.Default.Hub),
+    Handoff("Handoff & Continuity", Icons.Default.Cast),
     MediaHub("Media Hub & Backups", Icons.Default.Backup),
     Hermes("Hermes & Wallpaper", Icons.Default.Slideshow),
     Updates("Updates (4 Managed)", Icons.Default.SystemUpdate),
@@ -179,6 +181,9 @@ internal fun LazyListScope.renderSettingsCategoryItems(
             }
             item { AmbilightSettingsItems(tuningStore, ambilightStatusText, onAmbilightCalibrate, onAmbilightRestore, onNotice) }
             item { OsSettingRow("Configure HA & Themes", "Open Home Assistant setup drawer", Icons.Default.Hub, onClick = onOpenCoreSettings) }
+        }
+        SettingsCategory.Handoff -> {
+            renderHandoffContinuityItems(context = context, deviceId = cfg.deviceId, onNotice = onNotice)
         }
         SettingsCategory.MediaHub -> {
             item { OsStatusPill("Media Hub Broker", if (cfg.mediaHubConfigured) cfg.mediaHubUrl else "Auto-discovering via MQTT/mDNS", cfg.mediaHubConfigured) }

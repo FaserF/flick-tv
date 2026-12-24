@@ -326,6 +326,39 @@ class ExtensionManager:
                         )
         return None
 
+    def refresh_pending_updates(self) -> int:
+        """Compare installed extensions against cached repository indexes and populate pending_update."""
+        found = 0
+        for eid, ext in self.extensions.items():
+            if ext.is_private:
+                continue
+            best: dict[str, Any] | None = None
+            best_vc = ext.manifest.version_code
+            for repo_url, repo in self.repos.items():
+                match = next((x for x in (repo.get("extensions") or []) if str(x.get("id")) == eid), None)
+                if not match:
+                    continue
+                new_vc = int(match.get("versionCode") or 0)
+                if new_vc > best_vc:
+                    best_vc = new_vc
+                    best = {
+                        "version": str(match.get("version") or ""),
+                        "versionCode": new_vc,
+                        "repo_url": repo_url,
+                        "download_url": str(match.get("url") or match.get("download_url") or ""),
+                        "sha256": str(match.get("sha256") or ""),
+                    }
+            if best is not None:
+                ext.pending_update = best
+                found += 1
+            elif ext.pending_update:
+                pend_vc = int(ext.pending_update.get("versionCode") or 0)
+                if pend_vc > 0 and pend_vc <= ext.manifest.version_code:
+                    ext.pending_update = None
+        if found:
+            self._save_state()
+        return found
+
     async def check_and_apply_updates(self, *, github_token: str = "") -> list[dict[str, Any]]:
         results: list[dict[str, Any]] = []
         for eid, ext in list(self.extensions.items()):

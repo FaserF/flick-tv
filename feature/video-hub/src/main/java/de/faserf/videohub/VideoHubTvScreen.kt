@@ -216,9 +216,12 @@ private fun VideoTvHeaderBar(
                     selected = state.incognitoMode,
                     onClick = onToggleIncognito,
                 )
-                if (onCastClick != null) {
-                    VideoTvIconButton(Icons.Default.Cast, "Cast to device", onCastClick)
+                val effectiveCast = onCastClick ?: {
+                    state.nowPlayingSnapshot?.let { VideoHubHandoffHelper.dispatchFromSnapshot(it) }
+                        ?: state.activeItems.firstOrNull()?.let { VideoHubHandoffHelper.dispatchHandoff(it) }
+                    Unit
                 }
+                VideoTvIconButton(Icons.Default.Cast, "Cast / Handoff", effectiveCast)
                 VideoTvIconButton(Icons.Default.Settings, state.setupButtonLabel, onOpenSetup)
             }
         },

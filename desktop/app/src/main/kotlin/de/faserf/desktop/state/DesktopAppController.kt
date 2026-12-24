@@ -1,5 +1,6 @@
 package de.faserf.desktop.state
 
+import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.cast.model.CastItem
 import de.faserf.cinemaproto.api.MediaServerApiClient
 import de.faserf.cinemaproto.settings.CinemaSettings
@@ -102,14 +103,20 @@ class DesktopAppController(
     internal val _state = MutableStateFlow(DesktopUiState(preferences = initialPrefs, vault = initialVault))
     val state: StateFlow<DesktopUiState> = _state.asStateFlow()
 
-    val cast = DesktopCastCoordinator(
+    val cast: DesktopCastCoordinator = DesktopCastCoordinator(
         receiverName = initialPrefs.receiverName,
-        onRemoteCommand = { handleIncomingCastCommand(it) },
+        onRemoteCommand = { handleIncomingCastCommandFull(it) },
     )
+    val clipboardSync = createDesktopClipboardSync(scope, initialPrefs.receiverName, http)
+    val universalHandoff = createDesktopUniversalHandoff(initialPrefs.receiverName, http)
+
+    fun openHandoff(payload: UniversalHandoffPayload? = null) = universalHandoff.openModal(payload)
 
     fun start(initialDeepLink: String? = null) {
         pluginHost.initialize(initialPrefs, ::updatePreferences)
         cast.start()
+        universalHandoff.start()
+        clipboardSync.setEnabled(true)
         roomAmbilight.updateConfig(
             DesktopAmbilightConfig(
                 enabled = false,
@@ -302,7 +309,7 @@ class DesktopAppController(
         if (query.isNotBlank()) searchMusic(query, provider)
     }
 
-    fun playMusicTrack(track: DesktopMusicTrack) {
+    fun playMusicTrack(track: DesktopMusicTrack, startSeconds: Double = 0.0) {
         val baseUrl = _state.value.preferences.mediaHubBaseUrl
         val url = musicApi.resolveStreamUrl(baseUrl, track)
         val queue = if (track in _state.value.musicQueue) _state.value.musicQueue else _state.value.musicQueue + track
@@ -310,10 +317,10 @@ class DesktopAppController(
             it.copy(
                 activeTrack = track,
                 musicQueue = queue,
-                playback = ActivePlaybackState(title = "${track.title} — ${track.artist}", streamUrl = url),
+                playback = ActivePlaybackState(title = "${track.title} — ${track.artist}", streamUrl = url, positionSeconds = startSeconds),
             )
         }
-        startMpvPlayback(url, "${track.title} — ${track.artist}")
+        startMpvPlayback(url, "${track.title} — ${track.artist}", startSeconds = startSeconds)
         scope.launch {
             val lyrics = musicApi.fetchLyrics(baseUrl, track.title, track.artist, track.durationMs)
             val skips = musicApi.fetchSkipSegments(baseUrl, track.id, track.provider)
@@ -321,7 +328,14 @@ class DesktopAppController(
         }
     }
 
-    fun playVideo(title: String, streamUrl: String, startSeconds: Double = 0.0, tokenHeader: String? = null) {
+    fun playVideo(
+        title: String,
+        streamUrl: String,
+        startSeconds: Double = 0.0,
+        tokenHeader: String? = null,
+        audioStreamIndex: Int? = null,
+        subtitleStreamIndex: Int? = null,
+    ) {
         val cinema = _state.value.preferences.cinema
         _state.update {
             it.copy(
@@ -329,13 +343,14 @@ class DesktopAppController(
                 playback = ActivePlaybackState(
                     title = title,
                     streamUrl = streamUrl,
+                    positionSeconds = startSeconds,
                     shaderPreset = cinema.shaderPreset,
                     passthroughActive = cinema.audioPassthroughEnabled,
                     hdrActive = !cinema.hdrToSdrToneMapping && cinema.dolbyVisionEnabled,
                 ),
             )
         }
-        startMpvPlayback(streamUrl, title, startSeconds, tokenHeader)
+        startMpvPlayback(streamUrl, title, startSeconds, tokenHeader, audioStreamIndex, subtitleStreamIndex)
     }
 
     fun castCurrentMusicQueue() {
@@ -466,6 +481,8 @@ class DesktopAppController(
         roomAmbilight.close()
         omnideskSidecar.close()
         haLightClient.close()
+        universalHandoff.close()
+        clipboardSync.close()
         cast.close()
         mpvHost.close()
         scope.cancel()

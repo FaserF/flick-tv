@@ -9,6 +9,8 @@ import {
   Trash2,
 } from "lucide-react";
 import { useI18n } from "../i18n";
+import { HandoffActionButton } from "./handoff/HandoffActionButton";
+import type { UniversalHandoffPayload } from "../lib/handoffTypes";
 import {
   checkExtensionUpdates,
   fetchPluginSyncState,
@@ -33,7 +35,7 @@ const FILTERS: Array<{ id: FilterId; key: string }> = [
   { id: "audio", key: "plugins.filter_audio" },
 ];
 
-export function PluginsSyncView() {
+export function PluginsSyncView({ onHandoff }: { onHandoff?: (payload: UniversalHandoffPayload) => void } = {}) {
   const { t } = useI18n();
   const [plugins, setPlugins] = useState<SyncedPluginItem[]>([]);
   const [synced, setSynced] = useState(false);
@@ -184,6 +186,16 @@ export function PluginsSyncView() {
           <p className="text-sm text-zinc-400">{t("plugins.subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <HandoffActionButton
+            onOpen={onHandoff}
+            payload={{
+              kind: "virtual_app",
+              title: t("plugins.title"),
+              virtual_app_id: "plugins",
+              virtual_app_route: "plugins",
+              virtual_app_state_json: JSON.stringify({ filter, enabled_count: enabledCount, total: plugins.length }),
+            }}
+          />
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ${
               synced

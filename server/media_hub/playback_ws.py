@@ -1,4 +1,5 @@
-"""Real-time playback WebSocket hub (/api/ws/playback) reusing state.ws_bus."""
+# SPDX-License-Identifier: GPL-3.0-only
+"""Real-time playback & continuity WebSocket hub (/api/ws/playback)."""
 
 from __future__ import annotations
 
@@ -16,16 +17,18 @@ from .auth import SESSION_COOKIE_NAME, AuthPrincipal
 _LOGGER = logging.getLogger("media_hub.playback_ws")
 HANDOFF_TTL_MS = 120_000
 MAX_PENDING_HANDOFFS = 50
+MAX_LIVE_ACTIVITIES = 30
 
 
 class PlaybackRealtimeHub:
-    """Tracks active WebSocket clients, monotonic revision counter, reported devices, and handoffs."""
+    """Tracks WS clients, devices, handoffs, approvals, live activities, and continuity events."""
 
     def __init__(self, state: Any) -> None:
         self.state = state
         self._clients: set[WebSocket] = set()
         self._devices: dict[str, dict[str, Any]] = {}
         self._handoffs: dict[str, dict[str, Any]] = {}
+        self._live_activities: dict[str, dict[str, Any]] = {}
         self._rev: int = 0
 
     def next_rev(self) -> int:
@@ -49,6 +52,10 @@ class PlaybackRealtimeHub:
         is_playing: bool,
         room_id: str = "",
         pass_invite_uri: str = "",
+        payload: dict[str, Any] | None = None,
+        target_ids: list[str] | None = None,
+        trust_zone: str = "home_lan",
+        approval_status: str = "approved",
     ) -> dict[str, Any]:
         now_ms = int(time.time() * 1000)
         self._prune_handoffs(now_ms)
@@ -61,18 +68,39 @@ class PlaybackRealtimeHub:
             "handoff_id": handoff_id,
             "rev": rev,
             "target_device": target_device,
+            "target_ids": list(target_ids or [target_device]),
             "source_device": source_device,
             "user_id": user_id,
             "track": track,
             "position_ms": max(0, int(position_ms)),
             "is_playing": bool(is_playing),
             "room_id": room_id,
+            "trust_zone": trust_zone,
+            "approval_status": approval_status,
             "ts_ms": now_ms,
         }
+        if payload:
+            entry["payload"] = payload
         if pass_invite_uri:
             entry["pass_invite_uri"] = pass_invite_uri
         self._handoffs[handoff_id] = entry
         return dict(entry)
+
+    def get_handoff(self, handoff_id: str) -> dict[str, Any] | None:
+        self._prune_handoffs()
+        rec = self._handoffs.get(handoff_id.strip())
+        return dict(rec) if rec else None
+
+    def update_handoff_approval(self, handoff_id: str, status: str, *, reason: str = "") -> dict[str, Any] | None:
+        self._prune_handoffs()
+        rec = self._handoffs.get(handoff_id.strip())
+        if rec is None:
+            return None
+        rec["approval_status"] = status
+        if reason:
+            rec["approval_reason"] = reason
+        rec["rev"] = self.next_rev()
+        return dict(rec)
 
     def list_handoffs(self, target_device: str = "") -> list[dict[str, Any]]:
         self._prune_handoffs()
@@ -80,7 +108,9 @@ class PlaybackRealtimeHub:
         items = [
             dict(h)
             for h in self._handoffs.values()
-            if not norm_target or str(h.get("target_device") or "").lower() == norm_target
+            if not norm_target
+            or str(h.get("target_device") or "").lower() == norm_target
+            or norm_target in [str(t).lower() for t in (h.get("target_ids") or [])]
         ]
         items.sort(key=lambda h: int(h.get("ts_ms") or 0), reverse=True)
         return items
@@ -88,6 +118,42 @@ class PlaybackRealtimeHub:
     def claim_handoff(self, handoff_id: str) -> dict[str, Any] | None:
         self._prune_handoffs()
         return self._handoffs.pop(handoff_id.strip(), None)
+
+    def upsert_live_activity(self, record: dict[str, Any]) -> dict[str, Any]:
+        aid = str(record.get("activity_id") or "").strip()
+        if not aid:
+            aid = secrets.token_urlsafe(6)
+        now_ms = int(time.time() * 1000)
+        entry = {**record, "activity_id": aid, "updated_ts_ms": now_ms}
+        if len(self._live_activities) >= MAX_LIVE_ACTIVITIES and aid not in self._live_activities:
+            oldest = min(self._live_activities, key=lambda k: int(self._live_activities[k].get("updated_ts_ms") or 0))
+            self._live_activities.pop(oldest, None)
+        self._live_activities[aid] = entry
+        return dict(entry)
+
+    def delete_live_activity(self, activity_id: str) -> bool:
+        return self._live_activities.pop(activity_id.strip(), None) is not None
+
+    def list_live_activities(self) -> list[dict[str, Any]]:
+        items = [dict(v) for v in self._live_activities.values()]
+        items.sort(key=lambda x: int(x.get("updated_ts_ms") or 0), reverse=True)
+        return items
+
+    async def broadcast_event(self, event_type: str, data: dict[str, Any]) -> int:
+        rev = self.next_rev()
+        payload = {"type": event_type, "rev": rev, **data}
+        dead: list[WebSocket] = []
+        sent = 0
+        for ws in list(self._clients):
+            try:
+                await ws.send_json(payload)
+                sent += 1
+            except Exception as exc:  # noqa: BLE001
+                _LOGGER.debug("Playback WS %s send failed: %s", event_type, exc)
+                dead.append(ws)
+        for ws in dead:
+            self._clients.discard(ws)
+        return sent
 
     async def broadcast_handoff(self, handoff: dict[str, Any]) -> int:
         payload = {"type": "handoff", "rev": int(handoff.get("rev") or self._rev), "handoff": handoff}
@@ -108,13 +174,13 @@ class PlaybackRealtimeHub:
         pb_fn = getattr(self.state, "playback_state", None)
         base = dict(pb_fn()) if callable(pb_fn) else {}
         now_ms = int(time.time() * 1000)
-        # Drop devices silent for > 5 minutes
         stale = [k for k, v in self._devices.items() if now_ms - int(v.get("last_seen_ms") or 0) > 300_000]
         for k in stale:
             self._devices.pop(k, None)
         base["devices"] = list(self._devices.values())
         active = max(self._devices.values(), key=lambda d: int(d.get("last_seen_ms") or 0), default=None)
         base["active_device_id"] = active["device_id"] if active else None
+        base["live_activities"] = self.list_live_activities()
         base["rev"] = self._rev
         return base
 
@@ -122,9 +188,19 @@ class PlaybackRealtimeHub:
         device_id = str(msg.get("device_id") or "").strip()
         if not device_id:
             return None
+        prev = self._devices.get(device_id, {})
+        caps = msg.get("capabilities")
         entry = {
             "device_id": device_id,
-            "device_name": str(msg.get("device_name") or device_id),
+            "device_name": str(msg.get("device_name") or prev.get("device_name") or device_id),
+            "device_type": str(msg.get("device_type") or prev.get("device_type") or "peer"),
+            "room": str(msg.get("room") or prev.get("room") or ""),
+            "capabilities": list(caps) if isinstance(caps, list) else list(prev.get("capabilities") or []),
+            "active_app": str(msg.get("active_app") or prev.get("active_app") or ""),
+            "active_state": str(
+                msg.get("active_state") or ("playing" if msg.get("is_playing") else prev.get("active_state") or "idle")
+            ),
+            "host": str(msg.get("host") or prev.get("host") or ""),
             "position_ms": int(msg.get("position_ms") or 0),
             "is_playing": bool(msg.get("is_playing", False)),
             "track": msg.get("track") if isinstance(msg.get("track"), dict) else None,
@@ -145,7 +221,8 @@ class PlaybackRealtimeHub:
         for ws in list(self._clients):
             try:
                 await ws.send_json(payload)
-            except Exception:  # noqa: BLE001
+            except Exception as exc:  # noqa: BLE001
+                _LOGGER.debug("Playback WS state send failed: %s", exc)
                 dead.append(ws)
         for ws in dead:
             self._clients.discard(ws)
@@ -206,13 +283,15 @@ def build_playback_ws_router(state: Any) -> APIRouter:
         hub._clients.add(websocket)
         snap = hub.snapshot()
         await websocket.send_json({"type": "snapshot", "rev": snap["rev"], "state": snap})
+        await websocket.send_json({"type": "activity_snapshot", "rev": snap["rev"], "devices": snap["devices"]})
 
         async def _heartbeat() -> None:
             try:
                 while True:
                     await asyncio.sleep(20)
                     await websocket.send_json({"type": "ping"})
-            except Exception:  # noqa: BLE001
+            except Exception as exc:  # noqa: BLE001
+                _LOGGER.debug("Playback WS heartbeat stopped: %s", exc)
                 return
 
         hb_task = asyncio.create_task(_heartbeat())
@@ -224,9 +303,21 @@ def build_playback_ws_router(state: Any) -> APIRouter:
                 mtype = str(msg.get("type") or "")
                 if mtype == "pong":
                     continue
-                if mtype == "report":
+                if mtype in ("report", "register"):
                     hub.record_device_report(msg)
                     await hub.broadcast_state()
+                    await hub.broadcast_event("activity_snapshot", {"devices": hub.snapshot()["devices"]})
+                elif mtype == "handoff_ack":
+                    await hub.broadcast_event("handoff_ack", {"ack": msg})
+                elif mtype == "pull_request":
+                    await hub.broadcast_event("pull_request", {"request": msg})
+                elif mtype == "live_activity":
+                    hub.upsert_live_activity(msg)
+                    await hub.broadcast_event("live_activities", {"activities": hub.list_live_activities()})
+                elif mtype == "clipboard_sync":
+                    await hub.broadcast_event("clipboard_sync", {"entry": msg.get("entry") or {}})
+                elif mtype == "together_sync":
+                    await hub.broadcast_event("together_sync", {"room": msg.get("room") or msg})
                 elif mtype == "command":
                     req_id = str(msg.get("request_id") or "")
                     cmd = {k: v for k, v in msg.items() if k not in ("type", "request_id")}

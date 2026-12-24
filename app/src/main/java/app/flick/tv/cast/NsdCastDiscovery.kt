@@ -122,12 +122,18 @@ class NsdCastDiscovery(
                     val id = attrs["id"]?.toString(Charsets.UTF_8).orEmpty().ifBlank { info.serviceName }
                     val name = attrs["name"]?.toString(Charsets.UTF_8).orEmpty().ifBlank { info.serviceName }
                     val path = attrs["path"]?.toString(Charsets.UTF_8).orEmpty().ifBlank { CastProtocol.DEFAULT_WS_PATH }
+                    val deviceType = attrs["deviceType"]?.toString(Charsets.UTF_8)
+                        ?.ifBlank { attrs["device_type"]?.toString(Charsets.UTF_8).orEmpty() }
+                        .orEmpty()
+                        .ifBlank { "receiver" }
+                    val room = attrs["room"]?.toString(Charsets.UTF_8).orEmpty().trim()
+                    if (room.isNotEmpty()) peerRooms[id] = room
                     val caps = attrs["caps"]?.toString(Charsets.UTF_8)
                         ?.split(',')
                         ?.map { it.trim() }
                         ?.filter { it.isNotBlank() }
                         ?.toSet()
-                        ?: setOf("video", "live_tv", "music_queue")
+                        ?: DEFAULT_CAPABILITIES
                     registry.upsert(
                         CastServiceAnnouncement(
                             id = id,
@@ -136,6 +142,7 @@ class NsdCastDiscovery(
                             port = info.port,
                             wsPath = path,
                             capabilities = caps,
+                            deviceType = deviceType,
                             source = CastDiscoverySource.MDNS,
                         ),
                     )
@@ -154,8 +161,16 @@ class NsdCastDiscovery(
     }
 
     override val peers: StateFlow<List<CastServiceAnnouncement>> = registry.peers
+    private val peerRooms = ConcurrentHashMap<String, String>()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val autoStopRunnable = Runnable { stop() }
+
+    fun roomFor(peerId: String): String? = peerRooms[peerId]
+
+    fun refreshNow() {
+        stop()
+        start()
+    }
 
     @Volatile private var activeDiscoveryListener: NsdManager.DiscoveryListener? = null
     @Volatile private var activeRegistrationListener: NsdManager.RegistrationListener? = null
@@ -278,7 +293,9 @@ class NsdCastDiscovery(
             setAttribute("id", announcement.id)
             setAttribute("name", announcement.name)
             setAttribute("path", announcement.wsPath)
-            setAttribute("caps", announcement.capabilities.joinToString(","))
+            val advertisedCaps = announcement.capabilities.ifEmpty { DEFAULT_CAPABILITIES }
+            setAttribute("caps", advertisedCaps.joinToString(","))
+            setAttribute("deviceType", announcement.deviceType.ifBlank { "receiver" })
             setAttribute("v", CastProtocol.PROTOCOL_VERSION.toString())
         }
         val listener = newRegistrationListener()
@@ -307,8 +324,19 @@ class NsdCastDiscovery(
         }
     }
 
-    private companion object {
-        const val TAG = "NsdCastDiscovery"
+    companion object {
+        private const val TAG = "NsdCastDiscovery"
         const val AUTO_STOP_TIMEOUT_MS = 15_000L
+        val DEFAULT_CAPABILITIES: Set<String> = setOf(
+            "video",
+            "live_tv",
+            "music_queue",
+            "virtual_apps",
+            "web_url",
+            "clipboard",
+            "screen_mirror",
+            "together",
+            "continuity_camera",
+        )
     }
 }

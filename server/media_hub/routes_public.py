@@ -7,9 +7,8 @@ import json
 import os
 from typing import Any
 
-import httpx
 from fastapi import APIRouter, HTTPException, Request, Response
-from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel
 
 from .auth import require_principal
@@ -269,23 +268,11 @@ self.addEventListener('fetch', (e) => {{
 """
         return Response(content=js.strip(), media_type="application/javascript")
 
-    @router.get("/api/v1/cast/stream/{token}")
-    async def signed_cast_stream(token: str) -> StreamingResponse:
-        claims = state.cast.verify_stream_token(token)
-        if not claims:
-            raise HTTPException(status_code=403, detail="Invalid or expired cast stream token")
-        target_url = str(claims.get("url") or "")
-        if not target_url:
-            raise HTTPException(status_code=404, detail="Stream URL missing")
+    @router.api_route("/api/v1/cast/stream/{token}", methods=["GET", "HEAD", "OPTIONS"])
+    async def signed_cast_stream(token: str, request: Request) -> Response:
+        from .cast import proxy_signed_cast_stream
 
-        async def _proxy() -> Any:
-            async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
-                async with client.stream("GET", target_url) as resp:
-                    resp.raise_for_status()
-                    async for chunk in resp.aiter_bytes(chunk_size=65536):
-                        yield chunk
-
-        return StreamingResponse(_proxy(), media_type="audio/mpeg")
+        return await proxy_signed_cast_stream(state, token, request)
 
     @router.post("/api/v1/sessions")
     async def create_group_session(req: CreateSessionRequest, request: Request) -> dict[str, Any]:

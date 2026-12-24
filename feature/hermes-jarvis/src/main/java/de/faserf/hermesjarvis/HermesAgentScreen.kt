@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Movie
@@ -209,6 +210,8 @@ fun HermesAgentScreen(
             ),
             HermesQuickCommand("movie", "Movie Pick", Icons.Default.Movie, Color(0xFF818CF8)),
             HermesQuickCommand("fleet", "Fleet Health", Icons.Default.SmartToy, Color(0xFF2DD4BF)),
+            HermesQuickCommand("handoff", "Handoff", Icons.Default.Cast, Color(0xFF38BDF8)),
+            HermesQuickCommand("voice_handoff", "Voice Handoff", Icons.Default.Mic, Color(0xFF34D399)),
             HermesQuickCommand("dream", "Screensaver", Icons.Default.Slideshow, Color(0xFFFB7185)),
         )
     }
@@ -226,6 +229,15 @@ fun HermesAgentScreen(
             }.onFailure {
                 pushInsight(HermesInsight("voice_err", "VOICE", "Speech input unavailable", "No speech recognizer installed on this TV.", "#F59E0B"))
             }
+            "handoff" -> {
+                val ctx = JSONObject()
+                    .put("lastBadge", history.firstOrNull()?.badge.orEmpty())
+                    .put("lastTitle", history.firstOrNull()?.title.orEmpty())
+                    .put("ambilight", ambilightEnabled)
+                    .toString()
+                HermesHandoffHelper.handoffConversation("hermes-main", "", ctx, "Hermes AI")
+            }
+            "voice_handoff" -> HermesHandoffHelper.handoffVoiceCall("hermes-main", "Hermes Voice")
             "dream" -> runCatching {
                 context.startActivity(
                     Intent(Intent.ACTION_MAIN)

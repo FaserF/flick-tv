@@ -326,7 +326,8 @@ class SystemAndPlayUpdater(
                 val arr = runCatching { JSONObject(body).optJSONArray("extensions") }.getOrNull()
                 val total = arr?.length() ?: 0
                 val updates = (0 until total).count { i ->
-                    arr?.optJSONObject(i)?.optBoolean("update_available", false) == true
+                    val ext = arr?.optJSONObject(i) ?: return@count false
+                    ext.optBoolean("update_available", false) || ext.optJSONObject("pending_update") != null
                 }
                 ManagedUpdateItem(
                     id = BuiltInUpdateCatalog.ID_LAUNCHER_PLUGINS,

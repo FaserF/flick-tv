@@ -41,6 +41,7 @@ RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir -r server/requirements.txt
 
 COPY server/ ./server/
+COPY plugins/ ./plugins/
 COPY --from=web-builder /web/dist ./web/dist
 
 RUN mkdir -p /data && useradd -r -u 10001 -d /data hub && chown -R hub:hub /data /srv

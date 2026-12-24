@@ -303,6 +303,16 @@ class MultiTargetUpdateOrchestrator(
         }
         if (!downloaded) return@withContext
 
+        val expectedSha = fetchCompanionSha256(url)
+        if (!expectedSha.isNullOrBlank()) {
+            val actualSha = FleetApkInstaller.computeSha256(apk)
+            if (!actualSha.equals(expectedSha, ignoreCase = true)) {
+                apk.delete()
+                onStatePublished(state.copy(inProgress = false, updatePercentage = null, error = "SHA-256 mismatch"))
+                return@withContext
+            }
+        }
+
         val installRes = adb.installApk(apk, replace = true, host = configStore.current.localAdbHost, port = configStore.current.localAdbPort)
         apk.delete()
         if (installRes.isSuccess) {
@@ -311,4 +321,13 @@ class MultiTargetUpdateOrchestrator(
             onStatePublished(state.copy(inProgress = false, updatePercentage = null, error = installRes.exceptionOrNull()?.message ?: "install failed"))
         }
     }
+
+    private fun fetchCompanionSha256(apkUrl: String): String? = runCatching {
+        val req = Request.Builder().url("$apkUrl.sha256").build()
+        http.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return@use null
+            val token = resp.body?.string().orEmpty().trim().split(Regex("\\s+")).firstOrNull().orEmpty()
+            token.removePrefix("sha256:").takeIf { it.matches(Regex("[0-9a-fA-F]{64}")) }
+        }
+    }.getOrNull()
 }

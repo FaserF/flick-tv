@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.hamqtt
 
+import de.faserf.cast.handoff.HandoffContentKind
+import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
 import de.faserf.common.HaMqttDiscovery
 import de.faserf.common.MqttClientManager
+import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.ecosystem.http.FaserfHttpPool
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -169,9 +172,29 @@ class CrossDeviceSynergyBus(
                 val candidate = SynergyRules.parseHandoff(obj)
                 if (SynergyRules.isHandoffValid(candidate, System.currentTimeMillis())) {
                     _eveningHandoff.value = candidate
-                    val pkg = obj.optString("package")
-                    if (isTvDevice && obj.optBoolean("auto_launch", false) && pkg.isNotBlank()) {
-                        launchHandoff(pkg, candidate!!.title)
+                    val valid = candidate!!
+                    val bridge = UniversalHandoffBridgeHost.instance
+                    if (bridge != null) {
+                        val isMusic = SynergyRules.isMusicPlayback(valid.packageName)
+                        bridge.reportActiveContext(
+                            appId = valid.packageName.ifBlank { "synergy_handoff" },
+                            title = valid.title,
+                            stateJson = JSONObject()
+                                .put("sourceDeviceId", valid.sourceDeviceId)
+                                .put("sourceName", valid.sourceName)
+                                .put("package", valid.packageName)
+                                .put("positionMs", valid.positionMs)
+                                .put("isMusic", isMusic)
+                                .toString(),
+                        )
+                        if (isTvDevice && obj.optBoolean("auto_launch", false) && valid.packageName.isNotBlank()) {
+                            bridge.requestPull(valid.sourceDeviceId.takeIf { it.isNotBlank() })
+                        }
+                    } else {
+                        val pkg = obj.optString("package")
+                        if (isTvDevice && obj.optBoolean("auto_launch", false) && pkg.isNotBlank()) {
+                            launchHandoff(pkg, valid.title)
+                        }
                     }
                 } else {
                     _eveningHandoff.value = null
@@ -365,6 +388,24 @@ class CrossDeviceSynergyBus(
         }
 
         fun handoffMediaToPeer(targetDeviceId: String, title: String, packageName: String, positionMs: Long = 0L): Boolean {
+            val bridge = UniversalHandoffBridgeHost.instance
+            if (bridge != null) {
+                val isMusic = SynergyRules.isMusicPlayback(packageName)
+                val payload = UniversalHandoffPayload(
+                    kind = if (isMusic) HandoffContentKind.MUSIC_AUDIO else HandoffContentKind.CINEMA_VIDEO,
+                    title = title,
+                    positionMs = positionMs.coerceAtLeast(0L),
+                    isPlaying = true,
+                    virtualAppId = packageName.takeIf { it.isNotBlank() },
+                    virtualAppStateJson = JSONObject()
+                        .put("targetDeviceId", targetDeviceId)
+                        .put("package", packageName)
+                        .put("sourceDeviceId", activeSelfId)
+                        .toString(),
+                )
+                bridge.requestHandoff(payload, title)
+                return true
+            }
             val m = activeMqtt ?: return false
             val payload = JSONObject()
                 .put("source_device_id", activeSelfId)

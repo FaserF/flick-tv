@@ -66,6 +66,23 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
                     )
                 }
                 OutlinedButton(onClick = controller::castCurrentMusicQueue) { Text(tr("desk_cast_queue")) }
+                de.faserf.desktop.ui.handoff.HandoffActionButton(
+                    onClick = {
+                        val active = state.activeTrack
+                        val queue = state.musicQueue.ifEmpty { listOfNotNull(active) }
+                        controller.openHandoff(
+                            de.faserf.cast.handoff.UniversalHandoffPayload(
+                                kind = de.faserf.cast.handoff.HandoffContentKind.MUSIC_AUDIO,
+                                title = active?.title ?: "Desktop Queue",
+                                subtitle = active?.artist.orEmpty(),
+                                streamUrl = active?.let { controller.musicApi.resolveStreamUrl(state.preferences.mediaHubBaseUrl, it) }.orEmpty(),
+                                trackIds = queue.map { it.id },
+                                positionMs = positionMs,
+                                provider = active?.provider?.wire,
+                            ),
+                        )
+                    },
+                )
             }
         }
 

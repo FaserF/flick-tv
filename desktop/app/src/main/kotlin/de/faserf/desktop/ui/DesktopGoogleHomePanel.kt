@@ -88,6 +88,7 @@ fun DesktopGoogleHomePanel(
     onSendCommand: (GoogleHomeCommand) -> Unit,
     onTriggerAutomation: (String) -> Unit,
     onSaveAutomationDraft: (GoogleHomeAutomationDraft) -> Unit = {},
+    onHandoff: () -> Unit = {},
     llmConfig: GeminiLlmConfig = GeminiLlmConfig(),
     modifier: Modifier = Modifier,
 ) {
@@ -101,7 +102,10 @@ fun DesktopGoogleHomePanel(
     val rooms = remember(snapshot) { snapshot.structures.flatMap { it.rooms } }
 
     Column(modifier = modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(tr("desk_gh_title"), color = Color(0xFFEEF2F9), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(tr("desk_gh_title"), color = Color(0xFFEEF2F9), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            de.faserf.desktop.ui.handoff.HandoffActionButton(onClick = onHandoff)
+        }
         Text(
             text = if (snapshot.sourceDeviceId.isNotBlank()) {
                 tr("desk_gh_synced", snapshot.sourceDeviceId, rooms.sumOf { it.devices.size })

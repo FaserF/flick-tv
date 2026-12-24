@@ -299,7 +299,10 @@ class HaMqttBridgeService : Service() {
 
     private suspend fun handleButtonPress(key: String) {
         when (key) {
-            "check_updates" -> safeCheck("manual update") { updater.checkAll() }
+            "check_updates" -> {
+                safeCheck("manual update") { updater.checkAll() }
+                safeCheck("fleet update") { fleetUpdater.checkAll() }
+            }
             "screensaver" -> runCatching { startActivity(Intent(Intent.ACTION_MAIN).setClassName("com.android.systemui", "com.android.systemui.Somnambulator").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             "backup" -> sendBroadcast(Intent(ACTION_BACKUP_REQUEST).setPackage(packageName))
             "restore" -> sendBroadcast(Intent(ACTION_RESTORE_REQUEST).setPackage(packageName))
@@ -469,23 +472,17 @@ class HaMqttBridgeService : Service() {
             return svc.mqtt.publish("${HaMqttDiscovery.baseTopic(cfg.topicPrefix, targetId)}/$subTopic", payload, qos = 1, retained = false)
         }
         fun companionPairingJson(): JSONObject? = instance?.takeIf { it::companionServer.isInitialized }?.companionServer?.pairingSummaryJson()
-        fun rotateCompanionPin(): JSONObject? = instance?.takeIf { it::companionServer.isInitialized }?.let {
-            it.companionServer.auth.rotatePairingSession(); it.companionServer.pairingSummaryJson()
-        }
+        fun rotateCompanionPin(): JSONObject? = instance?.takeIf { it::companionServer.isInitialized }?.let { it.companionServer.auth.rotatePairingSession(); it.companionServer.pairingSummaryJson() }
         fun fleetUpdaterOrNull(): FleetUpdateOrchestrator? = instance?.takeIf { it::fleetUpdater.isInitialized }?.fleetUpdater
         fun remoteSettingsOrNull(): RemoteSettingsSyncBridge? = instance?.takeIf { it::remoteSettings.isInitialized }?.remoteSettings
-
         private const val CH_BRIDGE = "faserf_mqtt_bridge"
         private const val NOTIF_ID = 4201
         private const val APP_PACKAGES_CACHE_TTL_MS = 5 * 60_000L
         const val ACTION_SET_BANNER = "de.faserf.launcher.SET_BANNER"
         const val ACTION_BACKUP_REQUEST = "de.faserf.launcher.BACKUP_REQUEST"
         const val ACTION_RESTORE_REQUEST = "de.faserf.launcher.RESTORE_REQUEST"
-
-        fun shouldRunOnDevice(context: Context): Boolean {
-            val isTv = context.packageManager.hasSystemFeature("android.software.leanback")
-            return isTv || EcosystemConfigStore.readFastBootstrap(context).alwaysOnFleetBridge
-        }
+        fun shouldRunOnDevice(context: Context): Boolean =
+            context.packageManager.hasSystemFeature("android.software.leanback") || EcosystemConfigStore.readFastBootstrap(context).alwaysOnFleetBridge
 
         fun start(context: Context, configPatchJson: String? = null, force: Boolean = false) {
             if (!force && !shouldRunOnDevice(context)) return

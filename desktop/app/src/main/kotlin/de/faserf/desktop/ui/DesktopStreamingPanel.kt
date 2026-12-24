@@ -83,6 +83,7 @@ fun resolveDesktopServiceUri(service: StreamingService): String =
 @Composable
 fun DesktopStreamingPanel(
     config: StreamingConfig,
+    onHandoff: () -> Unit = {},
     modifier: Modifier = Modifier,
     client: TmdbWatchProviderClient = remember {
         TmdbWatchProviderClient(
@@ -140,6 +141,7 @@ fun DesktopStreamingPanel(
                     if (svc !in enabledServices) continue
                     OutlinedButton(onClick = { uriOpener(resolveDesktopServiceUri(svc)) }) { Text(svc.displayName) }
                 }
+                de.faserf.desktop.ui.handoff.HandoffActionButton(onClick = onHandoff)
                 Button(onClick = { scope.launch { reload() } }) { Text(tr("desk_refresh")) }
             }
         }
