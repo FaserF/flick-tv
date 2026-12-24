@@ -223,39 +223,45 @@ editions_or_downloads:
       icon: tv
       href: https://github.com/FaserF/smarthome-launcher/releases
       cta_label: Open Releases
-      meta:
-        - flick-tv-armeabi-v7a-tvonly.apk
-        - GPL-3.0-only
+      meta: [flick-tv-armeabi-v7a-tvonly.apk, GPL-3.0-only]
     - title: Dual TV + Phone (arm64-v8a)
       subtitle: Full adaptive launcher combining 10-ft TV D-Pad UI and Material 3 Expressive smartphone mode.
       badge: Recommended
       icon: cpu
       href: https://github.com/FaserF/smarthome-launcher/releases
       cta_label: Open Releases
-      meta:
-        - flick-arm64-v8a.apk
-        - flick-fullfleet-arm64-v8a.apk
+      meta: [flick-arm64-v8a.apk, flick-fullfleet-arm64-v8a.apk]
     - title: Universal Fallback APK
       subtitle: Broad compatibility APK covering multiple ABIs when you are unsure of device architecture.
       badge: Universal
       icon: download
       href: https://github.com/FaserF/smarthome-launcher/releases
       cta_label: Open Releases
-      meta:
-        - flick-tv-release.apk
-        - GitHub Releases
+      meta: [flick-tv-release.apk, GitHub Releases]
     - title: Windows Desktop (x64)
       subtitle: Compose Desktop app bundling libmpv-2.dll, XInput gamepad support, DPAPI secrets & JmDNS Cast.
       badge: Desktop
       icon: server
       href: https://github.com/FaserF/smarthome-launcher/releases
       cta_label: Open Releases
-      meta:
-        - SmartHomeLauncher-windows-x64.exe / .zip
-        - Windows 10/11
+      meta: [SmartHomeLauncher-windows-x64.exe / .zip, Windows 10/11]
 
 contact_modal:
   enabled: false
+
+demo:
+  enabled: true
+  label: Live Demo
+  mode: multi-device-launcher
+  source_dir: demo-site
+  build_cmd: node build.mjs
+  dist_subdir: dist
+  fixture_script: scripts/generate_launcher_demo.mjs
+  fixture_file: demo-site/demo-fixture.json
+  routes: [/demo/, /demo/web-hub/]
+  scenarios: [living_room, cinema_night, kids_mode]
+  expected_api_endpoints: [/api/health, /api/playback/state, /api/v1/chats/threads]
+  interactive_selectors: ["#tab-tv", "#tab-phone", "#tab-web", "#faserf-demo-reset-btn"]
 
 docs:
   enabled: true
@@ -263,10 +269,8 @@ docs:
   title: Smart Home Launcher Docs
   include_changelog: true
   include_security: true
-  include_architecture: false
-  exclude:
-    - "screenshots/about.png"
-    - "screenshots/README.md"
+  include_architecture: true
+  exclude: ["screenshots/about.png", "screenshots/README.md"]
 
 i18n:
   en:
