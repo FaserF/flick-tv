@@ -308,7 +308,10 @@ internal class CinemaPlayerController(
         }
     }
 
-    fun setPaused(paused: Boolean) { if (useMedia3Engine) media3Player?.setPaused(paused) else mpvEngine?.setPaused(paused) }
+    fun setPaused(paused: Boolean) {
+        if (useMedia3Engine) media3Player?.setPaused(paused) else mpvEngine?.setPaused(paused)
+        publishDreamPlayback(isPaused = paused, stopped = false)
+    }
     fun togglePlayPause() = setPaused(!uiState.value.isPaused)
     fun seekByMs(deltaMs: Long) = seekToMs((uiState.value.positionMs + deltaMs).coerceAtLeast(0L))
     fun seekToMs(posMs: Long) { if (useMedia3Engine) media3Player?.seek(posMs / 1000.0) else mpvEngine?.seek(posMs / 1000.0, exact = false) }
@@ -445,8 +448,15 @@ internal class CinemaPlayerController(
         progressJob = scope.launch { while (true) { delay(10_000L); reportPlayState(stopped = false) } }
     }
 
+    private fun publishDreamPlayback(isPaused: Boolean, stopped: Boolean) {
+        val req = activeRequest ?: return; val st = uiState.value
+        val id = if (req.isLive && !req.channelId.isNullOrBlank()) req.channelId else activeResolvedItemId
+        CinemaDreamPublisher.publish(activeClient?.config?.normalizedBaseUrls?.firstOrNull()?.trimEnd('/').orEmpty(), id, st.title.ifBlank { req.title.orEmpty() }, st.subtitle, req.isLive, st.positionMs, st.durationMs, isPaused, stopped)
+    }
+
     fun reportPlayState(stopped: Boolean) {
         val posMs = uiState.value.positionMs; val durMs = uiState.value.durationMs; val paused = uiState.value.isPaused
+        publishDreamPlayback(isPaused = paused, stopped = stopped)
         val req = activeRequest
         if (req != null && !req.localFilePath.isNullOrBlank()) {
             val srvId = req.serverId ?: return; val itemId = req.itemId ?: return

@@ -233,7 +233,7 @@ internal fun WeatherSmartWidget(
             weatherCard?.subtitle ?: stringResource(R.string.widget_weather_empty_subtitle),
             color = M3ExpressiveTokens.OnSurfaceMuted,
             fontSize = 12.sp,
-            maxLines = 2,
+            maxLines = 4,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -261,7 +261,7 @@ internal fun CalendarSmartWidget(
             calCard?.subtitle ?: stringResource(R.string.widget_calendar_empty_subtitle),
             color = M3ExpressiveTokens.OnSurfaceMuted,
             fontSize = 12.sp,
-            maxLines = 2,
+            maxLines = 4,
             overflow = TextOverflow.Ellipsis,
         )
     }

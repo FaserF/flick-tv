@@ -239,11 +239,29 @@ class VideoHubController(
                 nowPlayingSnapshot = VideoHubNowPlaying(bundle.title, bundle.channelName, bundle.thumbnailUrl, true, startSeconds.coerceAtLeast(0L) * 1000L, bundle.durationSec.coerceAtLeast(0L) * 1000L, "native"),
             )
         }
+        val ytBackdrop = de.faserf.wallpaperstyle.MediaWallpaperPolicy.buildYouTubeBackdropUrls(bundle.videoId).firstOrNull().orEmpty()
+        de.faserf.common.NowPlayingDreamBus.updateSource(
+            de.faserf.wallpaperstyle.MediaWallpaperSource.INTEGRATED_VIDEO,
+            de.faserf.common.DreamNowPlayingSnapshot(
+                title = bundle.title,
+                artist = bundle.channelName,
+                artworkUrl = bundle.thumbnailUrl,
+                backdropUrl = ytBackdrop.ifBlank { bundle.thumbnailUrl },
+                positionMs = startSeconds.coerceAtLeast(0L) * 1000L,
+                durationMs = bundle.durationSec.coerceAtLeast(0L) * 1000L,
+                isPlaying = true,
+                source = de.faserf.wallpaperstyle.MediaWallpaperSource.INTEGRATED_VIDEO,
+                playbackStatus = de.faserf.wallpaperstyle.MediaPlaybackStatus.PLAYING,
+            ),
+        )
         return VideoHubActionResult(true, bundle.sourceTier)
     }
 
-    fun dismissPlayer() = _uiState.update {
-        it.copy(activePlayback = null, activePlayingItem = null, activeStartSeconds = 0L, activeFinishOnEnded = false, showQuickDrawer = false, activeSocialSheet = null, activeSponsorNotice = null)
+    fun dismissPlayer() {
+        de.faserf.common.NowPlayingDreamBus.markSourceStopped(de.faserf.wallpaperstyle.MediaWallpaperSource.INTEGRATED_VIDEO)
+        _uiState.update {
+            it.copy(activePlayback = null, activePlayingItem = null, activeStartSeconds = 0L, activeFinishOnEnded = false, showQuickDrawer = false, activeSocialSheet = null, activeSponsorNotice = null)
+        }
     }
 
     fun enqueueVideo(item: VideoHubItem, playNext: Boolean = false) = _uiState.update { s ->

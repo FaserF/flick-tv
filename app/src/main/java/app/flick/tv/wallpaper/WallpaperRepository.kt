@@ -246,8 +246,15 @@ class WallpaperRepository(context: Context, scope: CoroutineScope) {
     private fun publish(value: WallpaperSettings, folder: List<WallpaperPhoto>) {
         available = (value.photos + folder).distinctBy { it.uri }.take(MAX_PHOTOS)
         mutableSettings.value = value
-        mutableCurrent.value = available.firstOrNull { it.uri == current.value?.uri }
+        val selected = available.firstOrNull { it.uri == current.value?.uri }
             ?: if (value.shuffle) available.randomOrNull() else available.firstOrNull()
+        mutableCurrent.value = selected
+        de.faserf.common.UnifiedWallpaperStore.updateSettings(
+            context = app,
+            intervalSeconds = value.intervalSeconds.coerceIn(15, 900),
+            dimPercent = (value.dimAmount * 100f).toInt().coerceIn(10, 85),
+            customUrl = selected?.uri?.takeIf { it.startsWith("http") }.orEmpty(),
+        )
     }
 
     private fun validate(value: WallpaperSettings): WallpaperSettings {

@@ -182,6 +182,7 @@ async def _compute_tv_screensaver_payload(
             "devices_online": counts["devices_online"],
             "devices_total": counts["devices_total"],
         },
+        "ha_media_sessions": weather.get("ha_media_sessions") or [],
         "insights": insights,
         "kpis": kpis,
     }

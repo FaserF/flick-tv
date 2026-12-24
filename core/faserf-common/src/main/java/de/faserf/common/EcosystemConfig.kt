@@ -146,6 +146,7 @@ data class FaserfRuntimeConfig(
     val recommendation: RecommendationSettings = RecommendationSettings(),
     val alwaysOnFleetBridge: Boolean = false,
     val modularNav: ModularMediaNavConfig = ModularMediaNavConfig(),
+    val dynamicWallpaper: DynamicWallpaperSettings = DynamicWallpaperSettings(),
 ) {
     val mqttConfigured: Boolean get() = mqttHost.isNotBlank()
     val haConfigured: Boolean get() = haUrl.isNotBlank()
@@ -337,6 +338,7 @@ class EcosystemConfigStore(context: Context) {
         recommendation = RecommendationConfig.load(prefs),
         alwaysOnFleetBridge = prefs.getBoolean("always_on_fleet_bridge", false),
         modularNav = ModularMediaNavConfig.load(prefs),
+        dynamicWallpaper = DynamicWallpaperConfig.load(prefs),
     )
 
     fun update(transform: (FaserfRuntimeConfig) -> FaserfRuntimeConfig) {
@@ -478,6 +480,7 @@ class EcosystemConfigStore(context: Context) {
             .putBoolean("always_on_fleet_bridge", next.alwaysOnFleetBridge)
             .let { RecommendationConfig.save(it, next.recommendation) }
             .let { ModularMediaNavConfig.save(it, next.modularNav) }
+            .let { DynamicWallpaperConfig.save(it, next.dynamicWallpaper) }
             .apply()
         FaserfLocaleManager.persistFastMode(appContext, next.appLanguage)
         _state.value = next

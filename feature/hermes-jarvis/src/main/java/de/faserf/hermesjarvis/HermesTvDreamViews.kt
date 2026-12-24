@@ -274,12 +274,13 @@ internal fun Context.buildTvDreamViews(settings: TvDreamSettings): TvDreamViews 
         addView(buildStatusDot(RED_DOT_COLOR, sizeDp = 7, marginEndDp = 7))
     }
     val warningTv = TextView(this).apply {
-        textSize = 11f
+        textSize = 11.5f
         setTypeface(null, Typeface.BOLD)
         setTextColor(Color.parseColor("#FEE2E2"))
-        maxLines = 1
+        maxLines = 3
         ellipsize = TextUtils.TruncateAt.END
-        maxWidth = dreamDp(340)
+        maxWidth = dreamDp(460)
+        setLineSpacing(dreamDp(2).toFloat(), 1.0f)
     }
     warningChip.addView(warningTv)
     weatherSection.addView(weatherHeadRow)
@@ -435,12 +436,17 @@ internal fun Context.renderDreamInsights(insightsRow: LinearLayout, list: List<T
             ellipsize = TextUtils.TruncateAt.END
             setPadding(0, dreamDp(5), 0, dreamDp(2))
         })
+        val isRichDetailCard = card.category.contains("WARN", true) ||
+            card.category.contains("TERMIN", true) ||
+            card.category.contains("CALENDAR", true) ||
+            card.category.contains("ALERT", true)
         cv.addView(TextView(this).apply {
             text = card.subtitle
             textSize = 11.5f
             setTextColor(Color.parseColor("#CBD5E1"))
-            maxLines = 2
+            maxLines = if (isRichDetailCard) 4 else 3
             ellipsize = TextUtils.TruncateAt.END
+            setLineSpacing(dreamDp(2).toFloat(), 1.0f)
         })
         insightsRow.addView(
             cv,

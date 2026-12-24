@@ -24,7 +24,11 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.flick.tv.R
 import androidx.compose.ui.Modifier
@@ -139,6 +143,45 @@ fun PhoneSettingsSheet(
             ToggleRow("Show Voice Button", config.qsbShowVoice) { v -> onUpdate { it.copy(qsbShowVoice = v) } }
             ToggleRow("Show QR / Lens Button", config.qsbShowLensQr) { v -> onUpdate { it.copy(qsbShowLensQr = v) } }
             ToggleRow("Show AI Button", config.qsbShowAi) { v -> onUpdate { it.copy(qsbShowAi = v) } }
+
+            val ctx = LocalContext.current
+            val ecoStore = remember(ctx) { de.faserf.common.EcosystemConfigStore.get(ctx) }
+            val ecoCfg by ecoStore.state.collectAsState()
+            val dw = ecoCfg.dynamicWallpaper
+            SectionLabel("Dynamic Media & Lockscreen")
+            ToggleRow("Media-Adaptive Wallpaper", dw.dynamicMediaWallpaperEnabled) { v ->
+                ecoStore.update { it.copy(dynamicWallpaper = it.dynamicWallpaper.copy(dynamicMediaWallpaperEnabled = v)) }
+            }
+            ToggleRow("Auto-Update Lockscreen (FLAG_LOCK)", dw.dynamicMediaLockscreenEnabled) { v ->
+                ecoStore.update { it.copy(dynamicWallpaper = it.dynamicWallpaper.copy(dynamicMediaLockscreenEnabled = v)) }
+            }
+            ToggleRow("Sync Monet Colors with Media", dw.dynamicMediaMonetSyncEnabled) { v ->
+                ecoStore.update { it.copy(dynamicWallpaper = it.dynamicWallpaper.copy(dynamicMediaMonetSyncEnabled = v)) }
+            }
+            ToggleRow("Include HA Media Players", dw.dynamicMediaIncludeHaPlayers) { v ->
+                ecoStore.update { it.copy(dynamicWallpaper = it.dynamicWallpaper.copy(dynamicMediaIncludeHaPlayers = v)) }
+            }
+            ToggleRow("Screensaver Auto-Dim (to ${dw.screensaverAutoDimMinPercent}%)", dw.screensaverAutoDimEnabled) { v ->
+                ecoStore.update { it.copy(dynamicWallpaper = it.dynamicWallpaper.copy(screensaverAutoDimEnabled = v)) }
+            }
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(20, 30, 40, 50).forEach { pct ->
+                    ChoicePill("Min $pct%", dw.screensaverAutoDimMinPercent == pct) {
+                        ecoStore.update { it.copy(dynamicWallpaper = it.dynamicWallpaper.copy(screensaverAutoDimMinPercent = pct)) }
+                    }
+                }
+            }
+            TextButton(
+                onClick = {
+                    val intent = android.content.Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
+                        putExtra(
+                            android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                            android.content.ComponentName(ctx, app.flick.tv.style.MediaAdaptiveLiveWallpaperService::class.java),
+                        )
+                    }
+                    runCatching { ctx.startActivity(intent) }
+                },
+            ) { Text("Set as Native Live Wallpaper") }
 
             Text(
                 "All gesture, QSB, Smart Home & system options live in Settings.",

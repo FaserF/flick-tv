@@ -44,6 +44,13 @@ data class TvDreamSettings(
     val showDreamLyrics: Boolean = true,
     val showSeconds: Boolean = false,
     val energySaver: Boolean = true,
+    val dynamicMediaWallpaperEnabled: Boolean = true,
+    val dynamicMediaIncludeHaPlayers: Boolean = true,
+    val excludedPackagesCsv: String = "",
+    val autoDimEnabled: Boolean = true,
+    val autoDimStartMinutes: Int = 10,
+    val autoDimRampMinutes: Int = 20,
+    val autoDimMinPercent: Int = 30,
     val haUrl: String = "",
     val haFallbackUrl: String = "",
     val haToken: String = "",
@@ -118,6 +125,13 @@ object HermesTvDreamConfig {
             showDreamLyrics = eco.mediaHubNativeEnabled && eco.mediaHubScreensaverLyricsEnabled,
             showSeconds = sp.getBoolean("screensaver_show_seconds", false),
             energySaver = sp.getBoolean("screensaver_energy_saver", true),
+            dynamicMediaWallpaperEnabled = eco.dynamicWallpaper.dynamicMediaWallpaperEnabled,
+            dynamicMediaIncludeHaPlayers = eco.dynamicWallpaper.dynamicMediaIncludeHaPlayers,
+            excludedPackagesCsv = eco.dynamicWallpaper.dynamicMediaExcludedPackages,
+            autoDimEnabled = eco.dynamicWallpaper.screensaverAutoDimEnabled,
+            autoDimStartMinutes = eco.dynamicWallpaper.screensaverAutoDimStartMinutes,
+            autoDimRampMinutes = eco.dynamicWallpaper.screensaverAutoDimRampMinutes,
+            autoDimMinPercent = eco.dynamicWallpaper.screensaverAutoDimMinPercent,
             haUrl = eco.haUrl.trimEnd('/'),
             haFallbackUrl = sp.getString("ha_fallback_url", "").orEmpty().trimEnd('/'),
             haToken = eco.haToken,
@@ -388,11 +402,28 @@ object HermesTvDreamConfig {
         }
         val kpis = buildList { json.optJSONArray("kpis")?.let { arr -> for (i in 0 until arr.length()) add(arr.optString(i)) } }
         val media = buildList { sh.optJSONArray("media_playing")?.let { arr -> for (i in 0 until arr.length()) add(arr.optString(i)) } }
+        publishHaMediaFromHub(json.optJSONArray("ha_media_sessions"), settings)
+        val warnHeadline = weather.optString("dwd_warning_headline").ifBlank { weather.optString("dwd_warning") }.trim()
+        val warnTf = weather.optString("dwd_warning_timeframe").trim()
+        val warnLvl = weather.optInt("dwd_warning_level", 0)
+        val warnDetail = weather.optString("dwd_warning_detail").trim()
+        val warnInstr = weather.optString("dwd_warning_instruction").trim()
+        val formattedWarning = buildString {
+            if (warnHeadline.isNotBlank()) {
+                append(warnHeadline)
+                val meta = listOfNotNull(if (warnLvl > 0) "Stufe $warnLvl" else null, warnTf.ifBlank { null }).joinToString(" · ")
+                if (meta.isNotEmpty()) append(" ($meta)")
+                val extra = listOf(warnDetail, warnInstr.takeIf { it.isNotBlank() }?.let { "Hinweis: $it" }.orEmpty())
+                    .filter { it.isNotBlank() }
+                    .joinToString(" · ")
+                if (extra.isNotBlank()) append("\n").append(extra)
+            }
+        }
         return TvDreamIntelligence(
             weatherFormatted = weather.optString("formatted"),
             weatherSubtitle = weather.optString("subtitle"),
             location = weather.optString("location"),
-            warning = weather.optString("dwd_warning"),
+            warning = formattedWarning,
             hourlyForecast = hourly,
             commuteStatus = json.optString("commute"),
             mediaPlaying = media,
@@ -402,6 +433,51 @@ object HermesTvDreamConfig {
             insights = insights,
             kpis = kpis,
             wallpapers = wallpapers,
+        )
+    }
+
+    private fun publishHaMediaFromHub(arr: JSONArray?, settings: TvDreamSettings) {
+        if (!settings.dynamicMediaIncludeHaPlayers) {
+            de.faserf.common.NowPlayingDreamBus.clearSource(de.faserf.wallpaperstyle.MediaWallpaperSource.HA_REMOTE_MEDIA)
+            return
+        }
+        if (arr == null || arr.length() == 0) {
+            de.faserf.common.NowPlayingDreamBus.markSourceStopped(de.faserf.wallpaperstyle.MediaWallpaperSource.HA_REMOTE_MEDIA)
+            return
+        }
+        var picked: JSONObject? = null
+        for (i in 0 until arr.length()) {
+            val item = arr.optJSONObject(i) ?: continue
+            if (item.optString("state") == "playing") { picked = item; break }
+            if (picked == null) picked = item
+        }
+        val active = picked ?: return
+        val title = active.optString("title").trim()
+        val artist = active.optString("artist").trim()
+        if (title.isBlank() && artist.isBlank()) return
+        val rawPic = active.optString("artwork_url").trim()
+        val fullPic = when {
+            rawPic.startsWith("http") -> rawPic
+            rawPic.startsWith("/") && settings.haUrl.startsWith("http") -> "${settings.haUrl}$rawPic"
+            else -> ""
+        }
+        val isPlaying = active.optString("state") == "playing"
+        de.faserf.common.NowPlayingDreamBus.updateSource(
+            de.faserf.wallpaperstyle.MediaWallpaperSource.HA_REMOTE_MEDIA,
+            de.faserf.common.DreamNowPlayingSnapshot(
+                title = title,
+                artist = artist.ifBlank { active.optString("app_name") },
+                album = active.optString("album"),
+                artworkUrl = fullPic,
+                backdropUrl = fullPic,
+                isPlaying = isPlaying,
+                source = de.faserf.wallpaperstyle.MediaWallpaperSource.HA_REMOTE_MEDIA,
+                playbackStatus = if (isPlaying) {
+                    de.faserf.wallpaperstyle.MediaPlaybackStatus.PLAYING
+                } else {
+                    de.faserf.wallpaperstyle.MediaPlaybackStatus.PAUSED
+                },
+            ),
         )
     }
 

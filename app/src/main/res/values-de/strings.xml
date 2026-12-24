@@ -328,4 +328,6 @@
     <string name="style_preview_weather">21° · Klar</string>
     <string name="style_preview_for_you">Für dich</string>
     <string name="style_preview_apps">Apps</string>
+    <string name="media_live_wallpaper_label">Smart Home Media-Hintergrund</string>
+    <string name="media_live_wallpaper_description">Passt sich dynamisch an aktive Musik-, Jellyfin-, YouTube- und Home-Assistant-Wiedergabe inkl. Material-You-Farben an.</string>
 </resources>

@@ -329,4 +329,6 @@
     <string name="style_preview_weather">21° · Clear</string>
     <string name="style_preview_for_you">For you</string>
     <string name="style_preview_apps">Apps</string>
+    <string name="media_live_wallpaper_label">Smart Home Media Wallpaper</string>
+    <string name="media_live_wallpaper_description">Adapts dynamically to active music, Jellyfin, YouTube, and Home Assistant playback with native Material You colors.</string>
 </resources>

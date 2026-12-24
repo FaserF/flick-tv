@@ -137,4 +137,38 @@ class EcosystemConfigTest {
         val bad = """{"service":"media_hub","base_url":"javascript:alert(1)"}"""
         assertNull(MutualDiscoveryClient.parseAnnouncement(bad))
     }
+
+    @Test
+    fun dynamicWallpaperAndAutoDimmingDefaultsAndRoundtrip() {
+        val defaults = FaserfRuntimeConfig()
+        assertTrue(defaults.dynamicMediaWallpaperEnabled)
+        assertTrue(defaults.dynamicMediaLockscreenEnabled)
+        assertTrue(defaults.dynamicMediaMonetSyncEnabled)
+        assertTrue(defaults.dynamicMediaIncludeHaPlayers)
+        assertTrue(defaults.screensaverAutoDimEnabled)
+        assertEquals(10, defaults.screensaverAutoDimStartMinutes)
+        assertEquals(20, defaults.screensaverAutoDimRampMinutes)
+        assertEquals(30, defaults.screensaverAutoDimMinPercent)
+
+        val patch = JSONObject()
+            .put("dynamic_media_wallpaper_enabled", false)
+            .put("dynamic_media_lockscreen_enabled", false)
+            .put("dynamic_media_monet_sync_enabled", false)
+            .put("dynamic_media_include_ha_players", false)
+            .put("screensaver_auto_dim_enabled", false)
+            .put("screensaver_auto_dim_start_minutes", 5)
+            .put("screensaver_auto_dim_ramp_minutes", 15)
+            .put("screensaver_auto_dim_min_percent", 45)
+        val updated = FaserfRuntimeConfig.applyJsonPatch(defaults, patch)
+        assertFalse(updated.dynamicMediaWallpaperEnabled)
+        assertFalse(updated.dynamicMediaLockscreenEnabled)
+        assertFalse(updated.dynamicMediaMonetSyncEnabled)
+        assertFalse(updated.dynamicMediaIncludeHaPlayers)
+        assertFalse(updated.screensaverAutoDimEnabled)
+        assertEquals(5, updated.screensaverAutoDimStartMinutes)
+        assertEquals(15, updated.screensaverAutoDimRampMinutes)
+        assertEquals(45, updated.screensaverAutoDimMinPercent)
+        assertEquals(45, EcosystemConfigKeys.getValue(updated, "screensaver_auto_dim_min_percent"))
+        assertEquals(false, EcosystemConfigKeys.getValue(updated, "dynamic_media_wallpaper_enabled"))
+    }
 }

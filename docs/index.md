@@ -18,6 +18,7 @@ Welcome to **Smart Home Launcher** (`de.fabiseitz.launcher`, `GPL-3.0-only`) —
 - **For you:** Smart Feed, dynamic home dock, `Continue watching`, and `For You` recommendations.
 - **Movies & TV:** Hero Spotlight with Jellyfin/Emby Continue Watching, Seerr trending & requests, and native Cinema playback.
 - **Home Assistant:** Live REST entity grid with room/domain filters, optimistic toggles, and HA Kiosk Dashboard launcher.
+- **Screensaver & Dynamic Wallpapers:** [Dynamic Media Wallpapers, Auto-Dimming & Rich Widgets](screensaver-and-dynamic-wallpaper.md) (`DreamService`, `FLAG_LOCK`, native `WallpaperService`, Quick Settings Tile, and configurable power-saving dimming).
 - **Hermes AI:** Command Center with quick chips and compact device vitals strip.
 - **Apps:** Installed + virtual app grid (raw managed YouTube/SmartTube/Spotify/YouTube Music icons auto-hidden when native hubs are active).
 

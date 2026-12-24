@@ -45,6 +45,7 @@ from .interactive_chat_routes import interactive_routes
 from .jobs_routes import jobs_routes
 from .kanban_routes import kanban_routes
 from .live_sync import live_sync_routes
+from .media_backdrop import media_backdrop_routes
 from .media_converter import media_converter_routes
 from .media_gateway import media_gateway_routes
 from .media_music_routes import register_media_music_routes
@@ -460,6 +461,7 @@ def create_app() -> web.Application:
     app.router.add_routes(hermes_mcp_routes)
     app.router.add_routes(finance_routes)
     app.router.add_routes(finance_market_routes)
+    app.router.add_routes(media_backdrop_routes)
     app.router.add_routes(media_converter_routes)
     app.router.add_routes(media_gateway_routes)
     register_media_music_routes(app)

@@ -44,8 +44,33 @@ async def _fetch_dwd_weather() -> dict[str, Any]:
         f"temp={{{{ state_attr('{weather_entity}', 'temperature') }}}}|||"
         f"rain={{{{ states('{rain_sensor}') }}}}|||"
         f"warn={{{{ state_attr('{warn_sensor}', 'warning_1_name') or states('{warn_sensor}') }}}}|||"
-        "cal_msg={{ state_attr((states.calendar | map(attribute='entity_id') | first | default('')), 'message') }}|||"
-        "cal_start={{ state_attr((states.calendar | map(attribute='entity_id') | first | default('')), 'start_time') }}"
+        f"warn_headline={{{{ state_attr('{warn_sensor}', 'warning_1_headline') or '' }}}}|||"
+        f"warn_desc={{{{ state_attr('{warn_sensor}', 'warning_1_description') or '' }}}}|||"
+        f"warn_instr={{{{ state_attr('{warn_sensor}', 'warning_1_instruction') or '' }}}}|||"
+        f"warn_start={{{{ state_attr('{warn_sensor}', 'warning_1_start') or '' }}}}|||"
+        f"warn_end={{{{ state_attr('{warn_sensor}', 'warning_1_end') or '' }}}}|||"
+        f"warn_level={{{{ state_attr('{warn_sensor}', 'warning_1_level') or '' }}}}|||"
+        f"warn_region={{{{ state_attr('{warn_sensor}', 'region_name') or '' }}}}|||"
+        "cal_events={% set out = namespace(items=[]) %}"
+        "{% for c in states.calendar %}"
+        "{% set eid = c.entity_id | lower %}"
+        "{% if 'workday' not in eid and 'feiertag' not in eid and c.attributes.get('message') %}"
+        "{% set out.items = out.items + [{'message': c.attributes.get('message', ''), "
+        "'start': (c.attributes.get('start_time', '') | string), "
+        "'end': (c.attributes.get('end_time', '') | string), "
+        "'location': (c.attributes.get('location', '') | string), "
+        "'description': (c.attributes.get('description', '') | string)}] %}"
+        "{% endif %}{% endfor %}{{ out.items | tojson }}|||"
+        "ha_media={% set m = namespace(items=[]) %}"
+        "{% for mp in states.media_player %}"
+        "{% if mp.state in ['playing', 'paused'] and (mp.attributes.get('media_title') or mp.attributes.get('media_artist')) %}"
+        "{% set m.items = m.items + [{'entity_id': mp.entity_id, 'state': mp.state, "
+        "'title': (mp.attributes.get('media_title', '') | string), "
+        "'artist': (mp.attributes.get('media_artist', '') | string), "
+        "'album': (mp.attributes.get('media_album_name', '') | string), "
+        "'artwork_url': (mp.attributes.get('entity_picture', '') | string), "
+        "'app_name': (mp.attributes.get('app_name', '') | string)}] %}"
+        "{% endif %}{% endfor %}{{ m.items | tojson }}"
     )
     ha_parsed: dict[str, str] = {}
     try:
@@ -121,24 +146,84 @@ async def _fetch_dwd_weather() -> dict[str, Any]:
     final_temp = dwd_temp if dwd_temp is not None else 14.0
     tmax = temp_max if temp_max is not None else round(final_temp + 3.0, 1)
     tmin = temp_min if temp_min is not None else round(final_temp - 4.0, 1)
-    warning_str = ha_parsed.get("warn", "")
-    if warning_str in ("0", "None", "unknown", "unavailable", "ok"):
-        warning_str = ""
+    def _clean_attr(val: str) -> str:
+        s = val.strip()
+        return "" if s.lower() in ("0", "none", "unknown", "unavailable", "ok", "null") else re.sub(r"\s+", " ", s)
+
+    warning_str = _clean_attr(ha_parsed.get("warn", ""))
+    warn_headline = _clean_attr(ha_parsed.get("warn_headline", "")) or warning_str
+    warn_desc = _clean_attr(ha_parsed.get("warn_desc", ""))
+    warn_instr = _clean_attr(ha_parsed.get("warn_instr", ""))
+    warn_region = _clean_attr(ha_parsed.get("warn_region", ""))
+    warn_level_raw = _clean_attr(ha_parsed.get("warn_level", ""))
+    warn_level = int(warn_level_raw) if warn_level_raw.isdigit() else 0
+
+    def _fmt_hhmm(raw: str) -> str:
+        m = re.search(r"(?:T|\s)(\d{2}:\d{2})", raw.strip())
+        return m.group(1) if m else ""
+
+    w_start = _fmt_hhmm(ha_parsed.get("warn_start", ""))
+    w_end = _fmt_hhmm(ha_parsed.get("warn_end", ""))
+    if w_start and w_end:
+        warn_timeframe = f"{w_start}–{w_end}"
+    elif w_end:
+        warn_timeframe = f"bis {w_end}"
+    elif w_start:
+        warn_timeframe = f"ab {w_start}"
+    else:
+        warn_timeframe = ""
+
+    calendar_events: list[dict[str, str]] = []
+    raw_cal = ha_parsed.get("cal_events", "").strip()
+    if raw_cal.startswith("["):
+        try:
+            parsed_cal = json.loads(raw_cal)
+            if isinstance(parsed_cal, list):
+                calendar_events = [
+                    {k: str(ev.get(k) or "").strip() for k in ("message", "start", "end", "location", "description")}
+                    for ev in parsed_cal
+                    if isinstance(ev, dict) and str(ev.get("message") or "").strip()
+                ]
+                calendar_events.sort(key=lambda ev: ev.get("start") or "9999")
+        except json.JSONDecodeError as exc:
+            log.debug("Failed to parse calendar JSON from HA template: %s", exc)
+
+    ha_media_sessions: list[dict[str, str]] = []
+    raw_media = ha_parsed.get("ha_media", "").strip()
+    if raw_media.startswith("["):
+        try:
+            parsed_media = json.loads(raw_media)
+            if isinstance(parsed_media, list):
+                ha_media_sessions = [
+                    {k: str(it.get(k) or "").strip() for k in ("entity_id", "state", "title", "artist", "album", "artwork_url", "app_name")}
+                    for it in parsed_media
+                    if isinstance(it, dict)
+                ]
+        except json.JSONDecodeError as exc:
+            log.debug("Failed to parse HA media JSON from template: %s", exc)
 
     cal_event = ""
-    if ha_parsed.get("cal_msg") and ha_parsed["cal_msg"] not in ("None", "unknown", "unavailable", ""):
-        cal_start = ha_parsed.get("cal_start", "").strip()
-        m_dt = re.match(r"^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?", cal_start)
+    cal_detail = ""
+    if calendar_events:
+        first_ev = calendar_events[0]
+        ev_start = first_ev.get("start", "")
+        ev_end = first_ev.get("end", "")
+        m_dt = re.match(r"^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?", ev_start)
+        end_hm = _fmt_hhmm(ev_end)
         if m_dt:
             y, mo, d, hh, mm = m_dt.groups()
             date_de = f"{d}.{mo}.{y}"
-            cal_event = (
-                f"{ha_parsed['cal_msg']} ({date_de} · {hh}:{mm} Uhr)"
-                if (hh and mm and not (hh == "00" and mm == "00"))
-                else f"{ha_parsed['cal_msg']} ({date_de})"
-            )
+            if hh and mm and not (hh == "00" and mm == "00"):
+                span = f"{hh}:{mm}–{end_hm}" if end_hm and end_hm != f"{hh}:{mm}" else f"{hh}:{mm}"
+                cal_event = f"{first_ev['message']} ({date_de} · {span} Uhr)"
+            else:
+                cal_event = f"{first_ev['message']} ({date_de})"
         else:
-            cal_event = ha_parsed["cal_msg"]
+            cal_event = first_ev["message"]
+        detail_parts = [p for p in (first_ev.get("location", ""), first_ev.get("description", "")[:120]) if p]
+        if len(calendar_events) > 1:
+            detail_parts.append("Danach: " + calendar_events[1]["message"][:60])
+        cal_detail = " · ".join(detail_parts)
 
     out = {
         "provider": str(env_or_overlay("WEATHER_PROVIDER", "weather_provider", "Local Weather Station")),
@@ -150,7 +235,16 @@ async def _fetch_dwd_weather() -> dict[str, Any]:
         "temp_min_c": tmin,
         "rain_prob_pct": dwd_rain_prob,
         "dwd_warning": warning_str,
+        "dwd_warning_headline": warn_headline,
+        "dwd_warning_detail": warn_desc,
+        "dwd_warning_instruction": warn_instr,
+        "dwd_warning_timeframe": warn_timeframe,
+        "dwd_warning_level": warn_level,
+        "dwd_warning_region": warn_region,
         "next_calendar_event": cal_event,
+        "next_calendar_detail": cal_detail,
+        "calendar_events": calendar_events[:5],
+        "ha_media_sessions": ha_media_sessions[:6],
         "hourly_forecast": hourly_strip,
         "formatted": f"{icon} {final_temp}°C",
         "subtitle": f"{cond_de} • H:{round(tmax)}° T:{round(tmin)}° • ☔ {dwd_rain_prob}%",

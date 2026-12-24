@@ -332,21 +332,36 @@ class LauncherNotificationListenerService : NotificationListenerService() {
                 mediaHubActive = pkg.contains("mediahub", ignoreCase = true) || pkg.contains("de.fabiseitz.launcher", ignoreCase = true),
             )
             _media.value = snap
-            // Bridge external system/TV media sessions to Dream screensaver & smart widgets.
+            // Bridge external system/TV media sessions to Dream screensaver, phone lockscreen & smart widgets.
             if (!snap.mediaHubActive) {
+                val artBmpRef = snap.artworkBitmap
+                if (artBmpRef != null && !artBmpRef.isRecycled && snap.title.isNotBlank()) {
+                    NowPlayingDreamBus.latestSessionArtworkBitmap =
+                        NowPlayingDreamBus.sessionBitmapKey(snap.packageName, snap.title, snap.artist) to artBmpRef
+                }
                 if (snap.isActive && snap.title.isNotBlank()) {
-                    NowPlayingDreamBus.update(
+                    val pbStatus = when (snap.state) {
+                        "playing" -> de.faserf.wallpaperstyle.MediaPlaybackStatus.PLAYING
+                        "paused" -> de.faserf.wallpaperstyle.MediaPlaybackStatus.PAUSED
+                        else -> de.faserf.wallpaperstyle.MediaPlaybackStatus.STOPPED
+                    }
+                    NowPlayingDreamBus.updateSource(
+                        de.faserf.wallpaperstyle.MediaWallpaperSource.LOCAL_MEDIA_SESSION,
                         DreamNowPlayingSnapshot(
                             title = snap.title,
                             artist = snap.artist,
+                            album = snap.album,
                             artworkUrl = snap.artworkUri,
                             positionMs = snap.positionMs,
                             durationMs = snap.durationMs,
                             isPlaying = snap.state == "playing",
+                            source = de.faserf.wallpaperstyle.MediaWallpaperSource.LOCAL_MEDIA_SESSION,
+                            packageName = snap.packageName,
+                            playbackStatus = pbStatus,
                         ),
                     )
                 } else if (snap.state == "idle") {
-                    NowPlayingDreamBus.clear()
+                    NowPlayingDreamBus.markSourceStopped(de.faserf.wallpaperstyle.MediaWallpaperSource.LOCAL_MEDIA_SESSION)
                 }
             }
         }

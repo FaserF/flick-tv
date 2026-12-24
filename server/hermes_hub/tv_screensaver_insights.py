@@ -109,14 +109,24 @@ def build_screensaver_insights_and_kpis(
                 card["accent_hex"] = card["accent"]
             insights.append(card)
 
-    if weather.get("dwd_warning"):
+    if weather.get("dwd_warning") or weather.get("dwd_warning_headline"):
+        warn_headline = str(weather.get("dwd_warning_headline") or weather.get("dwd_warning") or "").strip()
+        warn_tf = str(weather.get("dwd_warning_timeframe") or "").strip()
+        warn_lvl = int(weather.get("dwd_warning_level") or 0)
+        warn_meta = " · ".join(p for p in (f"Stufe {warn_lvl}" if warn_lvl > 0 else "", warn_tf) if p)
+        warn_title = f"{warn_headline} ({warn_meta})" if warn_meta else warn_headline
+        warn_region = str(weather.get("dwd_warning_region") or weather.get("location") or "").strip()
+        warn_desc = str(weather.get("dwd_warning_detail") or "").strip()
+        warn_instr = str(weather.get("dwd_warning_instruction") or "").strip()
+        sub_parts = [p for p in (warn_region, warn_desc, f"Hinweis: {warn_instr}" if warn_instr else "") if p]
+        warn_sub = " · ".join(sub_parts)[:260] or "Details über die Wetterwarnungs-Ansicht verfügbar"
         insights.insert(
             1,
             {
-                "category": "DWD WETTERWARNUNG",
+                "category": "WETTERWARNUNG",
                 "icon": "⚠️",
-                "title": str(weather["dwd_warning"])[:95],
-                "subtitle": "Aktuelle Warnlage Zorneding / Ebersberg • QR scannen für Details",
+                "title": warn_title[:110],
+                "subtitle": warn_sub,
                 "accent": "#EF4444",
                 "accent_hex": "#EF4444",
                 "qr_url": "https://www.wettergefahren.de/",
@@ -125,14 +135,15 @@ def build_screensaver_insights_and_kpis(
 
     if cal_next or open_loops:
         top_loop_title = str(open_loops[0].get("title") or open_loops[0].get("topic") or "") if open_loops else ""
+        cal_detail = str(weather.get("next_calendar_detail") or "").strip()
+        cal_sub_parts = [p for p in (cal_detail, f"Aufgabe: {top_loop_title[:80]}" if (cal_next and top_loop_title) else "") if p]
+        cal_subtitle = " · ".join(cal_sub_parts)[:240] or f"{len(open_loops)} aktive Aufgaben im Speicher"
         insights.append(
             {
                 "category": "TERMINE & AUFGABEN",
                 "icon": "📅",
-                "title": f"Nächster Termin: {cal_next}" if cal_next else f"Offener Fokus: {top_loop_title[:95]}",
-                "subtitle": f"Offene Aufgaben: {top_loop_title[:90]}"
-                if (cal_next and top_loop_title)
-                else f"{len(open_loops)} aktive Aufgaben im Speicher",
+                "title": f"{cal_next}" if cal_next else f"Offener Fokus: {top_loop_title[:95]}",
+                "subtitle": cal_subtitle,
                 "accent": "#F59E0B",
                 "accent_hex": "#F59E0B",
             }

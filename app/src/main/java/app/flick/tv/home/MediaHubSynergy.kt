@@ -64,8 +64,30 @@ internal fun DreamNowPlayingPublisherEffect(
     val isDreaming by HermesTvDreamService.isDreaming.collectAsStateWithLifecycle()
     LaunchedEffect(enabled, isDreaming, playerUi.track?.id, playerUi.track?.title, playerUi.track?.artist, playerUi.track?.artworkUrl, playerUi.isPlaying, playerUi.lyrics, playerUi.durationMs) {
         val track = playerUi.track
-        if (!enabled || !isDreaming || track == null || !playerUi.isPlaying) {
-            if (!enabled || track == null || !playerUi.isPlaying) NowPlayingDreamBus.clear()
+        if (!enabled || track == null) {
+            NowPlayingDreamBus.markSourceStopped(de.faserf.wallpaperstyle.MediaWallpaperSource.INTEGRATED_MUSIC)
+            return@LaunchedEffect
+        }
+        val status = if (playerUi.isPlaying) {
+            de.faserf.wallpaperstyle.MediaPlaybackStatus.PLAYING
+        } else {
+            de.faserf.wallpaperstyle.MediaPlaybackStatus.PAUSED
+        }
+        if (!isDreaming || !playerUi.isPlaying) {
+            NowPlayingDreamBus.updateSource(
+                de.faserf.wallpaperstyle.MediaWallpaperSource.INTEGRATED_MUSIC,
+                DreamNowPlayingSnapshot(
+                    title = track.title,
+                    artist = track.artist,
+                    album = track.album,
+                    artworkUrl = track.artworkUrl,
+                    positionMs = controller.progressClock.currentPositionMs().coerceAtLeast(playerUi.positionMs),
+                    durationMs = playerUi.durationMs.coerceAtLeast(track.durationMs),
+                    isPlaying = playerUi.isPlaying,
+                    source = de.faserf.wallpaperstyle.MediaWallpaperSource.INTEGRATED_MUSIC,
+                    playbackStatus = status,
+                ),
+            )
             return@LaunchedEffect
         }
         while (true) {
@@ -74,15 +96,19 @@ internal fun DreamNowPlayingPublisherEffect(
                 .lastOrNull { posMs >= it.startMs && (it.endMs <= it.startMs || posMs < it.endMs) }
                 ?.text
                 .orEmpty()
-            NowPlayingDreamBus.update(
+            NowPlayingDreamBus.updateSource(
+                de.faserf.wallpaperstyle.MediaWallpaperSource.INTEGRATED_MUSIC,
                 DreamNowPlayingSnapshot(
                     title = track.title,
                     artist = track.artist,
+                    album = track.album,
                     artworkUrl = track.artworkUrl,
                     lyricLine = lyric,
                     positionMs = posMs,
                     durationMs = playerUi.durationMs.coerceAtLeast(track.durationMs),
                     isPlaying = true,
+                    source = de.faserf.wallpaperstyle.MediaWallpaperSource.INTEGRATED_MUSIC,
+                    playbackStatus = de.faserf.wallpaperstyle.MediaPlaybackStatus.PLAYING,
                 ),
             )
             delay(500L)

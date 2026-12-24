@@ -150,6 +150,7 @@ internal object EcosystemConfigPatch {
             recommendation = RecommendationConfig.applyPatch(cur.recommendation, obj),
             alwaysOnFleetBridge = obj.optBoolean("always_on_fleet_bridge", cur.alwaysOnFleetBridge),
             modularNav = ModularMediaNavConfig.applyPatch(cur.modularNav, obj),
+            dynamicWallpaper = DynamicWallpaperConfig.applyPatch(cur.dynamicWallpaper, obj),
         )
     }
 }

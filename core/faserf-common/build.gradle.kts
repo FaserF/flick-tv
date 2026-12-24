@@ -24,6 +24,7 @@ dependencies {
     api("de.faserf:compose-designsystem:10.0.0")
     api("de.faserf:ecosystem-core:10.0.0")
     api("de.faserf:recommendation-core:10.0.0")
+    api("de.faserf:wallpaper-style-core:10.0.0")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-unit")

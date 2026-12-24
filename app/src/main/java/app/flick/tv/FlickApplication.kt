@@ -53,6 +53,10 @@ class FlickApplication : Application(), ImageLoaderFactory {
             }
             runCatching { CinemaWatchNextSyncWorker.schedulePeriodic(this@FlickApplication) }
             runCatching {
+                val isTv = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
+                if (!isTv) app.flick.tv.style.DynamicLockscreenWallpaperController.start(this@FlickApplication)
+            }
+            runCatching {
                 UpdateWorker.schedule(
                     context = this@FlickApplication,
                     ownerRepo = "FaserF/smarthome-launcher",
