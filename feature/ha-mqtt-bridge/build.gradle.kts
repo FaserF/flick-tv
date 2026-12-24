@@ -33,4 +33,6 @@ dependencies {
     implementation("dev.mobile:dadb:1.2.10")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("io.mockk:mockk:1.13.13")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
 }
