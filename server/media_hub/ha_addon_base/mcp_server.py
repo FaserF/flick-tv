@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """FastAPI Streamable HTTP adapter for Media Hub MCP servers."""
 
-from __future__ import annotations
-
 import logging
 import os
 import secrets

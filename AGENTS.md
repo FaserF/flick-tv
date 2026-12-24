@@ -103,11 +103,12 @@ Privacy-safe access patterns for fast launcher, Hub, and companion HA testing (n
 
 | Target / Tool | Access Pattern | Best Used For |
 |---|---|---|
-| **SSH: `dell-worker`** | `ssh dell-worker` (often already local) | Gradle/Android builds, `web/` Playwright checks, and Python `pytest` runs |
-| **SSH: `oracle-vm`** | `ssh oracle-vm` | Hermes Hub server (`:8090`), live container logs, and 24/7 ARM64 Android testbed host |
-| **SSH: `ha`** | `ssh ha` | Home Assistant OS `/config` checks, MQTT bridge verification, and `ha-smarthome-launcher` dev tests |
+| **Remote Exec (`mcphub_remote.py`)** | `python3 scripts/mcphub_remote.py exec <host> "<cmd>"` (from `repo-template`) | MCPHub-first remote execution with smart compaction + `.raw` recovery and automatic native SSH fallback |
+| **SSH: `dell-worker`** | MCPHub `dell` first, fallback `ssh dell-worker` | Gradle/Android builds, `web/` Playwright checks, and Python `pytest` runs |
+| **SSH: `oracle-vm`** | MCPHub (when mapped), fallback `ssh oracle-vm` | Hermes Hub server (`:8090`), live container logs, and 24/7 ARM64 Android testbed host |
+| **SSH: `ha`** | HA MCPHub / `ha-api` first, fallback `ssh ha` | Home Assistant OS `/config` checks, MQTT bridge verification, and `ha-smarthome-launcher` dev tests |
 | **ADB via MCPHub** | MCPHub ADB toolset or testbed TCP `:5555` | Install debug APKs, capture screenshots, inspect UI hierarchy, and pull `logcat` on the virtual testbed |
-| **MCPHub Gateway** | `$MCPHUB_URL` (`Authorization: Bearer $MCPHUB_TOKEN`) | Unified MCP access (ADB, HA, GitHub, Playwright, docs) without local per-server secrets |
+| **MCPHub Gateway** | `$MCPHUB_URL` (`Authorization: Bearer $MCPHUB_TOKEN`) | Unified MCP access (ADB, HA, GitHub, Playwright, docs) without local per-server secrets; supports `MCPHUB_USE_INFISICAL=true` |
 | **HA Dev Add-on / Instance** | Dev add-on + `ha-api states --compact <filter>` / `ha-api logs --tail 30 --level error` | Fast state/entity/log verification for `ha-mqtt-bridge` and voice/launcher webhooks |
 | **Infisical** | `$INFISICAL_HOST` / `infisical run -- ...` | Inject API/bot tokens for local Hub (`server/hermes_hub`) and E2E tests; never write raw secrets to `.env` |
 
@@ -120,5 +121,5 @@ Privacy-safe access patterns for fast launcher, Hub, and companion HA testing (n
 ## Tooling, MCPHub & Template-First Centralization (`v10`)
 
 * **Local `gh` CLI First:** Always use local `gh` CLI subcommands (`gh pr`, `gh issue`, `gh run`, `gh workflow`, `gh release`, `gh repo`) with `--json` / `--jq` for GitHub operations (`gh api` only when no subcommand exists).
-* **MCPHub MCP for External Integrations:** Route external tool and service calls (Home Assistant, ADB, Playwright, docs, search, external APIs) exclusively through MCPHub (`$MCPHUB_URL` with `Authorization: Bearer $MCPHUB_TOKEN`). Do not spawn duplicate local MCP servers or hardcode credentials.
+* **MCPHub-First Strategy (Infisical + SSH Fallback):** Prefer MCPHub (`$MCPHUB_URL`, `Authorization: Bearer $MCPHUB_TOKEN`, optional `MCPHUB_USE_INFISICAL=true`) for external services and remote host execution via `scripts/mcphub_remote.py` (smart compaction with `.raw` recovery) whenever it saves tokens or centralizes auth. Keep native SSH (`ssh <alias>`) as fallback if MCPHub is unreachable. Never spawn duplicate local MCP servers or hardcode credentials.
 * **Template-First (`FaserF/repo-template` SSoT):** Centralize reusable CI workflows (`reusable-*.yml@v10`), design tokens (`@faserf/tokens@10`), UI kits (`@faserf/*`), SDKs (`faserf-*`), and resilient HTTP clients in [`FaserF/repo-template`](https://github.com/FaserF/repo-template). If a shared capability is missing there, implement it in `FaserF/repo-template` first — **push directly to `main` when acting as repository owner (`FaserF`), or open a focused Pull Request for everyone else** — and run guided `/grill-me` playbooks via `prompts/` (`python3 scripts/run_prompt.py`).
