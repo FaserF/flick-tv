@@ -17,6 +17,8 @@ internal class MpvPropertyObserver(
     private val onFormatRejected: () -> Unit,
     private val onPreloadedHook: (MpvPlayer, Long) -> Unit,
     private val currentLoadId: () -> Long,
+    private val onOpenFailure: (errorCode: Int?, reason: String) -> Unit = { _, _ -> },
+    private val onLogMessage: (prefix: String, level: String, redactedText: String) -> Unit = { _, _, _ -> },
 ) : MpvPlayer.Listener {
 
     @Volatile
@@ -86,19 +88,29 @@ internal class MpvPropertyObserver(
                     onFirstFrame()
                 }
             }
-            is MpvEvent.EndFile -> update {
-                val msg = if (event.reason == EndFileReason.Error) {
+            is MpvEvent.EndFile -> {
+                val rawMsg = if (event.reason == EndFileReason.Error) {
                     event.errorMessage ?: event.error?.let { err -> "Playback error: $err" } ?: "Playback error"
                 } else {
                     null
                 }
-                it.copy(
-                    loaded = false,
-                    eof = event.reason == EndFileReason.Eof,
-                    error = msg,
-                )
+                val redactedMsg = rawMsg?.let(MpvRedactor::redact)
+                update {
+                    it.copy(
+                        loaded = false,
+                        eof = event.reason == EndFileReason.Eof,
+                        error = redactedMsg,
+                    )
+                }
+                if (redactedMsg != null) {
+                    onOpenFailure(event.error?.code, redactedMsg)
+                }
             }
-            is MpvEvent.LogMessage -> Unit
+            is MpvEvent.LogMessage -> onLogMessage(
+                event.prefix,
+                event.level.name,
+                MpvRedactor.redact(event.text),
+            )
         }
     }
 

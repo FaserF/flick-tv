@@ -87,22 +87,175 @@ jobs:
             timeout 60 git clone --depth 1 "https://github.com/${SUBMODULE_REPO}.git" upstream/SharedModules
           fi
 
-      - name: Patch youtubeapi to strip j2v8 and modernize SDK settings
+      - name: Patch youtubeapi to strip j2v8, inject JavaScriptSandbox/WebView shim, and modernize SDK settings
         if: steps.check.outputs.should_build == 'true'
         run: |
           python3 - <<'PY'
-          import pathlib, re
+          import pathlib, re, sys
+
           root = pathlib.Path("upstream/MediaServiceCore")
           for removed in root.rglob("libj2v8.so"):
               print(f"Removing {removed}")
               removed.unlink()
-          yt = root / "youtubeapi" / "build.gradle"
-          t = yt.read_text(encoding="utf-8")
-          t = re.sub(r"(?m)^\s*(?:stbeta|ststable|stfdroid)Implementation[^\n]*j2v8[^\n]*\r?\n", "", t)
-          t = re.sub(r"(?m)^\s*implementation[^\n]*com\.eclipsesource\.j2v8[^\n]*\r?\n", "", t)
-          t = re.sub(r"compileSdkVersion\s+[^\n]+", "compileSdkVersion 35", t)
-          t = re.sub(r"targetSdkVersion\s+[^\n]+", "targetSdkVersion 35", t)
-          yt.write_text(t, encoding="utf-8")
+
+          for gradle_file in root.rglob("build.gradle*"):
+              t = gradle_file.read_text(encoding="utf-8")
+              orig = t
+              t = re.sub(
+                  r"(?m)^\s*(?:stbeta|ststable|stfdroid|api|implementation|compileOnly|runtimeOnly)\b[^\n]*(?:j2v8|eclipsesource\.v8)[^\n]*\r?\n",
+                  "",
+                  t,
+              )
+              if gradle_file == root / "youtubeapi" / "build.gradle":
+                  t = re.sub(r"compileSdkVersion\s+[^\n]+", "compileSdkVersion 35", t)
+                  t = re.sub(r"targetSdkVersion\s+[^\n]+", "targetSdkVersion 35", t)
+                  if "androidx.javascriptengine:javascriptengine" not in t:
+                      t = re.sub(
+                          r"(dependencies\s*\{)",
+                          r"\1\n    implementation 'androidx.javascriptengine:javascriptengine:1.0.0-beta01'\n    implementation 'androidx.webkit:webkit:1.12.1'",
+                          t,
+                          count=1,
+                      )
+              if t != orig:
+                  gradle_file.write_text(t, encoding="utf-8")
+                  print(f"Patched Gradle file: {gradle_file}")
+
+          def render_js_eval_body(cls_name: str, singleton: bool) -> str:
+              singleton_block = (
+                  f"    private static final {cls_name} INSTANCE = new {cls_name}();\n"
+                  f"    public static {cls_name} instance() {{ return INSTANCE; }}\n"
+                  "    public void kill() { closeSandbox(); }\n"
+              ) if singleton else ""
+              return (
+                  "import android.content.Context;\n"
+                  "import android.os.Handler;\n"
+                  "import android.os.Looper;\n"
+                  "import android.webkit.WebSettings;\n"
+                  "import android.webkit.WebView;\n"
+                  "import androidx.javascriptengine.JavaScriptIsolate;\n"
+                  "import androidx.javascriptengine.JavaScriptSandbox;\n"
+                  "import java.util.List;\n"
+                  "import java.util.concurrent.CountDownLatch;\n"
+                  "import java.util.concurrent.TimeUnit;\n"
+                  "import java.util.concurrent.atomic.AtomicReference;\n\n"
+                  "// Patched by update-mediaservicecore.yml: replaces com.eclipsesource.v8 with 16 KB aligned JavaScriptSandbox/WebView.\n"
+                  f"public final class {cls_name} {{\n"
+                  "    private static volatile Context sAppContext;\n"
+                  "    private static volatile JavaScriptSandbox sSandbox;\n"
+                  f"{singleton_block}"
+                  "    public static void init(Context context) {\n"
+                  "        if (context != null) sAppContext = context.getApplicationContext();\n"
+                  "    }\n\n"
+                  "    public static void closeSandbox() {\n"
+                  "        JavaScriptSandbox sb = sSandbox;\n"
+                  "        sSandbox = null;\n"
+                  "        if (sb != null) sb.close();\n"
+                  "    }\n\n"
+                  "    public static String evaluate(String script, String fnName, String input) {\n"
+                  "        String escaped = input == null ? \"\" : input.replace(\"\\\\\", \"\\\\\\\\\").replace(\"\\\"\", \"\\\\\\\"\");\n"
+                  "        String combined = (script == null ? \"\" : script) + \"\\n;\" + fnName + \"(\\\"\" + escaped + \"\\\");\";\n"
+                  "        return evalInternal(combined);\n"
+                  "    }\n\n"
+                  "    public String evaluate(String source) { return evalInternal(source); }\n"
+                  "    public String evaluateWithErrors(String source) { return evalInternal(source); }\n"
+                  "    public String evaluate(List<String> sources) {\n"
+                  "        if (sources == null || sources.isEmpty()) return null;\n"
+                  "        StringBuilder sb = new StringBuilder();\n"
+                  "        for (String s : sources) { if (s != null) sb.append(s).append(';'); }\n"
+                  "        return evalInternal(sb.toString());\n"
+                  "    }\n\n"
+                  "    private static String evalInternal(final String script) {\n"
+                  "        if (script == null || script.trim().isEmpty()) return null;\n"
+                  "        Context ctx = sAppContext;\n"
+                  "        if (ctx != null && JavaScriptSandbox.isSupported()) {\n"
+                  "            try {\n"
+                  "                JavaScriptSandbox sb = sSandbox;\n"
+                  "                if (sb == null) {\n"
+                  "                    sb = JavaScriptSandbox.createConnectedInstanceAsync(ctx).get(5, TimeUnit.SECONDS);\n"
+                  "                    sSandbox = sb;\n"
+                  "                }\n"
+                  "                try (JavaScriptIsolate isolate = sb.createIsolate()) {\n"
+                  "                    return isolate.evaluateJavaScriptAsync(script).get(5, TimeUnit.SECONDS);\n"
+                  "                }\n"
+                  "            } catch (Exception ignored) {\n"
+                  "                // Fall back to headless WebView below when sandbox is unavailable.\n"
+                  "            }\n"
+                  "        }\n"
+                  "        if (ctx == null) return null;\n"
+                  "        final CountDownLatch latch = new CountDownLatch(1);\n"
+                  "        final AtomicReference<String> out = new AtomicReference<>(null);\n"
+                  "        new Handler(Looper.getMainLooper()).post(() -> {\n"
+                  "            WebView wv = null;\n"
+                  "            try {\n"
+                  "                wv = new WebView(ctx);\n"
+                  "                WebSettings st = wv.getSettings();\n"
+                  "                st.setJavaScriptEnabled(true);\n"
+                  "                st.setAllowFileAccess(false);\n"
+                  "                st.setBlockNetworkLoads(true);\n"
+                  "                final WebView ref = wv;\n"
+                  "                ref.evaluateJavascript(script, val -> {\n"
+                  "                    out.set(val == null || \"null\".equals(val) ? null : val.replaceAll(\"^\\\"|\\\"$\", \"\"));\n"
+                  "                    ref.destroy();\n"
+                  "                    latch.countDown();\n"
+                  "                });\n"
+                  "            } catch (Exception ex) {\n"
+                  "                if (wv != null) wv.destroy();\n"
+                  "                latch.countDown();\n"
+                  "            }\n"
+                  "        });\n"
+                  "        try { latch.await(5, TimeUnit.SECONDS); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }\n"
+                  "        return out.get();\n"
+                  "    }\n"
+                  "}\n"
+              )
+
+          yt_dir = root / "youtubeapi"
+          for src in list(yt_dir.rglob("*.java")) + list(yt_dir.rglob("*.kt")):
+              text = src.read_text(encoding="utf-8")
+              if not any(tok in text for tok in ("com.eclipsesource.v8", "com.eclipsesource.j2v8", "V8ChallengeProvider", "V8Runtime")):
+                  continue
+              if src.name in ("V8ChallengeProvider.java", "V8Runtime.java"):
+                  pkg_match = re.search(r"(?m)^package\s+([^;]+);", text)
+                  pkg_line = f"package {pkg_match.group(1)};\n\n" if pkg_match else ""
+                  cls = src.stem
+                  src.write_text(pkg_line + render_js_eval_body(cls, singleton=(cls == "V8Runtime")), encoding="utf-8")
+                  print(f"Replaced {src} with JavaScriptSandbox/WebView shim")
+              elif src.name == "V8ChallengeProvider.kt":
+                  pkg_match = re.search(r"(?m)^package\s+([^\s]+)", text)
+                  pkg_line = f"package {pkg_match.group(1)}\n\n" if pkg_match else ""
+                  src.write_text(
+                      pkg_line
+                      + "import android.content.Context\n"
+                      + "import androidx.javascriptengine.JavaScriptSandbox\n"
+                      + "import java.util.concurrent.TimeUnit\n\n"
+                      + "object V8ChallengeProvider {\n"
+                      + "    @Volatile private var appContext: Context? = null\n"
+                      + "    fun init(context: Context) { appContext = context.applicationContext }\n"
+                      + "    fun evaluate(script: String, fnName: String, input: String): String? {\n"
+                      + "        val ctx = appContext ?: return null\n"
+                      + "        if (!JavaScriptSandbox.isSupported()) return null\n"
+                      + "        val escaped = input.replace(\"\\\\\", \"\\\\\\\\\").replace(\"\\\"\", \"\\\\\\\"\")\n"
+                      + "        val sb = JavaScriptSandbox.createConnectedInstanceAsync(ctx).get(5, TimeUnit.SECONDS)\n"
+                      + "        return sb.use { it.createIsolate().use { iso -> iso.evaluateJavaScriptAsync(\"$script\\n;$fnName(\\\"$escaped\\\");\").get(5, TimeUnit.SECONDS) } }\n"
+                      + "    }\n"
+                      + "}\n",
+                      encoding="utf-8",
+                  )
+                  print(f"Replaced {src} with Kotlin JavaScriptSandbox shim")
+              else:
+                  cleaned = re.sub(r"(?m)^import\s+com\.eclipsesource\.(?:j2v8|v8)\.[^;\n]+;?\r?\n", "", text)
+                  cleaned = re.sub(r"\bV8ScriptExecutionException\b|\bV8ScriptException\b|\bV8RuntimeException\b", "RuntimeException", cleaned)
+                  if cleaned != text:
+                      src.write_text(cleaned, encoding="utf-8")
+                      print(f"Stripped com.eclipsesource.v8 imports/exceptions from {src}")
+
+          leftovers = [
+              str(p) for p in list(yt_dir.rglob("*.java")) + list(yt_dir.rglob("*.kt"))
+              if "com.eclipsesource.v8" in p.read_text(encoding="utf-8") or "com.eclipsesource.j2v8" in p.read_text(encoding="utf-8")
+          ]
+          if leftovers:
+              sys.exit("::error::Residual com.eclipsesource.v8 references remain in: " + ", ".join(leftovers))
+
           constants = pathlib.Path("upstream/SharedModules/constants.gradle")
           if constants.exists():
               c = constants.read_text(encoding="utf-8")

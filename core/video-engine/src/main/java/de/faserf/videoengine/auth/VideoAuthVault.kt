@@ -13,6 +13,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
@@ -58,7 +59,7 @@ class SharedPrefsVideoKeyValueStore(private val prefs: SharedPreferences) : Vide
     }
 }
 
-/** TV OAuth Device-Code auth vault with encrypted persistence and cross-device sync serialization. */
+/** TV OAuth Device-Code auth vault with multi-account switching, encrypted persistence, and sync serialization. */
 class VideoAuthVault(
     private val store: VideoKeyValueStore = InMemoryVideoKeyValueStore(),
     private val httpClient: OkHttpClient = defaultClient,
@@ -69,25 +70,113 @@ class VideoAuthVault(
     fun currentSession(): VideoAuthSession? =
         store.getString(KEY_SESSION)?.takeIf { it.isNotBlank() }?.let(::decodeSession)
 
+    fun listAccounts(): List<VideoAuthSession> {
+        val raw = store.getString(KEY_ACCOUNTS)
+        val parsed = if (!raw.isNullOrBlank()) {
+            runCatching {
+                val arr = JSONArray(raw)
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val obj = arr.optJSONObject(i) ?: continue
+                        decodeSession(obj.toString())?.let { if (it.isValid) add(it) }
+                    }
+                }
+            }.onFailure { err ->
+                FaserfLogger.w(TAG, "Failed decoding accounts list: ${err.message}", err)
+            }.getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
+        if (parsed.isNotEmpty()) return parsed
+        val legacy = currentSession() ?: return emptyList()
+        return if (legacy.isValid) listOf(legacy) else emptyList()
+    }
+
+    fun activeAccountId(): String? =
+        store.getString(KEY_ACTIVE_ACCOUNT)?.takeIf { it.isNotBlank() }
+            ?: currentSession()?.resolvedAccountId
+
     fun saveSession(session: VideoAuthSession) {
-        store.putString(KEY_SESSION, encodeSession(session).toString())
+        val id = session.resolvedAccountId
+        val normalized = if (session.accountId.isBlank()) session.copy(accountId = id) else session
+        val updated = listAccounts().filterNot { it.resolvedAccountId.equals(id, ignoreCase = true) } + normalized
+        persistAccounts(updated, activeId = id)
+    }
+
+    fun switchAccount(accountId: String): VideoAuthSession? {
+        val target = listAccounts().firstOrNull { it.resolvedAccountId.equals(accountId.trim(), ignoreCase = true) }
+            ?: return null
+        store.putString(KEY_ACTIVE_ACCOUNT, target.resolvedAccountId)
+        store.putString(KEY_SESSION, encodeSession(target).toString())
+        return target
+    }
+
+    fun removeAccount(accountId: String): Boolean {
+        val cleanId = accountId.trim()
+        val accounts = listAccounts()
+        val remaining = accounts.filterNot { it.resolvedAccountId.equals(cleanId, ignoreCase = true) }
+        if (remaining.size == accounts.size) return false
+        val wasActive = activeAccountId()?.equals(cleanId, ignoreCase = true) == true
+        if (remaining.isEmpty()) {
+            signOut()
+        } else {
+            val nextActive = if (wasActive) remaining.first().resolvedAccountId else activeAccountId() ?: remaining.first().resolvedAccountId
+            persistAccounts(remaining, activeId = nextActive)
+        }
+        return true
     }
 
     fun signOut() {
         store.remove(KEY_SESSION)
+        store.remove(KEY_ACCOUNTS)
+        store.remove(KEY_ACTIVE_ACCOUNT)
     }
 
     fun exportSyncJson(): String {
         val session = currentSession() ?: return "{}"
-        return encodeSession(session).toString()
+        val encoded = encodeSession(session)
+        val accounts = listAccounts()
+        if (accounts.size > 1) {
+            encoded.put("active_account_id", session.resolvedAccountId)
+            encoded.put("accounts", JSONArray().apply { accounts.forEach { put(encodeSession(it)) } })
+        }
+        return encoded.toString()
     }
 
     fun importSyncJson(rawJson: String): VideoAuthSession? {
         if (rawJson.isBlank() || rawJson.trim() == "{}") return null
+        val root = runCatching { JSONObject(rawJson) }.getOrNull() ?: return null
+        val accountsArr = root.optJSONArray("accounts")
+        if (accountsArr != null && accountsArr.length() > 0) {
+            val imported = buildList {
+                for (i in 0 until accountsArr.length()) {
+                    val obj = accountsArr.optJSONObject(i) ?: continue
+                    decodeSession(obj.toString())?.let { if (it.isValid) add(it) }
+                }
+            }
+            if (imported.isEmpty()) return null
+            val desiredActive = root.optString("active_account_id").ifBlank { root.optString("activeAccountId") }
+            val active = imported.firstOrNull { it.resolvedAccountId.equals(desiredActive, ignoreCase = true) } ?: imported.first()
+            persistAccounts(imported, activeId = active.resolvedAccountId)
+            return active
+        }
         val decoded = decodeSession(rawJson) ?: return null
         if (!decoded.isValid) return null
         saveSession(decoded)
         return decoded
+    }
+
+    private fun persistAccounts(accounts: List<VideoAuthSession>, activeId: String) {
+        val arr = JSONArray().apply { accounts.forEach { put(encodeSession(it)) } }
+        store.putString(KEY_ACCOUNTS, arr.toString())
+        val active = accounts.firstOrNull { it.resolvedAccountId.equals(activeId, ignoreCase = true) } ?: accounts.firstOrNull()
+        if (active != null) {
+            store.putString(KEY_ACTIVE_ACCOUNT, active.resolvedAccountId)
+            store.putString(KEY_SESSION, encodeSession(active).toString())
+        } else {
+            store.remove(KEY_ACTIVE_ACCOUNT)
+            store.remove(KEY_SESSION)
+        }
     }
 
     suspend fun startDeviceCodeFlow(clientId: String): DeviceCodeChallenge? = withContext(Dispatchers.IO) {
@@ -194,15 +283,14 @@ class VideoAuthVault(
     companion object {
         private const val TAG = "VideoAuthVault"
         private const val KEY_SESSION = "youtube_oauth_session"
+        private const val KEY_ACCOUNTS = "youtube_oauth_accounts"
+        private const val KEY_ACTIVE_ACCOUNT = "youtube_oauth_active_account"
         const val DEFAULT_DEVICE_CODE_URL = "https://oauth2.googleapis.com/device/code"
         const val DEFAULT_TOKEN_URL = "https://oauth2.googleapis.com/token"
         const val DEFAULT_SCOPE = "https://www.googleapis.com/auth/youtube.readonly"
 
         private val defaultClient: OkHttpClient by lazy {
-            OkHttpClient.Builder()
-                .connectTimeout(6, TimeUnit.SECONDS)
-                .readTimeout(10, TimeUnit.SECONDS)
-                .build()
+            OkHttpClient.Builder().connectTimeout(6, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).build()
         }
 
         fun encodeSession(s: VideoAuthSession): JSONObject = JSONObject().apply {
@@ -213,6 +301,8 @@ class VideoAuthVault(
             put("scope", s.scope)
             put("account_name", s.accountName)
             put("account_email", s.accountEmail)
+            if (s.avatarUrl.isNotBlank()) put("avatar_url", s.avatarUrl)
+            put("account_id", s.resolvedAccountId)
             put("client_id", s.clientId)
             if (s.clientSecret.isNotBlank()) put("client_secret", s.clientSecret)
             put("updated_at", s.updatedAtEpochSec)
@@ -226,8 +316,10 @@ class VideoAuthVault(
                 expiresAtEpochSec = obj.optLong("expires_at", 0L),
                 tokenType = obj.optString("token_type", "Bearer"),
                 scope = obj.optString("scope", ""),
-                accountName = obj.optString("account_name", ""),
-                accountEmail = obj.optString("account_email", ""),
+                accountName = obj.optString("account_name", obj.optString("accountName", "")),
+                accountEmail = obj.optString("account_email", obj.optString("accountEmail", "")),
+                avatarUrl = obj.optString("avatar_url", obj.optString("avatarUrl", "")),
+                accountId = obj.optString("account_id", obj.optString("accountId", "")),
                 clientId = obj.optString("client_id", ""),
                 clientSecret = obj.optString("client_secret", ""),
                 updatedAtEpochSec = obj.optLong("updated_at", 0L),

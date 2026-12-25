@@ -13,10 +13,10 @@ licensed under **GPL-3.0-only**.
 License text: `app/src/main/assets/licenses/gpl/GPL-3.0.txt`.
 
 ### mpv-build (`edde746/mpv-build`, GPL-3.0-only)
-Native Android AAR (`mpv-android-10c39b0c58d9.aar`), Windows libmpv binaries, subtitle fonts AAR
+Native Android AAR (`mpv-android-0575ae542b23.aar`), Windows & Linux libmpv binaries, subtitle fonts AAR
 (`mpv-subtitle-fonts-1.0.0.aar`), JNI glue (`com.edde746.mpv.*`), and Kotlin engine core/Android
 sources are sourced from [edde746/mpv-build](https://github.com/edde746/mpv-build)
-(commit `731c8d2ba727e5192ff12325e9e8d8505ccc2366`), licensed under **GPL-3.0-only**.
+(commit `ccd64e7aa14aa76b1c2d41ccf8d708aa56ac1484`), licensed under **GPL-3.0-only**.
 Complete per-library licenses are extracted from the pinned AAR into `assets/licenses/` at build time
 and mirrored under `app/src/main/assets/licenses/mpv-stack/`.
 

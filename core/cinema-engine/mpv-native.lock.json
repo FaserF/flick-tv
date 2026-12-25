@@ -1,13 +1,13 @@
 {
   "formatVersion": 1,
   "repo": "edde746/mpv-build",
-  "commit": "731c8d2ba727e5192ff12325e9e8d8505ccc2366",
+  "commit": "ccd64e7aa14aa76b1c2d41ccf8d708aa56ac1484",
   "artifacts": {
     "androidAar": {
-      "asset": "mpv-android-10c39b0c58d9.aar",
-      "url": "https://github.com/edde746/mpv-build/releases/download/binaries-4841a70f1a0d/mpv-android-10c39b0c58d9.aar",
-      "sha256": "1c4d7d5d17b99daa7a50443b07b8316cc4684e63a28408afd633889e288fe394",
-      "key": "10c39b0c58d9",
+      "asset": "mpv-android-0575ae542b23.aar",
+      "url": "https://github.com/edde746/mpv-build/releases/download/binaries-82d012298b0d/mpv-android-0575ae542b23.aar",
+      "sha256": "b582eec9798bbac92a00aefd3a877a25e0d63053eda67be023037fc02cee5d7c",
+      "key": "0575ae542b23",
       "abis": [
         "arm64-v8a",
         "armeabi-v7a",

@@ -1,10 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.cinema.engine.mpv
 
-import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
-import android.view.Surface
-import com.edde746.mpv.MpvPlaceholderSurface
 import com.edde746.mpv.MpvPlayer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
@@ -33,9 +31,8 @@ class MpvPlayerEngine(
     private val released = AtomicBoolean(false)
     private val loadIdCounter = AtomicLong(0L)
     private val holdTokenCounter = AtomicLong(0L)
-    private val videoGenCounter = AtomicLong(0L)
-    private val osdGenCounter = AtomicLong(0L)
     private val decoderHolds = DecoderHoldGate()
+    private val trackAudioOps = MpvTrackAndAudioOps(options.events)
     private val voController = MpvVoController(
         context = appContext,
         userConfig = options.userConfig,
@@ -43,41 +40,30 @@ class MpvPlayerEngine(
         dolbyVisionOutputAllowed = options.dolbyVisionOutput,
         log = log,
     )
-    private val frameRateVote = SurfaceFrameRateVote<Surface> { surface, rate ->
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && surface.isValid) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                surface.setFrameRate(
-                    rate,
-                    Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
-                    Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS,
-                )
-            } else {
-                surface.setFrameRate(rate, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
-            }
-        }
-    }
+    private val surfaceController = MpvSurfaceController(
+        osdRenderScale = options.osdRenderScale,
+        submit = ::submit,
+        currentVoProvider = { state().currentVo },
+    )
 
     @Volatile private var listener: PlayerEngineListener? = null
     @Volatile private var player: MpvPlayer? = null
-    @Volatile private var placeholder: MpvPlaceholderSurface? = null
-    @Volatile private var videoSurface: Surface? = null
-    @Volatile private var osdSurface: Surface? = null
-    @Volatile private var videoView: MpvVideoView? = null
     @Volatile private var currentLoadId: Long = 0L
+    @Volatile private var lastRequestedUrl: String = ""
     @Volatile private var heldForDisplay: Boolean = false
     @Volatile private var wasPausedBeforeHold: Boolean = false
     @Volatile private var steadyBudget: DemuxerBudget? = null
     @Volatile private var appliedBudget: DemuxerBudget? = null
+    @Volatile private var activeSubFontsDir: File? = null
+    @Volatile private var activeUserConfig: MpvUserConfig = options.userConfig
 
-    private var audioState = AudioState()
-    private var centerChannelBoostDb: Double = 0.0
     private val engineDecoderOptions = linkedMapOf<String, String>()
+    val openFailureLog: OpenFailureLog = OpenFailureLog()
+    val userSubtitleFontStore: MpvSubtitleFontStore = CinemaSubtitleFontAssets.userFontStore(appContext)
 
     private val observer = MpvPropertyObserver(
         onStateChanged = { state ->
-            frameRateVote.onFrameRate((state.video?.fps ?: 0.0).toFloat())
-            frameRateVote.onPlaybackSpeed(state.speed.toFloat())
-            frameRateVote.onRunning(state.loaded && !state.paused && !heldForDisplay)
+            surfaceController.onStateChanged(state, heldForDisplay)
             listener?.onState(state)
         },
         onFileOpened = { loadId -> options.events?.onFileOpened(loadId) },
@@ -97,6 +83,22 @@ class MpvPlayerEngine(
         },
         onPreloadedHook = ::handlePreloadedHook,
         currentLoadId = { currentLoadId },
+        onOpenFailure = { errorCode, reason ->
+            val current = state()
+            openFailureLog.record(
+                url = lastRequestedUrl,
+                reason = reason,
+                vo = current.currentVo.orEmpty(),
+                hwdec = current.hwdec.orEmpty(),
+                errorCode = errorCode,
+                codec = current.video?.codec.orEmpty(),
+            )
+        },
+        onLogMessage = { prefix, level, redactedText ->
+            if (level.equals("Error", ignoreCase = true) || level.equals("Fatal", ignoreCase = true)) {
+                log.w(TAG, "mpv[$prefix]: $redactedText")
+            }
+        },
     )
 
     init {
@@ -113,71 +115,13 @@ class MpvPlayerEngine(
         listener?.onState(observer.state)
     }
 
-    fun attach(view: MpvVideoView) {
-        videoView = view
-        view.setOsdRenderScale(options.osdRenderScale)
-        view.applySurfaceHints(voController.surfaceHints())
-        view.setHostListener(object : MpvVideoView.HostListener {
-            override fun onVideoSurfaceAvailable(surface: Surface, width: Int, height: Int) {
-                videoSurface = surface
-                frameRateVote.onSurfaceChanged(surface)
-                rebindSurfaces()
-            }
-
-            override fun onVideoSurfaceChanged(width: Int, height: Int) {
-                submit("surface-size") { p -> p.setProperty("android-surface-size", "${width}x$height") }
-            }
-
-            override fun onVideoSurfaceDestroyed() {
-                videoSurface = null
-                frameRateVote.onSurfaceChanged(null)
-                rebindSurfaces()
-            }
-
-            override fun onOsdSurfaceAvailable(surface: Surface, width: Int, height: Int) {
-                osdSurface = surface
-                rebindSurfaces()
-            }
-
-            override fun onOsdSurfaceDestroyed() {
-                osdSurface = null
-                rebindSurfaces()
-            }
-        })
-    }
-
-    fun detach(view: MpvVideoView) {
-        if (videoView === view) {
-            view.setHostListener(null)
-            videoView = null
-            videoSurface = null
-            osdSurface = null
-            frameRateVote.onSurfaceChanged(null)
-            rebindSurfaces()
-        }
-    }
-
-    private fun rebindSurfaces() {
-        submit("attach-surfaces") { p ->
-            val targetVideo = videoSurface?.takeIf(Surface::isValid)
-                ?: placeholder?.surface?.takeIf(Surface::isValid)
-                ?: return@submit
-            val targetOsd = osdSurface?.takeIf(Surface::isValid)
-            p.attachSurfaces(
-                surface = targetVideo,
-                osdSurface = targetOsd,
-                videoGeneration = videoGenCounter.incrementAndGet(),
-                osdGeneration = osdGenCounter.incrementAndGet(),
-                videoOutput = state().currentVo,
-            )
-        }
-    }
+    fun attach(view: MpvVideoView) = surfaceController.attach(view, voController.surfaceHints())
+    fun detach(view: MpvVideoView) = surfaceController.detach(view)
 
     private fun handlePreloadedHook(p: MpvPlayer, hookId: Long) {
         val hold = decoderHolds.take(currentLoadId)
         if (hold != null) {
-            val video = observer.state.video
-            hold.answer(video)
+            hold.answer(observer.state.video)
             try {
                 runBlocking { withTimeoutOrNull(DECODER_HOLD_TIMEOUT_MS) { hold.released.await() } }
             } finally {
@@ -190,20 +134,11 @@ class MpvPlayerEngine(
     override fun load(request: LoadRequest): Long {
         val id = loadIdCounter.incrementAndGet()
         currentLoadId = id
+        lastRequestedUrl = request.url
         decoderHolds.onLoad(id)
         options.events?.onLoad()
         submit("load") { p ->
-            voController.resetForNewFile()
-            p.setProperty("start", if (request.startSeconds > 0.0) request.startSeconds.toString() else "none")
-            if (request.headers.isNotEmpty()) {
-                p.setProperty("http-header-fields", MpvOptions.formatHeaders(request.headers))
-            }
-            request.hwdecOverride?.let { p.setProperty("hwdec", it) }
-            request.options.forEach { (k, v) -> if (!options.userConfig.overrides(k)) p.setProperty(k, v) }
-            p.setProperty("pause", if (request.autoPlay && !heldForDisplay) "no" else "yes")
-            options.events?.onLoadfile()
-            p.command("loadfile", request.url, "replace")
-            voController.applyShaderChain(p)
+            trackAudioOps.applyLoadRequest(p, request, activeUserConfig, heldForDisplay, voController)
         }
         return id
     }
@@ -247,59 +182,25 @@ class MpvPlayerEngine(
     }
 
     override fun stop() = submit("stop") { it.command("stop") }
-
-    override fun setSpeed(speed: Double) = submit("speed") { p ->
-        val clamped = speed.coerceIn(0.25, 4.0)
-        p.setProperty("speed", clamped.toString())
-        audioState = audioState.copy(speed = clamped)
-        options.events?.onAudioState(audioState)
-    }
-
+    override fun setSpeed(speed: Double) = submit("speed") { trackAudioOps.setSpeed(it, speed) }
     override fun setVolume(volume: Double) =
         submit("volume") { it.setProperty("volume", volume.coerceIn(0.0, options.volumeMax).toString()) }
-
     override fun setMuted(muted: Boolean) = submit("mute") { it.setProperty("mute", if (muted) "yes" else "no") }
     override fun setSubtitleDelay(seconds: Double) = submit("sub-delay") { it.setProperty("sub-delay", seconds.toString()) }
     override fun setAudioDelay(seconds: Double) = submit("audio-delay") { it.setProperty("audio-delay", seconds.toString()) }
-    override fun setSubtitleLift(fraction: Double) {
-        val pos = ((1.0 - fraction.coerceIn(0.0, 0.5)) * 100.0).toInt().coerceIn(50, 100)
-        submit("sub-lift") { it.setProperty("sub-pos", pos.toString()) }
-    }
-
-    override fun setSubtitleStyle(style: SubtitleStyle) = submit("sub-style") { p ->
-        style.font?.takeIf(String::isNotBlank)?.let { p.setProperty("sub-font", it) }
-        p.setProperty("sub-font-size", style.fontSize.toString())
-        p.setProperty("sub-color", style.textColor)
-        p.setProperty("sub-border-color", style.borderColor)
-        p.setProperty("sub-back-color", style.backgroundColor)
-        p.setProperty("sub-border-size", style.borderSize.toString())
-        p.setProperty("sub-pos", style.pos.toString())
-        p.setProperty("sub-margin-y", style.marginY.toString())
-        style.marginX?.let { p.setProperty("sub-margin-x", it.toString()) }
-        style.alignY?.takeIf(String::isNotBlank)?.let { p.setProperty("sub-align-y", it) }
-        style.scale?.let { p.setProperty("sub-scale", it.coerceIn(0.25, 3.0).toString()) }
-        p.setProperty("sub-bold", if (style.bold) "yes" else "no")
-        val assOverride = style.assOverride?.takeIf(String::isNotBlank)
-            ?: if (style.overrideAssStyles) "force" else "no"
-        p.setProperty("sub-ass-override", assOverride)
-    }
-
-    override fun setVideoLayout(layout: VideoLayout) = submit("video-layout") { p ->
-        val view = videoView
-        val aspect = if (view != null && view.height > 0) view.width.toDouble() / view.height else null
-        layout.properties(aspect).forEach { (k, v) -> p.setProperty(k, v) }
-    }
-
-    override fun selectAudioTrack(id: Long) = submit("aid") { it.setProperty("aid", id.toString()) }
-    override fun selectSubtitleTrack(id: Long?) = submit("sid") { it.setProperty("sid", id?.toString() ?: "no") }
-    fun selectSecondarySubtitleTrack(id: Long?) = submit("secondary-sid") { it.setProperty("secondary-sid", id?.toString() ?: "no") }
-    fun setDeinterlace(enabled: Boolean) = submit("deinterlace") { it.setProperty("deinterlace", if (enabled) "yes" else "no") }
-    fun droppedFrames(): Long = (player?.getInt("decoder-frame-drop-count") ?: 0).toLong() + (player?.getInt("frame-drop-count") ?: 0).toLong()
+    override fun setSubtitleLift(fraction: Double) = submit("sub-lift") { trackAudioOps.setSubtitleLift(it, fraction) }
+    override fun setSubtitleStyle(style: SubtitleStyle) = submit("sub-style") { trackAudioOps.setSubtitleStyle(it, style) }
+    override fun setVideoLayout(layout: VideoLayout) =
+        submit("video-layout") { trackAudioOps.setVideoLayout(it, layout, surfaceController.videoView) }
+    override fun selectAudioTrack(id: Long) = submit("aid") { trackAudioOps.selectAudioTrack(it, id) }
+    override fun selectSubtitleTrack(id: Long?) = submit("sid") { trackAudioOps.selectSubtitleTrack(it, id) }
+    fun selectSecondarySubtitleTrack(id: Long?) = submit("secondary-sid") { trackAudioOps.selectSecondarySubtitleTrack(it, id) }
+    fun setDeinterlace(enabled: Boolean) = submit("deinterlace") { trackAudioOps.setDeinterlace(it, enabled) }
+    fun droppedFrames(): Long =
+        (player?.getInt("decoder-frame-drop-count") ?: 0).toLong() + (player?.getInt("frame-drop-count") ?: 0).toLong()
 
     override fun addExternalSubtitle(url: String, title: String?, language: String?, select: Boolean) =
-        submit("sub-add") { p ->
-            p.command("sub-add", url, if (select) "select" else "auto", title.orEmpty(), language.orEmpty())
-        }
+        submit("sub-add") { trackAudioOps.addExternalSubtitle(it, url, title, language, select) }
 
     override fun setShaders(paths: List<String>) {
         voController.setUserShaders(paths)
@@ -317,51 +218,51 @@ class MpvPlayerEngine(
         }
     }
 
-    override fun setAudioNormalization(enabled: Boolean) = submit("audio-norm") { p ->
-        audioState = audioState.copy(normalization = enabled)
-        applyAudioFilters(p)
-        options.events?.onAudioState(audioState)
+    override fun setAudioNormalization(enabled: Boolean) =
+        submit("audio-norm") { trackAudioOps.setAudioNormalization(it, enabled) }
+
+    fun setCenterChannelBoost(boostDb: Double) =
+        submit("audio-center-boost") { trackAudioOps.setCenterChannelBoost(it, boostDb) }
+
+    /** Validates and hot-reloads user-provided `mpv.conf` directives onto the live player. */
+    fun reloadUserConfig(text: String?): MpvConfigValidationResult {
+        val result = MpvConfigValidator.validate(text, log)
+        activeUserConfig = result.config
+        submit("reload-user-config") { p ->
+            result.config.entries.forEach { (key, value) -> p.setProperty(key, value) }
+        }
+        return result
     }
 
-    fun setCenterChannelBoost(boostDb: Double) = submit("audio-center-boost") { p ->
-        centerChannelBoostDb = boostDb.coerceIn(0.0, 12.0)
-        applyAudioFilters(p)
+    /** Imports a user `.ttf`/`.otf` subtitle font into persistent storage and active `sub-fonts-dir`. */
+    fun importSubtitleFont(fileName: String, bytes: ByteArray): Result<File> =
+        userSubtitleFontStore.importFont(fileName, bytes).onSuccess { syncImportedSubtitleFonts() }
+
+    /** Imports a local `.ttf`/`.otf` font file into persistent storage and active `sub-fonts-dir`. */
+    fun importSubtitleFont(source: File): Result<File> =
+        userSubtitleFontStore.importFontFile(source).onSuccess { syncImportedSubtitleFonts() }
+
+    private fun syncImportedSubtitleFonts() {
+        val targetDir = activeSubFontsDir ?: CinemaSubtitleFontAssets.defaultSubFontsDir(appContext).also {
+            activeSubFontsDir = it
+        }
+        runCatching { userSubtitleFontStore.syncInto(targetDir) }
+            .onFailure { log.w(TAG, "Failed syncing imported subtitle font", it) }
+        submit("sub-fonts-dir") { p -> p.setProperty("sub-fonts-dir", targetDir.absolutePath) }
     }
 
-    private fun applyAudioFilters(p: MpvPlayer) {
-        val afValue = buildAudioFilterGraph(
-            normalization = audioState.normalization,
-            centerChannelBoostDb = centerChannelBoostDb,
-        )
-        p.setProperty("af", afValue)
-    }
+    override fun setAudioChannels(channels: AudioChannels, downmix: Downmix) =
+        submit("audio-ch") { trackAudioOps.setAudioChannels(it, channels, downmix) }
 
-    override fun setAudioChannels(channels: AudioChannels, downmix: Downmix) = submit("audio-ch") { p ->
-        p.setProperty("audio-channels", channels.mpvValue)
-        audioState = audioState.copy(channels = channels, downmix = downmix)
-        options.events?.onAudioState(audioState)
-    }
+    override fun setAudioPassthrough(codecs: List<String>) =
+        submit("audio-spdif") { trackAudioOps.setAudioPassthrough(it, codecs, observer) }
 
-    override fun setAudioPassthrough(codecs: List<String>) = submit("audio-spdif") { p ->
-        val value = codecs.filter(String::isNotBlank).joinToString(",")
-        p.setProperty("audio-spdif", value)
-        val active = value.isNotEmpty()
-        audioState = audioState.copy(passthrough = active, passthroughCodecs = codecs)
-        observer.update { it.copy(audioPassthrough = active) }
-        options.events?.onAudioState(audioState)
-    }
-
-    override fun setAudioDevice(name: String) = submit("audio-device") { it.setProperty("audio-device", name) }
+    override fun setAudioDevice(name: String) = submit("audio-device") { trackAudioOps.setAudioDevice(it, name) }
 
     override fun setHdrOutput(enabled: Boolean) {
         voController.setHdrOutput(enabled)
-        videoView?.post { videoView?.applySurfaceHints(voController.surfaceHints()) }
-        submit("hdr-output") { p ->
-            val gamma = if (observer.state.video?.dynamicRange == DynamicRange.HLG) "hlg" else "pq"
-            val isHdr = observer.state.video?.dynamicRange != null && observer.state.video?.dynamicRange != DynamicRange.SDR
-            voController.updateToneMappingReason(if (isHdr) gamma else null, observer.state.video?.dolbyVisionProfile != null)
-            voController.applyVoTarget(p, observer.state.video?.codec, observer.state.hwdec)
-        }
+        surfaceController.applySurfaceHints(voController.surfaceHints())
+        submit("hdr-output") { p -> trackAudioOps.applyHdrState(p, voController, observer.state) }
     }
 
     override fun setDolbyVisionConversion(conversion: DolbyVisionConversion) {
@@ -383,50 +284,38 @@ class MpvPlayerEngine(
             options.events?.onTerminate()
             player?.close()
             player = null
-            placeholder?.close()
-            placeholder = null
+            surfaceController.closePlaceholder()
             executor.shutdown()
         }
     }
 
     private fun initializeNativePlayer() {
-        voController.initializeCapabilities()
-        placeholder = runCatching { MpvPlaceholderSurface.create() }.getOrNull()
-        val tlsFile = options.tlsCaFile ?: runCatching {
-            TrustedRoots.pemFile(File(appContext.cacheDir, "cinema-tls")).absolutePath
-        }.getOrNull()
-        val startup = linkedMapOf<String, String>()
-        MpvOptions.applyAndroidStartupDefaults(
-            options = startup,
-            tv = options.tv,
-            tlsCaFile = tlsFile,
-            shaderCacheDir = File(appContext.cacheDir, "cinema-shaders").apply { mkdirs() }.absolutePath,
-        )
-        val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MANUFACTURER else null
-        startup.putAll(osdPlaneOptions(soc, Build.HARDWARE.orEmpty(), Build.MANUFACTURER.orEmpty(), options.tv))
-        startup["volume-max"] = options.volumeMax.toString()
-        options.subtitleFonts?.let { fonts ->
-            startup["sub-fonts-dir"] = fonts.directoryPath
-            fonts.fallbackFamily?.let { startup["sub-font"] = it }
-        }
-        val memInfo = ActivityManager.MemoryInfo()
-        appContext.getSystemService(ActivityManager::class.java)?.getMemoryInfo(memInfo)
-        steadyBudget = DemuxerBudget.forDeviceMemory(memInfo.totalMem)
-        steadyBudget?.let {
-            appliedBudget = it
-            startup.putAll(MpvOptions.cacheOptions(it))
-        }
-        startup.putAll(options.userConfig.entries)
-        startup.putAll(options.extraOptions)
+        try {
+            voController.initializeCapabilities()
+            surfaceController.initPlaceholder()
+            val prepared = MpvTrackAndAudioOps.buildStartupOptions(
+                appContext = appContext,
+                options = options,
+                activeUserConfig = activeUserConfig,
+                userSubtitleFontStore = userSubtitleFontStore,
+            )
+            steadyBudget = prepared.steadyBudget
+            appliedBudget = prepared.steadyBudget
+            activeSubFontsDir = prepared.subFontsDir
 
-        val created = MpvPlayer.create(appContext, observer, hookTimeoutMillis = DECODER_HOLD_TIMEOUT_MS) {
-            startup.forEach { (key, value) -> setOption(key, value) }
-            setLogLevel(options.logLevel ?: "warn")
+            val created = MpvPlayer.create(appContext, observer, hookTimeoutMillis = DECODER_HOLD_TIMEOUT_MS) {
+                prepared.startup.forEach { (key, value) -> setOption(key, value) }
+                setLogLevel(options.logLevel ?: "warn")
+            }
+            observer.registerProperties(created)
+            player = created
+            surfaceController.rebindSurfaces()
+            options.events?.onStarted()
+        } catch (error: Exception) {
+            val redacted = MpvRedactor.redact(error.message ?: error.javaClass.simpleName)
+            log.w(TAG, "mpv native init failed: $redacted", error)
+            openFailureLog.record(url = "mpv://init", reason = redacted)
         }
-        observer.registerProperties(created)
-        player = created
-        rebindSurfaces()
-        options.events?.onStarted()
     }
 
     private fun onTrimMemory(level: Int) {
@@ -445,11 +334,22 @@ class MpvPlayerEngine(
     private fun submit(label: String, action: (MpvPlayer) -> Unit) {
         if (released.get()) return
         executor.execute {
+            if (released.get()) return@execute
             val active = player ?: return@execute
             try {
                 action(active)
             } catch (error: Exception) {
-                log.w(TAG, "mpv action '$label' failed", error)
+                val redacted = MpvRedactor.redact(error.message.orEmpty())
+                log.w(TAG, "mpv action '$label' failed: $redacted", error)
+                if (label == "load") {
+                    openFailureLog.record(
+                        url = lastRequestedUrl,
+                        reason = error.message ?: error.javaClass.simpleName,
+                        vo = observer.state.currentVo.orEmpty(),
+                        hwdec = observer.state.hwdec.orEmpty(),
+                        codec = observer.state.video?.codec.orEmpty(),
+                    )
+                }
             }
         }
     }
@@ -472,18 +372,7 @@ class MpvPlayerEngine(
             return supported64.isEmpty() || primary.equals("armeabi-v7a", ignoreCase = true)
         }
 
-        fun buildAudioFilterGraph(normalization: Boolean, centerChannelBoostDb: Double): String {
-            val filters = buildList {
-                if (centerChannelBoostDb > 0.0) {
-                    val linear = Math.pow(10.0, centerChannelBoostDb.coerceIn(0.0, 12.0) / 20.0)
-                    val gain = "%.3f".format(java.util.Locale.US, linear)
-                    add("pan=stereo|FL=0.5*FL+0.5*SL+0.5*BL+${gain}*FC|FR=0.5*FR+0.5*SR+0.5*BR+${gain}*FC")
-                }
-                if (normalization) {
-                    add("dynaudnorm=f=150:g=15")
-                }
-            }
-            return if (filters.isEmpty()) "" else "lavfi=[${filters.joinToString(",")}]"
-        }
+        fun buildAudioFilterGraph(normalization: Boolean, centerChannelBoostDb: Double): String =
+            MpvTrackAndAudioOps.buildAudioFilterGraph(normalization, centerChannelBoostDb)
     }
 }

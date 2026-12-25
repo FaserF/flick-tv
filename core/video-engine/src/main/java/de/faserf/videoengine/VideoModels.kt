@@ -104,6 +104,14 @@ data class VideoStreamFormat(
     val isMuxed: Boolean = false,
     val audioLanguage: String = "",
     val isOriginalAudio: Boolean = false,
+    val initRangeStart: Long = -1L,
+    val initRangeEnd: Long = -1L,
+    val indexRangeStart: Long = -1L,
+    val indexRangeEnd: Long = -1L,
+    val colorPrimaries: String = "",
+    val colorTransfer: String = "",
+    val colorMatrix: String = "",
+    val signatureCipher: String = "",
 )
 
 data class VideoAudioTrack(
@@ -115,7 +123,19 @@ data class VideoAudioTrack(
     val mimeType: String = "",
     val isOriginal: Boolean = false,
     val isDefault: Boolean = false,
-)
+    val codecs: String = "",
+    val sampleRate: Int = 48_000,
+    val channels: Int = 2,
+    val isDrc: Boolean = false,
+    val isDescriptive: Boolean = false,
+    val initRangeStart: Long = -1L,
+    val initRangeEnd: Long = -1L,
+    val indexRangeStart: Long = -1L,
+    val indexRangeEnd: Long = -1L,
+    val signatureCipher: String = "",
+) {
+    val audioTrackId: String get() = id
+}
 
 data class VideoCaptionTrack(
     val languageCode: String,
@@ -201,8 +221,15 @@ data class VideoPlaybackBundle(
     val isLive: Boolean = false,
     val thumbnailUrl: String = "",
     val hlsManifestUrl: String = "",
+    val dashManifestXml: String = "",
+    val storyboardSpec: String = "",
+    val storyboardManifest: de.faserf.videobridge.manifest.StoryboardManifest? = null,
+    val heatmap: de.faserf.videobridge.manifest.MostReplayedHeatmap? = null,
+    val playbackTrackingUrl: String = "",
     val videoStreams: List<VideoStreamFormat> = emptyList(),
     val audioTracks: List<VideoAudioTrack> = emptyList(),
+    val bestAdaptiveVideo: VideoStreamFormat? = null,
+    val bestAudioTrack: VideoAudioTrack? = null,
     val captions: List<VideoCaptionTrack> = emptyList(),
     val chapters: List<VideoChapter> = emptyList(),
     val sponsorSegments: List<SponsorSegment> = emptyList(),
@@ -214,7 +241,10 @@ data class VideoPlaybackBundle(
     val sourceTier: String = "innertube",
     val clientProfile: String = "",
     val expiresAtEpochSec: Long = 0L,
-)
+) {
+    val syntheticDashMpdXml: String get() = dashManifestXml
+    val heatmapPoints: List<de.faserf.videobridge.manifest.HeatmapPoint> get() = heatmap?.points.orEmpty()
+}
 
 data class VideoAuthSession(
     val accessToken: String,
@@ -224,10 +254,14 @@ data class VideoAuthSession(
     val scope: String = "",
     val accountName: String = "",
     val accountEmail: String = "",
+    val avatarUrl: String = "",
+    val accountId: String = "",
     val clientId: String = "",
     val clientSecret: String = "",
     val updatedAtEpochSec: Long = 0L,
 ) {
+    val resolvedAccountId: String
+        get() = accountId.ifBlank { accountEmail.ifBlank { accountName.ifBlank { "default" } } }
     val isValid: Boolean get() = accessToken.isNotBlank() || refreshToken.isNotBlank()
     fun isExpired(nowEpochSec: Long = System.currentTimeMillis() / 1000L, skewSec: Long = 60L): Boolean =
         expiresAtEpochSec > 0L && nowEpochSec + skewSec >= expiresAtEpochSec

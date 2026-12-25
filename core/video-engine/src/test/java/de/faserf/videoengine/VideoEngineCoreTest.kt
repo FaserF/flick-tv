@@ -128,7 +128,7 @@ class VideoEngineCoreTest {
     @Test
     fun runtimeExtractorConfigSha256VerificationAndFallback() {
         val store = RuntimeExtractorConfigStore()
-        assertEquals(5, store.current().profiles.size)
+        assertEquals(24, store.current().profiles.size)
 
         val payloadObj = JSONObject()
             .put("version", 2)
