@@ -50,7 +50,7 @@ internal object InnerTubeFormatParsers {
             val isOriginal = displayName.contains("original", ignoreCase = true) ||
                 xtags.contains("acont=original", ignoreCase = true) ||
                 trackId.endsWith(".4") ||
-                (isDefault && audioTrackObj != null && !displayName.contains("dub", ignoreCase = true))
+                (isDefault && !displayName.contains("dub", ignoreCase = true))
             val langCode = trackId.substringBefore('.').ifBlank {
                 if (displayName.isNotBlank()) displayName.lowercase().take(5) else ""
             }

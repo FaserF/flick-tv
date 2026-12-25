@@ -216,8 +216,8 @@ class InnerTubeClient(
                 StoryboardSpriteParser.parseDescriptionChapters(bundle.description, durationMs)
                     .map { ch -> VideoChapter(ch.title, ch.startMs, ch.thumbnailUrl.orEmpty()) }
             }
-        val heatmap = bundle.heatmap ?: StoryboardSpriteParser.parseHeatmapJson(
-            nextJson.toString(),
+        val heatmap = bundle.heatmap ?: InnerTubeParsers.parseHeatmap(
+            nextJson,
             videoDurationMs = durationMs ?: 0L,
         )
         val (related, _) = InnerTubeParsers.parseFeedResponse(nextJson)

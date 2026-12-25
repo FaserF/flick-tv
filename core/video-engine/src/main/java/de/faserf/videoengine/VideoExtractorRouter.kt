@@ -145,8 +145,8 @@ class VideoExtractorRouter(
         val segments = sbDeferred?.await().orEmpty()
         val branding = daDeferred?.await()
         val stats = rydDeferred?.await()
-        val title = if (settings.deArrowTitles && !branding?.title.isNullOrBlank()) branding!!.title!! else bundle.title
-        val thumb = if (settings.deArrowThumbnails && !branding?.thumbnailUrl.isNullOrBlank()) branding!!.thumbnailUrl!! else bundle.thumbnailUrl
+        val title = if (settings.deArrowTitles && !branding?.title.isNullOrBlank()) branding.title else bundle.title
+        val thumb = if (settings.deArrowThumbnails && !branding?.thumbnailUrl.isNullOrBlank()) branding.thumbnailUrl else bundle.thumbnailUrl
         bundle.copy(
             title = title,
             thumbnailUrl = thumb,

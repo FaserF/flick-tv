@@ -8,6 +8,8 @@ import de.faserf.videobridge.manifest.DashCaptionTrack
 import de.faserf.videobridge.manifest.DashColorInfo
 import de.faserf.videobridge.manifest.DashManifestRequest
 import de.faserf.videobridge.manifest.DashVideoStream
+import de.faserf.videobridge.manifest.HeatmapPoint
+import de.faserf.videobridge.manifest.MostReplayedHeatmap
 import de.faserf.videobridge.manifest.StoryboardSpriteParser
 import de.faserf.videobridge.manifest.VideoTrackSelectionPolicy
 import de.faserf.videobridge.manifest.YouTubeDashMpdBuilder
@@ -93,7 +95,7 @@ object InnerTubeParsers {
         val storyboardManifest = storyboardSpec.takeIf { it.isNotBlank() }?.let {
             StoryboardSpriteParser.parseSpec(it, videoDurationMs = durationMs)
         }
-        val heatmap = StoryboardSpriteParser.parseHeatmapJson(json.toString(), videoDurationMs = durationMs)
+        val heatmap = parseHeatmap(json, videoDurationMs = durationMs)
         val descriptionChapters = StoryboardSpriteParser.parseDescriptionChapters(
             description,
             videoDurationMs = durationMs.takeIf { it > 0L },
@@ -238,6 +240,27 @@ object InnerTubeParsers {
         initRange = rangeOrNull(initRangeStart, initRangeEnd),
         indexRange = rangeOrNull(indexRangeStart, indexRangeEnd),
     )
+
+    fun parseHeatmap(json: JSONObject, videoDurationMs: Long = 0L): MostReplayedHeatmap? {
+        val points = ArrayList<HeatmapPoint>()
+        walk(json) { node ->
+            if (node.has("heatMarkerIntensityScoreNormalized") && node.has("timeRangeStartMillis")) {
+                val startMs = node.optString("timeRangeStartMillis").toLongOrNull() ?: node.optLong("timeRangeStartMillis", -1L)
+                val durMs = node.optString("markerDurationMillis").toLongOrNull() ?: node.optLong("markerDurationMillis", 0L)
+                val score = node.optDouble("heatMarkerIntensityScoreNormalized", Double.NaN)
+                if (startMs >= 0L && !score.isNaN()) {
+                    points.add(HeatmapPoint(startMs = startMs, durationMs = durMs.coerceAtLeast(0L), intensityNormalized = score.coerceIn(0.0, 1.0)))
+                }
+            }
+        }
+        if (points.isNotEmpty()) {
+            val sorted = points.distinctBy { it.startMs }.sortedBy { it.startMs }
+            val effDur = videoDurationMs.takeIf { it > 0L }
+                ?: sorted.lastOrNull()?.let { it.startMs + it.durationMs } ?: 0L
+            return MostReplayedHeatmap(points = sorted, durationMs = effDur)
+        }
+        return StoryboardSpriteParser.parseHeatmapJson(json.toString(), videoDurationMs = videoDurationMs)
+    }
 
     fun parseChaptersFromNext(json: JSONObject, videoDurationMs: Long? = null): List<VideoChapter> {
         val bridgeChapters = StoryboardSpriteParser.parseChaptersJson(json.toString(), videoDurationMs = videoDurationMs)

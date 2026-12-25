@@ -129,7 +129,7 @@ open class RegexNTransformSolver(
 ) : JsChallengeSolver {
     private data class CachedScript(val url: String, val content: String, val fetchedAtMs: Long)
 
-    private data class CipherOp(val type: String, val arg: Int)
+    internal data class CipherOp(val type: String, val arg: Int)
 
     @Volatile
     private var cachedScript: CachedScript? = null
