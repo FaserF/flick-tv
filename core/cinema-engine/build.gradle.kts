@@ -259,9 +259,9 @@ android {
 
     sourceSets {
         getByName("main") {
-            jniLibs.srcDir(generatedJniDir)
-            assets.srcDir(generatedLicensesDir)
-            assets.srcDir(generatedFontsDir)
+            jniLibs.srcDir(generatedJniDir.get().asFile)
+            assets.srcDir(generatedLicensesDir.get().asFile)
+            assets.srcDir(generatedFontsDir.get().asFile)
         }
     }
 

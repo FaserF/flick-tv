@@ -112,7 +112,7 @@ val syncBundledPlugins = tasks.register<Sync>("syncBundledPlugins") {
     into(bundledPluginsRoot.map { it.dir("plugins") })
 }
 
-android.sourceSets.getByName("main").assets.srcDir(bundledPluginsRoot)
+android.sourceSets.getByName("main").assets.srcDir(bundledPluginsRoot.get().asFile)
 tasks.named("preBuild").configure { dependsOn(syncBundledPlugins) }
 
 tasks.register<Test>("exportAndroidControlManifest") {
