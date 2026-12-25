@@ -1,13 +1,16 @@
-"""Personalized Google News fetcher for the Android TV Ambient Screensaver."""
+"""Configurable Google News fetcher for the Android TV Ambient Screensaver."""
 
 from __future__ import annotations
 
 import asyncio
+import html
 import json
 import logging
+import os
 import re
 import time
 from typing import Any
+from urllib.parse import quote_plus
 
 import aiohttp
 
@@ -16,6 +19,15 @@ from .upstream import upstream
 log = logging.getLogger("hub.tv_screensaver")
 _NEWS_CACHE: dict[str, Any] = {"ts": 0.0, "data": []}
 _NEWS_TTL = 180.0
+
+
+def _locale_params() -> tuple[str, str, str]:
+    raw = os.environ.get("TV_NEWS_LOCALE", "de-DE").strip().replace("_", "-")
+    parts = raw.split("-", 1)
+    lang = (parts[0] or "de").lower()
+    country = (parts[1] if len(parts) > 1 and parts[1] else ("DE" if lang == "de" else "US")).upper()
+    hl = "en-US" if lang == "en" and country == "US" else lang
+    return hl, country, f"{country}:{lang}"
 
 
 def _parse_mcphub_news_payload(raw: Any) -> list[dict[str, str]]:
@@ -38,30 +50,71 @@ def _parse_mcphub_news_payload(raw: Any) -> list[dict[str, str]]:
     return []
 
 
+async def _fetch_rss_stream(
+    session: aiohttp.ClientSession,
+    url: str,
+    category: str,
+    icon: str,
+    accent: str,
+    limit: int = 3,
+) -> list[dict[str, str]]:
+    out: list[dict[str, str]] = []
+    try:
+        async with session.get(url, timeout=aiohttp.ClientTimeout(total=3.0)) as resp:
+            if resp.status != 200:
+                return out
+            xml = await resp.text()
+            for m in re.finditer(r"<item>([\s\S]*?)</item>", xml):
+                block = m.group(1)
+                t_m = re.search(r"<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</title>", block)
+                s_m = re.search(r"<source[^>]*>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</source>", block)
+                l_m = re.search(r"<link>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</link>", block)
+                title = html.unescape(t_m.group(1).strip()) if t_m else ""
+                src = html.unescape(s_m.group(1).strip()) if s_m else "Google News"
+                link = l_m.group(1).strip() if l_m else ""
+                if title and f" - {src}" in title:
+                    title = title.rsplit(f" - {src}", 1)[0].strip()
+                if not title:
+                    continue
+                entry: dict[str, str] = {
+                    "category": category,
+                    "icon": icon,
+                    "title": title[:95],
+                    "subtitle": src,
+                    "accent": accent,
+                }
+                if link.startswith(("http://", "https://")):
+                    entry["qr_url"] = link
+                out.append(entry)
+                if len(out) >= limit:
+                    break
+    except (aiohttp.ClientError, TimeoutError) as exc:
+        log.debug("Google News RSS fallback skipped (%s): %s", category, exc)
+    return out
+
+
 async def fetch_personalized_google_news(session: aiohttp.ClientSession) -> list[dict[str, str]]:
-    """Fetch personalized Google News streams via MCPHub (`google-news` MCP) with RSS fallback."""
+    """Fetch configurable Google News streams via MCPHub with direct RSS fallback."""
     now = time.time()
     if _NEWS_CACHE["data"] and (now - _NEWS_CACHE["ts"] < _NEWS_TTL):
         return _NEWS_CACHE["data"]
 
-    streams = [
-        ("NEWS • TECH & KI", "📰", "google_news_topic", {"topic": "technology", "limit": 3}, "#3B82F6"),
-        ("NEWS • FINANZEN", "📈", "google_news_topic", {"topic": "business", "limit": 2}, "#10B981"),
-        (
-            "NEWS • SMART HOME & KI",
-            "⚡",
-            "google_news_search",
-            {"query": "OpenAI OR Home Assistant OR Android TV", "limit": 2},
-            "#06B6D4",
-        ),
-        (
-            "NEWS • MÜNCHEN & REGION",
-            "📍",
-            "google_news_search",
-            {"query": "München OR Zorneding", "limit": 2},
-            "#F59E0B",
-        ),
-    ]
+    topics_raw = os.environ.get("TV_NEWS_TOPICS", "technology,business").strip()
+    topics = [t.strip().lower() for t in topics_raw.split(",") if t.strip()]
+    custom_query = os.environ.get("TV_NEWS_CUSTOM_QUERY", "").strip()
+
+    streams: list[tuple[str, str, str, dict[str, Any], str]] = []
+    for topic in topics[:3]:
+        icon, accent = (
+            ("📰", "#3B82F6") if topic == "technology"
+            else ("📈", "#10B981") if topic == "business"
+            else ("🌍", "#A78BFA") if topic == "world"
+            else ("✨", "#06B6D4")
+        )
+        streams.append((f"NEWS • {topic.upper()}", icon, "google_news_topic", {"topic": topic, "limit": 3}, accent))
+    if custom_query:
+        streams.append(("NEWS • CUSTOM", "⚡", "google_news_search", {"query": custom_query, "limit": 2}, "#F59E0B"))
+
     results = await asyncio.gather(
         *(upstream.mcphub_call_tool("google-news", tool, args) for _, _, tool, args, _ in streams),
         return_exceptions=True,
@@ -84,7 +137,7 @@ async def fetch_personalized_google_news(session: aiohttp.ClientSession) -> list
                 "category": cat,
                 "icon": icon,
                 "title": title[:95],
-                "subtitle": f"{src} • {pub}".strip(" •") or "Google News Personalisiert",
+                "subtitle": f"{src} • {pub}".strip(" •") or "Google News",
                 "accent": accent,
             }
             if link.startswith(("http://", "https://")):
@@ -92,36 +145,38 @@ async def fetch_personalized_google_news(session: aiohttp.ClientSession) -> list
             items.append(entry)
 
     if not items:
-        try:
-            url = "https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=de&gl=DE&ceid=DE:de"
-            async with session.get(url, timeout=aiohttp.ClientTimeout(total=2.5)) as resp:
-                if resp.status == 200:
-                    xml = await resp.text()
-                    for m in re.finditer(r"<item>([\s\S]*?)</item>", xml):
-                        t_m = re.search(r"<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</title>", m.group(1))
-                        s_m = re.search(r"<source[^>]*>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</source>", m.group(1))
-                        l_m = re.search(r"<link>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</link>", m.group(1))
-                        t = t_m.group(1).strip() if t_m else ""
-                        s = s_m.group(1).strip() if s_m else "Google News"
-                        lnk = l_m.group(1).strip() if l_m else ""
-                        if t and t.lower() not in seen_titles:
-                            seen_titles.add(t.lower())
-                            entry = {
-                                "category": "NEWS • TECH & KI",
-                                "icon": "📰",
-                                "title": t[:95],
-                                "subtitle": s,
-                                "accent": "#3B82F6",
-                            }
-                            if lnk.startswith(("http://", "https://")):
-                                entry["qr_url"] = lnk
-                            items.append(entry)
-                        if len(items) >= 4:
-                            break
-        except Exception as exc:
-            log.debug("Google News RSS fallback skipped: %s", exc)
+        hl, gl, ceid = _locale_params()
+        rss_tasks = [
+            _fetch_rss_stream(
+                session,
+                f"https://news.google.com/rss/headlines/section/topic/{t.upper()}?hl={hl}&gl={gl}&ceid={ceid}",
+                f"NEWS • {t.upper()}",
+                "📰" if t == "technology" else "📈",
+                "#3B82F6" if t == "technology" else "#10B981",
+                limit=3,
+            )
+            for t in topics[:2]
+        ]
+        if custom_query:
+            rss_tasks.append(
+                _fetch_rss_stream(
+                    session,
+                    f"https://news.google.com/rss/search?q={quote_plus(custom_query)}&hl={hl}&gl={gl}&ceid={ceid}",
+                    "NEWS • CUSTOM",
+                    "⚡",
+                    "#F59E0B",
+                    limit=2,
+                )
+            )
+        for batch in await asyncio.gather(*rss_tasks, return_exceptions=True):
+            if isinstance(batch, list):
+                for entry in batch:
+                    key = entry["title"].lower()
+                    if key not in seen_titles:
+                        seen_titles.add(key)
+                        items.append(entry)
 
     if items:
-        _NEWS_CACHE.update(ts=now, data=items)
-        return items
-    return _NEWS_CACHE.get("data") or []
+        _NEWS_CACHE["ts"] = now
+        _NEWS_CACHE["data"] = items[:8]
+    return items[:8]
