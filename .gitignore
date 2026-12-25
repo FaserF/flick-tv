@@ -43,3 +43,18 @@ replay_pid*
 # OmniDesk Rust sidecar build artifacts
 desktop/omnidesk/target/
 desktop/app/omnidesk/*.exe
+
+# Impeccable local overrides & runtime caches
+.impeccable/config.local.json
+.impeccable/hook.cache.json
+.impeccable/hook.pending.json
+.impeccable/live/server.json
+.impeccable/live/roots.json
+.impeccable/live/app-root.json
+.impeccable/live/inject-journal.json
+.impeccable/live/sessions/
+.impeccable/live/annotations/
+.impeccable/live/artifacts/
+.impeccable/live/accept-receipts/
+.impeccable/live/locks/
+.impeccable/live/cache/

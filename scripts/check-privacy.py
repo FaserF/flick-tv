@@ -52,7 +52,7 @@ def main():
             source = ROOT / name
             if not source.is_file():
                 continue
-            if sensitive.search(name):
+            if sensitive.search(name) and name not in {".impeccable/config.json", ".impeccable/live/config.json"}:
                 failures.append(f"Private or generated file: {name}")
             destination = target / name
             destination.parent.mkdir(parents=True, exist_ok=True)
