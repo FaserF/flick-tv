@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+﻿#!/usr/bin/env bash
 set -euo pipefail
 
 ADB_TARGET="${1:?usage: e2e-verify-views.sh <adb-target> <package> <out-dir>}"
@@ -12,8 +12,7 @@ export FASERF_ANDROID_PACKAGE="$PKG"
 
 if command -v faserf-ctl >/dev/null 2>&1; then
   echo "=== Running Android E2E via faserf-ctl (${FLOWS_DIR}) ==="
-  exec faserf-ctl run "$FLOWS_DIR" \
-    --target "adb:${ADB_TARGET}?package=${PKG}" \
+  exec faserf-ctl --target adb --serial "$ADB_TARGET" run "$FLOWS_DIR" \
     --out "$OUT_DIR" \
     --junit "${OUT_DIR}/junit-android.xml"
 fi
