@@ -359,6 +359,18 @@ jobs:
         with:
           cache-read-only: false
 
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build OmniDesk sidecar (gamakay-daemon.exe)
+        working-directory: smarthome-launcher
+        shell: pwsh
+        run: |
+          cargo build --release --manifest-path desktop/omnidesk/Cargo.toml -p gamakay-daemon
+          $sidecarDst = "desktop/app/omnidesk"
+          New-Item -ItemType Directory -Path $sidecarDst -Force | Out-Null
+          Copy-Item -LiteralPath "desktop/omnidesk/target/release/gamakay-daemon.exe" -Destination (Join-Path $sidecarDst "gamakay-daemon.exe") -Force
+          Get-Item -LiteralPath (Join-Path $sidecarDst "gamakay-daemon.exe") | Format-Table Name, Length
+
       - name: Test & Package Windows Desktop (.exe / .zip)
         working-directory: smarthome-launcher
         shell: pwsh

@@ -92,6 +92,12 @@ function Assert-AppImage {
     } else {
         Write-Host "Note: $Architecture app image has no optional SmartHomeLauncherCtl.exe yet" -ForegroundColor Yellow
     }
+    $OmniDeskExe = Join-Path $AppDir "app\resources\omnidesk\gamakay-daemon.exe"
+    if (Test-Path -LiteralPath $OmniDeskExe -PathType Leaf) {
+        $BinariesToCheck += $OmniDeskExe
+    } else {
+        Write-Host "Note: $Architecture app image has no bundled gamakay-daemon.exe" -ForegroundColor Yellow
+    }
     foreach ($Binary in $BinariesToCheck) {
         $Machine = Get-PeMachine -Path $Binary
         if ($Machine -ne $PeMachines[$Architecture]) {

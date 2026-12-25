@@ -39,3 +39,7 @@ core.[0-9]*
 *.core
 hs_err_pid*
 replay_pid*
+
+# OmniDesk Rust sidecar build artifacts
+desktop/omnidesk/target/
+desktop/app/omnidesk/*.exe

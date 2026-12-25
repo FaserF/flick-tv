@@ -90,3 +90,9 @@ License text: `app/src/main/assets/licenses/home-assistant-logo-license.txt`.
 ### JVM / Android Dependencies
 AndroidX, Kotlin, kotlinx.coroutines, kotlinx.serialization, Coil, OkHttp, Okio, Public Suffix List,
 Guava, and JmDNS retain their respective Apache-2.0 / MPL-2.0 / MIT licenses.
+
+### OmniDesk Sidecar (`desktop/omnidesk/`, MIT)
+The bundled Windows desktop hardware sidecar (`gamakay-daemon`, `gamakay-protocol`, and
+`ry-firmware-tools`) is sourced from the archived `FaserF/OmniDesk` project under the **MIT License**.
+Copyright (c) 2026 Gamakey-OpenSoft Contributors.
+License texts: `desktop/omnidesk/LICENSE` and `desktop/app/licenses/windows/omnidesk-MIT.txt`.
