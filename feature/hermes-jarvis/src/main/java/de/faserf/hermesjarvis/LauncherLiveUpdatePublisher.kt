@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.hermesjarvis
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import de.faserf.common.FaserfLogger
 import de.faserf.hamqtt.LiveUpdateParser
 
@@ -110,6 +113,11 @@ object LauncherLiveUpdatePublisher {
             extras = extras,
         )
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
         runCatching {
             NotificationManagerCompat.from(context).notify(id, notification)
         }.onFailure { err ->
