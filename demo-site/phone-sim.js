@@ -1,4 +1,4 @@
-/* Smart Home Launcher — Android Smartphone M3 Expressive Simulator */
+/* Smart Home Launcher — Pixel 10 Pro (M3 Expressive) Simulator */
 (function (global) {
   'use strict';
 
@@ -51,7 +51,8 @@
 
       var phoneFrame = el('div', { className: 'phone-frame' }, [
         el('div', { className: 'phone-card' }, [
-          el('h2', {}, ['Home Assistant Quick Tiles']),
+          el('h2', {}, ['Pixel 10 Pro · Home Assistant Quick Tiles']),
+          el('p', { className: 'studio-sub', style: 'margin-bottom:0.55rem;' }, ['Gemini @AppFunction bridge · v11 OKLCH tokens']),
           haGrid,
         ]),
         el('div', { className: 'phone-card' }, [

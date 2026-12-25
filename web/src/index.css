@@ -6,13 +6,6 @@
 :root {
   color-scheme: light dark;
   --faserf-tap-min: 44px;
-  --sh-oled-bg: oklch(0% 0 0);
-  --sh-oled-surface: oklch(11.44% 0.0069 261);
-  --sh-oled-surface-2: oklch(15.93% 0.0111 267.98);
-  --sh-oled-surface-3: oklch(20.96% 0.0123 270.77);
-  --sh-accent-dark: oklch(71.46% 0.1804 16.78);
-  --sh-skeleton-base: oklch(27.95% 0.0368 260.03);
-  --sh-skeleton-shine: oklch(37.17% 0.0392 257.29);
 }
 
 html[data-theme="light"],
@@ -25,20 +18,19 @@ html[data-faserf-theme="dark"] {
   color-scheme: dark;
 }
 
+/* OLED_ZERO_BLUR: canonical v11 true-black tokens from @faserf/tokens/themes.css */
 html[data-theme="oled"],
-html[data-faserf-theme="oled"] {
+html[data-faserf-theme="oled"],
+html[data-faserf-oled] {
   color-scheme: dark;
-  --faserf-bg: var(--sh-oled-bg);
-  --faserf-surface: var(--sh-oled-surface);
-  --faserf-surface-2: var(--sh-oled-surface-2);
-  --faserf-surface-3: var(--sh-oled-surface-3);
+  --faserf-glass-blur: 0px;
+  --faserf-glass-blur-heavy: 0px;
 }
 
-html[data-theme="dark"] .text-\[var\(--faserf-accent\)\],
-html[data-faserf-theme="dark"] .text-\[var\(--faserf-accent\)\],
-html[data-theme="oled"] .text-\[var\(--faserf-accent\)\],
-html[data-faserf-theme="oled"] .text-\[var\(--faserf-accent\)\] {
-  color: var(--sh-accent-dark);
+html[data-theme="oled"] [class*="backdrop-blur"],
+html[data-faserf-oled] [class*="backdrop-blur"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 body {
@@ -50,9 +42,14 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-html[data-theme="oled"] body,
-html[data-faserf-theme="oled"] body {
-  background-color: var(--sh-oled-bg);
+.sh-spring-snappy {
+  transition-timing-function: var(--faserf-spring-snappy);
+  transition-duration: var(--faserf-spring-snappy-duration, 356ms);
+}
+
+.sh-spring-fluid {
+  transition-timing-function: var(--faserf-spring-fluid);
+  transition-duration: var(--faserf-spring-fluid-duration, 468ms);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -96,18 +93,18 @@ html[data-faserf-theme="oled"] body {
 .sh-skeleton {
   background: linear-gradient(
     90deg,
-    color-mix(in oklch, var(--faserf-surface-2, var(--sh-skeleton-base)) 88%, transparent) 25%,
-    color-mix(in oklch, var(--faserf-surface-3, var(--sh-skeleton-shine)) 75%, transparent) 50%,
-    color-mix(in oklch, var(--faserf-surface-2, var(--sh-skeleton-base)) 88%, transparent) 75%
+    color-mix(in oklch, var(--faserf-surface-2) 88%, transparent) 25%,
+    color-mix(in oklch, var(--faserf-surface-3) 75%, transparent) 50%,
+    color-mix(in oklch, var(--faserf-surface-2) 88%, transparent) 75%
   );
   background-size: 200% 100%;
   animation: sh-shimmer 1.6s ease-in-out infinite;
-  border-radius: 0.5rem;
+  border-radius: var(--faserf-radius-xs, 6px);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .sh-skeleton {
     animation: none;
-    background: var(--faserf-surface-2, var(--sh-skeleton-base));
+    background: var(--faserf-surface-2);
   }
 }

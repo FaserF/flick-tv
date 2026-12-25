@@ -79,7 +79,7 @@ export function RoutineVisualEditor({
             onClick={() =>
               onSave({ ...rule, name: name.trim() || rule.name, triggers, conditions, actions, exit_actions: exitActions })
             }
-            className="min-h-[44px] rounded-full bg-[var(--faserf-accent)] px-4 text-xs font-semibold text-[var(--faserf-bg,#090d16)]"
+            className="min-h-[44px] rounded-full bg-[var(--faserf-accent)] px-4 text-xs font-semibold text-[var(--faserf-on-accent)]"
           >
             Save Routine
           </button>

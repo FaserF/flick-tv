@@ -87,7 +87,7 @@ export function MediaPlayerBar({ variant = "pill" }: { variant?: "pill" | "bar" 
             step={0.02}
             value={mp.muted ? 0 : mp.volume}
             onChange={(e) => mp.setVolume(Number(e.target.value))}
-            className="h-1 w-20 cursor-pointer accent-[var(--faserf-accent,#fa233b)]"
+            className="h-1 w-20 cursor-pointer accent-[var(--faserf-accent)]"
           />
         </>
       }

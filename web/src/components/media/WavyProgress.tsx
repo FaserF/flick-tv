@@ -25,14 +25,14 @@ export function WavyProgress({ progress, playing = false, onSeek }: WavyProgress
     >
       <div className="h-1 w-full overflow-hidden rounded-full bg-white/15">
         <div
-          className={`h-full rounded-full bg-[var(--faserf-accent,#fa233b)] transition-[width] duration-150 ${
+          className={`h-full rounded-full bg-[var(--faserf-accent)] transition-[width] duration-150 ${
             playing ? "motion-safe:animate-pulse" : ""
           }`}
           style={{ width: `${pct}%` }}
         />
       </div>
       <div
-        className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 rounded-full bg-white shadow-md ring-2 ring-[var(--faserf-accent,#fa233b)]"
+        className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 rounded-full bg-white shadow-md ring-2 ring-[var(--faserf-accent)]"
         style={{ left: `${pct}%` }}
       />
     </div>

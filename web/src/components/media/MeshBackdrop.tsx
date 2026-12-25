@@ -3,7 +3,7 @@ import { LiquidMeshBackdrop } from "@faserf/addon-ui";
 export function MeshBackdrop({
   enabled = true,
   amoledBlack = false,
-  accentHex = "#fa233b",
+  accentHex,
   vibrantHex,
   mutedHex,
   intensity = "full",

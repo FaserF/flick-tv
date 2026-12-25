@@ -1,19 +1,7 @@
 import { useEffect, useState } from "react";
-import { extractPaletteFromImageUrl, type ArtworkPalette } from "@faserf/ui-core";
+import { extractPaletteFromImageUrl, extractPaletteFromPixels, type ArtworkPalette } from "@faserf/ui-core";
 
-export const DEFAULT_ARTWORK_PALETTE: ArtworkPalette = {
-  dominant: "#fa233b",
-  vibrant: "#ff375f",
-  muted: "#5e2ca5",
-  onDominant: "#f8fafc",
-  onVibrant: "#f8fafc",
-  background: "#12060a",
-  oklch: {
-    dominant: { l: 0.61, c: 0.23, h: 18 },
-    vibrant: { l: 0.66, c: 0.23, h: 14 },
-    muted: { l: 0.28, c: 0.08, h: 300 },
-  },
-};
+export const DEFAULT_ARTWORK_PALETTE: ArtworkPalette = extractPaletteFromPixels(new Uint8ClampedArray(0));
 
 /**
  * Extracts an adaptive OKLCH artwork palette for the active track and syncs `--faserf-accent`

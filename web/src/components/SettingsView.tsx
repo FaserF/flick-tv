@@ -103,7 +103,7 @@ export function SettingsView({
                 aria-pressed={mode === l.id}
                 className={`min-h-[40px] rounded-full px-4 text-sm font-semibold transition ${
                   mode === l.id
-                    ? "bg-[var(--faserf-accent,#fa233b)] text-white"
+                    ? "bg-[var(--faserf-accent)] text-[var(--faserf-on-accent)]"
                     : "border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
                 }`}
               >
@@ -124,7 +124,7 @@ export function SettingsView({
                 aria-pressed={theme === th.id}
                 className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition ${
                   theme === th.id
-                    ? "bg-[var(--faserf-accent,#fa233b)] text-white"
+                    ? "bg-[var(--faserf-accent)] text-[var(--faserf-on-accent)]"
                     : "border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
                 }`}
               >

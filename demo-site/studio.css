@@ -25,6 +25,10 @@
   --status-border: color-mix(in oklch, var(--accent) 34%, transparent);
   --tile-on-bg: color-mix(in oklch, var(--ok) 14%, transparent);
   --overlay: var(--faserf-overlay, oklch(0 0 0 / 0.72));
+  --faserf-spring-snappy: linear(0, 0.0085 1.7%, 0.0318 3.3%, 0.1101 6.7%, 0.5267 19.2%, 0.7155 25.8%, 0.8516 32.5%, 0.9387 39.2%, 0.9921 46.7%, 1.0096 51.7%, 1.0177 56.7%, 1.019 65.8%, 1);
+  --faserf-spring-snappy-duration: 356ms;
+  --faserf-spring-fluid: linear(0, 0.0194 2.5%, 0.0901 5.8%, 0.5185 19.2%, 0.6956 25.8%, 0.8229 32.5%, 0.9062 39.2%, 0.9407 43.3%, 0.965 47.5%, 0.9841 52.5%, 0.9967 58.3%, 1.005 71.7%, 1);
+  --faserf-spring-fluid-duration: 468ms;
 }
 
 :root[data-faserf-theme="light"],
@@ -37,14 +41,19 @@
   color-scheme: dark;
 }
 
+/* OLED_ZERO_BLUR: matches @faserf/tokens v11.0.0 */
 :root[data-faserf-theme="oled"],
-:root[data-theme="oled"] {
+:root[data-theme="oled"],
+:root[data-faserf-oled] {
   color-scheme: dark;
   --bg: oklch(0 0 0);
-  --surface: oklch(0.08 0 0);
-  --surface-2: oklch(0.13 0 0);
-  --border: oklch(1 0 0 / 0.14);
+  --surface: oklch(0.115 0.008 265);
+  --surface-2: oklch(0.16 0.010 265);
+  --border: oklch(1 0 0 / 0.13);
   --tv-shell-bg: var(--bg);
+  --faserf-glass-blur: 0px;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 * { box-sizing: border-box; }
@@ -79,6 +88,7 @@ html, body {
   background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
   padding: 0.5rem 0.9rem; border-radius: 0.65rem; font: 600 0.84rem/1.2 inherit; cursor: pointer;
   min-height: var(--faserf-tap-min);
+  transition: transform var(--faserf-spring-snappy-duration) var(--faserf-spring-snappy), background-color 180ms ease;
 }
 .studio-tab[aria-selected="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--focus); }
 .studio-tab:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }

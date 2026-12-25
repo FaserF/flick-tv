@@ -131,7 +131,7 @@ export function OverviewView({
                 className="h-20 w-20 shrink-0 rounded-2xl object-cover shadow-[0_14px_32px_rgba(0,0,0,0.36)] sm:h-24 sm:w-24"
               />
             ) : (
-              <div className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[var(--faserf-accent,#fa233b)] to-purple-700 text-white shadow-[0_14px_32px_rgba(0,0,0,0.3)] sm:h-24 sm:w-24">
+              <div className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[var(--faserf-accent)] to-purple-700 text-white shadow-[0_14px_32px_rgba(0,0,0,0.3)] sm:h-24 sm:w-24">
                 <Disc3 className="h-10 w-10" />
               </div>
             )}
@@ -153,7 +153,7 @@ export function OverviewView({
                 type="button"
                 onClick={mp.togglePlayPause}
                 aria-label={mp.isPlaying ? "Pause" : "Play"}
-                className="grid h-12 w-12 place-items-center rounded-full bg-[var(--faserf-accent,#fa233b)] text-white shadow-[0_10px_28px_color-mix(in_oklch,var(--faserf-accent,#fa233b)_42%,transparent)] transition hover:brightness-110"
+                className="grid h-12 w-12 place-items-center rounded-full bg-[var(--faserf-accent)] text-[var(--faserf-on-accent)] shadow-[0_10px_28px_color-mix(in_oklch,var(--faserf-accent)_42%,transparent)] transition hover:brightness-110"
               >
                 {mp.isPlaying ? <Pause className="h-5 w-5" fill="currentColor" /> : <Play className="h-5 w-5 translate-x-[1px]" fill="currentColor" />}
               </button>
@@ -199,7 +199,7 @@ export function OverviewView({
         }}
         className="flex items-center gap-2.5 rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] py-1.5 pl-4 pr-1.5 backdrop-blur-2xl"
       >
-        <Bot className="h-5 w-5 shrink-0 text-[var(--faserf-accent,#fa233b)]" />
+        <Bot className="h-5 w-5 shrink-0 text-[var(--faserf-accent)]" />
         <input
           value={askPrompt}
           onChange={(e) => setAskPrompt(e.target.value)}

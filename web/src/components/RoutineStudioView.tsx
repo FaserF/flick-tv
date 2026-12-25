@@ -162,7 +162,7 @@ export function RoutineStudioView() {
                 exit_actions: [],
               })
             }
-            className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--faserf-accent)] px-4 text-xs font-semibold text-[var(--faserf-bg,#090d16)]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--faserf-accent)] px-4 text-xs font-semibold text-[var(--faserf-on-accent)]"
           >
             <Plus className="h-4 w-4" /> New Routine
           </button>
@@ -296,7 +296,7 @@ export function RoutineStudioView() {
                 type="button"
                 disabled={!aiPrompt.trim() || aiBusy}
                 onClick={() => void handleGenerate()}
-                className="min-h-[44px] shrink-0 whitespace-nowrap rounded-xl bg-[var(--faserf-accent)] px-4 text-xs font-semibold text-[var(--faserf-bg,#090d16)] disabled:opacity-50"
+                className="min-h-[44px] shrink-0 whitespace-nowrap rounded-xl bg-[var(--faserf-accent)] px-4 text-xs font-semibold text-[var(--faserf-on-accent)] disabled:opacity-50"
               >
                 {aiBusy ? "Drafting…" : "Draft Routine"}
               </button>

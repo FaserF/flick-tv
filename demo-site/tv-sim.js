@@ -1,4 +1,4 @@
-/* Smart Home Launcher — Android TV 10-ft D-Pad Simulator */
+/* Smart Home Launcher — Google TV 16 (10-ft D-Pad) Simulator */
 (function (global) {
   'use strict';
 
@@ -167,7 +167,7 @@
       ]);
 
       mount.appendChild(el('div', { className: 'tv-shell' }, [
-        el('div', { className: 'tv-topbar' }, [tabRow, el('span', { className: 'tv-clock' }, ['1920x1080 · 10-ft D-Pad · Synthetic Demo'])]),
+        el('div', { className: 'tv-topbar' }, [tabRow, el('span', { className: 'tv-clock' }, ['Google TV 16 · 1920x1080 · 10-ft D-Pad · v11 Demo'])]),
         grid,
         el('div', { className: 'tv-status', role: 'status' }, [statusText]),
         dpad,

@@ -84,7 +84,7 @@ export function QueueHistoryDrawerSection({ onApplyQueue }: QueueHistoryDrawerSe
                 type="button"
                 disabled={busy}
                 onClick={() => void handleReplay(snap.id)}
-                className="rounded-full bg-[var(--faserf-accent,#fa233b)] p-1.5 text-white"
+                className="rounded-full bg-[var(--faserf-accent)] p-1.5 text-[var(--faserf-on-accent)]"
                 aria-label={`Replay ${snap.context_title}`}
               >
                 <Play className="h-3 w-3" fill="currentColor" />

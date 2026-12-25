@@ -54,7 +54,7 @@ export function ListeningStatsModal({ open, onClose }: { open: boolean; onClose:
       >
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <BarChart3 className="h-5 w-5 text-[var(--faserf-accent,#fa233b)]" />
+            <BarChart3 className="h-5 w-5 text-[var(--faserf-accent)]" />
             <h2 id={titleId} className="text-lg font-bold">Listening Stats</h2>
           </div>
           <button type="button" onClick={onClose} className="rounded-full p-2 hover:bg-[var(--faserf-surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--faserf-accent)]" aria-label="Close stats">
@@ -70,7 +70,7 @@ export function ListeningStatsModal({ open, onClose }: { open: boolean; onClose:
               onClick={() => setRange(r.key)}
               className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 range === r.key
-                  ? "bg-[var(--faserf-accent,#fa233b)] text-white"
+                  ? "bg-[var(--faserf-accent)] text-[var(--faserf-on-accent)]"
                   : "border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)]"
               }`}
             >
