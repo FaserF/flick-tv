@@ -19,7 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import app.flick.tv.BuildConfig
 import app.flick.tv.R
-import de.faserf.common.EcosystemConfig
+import de.faserf.common.FaserfRuntimeConfig
 import de.faserf.common.FaserfLogger
 import de.faserf.hamqtt.HaMqttBridgeService
 import de.faserf.notify.android.NotificationPermissionStep
@@ -44,7 +44,7 @@ import kotlinx.coroutines.launch
  */
 @Composable
 internal fun UpdatesOverlayContent(
-    ecoCfg: EcosystemConfig,
+    ecoCfg: FaserfRuntimeConfig,
     updateController: UpdateController?,
     updateState: UpdateState,
     scope: CoroutineScope,
@@ -104,7 +104,7 @@ internal fun UpdatesOverlayContent(
                 context = context,
                 ownerRepo = repo,
                 channel = if (pre) UpdateChannel.DEV else UpdateChannel.STABLE,
-                policy = AutoUpdatePolicy.NOTIFY,
+                policy = AutoUpdatePolicy.CHECK_ONLY,
                 wifiOnly = wifiOnly,
                 flavor = if (BuildConfig.FULL_FLEET) "fullfleet" else null,
                 interval = newInterval,

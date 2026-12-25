@@ -78,7 +78,7 @@ class FlickApplication : Application(), ImageLoaderFactory {
                         context = this@FlickApplication,
                         ownerRepo = repo,
                         channel = if (updatePrefs.includePrerelease) UpdateChannel.DEV else UpdateChannel.STABLE,
-                        policy = AutoUpdatePolicy.NOTIFY,
+                        policy = AutoUpdatePolicy.CHECK_ONLY,
                         wifiOnly = updatePrefs.wifiOnlyMeteredGuard,
                         flavor = if (BuildConfig.FULL_FLEET) "fullfleet" else null,
                         interval = updatePrefs.scheduleInterval,

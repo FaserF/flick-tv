@@ -144,7 +144,7 @@ internal fun copyUpdateBytes(
     val digest = MessageDigest.getInstance("SHA-256")
     var received = 0L
     var reported = -1
-    var lastByteEmit = 0L
+    var lastByteEmit = System.nanoTime() / 1_000_000L
     val buffer = ByteArray(64 * 1024)
     while (true) {
         if (!active()) throw IOException("Cancelled")
@@ -155,7 +155,7 @@ internal fun copyUpdateBytes(
         output.write(buffer, 0, count)
         digest.update(buffer, 0, count)
         val percent = (received * 100 / expectedSize).toInt()
-        val now = android.os.SystemClock.elapsedRealtime()
+        val now = System.nanoTime() / 1_000_000L
         if (percent > reported || received == expectedSize || (now - lastByteEmit) >= 200L) {
             reported = percent
             lastByteEmit = now
