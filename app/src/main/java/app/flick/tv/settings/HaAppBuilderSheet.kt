@@ -35,8 +35,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.flick.tv.R
 import de.faserf.integration.companion.CompanionCategory
 import de.faserf.integration.haapps.HaAppBlueprint
 import de.faserf.integration.haapps.HaAppBlueprintCatalog
@@ -75,8 +77,8 @@ fun HaAppBuilderSheet(
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text("HA Ingress & App Builder", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Map any HA Ingress add-on, panel, or entity prefix into a native app", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.ha_builder_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.ha_builder_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -85,7 +87,7 @@ fun HaAppBuilderSheet(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("App Title (e.g., Finance Hub, Drillisch, Solar)") },
+                    label = { Text(stringResource(R.string.ha_builder_app_title_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -107,7 +109,7 @@ fun HaAppBuilderSheet(
                 OutlinedTextField(
                     value = entityPrefix,
                     onValueChange = { entityPrefix = it },
-                    label = { Text("HA Entity Prefix (e.g., finance_hub, drillisch)") },
+                    label = { Text(stringResource(R.string.ha_builder_entity_prefix_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -142,7 +144,7 @@ fun HaAppBuilderSheet(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(Icons.Rounded.Add, null)
-                    Text("  Add HA Hybrid App")
+                    Text("  " + stringResource(R.string.ha_builder_add_button))
                 }
             }
         }

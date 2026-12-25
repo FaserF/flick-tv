@@ -385,4 +385,16 @@
     <string name="issue_reporter_submit">Senden</string>
     <string name="issue_reporter_dismiss">Verwerfen</string>
     <string name="issue_reporter_saved">Issue-Reporter-Einstellungen gespeichert</string>
+    <string name="ha_hybrid_native_overview">Native Übersicht</string>
+    <string name="ha_hybrid_live_metrics">Live-Messwerte</string>
+    <string name="ha_hybrid_quick_controls">Schnellsteuerung</string>
+    <string name="popup_suggested">Vorschläge</string>
+    <string name="search_ask_google_ai">Google KI fragen</string>
+    <string name="folder_no_matching_apps">Keine passenden Apps</string>
+    <string name="folder_search_apps_hint">Apps suchen…</string>
+    <string name="ha_builder_title">HA Ingress &amp; App-Builder</string>
+    <string name="ha_builder_subtitle">Beliebige HA-Ingress-Add-ons, Panels oder Entitäts-Präfixe als native App anbinden</string>
+    <string name="ha_builder_app_title_label">App-Titel (z. B. Finance Hub, Drillisch, Solar)</string>
+    <string name="ha_builder_entity_prefix_label">HA-Entitäts-Präfix (z. B. finance_hub, drillisch)</string>
+    <string name="ha_builder_add_button">HA-Hybrid-App hinzufügen</string>
 </resources>

@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import app.flick.tv.EcosystemOverlay
 import app.flick.tv.FlickApplication
+import app.flick.tv.R
 import app.flick.tv.apps.AppEntry
 import de.faserf.common.M3ExpressiveTokens
 import de.faserf.hamqtt.LauncherNotificationListenerService
@@ -233,7 +235,7 @@ fun PhoneAnchoredShortcutPopup(
             if (suggestions.isNotEmpty()) {
                 ExpressiveSplitCard {
                     Column(modifier = Modifier.padding(vertical = 6.dp)) {
-                        Text("Suggested", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
+                        Text(stringResource(R.string.popup_suggested), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
                         suggestions.forEach { item ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().clickable { handleSuggestion(item) }.padding(horizontal = 14.dp, vertical = 8.dp),

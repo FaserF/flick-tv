@@ -45,11 +45,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.flick.tv.FlickApplication
+import app.flick.tv.R
 import de.faserf.integration.HaPanelAuthBridge
 import de.faserf.integration.haapps.HaAppBlueprint
 import de.faserf.integration.haapps.HaAppBlueprintCatalog
@@ -171,7 +173,7 @@ fun HaHybridAppScreen(
             FilterChip(
                 selected = activeTab == 0,
                 onClick = { activeTab = 0 },
-                label = { Text("Native Overview") },
+                label = { Text(stringResource(R.string.ha_hybrid_native_overview)) },
             )
             if (hasWebTab) {
                 FilterChip(
@@ -201,7 +203,7 @@ fun HaHybridAppScreen(
                 val kpis = snapshot?.kpis.orEmpty()
                 if (kpis.isNotEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Text("Live Metrics", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(R.string.ha_hybrid_live_metrics), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     }
                     items(kpis, key = { it.label + it.value }) { kpi ->
                         Surface(
@@ -239,7 +241,7 @@ fun HaHybridAppScreen(
                 val controls = snapshot?.controls.orEmpty()
                 if (controls.isNotEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Text("Quick Controls", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
+                        Text(stringResource(R.string.ha_hybrid_quick_controls), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
                     }
                     items(controls, key = { it.id }) { ctrl ->
                         Surface(

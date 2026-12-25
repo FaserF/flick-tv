@@ -147,7 +147,7 @@ fun PhoneFolderSheet(
                         FolderPickerSearchBar(pickerQuery, { pickerQuery = it }, contentColor, subtleSurface)
                         if (filtered.isEmpty()) {
                             Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
-                                Text("No matching apps", color = contentColor.copy(alpha = 0.65f), fontSize = 13.sp)
+                                Text(stringResource(R.string.folder_no_matching_apps), color = contentColor.copy(alpha = 0.65f), fontSize = 13.sp)
                             }
                         } else {
                             LazyVerticalGrid(
@@ -266,7 +266,7 @@ private fun FolderPickerSearchBar(
     ) {
         Icon(Icons.Rounded.Search, null, tint = contentColor.copy(alpha = 0.7f), modifier = Modifier.size(17.dp))
         Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) Text("Search apps…", color = contentColor.copy(alpha = 0.55f), fontSize = 13.5.sp)
+            if (query.isEmpty()) Text(stringResource(R.string.folder_search_apps_hint), color = contentColor.copy(alpha = 0.55f), fontSize = 13.5.sp)
             BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,

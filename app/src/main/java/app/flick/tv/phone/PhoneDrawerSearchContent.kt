@@ -283,7 +283,7 @@ internal fun PhoneDrawerSearchContent(
             item(key = "sr_inline_ai_actions", span = { GridItemSpan(cols) }) {
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (onAskGoogleAi != null) {
-                        SearchDispatchPill(Icons.Rounded.AutoAwesome, "Ask Google AI", Modifier.weight(1f), reducedMotion) { onHideKeyboard(); onAskGoogleAi(trimmedQuery) }
+                        SearchDispatchPill(Icons.Rounded.AutoAwesome, stringResource(R.string.search_ask_google_ai), Modifier.weight(1f), reducedMotion) { onHideKeyboard(); onAskGoogleAi(trimmedQuery) }
                     }
                     if (onWebSearch != null) {
                         SearchDispatchPill(Icons.Rounded.Search, stringResource(R.string.phone_search_web), reducedMotion = reducedMotion) { onHideKeyboard(); onWebSearch(trimmedQuery) }
@@ -349,7 +349,7 @@ internal fun PhoneDrawerSearchDispatchBar(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(16.dp))
-                Text("Ask Google AI", color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.search_ask_google_ai), color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             SearchDispatchPill(Icons.Rounded.Search, stringResource(R.string.phone_search_web), reducedMotion = reducedMotion, onClick = onWebSearch)
         }
