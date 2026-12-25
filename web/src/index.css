@@ -8,18 +8,18 @@
   --faserf-tap-min: 44px;
 }
 
-html[data-theme="light"],
+html[data-faserf-theme="light"],
 html[data-faserf-theme="light"] {
   color-scheme: light;
 }
 
-html[data-theme="dark"],
+html[data-faserf-theme="dark"],
 html[data-faserf-theme="dark"] {
   color-scheme: dark;
 }
 
 /* OLED_ZERO_BLUR: canonical v11 true-black tokens from @faserf/tokens/themes.css */
-html[data-theme="oled"],
+html[data-faserf-theme="oled"],
 html[data-faserf-theme="oled"],
 html[data-faserf-oled] {
   color-scheme: dark;
@@ -27,7 +27,7 @@ html[data-faserf-oled] {
   --faserf-glass-blur-heavy: 0px;
 }
 
-html[data-theme="oled"] [class*="backdrop-blur"],
+html[data-faserf-theme="oled"] [class*="backdrop-blur"],
 html[data-faserf-oled] [class*="backdrop-blur"] {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -132,7 +132,7 @@ html[data-spatial-depth="cinema"] {
   --faserf-shadow-spatial-hero: 0 6px 18px oklch(0 0 0 / 0.36), 0 30px 72px oklch(0 0 0 / 0.56), inset 0 1px 0 var(--faserf-spatial-rim-top);
 }
 html[data-spatial-depth="off"],
-html[data-theme="oled"],
+html[data-faserf-theme="oled"],
 html[data-faserf-oled] {
   --faserf-shadow-spatial-card: none;
   --faserf-shadow-spatial-hero: none;
@@ -148,7 +148,7 @@ html[data-faserf-oled] {
   box-shadow: var(--faserf-shadow-spatial-hero);
 }
 html[data-spatial-depth="off"] .faserf-spatial-tilt-hover:hover,
-html[data-theme="oled"] .faserf-spatial-tilt-hover:hover,
+html[data-faserf-theme="oled"] .faserf-spatial-tilt-hover:hover,
 html[data-faserf-oled] .faserf-spatial-tilt-hover:hover {
   transform: none;
   box-shadow: none;
