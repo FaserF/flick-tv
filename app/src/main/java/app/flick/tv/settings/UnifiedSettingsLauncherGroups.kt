@@ -404,7 +404,7 @@ internal fun buildLauncherDrawerSearchGroups(
                 ),
                 SettingsEntry.Toggle(
                     id = "phone_drawer_keyboard", title = "Auto-Open Keyboard in Drawer",
-                    summary = "Start with keyboard & top search; hides to bottom thumb zone when dismissed",
+                    summary = "Open keyboard immediately for instant search when opening the App Drawer (opt-out)",
                     checked = cfg.drawerAutoKeyboard, visibleOn = phoneOnly,
                     onCheckedChange = { v -> store.update { it.copy(drawerAutoKeyboard = v) } },
                 ),

@@ -88,6 +88,20 @@ internal fun createHideKeyboardOnUserScroll(onHideKeyboard: () -> Unit): NestedS
 /** Guards programmatic search focus requests so closed or mostly-closed drawers never grab focus. */
 internal fun shouldRequestSearchFocus(drawerFraction: Float): Boolean = drawerFraction > 0.5f
 
+/** Returns true when auto-opening the keyboard is allowed for the current settled drawer state. */
+internal fun shouldAutoOpenDrawerKeyboard(
+    autoKeyboardEnabled: Boolean,
+    isSettledOpen: Boolean,
+    isDragging: Boolean,
+): Boolean = autoKeyboardEnabled && isSettledOpen && !isDragging
+
+/** Returns true strictly on the false -> true open transition when auto-keyboard is enabled. */
+internal fun shouldStartAutoKeyboardOnDrawerTransition(
+    wasOpen: Boolean,
+    isNowOpen: Boolean,
+    autoKeyboardEnabled: Boolean,
+): Boolean = autoKeyboardEnabled && !wasOpen && isNowOpen
+
 /** Returns true once the drawer sheet has settled fully closed and focus/IME should be cleared. */
 internal fun shouldClearSearchFocusOnClose(drawerFraction: Float): Boolean = drawerFraction <= 0.002f
 

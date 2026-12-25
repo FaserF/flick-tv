@@ -24,10 +24,7 @@ pub fn probe_paired_gamakay_ble() -> Result<Vec<BleDeviceReport>> {
     let mut reports = Vec::new();
 
     for info in &collection {
-        let name = info
-            .Name()
-            .map(|s| String::from_utf16_lossy(s.as_wide()))
-            .unwrap_or_default();
+        let name = info.Name().map(|s| s.to_string_lossy()).unwrap_or_default();
         let name_lower = name.to_ascii_lowercase();
         if !name_lower.contains("tk75")
             && !name_lower.contains("gamakay")
@@ -39,7 +36,7 @@ pub fn probe_paired_gamakay_ble() -> Result<Vec<BleDeviceReport>> {
         }
 
         let id_hstr = info.Id()?;
-        let id = String::from_utf16_lossy(id_hstr.as_wide());
+        let id = id_hstr.to_string_lossy();
         let mut is_connected = false;
         let mut battery_pct = None;
         let mut gatt_services = Vec::new();

@@ -77,7 +77,7 @@ internal fun LawnchairStyleSection(
 
         StyleToggleRow(
             title = "Auto-Open Keyboard in Drawer",
-            subtitle = "Opens search & keyboard directly; drops to bottom thumb zone when dismissed",
+            subtitle = "Open keyboard immediately for instant search when opening the App Drawer (opt-out)",
             checked = phoneCfg.drawerAutoKeyboard,
             onCheckedChange = { v -> phonePrefsStore.update { it.copy(drawerAutoKeyboard = v) } },
         )

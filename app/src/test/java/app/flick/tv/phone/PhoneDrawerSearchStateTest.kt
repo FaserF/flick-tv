@@ -48,6 +48,19 @@ class PhoneDrawerSearchStateTest {
     }
 
     @Test
+    fun autoOpenKeyboardRespectsOptOutAndTransition() {
+        assertTrue(shouldAutoOpenDrawerKeyboard(autoKeyboardEnabled = true, isSettledOpen = true, isDragging = false))
+        assertFalse(shouldAutoOpenDrawerKeyboard(autoKeyboardEnabled = false, isSettledOpen = true, isDragging = false))
+        assertFalse(shouldAutoOpenDrawerKeyboard(autoKeyboardEnabled = true, isSettledOpen = false, isDragging = false))
+        assertFalse(shouldAutoOpenDrawerKeyboard(autoKeyboardEnabled = true, isSettledOpen = true, isDragging = true))
+
+        assertTrue(shouldStartAutoKeyboardOnDrawerTransition(wasOpen = false, isNowOpen = true, autoKeyboardEnabled = true))
+        assertFalse(shouldStartAutoKeyboardOnDrawerTransition(wasOpen = true, isNowOpen = true, autoKeyboardEnabled = true))
+        assertFalse(shouldStartAutoKeyboardOnDrawerTransition(wasOpen = true, isNowOpen = false, autoKeyboardEnabled = true))
+        assertFalse(shouldStartAutoKeyboardOnDrawerTransition(wasOpen = false, isNowOpen = true, autoKeyboardEnabled = false))
+    }
+
+    @Test
     fun emptyStateDetectionChecksAllSearchSources() {
         assertTrue(
             isSearchResultEmpty(

@@ -267,6 +267,7 @@ class PhoneLauncherPrefsStore(context: Context) {
             .put("phone_hybrid_dock", c.hybridHotseatEnabled)
             .put("phone_dock_suggested_count", c.dockSuggestedCount)
             .put("phone_pixel_on_device_ai", c.pixelOnDeviceAiEnabled)
+            .put("phone_drawer_auto_keyboard", c.drawerAutoKeyboard)
             .put("phone_drawer_ai_cat", c.drawerAiCategorization)
             .put("phone_swipe_down", c.swipeDownAction.name)
             .put("phone_double_tap", c.doubleTapAction.name)
@@ -314,6 +315,7 @@ class PhoneLauncherPrefsStore(context: Context) {
             hybridHotseatEnabled = if (obj.has("phone_hybrid_dock")) obj.optBoolean("phone_hybrid_dock", cur.hybridHotseatEnabled) else cur.hybridHotseatEnabled,
             dockSuggestedCount = if (obj.has("phone_dock_suggested_count")) obj.optInt("phone_dock_suggested_count", cur.dockSuggestedCount).coerceIn(-1, 7) else cur.dockSuggestedCount,
             pixelOnDeviceAiEnabled = if (obj.has("phone_pixel_on_device_ai")) obj.optBoolean("phone_pixel_on_device_ai", cur.pixelOnDeviceAiEnabled) else cur.pixelOnDeviceAiEnabled,
+            drawerAutoKeyboard = if (obj.has("phone_drawer_auto_keyboard")) obj.optBoolean("phone_drawer_auto_keyboard", cur.drawerAutoKeyboard) else cur.drawerAutoKeyboard,
             drawerAiCategorization = if (obj.has("phone_drawer_ai_cat")) obj.optBoolean("phone_drawer_ai_cat", cur.drawerAiCategorization) else cur.drawerAiCategorization,
             swipeDownAction = if (obj.has("phone_swipe_down")) parseEnum(obj.optString("phone_swipe_down"), cur.swipeDownAction) else cur.swipeDownAction,
             doubleTapAction = if (obj.has("phone_double_tap")) parseEnum(obj.optString("phone_double_tap"), cur.doubleTapAction) else cur.doubleTapAction,

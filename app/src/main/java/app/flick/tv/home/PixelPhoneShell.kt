@@ -297,7 +297,7 @@ fun PixelPhoneShell(
                         onTwoFingerSwipeDown = { PhoneSystemActions.expandQuickSettingsShade(context) },
                         onSwipeUpAndHoldRecents = { PhoneHaptics.gestureSnap(view); PhoneSystemActions.openRecents() },
                         onPinchIn = { PhoneHaptics.gestureSnap(view); Android18PlatformCompat.requestHighRefreshSpringBurst(view); editMode = true },
-                        onDrawerDragStart = { Android18PlatformCompat.requestHighRefreshSpringBurst(view); if (phoneCfg.drawerAutoKeyboard) focusSearchTrigger++ },
+                        onDrawerDragStart = { Android18PlatformCompat.requestHighRefreshSpringBurst(view) },
                         canTriggerRecentsHold = { PhoneSystemActions.isAccessibilityEnabled() },
                     ),
                 ) {

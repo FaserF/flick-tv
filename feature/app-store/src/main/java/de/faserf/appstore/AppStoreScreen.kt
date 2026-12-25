@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -92,6 +93,7 @@ fun AppStoreScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var activeTab by remember { mutableStateOf(StoreTab.FEATURED) }
     var selectedCategory by remember { mutableStateOf<StoreCategory?>(null) }
@@ -167,7 +169,7 @@ fun AppStoreScreen(
                 OutlinedButton(onClick = {
                     scope.launch {
                         updates = plugin.checkAllUpdates()
-                        statusMessage = context.getString(R.string.app_store_updates_checked, updates.size)
+                        statusMessage = resources.getString(R.string.app_store_updates_checked, updates.size)
                     }
                 }) {
                     Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))

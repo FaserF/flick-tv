@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -50,6 +51,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -101,10 +103,12 @@ fun PhoneUniversalSearchDrawer(
     onDragAppToHome: ((AppEntry) -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
+    val autoKeyboardEnabled by rememberUpdatedState(config.drawerAutoKeyboard)
     val personalGridState = rememberLazyGridState()
     val workGridState = rememberLazyGridState()
     val searchGridState = rememberLazyGridState()
@@ -178,15 +182,35 @@ fun PhoneUniversalSearchDrawer(
             isLiveSearching = false
         }
     }
+    suspend fun requestDrawerSearchKeyboard() {
+        withFrameNanos {}
+        runCatching { focusRequester.requestFocus() }
+        keyboard?.show()
+        withFrameNanos {}
+        keyboard?.show()
+        val imm = context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+        runCatching { imm?.showSoftInput(view, 0) }
+    }
     LaunchedEffect(focusSearchTrigger) {
         if (focusSearchTrigger > 0) {
-            val settled = withTimeoutOrNull(900L) { snapshotFlow { motion.isSettledOpen }.first { it } } ?: false
+            val settled = withTimeoutOrNull(2_500L) { snapshotFlow { motion.isSettledOpen }.first { it } } ?: false
             if (settled && shouldRequestSearchFocus(motion.currentFraction())) {
-                withFrameNanos {}
-                runCatching { focusRequester.requestFocus() }
-                keyboard?.show()
+                requestDrawerSearchKeyboard()
             }
         }
+    }
+    LaunchedEffect(motion) {
+        var wasOpen = motion.isSettledOpen
+        snapshotFlow { motion.isSettledOpen }
+            .distinctUntilChanged()
+            .collect { nowOpen ->
+                if (shouldStartAutoKeyboardOnDrawerTransition(wasOpen, nowOpen, autoKeyboardEnabled) &&
+                    shouldAutoOpenDrawerKeyboard(autoKeyboardEnabled, nowOpen, motion.isDragging)
+                ) {
+                    requestDrawerSearchKeyboard()
+                }
+                wasOpen = nowOpen
+            }
     }
     LaunchedEffect(motion) {
         snapshotFlow { motion.currentFraction() }
@@ -410,36 +434,39 @@ fun PhoneUniversalSearchDrawer(
                 onWebSearch = { keyboard?.hide(); PhoneSystemActions.openWebSearch(context, searchQuery) },
             )
 
-            if (!isSearchMode && hasWorkTab) {
-                PhoneDrawerProfileSegmentBar(
-                    pagerState = pagerState,
-                    personalLabel = stringResource(R.string.phone_tab_personal),
-                    workLabel = stringResource(R.string.phone_tab_work),
-                    onSelectPage = { idx -> scope.launch { pagerState.animateScrollToPage(idx) } },
-                    modifier = Modifier.padding(horizontal = 16.dp),
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (!isSearchMode && hasWorkTab) {
+                    PhoneDrawerProfileSegmentBar(
+                        pagerState = pagerState,
+                        personalLabel = stringResource(R.string.phone_tab_personal),
+                        workLabel = stringResource(R.string.phone_tab_work),
+                        onSelectPage = { idx -> scope.launch { pagerState.animateScrollToPage(idx) } },
+                    )
+                }
+
+                PhoneDrawerUniversalSearchBar(
+                    query = searchQuery,
+                    focusRequester = focusRequester,
+                    onQueryChange = onSearchChange,
+                    onSubmit = {
+                        val top = searchResults.apps.firstOrNull()
+                        if (top != null && PhoneSearchEngine.isStrongAppMatch(searchQuery, top)) {
+                            keyboard?.hide()
+                            onLaunchApp(top, null)
+                        } else if (searchQuery.isNotBlank()) {
+                            keyboard?.hide()
+                            PhoneSystemActions.openGoogleAiSearch(context, searchQuery)
+                        }
+                    },
+                    onVoiceClick = startDrawerVoiceSearch,
+                    onClose = { keyboard?.hide(); focusManager.clearFocus(); onClose() },
+                    isLiveSearching = isLiveSearching,
+                    reducedMotion = reducedMotion,
                 )
             }
-
-            PhoneDrawerUniversalSearchBar(
-                query = searchQuery,
-                focusRequester = focusRequester,
-                onQueryChange = onSearchChange,
-                onSubmit = {
-                    val top = searchResults.apps.firstOrNull()
-                    if (top != null && PhoneSearchEngine.isStrongAppMatch(searchQuery, top)) {
-                        keyboard?.hide()
-                        onLaunchApp(top, null)
-                    } else if (searchQuery.isNotBlank()) {
-                        keyboard?.hide()
-                        PhoneSystemActions.openGoogleAiSearch(context, searchQuery)
-                    }
-                },
-                onVoiceClick = startDrawerVoiceSearch,
-                onClose = { keyboard?.hide(); focusManager.clearFocus(); onClose() },
-                isLiveSearching = isLiveSearching,
-                reducedMotion = reducedMotion,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
         }
 
         openVaultKind?.let { kind ->

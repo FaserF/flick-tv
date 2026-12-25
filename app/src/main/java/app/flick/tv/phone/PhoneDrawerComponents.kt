@@ -214,7 +214,7 @@ internal fun PhoneDrawerSearchPill(
     }
 }
 
-/** Compact, discreet centered Personal / Work micro-pill synced 1:1 with [HorizontalPager] swipe offset. */
+/** Whisper-subtle, ultra-compact Personal / Work indicator synced 1:1 with [HorizontalPager] swipe offset. */
 @Composable
 internal fun PhoneDrawerProfileSegmentBar(
     pagerState: PagerState,
@@ -223,6 +223,7 @@ internal fun PhoneDrawerProfileSegmentBar(
     onSelectPage: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val view = LocalView.current
     val fraction = (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
     val workDominant = fraction >= 0.5f
 
@@ -232,37 +233,35 @@ internal fun PhoneDrawerProfileSegmentBar(
     ) {
         BoxWithConstraints(
             modifier = Modifier
-                .width(168.dp)
-                .height(28.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.42f))
-                .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f), RoundedCornerShape(999.dp))
-                .padding(2.dp),
+                .width(132.dp)
+                .height(18.dp),
         ) {
-            val tabWidth = maxWidth / 2f
             val tabWidthPx = constraints.maxWidth / 2f
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(x = (fraction * tabWidthPx).roundToInt(), y = 0) }
-                    .width(tabWidth)
-                    .height(24.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.78f)),
-            )
-            Row(modifier = Modifier.fillMaxWidth()) {
+            val indicatorWidth = 20.dp
+            val centerOffsetPx = (tabWidthPx - with(androidx.compose.ui.platform.LocalDensity.current) { indicatorWidth.toPx() }) / 2f
+            Row(modifier = Modifier.fillMaxWidth().height(15.dp)) {
                 SegmentTabLabel(
                     label = personalLabel,
                     selected = !workDominant,
-                    modifier = Modifier.weight(1f).height(24.dp),
-                    onClick = { onSelectPage(0) },
+                    modifier = Modifier.weight(1f).height(15.dp),
+                    onClick = { PhoneHaptics.tick(view); onSelectPage(0) },
                 )
                 SegmentTabLabel(
                     label = workLabel,
                     selected = workDominant,
-                    modifier = Modifier.weight(1f).height(24.dp),
-                    onClick = { onSelectPage(1) },
+                    modifier = Modifier.weight(1f).height(15.dp),
+                    onClick = { PhoneHaptics.tick(view); onSelectPage(1) },
                 )
             }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .offset { IntOffset(x = (fraction * tabWidthPx + centerOffsetPx).roundToInt(), y = 0) }
+                    .width(indicatorWidth)
+                    .height(2.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.68f)),
+            )
         }
     }
 }
@@ -275,9 +274,9 @@ private fun SegmentTabLabel(
     onClick: () -> Unit,
 ) {
     val textColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f),
-        animationSpec = tween(durationMillis = 150),
+        targetValue = if (selected) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
+        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.42f),
+        animationSpec = tween(durationMillis = 140),
         label = "segmentTextColor",
     )
     Box(
@@ -287,9 +286,10 @@ private fun SegmentTabLabel(
         Text(
             text = label,
             color = textColor,
-            fontSize = 11.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            fontSize = 10.5.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

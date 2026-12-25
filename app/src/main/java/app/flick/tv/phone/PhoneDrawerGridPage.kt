@@ -201,7 +201,7 @@ internal fun PhoneDrawerGridPage(
         LazyVerticalGrid(
             state = gridState,
             columns = GridCells.Fixed(cols),
-            contentPadding = PaddingValues(start = 12.dp, end = if (letters.size > 3 && !isSearchMode) 24.dp else 12.dp, top = 4.dp, bottom = 28.dp),
+            contentPadding = PaddingValues(start = 12.dp, end = if (letters.size > 3 && !isSearchMode) 24.dp else 12.dp, top = 4.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(config.iconSpacing.drawerVerticalDp.dp),
             horizontalArrangement = Arrangement.spacedBy(config.iconSpacing.drawerHorizontalDp.dp),
             modifier = Modifier.fillMaxSize().nestedScroll(hideKeyboardScroll),
