@@ -376,7 +376,8 @@ jobs:
           }
           .\desktop\gradlew.bat -p desktop --parallel --build-cache `
             "-Psmarthomelauncher.version=$appVersion" `
-            "-Psmarthomelauncher.build=$appBuild" ` :app-desktop:fetchMpvWindows :app-desktop:createDistributable
+            "-Psmarthomelauncher.build=$appBuild" `
+            :app:test :app:fetchMpvWindows :app:createDistributable
           $appDir = "desktop/app/build/compose/binaries/main/app"
           $appImage = Join-Path $appDir "SmartHomeLauncher"
           if (-not (Test-Path -LiteralPath $appImage -PathType Container)) { $appImage = $appDir }
