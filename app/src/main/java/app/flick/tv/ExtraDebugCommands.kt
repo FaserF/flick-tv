@@ -78,6 +78,24 @@ object ExtraDebugCommands {
             FaserfLogger.i("ConfigReceiver", "Test notification dispatched: $title - $artist")
             JSONObject().put("ok", true).put("title", title).put("artist", artist)
         }
+        "eye_care_status" -> host.eyeCare.statusJson()
+        "eye_care_test_break" -> {
+            host.eyeCare.triggerTestBreakReminder()
+            JSONObject().put("ok", true).put("action", "test_break_shown")
+        }
+        "eye_care_cinema_pause" -> {
+            val paused = host.eyeCare.toggleCinemaPause2h()
+            JSONObject().put("ok", true).put("cinema_paused", paused)
+        }
+        "snooze_list" -> host.eyeCare.snoozeLedger.toJson().put("ok", true)
+        "snooze_clear" -> {
+            val topic = intent.getStringExtra("topic").orEmpty()
+            if (topic.isBlank()) host.eyeCare.clearAllSnoozes() else host.eyeCare.clearSnooze(topic)
+            JSONObject().put("ok", true).put("cleared", topic.ifBlank { "all" })
+        }
+        "insights_flush" -> {
+            kotlinx.coroutines.runBlocking { host.eyeCare.flushInsightsAsync() }
+        }
         else -> app.flick.tv.diagnostics.ExtraFeatureDebugCommands.handle(cmd, context, intent)
     }
     }

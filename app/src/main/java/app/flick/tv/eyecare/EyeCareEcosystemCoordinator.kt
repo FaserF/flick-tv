@@ -1,0 +1,389 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package app.flick.tv.eyecare
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.PixelFormat
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
+import android.view.WindowManager
+import app.flick.tv.BuildConfig
+import app.flick.tv.FaserfEcosystemHost
+import de.faserf.common.DeviceModeHelper
+import de.faserf.common.FaserfLogger
+import de.faserf.notify.NotificationEnvelope
+import de.faserf.notify.NotifyAction
+import de.faserf.notify.android.OverlayCallbacks
+import de.faserf.notify.android.RichNotificationDispatcher
+import de.faserf.notify.android.UnifiedOverlayRenderer
+import de.faserf.notify.android.eyecare.AndroidUsageBreakMonitor
+import de.faserf.notify.android.eyecare.HybridEyeCareDriver
+import de.faserf.notify.android.eyecare.Peripheral202020Overlay
+import de.faserf.notify.eyecare.CircadianEyeCareEngine
+import de.faserf.notify.eyecare.CircadianTargetState
+import de.faserf.notify.eyecare.EyeCareConfig
+import de.faserf.notify.eyecare.MindfulSessionTracker
+import de.faserf.notify.eyecare.MindfulTickInput
+import de.faserf.notify.insights.LauncherEnrichmentProfile
+import de.faserf.notify.insights.LauncherInsightDistiller
+import de.faserf.notify.snooze.SnoozePreset
+import de.faserf.notify.snooze.TopicSnoozeLedger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/**
+ * Process-level coordinator for Opt-In Eye-Care, Mindful Breaks, Universal Snooze,
+ * HA Dark-Room Bias-Light, and Closed-Loop PG18 `pgvector` Enrichment.
+ */
+class EyeCareEcosystemCoordinator(
+    context: Context,
+    private val ecosystem: FaserfEcosystemHost,
+) {
+    private val appContext = context.applicationContext
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val power = appContext.getSystemService(PowerManager::class.java)
+    private val windowManager = appContext.getSystemService(WindowManager::class.java)
+
+    val isTv: Boolean get() = BuildConfig.TV_ONLY || !DeviceModeHelper.isPhoneMode(appContext, ecosystem.configStore.current.formFactorOverride)
+    val snoozeLedger = TopicSnoozeLedger()
+    private val driver by lazy { HybridEyeCareDriver(appContext, isTvDevice = isTv) }
+    private val edgeDot by lazy { Peripheral202020Overlay(appContext) }
+    private val usageMonitor by lazy { AndroidUsageBreakMonitor(appContext, isTvDevice = isTv) }
+    val biasController by lazy { EyeCareHaBiasController(ecosystem.configStore, ecosystem.tuning, ecosystem.haLiveRepo) }
+    private val tracker by lazy {
+        MindfulSessionTracker(
+            isTv = isTv,
+            baseLimitMinutes = if (isTv) ecosystem.tuning.current.eyeCareTvLimitMin else ecosystem.tuning.current.eyeCarePhoneLimitMin,
+            snoozeLedger = snoozeLedger,
+        )
+    }
+    val distiller: LauncherInsightDistiller by lazy {
+        val devId = ecosystem.configStore.current.deviceId.ifBlank { if (isTv) "android_tv" else "android_phone" }
+        LauncherInsightDistiller(deviceId = devId, deviceRole = if (isTv) "tv" else "phone")
+    }
+
+    private val _targetState = MutableStateFlow(CircadianTargetState.INACTIVE)
+    val targetState: StateFlow<CircadianTargetState> = _targetState.asStateFlow()
+    private val _enrichment = MutableStateFlow(LauncherEnrichmentProfile())
+    val enrichment: StateFlow<LauncherEnrichmentProfile> = _enrichment.asStateFlow()
+
+    private var activeBreakView: android.view.View? = null
+    private var breakAutoDismiss: Runnable? = null
+    private var loopJob: Job? = null
+    private var lastEnrichmentSyncMs: Long = 0L
+    private var lastInsightFlushMs: Long = 0L
+    private var started: Boolean = false
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> scope.launch {
+                    biasController.restore("screen_off")
+                    runTick()
+                }
+                Intent.ACTION_SCREEN_ON -> scope.launch { runTick() }
+            }
+        }
+    }
+
+    fun start() {
+        if (started) return
+        started = true
+        snoozeLedger.loadFromJson(prefs.getString(KEY_SNOOZES, "").orEmpty())
+        prefs.getString(KEY_ENRICHMENT, null)?.let { raw ->
+            runCatching { applyEnrichment(LauncherEnrichmentProfile.fromJson(JSONObject(raw))) }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
+        if (Build.VERSION.SDK_INT >= 33) appContext.registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") appContext.registerReceiver(screenReceiver, filter)
+
+        scope.launch {
+            ecosystem.tuning.state.collectLatest { evaluateAndApplyFilter() }
+        }
+        loopJob = scope.launch {
+            while (true) {
+                runTick()
+                delay(TICK_INTERVAL_MS)
+            }
+        }
+        FaserfLogger.i("EyeCare", "Coordinator started (isTv=$isTv)")
+    }
+
+    fun evaluateAndApplyFilter(): CircadianTargetState {
+        val tuning = ecosystem.tuning.current
+        val nowMs = System.currentTimeMillis()
+        val nowTime = LocalTime.now()
+        val cfg = EyeCareConfig(
+            enabled = tuning.eyeCareEnabled,
+            profile = tuning.eyeCareProfile,
+            cinemaPauseUntilMs = tuning.eyeCareCinemaPauseUntilMin.toLong() * 60_000L,
+            windDownEnabled = tuning.eyeCareWindDown,
+            readingComfortEnabled = tuning.eyeCareReadingComfort,
+        )
+        val evaluated = CircadianEyeCareEngine.evaluate(
+            config = cfg,
+            hour = nowTime.hour,
+            minute = nowTime.minute,
+            nowMs = nowMs,
+            isDarkOutside = if (nowTime.hour >= 18 || nowTime.hour < 7) true else null,
+            maxOverlayAlpha = driver.maxSafeOverlayAlpha(),
+        )
+        _targetState.value = evaluated
+        driver.apply(evaluated)
+        return evaluated
+    }
+
+    private suspend fun runTick() {
+        val tuning = ecosystem.tuning.current
+        val interactive = power?.isInteractive != false
+        val state = evaluateAndApplyFilter()
+
+        if (!interactive) {
+            tracker.tick(
+                MindfulTickInput(System.currentTimeMillis(), LocalDate.now().toString(), isInteractive = false),
+                breakRemindersEnabled = false,
+                dot202020Enabled = false,
+            )
+            return
+        }
+
+        val nowMs = System.currentTimeMillis()
+        val zdt = Instant.ofEpochMilli(nowMs).atZone(ZoneId.systemDefault())
+        val usage = if (tuning.eyeCareBreakReminders || tuning.pgvectorEnrichmentEnabled) {
+            usageMonitor.sample(nowMs, appContext.packageName)
+        } else null
+
+        if (tuning.pgvectorEnrichmentEnabled && usage != null && usage.appSwitched && usage.dwellSecondsOnPrevious >= 30) {
+            distiller.recordTemporalRoutine(usage.previousPackage, usage.dwellSecondsOnPrevious, zdt.dayOfWeek.value - 1, zdt.hour)
+        }
+
+        val res = tracker.tick(
+            MindfulTickInput(
+                nowMs = nowMs,
+                dayKey = LocalDate.now().toString(),
+                isInteractive = true,
+                suppressedByContext = usage?.suppressedByContext == true,
+                naturalBreakSignal = usage?.naturalBreakSignal == true,
+                haSuggestsVentilation = biasController.haSuggestsVentilation(),
+                german = Locale.getDefault().language.equals("de", ignoreCase = true),
+            ),
+            breakRemindersEnabled = tuning.eyeCareEnabled && tuning.eyeCareBreakReminders && !state.cinemaPaused,
+            dot202020Enabled = tuning.eyeCareEnabled && tuning.eyeCare202020Dot && !state.cinemaPaused,
+        )
+
+        if (res.acceptedOutcomeEvent && tuning.pgvectorEnrichmentEnabled) {
+            distiller.recordWellnessFeedback("break_accepted", res.sessionMinutes, zdt.dayOfWeek.value - 1, zdt.hour)
+        }
+        if (res.pulse202020Dot) edgeDot.pulse()
+        res.reminder?.let { showBreakOverlay(it) }
+
+        biasController.evaluateDarkRoomBias(
+            isTv = isTv,
+            isInteractive = interactive,
+            cinemaPaused = state.cinemaPaused,
+            isEveningOrNight = zdt.hour >= 18 || zdt.hour < 7,
+        )
+
+        if (tuning.pgvectorEnrichmentEnabled) {
+            if (nowMs - lastEnrichmentSyncMs > ENRICHMENT_SYNC_INTERVAL_MS) {
+                lastEnrichmentSyncMs = nowMs
+                syncEnrichmentFromHub(zdt.dayOfWeek.value - 1, zdt.hour)
+            }
+            if (distiller.pendingCount() >= 3 || (distiller.pendingCount() > 0 && nowMs - lastInsightFlushMs > FLUSH_INTERVAL_MS)) {
+                flushInsightsAsync()
+            }
+        }
+    }
+
+    fun toggleCinemaPause2h(): Boolean {
+        val nowMin = (System.currentTimeMillis() / 60_000L).toInt()
+        val cur = ecosystem.tuning.current.eyeCareCinemaPauseUntilMin
+        val pausing = cur <= nowMin
+        val next = if (pausing) nowMin + 120 else 0
+        ecosystem.tuning.setByKey("eye_care_cinema_pause_until_min", next.toString())
+        if (pausing && ecosystem.tuning.current.pgvectorEnrichmentEnabled) {
+            val zdt = Instant.now().atZone(ZoneId.systemDefault())
+            distiller.recordWellnessFeedback("cinema_pause_2h", tracker.sessionMinutes, zdt.dayOfWeek.value - 1, zdt.hour)
+        }
+        evaluateAndApplyFilter()
+        return pausing
+    }
+
+    fun snoozeTopic(topic: String, preset: SnoozePreset, sourceDevice: String = if (isTv) "tv" else "phone") {
+        val entry = snoozeLedger.snooze(topic, preset, sourceDevice = sourceDevice)
+        persistSnoozes()
+        if (ecosystem.tuning.current.pgvectorEnrichmentEnabled) {
+            val zdt = Instant.now().atZone(ZoneId.systemDefault())
+            val action = if (preset == SnoozePreset.ONE_WEEK) "snoozed_week" else "snoozed_day"
+            val ttl = if (preset == SnoozePreset.ONE_WEEK) 7 else 1
+            distiller.recordWellnessFeedback(action, tracker.sessionMinutes, zdt.dayOfWeek.value - 1, zdt.hour, topic = entry.topic, ttlDays = ttl)
+            scope.launch { flushInsightsAsync() }
+        }
+    }
+
+    fun clearSnooze(topic: String) {
+        snoozeLedger.clear(topic)
+        persistSnoozes()
+    }
+
+    fun clearAllSnoozes() {
+        snoozeLedger.clearAll()
+        persistSnoozes()
+    }
+
+    fun triggerTestBreakReminder() {
+        val isDe = Locale.getDefault().language.equals("de", ignoreCase = true)
+        val env = tracker.buildReminderEnvelope(
+            nowMs = System.currentTimeMillis(),
+            sessionMin = maxOf(tracker.sessionMinutes, if (isTv) 92 else 47),
+            haSuggestsVentilation = biasController.haSuggestsVentilation(),
+            german = isDe,
+            idOverride = "eye_care_test_${System.currentTimeMillis()}",
+        )
+        showBreakOverlay(env)
+    }
+
+    fun showBreakOverlay(envelope: NotificationEnvelope) {
+        if (!Settings.canDrawOverlays(appContext)) {
+            if (!isTv) runCatching { RichNotificationDispatcher.publish(appContext, RichNotificationDispatcher.toRequest(envelope)) }
+            return
+        }
+        mainHandler.post {
+            dismissBreakOverlay()
+            val callbacks = OverlayCallbacks(
+                onAction = { env, _ ->
+                    dismissBreakOverlay()
+                    tracker.onDismissed(System.currentTimeMillis())
+                    if (ecosystem.tuning.current.pgvectorEnrichmentEnabled) {
+                        val zdt = Instant.now().atZone(ZoneId.systemDefault())
+                        distiller.recordWellnessFeedback("quick_dismissed", tracker.sessionMinutes, zdt.dayOfWeek.value - 1, zdt.hour, topic = env.effectiveSnoozeTopic)
+                    }
+                },
+                onDismiss = {
+                    dismissBreakOverlay()
+                    tracker.onDismissed(System.currentTimeMillis())
+                },
+                onSnooze = { env, preset ->
+                    dismissBreakOverlay()
+                    tracker.onDismissed(System.currentTimeMillis())
+                    snoozeTopic(env.effectiveSnoozeTopic, preset)
+                },
+            )
+            val model = UnifiedOverlayRenderer.buildModel(envelope)
+            val view = UnifiedOverlayRenderer.buildView(appContext, envelope, callbacks)
+            val params = UnifiedOverlayRenderer.createWindowLayoutParams(appContext, model)
+            runCatching {
+                windowManager.addView(view, params)
+                activeBreakView = view
+                val auto = Runnable { dismissBreakOverlay() }
+                breakAutoDismiss = auto
+                mainHandler.postDelayed(auto, model.durationMs)
+            }
+        }
+    }
+
+    fun dismissBreakOverlay() {
+        breakAutoDismiss?.let { mainHandler.removeCallbacks(it) }
+        breakAutoDismiss = null
+        activeBreakView?.let { v -> runCatching { windowManager.removeViewImmediate(v) } }
+        activeBreakView = null
+    }
+
+    suspend fun flushInsightsAsync(): JSONObject {
+        lastInsightFlushMs = System.currentTimeMillis()
+        val batch = distiller.drainBatchJson() ?: return JSONObject().put("ok", true).put("sent", 0)
+        val resp = ecosystem.hermesDomainClient.hub.pushLauncherInsights(batch)
+        return resp ?: JSONObject().put("ok", false).put("queued_offline", true)
+    }
+
+    private suspend fun syncEnrichmentFromHub(weekday: Int, hour: Int) {
+        val obj = ecosystem.hermesDomainClient.getLauncherEnrichment(if (isTv) "tv" else "phone", weekday, hour) ?: return
+        val profile = LauncherEnrichmentProfile.fromJson(obj)
+        applyEnrichment(profile)
+        prefs.edit().putString(KEY_ENRICHMENT, profile.toJson().toString()).apply()
+    }
+
+    private fun applyEnrichment(profile: LauncherEnrichmentProfile) {
+        _enrichment.value = profile
+        tracker.adaptiveOffsetMinutes = profile.adaptiveBreakOffsetMin
+        snoozeLedger.mergeRemoteMap(profile.activeTopicSnoozes)
+        persistSnoozes()
+        app.flick.tv.phone.AtAGlanceIntelligenceEngine.closedLoopBoostedProviders = profile.boostedProviders.toSet()
+        de.faserf.common.SmartFeedEngine.preferredEveningPreset = profile.preferredEveningPreset
+    }
+
+    private fun persistSnoozes() {
+        prefs.edit().putString(KEY_SNOOZES, snoozeLedger.toJson().toString()).apply()
+    }
+
+    fun formattedSnoozes(): List<Pair<String, String>> {
+        val fmt = DateTimeFormatter.ofPattern("dd.MM HH:mm")
+        return snoozeLedger.activeSnoozes().map { s ->
+            val lbl = Instant.ofEpochMilli(s.untilMs).atZone(ZoneId.systemDefault()).format(fmt)
+            s.topic to lbl
+        }
+    }
+
+    fun statusJson(): JSONObject {
+        val drv = driver.currentStatus
+        val tgt = _targetState.value
+        return JSONObject()
+            .put("ok", true)
+            .put("is_tv", isTv)
+            .put("enabled", ecosystem.tuning.current.eyeCareEnabled)
+            .put("stage", tgt.stageLabel)
+            .put("driver_mode", drv.mode)
+            .put("driver_active", drv.active)
+            .put("kelvin", drv.kelvin)
+            .put("extra_dim_pct", drv.extraDimPct)
+            .put("grayscale_active", drv.grayscaleActive)
+            .put("overlay_attached", drv.overlayAttached)
+            .put("reading_scale_multiplier", tgt.readingScaleMultiplier.toDouble())
+            .put("cinema_paused", tgt.cinemaPaused)
+            .put("session_minutes", tracker.sessionMinutes)
+            .put("effective_limit_min", tracker.effectiveLimitMinutes)
+            .put("adaptive_offset_min", tracker.adaptiveOffsetMinutes)
+            .put("reminders_today", tracker.remindersTodayCount)
+            .put("bias_light_active", biasController.isBiasActive)
+            .put("ha_suggests_ventilation", biasController.haSuggestsVentilation())
+            .put("has_write_secure_settings", drv.hasWriteSecureSettings)
+            .put("has_overlay_permission", drv.hasOverlayPermission)
+            .put("has_native_night_display", drv.hasNativeNightDisplay)
+            .put("pending_insights", distiller.pendingCount())
+            .put("active_snoozes", snoozeLedger.toJson().optJSONArray("snoozes"))
+    }
+
+    companion object {
+        private const val PREFS_NAME = "faserf_eye_care_state"
+        private const val KEY_SNOOZES = "topic_snoozes_json"
+        private const val KEY_ENRICHMENT = "enrichment_profile_json"
+        private const val TICK_INTERVAL_MS = 30_000L
+        private const val FLUSH_INTERVAL_MS = 15L * 60_000L
+        private const val ENRICHMENT_SYNC_INTERVAL_MS = 4L * 3_600_000L
+    }
+}

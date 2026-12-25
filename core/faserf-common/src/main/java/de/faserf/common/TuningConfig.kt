@@ -120,6 +120,19 @@ data class TuningConfig(
     val haPinnedEntities: String = "",
     val haHiddenEntities: String = "",
     val haShowHidden: Boolean = false,
+    val eyeCareEnabled: Boolean = false,
+    val eyeCareProfile: String = "circadian_3stage",
+    val eyeCareCinemaPauseUntilMin: Int = 0,
+    val eyeCareBreakReminders: Boolean = false,
+    val eyeCarePhoneLimitMin: Int = 45,
+    val eyeCareTvLimitMin: Int = 90,
+    val eyeCare202020Dot: Boolean = false,
+    val eyeCareWindDown: Boolean = false,
+    val eyeCareReadingComfort: Boolean = false,
+    val eyeCareAutoBiasLight: Boolean = false,
+    val eyeCareBiasBrightnessPct: Int = 15,
+    val eyeCareBiasKelvin: Int = 2700,
+    val pgvectorEnrichmentEnabled: Boolean = false,
 ) {
     fun segmentEntityList(): List<String> = ambilightSegmentEntities
         .split(',')
@@ -161,6 +174,19 @@ data class TuningConfig(
         "ha_pinned_entities" -> haPinnedEntities
         "ha_hidden_entities" -> haHiddenEntities
         "ha_show_hidden" -> haShowHidden
+        "eye_care_enabled" -> eyeCareEnabled
+        "eye_care_profile" -> eyeCareProfile
+        "eye_care_cinema_pause_until_min" -> eyeCareCinemaPauseUntilMin
+        "eye_care_break_reminders" -> eyeCareBreakReminders
+        "eye_care_phone_limit_min" -> eyeCarePhoneLimitMin
+        "eye_care_tv_limit_min" -> eyeCareTvLimitMin
+        "eye_care_202020_dot" -> eyeCare202020Dot
+        "eye_care_wind_down" -> eyeCareWindDown
+        "eye_care_reading_comfort" -> eyeCareReadingComfort
+        "eye_care_auto_bias_light" -> eyeCareAutoBiasLight
+        "eye_care_bias_brightness_pct" -> eyeCareBiasBrightnessPct
+        "eye_care_bias_kelvin" -> eyeCareBiasKelvin
+        "pgvector_enrichment_enabled" -> pgvectorEnrichmentEnabled
         else -> null
     }
 
@@ -194,6 +220,19 @@ data class TuningConfig(
         "ha_pinned_entities" -> copy(haPinnedEntities = (value as ParsedSettingValue.StringVal).value)
         "ha_hidden_entities" -> copy(haHiddenEntities = (value as ParsedSettingValue.StringVal).value)
         "ha_show_hidden" -> copy(haShowHidden = (value as ParsedSettingValue.BoolVal).value)
+        "eye_care_enabled" -> copy(eyeCareEnabled = (value as ParsedSettingValue.BoolVal).value)
+        "eye_care_profile" -> copy(eyeCareProfile = (value as ParsedSettingValue.StringVal).value)
+        "eye_care_cinema_pause_until_min" -> copy(eyeCareCinemaPauseUntilMin = (value as ParsedSettingValue.IntVal).value)
+        "eye_care_break_reminders" -> copy(eyeCareBreakReminders = (value as ParsedSettingValue.BoolVal).value)
+        "eye_care_phone_limit_min" -> copy(eyeCarePhoneLimitMin = (value as ParsedSettingValue.IntVal).value)
+        "eye_care_tv_limit_min" -> copy(eyeCareTvLimitMin = (value as ParsedSettingValue.IntVal).value)
+        "eye_care_202020_dot" -> copy(eyeCare202020Dot = (value as ParsedSettingValue.BoolVal).value)
+        "eye_care_wind_down" -> copy(eyeCareWindDown = (value as ParsedSettingValue.BoolVal).value)
+        "eye_care_reading_comfort" -> copy(eyeCareReadingComfort = (value as ParsedSettingValue.BoolVal).value)
+        "eye_care_auto_bias_light" -> copy(eyeCareAutoBiasLight = (value as ParsedSettingValue.BoolVal).value)
+        "eye_care_bias_brightness_pct" -> copy(eyeCareBiasBrightnessPct = (value as ParsedSettingValue.IntVal).value)
+        "eye_care_bias_kelvin" -> copy(eyeCareBiasKelvin = (value as ParsedSettingValue.IntVal).value)
+        "pgvector_enrichment_enabled" -> copy(pgvectorEnrichmentEnabled = (value as ParsedSettingValue.BoolVal).value)
         else -> this
     }
 
@@ -231,6 +270,19 @@ data class TuningConfig(
             SettingSpec("ha_pinned_entities", SettingType.String, "", description = "Comma-separated HA entities pinned to top of dashboard"),
             SettingSpec("ha_hidden_entities", SettingType.String, "", description = "Comma-separated HA entities hidden from TV dashboard"),
             SettingSpec("ha_show_hidden", SettingType.Bool, "false", description = "Show hidden HA entities and Hidden filter chip"),
+            SettingSpec("eye_care_enabled", SettingType.Bool, "false", description = "Opt-in circadian eye-care blue-light filter"),
+            SettingSpec("eye_care_profile", SettingType.Enum, "circadian_3stage", enumValues = listOf("circadian_3stage", "fixed_evening", "all_day_mild"), description = "Eye-care circadian profile"),
+            SettingSpec("eye_care_cinema_pause_until_min", SettingType.Int, "0", 0.0, 2_000_000_000.0, description = "Epoch minute until 2h cinema pause ends (0=inactive)"),
+            SettingSpec("eye_care_break_reminders", SettingType.Bool, "false", description = "Opt-in context-aware screen-break reminders"),
+            SettingSpec("eye_care_phone_limit_min", SettingType.Int, "45", 20.0, 180.0, description = "Phone continuous usage break threshold (minutes)"),
+            SettingSpec("eye_care_tv_limit_min", SettingType.Int, "90", 30.0, 240.0, description = "TV continuous usage break threshold (minutes)"),
+            SettingSpec("eye_care_202020_dot", SettingType.Bool, "false", description = "Opt-in wordless 6dp 20-20-20 corner dot"),
+            SettingSpec("eye_care_wind_down", SettingType.Bool, "false", description = "Opt-in 23:30 late-night wind-down desaturation/grayscale"),
+            SettingSpec("eye_care_reading_comfort", SettingType.Bool, "false", description = "Opt-in +10% evening reading comfort scale after 21:30"),
+            SettingSpec("eye_care_auto_bias_light", SettingType.Bool, "false", description = "Opt-in dark-room warm TV bias light via HA with snapshot restore"),
+            SettingSpec("eye_care_bias_brightness_pct", SettingType.Int, "15", 5.0, 60.0, description = "TV bias light brightness (%)"),
+            SettingSpec("eye_care_bias_kelvin", SettingType.Int, "2700", 2000.0, 4000.0, description = "TV bias light warm color temperature (Kelvin)"),
+            SettingSpec("pgvector_enrichment_enabled", SettingType.Bool, "false", description = "Opt-in distilled launcher insights sync to Hermes PG18 pgvector"),
         )
 
         private val byKey: Map<String, SettingSpec> = SPECS.associateBy { it.key }

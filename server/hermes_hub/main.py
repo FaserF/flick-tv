@@ -41,6 +41,7 @@ from .instance_config import instance_routes
 from .interactive_chat_routes import interactive_routes
 from .jobs_routes import jobs_routes
 from .kanban_routes import kanban_routes
+from .launcher_insights_routes import launcher_insights_routes
 from .live_sync import live_sync_routes
 from .media_backdrop import media_backdrop_routes
 from .media_converter import media_converter_routes
@@ -406,6 +407,7 @@ def create_app() -> web.Application:
     app.router.add_routes(receipt_routes)
     app.router.add_routes(governance_routes)
     app.router.add_routes(memory_routes)
+    app.router.add_routes(launcher_insights_routes)
     app.router.add_routes(guard_routes)
     app.router.add_routes(webrtc_routes)
     app.router.add_routes(trading_routes)

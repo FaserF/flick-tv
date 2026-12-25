@@ -30,6 +30,12 @@ Responses are returned inline in `data="..."` via `setResultData(json)` (`result
 | `ambilight_status` | — | Current ambilight mode, running state, daily budget, and last error |
 | `ambilight_calibrate` | — | Cycle each configured segment red (3 s each) to verify physical placement |
 | `ambilight_restore` | — | Stop ambilight capture and restore saved pre-sync light states |
+| `eye_care_status` | — | Live eye-care stage, Kelvin, dim %, driver mode, session minutes, bias-light & snoozes |
+| `eye_care_test_break` | — | Display gentle break reminder overlay (`[OK]` + `11sp` `[Heute Ruhe] · [7 Tage Pause]`) |
+| `eye_care_cinema_pause` | — | Toggle 2-hour HDR/cinema pause (restores original colors automatically) |
+| `snooze_list` | — | List active rest-of-day / 7-day alert topic snoozes |
+| `snooze_clear` | `--es topic <name>` | Clear one or all alert snoozes (empty = all) |
+| `insights_flush` | — | Flush distilled high-signal launcher insights to Hermes Hub PG18 `pgvector` |
 | `open_overlay` | `--es target <name>` | Open `launcher`, `hermes`, `media_hub`, `settings`, `qr_login`, `wizard`, `tv_remote`, or close |
 
 ## Examples

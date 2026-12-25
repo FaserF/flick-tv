@@ -125,6 +125,10 @@ class FaserfEcosystemHost(private val context: Context) {
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val bundledPluginsBootstrapped = java.util.concurrent.atomic.AtomicBoolean(false)
 
+    val eyeCare: app.flick.tv.eyecare.EyeCareEcosystemCoordinator by lazy {
+        app.flick.tv.eyecare.EyeCareEcosystemCoordinator(context = context.applicationContext, ecosystem = this)
+    }
+
     val pluginStoreController: PluginStoreController by lazy {
         PluginStoreController(
             ecosystemConfigStore = configStore,

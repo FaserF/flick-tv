@@ -75,6 +75,12 @@ class NotificationController internal constructor(
     internal fun post(notice: TvNotice, imageUrl: String? = null) {
         val loading = imageUrl?.let { NoticePhoto.Loading() }
         val sanitized = NoticePolicy.sanitize(if (loading == null) notice else notice.copy(photo = loading)) ?: return
+        val eyeCare = (context as? app.flick.tv.FlickApplication)?.ecosystem?.eyeCare
+        val hasCamera = sanitized.actions.any { it.camera != null }
+        val snoozeTopic = if (sanitized.persistent || hasCamera) "" else "ha_notices"
+        if (snoozeTopic.isNotEmpty() && eyeCare?.snoozeLedger?.isTierTopicSnoozed(snoozeTopic, isUrgentOrCritical = false) == true) {
+            return
+        }
         scope.launch(Dispatchers.Main.immediate) {
             if (closed) return@launch
             refreshPermissions()
@@ -220,14 +226,23 @@ class NotificationController internal constructor(
             val picture = (notice.photo as? NoticePhoto.Ready)?.let { decodeImage(it.jpeg) }
             if (token != generation) { picture?.recycle(); return@launch }
             try {
-                overlay.show(notice, picture, onDismiss = { dismiss(notice.id) }, onAction = { action ->
-                    val entity = action.camera
-                    if (entity != null) openCamera(notice, entity)
-                    else {
+                overlay.show(
+                    notice,
+                    picture,
+                    onDismiss = { dismiss(notice.id) },
+                    onAction = { action ->
+                        val entity = action.camera
+                        if (entity != null) openCamera(notice, entity)
+                        else {
+                            dismiss(notice.id)
+                            onAction(action)
+                        }
+                    },
+                    onSnooze = { preset ->
                         dismiss(notice.id)
-                        onAction(action)
-                    }
-                })
+                        (context as? app.flick.tv.FlickApplication)?.ecosystem?.eyeCare?.snoozeTopic("ha_notices", preset)
+                    },
+                )
             } catch (_: RuntimeException) {
                 picture?.takeUnless { it.isRecycled }?.recycle()
                 clearQueue()

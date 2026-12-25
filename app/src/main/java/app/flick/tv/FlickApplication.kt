@@ -49,6 +49,9 @@ class FlickApplication : Application(), ImageLoaderFactory {
         UpdateForegroundCoordinator.install(this)
         app.flick.tv.diagnostics.LauncherIssueReporterBridge.install(this)
         FaserfMemoryPressureGovernor.install(this)
+        FaserfMemoryPressureGovernor.registerEvictor("tv_artwork_cache", priority = 85) { severity ->
+            runCatching { app.flick.tv.apps.TvAndPhoneDiskArtworkCache.trim(severity) }
+        }
         FaserfMemoryPressureGovernor.registerEvictor("phone_icon_cache", priority = 80) { severity ->
             val level = when (severity) {
                 MemoryTrimSeverity.CRITICAL -> ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
@@ -77,6 +80,7 @@ class FlickApplication : Application(), ImageLoaderFactory {
                     tuningStore = ecosystem.tuning,
                 )
             }
+            runCatching { ecosystem.eyeCare.start() }
             runCatching { CinemaWatchNextSyncWorker.schedulePeriodic(this@FlickApplication) }
             runCatching { app.flick.tv.diagnostics.LauncherIssueReporterBridge.processPendingAsync(this@FlickApplication) }
             runCatching { PwaLauncherBridge.startMediaBridge(appScope) }
@@ -92,6 +96,16 @@ class FlickApplication : Application(), ImageLoaderFactory {
                     val instance = cls.getField("INSTANCE").get(null)
                     cls.getMethod("register", android.content.Context::class.java)
                         .invoke(instance, this@FlickApplication)
+                }
+            }
+            if (!BuildConfig.TV_ONLY) {
+                runCatching {
+                    val eco = ecosystem.configStore.current
+                    val plCfg = de.faserf.hamqtt.phonelink.PhoneLinkConfigStore(this@FlickApplication)
+                    plCfg.syncFromEcosystem(eco.hermesHubUrl.ifBlank { eco.hermesUrl }, eco.hermesToken)
+                    if (plCfg.enabled) {
+                        de.faserf.hamqtt.phonelink.PhoneLinkService.start(this@FlickApplication)
+                    }
                 }
             }
             runCatching {

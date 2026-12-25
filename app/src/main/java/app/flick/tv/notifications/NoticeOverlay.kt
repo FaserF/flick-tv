@@ -35,7 +35,13 @@ internal class NoticeOverlay(private val context: Context, private val onNavigat
     private var bitmap: Bitmap? = null
     private var photoStatus: TextView? = null
 
-    fun show(notice: TvNotice, picture: Bitmap?, onDismiss: () -> Unit, onAction: (NoticeAction) -> Unit) {
+    fun show(
+        notice: TvNotice,
+        picture: Bitmap?,
+        onDismiss: () -> Unit,
+        onAction: (NoticeAction) -> Unit,
+        onSnooze: ((de.faserf.notify.snooze.SnoozePreset) -> Unit)? = null,
+    ) {
         dismiss()
         val card = object : LinearLayout(context) {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -87,6 +93,31 @@ internal class NoticeOverlay(private val context: Context, private val onNavigat
             dismissButton = addButton("Dismiss", click = onDismiss)
             notice.actions.forEach { action -> addButton(action.label, camera = action.camera != null) { onAction(action) } }
             card.addView(buttons, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(14) })
+            if (onSnooze != null && !notice.persistent && notice.actions.none { it.camera != null }) {
+                val isDe = java.util.Locale.getDefault().language.equals("de", ignoreCase = true)
+                val fgColor = this@NoticeOverlay.foreground
+                val footer = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                fun addMiniChip(label: String, preset: de.faserf.notify.snooze.SnoozePreset) {
+                    val chip = TextView(context).apply {
+                        text = label; textSize = 11f; typeface = this@NoticeOverlay.typeface
+                        isFocusable = true; isFocusableInTouchMode = true; isClickable = true
+                        setPadding(dp(8), dp(4), dp(8), dp(4))
+                        setTextColor(ColorStateList(arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()), intArrayOf(surface, secondary)))
+                        background = StateListDrawable().apply {
+                            addState(intArrayOf(android.R.attr.state_focused), shape(fgColor, 10))
+                            addState(intArrayOf(), shape(Color.argb(30, 148, 163, 184), 10))
+                        }
+                        setOnClickListener { onSnooze(preset) }
+                    }
+                    footer.addView(chip)
+                }
+                addMiniChip(if (isDe) "Heute Ruhe" else "Mute today", de.faserf.notify.snooze.SnoozePreset.REST_OF_DAY)
+                footer.addView(text(" · ", 11f, secondary, 1))
+                addMiniChip(if (isDe) "7 Tage Pause" else "Mute 7 days", de.faserf.notify.snooze.SnoozePreset.ONE_WEEK)
+                card.addView(footer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    topMargin = dp(6); gravity = Gravity.END
+                })
+            }
         }
         val layout = UnifiedNoticeMapper.createWindowLayoutParams(context, notice).apply {
             this.width = width
