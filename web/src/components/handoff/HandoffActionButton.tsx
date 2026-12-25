@@ -23,7 +23,7 @@ function HandoffButtonInner({
       onClick={() => onOpen(payload)}
       aria-label={`${text}: ${payload.title}`}
       title={`${text}: ${payload.title}`}
-      className={`inline-flex items-center gap-1.5 rounded-xl border border-accent/30 bg-accent-soft px-3 py-1.5 text-xs font-medium text-accent-text backdrop-blur-md transition hover:border-accent/50 ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-xl border border-accent/30 bg-accent-soft px-3 py-1.5 text-xs font-medium text-[var(--faserf-text)] backdrop-blur-md transition hover:border-accent/50 ${className}`}
     >
       <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
       {!compact || label ? <span>{text}</span> : <span className="hidden sm:inline">{text}</span>}

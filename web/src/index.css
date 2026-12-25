@@ -108,3 +108,14 @@ body {
     background: var(--faserf-surface-2);
   }
 }
+
+/* ResponsiveAppShell tablet guard: sidebar is already visible >= 641px, hide duplicate header nav */
+header nav[aria-label="Primary navigation"] {
+  display: none !important;
+}
+
+/* Guarantee WCAG AA contrast on soft-accent pills across light, dark, and OLED themes */
+[class*="bg-[var(--faserf-accent-soft)]"],
+[class*="bg-[var(--faserf-accent-soft)]"] .truncate {
+  color: var(--faserf-text);
+}

@@ -237,7 +237,7 @@ export function AntigravityView({
                   <p className="truncate text-xs font-semibold text-text">{w.title}</p>
                   <p className="text-[11px] text-text-muted">{w.status.toUpperCase()} {w.node ? `· ${w.node}` : ""}</p>
                 </div>
-                <button type="button" onClick={() => void stopWorker(w.id)} className="rounded-lg p-1.5 text-rose-300 hover:bg-rose-500/20" aria-label="Stop worker">
+                <button type="button" onClick={() => void stopWorker(w.id)} className="rounded-lg p-1.5 text-[var(--faserf-err)] hover:bg-rose-500/20" aria-label="Stop worker">
                   <Square className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>

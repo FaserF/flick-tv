@@ -136,7 +136,7 @@ export function OverviewView({
               </div>
             )}
             <div className="min-w-0">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-rose-300">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--faserf-accent-text)]">
                 {track ? "Now Playing" : "Media Hub"}
               </div>
               <h2 className="mt-0.5 truncate text-xl font-bold tracking-tight text-[var(--faserf-text)] sm:text-2xl">

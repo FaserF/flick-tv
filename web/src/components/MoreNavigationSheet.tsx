@@ -116,7 +116,7 @@ export function MoreNavigationSheet({
               <Sparkles className="h-4 w-4 text-[var(--faserf-accent)]" />
               Dynamic Mesh Backdrop
             </span>
-            <span className={meshEnabled ? "text-[var(--faserf-accent)]" : "text-[var(--faserf-text-muted)]"}>
+            <span className={meshEnabled ? "text-[var(--faserf-accent-text)]" : "text-[var(--faserf-text-muted)]"}>
               {meshEnabled ? t("common.enabled") : t("common.disabled")}
             </span>
           </button>
