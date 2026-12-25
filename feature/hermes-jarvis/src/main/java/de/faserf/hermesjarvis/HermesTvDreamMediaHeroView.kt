@@ -45,7 +45,6 @@ internal fun formatMediaTimeMs(ms: Long): String {
 internal fun resolveMediaSourceLabel(snapshot: DreamNowPlayingSnapshot): String {
     val pkg = snapshot.packageName.lowercase(Locale.US)
     return when {
-        pkg.contains("plezy") -> "Plezy"
         pkg.contains("jellyfin") -> "Jellyfin"
         pkg.contains("spotify") -> "Spotify"
         pkg.contains("youtube") -> "YouTube"
@@ -93,7 +92,7 @@ internal fun buildMediaHeroUiModel(
 
 /**
  * 1:1 native Cinematic Media-Hero matching `renderMediaHero` from `ambient-render.ts`
- * (cover poster left, source badge e.g. Plezy, playing/paused chip, title, subtitle,
+ * (cover poster left, source badge e.g. Jellyfin, playing/paused chip, title, subtitle,
  * progress bar + time labels, optional lyrics) for both PLAYING and PAUSED states.
  */
 internal class HermesTvDreamMediaHeroView(context: Context) {

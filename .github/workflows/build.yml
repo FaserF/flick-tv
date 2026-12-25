@@ -212,16 +212,16 @@ jobs:
           mkdir -p out-apks
           BT="$ANDROID_HOME/build-tools/35.0.0"
 
-          APP_VER="$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)"/\1/')"
+          APP_VER="$(grep -oE 'versionName\s*=.*"[0-9][^"]*"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)"/\1/' || true)"
           if [ -z "$APP_VER" ]; then APP_VER="0.5.7"; fi
-          APP_CODE="$(grep -oE 'versionCode\s*=\s*[0-9]+' app/build.gradle.kts | head -n1 | grep -oE '[0-9]+')"
+          APP_CODE="$(grep -oE 'versionCode\s*=[^0-9]*[0-9]+' app/build.gradle.kts | head -n1 | grep -oE '[0-9]+' || true)"
           if [ -z "$APP_CODE" ]; then APP_CODE="277"; fi
           VERSION_PROPS=()
           if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
             TAG_VER="${GITHUB_REF_NAME#v}"
             APP_VER="$TAG_VER"
             if [[ "$TAG_VER" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+) ]]; then
-              SEMVER_CODE=$(( ${BASH_REMATCH[1]} * 1000000 + ${BASH_REMATCH[2]} * 1000 + ${BASH_REMATCH[3]} ))
+              SEMVER_CODE=$(( BASH_REMATCH[1] * 1000000 + BASH_REMATCH[2] * 1000 + BASH_REMATCH[3] ))
               if [ "$SEMVER_CODE" -gt "$APP_CODE" ]; then APP_CODE="$SEMVER_CODE"; fi
             fi
             VERSION_PROPS=("-PoverrideVersionName=${APP_VER}" "-PoverrideVersionCode=${APP_CODE}")

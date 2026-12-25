@@ -65,7 +65,7 @@ class HermesTvDreamParityTest {
                     .put("entity_id", "media_player.tv")
                     .put("title", "Interstellar")
                     .put("artist", "Hans Zimmer")
-                    .put("source", "Plezy")
+                    .put("source", "Jellyfin")
                     .put("state", "paused")
                     .put("position_sec", 60)
                     .put("duration_sec", 600),
@@ -104,7 +104,7 @@ class HermesTvDreamParityTest {
             title = "Interstellar",
             artist = "Hans Zimmer",
             album = "Original Soundtrack",
-            packageName = "com.example.plezy",
+            packageName = "org.jellyfin.mobile",
             artworkUrl = "https://example.invalid/poster.jpg",
             lyricLine = "Stay",
             positionMs = 65_000L,
@@ -115,7 +115,7 @@ class HermesTvDreamParityTest {
         )
         val playingModel = buildMediaHeroUiModel(playing, enabled = true, showLyrics = true)
         assertNotNull(playingModel)
-        assertEquals("Plezy", playingModel!!.sourceBadge)
+        assertEquals("Jellyfin", playingModel!!.sourceBadge)
         assertEquals("PLAYING", playingModel.statusLabel)
         assertTrue(playingModel.isPlaying)
         assertEquals("Hans Zimmer • Original Soundtrack", playingModel.subtitle)
