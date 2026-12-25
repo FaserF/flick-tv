@@ -9,13 +9,88 @@ import kotlinx.coroutines.launch
  */
 fun FaserfPlaybackController.updateAudioLab(transform: (AudioLabDspConfig) -> AudioLabDspConfig) {
     val updated = transform(_uiState.value.audioLab)
-    _uiState.value = _uiState.value.copy(audioLab = updated)
+    _uiState.value = _uiState.value.copy(
+        audioLab = updated,
+        softLimiterEnabled = updated.softLimiterEnabled,
+    )
+    MediaHubDspEngine.pauseWhenMutedPolicy.enabled = updated.pauseWhenMuted
     val tenGains = DoubleArray(10) { i -> updated.bands.getOrNull(i)?.gainDb?.toDouble() ?: 0.0 }
     val preset = buildEqPreset("Custom", tenGains)
     setEqPreset(preset)
     val effSpeed = updated.speedRate.coerceIn(0.5f, 2.0f)
     val effPitch = if (updated.linkPitchSpeed) effSpeed else Math.pow(2.0, updated.pitchSemitones / 12.0).toFloat()
     setSpeedAndPitch(effSpeed, effPitch.coerceIn(0.5f, 2.0f))
+}
+
+fun FaserfPlaybackController.applyDspScene(sceneId: String) {
+    val scene = MediaHubDspEngine.findSceneById(sceneId) ?: return
+    val eq = scene.toEqPreset()
+    val newBands = eq.bands.mapIndexed { idx, b ->
+        EqBandGain(frequencyHz = b.freqHz.toFloat(), gainDb = b.gainDb.toFloat(), q = b.q.toFloat())
+    }
+    _uiState.value = _uiState.value.copy(
+        eqPreset = eq,
+        audioLab = _uiState.value.audioLab.copy(
+            bands = newBands,
+            dspSceneId = scene.id,
+            reverbMix = scene.reverb.wetMix,
+            stereoWidth = scene.spatial.stereoWidth,
+            crossfeed = scene.spatial.crossfeedAmount,
+        ),
+        statusMessage = "DSP Scene: ${scene.name}",
+    )
+    configStore.update { it.copy(eqPresetName = eq.name) }
+    pushDspState()
+}
+
+fun FaserfPlaybackController.applyAutoEqProfile(profileId: String) {
+    val profile = MediaHubDspEngine.AUTO_EQ_PROFILES.firstOrNull { it.id.equals(profileId, ignoreCase = true) } ?: return
+    val fitted = AutoEqParser.fitToTenBands(
+        profile.eqPreset.bands.map { EqBandGain(it.freqHz.toFloat(), it.gainDb.toFloat(), it.q.toFloat()) },
+    )
+    _uiState.value = _uiState.value.copy(
+        eqPreset = profile.eqPreset,
+        audioLab = _uiState.value.audioLab.copy(bands = fitted, autoEqProfileId = profile.id),
+        statusMessage = "AutoEQ: ${profile.brand} ${profile.modelName}",
+    )
+    configStore.update { it.copy(eqPresetName = profile.eqPreset.name) }
+    pushDspState()
+}
+
+fun FaserfPlaybackController.setPureMusicMode(enabled: Boolean) {
+    _uiState.value = _uiState.value.copy(
+        pureMusicMode = enabled,
+        statusMessage = if (enabled) "Pure Music Mode: ON (hiding video uploads)" else "Pure Music Mode: OFF",
+    )
+}
+
+fun FaserfPlaybackController.setEndOfTrackSleepTimer(enabled: Boolean) {
+    if (enabled) MediaHubDspEngine.sleepTimerEngine.startEndOfTrack()
+    else MediaHubDspEngine.sleepTimerEngine.cancel()
+    _uiState.value = _uiState.value.copy(
+        sleepTimerEndOfTrack = enabled,
+        statusMessage = if (enabled) "Sleep at end of track" else "Sleep timer cleared",
+    )
+}
+
+fun FaserfPlaybackController.watchCurrentTrackVideo(): Boolean {
+    val ui = _uiState.value
+    val track = ui.track ?: return false
+    val qIdx = ui.queue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+    val payload = MediaHandoffBridge.buildWatchVideoPayload(track, progressClock.currentPositionMs().coerceAtLeast(ui.positionMs), qIdx)
+    val deepLink = MediaHandoffBridge.buildWatchVideoDeepLink(payload)
+    val launched = MediaHandoffBridge.launchDeepLink(appContext, deepLink)
+    _uiState.value = ui.copy(
+        visualMode = PlayerVisualMode.VIDEO,
+        statusMessage = if (launched) "Opening video at ${payload.targetPositionForVideo() / 1000}s" else "Video link ready",
+    )
+    return launched
+}
+
+fun FaserfPlaybackController.openArtistCrossLink(artistName: String = _uiState.value.track?.artist.orEmpty()): Boolean {
+    if (artistName.isBlank()) return false
+    val uri = MediaHandoffBridge.buildArtistCrossLink(artistName)
+    return MediaHandoffBridge.launchDeepLink(appContext, uri)
 }
 
 fun FaserfPlaybackController.importAutoEqText(text: String): Int {

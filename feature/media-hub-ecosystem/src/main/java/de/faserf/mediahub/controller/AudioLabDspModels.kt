@@ -1,5 +1,7 @@
 package de.faserf.mediahub.controller
 
+import de.faserf.mediacore.engine.KaraokeMode
+
 /**
  * Extended Audio Lab DSP configuration models for native Android Phone & TV parity.
  */
@@ -34,6 +36,13 @@ data class AudioLabDspConfig(
     val crossfeed: Float = 0f,
     val stereoWidth: Float = 1f,
     val vocalSuppress: Boolean = false,
+    val karaokeMode: KaraokeMode = KaraokeMode.OFF,
+    val dspSceneId: String = "flat",
+    val autoEqProfileId: String = "",
+    val bitPerfectUsb: Boolean = false,
+    val hardwareOffload: Boolean = false,
+    val softLimiterEnabled: Boolean = true,
+    val pauseWhenMuted: Boolean = true,
     val lufsTarget: Int = -14,
     val pitchSemitones: Float = 0f,
     val speedRate: Float = 1f,

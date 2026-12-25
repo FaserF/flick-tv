@@ -27,8 +27,15 @@ import de.faserf.mediahub.controller.AudioLabDefaults
 import de.faserf.mediahub.controller.FaserfPlaybackController
 import androidx.compose.ui.platform.LocalContext
 import de.faserf.mediahub.controller.PerDeviceAudioProfileStore
+import de.faserf.mediacore.engine.KaraokeMode
+import de.faserf.mediahub.controller.MediaHubDspEngine
+import de.faserf.mediahub.controller.OnnxAudioSeparationProvider
+import de.faserf.mediahub.controller.applyAutoEqProfile
+import de.faserf.mediahub.controller.applyDspScene
 import de.faserf.mediahub.controller.setAbLoopPoint
 import de.faserf.mediahub.controller.setAmoledBlack
+import de.faserf.mediahub.controller.setEndOfTrackSleepTimer
+import de.faserf.mediahub.controller.setPureMusicMode
 import de.faserf.mediahub.controller.updateAudioLab
 import de.faserf.common.M3ExpressiveTokens
 import de.faserf.designsystem.tokens.FaserfDarkColors
@@ -126,6 +133,82 @@ fun AudioLabExtendedControls(controller: FaserfPlaybackController, modifier: Mod
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(M3ExpressiveTokens.SurfaceContainer)
                     .clickable { controller.setAbLoopPoint(clear = true) }.padding(horizontal = 10.dp, vertical = 6.dp),
             )
+        }
+
+        Text("DSP Scenes (24)", color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(MediaHubDspEngine.DSP_SCENES.size) { idx ->
+                val scene = MediaHubDspEngine.DSP_SCENES[idx]
+                val sel = cfg.dspSceneId.equals(scene.id, ignoreCase = true)
+                Text(
+                    scene.name,
+                    color = if (sel) M3ExpressiveTokens.SurfaceBase else Color.White,
+                    fontSize = 11.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                        .background(if (sel) M3ExpressiveTokens.AccentPrimary else M3ExpressiveTokens.SurfaceContainerHigh)
+                        .clickable { controller.applyDspScene(scene.id) }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            }
+        }
+
+        Text("AutoEq Headphones", color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(MediaHubDspEngine.AUTO_EQ_PROFILES.size) { idx ->
+                val prof = MediaHubDspEngine.AUTO_EQ_PROFILES[idx]
+                val sel = cfg.autoEqProfileId.equals(prof.id, ignoreCase = true)
+                Text(
+                    "${prof.brand} ${prof.modelName}",
+                    color = if (sel) M3ExpressiveTokens.SurfaceBase else Color.White,
+                    fontSize = 11.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                        .background(if (sel) FaserfDarkColors.Ok else M3ExpressiveTokens.SurfaceContainerHigh)
+                        .clickable { controller.applyAutoEqProfile(prof.id) }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            }
+        }
+
+        Text("Karaoke (${MediaHubDspEngine.formatKaraokeLabel(OnnxAudioSeparationProvider.resolveMode(cfg.karaokeMode))})", color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            KaraokeMode.entries.forEach { mode ->
+                val eff = OnnxAudioSeparationProvider.resolveMode(mode)
+                val sel = cfg.karaokeMode == mode
+                Text(
+                    MediaHubDspEngine.formatKaraokeLabel(eff),
+                    color = if (sel) M3ExpressiveTokens.SurfaceBase else Color.White,
+                    fontSize = 11.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                        .background(if (sel) FaserfDarkColors.Info else M3ExpressiveTokens.SurfaceContainerHigh)
+                        .clickable { controller.updateAudioLab { it.copy(karaokeMode = mode, vocalSuppress = mode != KaraokeMode.OFF) } }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            }
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Bit-Perfect USB DAC Bypass", color = Color.White, fontSize = 12.sp)
+            Switch(checked = cfg.bitPerfectUsb, onCheckedChange = { v -> controller.updateAudioLab { it.copy(bitPerfectUsb = v) } })
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Hardware Offload (No DSP)", color = Color.White, fontSize = 12.sp)
+            Switch(checked = cfg.hardwareOffload, onCheckedChange = { v -> controller.updateAudioLab { it.copy(hardwareOffload = v) } })
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Soft-Knee Peak Limiter", color = Color.White, fontSize = 12.sp)
+            Switch(checked = cfg.softLimiterEnabled, onCheckedChange = { v -> controller.updateAudioLab { it.copy(softLimiterEnabled = v) } })
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Pause When Muted", color = Color.White, fontSize = 12.sp)
+            Switch(checked = cfg.pauseWhenMuted, onCheckedChange = { v -> controller.updateAudioLab { it.copy(pauseWhenMuted = v) } })
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Pure Music Mode (Hide Videos)", color = Color.White, fontSize = 12.sp)
+            Switch(checked = ui.pureMusicMode, onCheckedChange = { controller.setPureMusicMode(it) })
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Sleep At End Of Track", color = Color.White, fontSize = 12.sp)
+            Switch(checked = ui.sleepTimerEndOfTrack, onCheckedChange = { controller.setEndOfTrackSleepTimer(it) })
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

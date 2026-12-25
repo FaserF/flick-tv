@@ -72,6 +72,7 @@ import de.faserf.designsystem.glass.TvAntiBandingBackdrop
 import de.faserf.designsystem.lyrics.SweptKaraokeLyricsView
 import de.faserf.designsystem.tokens.FaserfTvTokens
 import de.faserf.mediahub.controller.FaserfPlaybackController
+import de.faserf.mediahub.controller.watchCurrentTrackVideo
 import de.faserf.mediahub.controller.sendUniversalHandoff
 import de.faserf.mediahub.controller.startTogetherForCurrentTrack
 import kotlinx.coroutines.delay
@@ -275,20 +276,30 @@ fun TvNowPlayingScreen(
                             }
                         }
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0x330F172A))
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0x440F172A))
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
                         ) {
-                            Icon(Icons.Default.QrCode2, "Together Room", tint = M3ExpressiveTokens.AccentPrimary, modifier = Modifier.size(14.dp))
-                            val hint = if (ui.togetherRoomCode.isNotBlank()) {
-                                "Together Room ${ui.togetherRoomCode} — scan QR on phone to join"
+                            val qrPayload = if (ui.togetherRoomCode.isNotBlank()) {
+                                "faserf-app://music?together=${ui.togetherRoomCode}"
                             } else {
-                                "Together Room — scan QR in Media Hub to join"
+                                "faserf-app://music"
                             }
-                            Text(hint, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            de.faserf.mediahub.ui.QrCodeImage(payload = qrPayload, sizeDp = 72.dp)
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                val hint = if (ui.togetherRoomCode.isNotBlank()) {
+                                    "Together Room ${ui.togetherRoomCode}"
+                                } else {
+                                    "Scan QR to join on phone"
+                                }
+                                Text(hint, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                ActionChip("Watch Video") {
+                                    controller.watchCurrentTrackVideo()
+                                }
+                            }
                         }
                         if (ui.statusMessage.isNotBlank()) {
                             Text(ui.statusMessage, color = FaserfDarkColors.Info, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

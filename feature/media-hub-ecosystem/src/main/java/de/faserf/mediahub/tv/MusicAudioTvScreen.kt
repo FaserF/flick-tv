@@ -23,10 +23,12 @@ import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Search
@@ -77,6 +79,8 @@ import de.faserf.mediahub.controller.MusicProviderFilter
 import de.faserf.mediahub.controller.refreshCastDevices
 import de.faserf.mediahub.controller.refreshExtensions
 import de.faserf.mediahub.controller.refreshHomeAndLibrary
+import de.faserf.mediahub.controller.refreshLocalAudio
+import de.faserf.mediahub.controller.refreshRadioTop
 import de.faserf.mediahub.controller.refreshServerMusic
 import de.faserf.mediahub.controller.refreshTogetherRooms
 import de.faserf.mediahub.controller.searchCatalog
@@ -88,6 +92,8 @@ import de.faserf.designsystem.tokens.FaserfDarkColors
 private enum class MusicTvSection(val label: String, val icon: ImageVector) {
     Shelves("Shelves", Icons.Default.Home),
     Library("Library", Icons.Default.LibraryMusic),
+    Radio("Radio", Icons.Default.Radio),
+    Local("Local", Icons.Default.Folder),
     Server("Jellyfin & Emby", Icons.Default.Storage),
     Search("Search", Icons.Default.Search),
     AudioLab("Audio Lab", Icons.Default.Equalizer),
@@ -195,6 +201,8 @@ fun MusicAudioTvScreen(
     }
     LaunchedEffect(section) {
         when (section) {
+            MusicTvSection.Radio -> if (ui.radioStations.isEmpty()) controller.refreshRadioTop()
+            MusicTvSection.Local -> controller.refreshLocalAudio()
             MusicTvSection.Server -> controller.refreshServerMusic()
             MusicTvSection.Extensions -> controller.refreshExtensions()
             MusicTvSection.Together -> controller.refreshTogetherRooms()
@@ -309,6 +317,14 @@ fun MusicAudioTvScreen(
                         )
                     },
                 )
+                MusicTvSection.Radio -> RadioTvSection(ui, controller) { t, q ->
+                    controller.playTrack(t, q)
+                    showFullNowPlaying = true
+                }
+                MusicTvSection.Local -> LocalTvSection(ui, controller) { t, q ->
+                    controller.playTrack(t, q)
+                    showFullNowPlaying = true
+                }
                 MusicTvSection.Server -> JellyfinEmbyMusicTvSection(ui, controller) { t, q ->
                     controller.playTrack(t, q)
                     showFullNowPlaying = true

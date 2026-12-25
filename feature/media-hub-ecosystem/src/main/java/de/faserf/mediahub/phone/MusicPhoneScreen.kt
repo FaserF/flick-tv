@@ -122,6 +122,7 @@ fun MusicPhoneScreen(
     var showQueueSheet by remember { mutableStateOf(false) }
     var showPluginsSheet by remember { mutableStateOf(false) }
     var expandedPlayer by remember { mutableStateOf(false) }
+    var activeCollection by remember { mutableStateOf<de.faserf.mediahub.ui.MusicCollectionDetail?>(null) }
     var activeMood by remember { mutableStateOf("") }
     var moodTracks by remember { mutableStateOf<List<PlaybackTrack>>(emptyList()) }
 
@@ -136,6 +137,16 @@ fun MusicPhoneScreen(
             tier = tier,
             onCollapse = { expandedPlayer = false },
             onCastClick = { expandedPlayer = false; showCastPicker = true },
+        )
+        return
+    }
+    activeCollection?.let { col ->
+        de.faserf.mediahub.ui.MusicCollectionDetailView(
+            collection = col,
+            activeTrackId = ui.track?.id,
+            onPlayTrack = { t, list -> controller.playTrack(t, list) },
+            onPlayNext = controller::playNext,
+            onBack = { activeCollection = null },
         )
         return
     }
@@ -252,7 +263,7 @@ fun MusicPhoneScreen(
             Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)) {
                 when {
                     showPluginsSheet && configStore != null -> de.faserf.mediahub.ui.MusicExtensionsStoreView(configStore = configStore)
-                    showQueueSheet -> QueueList(ui.queue, ui.track?.id, controller)
+                    showQueueSheet -> QueueList(ui.queue, ui.track?.id, controller, onDone = { showQueueSheet = false })
                     activeTab == MusicPhoneTab.DISCOVER -> {
                         val combined = (moodTracks +
                             ui.providerShelves.flatMap { s -> s.items.map { it.toPlaybackTrack() } } +
@@ -300,7 +311,10 @@ fun MusicPhoneScreen(
                             }
                         }
                     }
-                    activeTab == MusicPhoneTab.LIBRARY -> PhoneLibraryTab(controller = controller)
+                    activeTab == MusicPhoneTab.LIBRARY -> PhoneLibraryTab(
+                        controller = controller,
+                        onOpenCollection = { col -> activeCollection = col },
+                    )
                     activeTab == MusicPhoneTab.RADIO -> PhoneRadioTab(controller = controller)
                     activeTab == MusicPhoneTab.SEARCH -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         FaserfGlassSearchBar(
@@ -332,121 +346,6 @@ fun MusicPhoneScreen(
                     onSelectPeer = { peer -> controller.castCurrentQueueTo(peer) },
                     onDismiss = { showCastPicker = false },
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun QueueList(queue: List<PlaybackTrack>, activeId: String?, controller: FaserfPlaybackController) {
-    if (queue.isEmpty()) {
-        FaserfServiceSetupCard(
-            icon = Icons.Rounded.QueueMusic,
-            title = "Queue is empty",
-            body = "Tap any track to start playing or build your queue.",
-            primaryActionLabel = "Done",
-            onPrimaryAction = {},
-        )
-        return
-    }
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
-        itemsIndexed(queue, key = { idx, t -> "${idx}_${t.id}" }) { idx, track ->
-            val isActive = track.id == activeId
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                    .background(if (isActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer)
-                    .clickable { controller.jumpToQueueIndex(idx) }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(track.title, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${track.artist} · ${providerBadgeLabel(track.source)}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.5.sp, maxLines = 1)
-                }
-                if (idx > 0) IconButton(onClick = { controller.reorderQueue(idx, idx - 1) }) {
-                    Icon(Icons.Rounded.KeyboardArrowUp, "Move up", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
-                }
-                if (idx < queue.lastIndex) IconButton(onClick = { controller.reorderQueue(idx, idx + 1) }) {
-                    Icon(Icons.Rounded.KeyboardArrowDown, "Move down", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
-                }
-                IconButton(onClick = { controller.removeFromQueue(idx) }) {
-                    Icon(Icons.Rounded.DeleteOutline, "Remove", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DiscoverList(
-    tracks: List<PlaybackTrack>,
-    error: String,
-    accentColor: Color,
-    onPlay: (PlaybackTrack, List<PlaybackTrack>) -> Unit,
-    onPlayNext: (PlaybackTrack) -> Unit,
-    onAddToQueue: (PlaybackTrack) -> Unit,
-    onRetry: (() -> Unit)? = null,
-    onOpenSettings: (() -> Unit)? = null,
-) {
-    if (tracks.isEmpty()) {
-        val needsSetup = error.contains("not configured", ignoreCase = true) || error.isBlank()
-        Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            FaserfServiceSetupCard(
-                icon = Icons.Rounded.MusicNote,
-                title = if (needsSetup) "Connect music sources" else "No tracks loaded yet",
-                body = if (needsSetup) {
-                    "Connect Media Hub or Jellyfin/Emby in Settings to stream Spotify, YouTube Music, SoundCloud and your library."
-                } else {
-                    error
-                },
-                primaryActionLabel = if (needsSetup && onOpenSettings != null) stringResource(R.string.media_configure) else stringResource(R.string.media_retry),
-                onPrimaryAction = {
-                    if (needsSetup && onOpenSettings != null) onOpenSettings() else onRetry?.invoke()
-                },
-                secondaryActionLabel = if (needsSetup && onOpenSettings != null && onRetry != null) stringResource(R.string.media_retry) else null,
-                onSecondaryAction = if (needsSetup && onOpenSettings != null) onRetry else null,
-                accentColor = accentColor,
-            )
-        }
-        return
-    }
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
-        items(tracks, key = { "${it.source}:${it.id}" }) { track ->
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .clickable { onPlay(track, tracks) }
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(Modifier.size(48.dp)) {
-                    if (track.artworkUrl.isNotBlank()) {
-                        val artCtx = LocalContext.current
-                        AsyncImage(
-                            model = remember(track.artworkUrl, artCtx) { ImageRequest.Builder(artCtx).data(track.artworkUrl).size(144, 144).build() },
-                            contentDescription = track.title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
-                        )
-                    } else {
-                        MediaArtworkPlaceholder(
-                            seedKey = "${track.artist}:${track.title}",
-                            glyph = Icons.Rounded.MusicNote,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(track.title, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${track.artist} · ${providerBadgeLabel(track.source)}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                IconButton(onClick = { onPlayNext(track) }) {
-                    Icon(Icons.Rounded.QueuePlayNext, "Play next", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                }
-                IconButton(onClick = { onAddToQueue(track) }) {
-                    Icon(Icons.Rounded.PlaylistAdd, "Add to queue", tint = accentColor, modifier = Modifier.size(20.dp))
-                }
             }
         }
     }

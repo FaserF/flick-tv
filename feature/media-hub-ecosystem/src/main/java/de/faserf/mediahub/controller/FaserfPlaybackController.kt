@@ -80,6 +80,7 @@ class FaserfPlaybackController(
         baseUrlProvider = { configStore.current.mediaHubUrl },
         tokenProvider = { configStore.current.mediaHubToken },
     )
+    val capabilitiesHost = MediaCoreCapabilitiesHost(appContext, api, outbox)
     val multiProviderApi = MediaHubMultiProviderApi(api)
     val serverMusicRepo = JellyfinMusicRepository(serverConfigProvider)
     val castBridge = MusicCastBridge(
@@ -112,16 +113,19 @@ class FaserfPlaybackController(
     private var tickerJob: Job? = null
     @Volatile internal var uiTickerForeground: Boolean = true
     internal var lastSkippedTargetMs: Long = -1L
+    private var lastWidgetTrackId: String = ""
+    private var lastWidgetPlaying: Boolean = false
 
     internal fun syncTickerState() {
         val playing = _uiState.value.isPlaying
         de.faserf.mediahub.wallpaper.LyricsLiveWallpaperService.externalPlaying = playing
-        if (playing) {
-            if (tickerJob?.isActive != true) tickerJob = launchTickerLoop()
-        } else {
-            tickerJob?.cancel()
-            tickerJob = null
+        val trackId = _uiState.value.track?.id.orEmpty()
+        if (playing != lastWidgetPlaying || trackId != lastWidgetTrackId) {
+            lastWidgetPlaying = playing; lastWidgetTrackId = trackId
+            scope.launch { de.faserf.mediahub.widgets.FaserfMediaGlanceWidget.refreshAll(appContext) }
         }
+        if (playing) { if (tickerJob?.isActive != true) tickerJob = launchTickerLoop() }
+        else { tickerJob?.cancel(); tickerJob = null }
     }
 
     init {
@@ -153,18 +157,13 @@ class FaserfPlaybackController(
     }
 
     private fun observeTogetherConnection() {
-        scope.launch {
-            togetherClient.connected.collect { ok ->
-                _uiState.value = _uiState.value.copy(togetherConnected = ok)
-            }
-        }
+        scope.launch { togetherClient.connected.collect { ok -> _uiState.value = _uiState.value.copy(togetherConnected = ok) } }
     }
 
     private fun handleTogetherSync(evt: TogetherSyncEvent) {
         val ui = _uiState.value
         if (evt.trackId.isNotBlank() && evt.trackId != ui.track?.id) {
-            val match = (ui.queue + ui.libraryTracks + ui.serverMusic.tracks).firstOrNull { it.id == evt.trackId }
-            if (match != null) playTrack(match, ui.queue)
+            (ui.queue + ui.libraryTracks + ui.serverMusic.tracks).firstOrNull { it.id == evt.trackId }?.let { playTrack(it, ui.queue) }
         }
         applyTogetherSync(evt.positionMs)
         if (evt.playing != _uiState.value.isPlaying) togglePlayPause()
@@ -182,20 +181,16 @@ class FaserfPlaybackController(
                     pushDspState()
                     ctrl.addListener(object : Player.Listener {
                         override fun onIsPlayingChanged(isPlaying: Boolean) {
-                            if (_uiState.value.outputMode == PlaybackOutputMode.LOCAL_MEDIA3) {
-                                val pos = ctrl.currentPosition.coerceAtLeast(0L)
-                                val dur = ctrl.duration.takeIf { it > 0L } ?: _uiState.value.durationMs
-                                progressClock.update(pos, dur, isPlaying, _uiState.value.playbackSpeed)
-                                _positionMsFlow.value = pos
-                                _uiState.value = _uiState.value.copy(isPlaying = isPlaying, positionMs = pos, durationMs = dur)
-                                drawSignal.invalidate()
-                            }
+                            if (_uiState.value.outputMode != PlaybackOutputMode.LOCAL_MEDIA3) return
+                            val pos = ctrl.currentPosition.coerceAtLeast(0L)
+                            val dur = ctrl.duration.takeIf { it > 0L } ?: _uiState.value.durationMs
+                            progressClock.update(pos, dur, isPlaying, _uiState.value.playbackSpeed)
+                            _positionMsFlow.value = pos
+                            _uiState.value = _uiState.value.copy(isPlaying = isPlaying, positionMs = pos, durationMs = dur)
+                            drawSignal.invalidate()
                         }
-
                         override fun onPlaybackStateChanged(playbackState: Int) {
-                            if (playbackState == Player.STATE_ENDED && _uiState.value.outputMode == PlaybackOutputMode.LOCAL_MEDIA3) {
-                                handleTrackEndedInternal()
-                            }
+                            if (playbackState == Player.STATE_ENDED && _uiState.value.outputMode == PlaybackOutputMode.LOCAL_MEDIA3) handleTrackEndedInternal()
                         }
                     })
                 }.onFailure { FaserfLogger.w(TAG, "MediaController future failed", it) }
@@ -225,6 +220,14 @@ class FaserfPlaybackController(
                     loadIntoMediaController(track, resolved)
                 } else {
                     _uiState.value = _uiState.value.copy(statusMessage = "Stream unavailable for ${track.title}")
+                }
+                val nextIdx = nextQueue.indexOfFirst { it.id == track.id } + 1
+                val nextTrack = nextQueue.getOrNull(nextIdx)
+                if (nextTrack != null && deckStateMachine.config.gaplessEnabled) {
+                    val nextResolved = resolvePlayableUrl(nextTrack, bitrate)
+                    if (nextResolved != null && nextResolved.url.isNotBlank()) {
+                        sendPreloadNextCommand(mediaController, nextTrack, nextResolved.url, _uiState.value.playbackSpeed, _uiState.value.playbackPitch)
+                    }
                 }
             }
             launch { loadLyricsForTrack(track) }
@@ -362,7 +365,12 @@ class FaserfPlaybackController(
     }
 
     private fun updateQueue(next: List<PlaybackTrack>, message: String? = null) {
-        _uiState.value = _uiState.value.copy(queue = next, statusMessage = message ?: _uiState.value.statusMessage)
+        capabilitiesHost.recordQueueSnapshot("Up Next", _uiState.value.queue)
+        _uiState.value = _uiState.value.copy(
+            queue = next,
+            queueHistoryCount = capabilitiesHost.queueHistory.listSaved().size,
+            statusMessage = message ?: _uiState.value.statusMessage,
+        )
         outbox.enqueue(OutboxMutation(kind = MutationKind.QUEUE_SAVE, payloadJson = JSONObject().put("ids", next.map { it.id }).toString(), timestampMs = System.currentTimeMillis()))
         scope.launch { api.syncOutbox(outbox.toBatchRequestJson()) }
     }
@@ -391,31 +399,13 @@ class FaserfPlaybackController(
     }
 
     fun setSleepTimerMinutes(minutes: Int) {
-        val mins = minutes.coerceAtLeast(0)
         sleepTimerJob?.cancel()
-        val endMs = if (mins > 0) System.currentTimeMillis() + mins * 60_000L else null
-        deckStateMachine.config = deckStateMachine.config.copy(sleepTimerEndEpochMs = endMs)
-        _uiState.value = _uiState.value.copy(sleepTimerMinutes = mins, sleepTimerRemainingSec = mins * 60)
-        if (mins == 0) sendVolumeCommand(mediaController, 1f)
-        if (mins > 0 && endMs != null) {
-            sleepTimerJob = scope.launch {
-                while (true) {
-                    val remainingSec = ((endMs - System.currentTimeMillis()) / 1_000L).toInt().coerceAtLeast(0)
-                    _uiState.value = _uiState.value.copy(sleepTimerRemainingSec = remainingSec)
-                    if (remainingSec in 1..15) {
-                        sendVolumeCommand(mediaController, (remainingSec / 15f).pow(2f).coerceIn(0.02f, 1f))
-                    }
-                    if (remainingSec <= 0) {
-                        if (_uiState.value.isPlaying) togglePlayPause()
-                        sendVolumeCommand(mediaController, 1f)
-                        _uiState.value = _uiState.value.copy(sleepTimerMinutes = 0, statusMessage = "Sleep timer paused playback.")
-                        break
-                    }
-                    delay(1_000L)
-                }
-            }
-        }
+        sleepTimerJob = launchSleepTimer(minutes)
     }
+
+    internal var sleepTimerJobRef: Job?
+        get() = sleepTimerJob
+        set(value) { sleepTimerJob = value }
 
     fun setSkipSilence(enabled: Boolean) {
         deckStateMachine.config = deckStateMachine.config.copy(skipSilenceEnabled = enabled)
@@ -424,59 +414,27 @@ class FaserfPlaybackController(
         pushDspState()
     }
 
-    fun castCurrentQueueTo(peer: CastServiceAnnouncement) {
-        val snap = _uiState.value
-        castBridge.connect(peer)
-        val access = MusicCastPayloadBuilder.buildServerAccess(
-            serverConfig = serverMusicRepo.currentConfig(),
-            fallbackBaseUrl = configStore.current.mediaHubUrl,
-            fallbackToken = configStore.current.mediaHubToken,
-        ) ?: return run { _uiState.value = snap.copy(statusMessage = "Configure Media Hub or Jellyfin/Emby to cast queue.") }
-        val pos = progressClock.currentPositionMs().coerceAtLeast(snap.positionMs)
-        val result = castBridge.castMusicQueue(access, snap.queue, snap.track?.id, pos, snap.shuffle, snap.track?.title)
-        _uiState.value = snap.copy(
-            statusMessage = result.fold(
-                onSuccess = { "Casting ${it.trackIds.size} tracks to ${peer.name}" },
-                onFailure = { "Queued cast connection to ${peer.name}" },
-            ),
-        )
-    }
+    fun castCurrentQueueTo(peer: CastServiceAnnouncement) = castCurrentQueueInternal(peer)
 
-    fun applyTogetherSync(roomTargetMs: Long): DriftCorrection {
-        val correction = TogetherAndPassSync.correctDrift(progressClock.currentPositionMs(), roomTargetMs)
-        if (correction is DriftCorrection.HardSeek) seekToMs(correction.targetPositionMs)
-        return correction
-    }
+    fun applyTogetherSync(roomTargetMs: Long): DriftCorrection =
+        TogetherAndPassSync.correctDrift(progressClock.currentPositionMs(), roomTargetMs).also {
+            if (it is DriftCorrection.HardSeek) seekToMs(it.targetPositionMs)
+        }
 
     fun transitionFrame(progress01: Float) = TransitionEngine.evaluate(_uiState.value.transitionStyle, progress01)
     fun connect() { resumeSocket() }
     fun disconnect() { togetherClient.disconnect(); pauseSocket() }
-
-    /** Disconnects `PlaybackSocket` and throttles UI ticker to 1s while activity is stopped. */
-    fun pauseSocket() {
-        uiTickerForeground = false
-        socket.close()
-    }
-
-    /** Reconnects `PlaybackSocket` and restores 100ms foreground ticker cadence while playing. */
-    fun resumeSocket() {
-        uiTickerForeground = true
-        socket.connect()
-        syncTickerState()
-    }
+    fun pauseSocket() { uiTickerForeground = false; socket.close() }
+    fun resumeSocket() { uiTickerForeground = true; socket.connect(); syncTickerState() }
 
     companion object {
         internal const val TAG = "FaserfPlaybackCtrl"
 
-        val EQ_PRESETS = listOf(
-            BiquadFilterMath.flat10Band(),
-            buildEqPreset("Bass Boost", doubleArrayOf(5.0, 4.0, 2.5, 0.5, 0.0, 0.0, 0.0, 0.5, 1.0, 1.5)),
-            buildEqPreset("Vocal", doubleArrayOf(-2.0, -1.0, 1.0, 3.0, 4.0, 3.0, 1.5, 0.0, -1.0, -1.5)),
-            buildEqPreset("Acoustic", doubleArrayOf(2.0, 1.5, 1.0, 0.0, 1.0, 2.0, 2.5, 2.0, 1.0, 0.5)),
-            buildEqPreset("Late Night", doubleArrayOf(-3.0, -2.0, 0.0, 1.5, 2.0, 1.5, 0.0, -1.5, -2.5, -3.5)),
-        )
+        val EQ_PRESETS = MediaHubDspEngine.EQ_PRESETS
 
         @Volatile private var instance: FaserfPlaybackController? = null
+
+        fun peekInstance(): FaserfPlaybackController? = instance
 
         fun getOrCreate(
             context: Context,
@@ -484,15 +442,8 @@ class FaserfPlaybackController(
             serverConfigProvider: (() -> MediaServerConfig?)? = null,
             castDiscovery: CastDiscovery? = null,
             castPairedPeerStore: CastPairedPeerStore? = null,
-        ): FaserfPlaybackController =
-            instance ?: synchronized(this) {
-                instance ?: FaserfPlaybackController(
-                    context = context,
-                    configStore = configStore,
-                    serverConfigProvider = serverConfigProvider ?: { JellyfinMusicRepository.configFromRuntime(configStore.current) },
-                    castDiscovery = castDiscovery,
-                    castPairedPeerStore = castPairedPeerStore,
-                ).also { instance = it }
-            }
+        ): FaserfPlaybackController = instance ?: synchronized(this) {
+            instance ?: FaserfPlaybackController(context, configStore, serverConfigProvider ?: { JellyfinMusicRepository.configFromRuntime(configStore.current) }, castDiscovery, castPairedPeerStore).also { instance = it }
+        }
     }
 }

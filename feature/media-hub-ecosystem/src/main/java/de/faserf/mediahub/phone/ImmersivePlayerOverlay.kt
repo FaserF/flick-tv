@@ -62,8 +62,10 @@ import de.faserf.designsystem.motion.pauseShrink
 import de.faserf.designsystem.palette.AmbientMeshBackdrop
 import de.faserf.mediahub.controller.FaserfPlaybackController
 import de.faserf.mediahub.controller.PlayerVisualMode
+import de.faserf.mediahub.controller.openArtistCrossLink
 import de.faserf.mediahub.controller.sendUniversalHandoff
 import de.faserf.mediahub.controller.startTogetherForCurrentTrack
+import de.faserf.mediahub.controller.watchCurrentTrackVideo
 import de.faserf.common.M3ExpressiveTokens
 import de.faserf.designsystem.tokens.FaserfDarkColors
 
@@ -123,7 +125,10 @@ fun ImmersivePlayerOverlay(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(if (active) Color.White else Color.Transparent)
-                                .clickable { controller.setVisualMode(mode) }
+                                .clickable {
+                                    controller.setVisualMode(mode)
+                                    if (mode == PlayerVisualMode.VIDEO) controller.watchCurrentTrackVideo()
+                                }
                                 .padding(horizontal = 12.dp, vertical = 5.dp),
                         )
                     }
@@ -197,6 +202,7 @@ fun ImmersivePlayerOverlay(
                             fontSize = 14.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.clickable { controller.openArtistCrossLink() },
                         )
                     }
                     val liked = ui.track?.id?.let { it in ui.likedTrackIds } == true

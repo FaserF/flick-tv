@@ -29,7 +29,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import de.faserf.common.EcosystemConfigStore
+import de.faserf.mediacore.engine.KaraokeMode
 import de.faserf.mediacore.engine.TransitionStyle
+import de.faserf.mediahub.controller.MediaHubDspEngine
+import de.faserf.mediahub.controller.OnnxAudioSeparationProvider
+import de.faserf.mediahub.controller.applyAutoEqProfile
+import de.faserf.mediahub.controller.applyDspScene
+import de.faserf.mediahub.controller.updateAudioLab
 import de.faserf.mediahub.MediaHubAudioPrefs
 import de.faserf.mediahub.MediaHubEcosystemClient
 import de.faserf.mediahub.controller.FaserfPlaybackController
@@ -162,6 +168,41 @@ internal fun AudioLabSection(
                 Text(stringResource(R.string.media_eq_preset), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(FaserfPlaybackController.EQ_PRESETS, key = { it.name }) { p -> ActionChip(p.name, selected = ui.eqPreset.name == p.name) { controller.setEqPreset(p) } }
+                }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("DSP Scenes (24)", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(MediaHubDspEngine.DSP_SCENES, key = { it.id }) { scene ->
+                        ActionChip(scene.name, selected = ui.audioLab.dspSceneId == scene.id) {
+                            controller.applyDspScene(scene.id)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("AutoEq Headphones", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(MediaHubDspEngine.AUTO_EQ_PROFILES, key = { it.id }) { prof ->
+                        ActionChip("${prof.brand} ${prof.modelName}", selected = ui.audioLab.autoEqProfileId == prof.id) {
+                            controller.applyAutoEqProfile(prof.id)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Karaoke:", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                KaraokeMode.entries.forEach { mode ->
+                    val eff = OnnxAudioSeparationProvider.resolveMode(mode)
+                    ActionChip(MediaHubDspEngine.formatKaraokeLabel(eff), selected = ui.audioLab.karaokeMode == mode) {
+                        controller.updateAudioLab { it.copy(karaokeMode = mode, vocalSuppress = mode != KaraokeMode.OFF) }
+                    }
                 }
             }
         }

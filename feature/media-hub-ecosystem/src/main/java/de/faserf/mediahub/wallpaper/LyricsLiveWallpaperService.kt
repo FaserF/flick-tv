@@ -82,19 +82,17 @@ class LyricsLiveWallpaperService : WallpaperService() {
 
         private fun shouldAnimate(): Boolean =
             visible &&
-                (externalPlaying || audioManager?.isMusicActive == true) &&
+                (currentSnap?.isPlaying == true || externalPlaying || audioManager?.isMusicActive == true) &&
                 powerManager?.isPowerSaveMode != true
 
         private val drawLoop = object : Runnable {
             override fun run() {
                 if (!visible) return
                 drawFrame()
-                if (currentSnap?.isPlaying == true) {
+                // Strictly 0fps idle: only reschedule when actively playing and not in power-save mode.
+                if (shouldAnimate()) {
                     phase += 0.018
                     handler.postDelayed(this, FRAME_ACTIVE_MS)
-                } else {
-                    phase += 0.008
-                    handler.postDelayed(this, FRAME_IDLE_MS)
                 }
             }
         }

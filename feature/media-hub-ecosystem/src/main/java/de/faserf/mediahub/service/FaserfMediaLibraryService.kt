@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.mediahub.service
 
 import android.app.PendingIntent
@@ -6,13 +7,11 @@ import android.net.Uri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.exoplayer.DefaultRenderersFactory
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.audio.AudioSink
-import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
@@ -20,23 +19,22 @@ import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
 import de.faserf.ecosystem.http.FaserfHttpPool
 import de.faserf.mediacore.engine.BiquadFilterMath
-import de.faserf.mediacore.engine.CrossfadeFilterAudioProcessor
+import de.faserf.mediacore.engine.TransitionStyle
 import de.faserf.mediahub.controller.FaserfPlaybackController
-import okhttp3.OkHttpClient
+import de.faserf.mediahub.controller.MediaHubDspEngine
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 
 /**
- * Unified Media3 `MediaLibraryService` exposing authenticated playback via `OkHttpDataSource`,
- * per-URL header forwarding, `ForwardingPlayer` lockscreen/Bluetooth Next & Previous commands,
- * Android Auto (`<uses name="media"/>`), `faserf-app://music` session launch intent,
- * and live DSP via [CrossfadeFilterAudioProcessor].
+ * Unified Media3 `MediaLibraryService` backed by [DualDeckPlayerEngine] (Deck A + Deck B)
+ * for true gapless preload, smooth DJ crossfades, live Custom 10-band EQ + 24 DSP scenes +
+ * AutoEq profiles, authenticated `OkHttpDataSource`, Android Auto browse/search/custom actions,
+ * and `faserf-app://music` session launch intent.
  */
 @UnstableApi
 class FaserfMediaLibraryService : MediaLibraryService() {
     private var mediaLibrarySession: MediaLibrarySession? = null
-    private val dspProcessor = CrossfadeFilterAudioProcessor()
+    private var dualDeck: DualDeckPlayerEngine? = null
     private val urlHeaders = ConcurrentHashMap<String, Map<String, String>>()
     private lateinit var configStore: EcosystemConfigStore
 
@@ -67,34 +65,28 @@ class FaserfMediaLibraryService : MediaLibraryService() {
             context = this,
             upstream = OkHttpDataSource.Factory(okHttp),
         )
-        val renderersFactory = object : DefaultRenderersFactory(this) {
-            override fun buildAudioSink(
-                context: android.content.Context,
-                enableFloatOutput: Boolean,
-                enableAudioTrackPlaybackParams: Boolean,
-            ): AudioSink = DefaultAudioSink.Builder(context)
-                .setAudioProcessors(arrayOf(dspProcessor))
-                .build()
-        }
+        val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
-        val exoPlayer = ExoPlayer.Builder(this, renderersFactory)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
-            .setAudioAttributes(audioAttributes, true)
-            .setHandleAudioBecomingNoisy(true)
-            .build()
 
-        val initialPreset = FaserfPlaybackController.EQ_PRESETS.firstOrNull {
-            it.name.equals(configStore.current.eqPresetName, ignoreCase = true)
-        } ?: BiquadFilterMath.flat10Band()
-        dspProcessor.eqPreset = initialPreset
-        dspProcessor.enabled = initialPreset.bands.any { kotlin.math.abs(it.gainDb) > 0.05 }
-        exoPlayer.skipSilenceEnabled = configStore.current.skipSilence
+        val engine = DualDeckPlayerEngine(this, mediaSourceFactory, audioAttributes)
+        engine.initFlatIfNeeded()
+        dualDeck = engine
+
+        val initialPreset = MediaHubDspEngine.resolveEqPreset(
+            presetName = configStore.current.eqPresetName,
+            gainsJson = "",
+        )
+        engine.applyDsp(
+            preset = initialPreset,
+            enabled = initialPreset.bands.any { kotlin.math.abs(it.gainDb) > 0.05 },
+            skipSilence = configStore.current.skipSilence,
+        )
 
         val controllerProvider = { FaserfPlaybackController.getOrCreate(this, configStore) }
-        val forwardingPlayer = object : ForwardingPlayer(exoPlayer) {
+        val forwardingPlayer = object : ForwardingPlayer(engine.activePlayer) {
             override fun getAvailableCommands(): Player.Commands =
                 super.getAvailableCommands().buildUpon()
                     .add(COMMAND_SEEK_TO_NEXT)
@@ -143,14 +135,20 @@ class FaserfMediaLibraryService : MediaLibraryService() {
 
         val callback = FaserfLibraryCallback(
             controllerProvider = controllerProvider,
-            onApplyDsp = { enabled, presetName, skipSilence, linearGain ->
-                val preset = FaserfPlaybackController.EQ_PRESETS.firstOrNull {
-                    it.name.equals(presetName, ignoreCase = true)
-                } ?: dspProcessor.eqPreset
-                dspProcessor.eqPreset = preset
-                dspProcessor.linearGain = linearGain.coerceIn(0.0, 2.0)
-                dspProcessor.enabled = enabled || preset.bands.any { kotlin.math.abs(it.gainDb) > 0.05 }
-                exoPlayer.skipSilenceEnabled = skipSilence
+            onApplyDsp = { req ->
+                val resolved = MediaHubDspEngine.resolveEqPreset(
+                    presetName = req.presetName,
+                    gainsJson = req.gainsJson,
+                    preampDb = req.preampDb,
+                    dspSceneId = req.dspSceneId,
+                    autoEqId = req.autoEqId,
+                )
+                engine.applyDsp(
+                    preset = resolved,
+                    enabled = req.enabled,
+                    skipSilence = req.skipSilence,
+                    linearGain = req.linearGain,
+                )
             },
             onRegisterHeaders = { url, headersJson ->
                 runCatching {
@@ -168,8 +166,11 @@ class FaserfMediaLibraryService : MediaLibraryService() {
                     FaserfLogger.w(TAG, "Invalid headers JSON for $url", it)
                 }
             },
-            onSetVolume = { vol ->
-                exoPlayer.volume = vol.coerceIn(0f, 1f)
+            onSetVolume = { vol -> engine.setMasterVolume(vol) },
+            onPreloadNext = { item, speed, pitch -> engine.preloadStandby(item, speed, pitch) },
+            onStartCrossfade = { durationMs, styleName ->
+                val style = runCatching { TransitionStyle.valueOf(styleName) }.getOrDefault(TransitionStyle.SMART)
+                engine.startCrossfade(durationMs, style)
             },
         )
 
@@ -183,11 +184,10 @@ class FaserfMediaLibraryService : MediaLibraryService() {
 
     override fun onDestroy() {
         urlHeaders.clear()
-        mediaLibrarySession?.run {
-            player.release()
-            release()
-        }
+        mediaLibrarySession?.release()
         mediaLibrarySession = null
+        dualDeck?.release()
+        dualDeck = null
         super.onDestroy()
     }
 
@@ -199,6 +199,11 @@ class FaserfMediaLibraryService : MediaLibraryService() {
         const val CMD_SET_DSP = "de.faserf.mediahub.CMD_SET_DSP"
         const val EXTRA_DSP_ENABLED = "dsp_enabled"
         const val EXTRA_EQ_PRESET = "eq_preset"
+        const val EXTRA_EQ_GAINS_JSON = "eq_gains_json"
+        const val EXTRA_EQ_PREAMP_DB = "eq_preamp_db"
+        const val EXTRA_DSP_SCENE_ID = "dsp_scene_id"
+        const val EXTRA_AUTO_EQ_ID = "auto_eq_id"
+        const val EXTRA_KARAOKE_MODE = "karaoke_mode"
         const val EXTRA_SKIP_SILENCE = "skip_silence"
         const val EXTRA_LINEAR_GAIN = "linear_gain"
 
@@ -208,5 +213,22 @@ class FaserfMediaLibraryService : MediaLibraryService() {
 
         const val CMD_SET_VOLUME = "de.faserf.mediahub.CMD_SET_VOLUME"
         const val EXTRA_VOLUME = "volume"
+
+        const val CMD_PRELOAD_NEXT = "de.faserf.mediahub.CMD_PRELOAD_NEXT"
+        const val EXTRA_TRACK_ID = "track_id"
+        const val EXTRA_TITLE = "title"
+        const val EXTRA_ARTIST = "artist"
+        const val EXTRA_ARTWORK_URL = "artwork_url"
+        const val EXTRA_SPEED = "speed"
+        const val EXTRA_PITCH = "pitch"
+
+        const val CMD_START_CROSSFADE = "de.faserf.mediahub.CMD_START_CROSSFADE"
+        const val EXTRA_CROSSFADE_MS = "crossfade_ms"
+        const val EXTRA_TRANSITION_STYLE = "transition_style"
+
+        const val CMD_TOGGLE_LIKE = "de.faserf.mediahub.CMD_TOGGLE_LIKE"
+        const val CMD_TOGGLE_SHUFFLE = "de.faserf.mediahub.CMD_TOGGLE_SHUFFLE"
+        const val CMD_CYCLE_REPEAT = "de.faserf.mediahub.CMD_CYCLE_REPEAT"
+        const val CMD_START_RADIO = "de.faserf.mediahub.CMD_START_RADIO"
     }
 }

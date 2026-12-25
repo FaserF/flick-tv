@@ -59,6 +59,8 @@ import de.faserf.mediacore.sync.PlaybackTrack
 import de.faserf.mediahub.controller.FaserfPlaybackController
 import de.faserf.mediahub.controller.NativePlayerUiState
 import de.faserf.mediahub.controller.providerBadgeLabel
+import de.faserf.mediahub.controller.refreshLocalAudio
+import de.faserf.mediahub.controller.refreshRadioTop
 import de.faserf.mediahub.controller.searchCatalog
 import de.faserf.mediahub.controller.toPlaybackTrack
 import de.faserf.common.M3ExpressiveTokens
@@ -370,6 +372,64 @@ internal fun SearchSection(
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             items(ui.searchResults, key = { it.id }) { t -> TrackCard(t) { onPlay(t, ui.searchResults) } }
+        }
+    }
+}
+
+@Composable
+internal fun RadioTvSection(
+    ui: NativePlayerUiState,
+    controller: FaserfPlaybackController,
+    onPlay: (PlaybackTrack, List<PlaybackTrack>) -> Unit,
+) {
+    val radioTracks = ui.radioStations.map { st ->
+        PlaybackTrack(
+            id = "radio:${st.stationUuid}",
+            uri = st.streamUrl,
+            title = st.name,
+            artist = st.country.ifBlank { "Live Radio" },
+            album = "Radio",
+            artworkUrl = st.favicon,
+            source = "radio",
+        )
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Live Radio (HTTPS • ${radioTracks.size})", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        if (radioTracks.isEmpty()) {
+            ActionChip("Load Stations") { controller.refreshRadioTop() }
+        } else {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                items(radioTracks, key = { it.id }) { t -> TrackCard(t) { onPlay(t, radioTracks) } }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LocalTvSection(
+    ui: NativePlayerUiState,
+    controller: FaserfPlaybackController,
+    onPlay: (PlaybackTrack, List<PlaybackTrack>) -> Unit,
+) {
+    val localTracks = ui.localTracks.map { loc ->
+        PlaybackTrack(
+            id = loc.id,
+            uri = loc.uri,
+            title = loc.title,
+            artist = loc.artist,
+            album = "Local Audio",
+            durationMs = loc.durationMs,
+            source = "local",
+        )
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Local Audio (${localTracks.size})", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        if (localTracks.isEmpty()) {
+            ActionChip("Scan Local Audio") { controller.refreshLocalAudio() }
+        } else {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                items(localTracks, key = { it.id }) { t -> TrackCard(t) { onPlay(t, localTracks) } }
+            }
         }
     }
 }
