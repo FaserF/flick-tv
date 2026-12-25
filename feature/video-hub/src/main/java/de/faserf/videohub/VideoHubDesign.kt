@@ -3,27 +3,34 @@ package de.faserf.videohub
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.tokens.FaserfDarkColors
+import de.faserf.designsystem.tokens.FaserfEcoAccents
+import de.faserf.designsystem.tokens.FaserfTvTokens
 import de.faserf.videoengine.SponsorCategory
 
 /**
- * Shared visual tokens for the Video Virtual App (10-ft `TV_TONAL_GLASS` and M3 Expressive phone).
+ * Shared visual tokens for the Video Virtual App (10-ft TV & M3 Expressive phone),
+ * backed by `FaserfColorTokens` and `FaserfTvTokens`.
  */
 internal object VideoHubDesign {
-    val AccentRed = Color(0xFFFF4D5A)
-    val AccentBrand = Color(0xFFFA233B)
-    val AccentBlue = M3ExpressiveTokens.AccentPrimary
-    val AccentTeal = M3ExpressiveTokens.AccentSecondary
-    val AccentAmber = M3ExpressiveTokens.AccentWarning
-    val AccentGreen = M3ExpressiveTokens.AccentPositive
-    val AccentPurple = M3ExpressiveTokens.AccentTertiary
-    val LiveBadge = Color(0xFFEF4444)
+    val AccentRed: Color = FaserfDarkColors.Err
+    val AccentBrand: Color = FaserfEcoAccents.Switchcraft.accent
+    val AccentBlue: Color = FaserfEcoAccents.App.accentTextDark
+    val AccentTeal: Color = FaserfEcoAccents.Infra.accentTextDark
+    val AccentAmber: Color = FaserfDarkColors.Warn
+    val AccentGreen: Color = FaserfDarkColors.Ok
+    val AccentPurple: Color = FaserfEcoAccents.Jellyfin.accentTextDark
+    val LiveBadge: Color = FaserfDarkColors.Err
 
-    val SurfaceBase = Color(0xFF040A16)
-    val SurfaceElevated = Color(0xFF0E1729)
-    val CardFill = Color(0x66111B2E)
-    val CardBorder = M3ExpressiveTokens.GlassHairline
-    val PillFill = Color(0x4D0F172A)
+    val SurfaceBase: Color = FaserfDarkColors.Bg
+    val SurfaceElevated: Color = FaserfDarkColors.Surface2
+    val CardFill: Color = FaserfDarkColors.Surface.copy(alpha = 0.72f)
+    val CardBorder: Color = FaserfDarkColors.Border
+    val PillFill: Color = FaserfDarkColors.Surface3.copy(alpha = 0.65f)
+    val TextPrimary: Color = FaserfDarkColors.Text
+    val TextMuted: Color = FaserfDarkColors.TextMuted
+    val FocusBorderDp: Float = FaserfTvTokens.FocusBorderDp
+    val FocusScale: Float = FaserfTvTokens.FocusScale
 
     val CardRadius = 16.dp
     val PillRadius = 999.dp
@@ -35,15 +42,15 @@ internal object VideoHubDesign {
 
     /** Distinct timeline marker colors for all 9 SponsorBlock categories. */
     fun sponsorColor(category: SponsorCategory): Color = when (category) {
-        SponsorCategory.SPONSOR -> Color(0xFF00D400)
-        SponsorCategory.SELFPROMO -> Color(0xFFFFFF00)
-        SponsorCategory.INTERACTION -> Color(0xFFCC00FF)
-        SponsorCategory.INTRO -> Color(0xFF00FFFF)
-        SponsorCategory.OUTRO -> Color(0xFF0202ED)
-        SponsorCategory.PREVIEW -> Color(0xFF008FD6)
-        SponsorCategory.MUSIC_OFFTOPIC -> Color(0xFFFF9900)
-        SponsorCategory.FILLER -> Color(0xFF7300FF)
-        SponsorCategory.POI_HIGHLIGHT -> Color(0xFFFF1684)
+        SponsorCategory.SPONSOR -> FaserfDarkColors.Ok
+        SponsorCategory.SELFPROMO -> FaserfDarkColors.Warn
+        SponsorCategory.INTERACTION -> FaserfEcoAccents.Jellyfin.accent
+        SponsorCategory.INTRO -> FaserfEcoAccents.Infra.accentTextDark
+        SponsorCategory.OUTRO -> FaserfEcoAccents.App.accent
+        SponsorCategory.PREVIEW -> FaserfDarkColors.Info
+        SponsorCategory.MUSIC_OFFTOPIC -> FaserfEcoAccents.Switchcraft.accentTextDark
+        SponsorCategory.FILLER -> FaserfEcoAccents.Jellyfin.accentTextDark
+        SponsorCategory.POI_HIGHLIGHT -> FaserfDarkColors.Err
     }
 
     /** Formats a playback duration in milliseconds to `m:ss` or `h:mm:ss`. */

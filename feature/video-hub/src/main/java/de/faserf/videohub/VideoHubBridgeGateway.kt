@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.videohub
 
 import android.content.ActivityNotFoundException
@@ -23,6 +24,7 @@ import de.faserf.videoengine.VideoFeedCard
 import de.faserf.videoengine.VideoLibrarySnapshot
 import de.faserf.videoengine.VideoLiveChatMessage
 import de.faserf.videoengine.VideoPlaybackBundle
+import de.faserf.videoengine.VideoPlaylistRef
 import de.faserf.videoengine.VideoSettingsConfig
 
 /**
@@ -60,7 +62,21 @@ interface VideoHubBridgeGateway {
     fun getRuntimeConfigVersion(): String = ""
     suspend fun refreshRuntimeConfig(settings: VideoSettingsConfig): String = getRuntimeConfigVersion()
     suspend fun loadNativeFeed(browseId: String, settings: VideoSettingsConfig): List<VideoFeedCard> = emptyList()
+    suspend fun loadNativeFeedPage(
+        browseId: String,
+        continuation: String,
+        settings: VideoSettingsConfig,
+    ): Pair<List<VideoFeedCard>, String> =
+        if (continuation.isBlank()) loadNativeFeed(browseId, settings) to "" else emptyList<VideoFeedCard>() to ""
     suspend fun searchNative(query: String, settings: VideoSettingsConfig): List<VideoFeedCard> = emptyList()
+    suspend fun searchNativePage(
+        query: String,
+        continuation: String,
+        settings: VideoSettingsConfig,
+    ): Pair<List<VideoFeedCard>, String> =
+        if (continuation.isBlank()) searchNative(query, settings) to "" else emptyList<VideoFeedCard>() to ""
+    suspend fun loadChannelVideos(channelId: String, settings: VideoSettingsConfig): List<VideoFeedCard> =
+        loadNativeFeed(channelId, settings)
     suspend fun resolvePlayback(videoId: String, settings: VideoSettingsConfig): VideoPlaybackBundle? = null
     suspend fun fetchComments(
         videoId: String,
@@ -71,6 +87,9 @@ interface VideoHubBridgeGateway {
         emptyList<VideoLiveChatMessage>() to ""
     suspend fun checkHealthStatus(): String = ""
     fun currentAuthSession(): VideoAuthSession? = null
+    fun listAuthAccounts(): List<VideoAuthSession> = listOfNotNull(currentAuthSession())
+    suspend fun switchAuthAccount(accountId: String, syncAcrossDevices: Boolean): VideoAuthSession? = currentAuthSession()
+    suspend fun removeAuthAccount(accountId: String, syncAcrossDevices: Boolean): Boolean = false
     suspend fun startDeviceCodeSignIn(): DeviceCodeChallenge? = null
     suspend fun pollDeviceCodeSignIn(
         challenge: DeviceCodeChallenge,
@@ -82,6 +101,8 @@ interface VideoHubBridgeGateway {
     fun recordHistory(card: VideoFeedCard) {}
     fun toggleWatchLater(card: VideoFeedCard): Boolean = false
     fun toggleSubscription(channelId: String, channelName: String): Boolean = false
+    fun importSubscriptions(rawContent: String): Int = 0
+    fun upsertPlaylist(playlist: VideoPlaylistRef) {}
     fun upsertBookmark(bookmark: VideoBookmark) {}
     fun deleteBookmark(videoId: String, positionMs: Long) {}
     fun listDownloads(): List<VideoDownloadItem> = emptyList()

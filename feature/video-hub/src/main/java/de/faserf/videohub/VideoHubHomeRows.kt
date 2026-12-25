@@ -45,6 +45,8 @@ import androidx.tv.material3.Text
 import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import de.faserf.designsystem.dpad.faserfFocus
+import de.faserf.designsystem.tokens.FaserfDarkColors
 import de.faserf.designsystem.tokens.FaserfTvTokens
 
 /**
@@ -166,7 +168,7 @@ internal fun VideoHomeCard(
             shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(VideoHubDesign.CardRadius)),
             colors = ClickableSurfaceDefaults.colors(
                 containerColor = VideoHubDesign.CardFill,
-                focusedContainerColor = Color(0xFF1A2740),
+                focusedContainerColor = FaserfDarkColors.Surface2,
             ),
             border = ClickableSurfaceDefaults.border(
                 border = Border(BorderStroke(1.dp, VideoHubDesign.CardBorder)),
@@ -176,7 +178,10 @@ internal fun VideoHomeCard(
             modifier = Modifier
                 .width(width)
                 .height(height)
-                .onFocusChanged { focused = it.isFocused },
+                .faserfFocus(
+                    shape = RoundedCornerShape(VideoHubDesign.CardRadius),
+                    onFocusChange = { focused = it },
+                ),
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 if (item.thumbnailUrl.isNotBlank()) {
@@ -195,7 +200,7 @@ internal fun VideoHomeCard(
                             .fillMaxSize()
                             .background(
                                 Brush.linearGradient(
-                                    listOf(Color(0xFF101B33), Color(0xFF1F2D4A)),
+                                    listOf(FaserfDarkColors.Bg, FaserfDarkColors.Surface2),
                                 ),
                             ),
                         contentAlignment = Alignment.Center,

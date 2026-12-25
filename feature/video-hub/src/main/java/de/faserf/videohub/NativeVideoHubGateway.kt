@@ -11,6 +11,7 @@ import de.faserf.videobridge.VideoFeedKind
 import de.faserf.videobridge.VideoFeedShelf
 import de.faserf.videobridge.VideoSearchResult
 import de.faserf.videobridge.VideoSessionSnapshot
+import de.faserf.videobridge.feeds.YouTubeRssAndImportParser
 import de.faserf.videoengine.DeviceCodeChallenge
 import de.faserf.videoengine.VideoAuthSession
 import de.faserf.videoengine.VideoBackendMode
@@ -21,6 +22,7 @@ import de.faserf.videoengine.VideoFeedCard
 import de.faserf.videoengine.VideoLibrarySnapshot
 import de.faserf.videoengine.VideoLiveChatMessage
 import de.faserf.videoengine.VideoPlaybackBundle
+import de.faserf.videoengine.VideoPlaylistRef
 import de.faserf.videoengine.VideoSettingsConfig
 import de.faserf.videoengine.auth.LocalVideoLibraryStore
 import de.faserf.videoengine.auth.SharedPrefsVideoKeyValueStore
@@ -32,8 +34,8 @@ import java.io.File
 
 /**
  * Primary gateway uniting `:core:video-engine` native InnerTube/MediaHub/Piped extraction,
- * encrypted OAuth Device-Code vault with cross-device sync, local library storage, offline
- * downloads, and fallback delegation to [AndroidVideoHubBridgeGateway].
+ * encrypted multi-account OAuth Device-Code vault, OPML/NewPipe/Takeout import, local library
+ * storage, offline downloads, and fallback delegation to [AndroidVideoHubBridgeGateway].
  */
 class NativeVideoHubGateway(
     context: Context,
@@ -111,17 +113,41 @@ class NativeVideoHubGateway(
         return getRuntimeConfigVersion()
     }
 
-    override suspend fun loadNativeFeed(browseId: String, settings: VideoSettingsConfig): List<VideoFeedCard> {
-        if (settings.backendMode == VideoBackendMode.EXTERNAL_BRIDGE) return emptyList()
-        return runCatching { extractorRouter.resolveFeed(browseId = browseId, settings = settings).first }
-            .onFailure { err -> FaserfLogger.w(TAG, "Native feed load failed for $browseId: ${err.message}", err) }
-            .getOrDefault(emptyList())
+    override suspend fun loadNativeFeed(browseId: String, settings: VideoSettingsConfig): List<VideoFeedCard> =
+        loadNativeFeedPage(browseId, "", settings).first
+
+    override suspend fun loadNativeFeedPage(
+        browseId: String,
+        continuation: String,
+        settings: VideoSettingsConfig,
+    ): Pair<List<VideoFeedCard>, String> {
+        if (settings.backendMode == VideoBackendMode.EXTERNAL_BRIDGE) return emptyList<VideoFeedCard>() to ""
+        return runCatching { extractorRouter.resolveFeed(browseId = browseId, continuation = continuation, settings = settings) }
+            .onFailure { err -> FaserfLogger.w(TAG, "Native feed page failed for $browseId: ${err.message}", err) }
+            .getOrDefault(emptyList<VideoFeedCard>() to "")
     }
 
-    override suspend fun searchNative(query: String, settings: VideoSettingsConfig): List<VideoFeedCard> {
-        if (settings.backendMode == VideoBackendMode.EXTERNAL_BRIDGE) return emptyList()
-        return runCatching { extractorRouter.search(query = query, settings = settings).first }
-            .onFailure { err -> FaserfLogger.w(TAG, "Native search failed: ${err.message}", err) }
+    override suspend fun searchNative(query: String, settings: VideoSettingsConfig): List<VideoFeedCard> =
+        searchNativePage(query, "", settings).first
+
+    override suspend fun searchNativePage(
+        query: String,
+        continuation: String,
+        settings: VideoSettingsConfig,
+    ): Pair<List<VideoFeedCard>, String> {
+        if (settings.backendMode == VideoBackendMode.EXTERNAL_BRIDGE) return emptyList<VideoFeedCard>() to ""
+        return runCatching { extractorRouter.search(query = query, continuation = continuation, settings = settings) }
+            .onFailure { err -> FaserfLogger.w(TAG, "Native search page failed: ${err.message}", err) }
+            .getOrDefault(emptyList<VideoFeedCard>() to "")
+    }
+
+    override suspend fun loadChannelVideos(channelId: String, settings: VideoSettingsConfig): List<VideoFeedCard> {
+        val clean = channelId.trim()
+        if (clean.isEmpty()) return emptyList()
+        val native = loadNativeFeedPage(clean, "", settings).first
+        if (native.isNotEmpty()) return native
+        return runCatching { extractorRouter.channelRssFeed(clean) }
+            .onFailure { err -> FaserfLogger.w(TAG, "Channel RSS fallback failed for $clean: ${err.message}", err) }
             .getOrDefault(emptyList())
     }
 
@@ -158,6 +184,19 @@ class NativeVideoHubGateway(
     }.onFailure { err -> FaserfLogger.w(TAG, "Health check failed: ${err.message}", err) }.getOrDefault("")
 
     override fun currentAuthSession(): VideoAuthSession? = authVault.currentSession()
+    override fun listAuthAccounts(): List<VideoAuthSession> = authVault.listAccounts()
+
+    override suspend fun switchAuthAccount(accountId: String, syncAcrossDevices: Boolean): VideoAuthSession? {
+        val switched = authVault.switchAccount(accountId) ?: return null
+        persistAndOptionallyPushAuth(syncAcrossDevices)
+        return switched
+    }
+
+    override suspend fun removeAuthAccount(accountId: String, syncAcrossDevices: Boolean): Boolean {
+        val removed = authVault.removeAccount(accountId)
+        if (removed) persistAndOptionallyPushAuth(syncAcrossDevices)
+        return removed
+    }
 
     override suspend fun startDeviceCodeSignIn(): DeviceCodeChallenge? {
         val clientId = runtimeConfigStore.current().oauthClientId
@@ -185,12 +224,8 @@ class NativeVideoHubGateway(
         if (!syncAcrossDevices) return authVault.currentSession()
         val syncResult = UnifiedMediaCredentials.syncFromMediaHub(configStore, overwriteExisting = false)
         if (syncResult.youtubeHydrated || configStore.current.youtubeOAuthJson.isNotBlank()) {
-            val remote = VideoAuthVault.decodeSession(configStore.current.youtubeOAuthJson)
-            val local = authVault.currentSession()
-            if (remote != null && remote.isValid && (local == null || remote.updatedAtEpochSec >= local.updatedAtEpochSec)) {
-                authVault.saveSession(remote)
-                return remote
-            }
+            val remote = authVault.importSyncJson(configStore.current.youtubeOAuthJson)
+            if (remote != null && remote.isValid) return remote
         }
         return authVault.currentSession()?.also { if (it.isValid) persistAndOptionallyPushAuth(true) }
     }
@@ -205,6 +240,20 @@ class NativeVideoHubGateway(
         return libraryStore.toggleSubscription(VideoFeedCard(id = channelId, title = name, channelName = name, channelId = channelId))
     }
 
+    override fun importSubscriptions(rawContent: String): Int {
+        val imported = runCatching { YouTubeRssAndImportParser.importSubscriptions(rawContent) }
+            .onFailure { err -> FaserfLogger.w(TAG, "Subscription import parse failed: ${err.message}", err) }
+            .getOrDefault(emptyList())
+        if (imported.isEmpty()) return 0
+        val existing = libraryStore.snapshot()
+        val merged = (existing.subscribedChannels + imported.map {
+            VideoFeedCard(id = it.channelId, title = it.title, channelName = it.title, channelId = it.channelId)
+        }).distinctBy { it.channelId.ifBlank { it.id } }
+        libraryStore.save(existing.copy(subscribedChannels = merged))
+        return imported.size
+    }
+
+    override fun upsertPlaylist(playlist: VideoPlaylistRef) = libraryStore.upsertPlaylist(playlist)
     override fun upsertBookmark(bookmark: VideoBookmark) = libraryStore.upsertBookmark(bookmark)
     override fun deleteBookmark(videoId: String, positionMs: Long) = libraryStore.removeBookmark(videoId, positionMs)
     override fun listDownloads(): List<VideoDownloadItem> = VideoDownloadWorker.listDownloads(appContext)

@@ -13,6 +13,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import de.faserf.common.FaserfLogger
 import de.faserf.videoengine.VideoExtractorRouter
+import de.faserf.videoengine.VideoPlaybackBundle
 import de.faserf.videoengine.VideoSettingsConfig
 import de.faserf.videoengine.config.RuntimeExtractorConfigStore
 import de.faserf.videohub.VideoDownloadItem
@@ -25,9 +26,77 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.charset.StandardCharsets
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-/** WorkManager worker persisting offline video or audio-only downloads locally. */
+/**
+ * Pure JVM-testable validator ensuring offline downloads ONLY accept valid progressive/muxed
+ * media containers and NEVER write raw `.m3u8` / `.mpd` playlist text into `.mp4` files.
+ */
+object VideoDownloadValidator {
+
+    fun isManifestPlaylistUrl(url: String): Boolean {
+        val lower = url.trim().lowercase(Locale.ROOT).substringBefore('?')
+        return lower.endsWith(".m3u8") ||
+            lower.endsWith(".mpd") ||
+            lower.contains("/manifest/") ||
+            lower.contains("hls_playlist")
+    }
+
+    fun isPlaylistContentType(contentType: String?): Boolean {
+        val lower = contentType.orEmpty().lowercase(Locale.ROOT)
+        return lower.contains("mpegurl") ||
+            lower.contains("dash+xml") ||
+            lower.contains("text/html") ||
+            lower.contains("text/plain")
+    }
+
+    /** Validates the initial header bytes of a media payload, rejecting HLS/DASH/HTML text. */
+    fun isValidMediaHeader(headBytes: ByteArray, length: Int = headBytes.size): Boolean {
+        if (length < 8) return false
+        val asciiPrefix = String(headBytes, 0, length.coerceAtMost(32), StandardCharsets.US_ASCII)
+            .trimStart()
+            .uppercase(Locale.ROOT)
+        if (asciiPrefix.startsWith("#EXTM3U") ||
+            asciiPrefix.startsWith("<?XML") ||
+            asciiPrefix.startsWith("<MPD") ||
+            asciiPrefix.startsWith("<!DOCTYPE") ||
+            asciiPrefix.startsWith("<HTML")
+        ) {
+            return false
+        }
+        val isIsoBmff = headBytes[4] == 'f'.code.toByte() &&
+            headBytes[5] == 't'.code.toByte() &&
+            headBytes[6] == 'y'.code.toByte() &&
+            headBytes[7] == 'p'.code.toByte()
+        val isWebmEbml = (headBytes[0].toInt() and 0xFF) == 0x1A &&
+            (headBytes[1].toInt() and 0xFF) == 0x45 &&
+            (headBytes[2].toInt() and 0xFF) == 0xDF &&
+            (headBytes[3].toInt() and 0xFF) == 0xA3
+        val isOgg = asciiPrefix.startsWith("OGGS")
+        return isIsoBmff || isWebmEbml || isOgg
+    }
+
+    /** Selects the highest-quality valid progressive/muxed stream (never an HLS/DASH manifest). */
+    fun selectDownloadUrl(bundle: VideoPlaybackBundle, audioOnly: Boolean, maxRes: String): String {
+        if (audioOnly) {
+            val validAudio = bundle.audioTracks.filter { it.url.isNotBlank() && !isManifestPlaylistUrl(it.url) }
+            return validAudio.firstOrNull { it.isOriginal && !it.isDrc }?.url
+                ?: validAudio.firstOrNull { it.isOriginal }?.url
+                ?: validAudio.maxByOrNull { it.bitrate }?.url.orEmpty()
+        }
+        val cap = maxRes.filter(Char::isDigit).toIntOrNull() ?: 1080
+        val muxed = bundle.videoStreams.filter {
+            it.isMuxed && !it.isHls && it.url.isNotBlank() && !isManifestPlaylistUrl(it.url)
+        }
+        return muxed.filter { it.height in 1..cap }.maxByOrNull { it.height }?.url
+            ?: muxed.maxByOrNull { it.height }?.url
+            .orEmpty()
+    }
+}
+
+/** WorkManager worker persisting valid muxed `.mp4` / `.m4a` offline downloads locally. */
 class VideoDownloadWorker(
     appContext: Context,
     params: WorkerParameters,
@@ -55,7 +124,12 @@ class VideoDownloadWorker(
         val url = inputData.getString(KEY_STREAM_URL).orEmpty()
             .ifBlank { resolveDownloadUrl(videoId, audioOnly, maxRes) }
         if (url.isBlank()) {
-            upsertRecord(applicationContext, initial.copy(status = VideoDownloadStatus.FAILED, errorMessage = "No stream"))
+            upsertRecord(applicationContext, initial.copy(status = VideoDownloadStatus.FAILED, errorMessage = "No muxed MP4 stream available"))
+            return@withContext Result.failure()
+        }
+        if (VideoDownloadValidator.isManifestPlaylistUrl(url)) {
+            val msg = "HLS/DASH playlist cannot be saved directly as MP4"
+            upsertRecord(applicationContext, initial.copy(status = VideoDownloadStatus.FAILED, errorMessage = msg))
             return@withContext Result.failure()
         }
 
@@ -67,16 +141,27 @@ class VideoDownloadWorker(
         runCatching {
             httpClient.newCall(Request.Builder().url(url).build()).execute().use { resp ->
                 if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
+                val contentType = resp.header("Content-Type").orEmpty()
+                if (VideoDownloadValidator.isPlaylistContentType(contentType)) {
+                    throw IllegalStateException("Server returned non-media payload ($contentType)")
+                }
                 val body = resp.body ?: throw IllegalStateException("Empty body")
                 val total = body.contentLength()
                 var copied = 0L
                 var lastPct = -1
+                var headerValidated = false
                 body.byteStream().use { input ->
                     FileOutputStream(tmpFile).use { output ->
                         val buf = ByteArray(16 * 1024)
                         while (!isStopped) {
                             val read = input.read(buf)
                             if (read <= 0) break
+                            if (!headerValidated) {
+                                if (!VideoDownloadValidator.isValidMediaHeader(buf, read)) {
+                                    throw IllegalStateException("Rejected non-container payload (manifest or HTML text)")
+                                }
+                                headerValidated = true
+                            }
                             output.write(buf, 0, read)
                             copied += read
                             val pct = if (total > 0L) ((copied * 100L) / total).toInt().coerceIn(0, 99) else 0
@@ -88,7 +173,7 @@ class VideoDownloadWorker(
                         }
                     }
                 }
-                if (isStopped) {
+                if (isStopped || !headerValidated) {
                     tmpFile.delete()
                     upsertRecord(applicationContext, initial.copy(status = VideoDownloadStatus.CANCELLED))
                     return@withContext Result.failure()
@@ -119,15 +204,7 @@ class VideoDownloadWorker(
     private suspend fun resolveDownloadUrl(videoId: String, audioOnly: Boolean, maxRes: String): String {
         val router = VideoExtractorRouter(RuntimeExtractorConfigStore(File(applicationContext.filesDir, "video_extractor_config.json")))
         val bundle = router.resolvePlayback(videoId, VideoSettingsConfig.DEFAULT) ?: return ""
-        if (audioOnly) {
-            return bundle.audioTracks.firstOrNull { it.isOriginal }?.url
-                ?: bundle.audioTracks.maxByOrNull { it.bitrate }?.url.orEmpty()
-        }
-        val cap = maxRes.filter(Char::isDigit).toIntOrNull() ?: 1080
-        val muxed = bundle.videoStreams.filter { it.isMuxed && it.url.isNotBlank() }
-        return muxed.filter { it.height in 1..cap }.maxByOrNull { it.height }?.url
-            ?: muxed.maxByOrNull { it.height }?.url
-            ?: bundle.hlsManifestUrl
+        return VideoDownloadValidator.selectDownloadUrl(bundle, audioOnly, maxRes)
     }
 
     companion object {

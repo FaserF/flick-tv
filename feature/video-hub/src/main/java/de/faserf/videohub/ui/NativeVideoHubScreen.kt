@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,7 +41,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.designsystem.components.FaserfEmptyStateCard
+import de.faserf.videoengine.VideoPlaylistRef
 import de.faserf.videohub.R
+import de.faserf.videohub.VideoDownloadItem
 import de.faserf.videohub.VideoHubController
 import de.faserf.videohub.VideoHubDesign
 import de.faserf.videohub.VideoHubItem
@@ -50,8 +54,10 @@ import kotlinx.coroutines.launch
 
 /**
  * Unified Native Video Hub screen supporting TV (`TV_TONAL_GLASS`, D-Pad rail & cards),
- * Phone (M3 Expressive + Liquid Glass toggle, floating bottom bar), all 8 sections,
- * TV OAuth Device-Code modal, Incognito mode, Mini-Player, and [NativeVideoPlayerScreen].
+ * Phone (M3 Expressive + Liquid Glass toggle, floating bottom bar), all 8 sections with
+ * continuation pagination, Channel Pages, playable Playlists & Offline Downloads,
+ * Multi-Account + OPML/NewPipe/Takeout Import + Lounge Pairing modal, persistent Mini-PiP,
+ * and [NativeVideoPlayerScreen] with 1-tap "Listen in Music" handoff.
  */
 @Composable
 fun NativeVideoHubScreen(
@@ -61,6 +67,7 @@ fun NativeVideoHubScreen(
     onBack: () -> Unit,
     onOpenSettings: () -> Unit = {},
     onPlayAudioOnly: ((videoId: String, title: String, streamUrl: String) -> Unit)? = null,
+    onSwitchToMusic: ((videoId: String, positionMs: Long, handoffUri: String) -> Unit)? = null,
     initialVideoId: String? = null,
     finishOnEnded: Boolean = false,
     onVideoEnded: (() -> Unit)? = null,
@@ -77,7 +84,7 @@ fun NativeVideoHubScreen(
     }
 
     val playback = state.activePlayback
-    if (playback != null) {
+    if (playback != null && !state.isPlayerMinimized) {
         NativeVideoPlayerScreen(
             controller = controller,
             state = state,
@@ -87,11 +94,38 @@ fun NativeVideoHubScreen(
                 controller.dismissPlayer()
                 if (finishOnEnded) onVideoEnded?.invoke()
             },
+            onMinimize = if (finishOnEnded) null else { posMs -> controller.minimizePlayer(posMs) },
             onVideoEnded = {
                 controller.dismissPlayer()
                 onVideoEnded?.invoke()
             },
             onPlayAudioOnly = onPlayAudioOnly,
+            onSwitchToMusic = onSwitchToMusic,
+            onOpenChannel = { chId, chName -> scope.launch { controller.openChannel(chId, chName) } },
+        )
+        return
+    }
+
+    val activeChannelId = state.activeChannelId
+    if (activeChannelId != null) {
+        VideoChannelPageScreen(
+            channelId = activeChannelId,
+            channelName = state.activeChannelName,
+            videos = state.channelVideos,
+            playlists = state.playlists,
+            watchLaterIds = state.watchLaterIds,
+            isSubscribed = activeChannelId in state.subscribedChannelIds,
+            isWhitelisted = controller.sponsorWhitelist.isWhitelisted(activeChannelId, state.activeChannelName),
+            isLoading = state.isLoadingChannel,
+            isTv = isTv,
+            onBack = controller::closeChannel,
+            onToggleSubscribe = { controller.toggleSubscription(activeChannelId, state.activeChannelName) },
+            onToggleWhitelist = { controller.toggleChannelWhitelist(activeChannelId, state.activeChannelName) },
+            onPlayVideo = { item -> scope.launch { controller.closeChannel(); controller.playVideoById(item.videoId.ifBlank { item.id }) } },
+            onPlayPlaylist = { pl -> scope.launch { controller.closeChannel(); controller.playPlaylist(pl) } },
+            onToggleWatchLater = { controller.toggleWatchLater(it) },
+            onDownload = { controller.requestDownload(it, audioOnly = false) },
+            modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
         )
         return
     }
@@ -103,6 +137,20 @@ fun NativeVideoHubScreen(
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         val isCompactLandscape = maxHeight < 480.dp
+        val openChannel: (VideoHubItem) -> Unit = { item ->
+            val chId = item.channelId.ifBlank { item.channelName }
+            if (chId.isNotBlank()) scope.launch { controller.openChannel(chId, item.channelName) }
+        }
+        val expandMiniPlayer: () -> Unit = {
+            if (state.activePlayback != null) {
+                controller.restorePlayer()
+            } else {
+                state.activePlayingItem?.let { item ->
+                    scope.launch { controller.playVideoById(item.videoId.ifBlank { item.id }, startSeconds = state.activePositionMs / 1000L) }
+                }
+            }
+        }
+
         if (isTv) {
             Row(modifier = Modifier.fillMaxSize()) {
                 VideoHubTvRail(
@@ -117,10 +165,7 @@ fun NativeVideoHubScreen(
                     onBack = onBack,
                 )
                 Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .padding(top = if (isCompactLandscape) 8.dp else 16.dp, end = 20.dp),
+                    modifier = Modifier.weight(1f).fillMaxHeight().padding(top = if (isCompactLandscape) 8.dp else 16.dp, end = 20.dp),
                 ) {
                     VideoHubHeaderBar(
                         title = stringResource(R.string.video_title),
@@ -142,17 +187,26 @@ fun NativeVideoHubScreen(
                         }
                     }
                     SectionContent(
-                        state = state,
-                        isTv = true,
-                        compact = isCompactLandscape,
+                        state = state, isTv = true, compact = isCompactLandscape,
                         onPlay = { vid, sec -> scope.launch { controller.playVideoById(vid, startSeconds = sec) } },
+                        onPlayPlaylist = { pl -> scope.launch { controller.playPlaylist(pl) } },
+                        onPlayOffline = { dl -> controller.playOfflineDownload(dl) },
+                        onOpenChannel = openChannel,
                         onToggleWatchLater = controller::toggleWatchLater,
                         onDownload = { controller.requestDownload(it, audioOnly = false) },
                         onDeleteBookmark = controller::deleteBookmark,
                         onDeleteDownload = controller::deleteDownload,
+                        onLoadMore = { scope.launch { controller.loadMoreActiveSection() } },
                         onRetry = { scope.launch { controller.loadFeeds(isAutoLoad = false) } },
                         modifier = Modifier.weight(1f),
                     )
+                    state.nowPlayingSnapshot?.let { snap ->
+                        VideoHubMiniPlayerBar(
+                            snapshot = snap, liquidGlass = liquidGlass, onExpand = expandMiniPlayer,
+                            onTogglePlayPause = controller::togglePlayPause, onNext = controller::skipNext, onClose = controller::dismissPlayer,
+                            modifier = Modifier.padding(vertical = 6.dp),
+                        )
+                    }
                 }
             }
         } else {
@@ -177,40 +231,29 @@ fun NativeVideoHubScreen(
                     }
                 }
                 SectionContent(
-                    state = state,
-                    isTv = false,
-                    compact = isCompactLandscape,
+                    state = state, isTv = false, compact = isCompactLandscape,
                     onPlay = { vid, sec -> scope.launch { controller.playVideoById(vid, startSeconds = sec) } },
+                    onPlayPlaylist = { pl -> scope.launch { controller.playPlaylist(pl) } },
+                    onPlayOffline = { dl -> controller.playOfflineDownload(dl) },
+                    onOpenChannel = openChannel,
                     onToggleWatchLater = controller::toggleWatchLater,
                     onDownload = { controller.requestDownload(it, audioOnly = false) },
                     onDeleteBookmark = controller::deleteBookmark,
                     onDeleteDownload = controller::deleteDownload,
+                    onLoadMore = { scope.launch { controller.loadMoreActiveSection() } },
                     onRetry = { scope.launch { controller.loadFeeds(isAutoLoad = false) } },
                     modifier = Modifier.weight(1f),
                 )
                 state.nowPlayingSnapshot?.let { snap ->
                     VideoHubMiniPlayerBar(
-                        snapshot = snap,
-                        liquidGlass = liquidGlass,
-                        onExpand = {
-                            state.activePlayingItem?.let { item ->
-                                scope.launch { controller.playVideoById(item.videoId.ifBlank { item.id }) }
-                            }
-                        },
-                        onTogglePlayPause = controller::togglePlayPause,
-                        onNext = controller::skipNext,
-                        onClose = controller::dismissPlayer,
+                        snapshot = snap, liquidGlass = liquidGlass, onExpand = expandMiniPlayer,
+                        onTogglePlayPause = controller::togglePlayPause, onNext = controller::skipNext, onClose = controller::dismissPlayer,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                     )
                 }
                 VideoHubPhoneBottomNavBar(
-                    activeSection = state.activeFilter,
-                    liquidGlass = liquidGlass,
-                    onSelect = controller::selectSection,
-                    modifier = Modifier.padding(
-                        horizontal = 12.dp,
-                        vertical = if (isCompactLandscape) 4.dp else 8.dp,
-                    ),
+                    activeSection = state.activeFilter, liquidGlass = liquidGlass, onSelect = controller::selectSection,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = if (isCompactLandscape) 4.dp else 8.dp),
                 )
             }
         }
@@ -219,21 +262,27 @@ fun NativeVideoHubScreen(
             Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     CircularProgressIndicator(color = VideoHubDesign.AccentRed)
-                    Text(text = stringResource(R.string.video_resolving_stream), color = Color.White, fontSize = 13.sp)
+                    Text(stringResource(R.string.video_resolving_stream), color = Color.White, fontSize = 13.sp)
                 }
             }
         }
 
         if (state.isAuthModalVisible) {
-            VideoHubDeviceCodeDialog(
+            VideoHubAccountAndImportDialog(
                 authSession = state.authSession,
+                accounts = state.accounts,
                 challenge = state.deviceCodeChallenge,
                 syncAcrossDevices = state.videoSettings.syncAuthAcrossDevices,
                 statusMessage = state.syncStatusMessage,
+                importStatusMessage = state.importStatusMessage,
+                activeVideoId = state.activePlayback?.videoId ?: state.activePlayingItem?.videoId,
                 onStartFlow = { scope.launch { controller.startDeviceCodeSignIn() } },
                 onPoll = { scope.launch { controller.pollDeviceCodeSignIn() } },
                 onSyncHub = { scope.launch { controller.syncYouTubeAuthFromHub() } },
+                onSwitchAccount = { id -> scope.launch { controller.switchAccount(id) } },
+                onRemoveAccount = { id -> scope.launch { controller.removeAccount(id) } },
                 onSignOutEverywhere = { scope.launch { controller.signOutEverywhere() } },
+                onImportSubscriptions = { raw -> controller.importSubscriptions(raw) },
                 onDismiss = { controller.setAuthModalVisible(false) },
             )
         }
@@ -246,10 +295,14 @@ private fun SectionContent(
     isTv: Boolean,
     compact: Boolean,
     onPlay: (videoId: String, startSec: Long) -> Unit,
+    onPlayPlaylist: (VideoPlaylistRef) -> Unit,
+    onPlayOffline: (VideoDownloadItem) -> Unit,
+    onOpenChannel: (VideoHubItem) -> Unit,
     onToggleWatchLater: (VideoHubItem) -> Boolean,
     onDownload: (VideoHubItem) -> Unit,
     onDeleteBookmark: (String) -> Unit,
     onDeleteDownload: (String) -> Unit,
+    onLoadMore: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -257,28 +310,19 @@ private fun SectionContent(
         when {
             state.isLoading && !state.hasAnyFeedContent -> CircularProgressIndicator(color = VideoHubDesign.AccentBrand, modifier = Modifier.align(Alignment.Center))
             state.activeFilter == VideoHubSection.PLAYLISTS -> Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-                VideoHubPlaylistsRow(state.playlists, state.downloads, onDeleteDownload)
+                VideoHubPlaylistsRow(state.playlists, state.downloads, onPlayPlaylist, onPlayOffline, onDeleteDownload)
             }
             state.activeFilter == VideoHubSection.BOOKMARKS -> Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
                 VideoHubBookmarksList(state.bookmarks, onOpen = { bm -> onPlay(bm.videoId, bm.positionMs / 1000L) }, onDelete = onDeleteBookmark)
             }
             state.activeItems.isEmpty() -> {
-                val cleanSubtitle = state.errorMessage
-                    ?.trim()
-                    ?.takeIf { it.isNotEmpty() && !it.startsWith("Tier ", ignoreCase = true) }
+                val cleanSubtitle = state.errorMessage?.trim()?.takeIf { it.isNotEmpty() && !it.startsWith("Tier ", ignoreCase = true) }
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(vertical = if (compact) 8.dp else 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = if (compact) 8.dp else 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
                     FaserfEmptyStateCard(
-                        title = stringResource(
-                            if (state.activeFilter == VideoHubSection.SEARCH) R.string.video_empty_search
-                            else R.string.video_empty_feed,
-                        ),
+                        title = stringResource(if (state.activeFilter == VideoHubSection.SEARCH) R.string.video_empty_search else R.string.video_empty_feed),
                         subtitle = cleanSubtitle,
                         icon = if (state.activeFilter == VideoHubSection.SEARCH) Icons.Default.Search else Icons.Default.VideoLibrary,
                         actionLabel = stringResource(R.string.video_retry),
@@ -297,13 +341,22 @@ private fun SectionContent(
             ) {
                 items(state.activeItems, key = { it.id }) { item ->
                     VideoHubItemCard(
-                        item = item,
-                        isTv = isTv,
+                        item = item, isTv = isTv,
                         isSavedWatchLater = (item.videoId.ifBlank { item.id }) in state.watchLaterIds,
                         onPlay = { onPlay(item.videoId.ifBlank { item.id }, 0L) },
                         onToggleWatchLater = { onToggleWatchLater(item) },
                         onDownload = { onDownload(item) },
+                        onOpenChannel = if (item.channelId.isNotBlank() || item.channelName.isNotBlank()) { { onOpenChannel(item) } } else null,
                     )
+                }
+                if (state.canLoadMoreActiveSection) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Box(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            OutlinedButton(enabled = !state.isLoadingMore, onClick = onLoadMore) {
+                                Text(stringResource(if (state.isLoadingMore) R.string.video_loading else R.string.video_load_more))
+                            }
+                        }
+                    }
                 }
             }
         }

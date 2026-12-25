@@ -141,8 +141,10 @@ data class VideoHubUiState(
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
     val isSearching: Boolean = false,
+    val isLoadingMore: Boolean = false,
     val isResolvingPlayback: Boolean = false,
     val isLoadingComments: Boolean = false,
+    val isLoadingChannel: Boolean = false,
     val nowPlayingSnapshot: VideoHubNowPlaying? = null,
     val incognitoMode: Boolean = false,
     val preferredBackendOverride: String = "auto",
@@ -152,17 +154,24 @@ data class VideoHubUiState(
     val activePlayback: VideoPlaybackBundle? = null,
     val activePlayingItem: VideoHubItem? = null,
     val activeStartSeconds: Long = 0L,
+    val activePositionMs: Long = 0L,
+    val isPlayerMinimized: Boolean = false,
     val activeFinishOnEnded: Boolean = false,
     val queue: List<VideoHubItem> = emptyList(),
     val bookmarks: List<VideoBookmark> = emptyList(),
     val comments: List<VideoComment> = emptyList(),
+    val commentReplies: Map<String, List<VideoComment>> = emptyMap(),
     val commentsContinuation: String = "",
     val liveChat: List<VideoLiveChatMessage> = emptyList(),
     val liveChatContinuation: String = "",
+    val feedContinuations: Map<VideoHubSection, String> = emptyMap(),
+    val searchContinuation: String = "",
     val authSession: VideoAuthSession? = null,
+    val accounts: List<VideoAuthSession> = emptyList(),
     val deviceCodeChallenge: DeviceCodeChallenge? = null,
     val isAuthModalVisible: Boolean = false,
     val syncStatusMessage: String? = null,
+    val importStatusMessage: String? = null,
     val runtimeConfigVersion: String = "",
     val healthStatus: String = "",
     val downloads: List<VideoDownloadItem> = emptyList(),
@@ -171,12 +180,22 @@ data class VideoHubUiState(
     val activeSocialSheet: String? = null,
     val watchLaterIds: Set<String> = emptySet(),
     val subscribedChannelIds: Set<String> = emptySet(),
+    val whitelistedChannelIds: Set<String> = emptySet(),
+    val activeChannelId: String? = null,
+    val activeChannelName: String = "",
+    val channelVideos: List<VideoHubItem> = emptyList(),
 ) {
     val hasInstalledBackend: Boolean
         get() = activeBackend != null
 
     val isSignedIn: Boolean
         get() = authSession?.isValid == true
+
+    val canLoadMoreActiveSection: Boolean
+        get() = when (activeFilter) {
+            VideoHubSection.SEARCH -> searchContinuation.isNotBlank()
+            else -> feedContinuations[activeFilter].orEmpty().isNotBlank()
+        }
 
     val activeItems: List<VideoHubItem>
         get() = when (activeFilter) {

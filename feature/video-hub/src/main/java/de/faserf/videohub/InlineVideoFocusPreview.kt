@@ -200,7 +200,7 @@ fun InlineVideoFocusPreview(
                     .align(Alignment.TopEnd)
                     .padding(6.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0xB8020617))
+                    .background(FaserfDarkColors.Bg.copy(alpha = 0.72f))
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             ) {
                 Text(

@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -28,15 +27,11 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.WatchLater
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,8 +51,6 @@ import coil.compose.AsyncImage
 import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.designsystem.glass.GlassSurface
 import de.faserf.designsystem.tokens.FaserfTvTokens
-import de.faserf.videoengine.DeviceCodeChallenge
-import de.faserf.videoengine.VideoAuthSession
 import de.faserf.videoengine.VideoBookmark
 import de.faserf.videoengine.VideoPlaylistRef
 import de.faserf.videohub.R
@@ -67,7 +60,7 @@ import de.faserf.videohub.VideoHubDesign
 import de.faserf.videohub.VideoHubItem
 import de.faserf.videohub.VideoHubNowPlaying
 
-/** Unified TV (D-Pad focusable) and Phone card with DeArrow, RYD, Shorts, Live, and Watch Later badges. */
+/** Unified TV (D-Pad focusable) and Phone card with DeArrow, RYD, Shorts, Live, channel link, and Watch Later badges. */
 @Composable
 internal fun VideoHubItemCard(
     item: VideoHubItem,
@@ -76,6 +69,7 @@ internal fun VideoHubItemCard(
     onPlay: () -> Unit,
     onToggleWatchLater: () -> Unit,
     onDownload: () -> Unit,
+    onOpenChannel: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val content: @Composable () -> Unit = {
@@ -99,7 +93,6 @@ internal fun VideoHubItemCard(
                         .fillMaxSize()
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)))),
                 )
-                // Top-left status badges
                 Row(
                     modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -108,7 +101,6 @@ internal fun VideoHubItemCard(
                     if (item.isShort) BadgePill(stringResource(R.string.video_short_badge), VideoHubDesign.AccentPurple)
                     if (item.deArrowApplied) BadgePill(stringResource(R.string.video_dearrow_badge), VideoHubDesign.AccentTeal)
                 }
-                // Duration bottom-right
                 if (!item.isLive && item.durationMs > 0L) {
                     BadgePill(
                         text = VideoHubDesign.formatDuration(item.durationMs),
@@ -138,10 +130,11 @@ internal fun VideoHubItemCard(
                     if (item.channelName.isNotBlank()) {
                         Text(
                             text = item.channelName,
-                            color = Color.White.copy(alpha = 0.72f),
+                            color = if (onOpenChannel != null && !isTv) VideoHubDesign.AccentBlue else Color.White.copy(alpha = 0.72f),
                             fontSize = 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = if (onOpenChannel != null && !isTv) Modifier.clickable(onClick = onOpenChannel) else Modifier,
                         )
                     }
                     if (item.likesCount > 0L || item.dislikesCount > 0L) {
@@ -203,17 +196,12 @@ internal fun VideoHubItemCard(
 
 @Composable
 private fun BadgePill(text: String, bg: Color, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(bg)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-    ) {
+    Box(modifier = modifier.clip(RoundedCornerShape(6.dp)).background(bg).padding(horizontal = 6.dp, vertical = 2.dp)) {
         Text(text = text, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
-/** Persistent bottom mini-player strip with expand, play/pause, next, and close controls. */
+/** Persistent bottom mini-player / Mini-PiP strip with expand, play/pause, next, and close controls. */
 @Composable
 internal fun VideoHubMiniPlayerBar(
     snapshot: VideoHubNowPlaying,
@@ -232,23 +220,19 @@ internal fun VideoHubMiniPlayerBar(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(text = snapshot.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(snapshot.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (snapshot.channelName.isNotBlank()) {
-                        Text(text = snapshot.channelName, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(snapshot.channelName, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 IconButton(onClick = onTogglePlayPause, modifier = Modifier.size(34.dp)) {
-                    Icon(
-                        imageVector = if (snapshot.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = stringResource(if (snapshot.isPlaying) R.string.video_pause else R.string.video_play),
-                        tint = Color.White,
-                    )
+                    Icon(if (snapshot.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, stringResource(if (snapshot.isPlaying) R.string.video_pause else R.string.video_play), tint = Color.White)
                 }
                 IconButton(onClick = onNext, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Default.SkipNext, contentDescription = stringResource(R.string.video_next), tint = Color.White)
+                    Icon(Icons.Default.SkipNext, stringResource(R.string.video_next), tint = Color.White)
                 }
                 IconButton(onClick = onClose, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.video_close), tint = Color.White.copy(alpha = 0.75f))
+                    Icon(Icons.Default.Close, stringResource(R.string.video_close), tint = Color.White.copy(alpha = 0.75f))
                 }
             }
             LinearProgressIndicator(
@@ -266,123 +250,41 @@ internal fun VideoHubMiniPlayerBar(
     }
 }
 
-/** TV OAuth Device-Code sign-in dialog displaying cross-device sync status via Media Hub. */
+/** Playable Playlists and Offline Downloads list. */
 @Composable
-internal fun VideoHubDeviceCodeDialog(
-    authSession: VideoAuthSession?,
-    challenge: DeviceCodeChallenge?,
-    syncAcrossDevices: Boolean,
-    statusMessage: String?,
-    onStartFlow: () -> Unit,
-    onPoll: () -> Unit,
-    onSyncHub: () -> Unit,
-    onSignOutEverywhere: () -> Unit,
-    onDismiss: () -> Unit,
+internal fun VideoHubPlaylistsRow(
+    playlists: List<VideoPlaylistRef>,
+    downloads: List<VideoDownloadItem>,
+    onPlayPlaylist: (VideoPlaylistRef) -> Unit,
+    onPlayOffline: (VideoDownloadItem) -> Unit,
+    onDeleteDownload: (String) -> Unit,
 ) {
-    val pillShape = RoundedCornerShape(VideoHubDesign.PillRadius)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = VideoHubDesign.SurfaceElevated,
-        titleContentColor = Color.White,
-        textContentColor = Color.White.copy(alpha = 0.88f),
-        title = { Text(text = stringResource(R.string.video_auth_modal_title), color = Color.White, fontWeight = FontWeight.SemiBold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = stringResource(if (syncAcrossDevices) R.string.video_auth_sync_enabled else R.string.video_auth_sync_local),
-                    color = if (syncAcrossDevices) VideoHubDesign.AccentTeal else Color.White.copy(alpha = 0.72f),
-                    fontSize = 12.sp,
-                )
-                if (authSession?.isValid == true) {
-                    Text(
-                        text = stringResource(R.string.video_auth_signed_in_as, authSession.accountEmail.ifBlank { authSession.accountName.ifBlank { "Google" } }),
-                        color = VideoHubDesign.AccentGreen,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                } else {
-                    Text(text = stringResource(R.string.video_auth_not_signed_in), color = Color.White.copy(alpha = 0.82f), fontSize = 13.sp)
-                }
-                if (challenge != null) {
-                    Text(text = stringResource(R.string.video_auth_modal_desc), color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
-                    Text(text = challenge.verificationUrl, color = VideoHubDesign.AccentBlue, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    Box(
-                        modifier = Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.4f), RoundedCornerShape(10.dp)).padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(text = challenge.userCode, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
-                    }
-                }
-                if (!statusMessage.isNullOrBlank()) {
-                    Text(text = statusMessage, color = VideoHubDesign.AccentAmber, fontSize = 12.sp)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val primaryColors = ButtonDefaults.buttonColors(
-                        containerColor = VideoHubDesign.AccentBrand,
-                        contentColor = Color.White,
-                    )
-                    val btnPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
-                    if (challenge == null) {
-                        Button(onClick = onStartFlow, shape = pillShape, colors = primaryColors, contentPadding = btnPadding) {
-                            Text(text = stringResource(R.string.video_auth_start_flow), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    } else {
-                        Button(onClick = onPoll, shape = pillShape, colors = primaryColors, contentPadding = btnPadding) {
-                            Text(text = stringResource(R.string.video_auth_check_status), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = onSyncHub,
-                        shape = pillShape,
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = Color.White.copy(alpha = 0.08f),
-                            contentColor = Color.White,
-                        ),
-                        contentPadding = btnPadding,
-                    ) {
-                        Text(text = stringResource(R.string.video_auth_sync_hub), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    }
-                }
-                if (authSession?.isValid == true) {
-                    TextButton(onClick = onSignOutEverywhere) {
-                        Text(text = stringResource(R.string.video_sign_out_everywhere), color = VideoHubDesign.AccentRed)
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.video_close), color = Color.White, fontWeight = FontWeight.SemiBold)
-            }
-        },
-    )
-}
-
-@Composable
-internal fun VideoHubPlaylistsRow(playlists: List<VideoPlaylistRef>, downloads: List<VideoDownloadItem>, onDeleteDownload: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (playlists.isEmpty()) {
-            Text(text = stringResource(R.string.video_empty_playlists), color = Color.White.copy(alpha = 0.65f), fontSize = 13.sp)
+            Text(stringResource(R.string.video_empty_playlists), color = Color.White.copy(alpha = 0.65f), fontSize = 13.sp)
         } else {
             playlists.forEach { pl ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().background(VideoHubDesign.CardFill, RoundedCornerShape(12.dp)).padding(12.dp),
+                    modifier = Modifier.fillMaxWidth().background(VideoHubDesign.CardFill, RoundedCornerShape(12.dp))
+                        .clickable { onPlayPlaylist(pl) }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Icon(Icons.Default.PlaylistPlay, contentDescription = null, tint = VideoHubDesign.AccentBlue)
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(text = pl.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        Text(text = stringResource(R.string.video_playlist_items_count, pl.itemIds.size), color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp)
+                        Text(pl.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.video_playlist_items_count, pl.itemIds.size), color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp)
+                    }
+                    OutlinedButton(onClick = { onPlayPlaylist(pl) }) {
+                        Text(stringResource(R.string.video_play_playlist), fontSize = 11.sp)
                     }
                 }
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(text = stringResource(R.string.video_downloads_title), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.video_downloads_title), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         if (downloads.isEmpty()) {
-            Text(text = stringResource(R.string.video_empty_downloads), color = Color.White.copy(alpha = 0.65f), fontSize = 13.sp)
+            Text(stringResource(R.string.video_empty_downloads), color = Color.White.copy(alpha = 0.65f), fontSize = 13.sp)
         } else {
             downloads.forEach { dl ->
                 val statusRes = when (dl.status) {
@@ -392,17 +294,23 @@ internal fun VideoHubPlaylistsRow(playlists: List<VideoPlaylistRef>, downloads: 
                     VideoDownloadStatus.FAILED -> R.string.video_download_status_failed
                     VideoDownloadStatus.CANCELLED -> R.string.video_download_status_cancelled
                 }
+                val isReady = dl.status == VideoDownloadStatus.COMPLETED && dl.localPath.isNotBlank()
                 Row(
-                    modifier = Modifier.fillMaxWidth().background(VideoHubDesign.CardFill, RoundedCornerShape(12.dp)).padding(10.dp),
+                    modifier = Modifier.fillMaxWidth().background(VideoHubDesign.CardFill, RoundedCornerShape(12.dp))
+                        .then(if (isReady) Modifier.clickable { onPlayOffline(dl) } else Modifier)
+                        .padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(text = dl.title, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(text = "${stringResource(statusRes)} (${dl.progressPercent}%)", color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
+                        Text(dl.title, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${stringResource(statusRes)} (${dl.progressPercent}%)", color = if (isReady) VideoHubDesign.AccentGreen else Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
                     }
-                    Spacer(Modifier.width(6.dp))
+                    if (isReady) {
+                        OutlinedButton(onClick = { onPlayOffline(dl) }) { Text(stringResource(R.string.video_play_offline), fontSize = 11.sp) }
+                        Spacer(Modifier.width(4.dp))
+                    }
                     IconButton(onClick = { onDeleteDownload(dl.videoId) }) {
-                        Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.video_delete), tint = Color.White.copy(alpha = 0.7f))
+                        Icon(Icons.Default.Delete, stringResource(R.string.video_delete), tint = Color.White.copy(alpha = 0.7f))
                     }
                 }
             }
@@ -413,7 +321,7 @@ internal fun VideoHubPlaylistsRow(playlists: List<VideoPlaylistRef>, downloads: 
 @Composable
 internal fun VideoHubBookmarksList(bookmarks: List<VideoBookmark>, onOpen: (VideoBookmark) -> Unit, onDelete: (String) -> Unit) {
     if (bookmarks.isEmpty()) {
-        Text(text = stringResource(R.string.video_empty_bookmarks), color = Color.White.copy(alpha = 0.65f), fontSize = 13.sp)
+        Text(stringResource(R.string.video_empty_bookmarks), color = Color.White.copy(alpha = 0.65f), fontSize = 13.sp)
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -422,14 +330,14 @@ internal fun VideoHubBookmarksList(bookmarks: List<VideoBookmark>, onOpen: (Vide
                 modifier = Modifier.fillMaxWidth().background(VideoHubDesign.CardFill, RoundedCornerShape(12.dp)).clickable { onOpen(bm) }.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(text = VideoHubDesign.formatDuration(bm.positionMs).ifBlank { "0:00" }, color = VideoHubDesign.AccentAmber, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(VideoHubDesign.formatDuration(bm.positionMs).ifBlank { "0:00" }, color = VideoHubDesign.AccentAmber, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(text = bm.title, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (bm.note.isNotBlank()) Text(text = bm.note, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1)
+                    Text(bm.title, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (bm.note.isNotBlank()) Text(bm.note, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1)
                 }
                 IconButton(onClick = { onDelete("${bm.videoId}@${bm.positionMs}") }) {
-                    Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.video_delete), tint = Color.White.copy(alpha = 0.7f))
+                    Icon(Icons.Default.Delete, stringResource(R.string.video_delete), tint = Color.White.copy(alpha = 0.7f))
                 }
             }
         }
