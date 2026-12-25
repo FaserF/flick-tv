@@ -51,12 +51,13 @@ object LauncherWindowsSupport {
     ): LauncherPermissionsSnapshot {
         val vitals = WindowsSystemControl.readVitals()
         val traySupported = runCatching { SystemTray.isSupported() }.getOrDefault(false)
+        val isWindows = System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)
         val extra = listOf(
             WindowsPermissionCheck(
                 id = "win_user32_input",
                 label = "Win32 SendInput & UIAutomation",
-                granted = WindowsFfm.isWindowsOs(),
-                detail = if (WindowsFfm.isWindowsOs()) "Ready for media keys & remote input" else "Non-Windows host",
+                granted = isWindows,
+                detail = if (isWindows) "Ready for media keys & remote input" else "Non-Windows host",
             ),
             WindowsPermissionCheck(
                 id = "win_omnidesk_hid",
