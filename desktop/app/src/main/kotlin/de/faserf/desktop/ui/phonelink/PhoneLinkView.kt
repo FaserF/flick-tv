@@ -57,10 +57,14 @@ fun PhoneLinkView(
     var pairHost by remember { mutableStateOf("") }
     var pairPort by remember { mutableStateOf("8766") }
     var pairPin by remember { mutableStateOf("") }
+    var dismissedCallKey by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         client.startDiscovery()
         client.refreshAll()
+    }
+    LaunchedEffect(state.incomingCall) {
+        if (state.incomingCall == null) dismissedCallKey = null
     }
 
     val selected = state.devices.firstOrNull { it.deviceId == state.selectedDeviceId }
@@ -177,11 +181,16 @@ fun PhoneLinkView(
     }
 
     state.incomingCall?.let { call ->
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text(tr("desk_pl_incoming_call"), fontWeight = FontWeight.Bold) },
-            text = { Text("${call.number} (${call.state})") },
-            confirmButton = { TextButton(onClick = { /* dismiss handled on phone */ }) { Text("OK") } },
-        )
+        val callKey = "${call.number}:${call.state}"
+        if (dismissedCallKey != callKey) {
+            AlertDialog(
+                onDismissRequest = { dismissedCallKey = callKey },
+                title = { Text(tr("desk_pl_incoming_call"), fontWeight = FontWeight.Bold) },
+                text = { Text("${call.number} (${call.state})") },
+                confirmButton = {
+                    TextButton(onClick = { dismissedCallKey = callKey }) { Text("OK") }
+                },
+            )
+        }
     }
 }

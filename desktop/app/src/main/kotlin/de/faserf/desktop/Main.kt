@@ -20,7 +20,10 @@ import de.faserf.desktop.windows.RegistryRecoveryBackend
 import de.faserf.desktop.windows.WindowsToastBridge
 import de.faserf.wallpaperstyle.MaterialYouThemeMode
 import dev.composedcomp.DirectCompositionCloseReason
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.net.URI
 import java.net.URLDecoder
@@ -75,6 +78,7 @@ fun main(args: Array<String>) {
     }
 
     val controller = DesktopAppController()
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val spotifyConnect = de.faserf.desktop.audio.DesktopSpotifyConnectReceiver(
         dataDir = DesktopCache.dataDirectory().toFile(),
         deviceNameProvider = { "Smart Home Launcher PC" },
@@ -96,8 +100,7 @@ fun main(args: Array<String>) {
             appWindow.show()
         },
         onSyncClipboard = {
-            @Suppress("OPT_IN_USAGE")
-            GlobalScope.launch { controller.phoneLink.pullClipboard() }
+            appScope.launch { controller.phoneLink.pullClipboard() }
         },
         onQuit = { appWindow.close() },
         onRemotePlayPause = {
@@ -154,7 +157,7 @@ fun main(args: Array<String>) {
                     )
                 }
                 val initialLink = cli.link
-                if (initialLink != null && handleNotificationDeepLink(initialLink, controller)) {
+                if (initialLink != null && handleNotificationDeepLink(initialLink, controller, appScope)) {
                     controller.start(initialDeepLink = null)
                 } else {
                     controller.start(initialDeepLink = initialLink)
@@ -182,6 +185,7 @@ fun main(args: Array<String>) {
             )
         }
     } finally {
+        runCatching { appScope.cancel() }
         runCatching { spotifyConnect.stop() }
         runCatching { controlServer?.close() }
         runCatching { tray.close() }
@@ -190,7 +194,11 @@ fun main(args: Array<String>) {
     if (exitCode != 0) exitProcess(exitCode)
 }
 
-internal fun handleNotificationDeepLink(rawLink: String, controller: DesktopAppController): Boolean {
+internal fun handleNotificationDeepLink(
+    rawLink: String,
+    controller: DesktopAppController,
+    scope: CoroutineScope,
+): Boolean {
     val uri = runCatching { URI(rawLink) }.getOrNull() ?: return false
     if (!uri.scheme.equals(Cli.SCHEME, ignoreCase = true) || !uri.host.equals("notif", ignoreCase = true)) {
         return false
@@ -205,16 +213,15 @@ internal fun handleNotificationDeepLink(rawLink: String, controller: DesktopAppC
         .toMap()
     val key = params["key"].orEmpty()
     if (key.isBlank()) return false
-    @Suppress("OPT_IN_USAGE")
     return when (uri.path.trim('/')) {
         "dismiss" -> {
-            GlobalScope.launch { controller.phoneLink.dismissNotification(key) }
+            scope.launch { controller.phoneLink.dismissNotification(key) }
             true
         }
         "reply" -> {
             val text = params["text"].orEmpty()
             if (text.isNotBlank()) {
-                GlobalScope.launch { controller.phoneLink.replyNotification(key, text) }
+                scope.launch { controller.phoneLink.replyNotification(key, text) }
             }
             true
         }
