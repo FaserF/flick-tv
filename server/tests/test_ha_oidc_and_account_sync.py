@@ -76,11 +76,11 @@ def test_account_sync_full_crud_and_secret_masking(tmp_path: Path) -> None:
                 "server_url": "https://jf.example.test",
                 "account_id": "jf-user-1",
                 "username": "alice",
-                "credentials": {"api_key": "jf_secret_key_987654"},
+                "credentials": {"api_key": "dummy-jf-1"},
             },
             "seerr": {
                 "server_url": "https://seerr.example.test",
-                "credentials": {"api_key": "seerr_key_abc12345"},
+                "credentials": {"api_key": "dummy-seerr-1"},
             },
             "spotify": {
                 "account_id": "alice_sp",
@@ -100,7 +100,7 @@ def test_account_sync_full_crud_and_secret_masking(tmp_path: Path) -> None:
             },
             "custom:immich": {
                 "server_url": "https://photos.example.test",
-                "credentials": {"api_key": "immich_key_123456"},
+                "credentials": {"api_key": "dummy-immich-1"},
             },
         },
     }
@@ -110,14 +110,14 @@ def test_account_sync_full_crud_and_secret_masking(tmp_path: Path) -> None:
     assert body["revision"] == 7
     assert "credentials" not in body["accounts"]["jellyfin"]
     assert body["accounts"]["jellyfin"]["has_credentials"] is True
-    assert body["accounts"]["jellyfin"]["credentials_preview"]["api_key"] != "jf_secret_key_987654"
+    assert body["accounts"]["jellyfin"]["credentials_preview"]["api_key"] != "dummy-jf-1"
     assert len(body["accounts"]["devices"]["devices"]) == 2
 
     # Pull with include_secrets=true returns decrypted secrets
     r2 = client.get("/api/v1/accounts/sync?include_secrets=true", headers=hdrs)
     assert r2.status_code == 200
-    assert r2.json()["accounts"]["jellyfin"]["credentials"]["api_key"] == "jf_secret_key_987654"
-    assert r2.json()["accounts"]["custom:immich"]["credentials"]["api_key"] == "immich_key_123456"
+    assert r2.json()["accounts"]["jellyfin"]["credentials"]["api_key"] == "dummy-jf-1"
+    assert r2.json()["accounts"]["custom:immich"]["credentials"]["api_key"] == "dummy-immich-1"
 
     # Incremental pull with since_rev
     r3 = client.get(f"/api/v1/accounts/sync?since_rev={body['revision']}", headers=hdrs)
