@@ -11,6 +11,7 @@ import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.ui.geometry.Rect
+import app.flick.tv.R
 import de.faserf.common.FaserfLogger
 import de.faserf.hamqtt.LauncherAccessibilityService
 import kotlin.math.roundToInt
@@ -64,16 +65,35 @@ object PhoneSystemActions {
     }
 
     fun buildClipRevealOptions(view: View?, bounds: Rect?): Bundle? {
-        if (view == null || bounds == null || bounds.width <= 0f || bounds.height <= 0f) return null
-        val x = bounds.left.roundToInt()
-        val y = bounds.top.roundToInt()
-        val w = bounds.width.roundToInt().coerceAtLeast(1)
-        val h = bounds.height.roundToInt().coerceAtLeast(1)
-        return runCatching {
-            ActivityOptions.makeClipRevealAnimation(view, x, y, w, h).toBundle()
-        }.getOrElse {
-            runCatching { ActivityOptions.makeScaleUpAnimation(view, x, y, w, h).toBundle() }.getOrNull()
+        if (view == null) return null
+        if (bounds != null && bounds.width > 0f && bounds.height > 0f) {
+            val viewLoc = IntArray(2)
+            val rootLoc = IntArray(2)
+            view.getLocationInWindow(viewLoc)
+            view.rootView?.getLocationInWindow(rootLoc)
+            val offsetX = viewLoc[0] - rootLoc[0]
+            val offsetY = viewLoc[1] - rootLoc[1]
+            val maxW = view.width.coerceAtLeast(1)
+            val maxH = view.height.coerceAtLeast(1)
+            val rawX = (bounds.left - offsetX).roundToInt()
+            val rawY = (bounds.top - offsetY).roundToInt()
+            val x = rawX.coerceIn(0, (maxW - 1).coerceAtLeast(0))
+            val y = rawY.coerceIn(0, (maxH - 1).coerceAtLeast(0))
+            val w = bounds.width.roundToInt().coerceIn(1, (maxW - x).coerceAtLeast(1))
+            val h = bounds.height.roundToInt().coerceIn(1, (maxH - y).coerceAtLeast(1))
+            return runCatching {
+                ActivityOptions.makeClipRevealAnimation(view, x, y, w, h).toBundle()
+            }.getOrElse {
+                runCatching { ActivityOptions.makeScaleUpAnimation(view, x, y, w, h).toBundle() }.getOrNull()
+            }
         }
+        return runCatching {
+            ActivityOptions.makeCustomAnimation(
+                view.context,
+                R.anim.launcher_app_open_enter,
+                R.anim.launcher_app_open_exit,
+            ).toBundle()
+        }.getOrNull()
     }
 
     fun launchPackageWithReveal(

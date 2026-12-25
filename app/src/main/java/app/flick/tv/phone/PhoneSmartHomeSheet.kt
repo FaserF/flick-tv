@@ -115,7 +115,8 @@ fun PhoneSmartHomeSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xF50B111E),
+        shape = LauncherShapeTokens.SheetTop,
+        containerColor = Color(0xEB0B111E),
         contentColor = Color.White,
     ) {
         Column(

@@ -78,7 +78,7 @@ object ExtraDebugCommands {
             FaserfLogger.i("ConfigReceiver", "Test notification dispatched: $title - $artist")
             JSONObject().put("ok", true).put("title", title).put("artist", artist)
         }
-        else -> null
+        else -> app.flick.tv.diagnostics.ExtraFeatureDebugCommands.handle(cmd, context, intent)
     }
     }
 }

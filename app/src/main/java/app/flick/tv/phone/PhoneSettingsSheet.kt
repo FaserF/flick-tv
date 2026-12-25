@@ -55,7 +55,8 @@ fun PhoneSettingsSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = LauncherShapeTokens.SheetTop,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.94f),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(

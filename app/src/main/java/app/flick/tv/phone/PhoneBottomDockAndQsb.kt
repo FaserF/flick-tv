@@ -94,6 +94,12 @@ fun PhoneBottomDockAndQsb(
         emptyList<AppEntry>().iterator()
     }
     val visibleSlots = dockSlots.take(config.dockSlots.coerceIn(4, 7))
+    val baseDockDp = when {
+        verticalRail -> 48f
+        visibleSlots.size >= 6 -> 52f
+        else -> 59f
+    }
+    val dockIconSize = (baseDockDp * config.iconScale).dp
 
     val renderSlot: @Composable (PhoneDockItem) -> Unit = { slot ->
         when (slot) {
@@ -104,12 +110,13 @@ fun PhoneBottomDockAndQsb(
                         entry = entry,
                         config = config,
                         showLabel = false,
+                        iconSize = dockIconSize,
                         badgeCount = badges[entry.packageName]?.count ?: 0,
                         onClick = { rect -> if (editMode) onLongPressApp(entry, rect) else onLaunchApp(entry, rect) },
                         onLongClick = { rect -> onLongPressApp(entry, rect) },
                     )
                 } else {
-                    Box(Modifier.size(52.dp))
+                    Box(Modifier.size(dockIconSize))
                 }
             }
             is PhoneDockItem.Folder -> {
@@ -120,6 +127,7 @@ fun PhoneBottomDockAndQsb(
                     entries = entries,
                     config = config,
                     showLabel = false,
+                    iconSize = dockIconSize,
                     badgeCount = count,
                     onClick = { rect -> onOpenFolder(slot, rect) },
                     onSwipeUp = if (slot.swipeFirstApp && entries.isNotEmpty()) {
@@ -134,10 +142,11 @@ fun PhoneBottomDockAndQsb(
                         entry = entry.copy(name = slot.label),
                         config = config,
                         showLabel = false,
+                        iconSize = dockIconSize,
                         onClick = { rect -> onLaunchShortcut(slot, rect) },
                     )
                 } else {
-                    Box(Modifier.size(52.dp))
+                    Box(Modifier.size(dockIconSize))
                 }
             }
             PhoneDockItem.Empty -> {
@@ -147,13 +156,14 @@ fun PhoneBottomDockAndQsb(
                         entry = pred,
                         config = config,
                         showLabel = false,
+                        iconSize = dockIconSize,
                         isAiSuggestion = true,
                         badgeCount = badges[pred.packageName]?.count ?: 0,
                         onClick = { rect -> onLaunchApp(pred, rect) },
                         onLongClick = { rect -> onLongPressApp(pred, rect) },
                     )
                 } else {
-                    Box(Modifier.size(52.dp))
+                    Box(Modifier.size(dockIconSize))
                 }
             }
         }

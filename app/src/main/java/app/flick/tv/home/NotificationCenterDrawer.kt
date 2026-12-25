@@ -82,8 +82,13 @@ fun NotificationCenterDrawer(
                 .align(Alignment.CenterEnd)
                 .width(400.dp)
                 .fillMaxHeight()
-                .background(Color(0xEC0B1221))
-                .border(1.dp, M3ExpressiveTokens.GlassHairline)
+                .clip(RoundedCornerShape(topStart = 32.dp, bottomStart = 32.dp))
+                .background(Color(0xDC0B1221))
+                .border(
+                    width = 1.dp,
+                    color = M3ExpressiveTokens.GlassHairline,
+                    shape = RoundedCornerShape(topStart = 32.dp, bottomStart = 32.dp),
+                )
                 .clickable(enabled = false) {}
                 .padding(horizontal = 24.dp, vertical = 22.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

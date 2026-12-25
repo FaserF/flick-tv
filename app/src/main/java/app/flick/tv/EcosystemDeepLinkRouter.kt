@@ -80,6 +80,14 @@ internal object EcosystemDeepLinkRouter {
                 ecosystem.openOverlay(EcosystemOverlay.Music, standalone)
                 true
             }
+            "notification-blocker", "notification_blocker", "notif-blocker" -> {
+                ecosystem.openOverlay(EcosystemOverlay.NotificationBlocker, standalone)
+                true
+            }
+            "issue-reporter", "issue_reporter", "diagnostics" -> {
+                ecosystem.openOverlay(EcosystemOverlay.IssueReporter, standalone)
+                true
+            }
             else -> if (host.isNotBlank()) ecosystem.openSurfaceById(host, standalone = standalone) else false
         }
     }

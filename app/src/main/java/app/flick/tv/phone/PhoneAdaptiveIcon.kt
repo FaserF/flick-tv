@@ -116,7 +116,7 @@ fun PhoneAdaptiveIconTile(
     showLabel: Boolean,
     badgeCount: Int = 0,
     isAiSuggestion: Boolean = false,
-    iconSize: Dp = (56f * config.iconScale).dp,
+    iconSize: Dp = (60f * config.iconScale).dp,
     cellMetrics: CellLayoutMetrics? = null,
     onClick: (Rect?) -> Unit,
     onLongClick: ((Rect?) -> Unit)? = null,
@@ -140,12 +140,12 @@ fun PhoneAdaptiveIconTile(
         label = "iconPressScale",
     )
     val resolvedIconSize = cellMetrics?.iconSizeDp?.dp ?: iconSize
-    val resolvedTileWidth = cellMetrics?.tileWidthDp?.dp ?: 74.dp
+    val resolvedTileWidth = cellMetrics?.tileWidthDp?.dp ?: if (showLabel) 76.dp else (resolvedIconSize + 4.dp)
     val resolvedLabelSp = cellMetrics?.labelSp ?: 11.5f
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
         modifier = modifier
             .then(if (fillCellWidth) Modifier.fillMaxWidth() else Modifier.width(resolvedTileWidth))
             .onPlaced { coords -> if (coords.isAttached) boundsHolder.rect = coords.boundsInRoot() }
@@ -203,7 +203,7 @@ fun PhoneAdaptiveIconTile(
                     }
                 } else mod
             }
-            .padding(vertical = 2.dp),
+            .padding(vertical = 1.dp),
     ) {
         Box(modifier = Modifier.size(resolvedIconSize), contentAlignment = Alignment.Center) {
             Box(
@@ -303,7 +303,7 @@ fun PhoneFolderPreviewTile(
     config: PhoneLauncherConfig,
     showLabel: Boolean,
     badgeCount: Int = 0,
-    iconSize: Dp = (56f * config.iconScale).dp,
+    iconSize: Dp = (60f * config.iconScale).dp,
     cellMetrics: CellLayoutMetrics? = null,
     onClick: (Rect?) -> Unit,
     onSwipeUp: ((Rect?) -> Unit)? = null,
@@ -318,9 +318,9 @@ fun PhoneFolderPreviewTile(
         columns = config.gridColumns,
         rows = config.gridRows,
         dockSlots = config.dockSlots,
-        cellWidthDp = 74f,
-        cellHeightDp = iconSize.value + 22f,
-        tileWidthDp = 74f,
+        cellWidthDp = 76f,
+        cellHeightDp = iconSize.value + 20f,
+        tileWidthDp = 76f,
         iconSizeDp = iconSize.value,
         badgeSizeDp = 18f,
         labelSp = 11.5f,

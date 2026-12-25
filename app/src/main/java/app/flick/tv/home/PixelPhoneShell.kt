@@ -308,6 +308,7 @@ fun PixelPhoneShell(
                                     homeReturn.scale.value * editScaleAnim * (1f - editBack - pageBack)
                                 },
                                 reachOffsetPx = { reachOffsetPx },
+                                alphaProvider = { homeReturn.alpha.value },
                             )
                             .statusBarsPadding().displayCutoutPadding().navigationBarsPadding()
                             .padding(horizontal = if (phoneCfg.compactMargins) 6.dp else 14.dp, vertical = if (viewportMetrics.isLandscape) 6.dp else 12.dp),

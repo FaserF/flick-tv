@@ -111,7 +111,7 @@ internal fun PhoneDrawerSearchPill(
                 scaleY = pillScale
             }
             .clip(RoundedCornerShape(999.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.84f))
             .border(1.dp, ringColor, RoundedCornerShape(999.dp))
             .padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -358,7 +358,7 @@ internal fun PhoneDrawerWorkPauseBanner(
             .fillMaxWidth()
             .padding(top = 8.dp)
             .pressScaleBounce(reducedMotion = reducedMotion)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f))
             .clickable(onClick = onToggle)
             .padding(horizontal = 14.dp, vertical = 12.dp),

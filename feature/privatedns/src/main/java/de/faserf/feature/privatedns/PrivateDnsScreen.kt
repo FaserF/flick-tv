@@ -71,6 +71,7 @@ fun PrivateDnsScreen(
     val context = LocalContext.current
     val backend = remember { AndroidPrivateDnsBackend(context) }
     val controller = remember { PrivateDnsController.create(context) }
+    val tileController = remember { PrivateDnsTileController(controller, SharedPrefsPrivateDnsTilePrefs(context)) }
     var state by remember { mutableStateOf(controller.currentState()) }
     var providers by remember { mutableStateOf(controller.store.loadProviders()) }
     var rules by remember { mutableStateOf(controller.store.loadRules()) }
@@ -81,6 +82,9 @@ fun PrivateDnsScreen(
     var editingRule by remember { mutableStateOf<DnsAutoRule?>(null) }
 
     fun applyResult(res: PrivateDnsApplyResult) {
+        if (res is PrivateDnsApplyResult.Success) {
+            PrivateDnsTileService.requestUpdate(context)
+        }
         when (res) {
             is PrivateDnsApplyResult.Success -> {
                 state = res.state
@@ -245,6 +249,10 @@ fun PrivateDnsScreen(
                     }
                 }
             }
+        }
+
+        item {
+            PrivateDnsTileSettingsCard(tileController = tileController, onToggleResult = ::applyResult)
         }
 
         items(providers, key = { it.id }) { profile ->

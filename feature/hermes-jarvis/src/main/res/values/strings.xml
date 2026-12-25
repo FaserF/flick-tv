@@ -16,4 +16,18 @@
     <string name="hj_handoff">Handoff</string>
     <string name="hj_voice_handoff">Voice Handoff</string>
     <string name="hj_cam">Cam</string>
+    <string name="qs_aod_label">AOD Ambient</string>
+    <string name="qs_aod_permission_toast">Grant WRITE_SECURE_SETTINGS via ADB/Shizuku to toggle Always-On Display</string>
+    <string name="qs_tailscale_label">Tailscale Auto</string>
+    <string name="qs_tailscale_not_installed">Not installed</string>
+    <string name="qs_music_recognize_label">Identify Song</string>
+    <string name="qs_media_wallpaper_label">Media Wallpaper</string>
+    <string name="qs_state_on">On</string>
+    <string name="qs_state_off">Off</string>
+    <string name="qs_state_auto">Auto</string>
+    <string name="qs_state_connected">Connected</string>
+    <string name="qs_state_disconnected">Disconnected</string>
+    <string name="dream_charging_ambient_label">Hermes Charging Ambient (OLED)</string>
+    <string name="widget_ambient_hub_label">Hermes Glanceable Hub</string>
+    <string name="widget_ambient_hub_idle">All systems calm</string>
 </resources>

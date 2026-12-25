@@ -40,7 +40,7 @@ import kotlin.math.abs
  *   and crisp vector icons for all `virtual.faserf.*` and `de.faserf.virtual.*` apps.
  */
 object PhoneIconCache {
-    private const val DEFAULT_ICON_PX = 168
+    private const val DEFAULT_ICON_PX = 192
     private const val LOW_RAM_LIMIT = 64
     private const val DEFAULT_LIMIT = 160
     private const val HIGH_RAM_LIMIT = 256
@@ -293,7 +293,7 @@ object PhoneIconCache {
             val fg = ContextCompat.getDrawable(context, fgRes)?.mutate() ?: return null
             val bg = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(startColor, endColor))
             return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                AdaptiveIconDrawable(bg, InsetDrawable(fg, 0.20f))
+                AdaptiveIconDrawable(bg, InsetDrawable(fg, 0.16f))
             } else {
                 fg
             }

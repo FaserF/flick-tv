@@ -44,24 +44,54 @@ class GoogleHomePlugin(
     }
 
     override suspend fun homeShelves(): List<PluginShelf> {
-        val allDevices = driver.structuresFlow.value.flatMap { it.allDevices() }
-        val favorites = allDevices.filter { it.isFavorite }.ifEmpty { allDevices.take(8) }
+        val roomDevices = driver.structuresFlow.value.flatMap { structure ->
+            structure.rooms.flatMap { room -> room.devices.map { room.name to it } }
+        }
+        val favPairs = roomDevices.filter { (_, dev) -> dev.isFavorite }
+        val candidates = if (favPairs.isNotEmpty()) favPairs else roomDevices
+        val seenTitleAndRoom = mutableSetOf<Pair<String, String>>()
+        val seenPrefix = mutableSetOf<String>()
+        val primary = mutableListOf<Pair<String, GoogleHomeDevice>>()
+        val overflow = mutableListOf<Pair<String, GoogleHomeDevice>>()
+        val ordered = candidates.sortedWith(
+            compareByDescending<Pair<String, GoogleHomeDevice>> { (_, d) -> d.isFavorite }
+                .thenByDescending { (_, d) -> d.isOn || d.isLocked == false }
+                .thenBy { (_, d) -> d.name.lowercase() },
+        )
+        for ((roomName, dev) in ordered) {
+            val normName = dev.name.trim().lowercase()
+            val normRoom = roomName.trim().lowercase()
+            if (!seenTitleAndRoom.add(normName to normRoom)) continue
+            val prefixKey = normName.split(Regex("\\s+")).take(2).joinToString(" ")
+            if (seenPrefix.add(prefixKey)) {
+                primary.add(roomName to dev)
+            } else {
+                overflow.add(roomName to dev)
+            }
+        }
+        val selected = (primary + overflow).take(8)
         val events = driver.cameraEventsFlow.value.sortedByDescending { it.timestampMs }.take(5)
         return buildList {
-            if (favorites.isNotEmpty()) {
+            if (selected.isNotEmpty()) {
                 add(
                     PluginShelf(
                         id = "google_home_favorites",
                         title = "Google Home",
-                        items = favorites.map { dev ->
+                        items = selected.map { (roomName, dev) ->
+                            val cleanRoom = roomName.trim()
+                            val stateText = summarizeDeviceState(dev)
+                            val showRoom = cleanRoom.isNotEmpty() &&
+                                !cleanRoom.equals("General", ignoreCase = true) &&
+                                !cleanRoom.equals("Home Assistant", ignoreCase = true) &&
+                                !dev.name.contains(cleanRoom, ignoreCase = true)
                             PluginShelfItem(
                                 id = dev.id,
                                 title = dev.name,
-                                subtitle = summarizeDeviceState(dev),
+                                subtitle = if (showRoom) "$cleanRoom · $stateText" else stateText,
                                 badge = if (dev.isOn || dev.isLocked == false) "ACTIVE" else null,
                                 deepLink = "faserf-app://google-home/device?id=${dev.id}",
                                 aspectRatio = 4.0 / 3.0,
-                                metadata = mapOf("type" to dev.type.wireName),
+                                metadata = mapOf("type" to dev.type.wireName, "room" to cleanRoom),
                             )
                         },
                     ),

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 package app.flick.tv.phone
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -84,7 +82,7 @@ import org.json.JSONObject
 import de.faserf.common.M3ExpressiveTokens
 import de.faserf.designsystem.tokens.FaserfDarkColors
 
-private enum class MinusOneMode { BENTO, BRIEFING }
+private enum class MinusOneMode { BENTO, BRIEFING, GOOGLE }
 
 private data class MiniDeckSlice(
     val trackId: String = "",
@@ -99,9 +97,10 @@ private data class MiniDeckSlice(
 )
 
 /**
- * Dual-mode Minus-One Dashboard (Pager Page 0, left of Home):
+ * Tri-mode Minus-One Dashboard (Pager Page 0, left of Home):
  * - **Smart Bento**: Antigravity Agents card, Music Deck, Watch & Continue strip, Live HA `ExpressiveBentoEntityTile` grid
- * - **Briefing / Discover**: Hermes News/Briefings + Google Discover bridge
+ * - **Briefing**: Hermes News/Briefings + Google Discover bridge
+ * - **Google**: Pixel-style Google Search pill, Quick Actions, and Google Discover hero with live headlines
  */
 @Composable
 fun PhoneMinusOneDashboard(
@@ -146,7 +145,7 @@ fun PhoneMinusOneDashboard(
 
     var briefings by remember { mutableStateOf<List<HermesInsight>>(emptyList()) }
     LaunchedEffect(mode, ecoConfig?.haUrl, ecoConfig?.hermesUrl) {
-        if (mode == MinusOneMode.BRIEFING && ecoConfig != null && briefings.isEmpty()) {
+        if ((mode == MinusOneMode.BRIEFING || mode == MinusOneMode.GOOGLE) && ecoConfig != null && briefings.isEmpty()) {
             briefings = listOf(
                 HermesIntelligenceClient.fetchAutoBriefing(ecoConfig, JSONObject(), false),
                 HermesIntelligenceClient.fetchMovieInsight(ecoConfig),
@@ -155,44 +154,52 @@ fun PhoneMinusOneDashboard(
         }
     }
 
+    val horizontalPad = if (metrics.smallestWidthDp >= 520) 14.dp else 12.dp
     LazyVerticalGrid(
         columns = GridCells.Fixed(bentoCols),
-        contentPadding = PaddingValues(horizontal = if (metrics.smallestWidthDp >= 520) 14.dp else 12.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(start = horizontalPad, end = horizontalPad, top = 8.dp, bottom = 44.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = modifier.fillMaxSize(),
     ) {
         item(key = "mode_switcher", span = { GridItemSpan(bentoCols) }) {
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0x990F172A))
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            Surface(
+                shape = LauncherShapeTokens.Pill,
+                color = Color(0xAD0F172A),
+                border = BorderStroke(1.dp, Color(0x24FFFFFF)),
             ) {
-                ModePill(stringResource(R.string.phone_minus_one_bento), mode == MinusOneMode.BENTO, Modifier.weight(1f)) {
-                    mode = MinusOneMode.BENTO
-                }
-                ModePill(stringResource(R.string.phone_minus_one_discover), mode == MinusOneMode.BRIEFING, Modifier.weight(1f)) {
-                    mode = MinusOneMode.BRIEFING
+                Row(
+                    modifier = Modifier.padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    ModePill(stringResource(R.string.phone_minus_one_bento), mode == MinusOneMode.BENTO, Modifier.weight(1f)) {
+                        mode = MinusOneMode.BENTO
+                    }
+                    ModePill(stringResource(R.string.phone_minus_one_discover), mode == MinusOneMode.BRIEFING, Modifier.weight(1f)) {
+                        mode = MinusOneMode.BRIEFING
+                    }
+                    ModePill(stringResource(R.string.phone_minus_one_google), mode == MinusOneMode.GOOGLE, Modifier.weight(1f)) {
+                        mode = MinusOneMode.GOOGLE
+                    }
                 }
             }
+        }
+
+        if (mode == MinusOneMode.GOOGLE) {
+            googleMinusOneTabItems(context = context, bentoCols = bentoCols, headlines = briefings)
+            return@LazyVerticalGrid
         }
 
         if (mode == MinusOneMode.BRIEFING) {
             item(key = "google_discover_bridge", span = { GridItemSpan(bentoCols) }) {
                 Surface(
-                    onClick = {
-                        val googleApp = context.packageManager.getLaunchIntentForPackage("com.google.android.googlequicksearchbox")
-                        val fallback = Intent(Intent.ACTION_VIEW, Uri.parse("https://discover.google.com"))
-                        runCatching { context.startActivity((googleApp ?: fallback).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    },
-                    shape = RoundedCornerShape(22.dp),
-                    color = Color(0xCC0F172A),
+                    onClick = { launchGoogleDiscover(context) },
+                    shape = LauncherShapeTokens.CardLarge,
+                    color = Color(0xC20F172A),
                     border = BorderStroke(1.dp, Color(0x2E7DD3FC)),
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -208,11 +215,11 @@ fun PhoneMinusOneDashboard(
             }
             items(briefings, key = { it.id }, span = { GridItemSpan(bentoCols) }) { insight ->
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = Color(0xCC0F172A),
+                    shape = LauncherShapeTokens.CardLarge,
+                    color = Color(0xC20F172A),
                     border = BorderStroke(1.dp, Color(0x26FFFFFF)),
                 ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
                             Text(insight.badge, color = MaterialTheme.colorScheme.primary, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
@@ -235,9 +242,9 @@ fun PhoneMinusOneDashboard(
         item(key = "music_deck", span = { GridItemSpan(bentoCols) }) {
             Surface(
                 onClick = onOpenMusic,
-                shape = RoundedCornerShape(24.dp),
-                color = Color(0xCC0F172A),
-                border = BorderStroke(1.dp, Color(0x2EFFFFFF)),
+                shape = LauncherShapeTokens.CardLarge,
+                color = Color(0xC20F172A),
+                border = BorderStroke(1.dp, Color(0x26FFFFFF)),
             ) {
                 Box(
                     modifier = Modifier
@@ -377,7 +384,7 @@ fun PhoneMinusOneDashboard(
 private fun ModePill(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(999.dp))
+            .clip(LauncherShapeTokens.Pill)
             .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(vertical = 8.dp),
@@ -389,6 +396,7 @@ private fun ModePill(label: String, selected: Boolean, modifier: Modifier = Modi
             fontSize = 12.5.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -405,8 +413,8 @@ private fun DashboardMediaCard(
     var previewArmed by remember(videoIdForPreview) { mutableStateOf(false) }
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        color = Color(0xCC0F172A),
+        shape = LauncherShapeTokens.Dialog,
+        color = Color(0xBA0F172A),
         border = BorderStroke(1.dp, Color(0x24FFFFFF)),
         modifier = Modifier.width(196.dp),
     ) {

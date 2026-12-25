@@ -21,6 +21,11 @@ internal object HermesTvDreamLiveHelper {
         return (BASE_REFRESH_MS * (1L shl shift)).coerceAtMost(MAX_RETRY_BACKOFF_MS)
     }
 
+    fun mergeWallpaperPool(
+        snapshotWallpapers: List<TvDreamWallpaper>,
+        fallbackWallpapers: List<TvDreamWallpaper> = HermesTvDreamConfig.FALLBACK_WALLPAPERS,
+    ): List<TvDreamWallpaper> = (snapshotWallpapers + fallbackWallpapers).distinctBy { it.url }
+
     fun extractLiveCardsAndKpis(json: JSONObject): Pair<List<TvDreamInsightCard>, List<String>> {
         val cards = mutableListOf<TvDreamInsightCard>()
         val kpis = mutableListOf<String>()

@@ -14,6 +14,18 @@
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
 
+    <queries>
+        <package android:name="com.tailscale.ipn" />
+        <package android:name="com.google.android.googlequicksearchbox" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="mediahub" />
+        </intent>
+        <intent>
+            <action android:name="com.google.android.googlequicksearchbox.MUSIC_SEARCH" />
+        </intent>
+    </queries>
+
     <application>
         <receiver
             android:name="de.faserf.hermesjarvis.fleet.FleetTelephonySmsReceiver"
@@ -57,19 +69,36 @@
             android:permission="android.permission.BIND_VOICE_INTERACTION" />
 
         <service
-            android:name="de.faserf.hermesjarvis.tiles.PrivateDnsTileService"
+            android:name="de.faserf.hermesjarvis.HermesChargingAmbientDreamService"
             android:exported="true"
-            android:label="Hermes DNS"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            android:label="@string/dream_charging_ambient_label"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <meta-data
+                android:name="android.service.dream"
+                android:resource="@xml/hermes_charging_dream_info" />
             <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </service>
+
+        <receiver
+            android:name="de.faserf.hermesjarvis.HermesAmbientHubGlanceWidget"
+            android:exported="true"
+            android:label="@string/widget_ambient_hub_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hermes_ambient_hub_widget_info" />
+        </receiver>
 
         <service
             android:name="de.faserf.hermesjarvis.tiles.MusicRecognitionTileService"
             android:exported="true"
-            android:label="Identify Song"
+            android:icon="@drawable/ic_qs_music_recognize"
+            android:label="@string/qs_music_recognize_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -79,8 +108,12 @@
         <service
             android:name="de.faserf.hermesjarvis.tiles.AodModeTileService"
             android:exported="true"
-            android:label="AOD Ambient"
+            android:icon="@drawable/ic_qs_aod_on"
+            android:label="@string/qs_aod_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
@@ -89,8 +122,12 @@
         <service
             android:name="de.faserf.hermesjarvis.tiles.TailscaleOnDemandTileService"
             android:exported="true"
-            android:label="Tailscale Auto"
+            android:icon="@drawable/ic_qs_tailscale"
+            android:label="@string/qs_tailscale_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
@@ -99,8 +136,12 @@
         <service
             android:name="de.faserf.hermesjarvis.tiles.MediaWallpaperTileService"
             android:exported="true"
-            android:label="Media Wallpaper"
+            android:icon="@drawable/ic_qs_media_wallpaper"
+            android:label="@string/qs_media_wallpaper_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>

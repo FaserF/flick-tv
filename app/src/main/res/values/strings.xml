@@ -195,6 +195,17 @@
     <string name="phone_private_space_unlocked">Unlocked — tap to lock</string>
     <string name="phone_minus_one_bento">Smart Bento</string>
     <string name="phone_minus_one_discover">Briefing</string>
+    <string name="phone_minus_one_google">Google</string>
+    <string name="phone_google_search_hint">Search Google…</string>
+    <string name="phone_google_action_discover">Discover</string>
+    <string name="phone_google_action_news">News</string>
+    <string name="phone_google_action_weather">Weather</string>
+    <string name="phone_google_action_lens">Lens</string>
+    <string name="phone_google_action_gemini">Gemini</string>
+    <string name="phone_google_discover_cta">Open Google Discover</string>
+    <string name="phone_google_headlines_title">Live Briefings &amp; Headlines</string>
+    <string name="phone_google_voice_search">Voice search</string>
+    <string name="phone_google_open_lens">Google Lens</string>
     <string name="phone_smarthome_sheet_title">Smart Home &amp; Widgets</string>
     <string name="phone_smarthome_tab_pinned">Pinned</string>
     <string name="phone_smarthome_tab_lights">Lights</string>
@@ -333,4 +344,46 @@
     <string name="style_preview_apps">Apps</string>
     <string name="media_live_wallpaper_label">Smart Home Media Wallpaper</string>
     <string name="media_live_wallpaper_description">Adapts dynamically to active music, Jellyfin, YouTube, and Home Assistant playback with native Material You colors.</string>
+    <!-- Notification Blocker -->
+    <string name="notif_blocker_title">Notification Blocker</string>
+    <string name="notif_blocker_stats">%1$d active rules · %2$d hidden</string>
+    <string name="notif_blocker_access_missing">Notification Access Required</string>
+    <string name="notif_blocker_access_hint">Enable Launcher Media &amp; Notification Sync to hide ongoing or locked notifications permanently.</string>
+    <string name="notif_blocker_grant">Grant</string>
+    <string name="notif_blocker_pick_active">Pick Active</string>
+    <string name="notif_blocker_no_active">No active notifications found.</string>
+    <string name="notif_blocker_add_rule">Add Rule</string>
+    <string name="notif_blocker_edit_rule">Edit Rule</string>
+    <string name="notif_blocker_sweep_now">Sweep Now</string>
+    <string name="notif_blocker_presets">Quick Presets</string>
+    <string name="notif_blocker_field_label">Rule Label</string>
+    <string name="notif_blocker_field_pkg">Package Name (blank = any)</string>
+    <string name="notif_blocker_field_title">Title Filter</string>
+    <string name="notif_blocker_field_text">Text / BigText Filter</string>
+    <string name="notif_blocker_field_channel">Channel ID</string>
+    <string name="notif_blocker_match_mode">Match Mode</string>
+    <string name="notif_blocker_strategy">Suppression Strategy</string>
+    <string name="notif_blocker_saved_swept">Saved rule (%1$d hidden now)</string>
+    <string name="notif_blocker_swept_count">Hidden %1$d matching notifications</string>
+    <string name="notif_blocker_hidden_badge">%1$d hidden</string>
+    <string name="notif_blocker_history_toggle">Recently Hidden (%1$d)</string>
+    <string name="notif_blocker_clear_history">Clear</string>
+    <!-- Issue Reporter -->
+    <string name="issue_reporter_title">Diagnostics &amp; Issue Reporter</string>
+    <string name="issue_reporter_opt_in">Enable Opt-In Reporting</string>
+    <string name="issue_reporter_disclosure">Strict opt-in (off by default). All tokens, domains, IPs, emails, and user paths are redacted before preview or submission.</string>
+    <string name="issue_reporter_mode">Submission Mode</string>
+    <string name="issue_reporter_auth">Authentication Method</string>
+    <string name="issue_reporter_repo">Target GitHub Repo</string>
+    <string name="issue_reporter_relay_url">Hermes Hub / Relay URL</string>
+    <string name="issue_reporter_relay_token">Relay Token (Optional)</string>
+    <string name="issue_reporter_app_id">GitHub App ID</string>
+    <string name="issue_reporter_install_id">Installation ID</string>
+    <string name="issue_reporter_pem">GitHub App Private Key (PEM)</string>
+    <string name="issue_reporter_pat">GitHub Token / PAT</string>
+    <string name="issue_reporter_self_test">Run Redacted Self-Test</string>
+    <string name="issue_reporter_drafts">Pending Drafts (%1$d)</string>
+    <string name="issue_reporter_submit">Submit</string>
+    <string name="issue_reporter_dismiss">Dismiss</string>
+    <string name="issue_reporter_saved">Issue reporter settings saved</string>
 </resources>

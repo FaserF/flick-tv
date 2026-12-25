@@ -37,4 +37,12 @@
     <string name="pdns_cond_mobile_data">Getaktetes Mobilfunknetz</string>
     <string name="pdns_cond_vpn_connected">VPN / Tailscale aktiv</string>
     <string name="pdns_cond_vpn_disconnected">VPN / Tailscale aus</string>
+    <string name="pdns_tile_settings_title">Schnelleinstellungen-Kachel</string>
+    <string name="pdns_tile_settings_desc">Legt fest, was beim Tippen auf die Kachel oder das Widget passiert.</string>
+    <string name="pdns_tile_mode_off_on">Aus ↔ An</string>
+    <string name="pdns_tile_mode_off_on_auto">Aus ↔ An ↔ Auto</string>
+    <string name="pdns_tile_mode_cycle_all">Alle Anbieter</string>
+    <string name="pdns_tile_detected_host">Umschalt-Hostname: %1$s</string>
+    <string name="pdns_tile_no_host">Kein DoT-Hostname erkannt — nutzt Automatisch</string>
+    <string name="pdns_tile_test_toggle">Umschalten testen</string>
 </resources>

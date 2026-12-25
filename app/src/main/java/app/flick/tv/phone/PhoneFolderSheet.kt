@@ -87,9 +87,9 @@ fun PhoneFolderSheet(
             modifier = Modifier
                 .fillMaxWidth(0.88f)
                 .heightIn(max = 520.dp)
-                .clip(RoundedCornerShape(30.dp))
+                .clip(RoundedCornerShape(32.dp))
                 .background(Color(0xF0101827))
-                .border(1.dp, Color(0x36FFFFFF), RoundedCornerShape(30.dp))
+                .border(1.dp, Color(0x36FFFFFF), RoundedCornerShape(32.dp))
                 .clickable(enabled = false) {}
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),

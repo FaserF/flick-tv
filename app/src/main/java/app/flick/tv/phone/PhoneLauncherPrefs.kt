@@ -91,7 +91,7 @@ data class PhoneLauncherConfig(
     val clockStyle: PhoneClockStyle = PhoneClockStyle.AT_A_GLANCE,
     val dockStyle: PhoneDockStyle = PhoneDockStyle.PIXEL_TRANSPARENT,
     val badgeStyle: PhoneBadgeStyle = PhoneBadgeStyle.COUNT,
-    val drawerOpacity: Float = 0.90f,
+    val drawerOpacity: Float = 0.78f,
     val drawerColumns: Int = 4,
     val lockLayout: Boolean = false,
     val iconPackPackage: String = "",
@@ -138,7 +138,7 @@ class PhoneLauncherPrefsStore(context: Context) {
         clockStyle = parseEnum(prefs.getString(K_CLOCK_STYLE, null), PhoneClockStyle.AT_A_GLANCE),
         dockStyle = parseEnum(prefs.getString(K_DOCK_STYLE, null), PhoneDockStyle.PIXEL_TRANSPARENT),
         badgeStyle = parseEnum(prefs.getString(K_BADGE_STYLE, null), PhoneBadgeStyle.COUNT),
-        drawerOpacity = prefs.getFloat(K_DRAWER_OPACITY, 0.90f).coerceIn(0.65f, 1.0f),
+        drawerOpacity = prefs.getFloat(K_DRAWER_OPACITY, 0.78f).coerceIn(0.45f, 1.0f),
         drawerColumns = prefs.getInt(K_DRAWER_COLS, 4).coerceIn(3, 6),
         lockLayout = prefs.getBoolean(K_LOCK_LAYOUT, false),
         iconPackPackage = prefs.getString(K_ICON_PACK, "").orEmpty(),
@@ -186,7 +186,7 @@ class PhoneLauncherPrefsStore(context: Context) {
             .putString(K_CLOCK_STYLE, next.clockStyle.name)
             .putString(K_DOCK_STYLE, next.dockStyle.name)
             .putString(K_BADGE_STYLE, next.badgeStyle.name)
-            .putFloat(K_DRAWER_OPACITY, next.drawerOpacity.coerceIn(0.65f, 1.0f))
+            .putFloat(K_DRAWER_OPACITY, next.drawerOpacity.coerceIn(0.45f, 1.0f))
             .putInt(K_DRAWER_COLS, next.drawerColumns.coerceIn(3, 6))
             .putBoolean(K_LOCK_LAYOUT, next.lockLayout)
             .putString(K_ICON_PACK, next.iconPackPackage)
@@ -255,7 +255,7 @@ class PhoneLauncherPrefsStore(context: Context) {
             clockStyle = if (obj.has("phone_clock_style")) parseEnum(obj.optString("phone_clock_style"), cur.clockStyle) else cur.clockStyle,
             dockStyle = if (obj.has("phone_dock_style")) parseEnum(obj.optString("phone_dock_style"), cur.dockStyle) else cur.dockStyle,
             badgeStyle = if (obj.has("phone_badge_style")) parseEnum(obj.optString("phone_badge_style"), cur.badgeStyle) else cur.badgeStyle,
-            drawerOpacity = if (obj.has("phone_drawer_opacity")) obj.optDouble("phone_drawer_opacity", cur.drawerOpacity.toDouble()).toFloat().coerceIn(0.65f, 1.0f) else cur.drawerOpacity,
+            drawerOpacity = if (obj.has("phone_drawer_opacity")) obj.optDouble("phone_drawer_opacity", cur.drawerOpacity.toDouble()).toFloat().coerceIn(0.45f, 1.0f) else cur.drawerOpacity,
             drawerColumns = if (obj.has("phone_drawer_cols")) obj.optInt("phone_drawer_cols", cur.drawerColumns).coerceIn(3, 6) else cur.drawerColumns,
             lockLayout = if (obj.has("phone_lock_layout")) obj.optBoolean("phone_lock_layout", cur.lockLayout) else cur.lockLayout,
             iconPackPackage = if (obj.has("phone_icon_pack")) obj.optString("phone_icon_pack", cur.iconPackPackage) else cur.iconPackPackage,

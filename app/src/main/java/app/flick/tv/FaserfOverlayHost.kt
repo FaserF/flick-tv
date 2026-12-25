@@ -437,6 +437,8 @@ internal fun FaserfOverlayHost(
                     )
                 }
                 EcosystemOverlay.PrivateDns -> de.faserf.feature.privatedns.PrivateDnsScreen(defaultCustomHostname = ecoCfg.shieldDnsDotHost)
+                EcosystemOverlay.NotificationBlocker -> app.flick.tv.notifications.NotificationBlockerScreen(onBack = dismissOverlay, onMessage = onMessage)
+                EcosystemOverlay.IssueReporter -> app.flick.tv.diagnostics.IssueReporterSettingsScreen(onBack = dismissOverlay, onMessage = onMessage)
                 EcosystemOverlay.IntegrationsHub -> de.faserf.integrations.IntegrationsHubScreen(configStore = ecosystem.configStore)
                 EcosystemOverlay.Tailscale -> de.faserf.integrations.tailscale.TailscaleScreen(apiBaseUrl = ecoCfg.tailscaleApiUrl, apiKey = ecoCfg.tailscaleApiKey)
                 EcosystemOverlay.DbfDepartures -> {

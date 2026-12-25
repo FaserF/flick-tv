@@ -194,6 +194,17 @@
     <string name="phone_private_space_unlocked">Entsperrt — zum Sperren tippen</string>
     <string name="phone_minus_one_bento">Smart Bento</string>
     <string name="phone_minus_one_discover">Briefing</string>
+    <string name="phone_minus_one_google">Google</string>
+    <string name="phone_google_search_hint">Bei Google suchen…</string>
+    <string name="phone_google_action_discover">Discover</string>
+    <string name="phone_google_action_news">News</string>
+    <string name="phone_google_action_weather">Wetter</string>
+    <string name="phone_google_action_lens">Lens</string>
+    <string name="phone_google_action_gemini">Gemini</string>
+    <string name="phone_google_discover_cta">Google Discover öffnen</string>
+    <string name="phone_google_headlines_title">Live-Briefings &amp; Schlagzeilen</string>
+    <string name="phone_google_voice_search">Sprachsuche</string>
+    <string name="phone_google_open_lens">Google Lens</string>
     <string name="phone_smarthome_sheet_title">Smart Home &amp; Widgets</string>
     <string name="phone_smarthome_tab_pinned">Angeheftet</string>
     <string name="phone_smarthome_tab_lights">Lichter</string>
@@ -332,4 +343,46 @@
     <string name="style_preview_apps">Apps</string>
     <string name="media_live_wallpaper_label">Smart Home Media-Hintergrund</string>
     <string name="media_live_wallpaper_description">Passt sich dynamisch an aktive Musik-, Jellyfin-, YouTube- und Home-Assistant-Wiedergabe inkl. Material-You-Farben an.</string>
+    <!-- Notification Blocker -->
+    <string name="notif_blocker_title">Benachrichtigungs-Blocker</string>
+    <string name="notif_blocker_stats">%1$d aktive Regeln · %2$d ausgeblendet</string>
+    <string name="notif_blocker_access_missing">Benachrichtigungszugriff erforderlich</string>
+    <string name="notif_blocker_access_hint">Aktiviere „Launcher Media &amp; Notification Sync“, um dauerhafte oder gesperrte Hinweise permanent auszublenden.</string>
+    <string name="notif_blocker_grant">Erlauben</string>
+    <string name="notif_blocker_pick_active">Aktive wählen</string>
+    <string name="notif_blocker_no_active">Keine aktiven Benachrichtigungen gefunden.</string>
+    <string name="notif_blocker_add_rule">Regel erstellen</string>
+    <string name="notif_blocker_edit_rule">Regel bearbeiten</string>
+    <string name="notif_blocker_sweep_now">Jetzt bereinigen</string>
+    <string name="notif_blocker_presets">Schnellvorlagen</string>
+    <string name="notif_blocker_field_label">Regelname</string>
+    <string name="notif_blocker_field_pkg">Paketname (leer = alle)</string>
+    <string name="notif_blocker_field_title">Titel-Filter</string>
+    <string name="notif_blocker_field_text">Text- / BigText-Filter</string>
+    <string name="notif_blocker_field_channel">Kanal-ID</string>
+    <string name="notif_blocker_match_mode">Vergleichsmodus</string>
+    <string name="notif_blocker_strategy">Unterdrückung</string>
+    <string name="notif_blocker_saved_swept">Regel gespeichert (%1$d ausgeblendet)</string>
+    <string name="notif_blocker_swept_count">%1$d passende Benachrichtigungen ausgeblendet</string>
+    <string name="notif_blocker_hidden_badge">%1$d ausgeblendet</string>
+    <string name="notif_blocker_history_toggle">Zuletzt ausgeblendet (%1$d)</string>
+    <string name="notif_blocker_clear_history">Leeren</string>
+    <!-- Issue Reporter -->
+    <string name="issue_reporter_title">Diagnose &amp; Issue-Reporter</string>
+    <string name="issue_reporter_opt_in">Opt-In-Meldungen aktivieren</string>
+    <string name="issue_reporter_disclosure">Striktes Opt-In (standardmäßig aus). Alle Tokens, Domains, IPs, E-Mails und Pfade werden vor Vorschau oder Versand entfernt.</string>
+    <string name="issue_reporter_mode">Versandmodus</string>
+    <string name="issue_reporter_auth">Authentifizierung</string>
+    <string name="issue_reporter_repo">Ziel-Repository</string>
+    <string name="issue_reporter_relay_url">Hermes Hub / Relay-URL</string>
+    <string name="issue_reporter_relay_token">Relay-Token (Optional)</string>
+    <string name="issue_reporter_app_id">GitHub App ID</string>
+    <string name="issue_reporter_install_id">Installation ID</string>
+    <string name="issue_reporter_pem">GitHub App Private Key (PEM)</string>
+    <string name="issue_reporter_pat">GitHub Token / PAT</string>
+    <string name="issue_reporter_self_test">Anonymisierten Selbsttest starten</string>
+    <string name="issue_reporter_drafts">Ausstehende Entwürfe (%1$d)</string>
+    <string name="issue_reporter_submit">Senden</string>
+    <string name="issue_reporter_dismiss">Verwerfen</string>
+    <string name="issue_reporter_saved">Issue-Reporter-Einstellungen gespeichert</string>
 </resources>

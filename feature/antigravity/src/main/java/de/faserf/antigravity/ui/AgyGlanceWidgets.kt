@@ -5,10 +5,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
@@ -19,9 +22,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.faserf.agy.model.AgyAlertEvent
@@ -97,43 +102,71 @@ fun AgyMinusOneCard(
         snapshot.instances.isEmpty() -> stringResource(R.string.agy_card_connect_fleet)
         else -> stringResource(R.string.agy_card_nodes_idle, onlineCount, snapshot.instances.size)
     }
+    val accent = if (pendingAlert != null) FaserfDarkColors.Warn else Color(0xFF56B6C2)
     Surface(
-        modifier = modifier
-            .background(Color.Transparent)
-            .clickable(onClick = onOpenAgents),
-        shape = RoundedCornerShape(20.dp),
-        color = Color(0xDD0E1422),
-        border = BorderStroke(1.dp, Color(0x446D8DFF)),
+        onClick = onOpenAgents,
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        color = Color(0xC20F172A),
+        border = BorderStroke(1.dp, Color(0x386D8DFF)),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(
-                imageVector = if (pendingAlert != null) Icons.Default.Warning else Icons.Default.Bolt,
-                contentDescription = null,
-                tint = if (pendingAlert != null) FaserfDarkColors.Warn else Color(0xFF56B6C2),
-                modifier = Modifier.size(24.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(accent.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (pendingAlert != null) Icons.Default.Warning else Icons.Default.Bolt,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
             Column(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier.weight(1f),
             ) {
                 Text(
-                    stringResource(R.string.agy_card_title),
+                    text = stringResource(R.string.agy_card_title),
                     color = Color(0xFFEEF2F9),
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                    fontSize = 14.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Text(statusText, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
+                Text(
+                    text = statusText,
+                    color = M3ExpressiveTokens.OnSurfaceSubtle,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            Text(
-                stringResource(R.string.agy_card_open),
-                color = Color(0xFF6D8DFF),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0x2E6D8DFF))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.agy_card_open),
+                    color = Color(0xFF93B4FF),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
         }
     }
 }

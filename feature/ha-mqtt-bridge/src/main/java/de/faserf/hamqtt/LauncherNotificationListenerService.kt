@@ -66,6 +66,7 @@ class LauncherNotificationListenerService : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         instance = this
+        NotificationHiderEngine.sweepActiveNotifications(this)
         registerSessionsListener()
         refreshMediaSession(this)
         refreshBadges(this)
@@ -100,6 +101,7 @@ class LauncherNotificationListenerService : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        if (sbn != null && NotificationHiderEngine.evaluateAndSuppress(this, sbn)) return
         val pkg = sbn?.packageName ?: return
         if (pkg == "com.android.vending") {
             val extras = sbn.notification?.extras
@@ -221,11 +223,13 @@ class LauncherNotificationListenerService : NotificationListenerService() {
                 return
             }
             val ownPkg = service.packageName
+            val hiderStore = NotificationHiderStore.get(service)
             val grouped = LinkedHashMap<String, MutableList<StatusBarNotification>>()
             val ongoingChips = mutableListOf<LiveUpdateNotification>()
             for (sbn in active) {
                 val pkg = sbn.packageName ?: continue
                 if (pkg == ownPkg || pkg == "android" || pkg == "com.android.systemui") continue
+                if (NotificationHiderEngine.shouldHide(hiderStore, sbn)) continue
                 val n = sbn.notification ?: continue
                 if ((n.flags and android.app.Notification.FLAG_GROUP_SUMMARY) != 0) continue
                 val isOngoing = (n.flags and android.app.Notification.FLAG_ONGOING_EVENT) != 0
@@ -295,6 +299,12 @@ class LauncherNotificationListenerService : NotificationListenerService() {
                 true
             }.getOrDefault(false)
         }
+
+        fun sweepHiddenNotifications(): Int =
+            instance?.let { NotificationHiderEngine.sweepActiveNotifications(it) } ?: 0
+
+        fun activeNotificationCandidates(): List<ActiveNotificationCandidate> =
+            instance?.let { NotificationHiderEngine.listActiveCandidates(it) }.orEmpty()
 
         private fun publishFromController(active: MediaController) {
             val pb = active.playbackState

@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -114,7 +115,7 @@ internal fun LauncherBackdropHost(
         Modifier
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize().clipToBounds()) {
         if (!leaveTransparent) {
             SmoothBackdropLayer(
                 model = activeUrl,
@@ -130,11 +131,13 @@ internal fun LauncherBackdropHost(
                     .graphicsLayer {
                         if (isPhoneMode) {
                             val p = backdropProgress().coerceIn(0f, 1f)
-                            val px = parallaxFraction().coerceIn(-1f, 1f)
-                            val s = 1.04f + 0.07f * p
+                            val px = parallaxFraction().coerceIn(0f, 1f)
+                            val s = 1.08f + 0.06f * p
+                            val maxShift = ((s - 1f) * size.width * 0.48f).coerceAtLeast(0f)
+                            val centered = (px - 0.5f) * 2f
                             scaleX = s
                             scaleY = s
-                            translationX = -px * 28.dp.toPx()
+                            translationX = (-centered * 14.dp.toPx()).coerceIn(-maxShift, maxShift)
                         }
                     }
                     .then(blurModifier),

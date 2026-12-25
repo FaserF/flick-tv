@@ -13,11 +13,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,11 +42,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -51,6 +56,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -58,6 +64,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
@@ -97,48 +104,74 @@ fun PhoneAnchoredShortcutPopup(
     val config = LocalConfiguration.current
     val shortcuts = remember(app.packageName) { PhoneShortcuts.loadForPackage(context, app.packageName, limit = 4) }
 
-    val popupScale = remember { Animatable(0.82f) }
-    LaunchedEffect(Unit) {
-        popupScale.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium))
+    val popupScale = remember { Animatable(0.86f) }
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
+    var popupSize by remember { mutableStateOf(IntSize.Zero) }
+
+    LaunchedEffect(popupSize.height > 0) {
+        if (popupSize.height > 0) {
+            popupScale.animateTo(1f, spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium))
+        }
     }
 
-    val screenWPx = with(density) { config.screenWidthDp.dp.toPx() }
-    val screenHPx = with(density) { config.screenHeightDp.dp.toPx() }
+    val containerWPx = if (containerSize.width > 0) containerSize.width.toFloat() else with(density) { config.screenWidthDp.dp.toPx() }
+    val containerHPx = if (containerSize.height > 0) containerSize.height.toFloat() else with(density) { config.screenHeightDp.dp.toPx() }
     val popupW = 248.dp
-    val popupWPx = with(density) { popupW.toPx() }
-    val estHeightPx = with(density) { (110 + shortcuts.size * 48 + if (badge != null) 66 else 0).dp.toPx() }
-    val anchorX = anchorBounds?.center?.x ?: (screenWPx / 2f)
-    val anchorTop = anchorBounds?.top ?: (screenHPx * 0.45f)
-    val anchorBottom = anchorBounds?.bottom ?: (screenHPx * 0.52f)
-    val placeAbove = anchorTop > estHeightPx + with(density) { 64.dp.toPx() }
-    val leftPx = (anchorX - popupWPx / 2f).coerceIn(with(density) { 14.dp.toPx() }, (screenWPx - popupWPx - with(density) { 14.dp.toPx() }).coerceAtLeast(14f))
-    val topPx = if (placeAbove) anchorTop - estHeightPx - with(density) { 8.dp.toPx() }
-    else (anchorBottom + with(density) { 8.dp.toPx() }).coerceAtMost((screenHPx - estHeightPx - 32f).coerceAtLeast(48f))
+    val popupWPx = if (popupSize.width > 0) popupSize.width.toFloat() else with(density) { popupW.toPx() }
+    val estHeightPx = with(density) { (68 + shortcuts.size * 44 + if (badge != null) 66 else 0).dp.toPx() }
+    val popupHPx = if (popupSize.height > 0) popupSize.height.toFloat() else estHeightPx
+
+    val gapPx = with(density) { 10.dp.toPx() }
+    val edgeMarginPx = with(density) { 16.dp.toPx() }
+    val topSafePx = WindowInsets.statusBars.getTop(density).toFloat() + with(density) { 12.dp.toPx() }
+    val bottomSafePx = WindowInsets.navigationBars.getBottom(density).toFloat() + with(density) { 12.dp.toPx() }
+
+    val anchorX = anchorBounds?.center?.x ?: (containerWPx / 2f)
+    val anchorTop = anchorBounds?.top ?: (containerHPx * 0.45f)
+    val anchorBottom = anchorBounds?.bottom ?: (containerHPx * 0.52f)
+
+    val spaceAbove = anchorTop - gapPx - topSafePx
+    val spaceBelow = (containerHPx - bottomSafePx) - (anchorBottom + gapPx)
+    val placeAbove = spaceAbove >= popupHPx || (spaceAbove >= spaceBelow && spaceBelow < popupHPx)
+
+    val maxLeftPx = (containerWPx - popupWPx - edgeMarginPx).coerceAtLeast(edgeMarginPx)
+    val leftPx = (anchorX - popupWPx / 2f).coerceIn(edgeMarginPx, maxLeftPx)
+    val maxTopPx = (containerHPx - popupHPx - bottomSafePx).coerceAtLeast(topSafePx)
+    val topPx = if (placeAbove) {
+        (anchorTop - popupHPx - gapPx).coerceIn(topSafePx, maxTopPx)
+    } else {
+        (anchorBottom + gapPx).coerceIn(topSafePx, maxTopPx)
+    }
 
     var notifDragX by remember { mutableFloatStateOf(0f) }
+    val popupShape = RoundedCornerShape(28.dp)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0x4D020617))
+            .onSizeChanged { containerSize = it }
+            .background(Color(0x52020617))
             .clickable(onClick = onDismiss),
     ) {
         Column(
             modifier = Modifier
                 .offset { IntOffset(leftPx.roundToInt(), topPx.roundToInt()) }
                 .width(popupW)
+                .onSizeChanged { popupSize = it }
                 .graphicsLayer {
+                    val ready = popupSize.height > 0
                     scaleX = popupScale.value
                     scaleY = popupScale.value
-                    alpha = popupScale.value.coerceIn(0f, 1f)
+                    alpha = if (ready) popupScale.value.coerceIn(0f, 1f) else 0f
                     transformOrigin = TransformOrigin(
                         pivotFractionX = ((anchorX - leftPx) / popupWPx).coerceIn(0.15f, 0.85f),
                         pivotFractionY = if (placeAbove) 1f else 0f,
                     )
                 }
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xF0111827))
-                .border(1.dp, Color(0x38FFFFFF), RoundedCornerShape(24.dp))
+                .shadow(elevation = 12.dp, shape = popupShape, clip = false)
+                .clip(popupShape)
+                .background(Color(0xF2111827))
+                .border(1.dp, Color(0x38FFFFFF), popupShape)
                 .clickable(enabled = false) {}
                 .padding(vertical = 8.dp),
         ) {

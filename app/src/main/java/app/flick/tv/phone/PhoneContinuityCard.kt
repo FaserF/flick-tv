@@ -118,9 +118,9 @@ private fun TvKeyboardBanner(peer: PeerDeviceState) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(28.dp))
             .background(Color(0xB30F172A))
-            .border(1.dp, Color(0x6638BDF8), RoundedCornerShape(22.dp))
+            .border(1.dp, Color(0x6638BDF8), RoundedCornerShape(28.dp))
             .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -146,7 +146,7 @@ private fun TvKeyboardBanner(peer: PeerDeviceState) {
             decorationBox = { inner ->
                 if (draft.isEmpty()) {
                     Text(
-                        text = peer.inputHint.ifBlank { "Auf ${peer.deviceName} tippen" },
+                        text = peer.inputHint.ifBlank { "Type on ${peer.deviceName}" },
                         color = Color(0x99E2E8F0),
                         fontSize = 12.5.sp,
                         maxLines = 1,
@@ -168,9 +168,9 @@ private fun EveningHandoffBanner(candidate: EveningHandoffCandidate) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(28.dp))
             .background(Color(0xA6111827))
-            .border(1.dp, Color(0x55A78BFA), RoundedCornerShape(22.dp))
+            .border(1.dp, Color(0x55A78BFA), RoundedCornerShape(28.dp))
             .clickable {
                 val bridge = de.faserf.common.handoff.UniversalHandoffBridgeHost.instance
                 if (bridge != null) {
@@ -230,9 +230,9 @@ private fun RemoteTvMediaBanner(peer: PeerDeviceState) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(28.dp))
             .background(Color(0x99111827))
-            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(22.dp))
+            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(28.dp))
             .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

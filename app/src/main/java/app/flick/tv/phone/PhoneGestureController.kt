@@ -342,13 +342,15 @@ fun Modifier.pixelHomeLayer(
     screenHeightPx: Float,
     scaleProvider: () -> Float,
     reachOffsetPx: () -> Float,
+    alphaProvider: () -> Float = { 1f },
 ): Modifier = graphicsLayer {
     val p = motion.currentFraction()
+    val a = alphaProvider().coerceIn(0f, 1f)
     val s = scaleProvider() * (1f - p * 0.05f)
     scaleX = s; scaleY = s
-    alpha = (1f - (p / 0.42f)).coerceIn(0f, 1f)
+    alpha = a * (1f - (p / 0.42f)).coerceIn(0f, 1f)
     translationY = reachOffsetPx() - (p * screenHeightPx * 0.07f)
-    compositingStrategy = if (p in 0.002f..0.998f) CompositingStrategy.ModulateAlpha else CompositingStrategy.Auto
+    compositingStrategy = if (p in 0.002f..0.998f || a < 0.998f) CompositingStrategy.ModulateAlpha else CompositingStrategy.Auto
 }
 
 /** Pixel-staged Drawer scrim skipping GPU draw completely when closed. */

@@ -37,4 +37,12 @@
     <string name="pdns_cond_mobile_data">Metered Cellular</string>
     <string name="pdns_cond_vpn_connected">VPN / Tailscale On</string>
     <string name="pdns_cond_vpn_disconnected">VPN / Tailscale Off</string>
+    <string name="pdns_tile_settings_title">Quick Settings Tile</string>
+    <string name="pdns_tile_settings_desc">Choose what tapping the Quick Settings tile or widget does.</string>
+    <string name="pdns_tile_mode_off_on">Off ↔ On</string>
+    <string name="pdns_tile_mode_off_on_auto">Off ↔ On ↔ Auto</string>
+    <string name="pdns_tile_mode_cycle_all">All Providers</string>
+    <string name="pdns_tile_detected_host">Toggle hostname: %1$s</string>
+    <string name="pdns_tile_no_host">No DoT hostname detected — falls back to Automatic</string>
+    <string name="pdns_tile_test_toggle">Test Toggle</string>
 </resources>

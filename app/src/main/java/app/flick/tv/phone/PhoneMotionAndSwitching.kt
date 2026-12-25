@@ -6,7 +6,6 @@ import android.provider.Settings
 import android.view.View
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -25,6 +24,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.flick.tv.style.WallpaperSystemApplier
+import de.faserf.designsystem.motion.FaserfMotion
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -100,21 +100,12 @@ fun rememberHomeReturnSpring(
                 Lifecycle.Event.ON_RESUME -> {
                     if (sawStop) {
                         sawStop = false
+                        if (reducedMotion) return@LifecycleEventObserver
                         scope.launch {
-                            if (reducedMotion) {
-                                scale.snapTo(1f)
-                                alpha.snapTo(0.95f)
-                                alpha.animateTo(1f, tween(90))
-                            } else {
-                                scale.snapTo(0.945f)
-                                alpha.snapTo(0.90f)
-                                launch {
-                                    scale.animateTo(1f, spring(dampingRatio = 0.80f, stiffness = 460f))
-                                }
-                                launch {
-                                    alpha.animateTo(1f, tween(160))
-                                }
-                            }
+                            scale.snapTo(0.965f)
+                            alpha.snapTo(0.94f)
+                            launch { scale.animateTo(1f, FaserfMotion.spatialSnappy()) }
+                            launch { alpha.animateTo(1f, FaserfMotion.spatialSnappy()) }
                         }
                     }
                 }

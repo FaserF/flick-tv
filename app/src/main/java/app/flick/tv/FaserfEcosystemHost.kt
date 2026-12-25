@@ -74,6 +74,8 @@ sealed interface EcosystemOverlay {
     data object IntegrationsHub : EcosystemOverlay
     data object Tailscale : EcosystemOverlay
     data object DbfDepartures : EcosystemOverlay
+    data object NotificationBlocker : EcosystemOverlay
+    data object IssueReporter : EcosystemOverlay
     data class Agents(val entryId: String? = null, val sessionId: String? = null) : EcosystemOverlay
     data class StoreAndPlugins(val initialTab: String? = null, val initialAppId: String? = null) : EcosystemOverlay
     data object StreamingHub : EcosystemOverlay
@@ -390,6 +392,8 @@ class FaserfEcosystemHost(private val context: Context) {
             "integrations", "integrations_hub" -> EcosystemOverlay.IntegrationsHub
             "tailscale" -> EcosystemOverlay.Tailscale
             "dbf", "dbf_departures" -> EcosystemOverlay.DbfDepartures
+            "notification_blocker", "notif_blocker" -> EcosystemOverlay.NotificationBlocker
+            "issue_reporter", "diagnostics" -> EcosystemOverlay.IssueReporter
             "store", "plugins", "plugin_store" -> EcosystemOverlay.StoreAndPlugins()
             "app_store", "app-store", "appstore" -> EcosystemOverlay.StoreAndPlugins(initialTab = "apps")
             "streaming_hub", "streaming-hub", "streaming" -> EcosystemOverlay.StreamingHub
@@ -410,22 +414,15 @@ class FaserfEcosystemHost(private val context: Context) {
         if (intent == null) return false
         if (EcosystemGlueHelpers.handleNfcHandoffIfPresent(intent, this)) return true
         val data = intent.data
-        if (data?.scheme.equals("faserf-app", ignoreCase = true)) {
-            if (EcosystemDeepLinkRouter.dispatch(context, data!!, this, standalone = true)) return true
-        }
-        if (PassDeepLinkHandler.isPassUri(data)) {
-            PassDeepLinkHandler.handle(data!!, configStore, ioScope)
-            return true
-        }
+        if (data?.scheme.equals("faserf-app", ignoreCase = true) && EcosystemDeepLinkRouter.dispatch(context, data!!, this, standalone = true)) return true
+        if (data?.scheme.equals("mediahub", ignoreCase = true) && data?.host.equals("recognize", ignoreCase = true)) { openOverlay(EcosystemOverlay.Music, standalone = true); return true }
+        if (PassDeepLinkHandler.isPassUri(data)) { PassDeepLinkHandler.handle(data!!, configStore, ioScope); return true }
         val extraSurface = intent.getStringExtra(AliasIconManager.EXTRA_START_SURFACE)
         if (!extraSurface.isNullOrBlank()) return openSurfaceById(extraSurface, standalone = true)
         val componentSurface = intent.component?.let { cmp ->
-            runCatching {
-                val info = context.packageManager.getActivityInfo(cmp, PackageManager.GET_META_DATA)
-                info.metaData?.getString(AliasIconManager.EXTRA_START_SURFACE)
-            }.onFailure {
-                FaserfLogger.w("EcosystemHost", "Unable to read activity metadata for ${cmp.className}", it)
-            }.getOrNull()
+            runCatching { context.packageManager.getActivityInfo(cmp, PackageManager.GET_META_DATA).metaData?.getString(AliasIconManager.EXTRA_START_SURFACE) }
+                .onFailure { FaserfLogger.w("EcosystemHost", "Unable to read activity metadata for ${cmp.className}", it) }
+                .getOrNull()
         }
         if (!componentSurface.isNullOrBlank()) return openSurfaceById(componentSurface, standalone = true)
         launchedStandalone = false

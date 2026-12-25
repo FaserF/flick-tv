@@ -16,4 +16,18 @@
     <string name="hj_handoff">Übergabe</string>
     <string name="hj_voice_handoff">Sprachübergabe</string>
     <string name="hj_cam">Kamera</string>
+    <string name="qs_aod_label">AOD Ambient</string>
+    <string name="qs_aod_permission_toast">WRITE_SECURE_SETTINGS per ADB/Shizuku erteilen, um Always-On-Display umzuschalten</string>
+    <string name="qs_tailscale_label">Tailscale Auto</string>
+    <string name="qs_tailscale_not_installed">Nicht installiert</string>
+    <string name="qs_music_recognize_label">Song erkennen</string>
+    <string name="qs_media_wallpaper_label">Medien-Hintergrund</string>
+    <string name="qs_state_on">Ein</string>
+    <string name="qs_state_off">Aus</string>
+    <string name="qs_state_auto">Auto</string>
+    <string name="qs_state_connected">Verbunden</string>
+    <string name="qs_state_disconnected">Getrennt</string>
+    <string name="dream_charging_ambient_label">Hermes Lade-Ambient (OLED)</string>
+    <string name="widget_ambient_hub_label">Hermes Ambient-Hub</string>
+    <string name="widget_ambient_hub_idle">Alles ruhig</string>
 </resources>

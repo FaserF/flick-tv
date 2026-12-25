@@ -106,25 +106,30 @@ fun PluginShelvesSection(
 
 @Composable
 private fun PluginShelfCard(item: PluginShelfItem, isTv: Boolean, isSquareIcon: Boolean = false, onClick: () -> Unit) {
-    val cardW = if (isTv) 188.dp else 156.dp
-    val imgH = if (isTv) 104.dp else 88.dp
+    val hasImage = !item.imageUrl.isNullOrBlank()
+    val cardW = if (isTv) 188.dp else if (hasImage) 156.dp else 168.dp
+    val imgH = if (isTv) 104.dp else 84.dp
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        color = Color(0xCC0F172A),
-        border = BorderStroke(1.dp, M3ExpressiveTokens.GlassHairline),
+        shape = RoundedCornerShape(24.dp),
+        color = Color(0xBA0F172A),
+        border = BorderStroke(1.dp, Color(0x24FFFFFF)),
         modifier = Modifier.width(cardW),
     ) {
         Column {
-            if (!item.imageUrl.isNullOrBlank()) {
-                Box(modifier = Modifier.fillMaxWidth().height(imgH).background(Color(if (isSquareIcon) 0xFF111827 else 0xFF1E293B))) {
+            if (hasImage) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(imgH)
+                        .background(Color(if (isSquareIcon) 0xFF111827 else 0xFF1E293B)),
+                ) {
                     if (isSquareIcon) {
                         Box(
                             modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(top = 18.dp, bottom = 6.dp)
+                                .align(Alignment.Center)
                                 .size(if (isTv) 62.dp else 52.dp)
-                                .clip(RoundedCornerShape(12.dp)),
+                                .clip(RoundedCornerShape(14.dp)),
                         ) {
                             AsyncImage(
                                 model = item.imageUrl,
@@ -140,27 +145,59 @@ private fun PluginShelfCard(item: PluginShelfItem, isTv: Boolean, isSquareIcon: 
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
                         )
-                    }
-                    item.badge?.takeIf { it.isNotBlank() }?.let { badge ->
-                        Text(
-                            text = badge,
-                            color = Color.White,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(6.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(Color(0xB8020617))
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
+                        item.badge?.takeIf { it.isNotBlank() }?.let { badge ->
+                            Text(
+                                text = badge,
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(8.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(Color(0xC8020617))
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
                     }
                 }
             }
-            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(item.title, color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = item.title,
+                    color = Color.White,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = if (hasImage) 1 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 item.subtitle?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        text = it,
+                        color = M3ExpressiveTokens.OnSurfaceSubtle,
+                        fontSize = 10.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (isSquareIcon || !hasImage) {
+                    item.badge?.takeIf { it.isNotBlank() }?.let { badge ->
+                        Text(
+                            text = badge,
+                            color = if (badge.equals("ACTIVE", ignoreCase = true)) FaserfDarkColors.Info else Color(0xD9E2E8F0),
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(if (badge.equals("ACTIVE", ignoreCase = true)) Color(0x2E38BDF8) else Color(0x22FFFFFF))
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
                 }
             }
         }

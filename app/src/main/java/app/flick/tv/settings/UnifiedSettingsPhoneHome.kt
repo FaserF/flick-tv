@@ -308,6 +308,26 @@ internal fun buildPhoneHomeSection(
                         visibleOn = phoneOnly,
                         onCheckedChange = { v -> store.update { it.copy(drawerCategoryChips = v) } },
                     ),
+                    SettingsEntry.SingleChoice(
+                        id = "phone_drawer_opacity",
+                        title = "App Drawer Transparency",
+                        summary = "Adjust frosted glass opacity for the All Apps drawer",
+                        iconKey = "palette",
+                        iconTint = SettingsTone.PRIMARY,
+                        selectedId = ((cfg.drawerOpacity * 100).toInt()).toString(),
+                        visibleOn = phoneOnly,
+                        options = listOf(
+                            SettingsChoiceOption("50", "50%", "Ultra-transparent glass"),
+                            SettingsChoiceOption("65", "65%", "Light frost"),
+                            SettingsChoiceOption("78", "78%", "Pixel frosted default"),
+                            SettingsChoiceOption("88", "88%", "Rich tint"),
+                            SettingsChoiceOption("100", "100%", "Solid"),
+                        ),
+                        onSelect = { id ->
+                            val pct = (id.toIntOrNull() ?: 78).coerceIn(45, 100)
+                            store.update { it.copy(drawerOpacity = pct / 100f) }
+                        },
+                    ),
                     SettingsEntry.Toggle(
                         id = "phone_drawer_alphabet_headers",
                         title = "A–Z Section Headers in Drawer",

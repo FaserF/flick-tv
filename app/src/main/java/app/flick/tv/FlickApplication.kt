@@ -39,6 +39,7 @@ class FlickApplication : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        app.flick.tv.diagnostics.LauncherIssueReporterBridge.install(this)
         // Defer non-critical background initialization past the first rendered frame.
         // Foreground services (HaMqttBridgeService) are started strictly from MainActivity.onStart()
         // so Android 12-16 background starts never crash with ForegroundServiceStartNotAllowedException.
@@ -52,6 +53,7 @@ class FlickApplication : Application(), ImageLoaderFactory {
                 )
             }
             runCatching { CinemaWatchNextSyncWorker.schedulePeriodic(this@FlickApplication) }
+            runCatching { app.flick.tv.diagnostics.LauncherIssueReporterBridge.processPendingAsync(this@FlickApplication) }
             runCatching {
                 val isTv = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
                 if (!isTv) app.flick.tv.style.DynamicLockscreenWallpaperController.start(this@FlickApplication)

@@ -66,7 +66,8 @@ class PrivateDnsGlanceWidget : GlanceAppWidget() {
 
 class CyclePrivateDnsAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        PrivateDnsController.create(context).cycleNext()
+        PrivateDnsTileController.create(context).toggleNext()
+        PrivateDnsTileService.requestUpdate(context)
         PrivateDnsGlanceWidget().update(context, glanceId)
     }
 }

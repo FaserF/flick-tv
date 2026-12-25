@@ -147,6 +147,7 @@ dependencies {
     implementation("de.faserf:wallpaper-style-core:10.0.0")
     implementation("de.faserf:notify-core:10.0.0")
     implementation("de.faserf:notify-android:10.0.0")
+    implementation("de.faserf:issue-reporter-core:10.0.0")
     implementation("de.faserf:app-control-core:10.1.0")
     implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.32.0")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))

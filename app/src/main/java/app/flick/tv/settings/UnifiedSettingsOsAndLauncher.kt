@@ -132,6 +132,39 @@ internal fun buildOsAndLauncherSections(
                         keywords = listOf("accessibility", "automation"),
                         onOpen = { openIntent(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                     ),
+                    SettingsEntry.Action(
+                        id = "open_notification_blocker",
+                        title = "Notification Blocker",
+                        summary = "Permanently hide ongoing or locked notifications (Tasker/AutoNotification style)",
+                        iconKey = "shield",
+                        iconTint = SettingsTone.PRIMARY,
+                        onClick = {
+                            (context.applicationContext as? app.flick.tv.FlickApplication)
+                                ?.ecosystem?.openOverlay(app.flick.tv.EcosystemOverlay.NotificationBlocker)
+                        },
+                    ),
+                    SettingsEntry.Action(
+                        id = "open_private_dns_settings",
+                        title = "Private DNS & Quick Toggles",
+                        summary = "Configure Off/On/Auto quick tile behavior and DoT providers",
+                        iconKey = "shield",
+                        iconTint = SettingsTone.TEAL,
+                        onClick = {
+                            (context.applicationContext as? app.flick.tv.FlickApplication)
+                                ?.ecosystem?.openOverlay(app.flick.tv.EcosystemOverlay.PrivateDns)
+                        },
+                    ),
+                    SettingsEntry.Action(
+                        id = "open_issue_reporter",
+                        title = "Diagnostics & Issue Reporter",
+                        summary = "Opt-in crash, ANR & UI bug reporter (redacted preview & GitHub App/Relay)",
+                        iconKey = "code",
+                        iconTint = SettingsTone.AMBER,
+                        onClick = {
+                            (context.applicationContext as? app.flick.tv.FlickApplication)
+                                ?.ecosystem?.openOverlay(app.flick.tv.EcosystemOverlay.IssueReporter)
+                        },
+                    ),
                     SettingsEntry.OsSystemEntry(
                         id = "os_storage",
                         title = "Storage",

@@ -123,7 +123,7 @@ internal fun PhoneDrawerGridPage(
 ) {
     val scope = rememberCoroutineScope()
     val cols = config.drawerColumns.coerceIn(3, 6)
-    val showSuggestions = !isSearchMode && !isWorkPage && selectedCategory == PhoneAppCategory.ALL
+    val showSuggestions = !isSearchMode && !isWorkPage
     val showCategoryChips = !isSearchMode && config.drawerCategoryChips && availableCategories.size > 1
     val showAlphabetHeaders = config.drawerAlphabetHeaders &&
         !isSearchMode &&
@@ -156,7 +156,7 @@ internal fun PhoneDrawerGridPage(
         LazyVerticalGrid(
             state = gridState,
             columns = GridCells.Fixed(cols),
-            contentPadding = PaddingValues(start = 14.dp, end = if (letters.size > 3 && !isSearchMode) 26.dp else 14.dp, top = 6.dp, bottom = 28.dp),
+            contentPadding = PaddingValues(start = 12.dp, end = if (letters.size > 3 && !isSearchMode) 24.dp else 12.dp, top = 4.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(config.iconSpacing.drawerVerticalDp.dp),
             horizontalArrangement = Arrangement.spacedBy(config.iconSpacing.drawerHorizontalDp.dp),
             modifier = Modifier.fillMaxSize().nestedScroll(hideKeyboardScroll),
@@ -341,16 +341,17 @@ private fun DrawerSuggestedSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.54f))
-                    .padding(horizontal = 6.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f))
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 suggestedApps.take(4).forEach { entry ->
                     PhoneAdaptiveIconTile(
                         entry = entry,
                         config = config,
                         showLabel = config.showDrawerLabels,
+                        iconSize = (60f * config.iconScale).dp,
                         badgeCount = badges[entry.packageName]?.count ?: 0,
                         isAiSuggestion = true,
                         fillCellWidth = true,

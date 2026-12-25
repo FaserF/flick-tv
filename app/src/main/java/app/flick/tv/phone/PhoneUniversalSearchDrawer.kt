@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -236,8 +237,9 @@ fun PhoneUniversalSearchDrawer(
         }
     }
 
-    val backdropTop = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = (config.drawerOpacity * 0.94f).coerceIn(0.60f, 0.98f))
-    val backdropBottom = MaterialTheme.colorScheme.surface.copy(alpha = config.drawerOpacity.coerceIn(0.65f, 1.0f))
+    val baseAlpha = config.drawerOpacity.coerceIn(0.45f, 1.0f)
+    val backdropTop = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = (baseAlpha * 0.88f).coerceIn(0.38f, 0.96f))
+    val backdropBottom = MaterialTheme.colorScheme.surface.copy(alpha = baseAlpha)
     val togglePrivateVault: () -> Unit = {
         handleTogglePrivateVault(context, privateProfile, privateUnlocked, { unlockLauncher.launch(it) }) { privateUnlocked = it }
     }
@@ -251,9 +253,15 @@ fun PhoneUniversalSearchDrawer(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(backdropTop, backdropBottom)))
-            .nestedScroll(nestedScroll)
             .statusBarsPadding()
+            .clip(LauncherShapeTokens.SheetTop)
+            .background(Brush.verticalGradient(listOf(backdropTop, backdropBottom)))
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f),
+                shape = LauncherShapeTokens.SheetTop,
+            )
+            .nestedScroll(nestedScroll)
             .displayCutoutPadding()
             .navigationBarsPadding()
             .imePadding(),

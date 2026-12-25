@@ -171,10 +171,13 @@ class HermesTvDreamService : DreamService() {
         }
     }
 
+    private fun mergedWallpaperPool(): List<TvDreamWallpaper> =
+        HermesTvDreamLiveHelper.mergeWallpaperPool(intelligence.wallpapers)
+
     private val wallpaperTick = object : Runnable {
         override fun run() {
             if (mediaCoordinator?.mediaOverrideActive != true) {
-                val pool = intelligence.wallpapers.ifEmpty { HermesTvDreamConfig.FALLBACK_WALLPAPERS }
+                val pool = mergedWallpaperPool()
                 loadAndSwapWallpaper((wallpaperIdx + 1) % pool.size.coerceAtLeast(1))
             }
             handler.postDelayed(this, settings.intervalSeconds.coerceIn(15, 900) * 1000L)
@@ -216,7 +219,7 @@ class HermesTvDreamService : DreamService() {
     }
 
     private fun loadAndSwapWallpaper(startIdx: Int) {
-        val pool = (intelligence.wallpapers + HermesTvDreamConfig.FALLBACK_WALLPAPERS).distinctBy { it.url }
+        val pool = mergedWallpaperPool()
         if (pool.isEmpty()) return
         wallpaperPool.execute {
             for (offset in 0 until minOf(6, pool.size)) {
