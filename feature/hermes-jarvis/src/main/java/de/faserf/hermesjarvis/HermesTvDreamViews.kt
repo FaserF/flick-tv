@@ -25,9 +25,6 @@ private val DWD_WARNING_BORDER = Color.argb(166, 248, 113, 113) // red-400/65%
 private val AMBER_DOT_COLOR = Color.parseColor("#F59E0B")
 private val RED_DOT_COLOR = Color.parseColor("#F87171")
 
-private const val KPI_PINNED_COUNT = 2
-private const val KPI_MAX_VISIBLE = 5
-
 internal data class TvDreamViews(
     val root: FrameLayout,
     val bgImageA: ImageView,
@@ -67,40 +64,6 @@ internal fun Context.dreamRoundedBg(
     if (strokeWidthDp > 0f) {
         setStroke((strokeWidthDp * resources.displayMetrics.density).toInt().coerceAtLeast(1), strokeColor)
     }
-}
-
-internal fun parseDreamColorSafe(hex: String, fallback: Int = Color.parseColor("#38BDF8")): Int =
-    try { Color.parseColor(hex) } catch (_: Exception) { fallback }
-
-internal fun splitDreamWeatherMeta(subtitle: String, location: String): Pair<String, String> {
-    val parts = subtitle.split("•").map { it.trim() }.filter { it.isNotEmpty() }
-    val condition = parts.firstOrNull()?.takeIf { !it.startsWith("H:") && !it.startsWith("T:") && !it.contains("%") }.orEmpty()
-    val detailParts = buildList {
-        val rest = if (condition.isNotEmpty()) parts.drop(1) else parts
-        addAll(rest)
-        if (location.isNotBlank()) add(location.trim())
-    }
-    return condition to detailParts.joinToString(" • ")
-}
-
-internal fun dreamKpiPageCount(totalCount: Int): Int {
-    if (totalCount <= KPI_MAX_VISIBLE) return 1
-    val rotatingCount = (totalCount - KPI_PINNED_COUNT).coerceAtLeast(0)
-    val rotatingSlots = (KPI_MAX_VISIBLE - KPI_PINNED_COUNT).coerceAtLeast(1)
-    return ((rotatingCount + rotatingSlots - 1) / rotatingSlots).coerceAtLeast(1)
-}
-
-internal fun selectDreamKpiPills(kpis: List<String>, kpiPage: Int): List<Pair<String, Boolean>> {
-    val cleaned = kpis.map { it.trim() }.filter { it.isNotEmpty() }
-    if (cleaned.isEmpty()) return emptyList()
-    if (cleaned.size <= KPI_MAX_VISIBLE) {
-        return cleaned.mapIndexed { idx, label -> label to (idx < KPI_PINNED_COUNT) }
-    }
-    val pinned = cleaned.take(KPI_PINNED_COUNT).map { it to true }
-    val rotatingSlots = (KPI_MAX_VISIBLE - KPI_PINNED_COUNT).coerceAtLeast(1)
-    val pages = cleaned.drop(KPI_PINNED_COUNT).chunked(rotatingSlots)
-    val rotating = pages[kpiPage.mod(pages.size)].map { it to false }
-    return pinned + rotating
 }
 
 private fun Context.buildStatusDot(color: Int, sizeDp: Int, marginEndDp: Int): View =
@@ -350,6 +313,7 @@ internal fun Context.renderDreamIntelligence(
     vis: DreamLayerVisibility,
     deckIdx: Int,
     kpiPage: Int,
+    scenario: String = "ambient",
 ) {
     val showWeather = settings.showWeather && intelligence.weatherFormatted.isNotBlank()
     ui.weatherSection.visibility = if (showWeather) View.VISIBLE else View.GONE
@@ -395,22 +359,52 @@ internal fun Context.renderDreamIntelligence(
     ui.warningChip.visibility = if (vis.showAmbientExtras && intelligence.warning.isNotBlank()) View.VISIBLE else View.GONE
 
     if (vis.showAmbientExtras) {
-        renderDreamInsights(ui.insightsRow, intelligence.insights, deckIdx)
-        renderDreamKpis(ui.kpiStripRow, intelligence.kpis, kpiPage)
+        when (scenario) {
+            "night-clock" -> {
+                ui.insightsRow.visibility = View.GONE
+                ui.kpiStripRow.visibility = View.GONE
+            }
+            "media" -> {
+                ui.insightsRow.visibility = View.GONE
+                renderDreamKpis(ui.kpiStripRow, intelligence.kpis, kpiPage)
+            }
+            "energy" -> {
+                renderDreamEnergyBody(ui.insightsRow, intelligence)
+                renderDreamKpis(ui.kpiStripRow, intelligence.kpis, kpiPage)
+            }
+            "news" -> {
+                renderDreamInsights(ui.insightsRow, intelligence.insights, deckIdx, maxVisible = 3)
+                renderDreamKpis(ui.kpiStripRow, intelligence.kpis, kpiPage)
+            }
+            else -> {
+                val list = if (scenario == "morning" && intelligence.commuteStatus.isNotBlank()) {
+                    listOf(TvDreamInsightCard("COMMUTE", "🚆", intelligence.commuteStatus, "Morning transit update", "#38BDF8")) + intelligence.insights
+                } else intelligence.insights
+                renderDreamInsights(ui.insightsRow, list, deckIdx)
+                renderDreamKpis(ui.kpiStripRow, intelligence.kpis, kpiPage)
+            }
+        }
         ui.wallpaperCreditTv.visibility = if (ui.wallpaperCreditTv.text.isNotBlank()) View.VISIBLE else View.GONE
     } else {
         ui.insightsRow.visibility = View.GONE
         ui.kpiStripRow.visibility = View.GONE
         ui.wallpaperCreditTv.visibility = View.GONE
     }
+    applyDreamClockScenarioLayout(ui, scenario)
 }
 
-internal fun Context.renderDreamInsights(insightsRow: LinearLayout, list: List<TvDreamInsightCard>, deckIdx: Int) {
+internal fun Context.renderDreamInsights(
+    insightsRow: LinearLayout,
+    list: List<TvDreamInsightCard>,
+    deckIdx: Int,
+    maxVisible: Int = 2,
+) {
     insightsRow.removeAllViews()
     if (list.isEmpty()) { insightsRow.visibility = View.GONE; return }
     insightsRow.visibility = View.VISIBLE
     val left = deckIdx.mod(list.size)
-    val indices = if (list.size > 1) listOf(left, (left + 1) % list.size) else listOf(left)
+    val count = maxVisible.coerceIn(1, list.size)
+    val indices = List(count) { offset -> (left + offset) % list.size }
     indices.forEachIndexed { pos, idx ->
         val card = list[idx]
         val accent = parseDreamColorSafe(card.accentHex)
@@ -451,7 +445,7 @@ internal fun Context.renderDreamInsights(insightsRow: LinearLayout, list: List<T
         insightsRow.addView(
             cv,
             LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
-                if (pos == 0 && indices.size > 1) marginEnd = dreamDp(12)
+                if (pos < indices.lastIndex) marginEnd = dreamDp(12)
             },
         )
     }

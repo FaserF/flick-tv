@@ -63,4 +63,24 @@ class DreamTransitionPolicyTest {
         assertEquals("ENERGY", resolveDreamScenarioBadge(hasActiveMedia = false, energySaver = true, hourOfDay = 15))
         assertEquals("AUTO", resolveDreamScenarioBadge(hasActiveMedia = false, energySaver = false, hourOfDay = 15))
     }
+
+    @Test fun resolveDreamScenarioMatchesAmbientCardParity() {
+        assertEquals("ambient", resolveDreamScenario(hasActiveMedia = true, hasWarning = true, hourOfDay = 23))
+        assertEquals("media", resolveDreamScenario(hasActiveMedia = true, hourOfDay = 23))
+        assertEquals("night-clock", resolveDreamScenario(hasActiveMedia = false, hourOfDay = 23))
+        assertEquals("night-clock", resolveDreamScenario(hasActiveMedia = false, hourOfDay = 4))
+        assertEquals("energy", resolveDreamScenario(hasActiveMedia = false, hourOfDay = 14, powerWatts = 2100))
+        assertEquals("morning", resolveDreamScenario(hasActiveMedia = false, hourOfDay = 8))
+        assertEquals("news", resolveDreamScenario(hasActiveMedia = false, hourOfDay = 14, manualMode = "news"))
+        assertEquals("ambient", resolveDreamScenario(hasActiveMedia = false, hourOfDay = 14))
+    }
+
+    @Test fun skeletonVisibleOnlyDuringHaLoadingShell() {
+        assertTrue(shouldShowDreamSkeleton(DreamVisualPhase.HA_LOADING_SHELL))
+        assertFalse(shouldShowDreamSkeleton(DreamVisualPhase.HA_WEBVIEW_ACTIVE))
+        assertFalse(shouldShowDreamSkeleton(DreamVisualPhase.NATIVE_AMBIENT_FALLBACK))
+        assertEquals(500L, DREAM_SKELETON_CROSSFADE_MS)
+        assertEquals(2, DREAM_SKELETON_INSIGHT_COUNT)
+        assertEquals(5, DREAM_SKELETON_KPI_COUNT)
+    }
 }

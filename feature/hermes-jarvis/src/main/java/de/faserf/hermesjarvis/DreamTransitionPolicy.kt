@@ -57,6 +57,29 @@ internal fun shouldShowHaOfflinePill(
     haUrl: String,
 ): Boolean = phase == DreamVisualPhase.NATIVE_AMBIENT_FALLBACK && haUrl.isNotBlank()
 
+internal val DREAM_SCENARIOS = listOf("ambient", "media", "morning", "night-clock", "energy", "news")
+
+internal fun resolveDreamScenario(
+    hasActiveMedia: Boolean,
+    hasWarning: Boolean = false,
+    energySaver: Boolean = false,
+    hourOfDay: Int,
+    powerWatts: Int? = null,
+    manualMode: String = "",
+): String {
+    val norm = manualMode.trim().lowercase()
+    if (norm.isNotEmpty() && norm != "auto" && norm in DREAM_SCENARIOS) return norm
+    return when {
+        hasWarning -> "ambient"
+        hasActiveMedia -> "media"
+        hourOfDay >= 23 || hourOfDay < 6 -> "night-clock"
+        (powerWatts ?: 0) >= 1800 -> "energy"
+        hourOfDay in 6..9 -> "morning"
+        energySaver -> "energy"
+        else -> "ambient"
+    }
+}
+
 internal fun resolveDreamScenarioBadge(
     hasActiveMedia: Boolean,
     energySaver: Boolean,

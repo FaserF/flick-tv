@@ -53,6 +53,15 @@ internal const val HA_READY_PROBE_JS =
         "if(t.indexOf(\"Custom element doesn't exist\")!==-1||t.indexOf('Unable to connect')!==-1)return true;}" +
         "if(el.shadowRoot&&scanError(el.shadowRoot,depth+1))return true;}" +
         "return false;}" +
+        "function findTag(root,tagName,depth){" +
+        "if(!root||depth>8)return null;" +
+        "var direct=root.querySelector?root.querySelector(tagName):null;" +
+        "if(direct)return direct;" +
+        "var list=root.querySelectorAll?root.querySelectorAll('*'):[];" +
+        "for(var i=0;i<list.length;i++){" +
+        "var sr=list[i].shadowRoot;" +
+        "if(sr){var hit=findTag(sr,tagName,depth+1);if(hit)return hit;}}" +
+        "return null;}" +
         "var ls=document.getElementById('ha-launch-screen');" +
         "var lsVisible=ls&&getComputedStyle(ls).display!=='none'&&ls.offsetHeight>0;" +
         "var bodyTxt=(document.body&&document.body.innerText)||'';" +
@@ -67,8 +76,16 @@ internal const val HA_READY_PROBE_JS =
         "if(scanError(pr,0))return 'ERROR';" +
         "var vt=view.textContent||'';" +
         "if(vt.indexOf(\"Custom element doesn't exist\")!==-1||vt.indexOf('Unable to connect')!==-1)return 'ERROR';" +
-        "return (!lsVisible&&!!panel)?'READY':'WAIT';" +
+        "if(lsVisible||!panel)return 'WAIT';" +
+        "var ambientCard=findTag(pr,'smarthome-launcher-ambient-card',0);" +
+        "if(ambientCard)return (window.__faserfAmbientReady===true)?'READY':'WAIT';" +
+        "if(findTag(pr,'ha-circular-progress',0))return 'WAIT';" +
+        "var hasCard=!!findTag(pr,'hui-card,ha-card',0)||view.childElementCount>0;" +
+        "return hasCard?'READY':'WAIT';" +
         "}catch(e){return 'WAIT';}})()"
+
+internal const val DOUBLE_RAF_SETTLE_JS =
+    "(function(){requestAnimationFrame(function(){requestAnimationFrame(function(){return true;});});})()"
 
 internal const val HA_CONNECTION_PROBE_JS =
     "(function(){" +
@@ -192,8 +209,10 @@ internal fun createConfiguredHaWebView(
                 }
                 raw != null && raw.contains("READY") -> {
                     readyEmitted = true
-                    // Brief settle delay so the first hardware WebView frame finishes compositing before fade-in.
-                    view.postDelayed({ if (token == pollToken) onLoaded() }, 220L)
+                    // Double rAF settle so the first hardware WebView frame finishes compositing before fade-in.
+                    view.evaluateJavascript(DOUBLE_RAF_SETTLE_JS) {
+                        view.postDelayed({ if (token == pollToken) onLoaded() }, 120L)
+                    }
                 }
                 else -> view.postDelayed({ pollUntilReady(view, token, attempt + 1) }, 350L)
             }

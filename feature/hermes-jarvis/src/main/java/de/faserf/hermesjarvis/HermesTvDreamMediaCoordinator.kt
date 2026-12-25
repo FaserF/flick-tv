@@ -90,6 +90,7 @@ internal class HermesTvDreamMediaCoordinator(
                     isPortrait = targetH > targetW,
                     hermesUrl = settings.hermesUrl,
                     hermesToken = settings.hermesToken,
+                    drawCenterCoverCard = false,
                 )
                 if (rendered != null && activeMediaKey == snapshot.toCandidate().identityKey) {
                     handler.post { onShowMediaBackdrop(rendered.bitmap, rendered.credit) }

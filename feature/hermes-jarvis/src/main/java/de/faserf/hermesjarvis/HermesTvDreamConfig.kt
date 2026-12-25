@@ -14,7 +14,6 @@ import de.faserf.integration.transit.TransitDepartureFormatter
 import de.faserf.integration.transit.TransitLocationResolver
 import de.faserf.integration.transit.TransitSeverity
 import de.faserf.integration.transit.TransitStationBoard
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
@@ -23,7 +22,6 @@ import java.io.FileOutputStream
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
-import java.util.concurrent.TimeUnit
 
 data class TvDreamWallpaper(val url: String, val title: String, val source: String, val author: String = "")
 data class TvDreamHourlyForecast(val time: String, val icon: String, val temp: String)
@@ -75,6 +73,9 @@ data class TvDreamIntelligence(
     val insights: List<TvDreamInsightCard> = emptyList(),
     val kpis: List<String> = emptyList(),
     val wallpapers: List<TvDreamWallpaper> = emptyList(),
+    val powerWatts: Int? = null,
+    val activeLights: List<String> = emptyList(),
+    val scenarioOverride: String = "",
     val isFallback: Boolean = false,
 )
 
@@ -192,7 +193,9 @@ object HermesTvDreamConfig {
         if (!HermesTvDreamLiveHelper.isCacheFresh(file)) return null
         return runCatching {
             val json = JSONObject(file.readText())
-            if (json.optBoolean("ok", false)) parseHubJson(json, settings) else null
+            if (json.has("ambient_snapshot") || json.optString("source") == "ha_ssot") {
+                HermesTvDreamSnapshotParser.parseAmbientSnapshot(json, settings)
+            } else if (json.optBoolean("ok", false)) parseHubJson(json, settings) else null
         }.getOrNull()
     }
 
@@ -200,6 +203,25 @@ object HermesTvDreamConfig {
         val settings = getSettings(context)
         val german = context.resources.configuration.locales[0]?.language == "de"
         val dbfBoard = fetchLiveDbfBoard(context)
+        // 1. Primary: HA Integration SSoT ambient_snapshot endpoint
+        if (settings.haUrl.startsWith("http") && settings.haToken.isNotBlank()) {
+            runCatching {
+                val dev = URLEncoder.encode(settings.deviceId, StandardCharsets.UTF_8.name())
+                val req = Request.Builder()
+                    .url("${settings.haUrl}/api/smarthome_launcher/ambient_snapshot?device_id=$dev")
+                    .header("Authorization", "Bearer ${settings.haToken}")
+                    .build()
+                httpClient.newCall(req).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        val raw = resp.body?.string() ?: "{}"
+                        val json = JSONObject(raw)
+                        runCatching { File(context.cacheDir, STATE_CACHE_FILE).writeText(raw) }
+                        return enrichWithDbf(HermesTvDreamSnapshotParser.parseAmbientSnapshot(json, settings), dbfBoard, german)
+                    }
+                }
+            }.onFailure { FaserfLogger.d("DreamConfig", "HA ambient_snapshot unavailable: ${it.message}") }
+        }
+        // 2. Fallback: Hermes Hub /api/v1/tv/screensaver
         if (settings.hermesUrl.startsWith("http")) {
             runCatching {
                 val url = "${settings.hermesUrl}/api/v1/tv/screensaver?source=${settings.wallpaperSource}&subreddits=${settings.subreddits}"
@@ -298,7 +320,7 @@ object HermesTvDreamConfig {
             val req = Request.Builder().url("$baseUrl/$encoded.json").header("Accept", "application/json").build()
             dbfHttpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@use null
-                val raw = normalizeDbfCancelFlags(resp.body?.string().orEmpty())
+                val raw = HermesTvDreamLiveHelper.normalizeDbfCancelFlags(resp.body?.string().orEmpty())
                 val board = TransitDepartureFormatter.parseDbfJson(entry.name, raw, limit = 8)
                     .takeIf { it.departures.isNotEmpty() } ?: return@use null
                 DbfLiveSnapshot(board = board, walkMinutes = entry.walkMinutes)
@@ -347,24 +369,6 @@ object HermesTvDreamConfig {
         )
     }
 
-    private fun normalizeDbfCancelFlags(json: String): String {
-        if (!json.contains("\"isCancelled\"") && !json.contains("\"cancelled\"")) return json
-        return runCatching {
-            val normalize: (JSONArray) -> Unit = { arr ->
-                for (i in 0 until arr.length()) {
-                    val obj = arr.optJSONObject(i) ?: continue
-                    for (k in arrayOf("isCancelled", "cancelled")) {
-                        val v = obj.opt(k)
-                        if (v is Number) obj.put(k, v.toInt() == 1)
-                    }
-                }
-            }
-            val trimmed = json.trim()
-            if (trimmed.startsWith("[")) JSONArray(trimmed).also(normalize).toString()
-            else JSONObject(trimmed).also { it.optJSONArray("departures")?.let(normalize) }.toString()
-        }.getOrDefault(json)
-    }
-
     private fun parseHubJson(json: JSONObject, settings: TvDreamSettings): TvDreamIntelligence {
         val wallpapers = mutableListOf<TvDreamWallpaper>()
         if (settings.customUrl.startsWith("http")) wallpapers.add(TvDreamWallpaper(settings.customUrl, "Custom Backdrop", "Custom"))
@@ -406,22 +410,7 @@ object HermesTvDreamConfig {
         val mergedKpis = (liveKpis + kpis).distinct()
         val media = buildList { sh.optJSONArray("media_playing")?.let { arr -> for (i in 0 until arr.length()) add(arr.optString(i)) } }
         publishHaMediaFromHub(json.optJSONArray("ha_media_sessions"), settings)
-        val warnHeadline = weather.optString("dwd_warning_headline").ifBlank { weather.optString("dwd_warning") }.trim()
-        val warnTf = weather.optString("dwd_warning_timeframe").trim()
-        val warnLvl = weather.optInt("dwd_warning_level", 0)
-        val warnDetail = weather.optString("dwd_warning_detail").trim()
-        val warnInstr = weather.optString("dwd_warning_instruction").trim()
-        val formattedWarning = buildString {
-            if (warnHeadline.isNotBlank()) {
-                append(warnHeadline)
-                val meta = listOfNotNull(if (warnLvl > 0) "Stufe $warnLvl" else null, warnTf.ifBlank { null }).joinToString(" · ")
-                if (meta.isNotEmpty()) append(" ($meta)")
-                val extra = listOf(warnDetail, warnInstr.takeIf { it.isNotBlank() }?.let { "Hinweis: $it" }.orEmpty())
-                    .filter { it.isNotBlank() }
-                    .joinToString(" · ")
-                if (extra.isNotBlank()) append("\n").append(extra)
-            }
-        }
+        val formattedWarning = HermesTvDreamLiveHelper.formatHaWarning(weather)
         return TvDreamIntelligence(
             weatherFormatted = weather.optString("formatted"),
             weatherSubtitle = weather.optString("subtitle"),

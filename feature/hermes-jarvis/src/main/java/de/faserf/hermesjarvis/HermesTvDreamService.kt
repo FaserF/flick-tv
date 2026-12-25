@@ -46,6 +46,8 @@ class HermesTvDreamService : DreamService() {
     private val refreshPool = Executors.newSingleThreadExecutor()
     private val wallpaperPool = Executors.newSingleThreadExecutor()
     private var nowPlayingBar: DreamNowPlayingBar? = null
+    private var mediaHeroView: HermesTvDreamMediaHeroView? = null
+    private var dreamSkeleton: HermesTvDreamSkeleton? = null
     private var nowPlayingJob: Job? = null
 
     private var settings = TvDreamSettings()
@@ -131,14 +133,12 @@ class HermesTvDreamService : DreamService() {
                 settings = HermesTvDreamConfig.getSettings(this@HermesTvDreamService)
                 updateStatusChrome()
                 if (settings.oledShiftEnabled) {
-                    val dx = dreamDp((-6..6).random())
-                    val dy = dreamDp((-4..4).random())
+                    val dx = dreamDp((-6..6).random()); val dy = dreamDp((-4..4).random())
                     ui.contentColumn.setPadding(dreamDp(48) + dx, dreamDp(36) + dy, dreamDp(48) - dx, dreamDp(36) - dy)
                 }
             }
             clockTickCount++
-            val stepMs = if (settings.showSeconds) 1000L else (60_000L - (System.currentTimeMillis() % 60_000L)).coerceAtLeast(1000L)
-            handler.postDelayed(this, stepMs)
+            handler.postDelayed(this, if (settings.showSeconds) 1000L else (60_000L - (System.currentTimeMillis() % 60_000L)).coerceAtLeast(1000L))
         }
     }
 
@@ -253,10 +253,7 @@ class HermesTvDreamService : DreamService() {
             ui.wallpaperCreditTv.visibility = if (showCredit) View.VISIBLE else View.GONE
             if (!isMediaOverride) UnifiedWallpaperStore.setCurrent(this, meta.url, meta.title, meta.source)
         }
-        if (animatorScale() <= 0f) {
-            incoming.animate().cancel(); outgoing.animate().cancel()
-            incoming.alpha = 1f; outgoing.alpha = 0f
-        }
+        if (animatorScale() <= 0f) { incoming.animate().cancel(); outgoing.animate().cancel(); incoming.alpha = 1f; outgoing.alpha = 0f }
         kenBurnsAnim?.cancel()
         val deepSave = mediaCoordinator?.computeDimming((System.currentTimeMillis() - sessionStartMs).coerceAtLeast(0L), settings)?.second == true
         if (settings.kenBurnsEnabled && animatorScale() > 0f && !deepSave) {
@@ -269,9 +266,15 @@ class HermesTvDreamService : DreamService() {
         }
     }
 
+    private fun currentScenario(): String {
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val hasMedia = settings.showMedia && (mediaCoordinator?.mediaOverrideActive == true || intelligence.mediaPlaying.isNotEmpty())
+        return resolveDreamScenario(hasMedia, intelligence.warning.isNotBlank(), settings.energySaver, hour, intelligence.powerWatts, intelligence.scenarioOverride)
+    }
+
     private fun renderIntelligence() {
         updateStatusChrome()
-        renderDreamIntelligence(ui, settings, intelligence, dreamLayerVisibility(visualPhase, animatorScale()), deckIdx, kpiPage)
+        renderDreamIntelligence(ui, settings, intelligence, dreamLayerVisibility(visualPhase, animatorScale()), deckIdx, kpiPage, currentScenario())
     }
 
     override fun onAttachedToWindow() {
@@ -287,29 +290,33 @@ class HermesTvDreamService : DreamService() {
         }
         updateStatusChrome()
         if (visualPhase == DreamVisualPhase.HA_LOADING_SHELL) attachHaWebView(ui.root)
+        val insertIdx = { ui.root.indexOfChild(ui.powerSaveView).coerceAtLeast(0) }
+        val skel = HermesTvDreamSkeleton(this).also { dreamSkeleton = it }
+        ui.root.addView(skel.view, insertIdx(), skel.layoutParams())
+        if (shouldShowDreamSkeleton(visualPhase)) skel.show(animatorScale())
+        val hero = HermesTvDreamMediaHeroView(this).also { mediaHeroView = it }
+        ui.root.addView(hero.view, insertIdx(), hero.layoutParams())
         val npBar = DreamNowPlayingBar(this).also { nowPlayingBar = it }
-        ui.root.addView(npBar.view, ui.root.indexOfChild(ui.powerSaveView).coerceAtLeast(0), npBar.layoutParams())
+        ui.root.addView(npBar.view, insertIdx(), npBar.layoutParams())
         mediaCoordinator = HermesTvDreamMediaCoordinator(
             context = this, handler = handler, wallpaperPool = wallpaperPool,
             onShowMediaBackdrop = { bmp, credit ->
-                if (visualPhase == DreamVisualPhase.HA_WEBVIEW_ACTIVE) setHaWebViewHidden(true)
-                swapWallpaper(bmp, TvDreamWallpaper("", credit, "Now Playing"), isMediaOverride = true)
+                // When HA_WEBVIEW_ACTIVE, the HA card renders the identical Media-Hero itself.
+                if (visualPhase != DreamVisualPhase.HA_WEBVIEW_ACTIVE) {
+                    swapWallpaper(bmp, TvDreamWallpaper("", credit, "Now Playing"), isMediaOverride = true)
+                    renderIntelligence()
+                }
             },
             onClearMediaOverride = {
-                if (visualPhase == DreamVisualPhase.HA_WEBVIEW_ACTIVE && webViewLoaded) setHaWebViewHidden(false)
-                else loadAndSwapWallpaper(wallpaperIdx)
+                mediaHeroView?.bind(null)
+                if (visualPhase != DreamVisualPhase.HA_WEBVIEW_ACTIVE) {
+                    loadAndSwapWallpaper(wallpaperIdx)
+                    renderIntelligence()
+                }
             },
         )
         ui.root.alpha = 1f
         setContentView(ui.root)
-    }
-
-    private fun setHaWebViewHidden(hidden: Boolean) {
-        haWebView?.apply { visibility = if (hidden) View.INVISIBLE else View.VISIBLE; alpha = if (hidden) 0f else 1f }
-        val nativeVis = if (hidden) View.VISIBLE else View.GONE
-        ui.bgImageA.visibility = nativeVis; ui.bgImageB.visibility = nativeVis
-        ui.vignetteView.visibility = nativeVis; ui.contentColumn.visibility = nativeVis
-        if (hidden) { ui.vignetteView.alpha = 1f; ui.contentColumn.alpha = 1f; ui.clockTv.visibility = View.VISIBLE; ui.dateTv.visibility = View.VISIBLE }
     }
 
     private fun attachHaWebView(root: FrameLayout) {
@@ -322,14 +329,7 @@ class HermesTvDreamService : DreamService() {
             isInitialLoadComplete = { webViewLoaded && !webViewSilentReloading },
             onDisconnectedAfterLoad = { handleHaDisconnected() },
             onLoaded = { transitionToHaWebViewActive() },
-            onNativeFallback = {
-                if (webViewSilentReloading) {
-                    webViewSilentReloading = false
-                    handler.removeCallbacks(silentReloadTimeout)
-                } else {
-                    switchToNativeFallback()
-                }
-            },
+            onNativeFallback = { if (webViewSilentReloading) { webViewSilentReloading = false; handler.removeCallbacks(silentReloadTimeout) } else switchToNativeFallback() },
         )
         haWebView = wv; webViewModeActive = true; webViewLoaded = false; webViewSilentReloading = false
         wv.visibility = View.INVISIBLE; wv.alpha = 0f
@@ -340,17 +340,13 @@ class HermesTvDreamService : DreamService() {
     private fun startSilentWebViewRecovery() {
         if (visualPhase != DreamVisualPhase.NATIVE_AMBIENT_FALLBACK || webViewSilentReloading || !settings.useHaWebViewDream || settings.haUrl.isBlank()) return
         val existing = haWebView
-        if (existing == null) {
-            attachHaWebView(ui.root)
-            webViewSilentReloading = true
-        } else {
+        if (existing == null) { attachHaWebView(ui.root); webViewSilentReloading = true }
+        else {
             webViewSilentReloading = true; webViewFallbackTried = false; webViewAuthInjected = false
             existing.visibility = View.INVISIBLE; existing.alpha = 0f
-            val path = settings.tvScreensaverPath.let { if (it.startsWith("/")) it else "/$it" }
-            existing.loadUrl("${settings.haUrl.trimEnd('/')}$path")
+            existing.loadUrl("${settings.haUrl.trimEnd('/')}${settings.tvScreensaverPath.let { if (it.startsWith("/")) it else "/$it" }}")
         }
-        handler.removeCallbacks(silentReloadTimeout)
-        handler.postDelayed(silentReloadTimeout, 25_000L)
+        handler.removeCallbacks(silentReloadTimeout); handler.postDelayed(silentReloadTimeout, 25_000L)
     }
 
     private fun transitionToHaWebViewActive() {
@@ -358,6 +354,9 @@ class HermesTvDreamService : DreamService() {
         visualPhase = DreamVisualPhase.HA_WEBVIEW_ACTIVE
         handler.removeCallbacks(webWatchdog); handler.removeCallbacks(haHealthProbeTick); handler.removeCallbacks(silentReloadTimeout)
         stopNativeDreamLoops()
+        dreamSkeleton?.crossfadeOut(animatorScale())
+        mediaHeroView?.bind(null)
+        nowPlayingBar?.view?.visibility = View.GONE
         updateStatusChrome()
         val wv = haWebView ?: return
         wv.evaluateJavascript(buildSetHaOfflineJs(false), null)
@@ -366,25 +365,18 @@ class HermesTvDreamService : DreamService() {
         ui.vignetteView.animate().cancel(); ui.contentColumn.animate().cancel()
         wv.visibility = View.VISIBLE
         if (vis.crossfadeDurationMs <= 0L) {
-            wv.alpha = 1f
-            ui.bgImageA.visibility = View.GONE; ui.bgImageB.visibility = View.GONE
-            ui.vignetteView.visibility = View.GONE; ui.contentColumn.visibility = View.GONE
+            wv.alpha = 1f; ui.bgImageA.visibility = View.GONE; ui.bgImageB.visibility = View.GONE; ui.vignetteView.visibility = View.GONE; ui.contentColumn.visibility = View.GONE
         } else {
             val interp = DecelerateInterpolator(); val dur = vis.crossfadeDurationMs
-            wv.alpha = 0f
-            wv.animate().alpha(1f).setDuration(dur).setInterpolator(interp).start()
+            wv.alpha = 0f; wv.animate().alpha(1f).setDuration(dur).setInterpolator(interp).start()
             ui.bgImageA.animate().alpha(0f).setDuration(dur).setInterpolator(interp).start()
             ui.bgImageB.animate().alpha(0f).setDuration(dur).setInterpolator(interp).start()
             ui.vignetteView.animate().alpha(0f).setDuration(dur).setInterpolator(interp).start()
             ui.contentColumn.animate().alpha(0f).setDuration(dur).setInterpolator(interp).withEndAction {
-                if (visualPhase == DreamVisualPhase.HA_WEBVIEW_ACTIVE) {
-                    ui.bgImageA.visibility = View.GONE; ui.bgImageB.visibility = View.GONE
-                    ui.vignetteView.visibility = View.GONE; ui.contentColumn.visibility = View.GONE
-                }
+                if (visualPhase == DreamVisualPhase.HA_WEBVIEW_ACTIVE) { ui.bgImageA.visibility = View.GONE; ui.bgImageB.visibility = View.GONE; ui.vignetteView.visibility = View.GONE; ui.contentColumn.visibility = View.GONE }
             }.start()
         }
-        handler.removeCallbacks(haConnPollTick)
-        handler.postDelayed(haConnPollTick, HA_CONNECTION_POLL_MS)
+        handler.removeCallbacks(haConnPollTick); handler.postDelayed(haConnPollTick, HA_CONNECTION_POLL_MS)
     }
 
     private fun startNativeDreamLoops() {
@@ -393,11 +385,8 @@ class HermesTvDreamService : DreamService() {
         renderIntelligence()
         wallpaperPool.execute {
             val cached = HermesTvDreamConfig.getAnyCachedWallpaperBitmap(this@HermesTvDreamService)
-            if (cached != null) {
-                handler.post { if (!hasRemoteWallpaper) swapWallpaper(cached, intelligence.wallpapers.firstOrNull()) }
-            } else {
-                loadAndSwapWallpaper(0)
-            }
+            if (cached != null) handler.post { if (!hasRemoteWallpaper) swapWallpaper(cached, intelligence.wallpapers.firstOrNull()) }
+            else loadAndSwapWallpaper(0)
         }
         handler.post(clockTick); handler.post(refreshTick)
         handler.postDelayed(wallpaperTick, settings.intervalSeconds.coerceIn(15, 900) * 1000L)
@@ -412,6 +401,7 @@ class HermesTvDreamService : DreamService() {
     private fun switchToNativeFallback() {
         webViewModeActive = false; webViewLoaded = false; webViewSilentReloading = false; haDisconnectedSinceMs = 0L
         visualPhase = DreamVisualPhase.NATIVE_AMBIENT_FALLBACK
+        dreamSkeleton?.crossfadeOut(animatorScale())
         handler.removeCallbacks(webWatchdog); handler.removeCallbacks(haConnPollTick); handler.removeCallbacks(silentReloadTimeout)
         val vis = dreamLayerVisibility(visualPhase, animatorScale())
         haWebView?.visibility = View.INVISIBLE; haWebView?.alpha = 0f
@@ -442,21 +432,23 @@ class HermesTvDreamService : DreamService() {
         _isDreaming.value = true
         window?.decorView?.animate()?.cancel()
         window?.decorView?.let { v ->
-            if (animatorScale() <= 0f) {
-                v.alpha = 1f
-            } else {
-                v.alpha = 0f
-                v.animate().alpha(1f).setDuration(420L).setInterpolator(DecelerateInterpolator()).start()
-            }
+            if (animatorScale() <= 0f) v.alpha = 1f
+            else { v.alpha = 0f; v.animate().alpha(1f).setDuration(420L).setInterpolator(DecelerateInterpolator()).start() }
         }
         handler.post(dimmingTick)
         startNativeDreamLoops()
         nowPlayingJob?.cancel(); nowPlayingBar?.let { npBar ->
             nowPlayingJob = dreamScope.launch {
                 NowPlayingDreamBus.state.collect { snap ->
-                    npBar.bind(snap, settings.showDreamLyrics)?.let { u ->
-                        runCatching { wallpaperPool.execute { HermesTvDreamConfig.loadBitmapCached(this@HermesTvDreamService, u).let { b -> handler.post { npBar.setArtworkBitmap(u, b) } } } }
+                    val allowNative = visualPhase == DreamVisualPhase.NATIVE_AMBIENT_FALLBACK
+                    val heroModel = if (allowNative) buildMediaHeroUiModel(snap, settings.showMedia, settings.showDreamLyrics) else null
+                    mediaHeroView?.bind(heroModel)?.let { u ->
+                        runCatching { wallpaperPool.execute { HermesTvDreamConfig.loadBitmapCached(this@HermesTvDreamService, u).let { b -> handler.post { mediaHeroView?.setArtworkBitmap(u, b) } } } }
                     }
+                    if (heroModel != null) npBar.view.visibility = View.GONE
+                    else if (allowNative) npBar.bind(snap, settings.showDreamLyrics)?.let { u ->
+                        runCatching { wallpaperPool.execute { HermesTvDreamConfig.loadBitmapCached(this@HermesTvDreamService, u).let { b -> handler.post { npBar.setArtworkBitmap(u, b) } } } }
+                    } else npBar.view.visibility = View.GONE
                     mediaCoordinator?.evaluateMedia(settings)
                 }
             }
@@ -480,6 +472,7 @@ class HermesTvDreamService : DreamService() {
         nowPlayingJob?.cancel(); nowPlayingJob = null
         wallpaperStoreJob?.cancel(); wallpaperStoreJob = null
         mediaCoordinator?.release()
+        dreamSkeleton?.release()
         kenBurnsAnim?.cancel()
         window?.decorView?.animate()?.alpha(0f)?.setDuration(220L)?.start()
         handler.removeCallbacksAndMessages(null)

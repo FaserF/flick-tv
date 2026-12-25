@@ -64,4 +64,40 @@ internal object HermesTvDreamLiveHelper {
 
     fun isCacheFresh(file: File, nowMs: Long = System.currentTimeMillis()): Boolean =
         file.exists() && file.length() >= 10 && (nowMs - file.lastModified()) <= CACHE_TTL_MS
+
+    fun normalizeDbfCancelFlags(json: String): String {
+        if (!json.contains("\"isCancelled\"") && !json.contains("\"cancelled\"")) return json
+        return runCatching {
+            val normalize: (org.json.JSONArray) -> Unit = { arr ->
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    for (k in arrayOf("isCancelled", "cancelled")) {
+                        val v = obj.opt(k)
+                        if (v is Number) obj.put(k, v.toInt() == 1)
+                    }
+                }
+            }
+            val trimmed = json.trim()
+            if (trimmed.startsWith("[")) org.json.JSONArray(trimmed).also(normalize).toString()
+            else JSONObject(trimmed).also { it.optJSONArray("departures")?.let(normalize) }.toString()
+        }.getOrDefault(json)
+    }
+
+    fun formatHaWarning(weather: JSONObject): String {
+        val headline = weather.optString("dwd_warning_headline").ifBlank { weather.optString("dwd_warning") }.trim()
+        if (headline.isBlank()) return ""
+        val tf = weather.optString("dwd_warning_timeframe").trim()
+        val lvl = weather.optInt("dwd_warning_level", 0)
+        val detail = weather.optString("dwd_warning_detail").trim()
+        val instr = weather.optString("dwd_warning_instruction").trim()
+        return buildString {
+            append(headline)
+            val meta = listOfNotNull(if (lvl > 0) "Stufe $lvl" else null, tf.ifBlank { null }).joinToString(" · ")
+            if (meta.isNotEmpty()) append(" ($meta)")
+            val extra = listOf(detail, instr.takeIf { it.isNotBlank() }?.let { "Hinweis: $it" }.orEmpty())
+                .filter { it.isNotBlank() }
+                .joinToString(" · ")
+            if (extra.isNotBlank()) append("\n").append(extra)
+        }
+    }
 }

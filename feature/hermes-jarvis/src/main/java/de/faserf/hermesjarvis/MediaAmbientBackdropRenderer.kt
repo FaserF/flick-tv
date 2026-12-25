@@ -59,10 +59,11 @@ object MediaAmbientBackdropRenderer {
         isPortrait: Boolean,
         hermesUrl: String,
         hermesToken: String = "",
+        drawCenterCoverCard: Boolean = true,
     ): ResolvedMediaWallpaper? {
         val safeW = targetWidth.coerceIn(320, 2560)
         val safeH = targetHeight.coerceIn(320, 2560)
-        val cacheKey = "${snapshot.toCandidate().identityKey}|${safeW}x$safeH|$isPortrait"
+        val cacheKey = "${snapshot.toCandidate().identityKey}|${safeW}x$safeH|$isPortrait|$drawCenterCoverCard"
         renderedCache.get(cacheKey)?.let { if (!it.bitmap.isRecycled) return it }
 
         val (rawBmp, creditLabel, hasDedicatedBackdrop) = fetchBestSourceBitmap(
@@ -84,7 +85,7 @@ object MediaAmbientBackdropRenderer {
                 renderFullBleed(rawBmp, safeW, safeH, accentArgb, isPortrait)
             WallpaperCompositionMode.AMBIENT_BLUR_COMPOSITE,
             WallpaperCompositionMode.NORMAL_AMBIENT,
-            -> renderAmbientComposite(rawBmp, safeW, safeH, accentArgb, isPortrait)
+            -> renderAmbientComposite(rawBmp, safeW, safeH, accentArgb, isPortrait, drawCenterCoverCard)
         }
         val result = ResolvedMediaWallpaper(
             bitmap = composed,
@@ -239,7 +240,14 @@ object MediaAmbientBackdropRenderer {
         return out
     }
 
-    private fun renderAmbientComposite(src: Bitmap, w: Int, h: Int, accent: Int, isPortrait: Boolean): Bitmap {
+    private fun renderAmbientComposite(
+        src: Bitmap,
+        w: Int,
+        h: Int,
+        accent: Int,
+        isPortrait: Boolean,
+        drawCenterCoverCard: Boolean = true,
+    ): Bitmap {
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
 
@@ -262,6 +270,7 @@ object MediaAmbientBackdropRenderer {
             )
         }
         canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), tint)
+        if (!drawCenterCoverCard) return out
 
         // Framed cover artwork positioned cleanly so lockscreen clock (top) & TV HUD (bottom) stay unobstructed
         val boxMax = if (isPortrait) min(w * 0.68f, h * 0.34f) else min(w * 0.28f, h * 0.44f)
