@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +37,7 @@ import de.faserf.desktop.DesktopCache
 import de.faserf.desktop.i18n.DesktopI18n
 import de.faserf.desktop.i18n.LocalDesktopI18n
 import de.faserf.desktop.i18n.tr
+import de.faserf.desktop.shell.FaserfHeroBanner
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopHotkeyConfig
 import de.faserf.desktop.state.DesktopPreferences
@@ -88,7 +91,12 @@ fun SettingsView(state: DesktopUiState, controller: DesktopAppController) {
             },
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        SectionHeader(tr("desk_settings_title"), tr("desk_settings_subtitle"))
+        FaserfHeroBanner(
+            title = tr("desk_settings_title"),
+            subtitle = tr("desk_settings_subtitle"),
+            badge = "WINDOWS 11 · DCOMP",
+            leadingIcon = Icons.Default.Settings,
+        )
 
         de.faserf.desktop.style.DesktopWallpaperStylePanel()
 

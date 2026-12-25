@@ -1,56 +1,48 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.desktop.ui
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import de.faserf.desktop.style.DesktopWallpaperStyleStore
-import de.faserf.wallpaperstyle.MaterialYouThemeMode
-import de.faserf.wallpaperstyle.MaterialYouTonalEngine
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import de.faserf.desktop.shell.FaserfDesktopPalette
+import de.faserf.desktop.shell.FaserfDesktopTheme
+import de.faserf.desktop.shell.FaserfGlassCard
+import de.faserf.desktop.shell.LocalFaserfPalette
+import de.faserf.desktop.style.DesktopWallpaperStyleStore
+import de.faserf.wallpaperstyle.MaterialYouThemeMode
+import de.faserf.wallpaperstyle.MaterialYouTonalEngine
 
 object DesktopColors {
-    val Backdrop = Color(0xFF0A0F1A)
-    val SurfaceGlass = Color(0xCC131B2E)
-    val SurfaceElevated = Color(0xFF1A243B)
-    val Border = Color(0x337094FF)
-    val Accent = Color(0xFF5DA9FF)
+    val Backdrop = Color(0xFF0B0E14)
+    val SurfaceGlass = Color(0xCC161D2B)
+    val SurfaceElevated = Color(0xFF1A2232)
+    val Border = Color(0x287094FF)
+    val Accent = Color(0xFF38BDF8)
     val AccentSecondary = Color(0xFF34D399)
-    val TextPrimary = Color(0xFFF3F6FC)
-    val TextMuted = Color(0xFF94A3B8)
+    val TextPrimary = Color(0xFFF4F7FB)
+    val TextMuted = Color(0xB3D0D9E8)
     val Warning = Color(0xFFFBBF24)
     val Danger = Color(0xFFF87171)
 }
 
-private val DarkScheme = darkColorScheme(
-    primary = DesktopColors.Accent,
-    secondary = DesktopColors.AccentSecondary,
-    background = DesktopColors.Backdrop,
-    surface = DesktopColors.SurfaceGlass,
-    surfaceVariant = DesktopColors.SurfaceElevated,
-    onPrimary = Color(0xFF06111F),
-    onBackground = DesktopColors.TextPrimary,
-    onSurface = DesktopColors.TextPrimary,
-    onSurfaceVariant = DesktopColors.TextMuted,
-    error = DesktopColors.Danger,
-)
-
 @Composable
-fun DesktopSuperAppTheme(content: @Composable () -> Unit) {
+fun DesktopSuperAppTheme(
+    tvMode: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     val styleState by DesktopWallpaperStyleStore.state.collectAsState()
     val systemDark = isSystemInDarkTheme()
     val isDark = when (styleState.style.themeMode) {
@@ -58,63 +50,34 @@ fun DesktopSuperAppTheme(content: @Composable () -> Unit) {
         MaterialYouThemeMode.DARK -> true
         MaterialYouThemeMode.LIGHT -> false
     }
-    val scheme = remember(styleState, isDark) {
+    val palette = remember(styleState, isDark) {
         if (!styleState.dynamicEnabled) {
-            DarkScheme
+            if (isDark) FaserfDesktopPalette.MidnightDark else FaserfDesktopPalette.Daylight
         } else {
             val seed = MaterialYouTonalEngine.resolveSeedArgb(styleState.style)
-            val p = MaterialYouTonalEngine.generate(seed, isDark, styleState.style.paletteStyle, styleState.style.contrast)
-            if (isDark) darkColorScheme(
-                primary = Color(p.primary),
-                onPrimary = Color(p.onPrimary),
-                primaryContainer = Color(p.primaryContainer),
-                onPrimaryContainer = Color(p.onPrimaryContainer),
-                secondary = Color(p.secondary),
-                onSecondary = Color(p.onSecondary),
-                secondaryContainer = Color(p.secondaryContainer),
-                onSecondaryContainer = Color(p.onSecondaryContainer),
-                tertiary = Color(p.tertiary),
+            val p = MaterialYouTonalEngine.generate(
+                seed,
+                isDark,
+                styleState.style.paletteStyle,
+                styleState.style.contrast,
+            )
+            FaserfDesktopPalette(
                 background = Color(p.background),
-                onBackground = Color(p.onBackground),
-                surface = Color(p.surface),
-                onSurface = Color(p.onSurface),
-                surfaceVariant = Color(p.surfaceVariant),
-                onSurfaceVariant = Color(p.onSurfaceVariant),
-                surfaceContainerLowest = Color(p.surfaceContainerLowest),
-                surfaceContainerLow = Color(p.surfaceContainerLow),
-                surfaceContainer = Color(p.surfaceContainer),
-                surfaceContainerHigh = Color(p.surfaceContainerHigh),
-                surfaceContainerHighest = Color(p.surfaceContainerHighest),
-                outline = Color(p.outline),
-                outlineVariant = Color(p.outlineVariant),
+                surface = Color(p.surfaceContainerLow),
+                surfaceElevated = Color(p.surfaceContainerHigh),
+                glassSurface = Color(p.surfaceContainer).copy(alpha = if (isDark) 0.86f else 0.92f),
+                hairline = Color(p.outlineVariant).copy(alpha = 0.55f),
+                text = Color(p.onBackground),
+                textMuted = Color(p.onSurfaceVariant),
+                accent = Color(p.primary),
+                onAccent = Color(p.onPrimary),
                 error = DesktopColors.Danger,
-            ) else lightColorScheme(
-                primary = Color(p.primary),
-                onPrimary = Color(p.onPrimary),
-                primaryContainer = Color(p.primaryContainer),
-                onPrimaryContainer = Color(p.onPrimaryContainer),
-                secondary = Color(p.secondary),
-                onSecondary = Color(p.onSecondary),
-                secondaryContainer = Color(p.secondaryContainer),
-                onSecondaryContainer = Color(p.onSecondaryContainer),
-                tertiary = Color(p.tertiary),
-                background = Color(p.background),
-                onBackground = Color(p.onBackground),
-                surface = Color(p.surface),
-                onSurface = Color(p.onSurface),
-                surfaceVariant = Color(p.surfaceVariant),
-                onSurfaceVariant = Color(p.onSurfaceVariant),
-                surfaceContainerLowest = Color(p.surfaceContainerLowest),
-                surfaceContainerLow = Color(p.surfaceContainerLow),
-                surfaceContainer = Color(p.surfaceContainer),
-                surfaceContainerHigh = Color(p.surfaceContainerHigh),
-                surfaceContainerHighest = Color(p.surfaceContainerHighest),
-                outline = Color(p.outline),
-                outlineVariant = Color(p.outlineVariant),
+                success = DesktopColors.AccentSecondary,
+                isDark = isDark,
             )
         }
     }
-    MaterialTheme(colorScheme = scheme, content = content)
+    FaserfDesktopTheme(palette = palette, tvMode = tvMode, content = content)
 }
 
 @Composable
@@ -123,47 +86,47 @@ fun GlassCard(
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val shape = RoundedCornerShape(16.dp)
-    val border = BorderStroke(1.dp, DesktopColors.Border)
-    if (onClick != null) {
-        Surface(
-            onClick = onClick,
-            modifier = modifier,
-            shape = shape,
-            color = DesktopColors.SurfaceGlass,
-            border = border,
-            content = content,
-        )
-    } else {
-        Surface(
-            modifier = modifier,
-            shape = shape,
-            color = DesktopColors.SurfaceGlass,
-            border = border,
-            content = content,
-        )
+    FaserfGlassCard(
+        modifier = modifier,
+        onClick = onClick,
+        contentPadding = PaddingValues(0.dp),
+    ) {
+        content()
     }
 }
 
 @Composable
 fun SectionHeader(title: String, subtitle: String? = null, modifier: Modifier = Modifier) {
-    androidx.compose.foundation.layout.Column(modifier = modifier.padding(bottom = 12.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
+    val palette = LocalFaserfPalette.current
+    Column(modifier = modifier.padding(bottom = 8.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.text,
+        )
         if (!subtitle.isNullOrBlank()) {
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = DesktopColors.TextMuted)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.textMuted,
+            )
         }
     }
 }
 
 @Composable
 fun ProviderPill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val palette = LocalFaserfPalette.current
     FilterChip(
         selected = selected,
         onClick = onClick,
         label = { Text(label) },
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = DesktopColors.Accent.copy(alpha = 0.22f),
-            selectedLabelColor = DesktopColors.Accent,
+            containerColor = palette.surfaceElevated,
+            labelColor = palette.textMuted,
+            selectedContainerColor = palette.accent.copy(alpha = 0.22f),
+            selectedLabelColor = palette.accent,
         ),
     )
 }
