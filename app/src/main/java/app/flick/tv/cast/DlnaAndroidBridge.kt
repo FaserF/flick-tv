@@ -10,6 +10,7 @@ import de.faserf.cast.dlna.SsdpDiscovery
 import de.faserf.cast.handoff.HandoffTarget
 import de.faserf.common.FaserfLogger
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,11 +37,14 @@ class DlnaAndroidBridge(
         try {
             runCatching { lock?.acquire() }
                 .onFailure { FaserfLogger.d(TAG, "MulticastLock acquire skipped: ${it.message}") }
-            val found = runCatching {
+            val found = try {
                 SsdpDiscovery.discover(timeoutMs = timeoutMs.toLong())
-            }.onFailure { err ->
+            } catch (e: CancellationException) {
+                throw e
+            } catch (err: Exception) {
                 FaserfLogger.w(TAG, "DLNA SSDP discovery failed: ${err.message}", err)
-            }.getOrDefault(emptyList())
+                emptyList()
+            }
             found.forEach { dev ->
                 devicesById[dev.toHandoffTarget().id] = dev
             }

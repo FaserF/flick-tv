@@ -29,9 +29,9 @@ Smart Home Launcher (`de.fabiseitz.launcher`, `GPL-3.0-only`) is a multi-module 
 | `server/` | FastAPI unified `hermes_hub` + `media_hub`, `/api/v1/launcher/plugins/sync`, Node 24 `sandbox_host.mjs` |
 | `web/` | Interactive React/TypeScript SPA (`Hermes`, `Comms`, `SmartHome`, `Media`, `PluginsSync`, `Settings`) |
 
-## Shared Packages (`FaserF/repo-template/android-packages`, `9.2.0`)
+## Shared Packages (`FaserF/repo-template/android-packages`, `10.0.0` / `10.1.0`)
 
-`settings.gradle.kts` auto-substitutes `../repo-template/android-packages` via `includeBuild`; standalone builds pull `de.faserf:*:9.2.0` from GitHub Packages.
+`settings.gradle.kts` auto-substitutes `../repo-template/android-packages` via `includeBuild`; standalone builds pull `de.faserf:*:10.0.0` on Android (with `app-control-core:10.1.0`) and `de.faserf:*:10.1.0` on Desktop from GitHub Packages.
 
 - `plugin-core` (with embedded pure-JVM **Mozilla Rhino `1.7.15`**, `PluginFleetSyncEngine`, `PluginSecretCrypto`)
 - `streaming-hub-core`, `messaging-hub-core`, `app-store-core`, `google-home-core`

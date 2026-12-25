@@ -275,7 +275,7 @@ export function HermesView({ onHandoff }: { onHandoff?: (payload: UniversalHando
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder={t("hermes.chat_placeholder")}
-              className="flex-1 rounded-xl border border-border bg-bg/70 px-4 py-2.5 text-sm text-text placeholder-zinc-500 focus:border-sky-400/50 focus:outline-none"
+              className="flex-1 rounded-xl border border-border bg-bg/70 px-4 py-2.5 text-sm text-text placeholder-zinc-500 focus:border-sky-400/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--faserf-accent)]"
             />
             <button
               type="submit"

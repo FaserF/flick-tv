@@ -9,7 +9,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -283,12 +283,16 @@ fun UniversalHandoffSheetHost(
 
 @Composable
 private fun QuickActionPill(icon: ImageVector, label: String, onClick: () -> Unit) {
+    var isFocused by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(999.dp),
-        color = Color(0x1CFFFFFF),
-        border = BorderStroke(1.dp, M3ExpressiveTokens.GlassHairline),
-        modifier = Modifier.focusable(),
+        color = if (isFocused) Color(0x3838BDF8) else Color(0x1CFFFFFF),
+        border = BorderStroke(
+            width = if (isFocused) 2.dp else 1.dp,
+            color = if (isFocused) M3ExpressiveTokens.AccentPrimary else M3ExpressiveTokens.GlassHairline,
+        ),
+        modifier = Modifier.onFocusChanged { isFocused = it.isFocused },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -310,6 +314,7 @@ private fun HandoffGroupRow(
     onSelectRoute: (HandoffTargetRoute) -> Unit,
 ) {
     var expanded by remember(group.groupId) { mutableStateOf(false) }
+    var isFocused by remember(group.groupId) { mutableStateOf(false) }
     val icon: ImageVector = when (group.category) {
         HandoffDeviceCategory.SPEAKER_GROUP -> Icons.Rounded.SpeakerGroup
         HandoffDeviceCategory.SPEAKER -> Icons.Rounded.Speaker
@@ -320,15 +325,26 @@ private fun HandoffGroupRow(
     val badgeColor = protocolColor(group.primaryRoute.protocol)
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = if (group.isActiveOutput) Color(0x2838BDF8) else Color(0x14FFFFFF),
-        border = BorderStroke(1.dp, if (group.isActiveOutput) Color(0x6638BDF8) else Color(0x22FFFFFF)),
+        color = when {
+            isFocused -> Color(0x3838BDF8)
+            group.isActiveOutput -> Color(0x2838BDF8)
+            else -> Color(0x14FFFFFF)
+        },
+        border = BorderStroke(
+            width = if (isFocused) 2.dp else 1.dp,
+            color = when {
+                isFocused -> M3ExpressiveTokens.AccentPrimary
+                group.isActiveOutput -> Color(0x6638BDF8)
+                else -> Color(0x22FFFFFF)
+            },
+        ),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .onFocusChanged { isFocused = it.isFocused }
                     .clickable { onSelectRoute(group.primaryRoute) }
-                    .focusable()
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -366,10 +382,13 @@ private fun HandoffGroupRow(
                 Column(modifier = Modifier.padding(start = 52.dp, end = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stringResource(R.string.handoff_protocol_override), color = Color(0x99CBD5E1), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                     group.routes.forEach { route ->
+                        var routeFocused by remember(route.targetId) { mutableStateOf(false) }
                         Surface(
                             onClick = { onSelectRoute(route) },
                             shape = RoundedCornerShape(10.dp),
-                            color = Color(0x16FFFFFF),
+                            color = if (routeFocused) Color(0x3838BDF8) else Color(0x16FFFFFF),
+                            border = if (routeFocused) BorderStroke(1.5.dp, M3ExpressiveTokens.AccentPrimary) else null,
+                            modifier = Modifier.onFocusChanged { routeFocused = it.isFocused },
                         ) {
                             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(route.protocol.badgeLabel, color = protocolColor(route.protocol), fontSize = 11.5.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { BarChart3, Clock, X } from "lucide-react";
 import { fetchListeningStats, type ListeningStatsSummary, type StatsRangeKey } from "../../media/mediaProApi";
 
@@ -18,6 +18,7 @@ function formatDuration(totalSec: number): string {
 }
 
 export function ListeningStatsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const titleId = useId();
   const [range, setRange] = useState<StatsRangeKey>("30d");
   const [stats, setStats] = useState<ListeningStatsSummary | null>(null);
 
@@ -28,17 +29,35 @@ export function ListeningStatsModal({ open, onClose }: { open: boolean; onClose:
       .catch(() => setStats(null));
   }, [open, range]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-2xl rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-6 text-[var(--faserf-text)] shadow-2xl backdrop-blur-2xl">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--faserf-overlay,rgba(0,0,0,0.6))] p-4 backdrop-blur-sm"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-2xl rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-surface)] p-6 text-[var(--faserf-text)] shadow-2xl backdrop-blur-2xl"
+      >
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <BarChart3 className="h-5 w-5 text-[var(--faserf-accent,#fa233b)]" />
-            <h2 className="text-lg font-bold">Listening Stats</h2>
+            <h2 id={titleId} className="text-lg font-bold">Listening Stats</h2>
           </div>
-          <button type="button" onClick={onClose} className="rounded-full p-2 hover:bg-white/10" aria-label="Close stats">
+          <button type="button" onClick={onClose} className="rounded-full p-2 hover:bg-[var(--faserf-surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--faserf-accent)]" aria-label="Close stats">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -61,11 +80,11 @@ export function ListeningStatsModal({ open, onClose }: { open: boolean; onClose:
         </div>
 
         <div className="mb-5 grid grid-cols-2 gap-3">
-          <div className="rounded-2xl border border-[var(--faserf-glass-border)] bg-white/5 p-4">
+          <div className="rounded-2xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-surface-2)] p-4">
             <div className="text-xs text-[var(--faserf-text-muted)]">Total plays</div>
             <div className="mt-1 text-2xl font-bold">{stats?.play_count ?? 0}</div>
           </div>
-          <div className="rounded-2xl border border-[var(--faserf-glass-border)] bg-white/5 p-4">
+          <div className="rounded-2xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-surface-2)] p-4">
             <div className="flex items-center gap-1 text-xs text-[var(--faserf-text-muted)]">
               <Clock className="h-3.5 w-3.5" /> Listening time
             </div>
@@ -78,7 +97,7 @@ export function ListeningStatsModal({ open, onClose }: { open: boolean; onClose:
             <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--faserf-text-muted)]">Top Tracks</h3>
             <ul className="space-y-1.5">
               {(stats?.top_tracks ?? []).slice(0, 6).map((t) => (
-                <li key={t.id} className="flex items-center justify-between rounded-xl bg-white/5 px-3 py-2 text-xs">
+                <li key={t.id} className="flex items-center justify-between rounded-xl bg-[var(--faserf-surface-2)] px-3 py-2 text-xs">
                   <span className="truncate font-medium">{t.title}</span>
                   <span className="ml-2 shrink-0 text-[var(--faserf-text-muted)]">{t.plays}×</span>
                 </li>
@@ -92,7 +111,7 @@ export function ListeningStatsModal({ open, onClose }: { open: boolean; onClose:
             <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--faserf-text-muted)]">Top Artists</h3>
             <ul className="space-y-1.5">
               {(stats?.top_artists ?? []).slice(0, 6).map((a) => (
-                <li key={a.artist} className="flex items-center justify-between rounded-xl bg-white/5 px-3 py-2 text-xs">
+                <li key={a.artist} className="flex items-center justify-between rounded-xl bg-[var(--faserf-surface-2)] px-3 py-2 text-xs">
                   <span className="truncate font-medium">{a.artist}</span>
                   <span className="ml-2 shrink-0 text-[var(--faserf-text-muted)]">{a.plays}×</span>
                 </li>

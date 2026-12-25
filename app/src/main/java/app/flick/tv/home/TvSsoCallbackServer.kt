@@ -9,6 +9,7 @@ import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URLDecoder
+import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -93,8 +94,15 @@ internal class TvSsoCallbackServer(
                     method == "POST" && path == "/token" -> {
                         val params = parseForm(body)
                         val token = params["token"].orEmpty().trim()
+                        val state = params["state"].orEmpty()
                         val haUrl = params["ha_url"]?.trim()?.takeIf { it.isNotBlank() }
-                        if (token.isBlank()) {
+                        val stateOk = state.isNotBlank() && MessageDigest.isEqual(
+                            state.toByteArray(Charsets.UTF_8),
+                            expectedState.toByteArray(Charsets.UTF_8),
+                        )
+                        if (!stateOk) {
+                            writeHtml(s, 403, "Invalid pairing state", "The pairing session token did not match this TV session. Please scan the latest QR code on your TV.")
+                        } else if (token.isBlank()) {
                             writeHtml(s, 400, "Missing token", "Please paste a valid Home Assistant Long-Lived Access Token.")
                         } else {
                             writeHtml(s, 200, "Token saved on TV", "Your TV has been paired with Home Assistant. You can close this tab.")
@@ -104,6 +112,7 @@ internal class TvSsoCallbackServer(
                     else -> {
                         val authUrl = escapeHtml(authorizeUrlProvider())
                         val safeCode = escapeHtml(pairingCode)
+                        val safeState = escapeHtml(expectedState)
                         val html = """
                             <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
                             <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -121,6 +130,7 @@ internal class TvSsoCallbackServer(
                             <a class="btn" href="$authUrl">Sign in with Home Assistant</a>
                             <hr style="border-color:#1e293b;margin:20px 0">
                             <form method="POST" action="/token">
+                              <input type="hidden" name="state" value="$safeState">
                               <p style="font-size:13px;color:#cbd5e1;margin-top:0">Or paste a Long-Lived Access Token:</p>
                               <label>Access Token</label>
                               <input type="password" name="token" placeholder="eyJ..." required>
@@ -152,7 +162,11 @@ internal class TvSsoCallbackServer(
 
     private fun writeRaw(socket: Socket, status: Int, html: String) {
         val bytes = html.toByteArray(Charsets.UTF_8)
-        val reason = if (status in 200..299) "OK" else "Bad Request"
+        val reason = when (status) {
+            in 200..299 -> "OK"
+            403 -> "Forbidden"
+            else -> "Bad Request"
+        }
         val header = "HTTP/1.1 $status $reason\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
         val out = socket.getOutputStream()
         out.write(header.toByteArray(Charsets.US_ASCII))

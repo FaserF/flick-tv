@@ -44,7 +44,7 @@ export function MediaSearchView({ onOpenCollection }: { onOpenCollection: (item:
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search tracks, albums, artists, playlists..."
-          className="w-full rounded-xl border border-border bg-surface-2/70 py-2 pl-9 pr-3 text-sm text-text placeholder-zinc-500 focus:border-emerald-500 focus:outline-none"
+          className="w-full rounded-xl border border-border bg-surface-2/70 py-2 pl-9 pr-3 text-sm text-text placeholder-zinc-500 focus:border-emerald-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--faserf-accent)]"
         />
       </div>
 

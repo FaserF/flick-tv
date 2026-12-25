@@ -255,8 +255,8 @@ export function VideoHubView({ initialItems, initialSettings }: VideoHubViewProp
     const thumb = getDisplayVideoThumbnail(item, settings);
     const saved = library.watch_later.some((v) => v.video_id === item.video_id);
     return (
-      <article key={item.video_id} className="group flex flex-col overflow-hidden rounded-xl border border-white/10 bg-white/5 transition hover:border-emerald-500/40 hover:bg-white/10">
-        <button type="button" onClick={() => void openVideo(item)} className="relative aspect-video w-full overflow-hidden bg-black text-left">
+      <article key={item.video_id} className="group flex flex-col overflow-hidden rounded-xl border border-border bg-surface transition hover:border-emerald-500/40 hover:bg-surface-2">
+        <button type="button" onClick={() => void openVideo(item)} className="relative aspect-video w-full overflow-hidden bg-surface-2 text-left">
           {thumb && <img src={thumb} alt="" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />}
           <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[10px] text-white">
             {item.is_live ? "LIVE" : item.is_short ? "SHORT" : formatDurationSec(item.duration_ms / 1000)}
@@ -269,19 +269,19 @@ export function VideoHubView({ initialItems, initialSettings }: VideoHubViewProp
         </button>
         <div className="flex flex-1 flex-col justify-between gap-2 p-2.5 text-xs">
           <div className="space-y-0.5">
-            <button type="button" onClick={() => void openVideo(item)} className="line-clamp-2 text-left font-semibold text-white hover:text-ok">
+            <button type="button" onClick={() => void openVideo(item)} className="line-clamp-2 text-left font-semibold text-text hover:text-ok">
               {title}
             </button>
-            <div className="truncate text-[11px] text-zinc-400">{item.channel_name}</div>
+            <div className="truncate text-[11px] text-text-muted">{item.channel_name}</div>
           </div>
           <div className="flex items-center gap-1.5 text-[10px]">
-            <button type="button" onClick={() => void openVideo(item)} className="flex items-center gap-1 rounded-lg bg-emerald-500 px-2 py-1 font-semibold text-zinc-950">
+            <button type="button" onClick={() => void openVideo(item)} className="flex items-center gap-1 rounded-lg bg-emerald-500 px-2 py-1 font-semibold text-on-accent">
               <Play className="h-3 w-3" /> Play
             </button>
-            <button type="button" onClick={() => toggleWatchLater(item)} className={`rounded-lg px-2 py-1 ${saved ? "bg-emerald-500/20 text-ok" : "bg-white/10 text-zinc-200 hover:bg-white/20"}`}>
+            <button type="button" onClick={() => toggleWatchLater(item)} className={`rounded-lg px-2 py-1 ${saved ? "bg-emerald-500/20 text-ok" : "bg-surface-2 text-text hover:bg-surface-3"}`}>
               <Clock className="h-3 w-3" />
             </button>
-            <button type="button" onClick={() => enqueueVideo(item)} aria-label={`Queue ${title}`} className="rounded-lg bg-white/10 px-2 py-1 text-zinc-200 hover:bg-white/20">
+            <button type="button" onClick={() => enqueueVideo(item)} aria-label={`Queue ${title}`} className="rounded-lg bg-surface-2 px-2 py-1 text-text hover:bg-surface-3">
               <Plus className="h-3 w-3" />
             </button>
           </div>
@@ -308,7 +308,7 @@ export function VideoHubView({ initialItems, initialSettings }: VideoHubViewProp
               type="button"
               onClick={() => setSubTab(id)}
               className={`flex items-center gap-1 rounded-xl px-2.5 py-1.5 font-medium transition ${
-                subTab === id ? "bg-emerald-500 text-zinc-950" : "bg-white/5 text-zinc-300 hover:bg-white/10"
+                subTab === id ? "bg-emerald-500 text-on-accent" : "bg-surface-2 text-text-muted hover:bg-surface-3 hover:text-text"
               }`}
             >
               <Icon className="h-3.5 w-3.5" /> {label}
@@ -317,16 +317,16 @@ export function VideoHubView({ initialItems, initialSettings }: VideoHubViewProp
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className={`flex items-center gap-1 rounded-full border px-2.5 py-1 ${authStatus?.authenticated ? "border-emerald-500/30 bg-emerald-500/10 text-ok" : "border-white/10 bg-white/5 text-zinc-300"}`}>
+          <span className={`flex items-center gap-1 rounded-full border px-2.5 py-1 ${authStatus?.authenticated ? "border-emerald-500/30 bg-emerald-500/10 text-ok" : "border-border bg-surface-2 text-text-muted"}`}>
             <KeyRound className="h-3 w-3" />
             {authStatus?.authenticated ? authStatus.account_name || "YouTube Synced" : "Guest"}
           </span>
           {(subTab === "for_you" || subTab === "subscriptions") && (
-            <button type="button" onClick={() => void loadFeed(subTab)} aria-label="Refresh video feed" className="rounded-xl border border-white/10 bg-white/5 p-1.5 hover:bg-white/15">
+            <button type="button" onClick={() => void loadFeed(subTab)} aria-label="Refresh video feed" className="rounded-xl border border-border bg-surface-2 p-1.5 text-text hover:bg-surface-3">
               <RefreshCw className={`h-3.5 w-3.5 ${loadingList ? "faserf-nonlinear-spin" : ""}`} />
             </button>
           )}
-          <button type="button" onClick={() => setSettingsOpen(true)} className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 hover:bg-white/15">
+          <button type="button" onClick={() => setSettingsOpen(true)} className="flex items-center gap-1 rounded-xl border border-border bg-surface-2 px-2.5 py-1.5 text-text hover:bg-surface-3">
             <Settings className="h-3.5 w-3.5" /> Settings
           </button>
         </div>
@@ -362,23 +362,23 @@ export function VideoHubView({ initialItems, initialSettings }: VideoHubViewProp
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search videos, channels, lectures..."
-            className="flex-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white placeholder-zinc-500 focus:border-emerald-500 focus:outline-none"
+            className="flex-1 rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs text-text placeholder-[var(--faserf-text-subtle)] focus:border-emerald-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--faserf-accent)]"
           />
-          <button type="submit" className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950">Search</button>
+          <button type="submit" className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-on-accent">Search</button>
         </form>
       )}
 
       {hiddenCount > 0 && (
-        <div className="text-[11px] text-zinc-400">Filtered out {hiddenCount} item{hiddenCount === 1 ? "" : "s"} (Content Filter Engine).</div>
+        <div className="text-[11px] text-text-muted">Filtered out {hiddenCount} item{hiddenCount === 1 ? "" : "s"} (Content Filter Engine).</div>
       )}
 
       {subTab === "bookmarks" ? (
         <div className="space-y-2">
           {library.bookmarks.length === 0 ? (
-            <p className="py-6 text-center text-xs text-zinc-400">No bookmarks yet. Pause any video and tap Bookmark.</p>
+            <p className="py-6 text-center text-xs text-text-muted">No bookmarks yet. Pause any video and tap Bookmark.</p>
           ) : (
             library.bookmarks.map((b) => (
-              <div key={b.id} className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs">
+              <div key={b.id} className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs">
                 <button
                   type="button"
                   onClick={() => void openVideo({
@@ -392,8 +392,8 @@ export function VideoHubView({ initialItems, initialSettings }: VideoHubViewProp
                   className="flex items-center gap-2 text-left hover:text-ok"
                 >
                   <span className="font-mono text-emerald-400">{formatDurationSec(b.position_sec)}</span>
-                  <span className="font-medium text-white">{b.label}</span>
-                  {b.video_title && <span className="text-zinc-400">· {b.video_title}</span>}
+                  <span className="font-medium text-text">{b.label}</span>
+                  {b.video_title && <span className="text-text-muted">· {b.video_title}</span>}
                 </button>
                 <button type="button" onClick={() => deleteBookmark(b.id)} aria-label={`Delete bookmark ${b.label}`} className="text-err hover:text-err"><Trash2 className="h-3.5 w-3.5" /></button>
               </div>
@@ -401,9 +401,9 @@ export function VideoHubView({ initialItems, initialSettings }: VideoHubViewProp
           )}
         </div>
       ) : loadingList ? (
-        <div className="py-8 text-center text-xs text-zinc-400">Loading videos...</div>
+        <div className="py-8 text-center text-xs text-text-muted">Loading videos...</div>
       ) : visibleItems.length === 0 ? (
-        <div className="py-8 text-center text-xs text-zinc-400">No videos to display.</div>
+        <div className="py-8 text-center text-xs text-text-muted">No videos to display.</div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{visibleItems.map(renderCard)}</div>
       )}

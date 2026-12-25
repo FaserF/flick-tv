@@ -206,6 +206,7 @@
     <string name="phone_google_voice_search">Sprachsuche</string>
     <string name="phone_google_open_lens">Google Lens</string>
     <string name="phone_smarthome_sheet_title">Smart Home &amp; Widgets</string>
+    <string name="phone_continuity_evening_handoff">Im Schlafzimmer weiterschauen</string>
     <string name="phone_smarthome_tab_pinned">Angeheftet</string>
     <string name="phone_smarthome_tab_lights">Lichter</string>
     <string name="phone_smarthome_tab_climate">Klima</string>

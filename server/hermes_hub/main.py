@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import os
+from urllib.parse import urlparse
 
 from aiohttp import web
 
@@ -200,41 +201,47 @@ async def me(request: web.Request) -> web.Response:
     )
 
 
+def _is_trusted_cors_origin(origin: str) -> bool:
+    if not origin:
+        return False
+    if origin == "app://.":
+        return True
+    try:
+        parsed = urlparse(origin)
+    except ValueError:
+        return False
+    scheme = (parsed.scheme or "").lower()
+    host = (parsed.hostname or "").lower()
+    if scheme not in ("http", "https") or not host or parsed.username or parsed.password:
+        return False
+    if parsed.path not in ("", "/") or parsed.params or parsed.query or parsed.fragment:
+        return False
+    if host in ("localhost", "127.0.0.1"):
+        return True
+    return scheme == "https" and (host == "hub.example.com" or host.endswith(".hub.example.com"))
+
+
+def _apply_cors_headers(request: web.Request, response: web.StreamResponse) -> None:
+    cors_orig = request.get("_cors_origin", "")
+    if cors_orig:
+        response.headers.setdefault("Access-Control-Allow-Origin", cors_orig)
+        response.headers.setdefault("Vary", "Origin")
+        response.headers.setdefault("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+        response.headers.setdefault(
+            "Access-Control-Allow-Headers",
+            "Content-Type, Authorization, X-Device-Id, X-Mobile-Token, X-Telegram-User-Id, X-Telegram-Init-Data",
+        )
+        response.headers.setdefault("Access-Control-Allow-Credentials", "true")
+
+
 @web.middleware
 async def security_headers(request: web.Request, handler):
     origin = request.headers.get("Origin", "")
-    is_trusted_origin = bool(
-        origin
-        and (
-            origin in ("file://", "app://.")
-            or origin.endswith(".hub.example.com")
-            or any(
-                origin.startswith(p)
-                for p in (
-                    "http://localhost",
-                    "https://localhost",
-                    "http://127.0.0.1",
-                    "http://127.0.0.1:8090",
-                    "http://127.0.0.1:8090",
-                    "http://127.0.0.1:8090",
-                    "http://127.0.0.1:8090",
-                )
-            )
-        )
-    )
+    is_trusted_origin = _is_trusted_cors_origin(origin)
     request["_cors_origin"] = origin if is_trusted_origin else ""
 
     def _apply_headers(_req: web.Request, r: web.StreamResponse) -> None:
-        cors_orig = _req.get("_cors_origin", "")
-        if cors_orig:
-            r.headers.setdefault("Access-Control-Allow-Origin", cors_orig)
-            r.headers.setdefault("Vary", "Origin")
-            r.headers.setdefault("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-            r.headers.setdefault(
-                "Access-Control-Allow-Headers",
-                "Content-Type, Authorization, X-Device-Id, X-Mobile-Token, X-Telegram-User-Id, X-Telegram-Init-Data",
-            )
-            r.headers.setdefault("Access-Control-Allow-Credentials", "true")
+        _apply_cors_headers(_req, r)
         r.headers.setdefault("X-Content-Type-Options", "nosniff")
         r.headers.setdefault("Referrer-Policy", "strict-origin")
         r.headers.setdefault("Permissions-Policy", "microphone=*, autoplay=*")
@@ -256,16 +263,7 @@ async def security_headers(request: web.Request, handler):
 
 
 async def _on_response_prepare(request: web.Request, response: web.StreamResponse) -> None:
-    cors_orig = request.get("_cors_origin", "")
-    if cors_orig:
-        response.headers.setdefault("Access-Control-Allow-Origin", cors_orig)
-        response.headers.setdefault("Vary", "Origin")
-        response.headers.setdefault("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-        response.headers.setdefault(
-            "Access-Control-Allow-Headers",
-            "Content-Type, Authorization, X-Device-Id, X-Mobile-Token, X-Telegram-User-Id, X-Telegram-Init-Data",
-        )
-        response.headers.setdefault("Access-Control-Allow-Credentials", "true")
+    _apply_cors_headers(request, response)
 
 
 async def _assetlinks_json(request: web.Request) -> web.Response:

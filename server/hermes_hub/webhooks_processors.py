@@ -3,19 +3,91 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
 import html
 import logging
 import os
 import re
-import subprocess
 import time
 from typing import Any
 
 import aiohttp
+from aiohttp import web
 
 from .users_context import load_topic_thread_map
 
 log = logging.getLogger("hub.webhooks")
+
+_MSG_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._=+/:-]{0,255}$")
+_BG_SUBPROCESS_TASKS: set[asyncio.Task[None]] = set()
+
+
+def is_valid_m365_message_id(msg_id: Any) -> bool:
+    """Reject empty, oversized, or flag-like (leading '-') M365 message IDs."""
+    return isinstance(msg_id, str) and bool(_MSG_ID_RE.fullmatch(msg_id))
+
+
+def extract_webhook_token(request: web.Request, *header_names: str, allow_query: bool = True) -> str:
+    """Extract a shared webhook secret from Authorization Bearer, custom headers, or query params."""
+    auth_hdr = request.headers.get("Authorization", "").strip()
+    if auth_hdr.lower().startswith("bearer "):
+        tok = auth_hdr[7:].strip()
+        if tok:
+            return tok
+    for hdr in header_names:
+        val = request.headers.get(hdr, "").strip()
+        if val:
+            return val
+    if allow_query:
+        for param in ("secret", "token"):
+            val = request.query.get(param, "").strip()
+            if val:
+                return val
+    return ""
+
+
+def verify_webhook_secret(
+    provided: str,
+    *configured_candidates: str,
+    label: str,
+) -> web.Response | None:
+    """Fail-closed constant-time webhook secret check (503 if unconfigured, 401 if invalid)."""
+    expected = [c.strip() for c in configured_candidates if c and c.strip()]
+    if not expected:
+        log.warning("Webhook %s rejected: no secret configured (fail-closed)", label)
+        return web.json_response({"error": "webhook_secret_not_configured"}, status=503)
+    if not provided or not any(hmac.compare_digest(provided, exp) for exp in expected):
+        return web.json_response({"error": "unauthorized"}, status=401)
+    return None
+
+
+async def _run_bg_subprocess(cmd: list[str], *, label: str, timeout: float = 60.0) -> None:
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        try:
+            await asyncio.wait_for(proc.wait(), timeout=timeout)
+        except TimeoutError:
+            proc.kill()
+            await proc.wait()
+            log.warning("Background subprocess %s timed out after %.0fs", label, timeout)
+    except OSError as exc:
+        log.warning("Failed spawning %s: %s", label, exc)
+
+
+def spawn_bg_subprocess(cmd: list[str], *, label: str, timeout: float = 60.0) -> None:
+    """Schedule a reaped background subprocess on the running event loop."""
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        log.debug("Skipping background subprocess %s outside event loop", label)
+        return
+    task = loop.create_task(_run_bg_subprocess(cmd, label=label, timeout=timeout))
+    _BG_SUBPROCESS_TASKS.add(task)
+    task.add_done_callback(_BG_SUBPROCESS_TASKS.discard)
 
 _TOPIC_MAP = load_topic_thread_map()
 TOPIC_CODE = int(_TOPIC_MAP.get("code", 0) or 0)
@@ -144,14 +216,10 @@ def process_paseo_event(data: dict, *, send_telegram_fn: Any = None) -> bool:
         )
         or is_stall
     ):
-        try:
-            subprocess.Popen(
-                ["docker", "exec", "hermes", "python3", "/opt/data/scripts/paseo_watch.py"],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-        except Exception as exc:
-            log.warning("Failed triggering immediate paseo_watch from webhook: %s", exc)
+        spawn_bg_subprocess(
+            ["docker", "exec", "hermes", "python3", "/opt/data/scripts/paseo_watch.py"],
+            label="paseo_watch",
+        )
     return True
 
 

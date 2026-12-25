@@ -180,15 +180,21 @@ class ScreenCaptureService : Service() {
 
     private fun stopCapture() {
         running = false
-        runCatching { virtualDisplay?.release() }
+        val vd = virtualDisplay
         virtualDisplay = null
-        runCatching { imageReader?.close() }
+        val reader = imageReader
         imageReader = null
-        runCatching { projection?.stop() }
+        val proj = projection
         projection = null
-        runCatching { handlerThread?.quitSafely() }
+        val thread = handlerThread
         handlerThread = null
         handler = null
+
+        runCatching { reader?.setOnImageAvailableListener(null, null) }
+        runCatching { vd?.release() }
+        runCatching { reader?.close() }
+        runCatching { proj?.stop() }
+        runCatching { thread?.quitSafely() }
     }
 
     override fun onDestroy() {

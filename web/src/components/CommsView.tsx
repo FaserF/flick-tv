@@ -113,8 +113,12 @@ export function CommsView({
     let ws: WebSocket | null = null;
     if (typeof window !== "undefined" && typeof WebSocket !== "undefined") {
       try {
-        const httpUrl = apiUrl("/api/v1/sync/ws");
-        const wsUrl = httpUrl.replace(/^http:/, "ws:").replace(/^https:/, "wss:");
+        const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+        const relPath = apiUrl("/api/v1/sync/ws").replace(/^\.\//, "");
+        const baseDir = window.location.pathname.endsWith("/")
+          ? window.location.pathname
+          : window.location.pathname.replace(/[^/]*$/, "");
+        const wsUrl = `${proto}//${window.location.host}${baseDir}${relPath}`;
         ws = new WebSocket(wsUrl);
         ws.onmessage = (ev) => {
           try {
@@ -274,7 +278,7 @@ export function CommsView({
               value={quickMsg}
               onChange={(e) => setQuickMsg(e.target.value)}
               placeholder={t("comms.telegram_placeholder")}
-              className="flex-1 rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text placeholder-zinc-500 focus:border-sky-400/50 focus:outline-none"
+              className="flex-1 rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text placeholder-zinc-500 focus:border-sky-400/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
             />
             <button
               type="submit"

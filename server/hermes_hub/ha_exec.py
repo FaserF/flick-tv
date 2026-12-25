@@ -109,16 +109,20 @@ async def _deliver_telegram(title: str, message: str, deliver: str, thread_id: s
     """Forward non-silent execution output or failures to Hermes /api/ha/notify."""
     if not HERMES_URL:
         return
-    chat_id = "649657901"
+    chat_id = os.getenv("HA_EXEC_TELEGRAM_CHAT_ID", "").strip()
     if ":" in deliver:
         _, _, custom_chat = deliver.partition(":")
         if custom_chat.strip().isdigit():
             chat_id = custom_chat.strip()
+    if not chat_id:
+        log.debug("Skipping Telegram notify for %s: HA_EXEC_TELEGRAM_CHAT_ID not configured", title)
+        return
+    default_thread = os.getenv("HA_EXEC_TELEGRAM_THREAD_ID", "").strip()
     payload: dict[str, Any] = {
         "title": title,
         "message": message[:3800],
         "chat_id": chat_id,
-        "thread_id": str(thread_id) if thread_id else "305748",
+        "thread_id": str(thread_id) if thread_id else default_thread,
         "enrich": False,
         "disable_notification": False,
     }
@@ -138,14 +142,17 @@ async def _deliver_telegram(title: str, message: str, deliver: str, thread_id: s
 
 async def _run_ssh_command(remote_cmd: str, timeout: int) -> tuple[int, str, str]:
     """Execute an allowlisted command on the Oracle VM host via SSH."""
+    known_hosts = os.getenv("HA_SSH_KNOWN_HOSTS", os.getenv("HA_EXEC_SSH_KNOWN_HOSTS", "")).strip()
+    host_key_opts = (
+        ["-o", "StrictHostKeyChecking=yes", "-o", f"UserKnownHostsFile={known_hosts}"]
+        if known_hosts
+        else ["-o", "StrictHostKeyChecking=accept-new"]
+    )
     proc = await asyncio.create_subprocess_exec(
         "ssh",
         "-i",
         SSH_KEY_PATH,
-        "-o",
-        "StrictHostKeyChecking=no",
-        "-o",
-        "UserKnownHostsFile=/dev/null",
+        *host_key_opts,
         "-o",
         "BatchMode=yes",
         "-o",

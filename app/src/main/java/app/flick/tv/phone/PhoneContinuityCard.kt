@@ -44,12 +44,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.flick.tv.R
 import de.faserf.hamqtt.CrossDeviceSynergyBus
 import de.faserf.hamqtt.EveningHandoffCandidate
 import de.faserf.hamqtt.PeerDeviceState
@@ -157,7 +159,7 @@ private fun TvKeyboardBanner(peer: PeerDeviceState) {
             },
             modifier = Modifier.weight(1f),
         )
-        IconButton(onClick = { send() }, modifier = Modifier.size(34.dp)) {
+        IconButton(onClick = { send() }, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Rounded.Send, contentDescription = "Send", tint = M3ExpressiveTokens.AccentPrimary, modifier = Modifier.size(18.dp))
         }
     }
@@ -203,7 +205,7 @@ private fun EveningHandoffBanner(candidate: EveningHandoffCandidate) {
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Im Schlafzimmer weiterschauen",
+                text = stringResource(R.string.phone_continuity_evening_handoff),
                 color = Color.White,
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -218,7 +220,7 @@ private fun EveningHandoffBanner(candidate: EveningHandoffCandidate) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        IconButton(onClick = { CrossDeviceSynergyBus.clearEveningHandoff() }, modifier = Modifier.size(32.dp)) {
+        IconButton(onClick = { CrossDeviceSynergyBus.clearEveningHandoff() }, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Rounded.Close, contentDescription = "Dismiss", tint = Color(0x99FFFFFF), modifier = Modifier.size(16.dp))
         }
     }
@@ -266,7 +268,7 @@ private fun RemoteTvMediaBanner(peer: PeerDeviceState) {
         }
         IconButton(
             onClick = { CrossDeviceSynergyBus.sendMediaCommandToPeer(peer.deviceId, "play_pause") },
-            modifier = Modifier.size(34.dp),
+            modifier = Modifier.size(48.dp),
         ) {
             Icon(
                 imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,

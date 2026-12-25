@@ -100,6 +100,9 @@ jobs:
 
       - name: Run Unit Tests & Optional Lint
         working-directory: smarthome-launcher
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_LINT: ${{ inputs.run_lint }}
         run: |
           set -euo pipefail
           TASKS=(
@@ -126,7 +129,7 @@ jobs:
             :feature:app-store:testFullFleetDebugUnitTest
             :feature:google-home:testDebugUnitTest
           )
-          if [ "${{ github.event_name }}" != "workflow_dispatch" ] || [ "${{ inputs.run_lint }}" = "true" ]; then
+          if [ "$EVENT_NAME" != "workflow_dispatch" ] || [ "$RUN_LINT" = "true" ]; then
             TASKS+=(lintStandardRelease)
           fi
           sh ./gradlew --parallel --build-cache "${TASKS[@]}"

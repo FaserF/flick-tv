@@ -245,56 +245,67 @@ class WirePGConnection:
 
     def simple_query(self, query: str) -> tuple[list[tuple[Any, ...]], int]:
         with self._lock:
+            if self.closed:
+                raise ConnectionError("PostgreSQL connection is closed")
             payload = query.encode("utf-8") + b"\x00"
-            self._send_msg(b"Q", payload)
             rows: list[tuple[Any, ...]] = []
             col_oids: list[int] = []
             rowcount = 0
             err_text: str | None = None
 
-            while True:
-                mtype, body = self._read_msg()
-                if mtype == "T":
-                    ncols = struct.unpack("!H", body[:2])[0]
-                    col_oids = []
-                    pos = 2
-                    for _ in range(ncols):
-                        end = body.find(b"\x00", pos)
-                        pos = end + 1
-                        _tbl, _att, oid, _sz, _mod, _fmt = struct.unpack("!IhIhiH", body[pos : pos + 18])
-                        col_oids.append(oid)
-                        pos += 18
-                elif mtype == "D":
-                    ncols = struct.unpack("!H", body[:2])[0]
-                    pos = 2
-                    row_vals: list[Any] = []
-                    for c_idx in range(ncols):
-                        clen = struct.unpack("!i", body[pos : pos + 4])[0]
-                        pos += 4
-                        if clen == -1:
-                            row_vals.append(None)
-                        else:
-                            raw = body[pos : pos + clen].decode("utf-8", errors="replace")
-                            pos += clen
-                            oid = col_oids[c_idx] if c_idx < len(col_oids) else 25
-                            if oid in (20, 21, 23):
-                                row_vals.append(int(raw))
-                            elif oid in (700, 701, 1700):
-                                row_vals.append(float(raw))
-                            elif oid == 16:
-                                row_vals.append(raw in ("t", "true", "TRUE", "1"))
+            try:
+                self._send_msg(b"Q", payload)
+                while True:
+                    mtype, body = self._read_msg()
+                    if mtype == "T":
+                        ncols = struct.unpack("!H", body[:2])[0]
+                        col_oids = []
+                        pos = 2
+                        for _ in range(ncols):
+                            end = body.find(b"\x00", pos)
+                            pos = end + 1
+                            _tbl, _att, oid, _sz, _mod, _fmt = struct.unpack("!IhIhiH", body[pos : pos + 18])
+                            col_oids.append(oid)
+                            pos += 18
+                    elif mtype == "D":
+                        ncols = struct.unpack("!H", body[:2])[0]
+                        pos = 2
+                        row_vals: list[Any] = []
+                        for c_idx in range(ncols):
+                            clen = struct.unpack("!i", body[pos : pos + 4])[0]
+                            pos += 4
+                            if clen == -1:
+                                row_vals.append(None)
                             else:
-                                row_vals.append(raw)
-                    rows.append(tuple(row_vals))
-                elif mtype == "C":
-                    tag = body.rstrip(b"\x00").decode("utf-8", errors="replace")
-                    parts = tag.split()
-                    if parts and parts[-1].isdigit():
-                        rowcount = int(parts[-1])
-                elif mtype == "E":
-                    err_text = self._parse_error(body)
-                elif mtype == "Z":
-                    break
+                                raw = body[pos : pos + clen].decode("utf-8", errors="replace")
+                                pos += clen
+                                oid = col_oids[c_idx] if c_idx < len(col_oids) else 25
+                                if oid in (20, 21, 23):
+                                    row_vals.append(int(raw))
+                                elif oid in (700, 701, 1700):
+                                    row_vals.append(float(raw))
+                                elif oid == 16:
+                                    row_vals.append(raw in ("t", "true", "TRUE", "1"))
+                                else:
+                                    row_vals.append(raw)
+                        rows.append(tuple(row_vals))
+                    elif mtype == "C":
+                        tag = body.rstrip(b"\x00").decode("utf-8", errors="replace")
+                        parts = tag.split()
+                        if parts and parts[-1].isdigit():
+                            rowcount = int(parts[-1])
+                    elif mtype == "E":
+                        err_text = self._parse_error(body)
+                    elif mtype == "Z":
+                        break
+            except (OSError, ConnectionError, struct.error):
+                # Wire stream may be desynchronized; mark closed so pooled callers reconnect cleanly.
+                self.closed = True
+                try:
+                    self._sock.close()
+                except Exception as close_exc:
+                    log.debug("PG socket close after error failed for %s:%s/%s: %s", self.host, self.port, self.dbname, close_exc)
+                raise
 
             if err_text is not None:
                 raise RuntimeError(err_text)
@@ -310,13 +321,19 @@ class WirePGConnection:
         pass
 
     def close(self) -> None:
-        if not self.closed:
+        with self._lock:
+            if self.closed:
+                return
             self.closed = True
             try:
                 self._send_msg(b"X", b"")
-                self._sock.close()
-            except Exception:
-                pass
+            except Exception as exc:
+                log.debug("PG terminate send failed for %s:%s/%s: %s", self.host, self.port, self.dbname, exc)
+            finally:
+                try:
+                    self._sock.close()
+                except Exception as exc:
+                    log.debug("PG socket close failed for %s:%s/%s: %s", self.host, self.port, self.dbname, exc)
 
 
 _POOL_LOCK = threading.Lock()
@@ -329,12 +346,19 @@ def get_pooled_pg(dbname: str = "hermes_memory", timeout: float = 2.5) -> WirePG
     with _POOL_LOCK:
         existing = _SHARED_CONNS.get(dbname)
         if existing and not existing.closed:
+            if not existing._lock.acquire(blocking=False):
+                # In-flight query owns the wire lock; avoid interrupting or closing it.
+                return existing
+            existing._lock.release()
             try:
                 existing.simple_query("SELECT 1")
                 return existing
-            except Exception:
+            except Exception as exc:
+                log.debug("PG pooled health check failed for %s: %s", dbname, exc)
                 existing.close()
                 _SHARED_CONNS.pop(dbname, None)
+        elif existing is not None:
+            _SHARED_CONNS.pop(dbname, None)
 
         now = time.monotonic()
         if now - _FAILED_AT.get(dbname, 0.0) < 15.0:

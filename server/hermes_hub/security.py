@@ -49,6 +49,25 @@ ALLOWED_TAILNET_SUBNETS = [
 ]
 
 
+def _check_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address, *, allow_tailnet: bool) -> tuple[bool, str]:
+    """Classify an IP address, unwrapping IPv4-mapped IPv6 literals first."""
+    mapped = getattr(ip, "ipv4_mapped", None)
+    if mapped is not None:
+        ip = mapped
+    if ip.is_loopback:
+        return False, f"Loopback IP prohibited: {ip}"
+    if ip.is_link_local:
+        return False, f"Link-local IP prohibited: {ip}"
+    if any(ip in net for net in ALLOWED_TAILNET_SUBNETS):
+        if allow_tailnet:
+            return True, "Allowed Tailnet IP"
+        return False, f"Disallowed Tailnet IP: {ip}"
+    for blocked in BLOCKED_IP_NETWORKS:
+        if ip in blocked:
+            return False, f"Private / reserved IP range prohibited: {ip}"
+    return True, "Public IP permitted"
+
+
 def is_safe_url(url: str, allow_tailnet: bool = True) -> tuple[bool, str]:
     """Validate that a URL is safe from SSRF attacks.
 
@@ -80,22 +99,10 @@ def is_safe_url(url: str, allow_tailnet: bool = True) -> tuple[bool, str]:
     if not allow_tailnet and (hostname.endswith(".localhost") or hostname == "localhost"):
         return False, "Tailnet destination disallowed in this context"
 
-    # Check IP addresses directly
+    # Check IP addresses directly (unwrapping IPv4-mapped IPv6 like ::ffff:10.0.0.1)
     try:
         ip = ipaddress.ip_address(hostname)
-        if ip.is_loopback:
-            return False, "Loopback IP prohibited"
-        if ip.is_link_local:
-            return False, "Link-local IP prohibited"
-
-        if allow_tailnet and any(ip in net for net in ALLOWED_TAILNET_SUBNETS):
-            return True, "Allowed Tailnet IP"
-
-        for blocked in BLOCKED_IP_NETWORKS:
-            if ip in blocked:
-                return False, f"Private / reserved IP range prohibited: {ip}"
-
-        return True, "Public IP permitted"
+        return _check_ip(ip, allow_tailnet=allow_tailnet)
     except ValueError as exc:
         log.debug("Host %s is not an IP literal, resolving DNS: %s", hostname, exc)
 
@@ -107,17 +114,9 @@ def is_safe_url(url: str, allow_tailnet: bool = True) -> tuple[bool, str]:
         for addr in addrs:
             ip_str = addr[4][0]
             ip = ipaddress.ip_address(ip_str)
-            if ip.is_loopback:
-                return False, f"Domain resolves to loopback IP: {ip_str}"
-            if ip.is_link_local:
-                return False, f"Domain resolves to link-local IP: {ip_str}"
-            if allow_tailnet and any(ip in net for net in ALLOWED_TAILNET_SUBNETS):
-                continue
-            if not allow_tailnet and any(ip in net for net in ALLOWED_TAILNET_SUBNETS):
-                return False, f"Domain resolves to disallowed Tailnet IP: {ip_str}"
-            for blocked in BLOCKED_IP_NETWORKS:
-                if ip in blocked:
-                    return False, f"Domain resolves to private/reserved IP: {ip_str}"
+            safe, reason = _check_ip(ip, allow_tailnet=allow_tailnet)
+            if not safe:
+                return False, f"Domain resolves to blocked address ({reason})"
     except socket.gaierror:
         # If DNS resolution fails, allow trusted tailnet or hub.example.com domains when allow_tailnet=True
         if allow_tailnet and hostname.endswith((".localhost", ".hub.example.com")):

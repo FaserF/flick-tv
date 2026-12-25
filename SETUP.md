@@ -4,11 +4,20 @@ Flick supports Android TV and Google TV devices running Android 8.0 or later.
 
 ## Install and choose HOME
 
-1. Download `Flick-TV-<version>.apk` from the [latest release](https://github.com/alphasixtyfive/flick-tv/releases/latest) and install it with Android’s installer or ADB.
+1. Download `Smart-Home-Launcher-<version>.apk` from the [latest release](https://github.com/FaserF/smarthome-launcher/releases/latest) and install it with Android’s installer or ADB.
 2. Open Flick from the app list, then choose it in Android's Home/default-app settings.
 3. Check Home, Back, app launch and return with the physical remote.
 
-Flick TV's Android application ID is `app.flick.tv`. Updates must use the same signing certificate as the installed app.
+Smart Home Launcher's Android application ID is `de.fabiseitz.launcher`. Updates must use the same signing certificate as the installed app.
+
+To build from source with flavor-qualified Gradle tasks:
+
+```sh
+./gradlew --no-daemon testStandardDebugUnitTest testFullFleetDebugUnitTest
+./gradlew --no-daemon -PtvOnly=true -PtargetAbi=armeabi-v7a assembleStandardRelease
+./gradlew --no-daemon -PtvOnly=false -PtargetAbi=arm64-v8a assembleStandardRelease assembleFullFleetRelease
+./gradlew --no-daemon :app-desktop:test
+```
 
 ### Moving from Flick 0.2.32 or earlier
 

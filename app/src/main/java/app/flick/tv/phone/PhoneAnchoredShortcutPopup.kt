@@ -96,7 +96,7 @@ fun PhoneAnchoredShortcutPopup(
 
     val containerWPx = if (containerSize.width > 0) containerSize.width.toFloat() else with(density) { config.screenWidthDp.dp.toPx() }
     val containerHPx = if (containerSize.height > 0) containerSize.height.toFloat() else with(density) { config.screenHeightDp.dp.toPx() }
-    val popupW = 276.dp
+    val popupW = 304.dp
     val popupWPx = if (popupSize.width > 0) popupSize.width.toFloat() else with(density) { popupW.toPx() }
     val estHeightDp = 120 + (if (badge != null) 72 else 0) + (if (shortcuts.isNotEmpty()) 12 + shortcuts.size * 44 else 0) +
         (if (suggestions.isNotEmpty()) 28 + suggestions.size * 46 else 0)
@@ -219,10 +219,15 @@ fun PhoneAnchoredShortcutPopup(
                                 if (scBmp != null) Image(bitmap = scBmp, contentDescription = null, modifier = Modifier.size(22.dp).clip(CircleShape))
                                 else Icon(Icons.Rounded.Bolt, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                                 Text(sc.shortLabel, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                Icon(
-                                    Icons.Rounded.Add, "Pin shortcut", tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(24.dp).clip(CircleShape).clickable { PhoneHaptics.confirm(view); onPinShortcut(sc); onDismiss() }.padding(2.dp),
-                                )
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.size(48.dp).clip(CircleShape).clickable { PhoneHaptics.confirm(view); onPinShortcut(sc); onDismiss() },
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Add, "Pin shortcut", tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
                             }
                             if (idx < shortcuts.lastIndex) {
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), modifier = Modifier.padding(horizontal = 14.dp))
@@ -260,7 +265,7 @@ fun PhoneAnchoredShortcutPopup(
 
             ExpressiveSplitCard {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -298,9 +303,14 @@ private fun PopupHeaderPill(title: String, pwaBadge: String?, onClose: () -> Uni
             }
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest).clickable(onClick = onClose),
+                modifier = Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClose),
             ) {
-                Icon(Icons.Rounded.Close, "Close menu", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                ) {
+                    Icon(Icons.Rounded.Close, "Close menu", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                }
             }
         }
     }
@@ -364,8 +374,10 @@ private fun PopupActionCircle(
     onClick: () -> Unit,
 ) {
     val bg = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(40.dp).clip(CircleShape).background(bg).clickable(onClick = onClick)) {
-        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(19.dp))
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClick)) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(40.dp).clip(CircleShape).background(bg)) {
+            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(19.dp))
+        }
     }
 }
 

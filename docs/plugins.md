@@ -2,7 +2,7 @@
 
 SmartHome Launcher (`GPL-3.0-only`) includes a Home Assistant-style plugin system (`schema_version: "1.0"`)
 shared across Android TV, Android smartphones/tablets, Windows Desktop, React Web SPA, and Media Hub / Hermes Hub
-via the `de.faserf:plugin-core:9.2.0` runtime.
+via the `de.faserf:plugin-core:10.0.0` (Android) / `10.1.0` (Desktop) runtime.
 
 ---
 
@@ -44,7 +44,7 @@ enable/disable, export/import JSON configs, reset to defaults, or apply AI custo
 
 ---
 
-## Embedded Rhino JVM JS Sandbox (`plugin-core:9.2.0`) & Node 24 Server Host
+## Embedded Rhino JVM JS Sandbox (`plugin-core:10.0.0` / `10.1.0`) & Node 24 Server Host
 
 Third-party GitHub and AI-generated plugins execute real JavaScript on **every** platform:
 

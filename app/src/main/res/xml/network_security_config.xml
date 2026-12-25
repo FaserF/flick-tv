@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SmartHome Launcher allows users to connect to self-hosted Home Assistant, Jellyfin,
+  and DLNA/Cast servers entered as LAN IPv4 addresses over HTTP. Android's domain-config
+  does not support CIDR/IP wildcards, so cleartext remains permitted at base-config while
+  explicitly trusting system CAs only (disallowing user-installed MITM CAs in release builds).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
