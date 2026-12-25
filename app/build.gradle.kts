@@ -165,6 +165,7 @@ dependencies {
     implementation(project(":feature:google-home"))
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.fragment:fragment-ktx:1.8.6")
     implementation("de.faserf:updater-core:10.0.0")
     implementation("de.faserf:updater-ui:10.0.0")
     implementation("de.faserf:virtual-apps-core:10.0.0")
