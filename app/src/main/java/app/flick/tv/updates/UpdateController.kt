@@ -118,7 +118,7 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
     suspend fun loadInstalledReleaseNotes(ownerRepo: String): Pair<String?, List<ChangelogEntry>> =
         UpdateSilentInstallHelper.loadInstalledReleaseNotes(app, repository, prefs, ownerRepo)
 
-    /** One-tap download -> verify -> install flow used by the Morphe/Revera Update Available modal. */
+    /** One-tap download -> verify -> install flow used by the Update Available modal. */
     fun downloadAndInstall(onPermissionRequired: (Intent) -> Unit, ignoreMetered: Boolean = false) {
         if (!canInstall() || busy()) return
         if (state.value.phase == UpdatePhase.Ready) {

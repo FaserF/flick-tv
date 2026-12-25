@@ -39,7 +39,7 @@ import kotlinx.coroutines.launch
 /**
  * Responsive 4-step Setup & Full Categorized Permission Matrix Wizard for Phone & Android TV:
  * 1. Welcome
- * 2. Live ~30-Permission Matrix (Core, Tasker Pro, OEM & Android 17/18, Privileged)
+ * 2. Live ~30-Permission Matrix (Core, Automation Pro, OEM & Android 17/18, Privileged)
  *    with expandable Why & How-To-Grant guides, Restricted Settings callout, ADB copy, and 1-Tap Auto-Grant
  * 3. Optional QR / HA SSO Pairing
  * 4. Restore Backup / Ready
