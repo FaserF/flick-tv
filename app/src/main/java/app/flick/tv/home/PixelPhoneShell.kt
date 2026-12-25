@@ -314,132 +314,141 @@ fun PixelPhoneShell(
                             .padding(horizontal = if (phoneCfg.compactMargins) 6.dp else 14.dp, vertical = if (viewportMetrics.isLandscape) 6.dp else 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
-                            val phoneHeader: @Composable () -> Unit = {
-                                PhoneAtAGlanceHeader(
-                                    weather = weather, haConfigured = cfg.haConfigured, aiLabel = aiLabel,
-                                    playbackController = playbackController, haEntities = haEntities,
-                                    onExpandPlayer = { oneHandPulledDown = false; playerExpanded = true },
-                                    onOpenAtAGlance = { oneHandPulledDown = false; showSmartHomeSheet = true },
-                                    onOpenSetup = { oneHandPulledDown = false; onOpenQrLogin() },
-                                    extraPill = ecosystem?.let { eco -> { AgyConditionalAlertPill(eco, cfg) { eco.openOverlay(EcosystemOverlay.Agents()) } } },
-                                    clockStyle = phoneCfg.clockStyle,
-                                )
-                            }
-                            if (heroBrowse != null) heroBrowse.PhoneHeader(!drawerSettledOpen && !editMode, phoneHeader) else phoneHeader()
-                            Column(modifier = Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                                HorizontalPager(state = pagerState, userScrollEnabled = !draggingTile, modifier = Modifier.fillMaxWidth().weight(1f)) { pageIdx ->
-                                    if (pageIdx == 0) {
-                                        val videoFlow = remember(ecosystem) { ecosystem?.videoHubController?.uiState?.map { it.recommendedItems + it.subscriptionItems }?.distinctUntilChanged() }
-                                        val videoItems by (videoFlow?.collectAsStateWithLifecycle(initialValue = emptyList()) ?: remember { mutableStateOf(emptyList()) })
-                                        val jfFlow = remember(ecosystem) { ecosystem?.mediaTabRepo?.state?.map { it.jfRecs }?.distinctUntilChanged() }
-                                        val jfRecs by (jfFlow?.collectAsStateWithLifecycle(initialValue = emptyList()) ?: remember { mutableStateOf(emptyList()) })
-                                        PhoneMinusOneDashboard(
-                                            metrics = viewportMetrics,
-                                            playbackController = playbackController,
-                                            haEntities = haEntities,
-                                            videoItems = videoItems,
-                                            jellyfinRecs = jfRecs,
-                                            ecoConfig = cfg,
-                                            onToggleHaEntity = { entity -> scope.launch { ecosystem?.haLiveRepo?.toggle(entity.entityId) } },
-                                            onOpenMusic = { ecosystem?.openOverlay(EcosystemOverlay.Music) },
-                                            onOpenVideoItem = { vid -> scope.launch { ecosystem?.videoHubController?.playVideo(vid) } },
-                                            onOpenJellyfinItem = { rec ->
-                                                if (onOpenCinemaItem != null) onOpenCinemaItem(rec.id)
-                                                else {
-                                                    val intent = de.faserf.cinema.player.CinemaPlayerIntentBuilder.playItem(context, "", rec.id, rec.title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                    runCatching { context.startActivity(intent) }
+                        val minusOneProgress = (1f - (pagerState.currentPage + pagerState.currentPageOffsetFraction)).coerceIn(0f, 1f)
+                        val showHomeChrome = minusOneProgress < 0.99f
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                            HorizontalPager(
+                                state = pagerState,
+                                userScrollEnabled = !draggingTile,
+                                modifier = Modifier.fillMaxSize(),
+                            ) { pageIdx ->
+                                if (pageIdx == 0) {
+                                    val videoFlow = remember(ecosystem) { ecosystem?.videoHubController?.uiState?.map { it.recommendedItems + it.subscriptionItems }?.distinctUntilChanged() }
+                                    val videoItems by (videoFlow?.collectAsStateWithLifecycle(initialValue = emptyList()) ?: remember { mutableStateOf(emptyList()) })
+                                    val jfFlow = remember(ecosystem) { ecosystem?.mediaTabRepo?.state?.map { it.jfRecs }?.distinctUntilChanged() }
+                                    val jfRecs by (jfFlow?.collectAsStateWithLifecycle(initialValue = emptyList()) ?: remember { mutableStateOf(emptyList()) })
+                                    PhoneMinusOneDashboard(
+                                        metrics = viewportMetrics,
+                                        playbackController = playbackController,
+                                        haEntities = haEntities,
+                                        videoItems = videoItems,
+                                        jellyfinRecs = jfRecs,
+                                        ecoConfig = cfg,
+                                        onToggleHaEntity = { entity -> scope.launch { ecosystem?.haLiveRepo?.toggle(entity.entityId) } },
+                                        onOpenMusic = { ecosystem?.openOverlay(EcosystemOverlay.Music) },
+                                        onOpenVideoItem = { vid -> scope.launch { ecosystem?.videoHubController?.playVideo(vid) } },
+                                        onOpenJellyfinItem = { rec ->
+                                            if (onOpenCinemaItem != null) onOpenCinemaItem(rec.id)
+                                            else {
+                                                val intent = de.faserf.cinema.player.CinemaPlayerIntentBuilder.playItem(context, "", rec.id, rec.title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                runCatching { context.startActivity(intent) }
+                                            }
+                                        },
+                                        onRequestHandoff = { payload -> ecosystem?.universalHandoff?.openPicker(payload) },
+                                        onOpenHomeAssistant = { showSmartHomeSheet = true },
+                                        agentsCard = ecosystem?.let { eco -> { AgyMinusOneCardHost(eco, cfg) { eco.openOverlay(EcosystemOverlay.Agents()) } } },
+                                        pluginShelvesSlot = ecosystem?.let { eco ->
+                                            {
+                                                val shelves by eco.pluginRuntime.shelves.collectAsStateWithLifecycle()
+                                                LaunchedEffect(cfg.streamingHubEnabled, cfg.messagingHubEnabled, cfg.appStoreEnabled, cfg.googleHomeEnabled) { eco.pluginRuntime.refreshShelves() }
+                                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    app.flick.tv.PluginOverlayQuickBar(cfg, false, 0.dp, eco::openOverlay)
+                                                    app.flick.tv.PluginShelvesSection(shelves, false, 0.dp, { uri -> app.flick.tv.dispatchPluginDeepLink(context, eco, uri) })
                                                 }
-                                            },
-                                            onRequestHandoff = { payload -> ecosystem?.universalHandoff?.openPicker(payload) },
-                                            onOpenHomeAssistant = { showSmartHomeSheet = true },
-                                            agentsCard = ecosystem?.let { eco -> { AgyMinusOneCardHost(eco, cfg) { eco.openOverlay(EcosystemOverlay.Agents()) } } },
-                                            pluginShelvesSlot = ecosystem?.let { eco ->
-                                                {
-                                                    val shelves by eco.pluginRuntime.shelves.collectAsStateWithLifecycle()
-                                                    LaunchedEffect(cfg.streamingHubEnabled, cfg.messagingHubEnabled, cfg.appStoreEnabled, cfg.googleHomeEnabled) { eco.pluginRuntime.refreshShelves() }
-                                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                        app.flick.tv.PluginOverlayQuickBar(cfg, false, 0.dp, eco::openOverlay)
-                                                        app.flick.tv.PluginShelvesSection(shelves, false, 0.dp, { uri -> app.flick.tv.dispatchPluginDeepLink(context, eco, uri) })
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                } else {
+                                    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                                        val phoneHeader: @Composable () -> Unit = {
+                                            PhoneAtAGlanceHeader(
+                                                weather = weather, haConfigured = cfg.haConfigured, aiLabel = aiLabel,
+                                                playbackController = playbackController, haEntities = haEntities,
+                                                onExpandPlayer = { oneHandPulledDown = false; playerExpanded = true },
+                                                onOpenAtAGlance = { oneHandPulledDown = false; showSmartHomeSheet = true },
+                                                onOpenSetup = { oneHandPulledDown = false; onOpenQrLogin() },
+                                                extraPill = ecosystem?.let { eco -> { AgyConditionalAlertPill(eco, cfg) { eco.openOverlay(EcosystemOverlay.Agents()) } } },
+                                                clockStyle = phoneCfg.clockStyle,
+                                            )
+                                        }
+                                        if (heroBrowse != null) heroBrowse.PhoneHeader(!drawerSettledOpen && !editMode, phoneHeader) else phoneHeader()
+                                        Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp)) {
+                                            PhoneWorkspaceGrid(
+                                                pageIndex = pageIdx - 1,
+                                                items = workspace.items,
+                                                appsByPkg = appsByPkg,
+                                                badges = badges,
+                                                config = effectivePhoneCfg,
+                                                widgetHost = widgetHost,
+                                                resizingWidgetId = resizingWidgetId,
+                                                viewportMetrics = viewportMetrics,
+                                                onSetResizingWidget = { resizingWidgetId = it },
+                                                onResizeWidget = { id, sx, sy -> workspaceStore.update { PhoneWorkspaceOps.resizeWidgetClamped(it, id, sx, sy, effectiveCols, effectiveRows) } },
+                                                onRemoveItem = { id -> workspaceStore.update { PhoneWorkspaceOps.removeItem(it, id) } },
+                                                onMoveOrMerge = { id, p, x, y -> workspaceStore.update { PhoneWorkspaceOps.moveItemOrMergeFolder(it, id, p, x, y, effectiveCols, effectiveRows) } },
+                                                onDropToDock = { itemId, localDrop ->
+                                                    val dockRect = dockRootRect ?: return@PhoneWorkspaceGrid false
+                                                    val gridBottomThreshold = screenHeightPx - dockRect.height - 64f
+                                                    if (localDrop.y >= gridBottomThreshold) {
+                                                        val slotW = (dockRect.width / phoneCfg.dockSlots.coerceIn(4, 7)).coerceAtLeast(1f)
+                                                        val slotIdx = (localDrop.x / slotW).toInt().coerceIn(0, phoneCfg.dockSlots - 1)
+                                                        workspaceStore.update { PhoneWorkspaceOps.moveItemToDockSlot(it, itemId, slotIdx) }
+                                                        PhoneHaptics.confirm(view)
+                                                        true
+                                                    } else false
+                                                },
+                                                onLaunchApp = launchWithReveal,
+                                                onLaunchShortcut = { sc, rect -> oneHandPulledDown = false; PhoneShortcuts.launchPinned(context, sc.packageName, sc.shortcutId, sc.intentUri, view, rect) },
+                                                onLongPressApp = { entry, _, rect -> oneHandPulledDown = false; popupTarget = PhonePopupTarget(entry, rect) },
+                                                onOpenFolder = { folder, rect -> oneHandPulledDown = false; openFolder = PhoneOpenFolderTarget.Grid(folder, rect) },
+                                                onEmptyLongPress = { editMode = true },
+                                                onEmptyDoubleTap = {
+                                                    if (oneHandPulledDown) oneHandPulledDown = false else when (phoneCfg.doubleTapAction) {
+                                                        PhoneDoubleTapAction.LOCK_SCREEN -> if (!PhoneSystemActions.tryLockScreen()) showLockOptIn = true
+                                                        PhoneDoubleTapAction.HERMES_AI -> DeviceModeHelper.launchAiAssistant(context, cfg, onOpenHermes)
+                                                        PhoneDoubleTapAction.HA_QUICK_CONTROL -> showSmartHomeSheet = true
+                                                        PhoneDoubleTapAction.NONE -> Unit
                                                     }
+                                                },
+                                                onDragStateChanged = { draggingTile = it },
+                                            )
+                                        }
+                                        Row(modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 4.dp), horizontalArrangement = Arrangement.Center) {
+                                            repeat(totalPagerPages) { idx ->
+                                                Box(Modifier.padding(horizontal = 4.dp).size(if (pagerState.currentPage == idx) 7.dp else 5.dp).clip(CircleShape).background(if (pagerState.currentPage == idx) Color.White else Color(0x66FFFFFF)))
+                                            }
+                                        }
+                                        if (showHomeChrome) {
+                                            Column(
+                                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                                modifier = Modifier.graphicsLayer {
+                                                    alpha = (1f - minusOneProgress * 1.15f).coerceIn(0f, 1f)
+                                                    translationY = minusOneProgress * 90.dp.toPx()
+                                                },
+                                            ) {
+                                                if (playbackController != null && !editMode) {
+                                                    ImmersiveMiniPlayer(
+                                                        controller = playbackController,
+                                                        tier = glassTier,
+                                                        onExpand = { oneHandPulledDown = false; playerExpanded = true },
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                    )
                                                 }
-                                            },
-                                        )
-                                    } else {
-                                        PhoneWorkspaceGrid(
-                                            pageIndex = pageIdx - 1,
-                                            items = workspace.items,
-                                            appsByPkg = appsByPkg,
-                                            badges = badges,
-                                            config = effectivePhoneCfg,
-                                            widgetHost = widgetHost,
-                                            resizingWidgetId = resizingWidgetId,
-                                            viewportMetrics = viewportMetrics,
-                                            onSetResizingWidget = { resizingWidgetId = it },
-                                            onResizeWidget = { id, sx, sy -> workspaceStore.update { PhoneWorkspaceOps.resizeWidgetClamped(it, id, sx, sy, effectiveCols, effectiveRows) } },
-                                            onRemoveItem = { id -> workspaceStore.update { PhoneWorkspaceOps.removeItem(it, id) } },
-                                            onMoveOrMerge = { id, p, x, y -> workspaceStore.update { PhoneWorkspaceOps.moveItemOrMergeFolder(it, id, p, x, y, effectiveCols, effectiveRows) } },
-                                            onDropToDock = { itemId, localDrop ->
-                                                val dockRect = dockRootRect ?: return@PhoneWorkspaceGrid false
-                                                val gridBottomThreshold = screenHeightPx - dockRect.height - 64f
-                                                if (localDrop.y >= gridBottomThreshold) {
-                                                    val slotW = (dockRect.width / phoneCfg.dockSlots.coerceIn(4, 7)).coerceAtLeast(1f)
-                                                    val slotIdx = (localDrop.x / slotW).toInt().coerceIn(0, phoneCfg.dockSlots - 1)
-                                                    workspaceStore.update { PhoneWorkspaceOps.moveItemToDockSlot(it, itemId, slotIdx) }
-                                                    PhoneHaptics.confirm(view)
-                                                    true
-                                                } else false
-                                            },
-                                            onLaunchApp = launchWithReveal,
-                                            onLaunchShortcut = { sc, rect -> oneHandPulledDown = false; PhoneShortcuts.launchPinned(context, sc.packageName, sc.shortcutId, sc.intentUri, view, rect) },
-                                            onLongPressApp = { entry, _, rect -> oneHandPulledDown = false; popupTarget = PhonePopupTarget(entry, rect) },
-                                            onOpenFolder = { folder, rect -> oneHandPulledDown = false; openFolder = PhoneOpenFolderTarget.Grid(folder, rect) },
-                                            onEmptyLongPress = { editMode = true },
-                                            onEmptyDoubleTap = {
-                                                if (oneHandPulledDown) oneHandPulledDown = false else when (phoneCfg.doubleTapAction) {
-                                                    PhoneDoubleTapAction.LOCK_SCREEN -> if (!PhoneSystemActions.tryLockScreen()) showLockOptIn = true
-                                                    PhoneDoubleTapAction.HERMES_AI -> DeviceModeHelper.launchAiAssistant(context, cfg, onOpenHermes)
-                                                    PhoneDoubleTapAction.HA_QUICK_CONTROL -> showSmartHomeSheet = true
-                                                    PhoneDoubleTapAction.NONE -> Unit
+                                                if (editMode) {
+                                                    PhoneHomeEditBar(
+                                                        onWallpapers = { editMode = false; onOpenWallpaperPicker?.invoke() ?: onOpenSettings() },
+                                                        onWidgets = { editMode = false; widgetFilterPkg = null; showWidgetPicker = true },
+                                                        onHomeSettings = { editMode = false; onOpenHomeSettings?.invoke() ?: onOpenSettings() },
+                                                        onAddPage = { workspaceStore.update { it.copy(pageCount = it.pageCount + 1) } },
+                                                        onDone = { editMode = false },
+                                                    )
                                                 }
-                                            },
-                                            onDragStateChanged = { draggingTile = it },
-                                        )
+                                                if (!viewportMetrics.useSideDockRail) dockBlock(false)
+                                            }
+                                        }
                                     }
                                 }
-                                Row(modifier = Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.Center) {
-                                    repeat(totalPagerPages) { idx ->
-                                        Box(Modifier.padding(horizontal = 4.dp).size(if (pagerState.currentPage == idx) 7.dp else 5.dp).clip(CircleShape).background(if (pagerState.currentPage == idx) Color.White else Color(0x66FFFFFF)))
-                                    }
-                                }
-                            }
-
-                            val minusOneProgress = (1f - (pagerState.currentPage + pagerState.currentPageOffsetFraction)).coerceIn(0f, 1f)
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.graphicsLayer {
-                                    alpha = (1f - minusOneProgress * 1.15f).coerceIn(0f, 1f)
-                                    translationY = minusOneProgress * 120.dp.toPx()
-                                },
-                            ) {
-                                if (playbackController != null && !editMode) {
-                                    ImmersiveMiniPlayer(
-                                        controller = playbackController,
-                                        tier = glassTier,
-                                        onExpand = { oneHandPulledDown = false; playerExpanded = true },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                }
-                                if (editMode) {
-                                    PhoneHomeEditBar(
-                                        onWallpapers = { editMode = false; onOpenWallpaperPicker?.invoke() ?: onOpenSettings() },
-                                        onWidgets = { editMode = false; widgetFilterPkg = null; showWidgetPicker = true },
-                                        onHomeSettings = { editMode = false; onOpenHomeSettings?.invoke() ?: onOpenSettings() },
-                                        onAddPage = { workspaceStore.update { it.copy(pageCount = it.pageCount + 1) } },
-                                        onDone = { editMode = false },
-                                    )
-                                }
-                                if (!viewportMetrics.useSideDockRail) dockBlock(false)
                             }
                         }
                         if (viewportMetrics.useSideDockRail) dockBlock(true)

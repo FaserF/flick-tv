@@ -15,9 +15,11 @@ import de.faserf.automation.AutomationEvent
 import de.faserf.automation.AutomationKeyValueStore
 import de.faserf.automation.AutomationRule
 import de.faserf.automation.AutomationRuleStore
+import de.faserf.automation.AutomationVariableStore
 import de.faserf.automation.IntentTargetKind
 import de.faserf.automation.MediaActionKind
 import de.faserf.automation.PermissionsHealthInspector
+import de.faserf.automation.SensorGestureKind
 import de.faserf.automation.SmartAutomationPresets
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
@@ -71,16 +73,20 @@ object AutomationRuntimeBridge {
         this.mqttClient = mqtt
         this.activeScope = scope
         if (engine == null) {
-            val ruleStore = AutomationRuleStore(PrefsAutomationStore(ctx))
+            val kv = PrefsAutomationStore(ctx)
+            val ruleStore = AutomationRuleStore(kv)
             val eng = AutomationEngine(
                 scope = scope,
                 executor = AutomationActionExecutor(::executeAction),
                 ruleStore = ruleStore,
+                variables = AutomationVariableStore(kv),
             )
             if (eng.rules.value.isEmpty()) {
                 eng.setRules(SmartAutomationPresets.all())
             }
             engine = eng
+            AutomationSensorMonitor.syncWithRules(ctx, eng.rules.value)
+            AutomationScheduleReceiver.syncWithRules(ctx, eng.rules.value)
         }
         FaserfLogger.i(TAG, "AutomationRuntimeBridge initialized (${engine?.rules?.value?.size ?: 0} rules)")
     }
@@ -119,7 +125,27 @@ object AutomationRuntimeBridge {
 
     fun dispatchCustomBroadcast(action: String) {
         if (action.isBlank()) return
-        evaluateAsync(AutomationEvent(shortcutOrNfcId = action, hourOfDay = currentHour()))
+        evaluateAsync(AutomationEvent(broadcastAction = action, shortcutOrNfcId = action, hourOfDay = currentHour()))
+    }
+
+    fun dispatchSensorGesture(kind: SensorGestureKind, value: Float) {
+        evaluateAsync(AutomationEvent(sensorGesture = kind, sensorValue = value, hourOfDay = currentHour()))
+    }
+
+    fun dispatchCronFired(expression: String) {
+        if (expression.isBlank()) return
+        evaluateAsync(AutomationEvent(cronFiredExpression = expression, hourOfDay = currentHour()))
+    }
+
+    fun dispatchQuickTileTapped(slot: Int) {
+        evaluateAsync(AutomationEvent(quickTileSlot = slot, hourOfDay = currentHour()))
+    }
+
+    fun syncMonitors() {
+        val ctx = appContext ?: return
+        val rules = engine?.rules?.value.orEmpty()
+        AutomationSensorMonitor.syncWithRules(ctx, rules)
+        AutomationScheduleReceiver.syncWithRules(ctx, rules)
     }
 
     suspend fun autoGrantAllPermissions(isFullFleet: Boolean = false): Map<String, Boolean> {
@@ -188,7 +214,10 @@ object AutomationRuntimeBridge {
                 ActionStepResult("adb", res.isSuccess, res.getOrDefault(res.exceptionOrNull()?.message.orEmpty()))
             }
             is ActionSpec.HaServiceCall -> executeHaCall(action)
-            else -> ActionStepResult(action::class.java.simpleName, true, "delegated (${rule.id})")
+            else -> {
+                val vars = engine?.variables ?: AutomationVariableStore()
+                AutomationActionExecutors.executeExtended(ctx, action, vars, configStore, adbClient, mqttClient)
+            }
         }
     }
 

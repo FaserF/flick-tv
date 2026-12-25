@@ -149,7 +149,7 @@ fun PhoneMinusOneDashboard(
 
     var briefings by remember { mutableStateOf<List<HermesInsight>>(emptyList()) }
     LaunchedEffect(mode, ecoConfig?.haUrl, ecoConfig?.hermesUrl) {
-        if ((mode == MinusOneMode.BRIEFING || mode == MinusOneMode.GOOGLE) && ecoConfig != null && briefings.isEmpty()) {
+        if (ecoConfig != null && briefings.isEmpty()) {
             briefings = listOf(
                 HermesIntelligenceClient.fetchAutoBriefing(ecoConfig, JSONObject(), false),
                 HermesIntelligenceClient.fetchMovieInsight(ecoConfig),
@@ -161,7 +161,7 @@ fun PhoneMinusOneDashboard(
     val horizontalPad = if (metrics.smallestWidthDp >= 520) 14.dp else 12.dp
     LazyVerticalGrid(
         columns = GridCells.Fixed(bentoCols),
-        contentPadding = PaddingValues(start = horizontalPad, end = horizontalPad, top = 8.dp, bottom = 44.dp),
+        contentPadding = PaddingValues(start = horizontalPad, end = horizontalPad, top = 8.dp, bottom = 28.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = modifier.fillMaxSize(),
@@ -236,7 +236,8 @@ fun PhoneMinusOneDashboard(
             return@LazyVerticalGrid
         }
 
-        // Smart Bento Mode
+        // Unified Pixel Launcher Overview: embedded Google Search & Discover + Smart Bento below
+        googleMinusOneTabItems(context = context, bentoCols = bentoCols, headlines = briefings)
         if (prefsCfg.liveUpdatesEnabled && liveUpdates.isNotEmpty()) {
             item(key = "live_updates_strip", span = { GridItemSpan(bentoCols) }) {
                 PhoneLiveUpdatesStrip(liveUpdates = liveUpdates)

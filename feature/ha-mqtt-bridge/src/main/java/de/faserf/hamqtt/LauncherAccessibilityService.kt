@@ -259,6 +259,43 @@ class LauncherAccessibilityService : AccessibilityService() {
         )
     }
 
+    /** AutoInput helper: clicks the first node matching [text] or its clickable ancestor. */
+    fun clickByText(text: String): Boolean = clickNodeByText(listOf(text))
+
+    /** AutoInput helper: clicks the first node matching full Android view ID (`pkg:id/name`). */
+    fun clickByViewId(viewId: String): Boolean {
+        if (isProtectedForeground() || viewId.isBlank()) return false
+        val root = rootInActiveWindow ?: return false
+        val matches = root.findAccessibilityNodeInfosByViewId(viewId) ?: return false
+        for (node in matches) {
+            var target: AccessibilityNodeInfo? = node
+            while (target != null && !target.isClickable) target = target.parent
+            if (target != null && target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+        }
+        return false
+    }
+
+    /** AutoInput helper: dispatches a normalized swipe gesture encoded as `"x1,y1,x2,y2[,durationMs]"`. */
+    fun performSwipeString(spec: String): Boolean {
+        if (isProtectedForeground()) return false
+        val parts = spec.split(",").mapNotNull { it.trim().toFloatOrNull() }
+        if (parts.size < 4) return false
+        val dm = resources.displayMetrics
+        val path = Path().apply {
+            moveTo(parts[0].coerceIn(0f, 1f) * dm.widthPixels, parts[1].coerceIn(0f, 1f) * dm.heightPixels)
+            lineTo(parts[2].coerceIn(0f, 1f) * dm.widthPixels, parts[3].coerceIn(0f, 1f) * dm.heightPixels)
+        }
+        val duration = parts.getOrNull(4)?.toLong()?.coerceIn(60L, 2_000L) ?: 260L
+        return dispatchGesture(
+            GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0L, duration)).build(),
+            null,
+            null,
+        )
+    }
+
+    /** AutoInput helper: sets text on the currently focused editable field. */
+    fun typeTextIntoFocused(text: String): Boolean = injectText(text)
+
     private fun maybeOverrideStockLauncher(pkg: String) {
         val now = System.currentTimeMillis()
         if (!DefaultHomeOverridePolicy.shouldRedirectToHome(

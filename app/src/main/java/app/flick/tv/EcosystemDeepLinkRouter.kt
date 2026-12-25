@@ -24,7 +24,19 @@ internal object EcosystemDeepLinkRouter {
         ecosystem: FaserfEcosystemHost,
         standalone: Boolean,
     ): Boolean {
-        if (!uri.scheme.equals("faserf-app", ignoreCase = true)) return false
+        val scheme = uri.scheme?.lowercase().orEmpty()
+        if (scheme == "http" || scheme == "https") {
+            return dispatchHttpLink(uri, ecosystem, standalone)
+        }
+        if (scheme == "homeassistant") {
+            ecosystem.openSurfaceById("settings", standalone = standalone)
+            return true
+        }
+        if (scheme == "smarthome-launcher") {
+            val target = uri.host.orEmpty().ifBlank { uri.pathSegments.firstOrNull().orEmpty() }.lowercase()
+            return if (target.isNotBlank()) ecosystem.openSurfaceById(target, standalone = standalone) else false
+        }
+        if (scheme != "faserf-app") return false
         val host = uri.host.orEmpty().ifBlank { uri.pathSegments.firstOrNull().orEmpty() }.lowercase()
         val firstSeg = uri.pathSegments.firstOrNull()?.lowercase().orEmpty()
 
@@ -88,7 +100,62 @@ internal object EcosystemDeepLinkRouter {
                 ecosystem.openOverlay(EcosystemOverlay.IssueReporter, standalone)
                 true
             }
+            "routines", "automation", "automations" -> {
+                ecosystem.openSurfaceById("routines", standalone = standalone)
+                true
+            }
             else -> if (host.isNotBlank()) ecosystem.openSurfaceById(host, standalone = standalone) else false
+        }
+    }
+
+    /** Routes verified public & private HTTP(S) App Links into the appropriate launcher overlay. */
+    fun resolveHttpTarget(host: String, privateBaseHost: String = BuildConfig.APP_LINK_PRIVATE_HOST): String? {
+        val h = host.trim().lowercase().removePrefix("www.")
+        if (h.isEmpty()) return null
+        return when {
+            h == "youtube.com" || h == "m.youtube.com" || h == "youtu.be" -> "video"
+            h == "music.youtube.com" || h == "open.spotify.com" -> "music"
+            h == "t.me" || h == "wa.me" -> "messaging_hub"
+            h == "imdb.com" || h == "themoviedb.org" -> "cinema"
+            privateBaseHost.isNotBlank() && (h == privateBaseHost || h.endsWith(".$privateBaseHost")) -> {
+                val sub = h.removeSuffix(".$privateBaseHost")
+                when {
+                    sub.startsWith("ha") -> "settings"
+                    sub.startsWith("hermes") || sub.startsWith("jarvis") -> "hermes"
+                    sub.startsWith("media") || sub.startsWith("music") -> "music"
+                    sub.startsWith("jellyfin") || sub.startsWith("cinema") -> "cinema"
+                    sub.startsWith("code") || sub.startsWith("wiki") -> "settings"
+                    else -> "settings"
+                }
+            }
+            else -> null
+        }
+    }
+
+    private fun dispatchHttpLink(
+        uri: Uri,
+        ecosystem: FaserfEcosystemHost,
+        standalone: Boolean,
+    ): Boolean {
+        val target = resolveHttpTarget(uri.host.orEmpty()) ?: return false
+        return when (target) {
+            "video" -> {
+                ecosystem.openOverlay(EcosystemOverlay.Video(), standalone)
+                true
+            }
+            "music" -> {
+                ecosystem.openOverlay(EcosystemOverlay.Music, standalone)
+                true
+            }
+            "messaging_hub" -> {
+                ecosystem.openOverlay(EcosystemOverlay.MessagingHub(), standalone)
+                true
+            }
+            "cinema" -> {
+                ecosystem.openOverlay(EcosystemOverlay.Cinema(), standalone)
+                true
+            }
+            else -> ecosystem.openSurfaceById(target, standalone = standalone)
         }
     }
 

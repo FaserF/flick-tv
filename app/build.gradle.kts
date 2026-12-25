@@ -23,6 +23,10 @@ val tvOnly = providers.gradleProperty("tvOnly").orNull?.toBooleanStrictOrNull() 
 val targetAbi = providers.gradleProperty("targetAbi").orNull?.trim()?.takeIf { it.isNotBlank() }
 val overrideVersionName = providers.gradleProperty("overrideVersionName").orNull?.trim()?.takeIf { it.isNotBlank() }
 val overrideVersionCode = providers.gradleProperty("overrideVersionCode").orNull?.trim()?.toIntOrNull()
+val appLinkPrivateHost = providers.gradleProperty("flick.appLinkPrivateHost")
+    .orElse(providers.environmentVariable("FLICK_APP_LINK_HOST"))
+    .orNull?.trim()?.lowercase()?.removePrefix("https://")?.removePrefix("http://")?.trimEnd('/')
+    .orEmpty()
 
 android {
     namespace = "app.flick.tv"
@@ -36,6 +40,9 @@ android {
         resourceConfigurations += listOf("en", "de")
         buildConfigField("Boolean", "TV_ONLY", tvOnly.toString())
         buildConfigField("String", "TARGET_ABI", "\"${targetAbi ?: "universal"}\"")
+        buildConfigField("String", "APP_LINK_PRIVATE_HOST", "\"$appLinkPrivateHost\"")
+        manifestPlaceholders["appLinkPrivateHost"] = appLinkPrivateHost.ifBlank { "smarthome-launcher.invalid" }
+        manifestPlaceholders["appLinkPrivateWildcardHost"] = if (appLinkPrivateHost.isNotBlank()) "*.$appLinkPrivateHost" else "*.smarthome-launcher.invalid"
         if (targetAbi != null) {
             ndk {
                 abiFilters += targetAbi
@@ -147,6 +154,7 @@ dependencies {
     implementation(project(":feature:app-store"))
     implementation(project(":feature:google-home"))
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+    implementation("androidx.biometric:biometric:1.1.0")
     implementation("de.faserf:updater-core:10.0.0")
     implementation("de.faserf:updater-ui:10.0.0")
     implementation("de.faserf:virtual-apps-core:10.0.0")

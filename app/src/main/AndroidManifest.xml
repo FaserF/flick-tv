@@ -225,6 +225,8 @@
                 <data android:scheme="orpheon" android:host="pass" />
                 <data android:scheme="hermes" />
                 <data android:scheme="hermeslink" />
+                <data android:scheme="homeassistant" />
+                <data android:scheme="smarthome-launcher" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -243,12 +245,24 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="faserf-handoff" android:host="tap" />
             </intent-filter>
-            <intent-filter>
+            <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="open.spotify.com" />
                 <data android:scheme="https" android:host="music.youtube.com" />
+                <data android:scheme="https" android:host="youtube.com" />
+                <data android:scheme="https" android:host="www.youtube.com" />
+                <data android:scheme="https" android:host="m.youtube.com" />
+                <data android:scheme="https" android:host="youtu.be" />
+                <data android:scheme="https" android:host="t.me" />
+                <data android:scheme="https" android:host="wa.me" />
+                <data android:scheme="https" android:host="imdb.com" />
+                <data android:scheme="https" android:host="www.imdb.com" />
+                <data android:scheme="https" android:host="themoviedb.org" />
+                <data android:scheme="https" android:host="www.themoviedb.org" />
+                <data android:scheme="https" android:host="${appLinkPrivateHost}" />
+                <data android:scheme="https" android:host="${appLinkPrivateWildcardHost}" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -421,6 +435,13 @@
                 <action android:name="org.unifiedpush.android.connector.NEW_ENDPOINT" />
                 <action android:name="org.unifiedpush.android.connector.UNREGISTERED" />
                 <action android:name="org.unifiedpush.android.connector.REGISTRATION_FAILED" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name=".notifications.NotificationActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="de.faserf.notify.ACTION_BUTTON" />
             </intent-filter>
         </receiver>
         <service

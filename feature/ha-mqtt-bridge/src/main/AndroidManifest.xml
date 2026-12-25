@@ -66,5 +66,56 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name="de.faserf.hamqtt.AutomationScheduleReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name="de.faserf.hamqtt.AutomationTelephonyReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PHONE_STATE" />
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name="de.faserf.hamqtt.AutomationQuickTile1Service"
+            android:exported="true"
+            android:label="Routine 1"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name="de.faserf.hamqtt.AutomationQuickTile2Service"
+            android:exported="true"
+            android:label="Routine 2"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name="de.faserf.hamqtt.AutomationQuickTile3Service"
+            android:exported="true"
+            android:label="Routine 3"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name="de.faserf.hamqtt.controls.SmartHomeControlsProviderService"
+            android:exported="true"
+            android:label="SmartHome &amp; Routines"
+            android:permission="android.permission.BIND_CONTROLS">
+            <intent-filter>
+                <action android:name="android.service.controls.ControlsProviderService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

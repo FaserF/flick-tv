@@ -188,6 +188,19 @@ internal fun buildOsAndLauncherSections(
                             FaserfLocaleManager.syncPlatformPerAppLocale(context, mode)
                         },
                     ),
+                    SettingsEntry.Action(
+                        id = "launcher_language_os",
+                        title = context.getString(R.string.settings_language_os_title),
+                        summary = context.getString(R.string.settings_language_os_summary),
+                        iconKey = "language",
+                        iconTint = SettingsTone.INFO,
+                        keywords = listOf("language", "locale", "android", "system", "sprache"),
+                        onClick = {
+                            runCatching {
+                                context.startActivity(FaserfLocaleManager.buildSystemAppLocaleSettingsIntent(context.packageName))
+                            }
+                        },
+                    ),
                     SettingsEntry.Toggle(
                         id = "dynamic_color",
                         title = "Material You Dynamic Color",

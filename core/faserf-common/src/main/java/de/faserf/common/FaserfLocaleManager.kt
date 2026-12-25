@@ -3,9 +3,12 @@ package de.faserf.common
 
 import android.app.LocaleManager
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Build
 import android.os.LocaleList
+import android.provider.Settings
 import java.util.Locale
 
 /**
@@ -42,26 +45,48 @@ object FaserfLocaleManager {
             }
         }
 
-    /** Lightweight plain SharedPreferences read safe inside [Context.attachBaseContext]. */
+    /**
+     * Reads the active app locale mode. On Android 13–17+ (API 33+), `LocaleManager.applicationLocales`
+     * is the Single Source of Truth so changes made in OS Per-App Language Settings always win.
+     */
     fun readPersistedMode(context: Context): String {
-        val stored = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val platformMode = readPlatformPerAppLocaleModeOrNull(context)
+            if (platformMode != null) {
+                persistFastMode(context, platformMode)
+                return platformMode
+            }
+        }
+        return runCatching {
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .getString(KEY_APP_LANGUAGE, MODE_SYSTEM)
                 .let(::normalizeMode)
         }.getOrDefault(MODE_SYSTEM)
-        if (stored != MODE_SYSTEM) return stored
-        return readPlatformPerAppLocaleMode(context)
     }
 
-    /** Reads Android 13+ System Per-App Language override when set outside the app. */
-    fun readPlatformPerAppLocaleMode(context: Context): String {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return MODE_SYSTEM
+    /** Returns Android 13+ System Per-App Language override (`MODE_SYSTEM` when cleared by user), or `null` if unavailable. */
+    private fun readPlatformPerAppLocaleModeOrNull(context: Context): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
         return runCatching {
-            val lm = context.getSystemService(LocaleManager::class.java) ?: return@runCatching MODE_SYSTEM
+            val lm = context.getSystemService(LocaleManager::class.java) ?: return@runCatching null
             val locales = lm.applicationLocales
             if (locales.isEmpty) MODE_SYSTEM
             else normalizeMode(locales.get(0)?.language)
-        }.getOrDefault(MODE_SYSTEM)
+        }.getOrNull()
+    }
+
+    /** Reads Android 13+ System Per-App Language override when set outside the app. */
+    fun readPlatformPerAppLocaleMode(context: Context): String =
+        readPlatformPerAppLocaleModeOrNull(context) ?: MODE_SYSTEM
+
+    /** Builds the native Android 13–17+ Per-App Language settings intent for [packageName]. */
+    fun buildSystemAppLocaleSettingsIntent(packageName: String): Intent {
+        val action = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Settings.ACTION_APP_LOCALE_SETTINGS
+        } else {
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+        }
+        return Intent(action, Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
     /** Mirrors the active language choice to lightweight prefs for cold-start `attachBaseContext`. */

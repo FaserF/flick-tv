@@ -398,4 +398,20 @@
     <string name="ha_builder_app_title_label">App-Titel (z. B. Finance Hub, Drillisch, Solar)</string>
     <string name="ha_builder_entity_prefix_label">HA-Entitäts-Präfix (z. B. finance_hub, drillisch)</string>
     <string name="ha_builder_add_button">HA-Hybrid-App hinzufügen</string>
+    <string name="settings_language_os_title">Android App-Spracheinstellungen</string>
+    <string name="settings_language_os_summary">System-Auswahl für App-Sprache öffnen (Android 13–17+)</string>
+    <string name="routine_studio_title">Routine Studio</string>
+    <string name="routine_studio_subtitle">1:1 Tasker-Engine · Standard &amp; Pro-Modus</string>
+    <string name="routine_tab_routines">Routinen</string>
+    <string name="routine_tab_templates">Vorlagen &amp; KI</string>
+    <string name="routine_tab_health">Log &amp; Rechte</string>
+    <string name="routine_pro_mode">Pro / Tasker</string>
+    <string name="routine_save">Routine speichern</string>
+    <string name="routine_test">Testen</string>
+    <string name="routine_edit">Bearbeiten</string>
+    <string name="routine_delete">Löschen</string>
+    <string name="perm_wizard_auto_grant">Alle automatisch freischalten (Shizuku / ADB / Root)</string>
+    <string name="perm_wizard_all_ready">Bereit für 1:1 Tasker- &amp; OEM-Funktionen</string>
+    <string name="perm_wizard_open">Öffnen</string>
+    <string name="biometric_default_subtitle">Bestätige deine Identität</string>
 </resources>

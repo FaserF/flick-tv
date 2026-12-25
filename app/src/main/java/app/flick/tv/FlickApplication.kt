@@ -59,6 +59,13 @@ class FlickApplication : Application(), ImageLoaderFactory {
                 val isTv = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
                 if (!isTv) app.flick.tv.style.DynamicLockscreenWallpaperController.start(this@FlickApplication)
             }
+            runCatching { de.faserf.feature.pixelai.LauncherAppFunctionsBridge.publishDynamicShortcuts(this@FlickApplication) }
+            runCatching {
+                val isDe = de.faserf.common.FaserfLocaleManager.resolveLocale(
+                    de.faserf.common.FaserfLocaleManager.readPersistedMode(this@FlickApplication),
+                ).language.equals("de", ignoreCase = true)
+                de.faserf.notify.android.FaserfNotificationChannelRegistry.registerAll(this@FlickApplication, isGerman = isDe)
+            }
             runCatching {
                 UpdateWorker.schedule(
                     context = this@FlickApplication,
@@ -74,11 +81,11 @@ class FlickApplication : Application(), ImageLoaderFactory {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE) {
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
             runCatching { app.flick.tv.phone.PhoneIconCache.trim(level) }
             runCatching { imageLoader.memoryCache?.trimMemory(level) }
         }
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
             _trimMemoryEvents.tryEmit(level)
         }
     }
