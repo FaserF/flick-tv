@@ -26,11 +26,12 @@ kotlin {
 }
 
 dependencies {
-    api("de.faserf:cast-core:10.0.0")
-    api("de.faserf:compose-designsystem:10.0.0")
-    api("de.faserf:ecosystem-core:10.0.0")
-    api("de.faserf:recommendation-core:10.0.0")
-    api("de.faserf:wallpaper-style-core:10.0.0")
+    api("de.faserf:cast-core:11.0.0")
+    api("de.faserf:design-tokens:11.0.0")
+    api("de.faserf:compose-designsystem:11.0.0")
+    api("de.faserf:ecosystem-core:11.0.0")
+    api("de.faserf:recommendation-core:11.0.0")
+    api("de.faserf:wallpaper-style-core:11.0.0")
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-unit")

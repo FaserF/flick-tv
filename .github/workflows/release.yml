@@ -110,7 +110,7 @@ jobs:
       always() &&
       (needs.e2e-gate.result == 'success' ||
        (github.event_name == 'workflow_dispatch' && inputs.skip_gates == true))
-    uses: FaserF/repo-template/.github/workflows/reusable-release.yml@v10
+    uses: FaserF/repo-template/.github/workflows/reusable-release.yml@v11
     with:
       tag_name: ${{ github.event_name == 'push' && github.ref_name || '' }}
       channel: ${{ github.event_name == 'workflow_dispatch' && inputs.channel || 'stable' }}

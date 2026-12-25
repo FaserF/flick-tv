@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.faserf.desktop.i18n.tr
+import de.faserf.desktop.shell.LocalFaserfPalette
 import de.faserf.googlehome.GeminiForHomeEngine
 import de.faserf.googlehome.GeminiHomeResponse
 import de.faserf.googlehome.GeminiLlmConfig
@@ -37,6 +38,7 @@ import de.faserf.googlehome.GoogleHomeCommand
 import de.faserf.googlehome.GoogleHomeDevice
 import de.faserf.googlehome.GoogleHomeSnapshot
 import de.faserf.googlehome.GoogleHomeTrait
+import de.faserf.tokens.FaserfEcoAccents
 import kotlinx.coroutines.launch
 
 /** Source filter for unified Google Home + Home Assistant device view. */
@@ -92,6 +94,8 @@ fun DesktopGoogleHomePanel(
     llmConfig: GeminiLlmConfig = GeminiLlmConfig(),
     modifier: Modifier = Modifier,
 ) {
+    val palette = LocalFaserfPalette.current
+    val infraAccent = if (palette.isDark) Color(FaserfEcoAccents.Infra.accentTextDark) else Color(FaserfEcoAccents.Infra.accentTextLight)
     val scope = rememberCoroutineScope()
     val stateHelper = remember(llmConfig) { DesktopGoogleHomeState(llmConfigProvider = { llmConfig }) }
     var prompt by remember { mutableStateOf("") }
@@ -103,7 +107,7 @@ fun DesktopGoogleHomePanel(
 
     Column(modifier = modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(tr("desk_gh_title"), color = Color(0xFFEEF2F9), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(tr("desk_gh_title"), color = palette.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             de.faserf.desktop.ui.handoff.HandoffActionButton(onClick = onHandoff)
         }
         Text(
@@ -112,7 +116,7 @@ fun DesktopGoogleHomePanel(
             } else {
                 tr("desk_gh_waiting")
             },
-            color = Color(0xFF94A3B8),
+            color = palette.textMuted,
             fontSize = 12.sp,
         )
 
@@ -144,19 +148,19 @@ fun DesktopGoogleHomePanel(
         }
 
         if (responseText.isNotBlank()) {
-            Text(responseText, color = Color(0xFF56B6C2), fontSize = 12.sp)
+            Text(responseText, color = infraAccent, fontSize = 12.sp)
         }
 
         pendingDraft?.let { draft ->
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = Color(0xFF0E1422),
-                border = BorderStroke(1.dp, Color(0x5538BDF8)),
+                color = palette.surface,
+                border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.4f)),
             ) {
                 Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(tr("desk_gh_draft_title", draft.name), color = Color(0xFFEEF2F9), fontWeight = FontWeight.SemiBold)
-                        Text("${draft.trigger.description} · ${draft.actions.size}", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                        Text(tr("desk_gh_draft_title", draft.name), color = palette.text, fontWeight = FontWeight.SemiBold)
+                        Text("${draft.trigger.description} · ${draft.actions.size}", color = palette.textMuted, fontSize = 12.sp)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { pendingDraft = null }) { Text(tr("desk_gh_dismiss")) }
@@ -173,18 +177,18 @@ fun DesktopGoogleHomePanel(
             items(rooms, key = { it.id }) { room ->
                 val filtered = stateHelper.filterDevices(room.devices, sourceFilter)
                 if (filtered.isEmpty()) return@items
-                Text(room.name, color = Color(0xFFCBD5E1), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(room.name, color = palette.text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 filtered.forEach { device ->
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF0E1422),
-                        border = BorderStroke(1.dp, Color(0x336D8DFF)),
+                        color = palette.surface,
+                        border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.25f)),
                         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
                     ) {
                         Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column {
-                                Text(device.name, color = Color(0xFFEEF2F9), fontWeight = FontWeight.Bold)
-                                Text("${device.type.wireName.uppercase()} · ${device.source}", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                Text(device.name, color = palette.text, fontWeight = FontWeight.Bold)
+                                Text("${device.type.wireName.uppercase()} · ${device.source}", color = palette.textMuted, fontSize = 11.sp)
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 device.trait<GoogleHomeTrait.OnOff>()?.let { onOff ->
@@ -203,17 +207,17 @@ fun DesktopGoogleHomePanel(
                 }
             }
             if (snapshot.automations.isNotEmpty()) {
-                item { Text(tr("desk_gh_automations"), color = Color(0xFFCBD5E1), fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
+                item { Text(tr("desk_gh_automations"), color = palette.text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
                 items(snapshot.automations, key = { it.id }) { auto ->
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF0E1422),
-                        border = BorderStroke(1.dp, Color(0x3356B6C2)),
+                        color = palette.surface,
+                        border = BorderStroke(1.dp, infraAccent.copy(alpha = 0.28f)),
                     ) {
                         Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column {
-                                Text(auto.name, color = Color(0xFFEEF2F9), fontWeight = FontWeight.Bold)
-                                Text(auto.trigger.description, color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                Text(auto.name, color = palette.text, fontWeight = FontWeight.Bold)
+                                Text(auto.trigger.description, color = palette.textMuted, fontSize = 11.sp)
                             }
                             OutlinedButton(onClick = { onTriggerAutomation(auto.id) }) { Text(tr("desk_gh_run")) }
                         }

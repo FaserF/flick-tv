@@ -33,9 +33,9 @@ kotlin {
 dependencies {
     api(project(":core:faserf-common"))
     implementation(project(":feature:ha-mqtt-bridge"))
-    api("de.faserf:streaming-hub-core:10.0.0")
-    api("de.faserf:plugin-core:10.0.0")
-    implementation("de.faserf:compose-designsystem:10.0.0")
+    api("de.faserf:streaming-hub-core:11.0.0")
+    api("de.faserf:plugin-core:11.0.0")
+    implementation("de.faserf:compose-designsystem:11.0.0")
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.ui:ui")

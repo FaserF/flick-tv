@@ -36,10 +36,10 @@ kotlin {
 
 dependencies {
     api(project(":core:faserf-common"))
-    api("de.faserf:agy-core:10.0.0")
-    implementation("de.faserf:compose-designsystem:10.0.0")
-    implementation("de.faserf:hermes-virtual-apps:10.0.0")
-    implementation("de.faserf:updater-shizuku:10.0.0")
+    api("de.faserf:agy-core:11.0.0")
+    implementation("de.faserf:compose-designsystem:11.0.0")
+    implementation("de.faserf:hermes-virtual-apps:11.0.0")
+    implementation("de.faserf:updater-shizuku:11.0.0")
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.ui:ui")

@@ -1,5 +1,6 @@
 package de.faserf.desktop.secrets
 
+import de.faserf.desktop.DesktopCache
 import de.faserf.plugin.PluginSecretVault
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Path
@@ -38,3 +39,6 @@ class DesktopPluginSecretVault(
             DesktopPluginSecretVault(desktopSecretStore(dataDir))
     }
 }
+
+fun launcherSecretStore(directory: Path = DesktopCache.dataDirectory()): SecretStore =
+    desktopSecretStore(directory)

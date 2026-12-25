@@ -4,36 +4,30 @@ package app.flick.tv
 import android.app.Application
 import android.content.Intent
 import android.provider.Settings
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn; import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally; import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.background; import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.Box; import androidx.compose.foundation.layout.fillMaxSize; import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment; import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester; import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.KeyEventType; import androidx.compose.ui.input.key.onPreviewKeyEvent; import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalContext; import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flick.tv.apps.LauncherChannelPublisher
-import app.flick.tv.cast.UniversalHandoffSheetHost
 import app.flick.tv.home.FlickScreen
-import app.flick.tv.home.GlobalNowPlayingOverlay
 import app.flick.tv.home.GoogleTvTopTabs
 import app.flick.tv.home.HermesDjHandler
 import app.flick.tv.home.HomeActions
 import app.flick.tv.home.HomeState
 import app.flick.tv.home.KeepAliveTabHost
 import app.flick.tv.home.LauncherTab
-import app.flick.tv.home.NotificationCenterDrawer
-import app.flick.tv.home.SUB_TAB_TOP_INSET_DP
-import app.flick.tv.home.SmartFeedQrDialog
-import app.flick.tv.home.UniversalWidgetsGrid
-import app.flick.tv.home.friendlyMediaSource
-import app.flick.tv.home.openExternalVideo
 import app.flick.tv.home.rememberSmartFeedCards
 import app.flick.tv.home.subTabScrimAlpha
 import app.flick.tv.homeassistant.TvCameraPipAlert
@@ -44,21 +38,14 @@ import de.faserf.common.FaserfLogger
 import de.faserf.common.FaserfRuntimeConfig
 import de.faserf.common.HaAlertInterpreter
 import de.faserf.common.JellyfinRecommendationEngine
+import de.faserf.common.M3ExpressiveTokens
 import de.faserf.common.SeerrWallpaperItem
 import de.faserf.common.SmartFeedCard
 import de.faserf.common.TuningConfig
 import de.faserf.common.pinMediaTabsToTvHome
-import de.faserf.designsystem.motion.FaserfMotion
-import de.faserf.hamqtt.LauncherNotificationListenerService
 import de.faserf.mediahub.MediaDetailItem
-import de.faserf.mediahub.MediaDetailOverlay
-import de.faserf.mediahub.NowPlayingBannerState
-import de.faserf.mediahub.SeerrDiscoverItem
 import de.faserf.mediahub.fromJellyfinRec
 import de.faserf.mediahub.fromSeerrItem
-import de.faserf.mediahub.tv.MusicAudioTvScreen
-import de.faserf.mediahub.tv.launchMediaTarget
-import de.faserf.mediahub.tv.resolvePreferredMediaTarget
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -66,7 +53,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import de.faserf.common.M3ExpressiveTokens
 
 /**
  * Extracted Android TV 10-foot shell coordinator hosting [GoogleTvTopTabs],
@@ -269,107 +255,26 @@ internal fun TvShellCoordinator(
                         PluginOverlayQuickBar(ecoCfg, activeProfile.child, 56.dp, ecosystem::openOverlay)
                     }),
                 )
-            } else Box(Modifier.fillMaxSize()) {
-                val subTabTopInset = SUB_TAB_TOP_INSET_DP.dp
-                when (tab) {
-                    LauncherTab.ForYou -> Unit
-                    LauncherTab.Movies,
-                    LauncherTab.Series,
-                    LauncherTab.Collections,
-                    LauncherTab.Seerr,
-                    LauncherTab.LiveTv,
-                    -> app.flick.tv.home.TvModularMediaTabContent(
-                        tab = tab,
-                        context = context,
-                        ecosystem = ecosystem,
-                        topContentInset = subTabTopInset,
-                        onBindFocusAction = activeBinder,
-                        onOpenExternalStream = { _, u -> openExternalVideo(context, ecosystem.configStore, u, onMessage) },
-                    )
-                    LauncherTab.Music -> MusicAudioTvScreen(
-                        controller = ecosystem.playbackController,
-                        onBackHome = { onSelectTab(LauncherTab.ForYou) },
-                        onBindFocusAction = activeBinder,
-                        onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
-                        configStore = ecosystem.configStore,
-                        initialAiMood = pendingMusicAiMood,
-                        onAiMoodConsumed = { onMusicAiMoodChange("") },
-                        topContentInset = subTabTopInset,
-                    )
-                    LauncherTab.HomeAssistant -> app.flick.tv.home.HomeAssistantTabScreen(
-                        configStore = ecosystem.configStore,
-                        controls = state.homeControls,
-                        onToggleControl = { ctrl -> actions.setHomePower(ctrl, ctrl.state != "on") },
-                        onOpenDashboard = startScreensaver,
-                        onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
-                        onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
-                        ambilightEnabled = tuning.ambilightEnabled,
-                        onToggleAmbilight = {
-                            val next = !ecosystem.tuning.current.ambilightEnabled
-                            ecosystem.tuning.update { it.copy(ambilightEnabled = next) }
-                            onMessage("Ambilight ${if (next) "enabled" else "disabled"}")
-                        },
-                        tuningStore = ecosystem.tuning,
-                        onBindFocusAction = activeBinder,
-                        onBackHome = { onSelectTab(LauncherTab.ForYou) },
-                        topContentInset = subTabTopInset,
-                        haLiveRepo = ecosystem.haLiveRepo,
-                    )
-                    LauncherTab.Hermes -> de.faserf.hermesjarvis.HermesAgentScreen(
-                        configStore = ecosystem.configStore,
-                        onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
-                        onBack = { onSelectTab(LauncherTab.ForYou) },
-                        ambilightEnabled = tuning.ambilightEnabled,
-                        onToggleAmbilight = {
-                            val next = !ecosystem.tuning.current.ambilightEnabled
-                            ecosystem.tuning.update { it.copy(ambilightEnabled = next) }
-                            onMessage("Ambilight ${if (next) "enabled" else "disabled"}")
-                        },
-                        installedApps = state.apps.map { it.name to it.packageName },
-                        continueItems = state.continueItems.map { it.title to it.intentUri },
-                        onLaunchApp = { pkg -> state.apps.firstOrNull { it.packageName == pkg }?.let(actions.launchApp) },
-                        onOpenContinueUri = { uri -> state.continueItems.firstOrNull { it.intentUri == uri }?.let(actions.openContinue) },
-                        onOpenHaTab = { onSelectTab(LauncherTab.HomeAssistant) },
-                        onOpenMediaTab = { onSelectTab(LauncherTab.Movies) },
-                        onBindFocusAction = activeBinder,
-                        onMediaPlayQuery = djHandler::playQuery,
-                        onMediaNext = djHandler::next,
-                        onMediaPause = djHandler::pause,
-                        onMediaResume = djHandler::resume,
-                        onToggleDjMix = djHandler::toggleDjMix,
-                        onCinemaMode = djHandler::cinemaMode,
-                        onMediaAiPlaylist = { mood -> onMusicAiMoodChange(mood); onSelectTab(LauncherTab.Music) },
-                        onOpenMusicTab = { onSelectTab(LauncherTab.Music) },
-                        topContentInset = subTabTopInset,
-                    )
-                    LauncherTab.Agents -> AgyControlCenterOverlay(
-                        ecosystem = ecosystem,
-                        ecoCfg = ecoCfg,
-                        isTv = true,
-                        onBack = { onSelectTab(LauncherTab.ForYou) },
-                        onBindFocusAction = activeBinder,
-                        isTabActive = isTabActive,
-                    )
-                    LauncherTab.Widgets -> {
-                        LaunchedEffect(isTabActive) {
-                            if (isTabActive) focusTabAction = { runCatching { widgetsFocusRequester.requestFocus() } }
-                        }
-                        Box(Modifier.fillMaxSize().focusRequester(widgetsFocusRequester).focusable()) {
-                            UniversalWidgetsGrid(
-                                cards = smartFeed, isPhone = false,
-                                onOpenHa = { onSelectTab(LauncherTab.HomeAssistant) },
-                                onOpenMedia = { onSelectTab(LauncherTab.Movies) },
-                                onOpenRemote = { ecosystem.openOverlay(EcosystemOverlay.TvRemote) },
-                                onSnoozeAlert = { eid -> HaAlertInterpreter.snooze(eid); onMessage("Alert snoozed for 2 hours") },
-                                onOpenHermes = { onSelectTab(LauncherTab.Hermes) },
-                                onToggleMedia = { ecosystem.playbackController.togglePlayPause() },
-                                onNextMedia = { ecosystem.playbackController.skipNext() },
-                                topContentInset = subTabTopInset,
-                            )
-                        }
-                    }
-                }
-            }
+            } else TvSubTabContent(
+                tab = tab,
+                isTabActive = isTabActive,
+                context = context,
+                state = state,
+                actions = actions,
+                ecosystem = ecosystem,
+                ecoCfg = ecoCfg,
+                tuning = tuning,
+                smartFeed = smartFeed,
+                pendingMusicAiMood = pendingMusicAiMood,
+                djHandler = djHandler,
+                widgetsFocusRequester = widgetsFocusRequester,
+                activeBinder = activeBinder,
+                startScreensaver = startScreensaver,
+                onSelectTab = onSelectTab,
+                onMusicAiMoodChange = onMusicAiMoodChange,
+                onBindWidgetsFocus = { focusTabAction = it },
+                onMessage = onMessage,
+            )
         }
 
         // Render Hero Carousel focus zone above FlickScreen so D-Pad focus stays reliably on the carousel.

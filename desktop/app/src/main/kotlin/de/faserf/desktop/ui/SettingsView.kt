@@ -234,7 +234,13 @@ fun SettingsView(state: DesktopUiState, controller: DesktopAppController) {
                         controller.updatePreferences { it.copy(updateFeedUrl = updateFeedUrl.trim()) }
                         scope.launch {
                             runCatching {
-                                val updater = WindowsUpdater(controller.okHttpClient, 1L, updateFeedUrl.trim(), "", DesktopCache.dataDirectory().resolve("updates"))
+                                val updater = WindowsUpdater(
+                                    currentBuild = 1L,
+                                    feedUrl = updateFeedUrl.trim(),
+                                    publicKey = "",
+                                    directory = DesktopCache.dataDirectory().resolve("updates"),
+                                    installerName = de.faserf.desktop.windows.LauncherWindowsSupport.INSTALLER_NAME,
+                                )
                                 updater.check()
                             }.onSuccess { item ->
                                 availableUpdate = item
@@ -247,7 +253,13 @@ fun SettingsView(state: DesktopUiState, controller: DesktopAppController) {
                     Button(onClick = {
                         scope.launch {
                             runCatching {
-                                val updater = WindowsUpdater(controller.okHttpClient, 1L, updateFeedUrl.trim(), "", DesktopCache.dataDirectory().resolve("updates"))
+                                val updater = WindowsUpdater(
+                                    currentBuild = 1L,
+                                    feedUrl = updateFeedUrl.trim(),
+                                    publicKey = "",
+                                    directory = DesktopCache.dataDirectory().resolve("updates"),
+                                    installerName = de.faserf.desktop.windows.LauncherWindowsSupport.INSTALLER_NAME,
+                                )
                                 updater.install(upd) { p -> updateProgress = p }
                             }.onFailure { err -> updateStatus = err.message.orEmpty() }
                         }

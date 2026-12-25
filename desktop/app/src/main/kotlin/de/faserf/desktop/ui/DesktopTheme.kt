@@ -22,47 +22,50 @@ import de.faserf.desktop.shell.FaserfDesktopTheme
 import de.faserf.desktop.shell.FaserfGlassCard
 import de.faserf.desktop.shell.LocalFaserfPalette
 import de.faserf.desktop.style.DesktopWallpaperStyleStore
+import de.faserf.tokens.FaserfDarkColors
+import de.faserf.tokens.FaserfEcoAccents
+import de.faserf.tokens.FaserfLightColors
 import de.faserf.wallpaperstyle.MaterialYouThemeMode
 import de.faserf.wallpaperstyle.MaterialYouTonalEngine
 
 /**
- * FaserF v10 `oklch`-derived desktop color tokens matching `FaserfColorTokens` from
- * `compose-designsystem` (zero ad-hoc hex sprawl across media, music, and shell surfaces).
+ * FaserF v11 `oklch`-derived desktop color tokens backed directly by `de.faserf:design-tokens`.
+ * Preserves the [FaserfV10Tokens] symbol name for binary/source compatibility.
  */
 object FaserfV10Tokens {
     // Dark tokens
-    val DarkBg = Color(0xFF09090B)
-    val DarkSurface = Color(0xFF111114)
-    val DarkSurface2 = Color(0xFF18181B)
-    val DarkSurface3 = Color(0xFF232327)
-    val DarkOverlay = Color(0xB8000000)
-    val DarkText = Color(0xFFFAFAFA)
-    val DarkTextMuted = Color(0xFFA1A1A9)
-    val DarkTextSubtle = Color(0xFF8B8B93)
-    val DarkBorder = Color(0x14FFFFFF)
-    val DarkBorderStrong = Color(0x61FFFFFF)
+    val DarkBg = Color(FaserfDarkColors.Bg)
+    val DarkSurface = Color(FaserfDarkColors.Surface)
+    val DarkSurface2 = Color(FaserfDarkColors.Surface2)
+    val DarkSurface3 = Color(FaserfDarkColors.Surface3)
+    val DarkOverlay = Color(FaserfDarkColors.Overlay)
+    val DarkText = Color(FaserfDarkColors.Text)
+    val DarkTextMuted = Color(FaserfDarkColors.TextMuted)
+    val DarkTextSubtle = Color(FaserfDarkColors.TextSubtle)
+    val DarkBorder = Color(FaserfDarkColors.Border)
+    val DarkBorderStrong = Color(FaserfDarkColors.BorderStrong)
 
     // Light tokens
-    val LightBg = Color(0xFFFAFAFA)
-    val LightSurface = Color(0xFFFFFFFF)
-    val LightSurface2 = Color(0xFFF4F4F5)
-    val LightSurface3 = Color(0xFFE4E4E7)
-    val LightText = Color(0xFF09090B)
-    val LightTextMuted = Color(0xFF52525B)
-    val LightBorder = Color(0x1409090B)
+    val LightBg = Color(FaserfLightColors.Bg)
+    val LightSurface = Color(FaserfLightColors.Surface)
+    val LightSurface2 = Color(FaserfLightColors.Surface2)
+    val LightSurface3 = Color(FaserfLightColors.Surface3)
+    val LightText = Color(FaserfLightColors.Text)
+    val LightTextMuted = Color(FaserfLightColors.TextMuted)
+    val LightBorder = Color(FaserfLightColors.Border)
 
-    // Semantic & Ecosystem Accents (v10 oklch-derived)
-    val AccentApp = Color(0xFF4873DE)
-    val AccentAppTextDark = Color(0xFF88AFFF)
-    val AccentHa = Color(0xFF0089D0)
-    val AccentJellyfin = Color(0xFF864AD2)
-    val AccentJellyfinTextDark = Color(0xFFC099FF)
-    val AccentInfra = Color(0xFF00958F)
-    val Ok = Color(0xFF4AC06C)
-    val OnOk = Color(0xFF030704)
-    val Warn = Color(0xFFF5A91F)
-    val Err = Color(0xFFF75D59)
-    val Info = Color(0xFF3FAFF3)
+    // Semantic & Ecosystem Accents (v11 design-tokens SSoT)
+    val AccentApp = Color(FaserfEcoAccents.App.accent)
+    val AccentAppTextDark = Color(FaserfEcoAccents.App.accentTextDark)
+    val AccentHa = Color(FaserfEcoAccents.Ha.accent)
+    val AccentJellyfin = Color(FaserfEcoAccents.Jellyfin.accent)
+    val AccentJellyfinTextDark = Color(FaserfEcoAccents.Jellyfin.accentTextDark)
+    val AccentInfra = Color(FaserfEcoAccents.Infra.accent)
+    val Ok = Color(FaserfDarkColors.Ok)
+    val OnOk = Color(FaserfDarkColors.OnOk)
+    val Warn = Color(FaserfDarkColors.Warn)
+    val Err = Color(FaserfDarkColors.Err)
+    val Info = Color(FaserfDarkColors.Info)
 }
 
 /** Semantic desktop palette backed by [FaserfV10Tokens]. */

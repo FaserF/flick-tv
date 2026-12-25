@@ -153,7 +153,7 @@ jobs:
   desktop-e2e:
     needs: [build-windows-e2e]
     if: always() && (needs.build-windows-e2e.result == 'success' || needs.build-windows-e2e.result == 'skipped')
-    uses: FaserF/repo-template/.github/workflows/reusable-desktop-e2e.yml@v10
+    uses: FaserF/repo-template/.github/workflows/reusable-desktop-e2e.yml@v11
     with:
       installer_artifact_name: ${{ inputs.installer_artifact_name || 'smarthome-launcher-windows-x64' }}
       installer_glob: "*.exe"
@@ -173,7 +173,7 @@ jobs:
   android-e2e:
     needs: [build-android-e2e]
     if: always() && (needs.build-android-e2e.result == 'success' || needs.build-android-e2e.result == 'skipped')
-    uses: FaserF/repo-template/.github/workflows/reusable-android-e2e.yml@v10
+    uses: FaserF/repo-template/.github/workflows/reusable-android-e2e.yml@v11
     with:
       apk_artifact_name: ${{ inputs.apk_artifact_name || 'apk-shard-arm64' }}
       package_name: de.fabiseitz.launcher

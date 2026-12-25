@@ -1,8 +1,8 @@
 package de.faserf.desktop.updates
 
 import com.sun.net.httpserver.HttpServer
+import de.faserf.desktop.windows.LauncherWindowsSupport
 import kotlinx.coroutines.runBlocking
-import okhttp3.OkHttpClient
 import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.security.KeyPair
@@ -31,7 +31,6 @@ class WindowsUpdaterTest {
     private val installerSha256 = MessageDigest.getInstance("SHA-256").digest(installer).joinToString("") { "%02x".format(it) }
     private val directory = createTempDirectory("smarthome-updater-test")
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-    private val http = OkHttpClient()
     private var feed = ""
 
     init {
@@ -40,12 +39,12 @@ class WindowsUpdaterTest {
             exchange.sendResponseHeaders(200, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
         }
-        server.createContext("/${WindowsUpdater.INSTALLER_NAME}") { exchange ->
+        server.createContext("/${LauncherWindowsSupport.INSTALLER_NAME}") { exchange ->
             exchange.sendResponseHeaders(200, installer.size.toLong())
             exchange.responseBody.use { it.write(installer) }
         }
         server.createContext("/SHA256SUMS.txt") { exchange ->
-            val body = "$installerSha256  ${WindowsUpdater.INSTALLER_NAME}\n".toByteArray()
+            val body = "$installerSha256  ${LauncherWindowsSupport.INSTALLER_NAME}\n".toByteArray()
             exchange.sendResponseHeaders(200, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
         }
@@ -55,7 +54,6 @@ class WindowsUpdaterTest {
     @AfterTest
     fun stop() {
         server.stop(0)
-        http.dispatcher.executorService.shutdown()
         directory.toFile().deleteRecursively()
     }
 
@@ -82,7 +80,7 @@ class WindowsUpdaterTest {
               <sparkle:version>200</sparkle:version>
               <sparkle:shortVersionString>8.6.0</sparkle:shortVersionString>
               <sparkle:releaseNotesLink>$base/notes</sparkle:releaseNotesLink>
-              <enclosure url="$base/${WindowsUpdater.INSTALLER_NAME}"
+              <enclosure url="$base/${LauncherWindowsSupport.INSTALLER_NAME}"
                          length="$length" type="application/octet-stream"
                          sparkle:edSignature="$signature"
                          sparkle:installerArguments="$arguments"
@@ -93,11 +91,11 @@ class WindowsUpdaterTest {
     """.trimIndent()
 
     private fun updater(currentBuild: Long = 199) = WindowsUpdater(
-        http = http,
         currentBuild = currentBuild,
         feedUrl = "$base/appcast.xml",
         publicKey = rawPublicKey(key),
         directory = directory,
+        installerName = LauncherWindowsSupport.INSTALLER_NAME,
         start = { file, args -> started += file.readBytes() to args },
         exit = { exits++ },
     )
@@ -149,16 +147,16 @@ class WindowsUpdaterTest {
         feed = appcast(signature = sign(installer, otherKey))
         assertFailsWith<UpdateRejectedException> { updater().install(updater().check()!!) }
         assertTrue(started.isEmpty())
-        assertFalse(directory.resolve(WindowsUpdater.INSTALLER_NAME).exists())
+        assertFalse(directory.resolve(LauncherWindowsSupport.INSTALLER_NAME).exists())
 
         feed = appcast(length = installer.size + 10L)
         assertFailsWith<UpdateRejectedException> { updater().install(updater().check()!!) }
-        assertFalse(Files.exists(directory.resolve(WindowsUpdater.INSTALLER_NAME)))
+        assertFalse(Files.exists(directory.resolve(LauncherWindowsSupport.INSTALLER_NAME)))
     }
 
     @Test
     fun releaseInstallVerifiesUsingSha256SumsAsset() = runBlocking {
-        val exeAsset = DesktopReleaseAsset(WindowsUpdater.INSTALLER_NAME, installer.size.toLong(), null, "$base/${WindowsUpdater.INSTALLER_NAME}")
+        val exeAsset = DesktopReleaseAsset(LauncherWindowsSupport.INSTALLER_NAME, installer.size.toLong(), null, "$base/${LauncherWindowsSupport.INSTALLER_NAME}")
         val sumsAsset = DesktopReleaseAsset("SHA256SUMS.txt", 100L, null, "$base/SHA256SUMS.txt")
         val release = DesktopReleaseInfo(tagName = "v8.6.0", assets = listOf(exeAsset, sumsAsset))
 

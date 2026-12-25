@@ -61,12 +61,12 @@ kotlin {
 dependencies {
     api(project(":core:faserf-common"))
     implementation(project(":feature:ha-mqtt-bridge"))
-    api("de.faserf:app-store-core:10.0.0")
-    implementation("de.faserf:plugin-core:10.0.0")
-    implementation("de.faserf:updater-core:10.0.0")
-    implementation("de.faserf:updater-shizuku:10.0.0")
-    implementation("de.faserf:updater-root:10.0.0")
-    implementation("de.faserf:compose-designsystem:10.0.0")
+    api("de.faserf:app-store-core:11.0.0")
+    implementation("de.faserf:plugin-core:11.0.0")
+    implementation("de.faserf:updater-core:11.0.0")
+    implementation("de.faserf:updater-shizuku:11.0.0")
+    implementation("de.faserf:updater-root:11.0.0")
+    implementation("de.faserf:compose-designsystem:11.0.0")
     if (enableGplayApi) {
         "fullFleetImplementation"("com.auroraoss:gplayapi:3.4.0")
     }

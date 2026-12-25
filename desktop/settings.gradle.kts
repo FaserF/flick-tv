@@ -43,3 +43,17 @@ include(":app")
 include(":core:ambilight-core")
 project(":core").projectDir = file("../core")
 project(":core:ambilight-core").projectDir = file("../core/ambilight-core")
+
+val localDesktopPackagesDir = providers.environmentVariable("REPO_TEMPLATE_DESKTOP_PACKAGES_DIR")
+    .orNull
+    ?.takeIf { it.isNotBlank() }
+    ?.let { file(it) }
+    ?: file("../../repo-template/desktop-packages")
+if (localDesktopPackagesDir.resolve("settings.gradle.kts").exists()) {
+    includeBuild(localDesktopPackagesDir) {
+        dependencySubstitution {
+            substitute(module("de.faserf:desktop-shell-core")).using(project(":desktop-shell-core"))
+            substitute(module("de.faserf:desktop-windows-core")).using(project(":desktop-windows-core"))
+        }
+    }
+}

@@ -41,7 +41,7 @@ class DesktopCompanionServer(
     private val onAmbilightConfig: (JSONObject) -> JSONObject = { JSONObject().put("ok", true) },
     private val telegramApprovalRequiredProvider: () -> Boolean = { true },
     private val onPermissionsQuery: () -> JSONObject = {
-        de.faserf.desktop.windows.WindowsPermissionsInspector.inspect().toJson()
+        de.faserf.desktop.windows.LauncherWindowsSupport.inspectPermissions().toJson()
     },
     private val onSystemAction: (String, JSONObject) -> JSONObject = { action, params ->
         de.faserf.desktop.windows.WindowsSystemControl.executeAction(action, params)

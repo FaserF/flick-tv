@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.desktop.windows
 
+import de.faserf.desktop.windows.LauncherWindowsSupport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -9,7 +10,7 @@ import org.junit.Test
 class WindowsPermissionsInspectorTest {
     @Test
     fun `inspect reports all 9 checks and matches schema`() {
-        val snap = WindowsPermissionsInspector.inspect(
+        val snap = LauncherWindowsSupport.inspectPermissions(
             telegramApprovalRequired = true,
             omnideskConnected = true,
             respectFocusAssist = true,
@@ -31,7 +32,7 @@ class WindowsPermissionsInspectorTest {
 
     @Test
     fun `firewall script covers companion phonelink and mdns ports`() {
-        val script = WindowsPermissionsInspector.buildFirewallScript()
+        val script = LauncherWindowsSupport.buildFirewallScript()
         assertTrue(script.contains("localport=8765"))
         assertTrue(script.contains("localport=8766"))
         assertTrue(script.contains("localport=5353"))
@@ -42,7 +43,7 @@ class WindowsPermissionsInspectorTest {
 
     @Test
     fun `telegram gate false marks check not granted`() {
-        val snap = WindowsPermissionsInspector.inspect(telegramApprovalRequired = false)
+        val snap = LauncherWindowsSupport.inspectPermissions(telegramApprovalRequired = false)
         assertFalse(snap.telegramApprovalRequired)
         assertFalse(snap.checks.first { it.id == "telegram_approval_gate" }.granted)
     }

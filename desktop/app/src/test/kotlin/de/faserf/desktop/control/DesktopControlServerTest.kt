@@ -4,6 +4,7 @@ package de.faserf.desktop.control
 import de.faserf.control.ControlDispatcher
 import de.faserf.control.ControlRequest
 import de.faserf.desktop.DesktopCache
+import de.faserf.desktop.windows.LauncherWindowsSupport
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopRoute
 import de.faserf.desktop.state.DesktopSettingsStore
@@ -46,10 +47,10 @@ class DesktopControlServerTest {
 
     @Test
     fun envFlagControlsEnablement() {
-        assertFalse(DesktopControlServer.isEnabledByEnv { null })
-        assertFalse(DesktopControlServer.isEnabledByEnv { "0" })
-        assertTrue(DesktopControlServer.isEnabledByEnv { "1" })
-        assertTrue(DesktopControlServer.isEnabledByEnv { "true" })
+        assertFalse(DesktopControlServer.isEnabledByEnv(LauncherWindowsSupport.CONTROL_ENV_ENABLE) { null })
+        assertFalse(DesktopControlServer.isEnabledByEnv(LauncherWindowsSupport.CONTROL_ENV_ENABLE) { "0" })
+        assertTrue(DesktopControlServer.isEnabledByEnv(LauncherWindowsSupport.CONTROL_ENV_ENABLE) { "1" })
+        assertTrue(DesktopControlServer.isEnabledByEnv(LauncherWindowsSupport.CONTROL_ENV_ENABLE) { "true" })
     }
 
     @Test

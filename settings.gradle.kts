@@ -90,6 +90,23 @@ if (localPackagesDir.resolve("settings.gradle.kts").exists()) {
             substitute(module("de.faserf:notify-android")).using(project(":notify-android"))
             substitute(module("de.faserf:issue-reporter-core")).using(project(":issue-reporter-core"))
             substitute(module("de.faserf:pwa-engine-core")).using(project(":pwa-engine-core"))
+            substitute(module("de.faserf:design-tokens")).using(project(":design-tokens"))
+            substitute(module("de.faserf:network-core")).using(project(":network-core"))
+            substitute(module("de.faserf:ai-transport-core")).using(project(":ai-transport-core"))
+        }
+    }
+}
+
+val localDesktopPackagesDir = providers.environmentVariable("REPO_TEMPLATE_DESKTOP_PACKAGES_DIR")
+    .orNull
+    ?.takeIf { it.isNotBlank() }
+    ?.let { file(it) }
+    ?: file("../repo-template/desktop-packages")
+if (localDesktopPackagesDir.resolve("settings.gradle.kts").exists()) {
+    includeBuild(localDesktopPackagesDir) {
+        dependencySubstitution {
+            substitute(module("de.faserf:desktop-shell-core")).using(project(":desktop-shell-core"))
+            substitute(module("de.faserf:desktop-windows-core")).using(project(":desktop-windows-core"))
         }
     }
 }

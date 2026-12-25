@@ -37,9 +37,10 @@ kotlin {
 dependencies {
     api(project(":core:faserf-common"))
     api(project(":core:video-engine"))
-    api("de.faserf:video-bridge-core:10.0.0")
+    api("de.faserf:video-bridge-core:11.0.0")
+    implementation("de.faserf:cast-core:11.0.0")
     implementation(project(":core:cinema-engine"))
-    implementation("de.faserf:compose-designsystem:10.0.0")
+    implementation("de.faserf:compose-designsystem:11.0.0")
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.ui:ui")

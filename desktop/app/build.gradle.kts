@@ -67,20 +67,22 @@ if (isIsolatedDesktopBuild) {
 dependencies {
     // Pure Kotlin/JVM shared protocol, Ambilight & Cast modules.
     implementation(project(":core:ambilight-core"))
-    implementation("de.faserf:cinema-protocol-core:10.1.0")
-    implementation("de.faserf:app-control-core:10.1.0")
-    implementation("de.faserf:cast-core:10.1.0")
-    implementation("de.faserf:plugin-core:10.1.0")
-    implementation("de.faserf:agy-core:10.1.0")
-    implementation("de.faserf:streaming-hub-core:10.1.0")
-    implementation("de.faserf:messaging-hub-core:10.1.0")
-    implementation("de.faserf:app-store-core:10.1.0")
-    implementation("de.faserf:google-home-core:10.1.0")
-    implementation("de.faserf:recommendation-core:10.1.0")
-    implementation("de.faserf:wallpaper-style-core:10.1.0")
+    implementation("de.faserf:cinema-protocol-core:11.0.0")
+    implementation("de.faserf:app-control-core:11.0.0")
+    implementation("de.faserf:cast-core:11.0.0")
+    implementation("de.faserf:plugin-core:11.0.0")
+    implementation("de.faserf:agy-core:11.0.0")
+    implementation("de.faserf:streaming-hub-core:11.0.0")
+    implementation("de.faserf:messaging-hub-core:11.0.0")
+    implementation("de.faserf:app-store-core:11.0.0")
+    implementation("de.faserf:google-home-core:11.0.0")
+    implementation("de.faserf:recommendation-core:11.0.0")
+    implementation("de.faserf:wallpaper-style-core:11.0.0")
+    implementation("de.faserf:design-tokens:11.0.0")
+    implementation("de.faserf:desktop-shell-core:11.0.0")
+    implementation("de.faserf:desktop-windows-core:11.0.0")
 
     if (isIsolatedDesktopBuild) {
-        implementation("de.faserf:desktop-shell-core:10.1.0")
         implementation("dev.edde746:compose-dcomp-host:0.5.0")
     }
 

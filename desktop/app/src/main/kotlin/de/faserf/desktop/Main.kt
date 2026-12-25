@@ -15,8 +15,7 @@ import de.faserf.desktop.state.DesktopRoute
 import de.faserf.desktop.style.DesktopWallpaperStyleStore
 import de.faserf.desktop.ui.DesktopShell
 import de.faserf.desktop.windows.DesktopSystemTray
-import de.faserf.desktop.windows.DisplayRecovery
-import de.faserf.desktop.windows.RegistryRecoveryBackend
+import de.faserf.desktop.windows.LauncherWindowsSupport
 import de.faserf.desktop.windows.WindowsToastBridge
 import de.faserf.wallpaperstyle.MaterialYouThemeMode
 import dev.composedcomp.DirectCompositionCloseReason
@@ -51,7 +50,13 @@ fun main(args: Array<String>) {
     cli.dataDir?.let { DesktopCache.dataDirOverride = it }
 
     cli.ctlCommand?.let { cmd ->
-        exitProcess(DesktopControlCli.execute(cmd, cli.ctlArgsJson, DesktopCache.dataDirectory()))
+        exitProcess(
+            DesktopControlCli.execute(
+                command = cmd,
+                dataDir = DesktopCache.dataDirectory(),
+                argsJson = cli.ctlArgsJson,
+            ),
+        )
     }
 
     val defaultSink = DesktopLog.sink
@@ -60,12 +65,12 @@ fun main(args: Array<String>) {
         defaultSink(level, tag, message, error)
     }
 
-    val controlApiEnabled = cli.controlApiEnabled || DesktopControlServer.isEnabledByEnv()
+    val controlApiEnabled = cli.controlApiEnabled || DesktopControlServer.isEnabledByEnv(LauncherWindowsSupport.CONTROL_ENV_ENABLE)
 
     LinkRegistration.register()
 
     if (System.getProperty("os.name").startsWith("Windows")) {
-        DisplayRecovery.recover(RegistryRecoveryBackend)
+        de.faserf.desktop.windows.DisplayRecovery.recover(LauncherWindowsSupport.RecoveryBackend)
     }
 
     val fontsDir = DesktopSubtitleFonts(DesktopCache.dataDirectory().resolve("subtitle-fonts")).mpvDirectory()
@@ -151,6 +156,8 @@ fun main(args: Array<String>) {
                     WindowsToastBridge.showToast(
                         title = title,
                         body = body,
+                        appUserModelId = LauncherWindowsSupport.APP_USER_MODEL_ID,
+                        appLabel = LauncherWindowsSupport.APP_LABEL,
                         mutedApps = prefs.mutedNotificationApps,
                         respectFocusAssist = prefs.respectFocusAssist,
                         fallbackTrayNotify = { t, b -> if (installed) tray.showNotification(t, b) },

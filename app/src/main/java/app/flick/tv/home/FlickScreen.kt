@@ -2,28 +2,17 @@
 package app.flick.tv.home
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -39,19 +28,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -65,19 +48,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.flick.tv.R
-import app.flick.tv.apps.AppEntry
-import app.flick.tv.apps.ContinueItem
-import app.flick.tv.backup.BackupPreview
 import app.flick.tv.integration.BridgeConnection
-import app.flick.tv.profiles.Profile
 import app.flick.tv.profiles.ProfileSessionScreen
-import app.flick.tv.settings.NativeSettingsPanel
 import app.flick.tv.settings.SettingsPage
 import app.flick.tv.ui.components.RemotePress
 import app.flick.tv.ui.components.TvMessage
-import app.flick.tv.ui.components.TvSettingRow
 import app.flick.tv.ui.components.navigationFeedback
-import app.flick.tv.ui.theme.FlickColors
 import app.flick.tv.ui.theme.TvLayout
 import app.flick.tv.ui.theme.homeMetadataStyle
 import de.faserf.common.JellyfinRecItem
@@ -92,29 +68,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import de.faserf.common.M3ExpressiveTokens
 import de.faserf.designsystem.tokens.FaserfDarkColors
-
-internal sealed interface HomePanel {
-    data object Settings : HomePanel
-    data object AllApps : HomePanel
-    data object Profiles : HomePanel
-    data object HomeAssistantControls : HomePanel
-    data object Wallpaper : HomePanel
-    data object Weather : HomePanel
-    data object HomeAssistantSetup : HomePanel
-    data object HomeText : HomePanel
-    data class HomeEntities(val fromControls: Boolean = false) : HomePanel
-    data object Integration : HomePanel
-    data object Theme : HomePanel
-    data object Backup : HomePanel
-    data object Updates : HomePanel
-    data object ManageProfiles : HomePanel
-    data object ProfileStartup : HomePanel
-    data object TvStandby : HomePanel
-    data class EditProfile(val profile: Profile) : HomePanel
-    data class Pin(val profile: Profile) : HomePanel
-    data class AppOptions(val app: AppEntry, val fromAllApps: Boolean = false) : HomePanel
-    data class ContinueOptions(val item: ContinueItem) : HomePanel
-}
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -294,74 +247,20 @@ fun FlickScreen(
         shortcutScope.launch { scrollAndFocusRowTarget(target, visibleRowKeys, headerItemsCount, homeListState, requesters, ::rowStartKey) }
     }
     LaunchedEffect(onBindFocusAction, visibleRowKeys, headerItemsCount) { onBindFocusAction?.invoke { focusTopRowFromHeader() } }
-    LaunchedEffect(resumeToken, state.homeRequestVersion) {
-        if ((resumeToken > 0 || state.homeRequestVersion > 0) && homePlaced && windowFocused && panel == null && backgroundEnabled && !hadPanel) {
-            delay(180L); if (System.currentTimeMillis() - lastHomeShortcutAtMs < 600L) return@LaunchedEffect
-            withFrameNanos { }; focusEntry()
-        }
-    }
-    LaunchedEffect(initialHomeFocusPending, homePlaced, windowFocused, panel, backgroundEnabled, hadPanel, displayedApps.size, smartFeed.size, state.loading) {
-        if (initialHomeFocusPending && homePlaced && windowFocused && panel == null && backgroundEnabled && !hadPanel) {
-            if (state.loading && displayedApps.isEmpty()) return@LaunchedEffect
-            val target = displayedApps.firstOrNull()?.let { "app:${it.packageName}" }
-                ?: smartFeed.firstOrNull()?.let { "feed:${it.id}" }
-                ?: state.continueItems.firstOrNull()?.let { "show:${it.id}" } ?: "all-apps"
-            if (target.startsWith("app:")) appsScroll.scrollToItem(0)
-            runCatching { requesters[target]?.requestFocus() }
-        }
-    }
-    LaunchedEffect(displayedApps.firstOrNull()?.packageName, homePlaced, windowFocused, panel, backgroundEnabled, hadPanel) {
-        val firstApp = displayedApps.firstOrNull() ?: return@LaunchedEffect
-        if (!initialAppsAligned && homePlaced && windowFocused && panel == null && backgroundEnabled && !hadPanel) {
-            initialAppsAligned = true
-            if (returnFocus.isBlank() || returnFocus == "all-apps") {
-                val firstKey = "app:${firstApp.packageName}"
-                activeRowKey = "your_apps"; focusedIndexInRow = 0; returnFocus = firstKey
-                appsScroll.scrollToItem(0)
-                withFrameNanos { }
-                runCatching { requesters[firstKey]?.requestFocus() }
-            }
-        }
-    }
-    LaunchedEffect(panel, windowFocused, panelVisibility.isIdle, panelVisibility.currentState, panelVisibility.targetState) {
-        if (hadPanel && windowFocused && panelVisibility.isIdle && !panelVisibility.currentState && !panelVisibility.targetState && panel == null) {
-            displayedApps.indexOfFirst { "app:${it.packageName}" == returnFocus }.takeIf { it >= 0 }?.let { appsScroll.scrollToItem(it) }
-            state.continueItems.indexOfFirst { "show:${it.id}" == returnFocus }.takeIf { it >= 0 }?.let { continueScroll.scrollToItem(it) }
-            withFrameNanos { }
-            if (runCatching { requesters[returnFocus]?.requestFocus() ?: error("missing") }.isFailure) focusEntry()
-            hadPanel = false; retainedPanel = null
-        }
-    }
-    LaunchedEffect(moving, moveOrder) {
-        val target = moving ?: return@LaunchedEffect
-        displayedApps.indexOfFirst { it.packageName == target }.takeIf { it >= 0 }?.let {
-            appsScroll.scrollToItem(it); withFrameNanos { }; runCatching { requesters["app:$target"]?.requestFocus() }
-        }
-    }
-    LaunchedEffect(state.settings.activeProfileId, child) { closePanel(); moving = null }
-    LaunchedEffect(state.backup.preview) { if (state.backup.preview == BackupPreview.Restore) openPanel(HomePanel.Backup) }
-    LaunchedEffect(homeShortcutVersion) {
-        if (homeShortcutVersion > 0) {
-            val now = System.currentTimeMillis()
-            val canFocusHero = onMoveToHeader != null
-            val target = resolveHomeButtonTarget(now, lastHomeShortcutAtMs, canFocusHero)
-            lastHomeShortcutAtMs = now
-            if (panel is HomePanel.Pin) actions.cancelProfileSelection()
-            closePanel(); moving = null; onUserActivity()
-            runCatching { homeListState.scrollToItem(0) }; runCatching { appsScroll.scrollToItem(0) }
-            delay(220L); withFrameNanos { }
-            if (target == HomeButtonTarget.HERO_CAROUSEL && onMoveToHeader != null) {
-                onMoveToHeader()
-            } else {
-                val firstAppKey = displayedApps.firstOrNull()?.let { "app:${it.packageName}" } ?: "all-apps"
-                activeRowKey = "your_apps"; focusedIndexInRow = 0; returnFocus = firstAppKey
-                runCatching { requesters[firstAppKey]?.requestFocus() }
-            }
-        }
-    }
-    LaunchedEffect(state.homeRequestVersion) {
-        if (state.homeRequestVersion > 0) { if (panel is HomePanel.Pin) actions.cancelProfileSelection(); closePanel(); moving = null }
-    }
+    FlickHomeEffects(
+        state = state, actions = actions, child = child, displayedApps = displayedApps, smartFeed = smartFeed,
+        panel = panel, panelVisibility = panelVisibility, windowFocused = windowFocused, homePlaced = homePlaced,
+        backgroundEnabled = backgroundEnabled, hadPanel = hadPanel, initialHomeFocusPending = initialHomeFocusPending,
+        initialAppsAligned = initialAppsAligned, returnFocus = returnFocus, moving = moving, moveOrder = moveOrder,
+        resumeToken = resumeToken, homeShortcutVersion = homeShortcutVersion, lastHomeShortcutAtMs = lastHomeShortcutAtMs,
+        homeListState = homeListState, appsScroll = appsScroll, continueScroll = continueScroll, requesters = requesters,
+        onMoveToHeader = onMoveToHeader, onUserActivity = onUserActivity, onFocusEntry = ::focusEntry,
+        onClosePanel = ::closePanel, onOpenPanel = ::openPanel, onClearMoving = { moving = null },
+        onClearPanelState = { hadPanel = false; retainedPanel = null },
+        onInitialAppsAligned = { initialAppsAligned = true },
+        onFirstAppFocused = { firstKey -> activeRowKey = "your_apps"; focusedIndexInRow = 0; returnFocus = firstKey },
+        onLastHomeShortcutAtMs = { lastHomeShortcutAtMs = it },
+    )
 
     LaunchedEffect(panel) { if (panel != null) { if (panel?.isOverlay() == false) retainedPanel = panel; hadPanel = true }; panelVisibility.targetState = panel != null && panel?.isOverlay() == false }
     BackHandler {
@@ -388,36 +287,21 @@ fun FlickScreen(
     }
 
     Box(Modifier.fillMaxSize().navigationFeedback().onPreviewKeyEvent { event ->
-        if (event.type == KeyEventType.KeyDown) onUserActivity()
-        if (event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_SETTINGS) {
-            if (panel?.isOverlay() == true) return@onPreviewKeyEvent true
-            if (event.type == KeyEventType.KeyDown && !child) openSettings()
-            return@onPreviewKeyEvent true
-        }
-        if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp && panel == null && moving == null && backgroundEnabled) {
-            val target = resolveUpwardRowFocusTarget(activeRowKey, visibleRowKeys, lastFocusedKeyByRow, ::rowStartKey)
-            if (target != null) { shortcutScope.launch { scrollAndFocusRowTarget(target, visibleRowKeys, headerItemsCount, homeListState, requesters, ::rowStartKey) }; return@onPreviewKeyEvent true }
-            if (onMoveToHeader != null && activeRowKey == visibleRowKeys.firstOrNull()) { onMoveToHeader(); return@onPreviewKeyEvent true }
-            return@onPreviewKeyEvent false
-        }
-        val pkg = moving ?: return@onPreviewKeyEvent false
-        if (panel != null || !backgroundEnabled) return@onPreviewKeyEvent false
-        when {
-            event.type == KeyEventType.KeyDown && event.key in listOf(Key.DirectionLeft, Key.DirectionRight) -> {
-                val delta = (if (event.key == Key.DirectionLeft) -1 else 1) * (if (layoutDirection == LayoutDirection.Rtl) -1 else 1)
-                moveOrder = HomePolicy.moveFavorite(moveOrder, byPackage.keys, pkg, delta); true
-            }
-            event.key in listOf(Key.DirectionUp, Key.DirectionDown) -> true
-            event.nativeKeyEvent.keyCode in listOf(android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_NUMPAD_ENTER, android.view.KeyEvent.KEYCODE_BUTTON_A, android.view.KeyEvent.KEYCODE_BUTTON_SELECT) -> {
-                val k = event.nativeKeyEvent
-                if (event.type == KeyEventType.KeyDown) movePress.down(k.keyCode, k.repeatCount)
-                else if (event.type == KeyEventType.KeyUp && movePress.up(k.keyCode, k.isCanceled) == RemotePress.Release.Click) {
-                    actions.reorderApps(profile.id, moveOrder.filter(byPackage::containsKey)); moving = null
-                }
-                true
-            }
-            else -> false
-        }
+        handleFlickHomeKeyEvent(
+            event = event, panel = panel, moving = moving, moveOrder = moveOrder, byPackageKeys = byPackage.keys,
+            layoutDirection = layoutDirection, child = child, backgroundEnabled = backgroundEnabled,
+            activeRowKey = activeRowKey, visibleRowKeys = visibleRowKeys, movePress = movePress,
+            onUserActivity = onUserActivity, onOpenSettings = ::openSettings,
+            onFocusUp = {
+                val target = resolveUpwardRowFocusTarget(activeRowKey, visibleRowKeys, lastFocusedKeyByRow, ::rowStartKey)
+                if (target != null) {
+                    shortcutScope.launch { scrollAndFocusRowTarget(target, visibleRowKeys, headerItemsCount, homeListState, requesters, ::rowStartKey) }
+                    true
+                } else false
+            },
+            onMoveToHeader = onMoveToHeader, onMoveOrderChange = { moveOrder = it },
+            onCommitMove = { actions.reorderApps(profile.id, moveOrder.filter(byPackage::containsKey)); moving = null },
+        )
     }) {
         val rowStartPad = TvLayout.SafeHorizontal + TvLayout.HomeRowPadding
         val isScrolledDown by remember { derivedStateOf { homeListState.firstVisibleItemIndex > 0 } }
@@ -451,46 +335,35 @@ fun FlickScreen(
             renderFlickHomeRows(orderedRows, rowCtx)
         }
 
-        AnimatedVisibility(
-            visibleState = panelVisibility,
-            enter = slideInHorizontally(tween(200, easing = LinearOutSlowInEasing)) { if (layoutDirection == LayoutDirection.Rtl) -it else it },
-            exit = slideOutHorizontally(tween(160, easing = FastOutLinearInEasing)) { if (layoutDirection == LayoutDirection.Rtl) -it else it },
-            modifier = Modifier.align(Alignment.CenterEnd).onPreviewKeyEvent { panel == null || panel?.isOverlay() == true },
-        ) {
-            val displayed = panel?.takeUnless { it.isOverlay() } ?: retainedPanel
-            if (displayed == HomePanel.Settings) NativeSettingsPanel(
-                state, actions, settingsPage, onPageChange = { if (panel == displayed) settingsPage = it },
-                onClose = { if (panel == displayed) closePanel() }, onWeather = { if (panel == displayed) openPanel(HomePanel.Weather) },
-                onWallpaper = { if (panel == displayed) openPanel(HomePanel.Wallpaper) }, onProfiles = { if (panel == displayed) openPanel(HomePanel.ManageProfiles) },
-                onUpdates = { if (panel == displayed) openPanel(HomePanel.Updates) }, onTheme = { if (panel == displayed) openPanel(HomePanel.Theme) },
-                onBackup = { if (panel == displayed) openPanel(HomePanel.Backup) }, onHomeAssistant = { if (panel == displayed) openPanel(HomePanel.HomeAssistantSetup) },
-            ) else HomePanels(displayed, state, actions, onClose = { if (panel == displayed) closePanel() }, onPanel = { if (panel == displayed) openPanel(it) })
-        }
-        panel?.takeIf { it.isOverlay() }?.let { overlay ->
-            HomeOverlays(
-                overlay, state, actions, allAppsScroll, isCurrent = { panel === overlay }, onClose = { if (panel === overlay) closePanel() },
-                onAppOptionsBack = { (overlay as? HomePanel.AppOptions)?.let { m -> val d = appOptionsBackDestination(panel, m); if (d !== panel) { if (d == null) closePanel() else openPanel(d) } } },
-                onPanel = { dest -> if (panel === overlay) openPanel(dest) },
-                onMove = { app -> if (panel === overlay) { returnFocus = "app:${app.packageName}"; moving = app.packageName; moveOrder = favorites.filter(byPackage::containsKey); closePanel() } },
-                onRemoveContinue = {
-                    if (panel === overlay) (overlay as? HomePanel.ContinueOptions)?.item?.let { item ->
-                        val idx = state.continueItems.indexOfFirst { it.id == item.id }
-                        returnFocus = (state.continueItems.getOrNull(idx + 1) ?: state.continueItems.getOrNull(idx - 1))?.let { "show:${it.id}" } ?: displayedApps.firstOrNull()?.let { "app:${it.packageName}" } ?: "all-apps"
-                        actions.removeContinue(item); closePanel()
-                    }
-                },
-                focusedApp = focusedAllApp, onFocusedApp = { focusedAllApp = it },
-            )
-        }
+        FlickPanelAndOverlayLayer(
+            panel = panel,
+            retainedPanel = retainedPanel,
+            panelVisibility = panelVisibility,
+            layoutDirection = layoutDirection,
+            state = state,
+            actions = actions,
+            settingsPage = settingsPage,
+            onSettingsPageChange = { settingsPage = it },
+            allAppsScroll = allAppsScroll,
+            focusedAllApp = focusedAllApp,
+            onFocusedApp = { focusedAllApp = it },
+            favorites = favorites,
+            byPackage = byPackage,
+            displayedApps = displayedApps,
+            onOpenPanel = ::openPanel,
+            onClosePanel = ::closePanel,
+            onStartMove = { rf, pkg, order ->
+                returnFocus = rf
+                moving = pkg
+                moveOrder = order
+                closePanel()
+            },
+            onRemoveContinue = { rf, item ->
+                returnFocus = rf
+                actions.removeContinue(item)
+                closePanel()
+            },
+        )
         TvMessage(state.message, actions.dismissMessage)
-    }
-}
-@Composable private fun RecoveryScreen(openAndroidSettings: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(FlickColors.Background), contentAlignment = Alignment.Center) {
-        Column(Modifier.width(440.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Text(stringResource(R.string.ui_setup_unreadable), style = MaterialTheme.typography.headlineSmall)
-            Text(stringResource(R.string.ui_setup_locked_hint), style = MaterialTheme.typography.bodyLarge)
-            TvSettingRow("Open Android app settings", icon = Icons.Default.Settings, onClick = openAndroidSettings)
-        }
     }
 }

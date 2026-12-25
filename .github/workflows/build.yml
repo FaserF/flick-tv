@@ -420,7 +420,7 @@ jobs:
   virtual-android-e2e:
     needs: build-apk
     if: (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && vars.ENABLE_VIRTUAL_ANDROID_E2E == 'true'
-    uses: FaserF/repo-template/.github/workflows/reusable-android-e2e.yml@v10
+    uses: FaserF/repo-template/.github/workflows/reusable-android-e2e.yml@v11
     with:
       apk_artifact_name: apk-shard-arm64
       apk_path: ""

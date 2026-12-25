@@ -25,7 +25,7 @@ import de.faserf.desktop.i18n.LocalDesktopI18n
 import de.faserf.desktop.i18n.tr
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopPreferences
-import de.faserf.desktop.windows.WindowsPermissionsInspector
+import de.faserf.desktop.windows.LauncherWindowsSupport
 import de.faserf.desktop.windows.WindowsToastBridge
 
 /**
@@ -45,14 +45,14 @@ fun WindowsPermissionsPanel(
         preferences.telegramApprovalRequired,
         preferences.respectFocusAssist,
     ) {
-        WindowsPermissionsInspector.inspect(
+        LauncherWindowsSupport.inspectPermissions(
             telegramApprovalRequired = preferences.telegramApprovalRequired,
             omnideskConnected = controller.omnideskStatus.value.daemonOnline,
             respectFocusAssist = preferences.respectFocusAssist,
         )
     }
     var autostartChecked by remember(refreshTick) {
-        mutableStateOf(WindowsPermissionsInspector.isAutostartEnabled())
+        mutableStateOf(LauncherWindowsSupport.isAutostartEnabled())
     }
 
     GlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -106,7 +106,7 @@ fun WindowsPermissionsPanel(
                 Switch(
                     checked = autostartChecked,
                     onCheckedChange = { enabled ->
-                        val ok = WindowsPermissionsInspector.setAutostart(enabled)
+                        val ok = LauncherWindowsSupport.setAutostart(enabled)
                         autostartChecked = enabled && ok
                         feedback = if (ok) i18n.get("desk_win_autostart_saved") else i18n.get("desk_win_action_windows_only")
                         refreshTick++
@@ -160,15 +160,17 @@ fun WindowsPermissionsPanel(
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
-                    val ok = WindowsPermissionsInspector.requestElevatedFirewallRules()
+                    val ok = LauncherWindowsSupport.requestElevatedFirewallRules()
                     feedback = if (ok) i18n.get("desk_win_firewall_requested") else i18n.get("desk_win_action_windows_only")
                 }) {
                     Text(tr("desk_win_firewall_btn"))
                 }
                 OutlinedButton(onClick = {
                     val shown = WindowsToastBridge.showToast(
-                        title = "Smart Home Launcher",
+                        title = LauncherWindowsSupport.APP_LABEL,
                         body = i18n.get("desk_win_test_toast_body"),
+                        appUserModelId = LauncherWindowsSupport.APP_USER_MODEL_ID,
+                        appLabel = LauncherWindowsSupport.APP_LABEL,
                         respectFocusAssist = false,
                         fallbackTrayNotify = { t, b -> controller.onTrayNotification?.invoke(t, b) },
                     )

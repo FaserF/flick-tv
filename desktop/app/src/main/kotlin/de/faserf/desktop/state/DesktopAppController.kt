@@ -22,14 +22,14 @@ import de.faserf.desktop.omnidesk.OmniDeskStatus
 import de.faserf.desktop.phonelink.DesktopPhoneLinkClient
 import de.faserf.desktop.relay.DesktopMqttConfig
 import de.faserf.desktop.relay.DesktopRelayClient
-import de.faserf.desktop.secrets.desktopSecretStore
+import de.faserf.desktop.secrets.launcherSecretStore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import de.faserf.cinemaproto.settings.ShaderPreset
 import de.faserf.desktop.windows.DisplayRecovery
-import de.faserf.desktop.windows.RegistryRecoveryBackend
+import de.faserf.desktop.windows.LauncherWindowsSupport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -68,7 +68,7 @@ class DesktopAppController(
     val trackMemory = settingsStore.loadTrackMemory()
     val pluginHost = DesktopPluginHost()
     val relayClient = DesktopRelayClient(http = http)
-    internal val secretStore = desktopSecretStore()
+    internal val secretStore = launcherSecretStore()
     val okHttpClient: OkHttpClient get() = http
     @Volatile var onTrayNotification: ((String, String) -> Unit)? = null
     val phoneLink = DesktopPhoneLinkClient(
@@ -390,7 +390,7 @@ class DesktopAppController(
         _state.update { it.copy(playback = null) }
         publishPresenceAndSmtc(null)
         if (System.getProperty("os.name").startsWith("Windows")) {
-            DisplayRecovery.recover(RegistryRecoveryBackend)
+            DisplayRecovery.recover(LauncherWindowsSupport.RecoveryBackend)
         }
     }
 
