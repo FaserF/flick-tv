@@ -132,7 +132,9 @@ fun PhoneBottomDockAndQsb(
         else -> config.qsbAiTarget.label
     }
 
-    val visibleSlots = dockSlots.take(config.dockSlots.coerceIn(4, 7))
+    val targetSlots = config.dockSlots.coerceIn(4, 7)
+    val visibleSlots = if (dockSlots.size >= targetSlots) dockSlots.take(targetSlots)
+    else dockSlots + List(targetSlots - dockSlots.size) { PhoneDockItem.Empty }
     val targetSuggestions = when {
         !config.hybridHotseatEnabled || config.dockSuggestedCount == 0 -> 0
         config.dockSuggestedCount < 0 -> visibleSlots.size
@@ -160,9 +162,10 @@ fun PhoneBottomDockAndQsb(
         emptyList<AppEntry>().iterator()
     }
     val baseDockDp = when {
-        verticalRail -> 48f
-        visibleSlots.size >= 6 -> 52f
-        else -> 59f
+        verticalRail -> 46f
+        targetSlots >= 7 -> 46f
+        targetSlots >= 6 -> 50f
+        else -> 58f
     }
     val dockIconSize = (baseDockDp * config.iconScale).dp
 
@@ -271,7 +274,7 @@ fun PhoneBottomDockAndQsb(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                effectiveSlots.take(5).forEach { slot -> renderSlot(slot) }
+                effectiveSlots.take(targetSlots).forEach { slot -> renderSlot(slot) }
             }
             if (!editMode && config.qsbShowAi) {
                 Box(

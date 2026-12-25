@@ -12,11 +12,13 @@ object PhoneWorkspaceOps {
         dockPackages: List<String>,
         cols: Int,
         rows: Int,
+        dockSlots: Int = DOCK_SLOT_COUNT,
     ): PhoneWorkspaceState {
         val c = cols.coerceIn(4, 8)
         val r = rows.coerceIn(4, 10)
-        val dock = MutableList<PhoneDockItem>(DOCK_SLOT_COUNT) { PhoneDockItem.Empty }
-        dockPackages.distinct().take(DOCK_SLOT_COUNT).forEachIndexed { idx, pkg ->
+        val slotLimit = dockSlots.coerceIn(4, MAX_DOCK_SLOT_COUNT)
+        val dock = MutableList<PhoneDockItem>(MAX_DOCK_SLOT_COUNT) { PhoneDockItem.Empty }
+        dockPackages.distinct().take(slotLimit).forEachIndexed { idx, pkg ->
             dock[idx] = PhoneDockItem.App(pkg)
         }
         val perPage = c * r
@@ -32,7 +34,7 @@ object PhoneWorkspaceOps {
             )
         }
         val pages = ((items.maxOfOrNull { it.page } ?: 0) + 1).coerceAtLeast(1)
-        return PhoneWorkspaceState(pages, items, dock).normalized()
+        return PhoneWorkspaceState(pages, items, dock, defaultHomePage = 0, gridCols = c, gridRows = r).normalized()
     }
 
     fun isAreaFree(
@@ -231,22 +233,30 @@ object PhoneWorkspaceOps {
         state: PhoneWorkspaceState,
         packageName: String,
         userSerial: Long = 0L,
+        maxDockSlots: Int = MAX_DOCK_SLOT_COUNT,
     ): PhoneWorkspaceState {
         val us = userSerial.coerceAtLeast(0L)
+        val limit = maxDockSlots.coerceIn(4, MAX_DOCK_SLOT_COUNT)
         val dock = state.normalized().dock.toMutableList()
         val existing = dock.indexOfFirst { it is PhoneDockItem.App && it.packageName == packageName && it.userSerial == us }
         if (existing >= 0) {
             dock[existing] = PhoneDockItem.Empty
             return state.copy(dock = dock).normalized()
         }
-        val free = dock.indexOfFirst { it == PhoneDockItem.Empty }
-        if (free >= 0) dock[free] = PhoneDockItem.App(packageName, us)
-        else dock[DOCK_SLOT_COUNT - 1] = PhoneDockItem.App(packageName, us)
+        val free = (0 until limit).firstOrNull { dock[it] == PhoneDockItem.Empty }
+        if (free != null) dock[free] = PhoneDockItem.App(packageName, us)
+        else dock[limit - 1] = PhoneDockItem.App(packageName, us)
         return state.copy(dock = dock).normalized()
     }
 
-    fun moveItemToDockSlot(state: PhoneWorkspaceState, itemId: String, slotIndex: Int): PhoneWorkspaceState {
-        val idx = slotIndex.coerceIn(0, DOCK_SLOT_COUNT - 1)
+    fun moveItemToDockSlot(
+        state: PhoneWorkspaceState,
+        itemId: String,
+        slotIndex: Int,
+        maxDockSlots: Int = MAX_DOCK_SLOT_COUNT,
+    ): PhoneWorkspaceState {
+        val limit = maxDockSlots.coerceIn(4, MAX_DOCK_SLOT_COUNT)
+        val idx = slotIndex.coerceIn(0, limit - 1)
         val item = state.items.firstOrNull { it.id == itemId } ?: return state
         val dock = state.normalized().dock.toMutableList()
         val dockItem = when (item) {
@@ -384,6 +394,46 @@ object PhoneWorkspaceOps {
             placed.add(relocate(item, pageIndex, tx, ty))
         }
         return norm.copy(items = otherItems + placed).normalized()
+    }
+
+    /**
+     * Reflows every widget and movable 1x1 tile cleanly when grid dimensions change so:
+     * - expanding (e.g. 4x5 -> 5x6) fills the newly available columns/rows,
+     * - shrinking (e.g. 5x6 -> 4x4) keeps every widget and icon strictly inside bounds.
+     */
+    fun reflowForGrid(state: PhoneWorkspaceState, cols: Int, rows: Int): PhoneWorkspaceState {
+        val c = cols.coerceIn(4, 8)
+        val r = rows.coerceIn(4, 10)
+        val norm = state.normalized()
+        val widgets = norm.items
+            .filterIsInstance<PhoneGridItem.WidgetTile>()
+            .sortedWith(compareBy({ it.page }, { it.cellY }, { it.cellX }))
+        val movable = norm.items
+            .filterNot { it is PhoneGridItem.WidgetTile }
+            .sortedWith(compareBy({ it.page }, { it.cellY }, { it.cellX }))
+
+        val placed = mutableListOf<PhoneGridItem>()
+        for (w in widgets) {
+            val sx = w.spanX.coerceIn(1, c)
+            val sy = w.spanY.coerceIn(1, r)
+            val prefX = w.cellX.coerceIn(0, c - sx)
+            val prefY = w.cellY.coerceIn(0, r - sy)
+            val (tp, tx, ty) = if (isAreaFree(placed, w.page, prefX, prefY, sx, sy, c, r)) {
+                Triple(w.page, prefX, prefY)
+            } else {
+                findFirstFreeSlot(PhoneWorkspaceState(maxOf(norm.pageCount, w.page + 1), placed, norm.dock), sx, sy, c, r, w.page)
+            }
+            placed.add(w.copy(page = tp, cellX = tx, cellY = ty, spanX = sx, spanY = sy))
+        }
+        var nextPages = maxOf(1, norm.pageCount, (placed.maxOfOrNull { it.page + 1 } ?: 1))
+        for (item in movable) {
+            val (tp, tx, ty) = findFirstFreeSlot(PhoneWorkspaceState(nextPages, placed, norm.dock), 1, 1, c, r, preferredPage = 0)
+            placed.add(relocate(item, tp, tx, ty))
+            if (tp + 1 > nextPages) nextPages = tp + 1
+        }
+        return pruneEmptyTrailingPages(
+            norm.copy(pageCount = nextPages, items = placed, gridCols = c, gridRows = r).normalized(),
+        )
     }
 
     private fun relocate(item: PhoneGridItem, page: Int, x: Int, y: Int): PhoneGridItem = when (item) {

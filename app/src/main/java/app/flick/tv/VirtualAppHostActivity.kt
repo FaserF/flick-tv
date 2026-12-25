@@ -16,10 +16,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import app.flick.tv.home.HermesDjHandler
 import app.flick.tv.home.LauncherTab
+import app.flick.tv.phone.PhoneLauncherPrefsStore
+import app.flick.tv.phone.PhoneWorkspaceStore
 import app.flick.tv.ui.theme.FlickTheme
 import de.faserf.common.FaserfLogger
 import de.faserf.ecosystem.platform.Android18PlatformCompat
@@ -61,6 +64,11 @@ class VirtualAppHostActivity : ComponentActivity() {
             val djHandler = androidx.compose.runtime.remember(djScope) {
                 HermesDjHandler(djScope, ecosystem.configStore, ecosystem.tuning, ecosystem.playbackController, {}, toastMsg)
             }
+            val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+            val scaledDensity = androidx.compose.runtime.remember(baseDensity, tuning.uiTextScale) {
+                androidx.compose.ui.unit.Density(baseDensity.density, baseDensity.fontScale * tuning.uiTextScale.coerceIn(0.8f, 1.6f))
+            }
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides scaledDensity) {
             FlickTheme(largeText = false, useDynamicColor = ecoCfg.dynamicColorEnabled) {
                 Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0A0F1A)) {
                     FaserfOverlayHost(
@@ -81,13 +89,28 @@ class VirtualAppHostActivity : ComponentActivity() {
                             })
                             finish()
                         },
-                        onResetDefaultLayout = {},
-                        onTriggerBackup = {},
-                        onTriggerRestore = {},
+                        onResetDefaultLayout = {
+                            PhoneWorkspaceStore.clearDisk(this@VirtualAppHostActivity)
+                            PhoneLauncherPrefsStore.get(this@VirtualAppHostActivity).resetToDefaults()
+                            toastMsg("Home layout reset to default")
+                        },
+                        onTriggerBackup = {
+                            djScope.launch {
+                                val res = EcosystemGlueHelpers.exportAndUploadPhoneBackup(this@VirtualAppHostActivity, ecosystem)
+                                toastMsg(res.fold({ "Backup uploaded ($it)" }, { "Backup failed: ${it.message}" }))
+                            }
+                        },
+                        onTriggerRestore = {
+                            djScope.launch {
+                                val res = EcosystemGlueHelpers.downloadAndRestorePhoneBackup(this@VirtualAppHostActivity, ecosystem)
+                                toastMsg(res.fold({ it }, { "Restore failed: ${it.message}" }))
+                            }
+                        },
                         onMessage = toastMsg,
                         updateController = app.runtime.updates,
                     )
                 }
+            }
             }
         }
     }

@@ -173,7 +173,7 @@ internal fun PhoneDrawerGridPage(
     val showAlphabetHeaders = config.drawerAlphabetHeaders &&
         !isSearchMode &&
         selectedCategory == PhoneAppCategory.ALL &&
-        apps.size > 20
+        apps.isNotEmpty()
 
     val sections = remember(apps, showAlphabetHeaders) {
         if (showAlphabetHeaders) groupAppsByLetter(apps) else emptyList()
@@ -401,11 +401,12 @@ private fun DrawerSuggestedSection(
                     .padding(horizontal = 6.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                suggestedApps.take(4).forEach { entry ->
+                suggestedApps.take(config.drawerColumns.coerceIn(3, 6)).forEach { entry ->
+                    val sugBaseDp = when (config.drawerColumns.coerceIn(3, 6)) { 3 -> 64f; 4 -> 58f; 5 -> 50f; else -> 44f }
                     DrawerAppTile(
                         entry = entry,
                         config = config,
-                        iconSize = (60f * config.iconScale).dp,
+                        iconSize = (sugBaseDp * config.iconScale).dp,
                         badgeCount = badges[entry.packageName]?.count ?: 0,
                         isAiSuggestion = true,
                         onClick = { rect -> onLaunchApp(entry, rect) },
@@ -419,7 +420,7 @@ private fun DrawerSuggestedSection(
     } else {
         PixelAppSuggestionsRow(
             uiSurface = "drawer",
-            maxCount = 4,
+            maxCount = config.drawerColumns.coerceIn(3, 6),
             onLaunchPackage = { pkg ->
                 allProfileApps.firstOrNull { it.packageName == pkg }?.let { onLaunchApp(it, null) }
             },
@@ -436,7 +437,7 @@ private fun DrawerAppTile(
     onLongClick: (Rect?) -> Unit,
     onDragAppToHome: ((AppEntry) -> Unit)?,
     modifier: Modifier = Modifier,
-    iconSize: Dp = (60f * config.iconScale).dp,
+    iconSize: Dp = (when (config.drawerColumns.coerceIn(3, 6)) { 3 -> 64f; 4 -> 58f; 5 -> 50f; else -> 44f } * config.iconScale).dp,
     isAiSuggestion: Boolean = false,
 ) {
     val view = LocalView.current

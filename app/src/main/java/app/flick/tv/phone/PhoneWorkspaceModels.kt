@@ -18,6 +18,7 @@ import org.json.JSONObject
 import java.io.File
 
 const val DOCK_SLOT_COUNT = 5
+const val MAX_DOCK_SLOT_COUNT = 7
 
 sealed interface PhoneGridItem {
     val id: String
@@ -101,12 +102,14 @@ sealed interface PhoneDockItem {
 data class PhoneWorkspaceState(
     val pageCount: Int = 1,
     val items: List<PhoneGridItem> = emptyList(),
-    val dock: List<PhoneDockItem> = List(DOCK_SLOT_COUNT) { PhoneDockItem.Empty },
+    val dock: List<PhoneDockItem> = List(MAX_DOCK_SLOT_COUNT) { PhoneDockItem.Empty },
     val defaultHomePage: Int = 0,
+    val gridCols: Int = 0,
+    val gridRows: Int = 0,
 ) {
     fun normalized(): PhoneWorkspaceState {
-        val paddedDock = if (dock.size >= DOCK_SLOT_COUNT) dock.take(DOCK_SLOT_COUNT)
-        else dock + List(DOCK_SLOT_COUNT - dock.size) { PhoneDockItem.Empty }
+        val paddedDock = if (dock.size >= MAX_DOCK_SLOT_COUNT) dock.take(MAX_DOCK_SLOT_COUNT)
+        else dock + List(MAX_DOCK_SLOT_COUNT - dock.size) { PhoneDockItem.Empty }
         val maxPage = items.maxOfOrNull { it.page + 1 } ?: 1
         val nextCount = maxOf(1, pageCount, maxPage)
         val clampedHome = defaultHomePage.coerceIn(0, nextCount - 1)
@@ -170,8 +173,10 @@ object PhoneWorkspaceCodec {
             dockArr.put(o)
         }
         return JSONObject()
-            .put("version", 3)
+            .put("version", 4)
             .put("pageCount", norm.pageCount)
+            .put("gridCols", norm.gridCols)
+            .put("gridRows", norm.gridRows)
             .apply { if (norm.defaultHomePage > 0) put("defaultPage", norm.defaultHomePage) }
             .put("items", itemsArr)
             .put("dock", dockArr)
@@ -182,6 +187,8 @@ object PhoneWorkspaceCodec {
         val root = JSONObject(raw)
         val pageCount = root.optInt("pageCount", 1).coerceAtLeast(1)
         val defaultHomePage = root.optInt("defaultPage", 0).coerceAtLeast(0)
+        val gridCols = root.optInt("gridCols", 0).coerceAtLeast(0)
+        val gridRows = root.optInt("gridRows", 0).coerceAtLeast(0)
         val itemsArr = root.optJSONArray("items") ?: JSONArray()
         val items = buildList {
             for (i in 0 until itemsArr.length()) {
@@ -263,7 +270,7 @@ object PhoneWorkspaceCodec {
                 else -> PhoneDockItem.Empty
             }
         }
-        PhoneWorkspaceState(pageCount, items, dock, defaultHomePage).normalized()
+        PhoneWorkspaceState(pageCount, items, dock, defaultHomePage, gridCols, gridRows).normalized()
     }.getOrNull()
 }
 
@@ -285,18 +292,38 @@ class PhoneWorkspaceStore(context: Context) {
     }
 
     fun ensureMigrated(apps: List<AppEntry>, cfg: FaserfRuntimeConfig, cols: Int, rows: Int) {
+        syncGridLayout(apps, cfg, cols, rows, DOCK_SLOT_COUNT)
+    }
+
+    fun syncGridLayout(
+        apps: List<AppEntry>,
+        cfg: FaserfRuntimeConfig,
+        cols: Int,
+        rows: Int,
+        dockSlots: Int = DOCK_SLOT_COUNT,
+    ) {
         if (apps.isEmpty()) return
         val cur = _state.value
-        if (cur.items.isNotEmpty() || cur.dock.any { it != PhoneDockItem.Empty }) return
-        val hotseat = PixelPhoneDefaults.resolveHotseat(apps, cfg)
-        val home = PixelPhoneDefaults.resolveHomeApps(apps, cfg, hotseat)
-        val migrated = PhoneWorkspaceOps.migrateFromLists(
-            homePackages = home.map { it.packageName },
-            dockPackages = hotseat.map { it.packageName },
-            cols = cols,
-            rows = rows,
-        )
-        save(migrated)
+        val c = cols.coerceIn(4, 8)
+        val r = rows.coerceIn(4, 10)
+        if (cur.items.isEmpty() && cur.dock.all { it == PhoneDockItem.Empty }) {
+            val hotseat = PixelPhoneDefaults.resolveHotseat(apps, cfg)
+            val home = PixelPhoneDefaults.resolveHomeApps(apps, cfg, hotseat)
+            save(
+                PhoneWorkspaceOps.migrateFromLists(
+                    homePackages = home.map { it.packageName },
+                    dockPackages = hotseat.map { it.packageName },
+                    cols = c,
+                    rows = r,
+                    dockSlots = dockSlots,
+                ),
+            )
+            return
+        }
+        val hasOutOfBounds = cur.items.any { it.cellX + it.spanX > c || it.cellY + it.spanY > r }
+        if (cur.gridCols != c || cur.gridRows != r || hasOutOfBounds) {
+            save(PhoneWorkspaceOps.reflowForGrid(cur, c, r))
+        }
     }
 
     fun update(transform: (PhoneWorkspaceState) -> PhoneWorkspaceState) {

@@ -137,6 +137,16 @@ class PhoneLauncherPrefsStore(context: Context) {
 
     val current: PhoneLauncherConfig get() = _state.value
 
+    fun resetToDefaults() {
+        val defaults = PhoneLauncherConfig()
+        prefs.edit()
+            .clear()
+            .putBoolean(K_UPDATES_TILE_DEFAULT_HIDDEN_V1, true)
+            .putStringSet(K_HIDDEN, DEFAULT_HIDDEN_UPDATES_PACKAGES)
+            .apply()
+        _state.value = defaults.copy(hiddenPackages = DEFAULT_HIDDEN_UPDATES_PACKAGES)
+    }
+
     private fun load(): PhoneLauncherConfig {
         val loadedHidden = prefs.getStringSet(K_HIDDEN, emptySet()).orEmpty().toSet()
         val migratedHidden = if (!prefs.getBoolean(K_UPDATES_TILE_DEFAULT_HIDDEN_V1, false)) {

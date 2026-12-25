@@ -149,6 +149,11 @@ fun PhoneWorkspaceGrid(
             compactMargins = config.compactMargins,
             wantsLabels = config.showHomeLabels,
         )
+        val spacingPad = when (config.iconSpacing) {
+            PhoneIconSpacing.COMPACT -> 0.dp
+            PhoneIconSpacing.PIXEL -> 3.dp
+            PhoneIconSpacing.SPACIOUS -> 6.dp
+        }
         val scaledTileCfg = remember(config, fitScale) {
             config.copy(
                 iconScale = (config.iconScale * fitScale).coerceIn(0.6f, 1.25f),
@@ -202,6 +207,7 @@ fun PhoneWorkspaceGrid(
                 modifier = Modifier
                     .offset(x = baseX, y = baseY)
                     .size(tileW, tileH)
+                    .padding(spacingPad)
                     .graphicsLayer {
                         if (isDragging) {
                             translationX = dragOffset.x

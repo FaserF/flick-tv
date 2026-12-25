@@ -161,7 +161,9 @@ internal fun buildLauncherHomeGridGroups(
                 onCheckedChange = { v -> store.update { it.copy(autoDpiGrid = v) } },
             ),
             SettingsEntry.SingleChoice(
-                id = "phone_grid_size", title = "Home Screen Grid", iconKey = "apps",
+                id = "phone_grid_size", title = "Home Screen Grid",
+                summary = if (cfg.autoDpiGrid) "Auto-DPI active — choose a grid to override" else "${cfg.gridColumns} × ${cfg.gridRows}",
+                iconKey = "apps",
                 iconTint = SettingsTone.PRIMARY, selectedId = "${cfg.gridColumns}x${cfg.gridRows}",
                 visibleOn = phoneOnly,
                 options = listOf(
@@ -377,6 +379,15 @@ internal fun buildLauncherDrawerSearchGroups(
             id = "phone_drawer_group",
             title = "App Drawer",
             entries = listOf(
+                SettingsEntry.SingleChoice(
+                    id = "phone_drawer_columns", title = "App Drawer Columns",
+                    summary = "Number of app icons per row in the App Drawer",
+                    iconKey = "apps", iconTint = SettingsTone.TEAL,
+                    selectedId = cfg.drawerColumns.coerceIn(3, 6).toString(), visibleOn = phoneOnly,
+                    keywords = listOf("drawer", "columns", "spalten", "grid", "icons"),
+                    options = (3..6).map { SettingsChoiceOption(it.toString(), "$it columns") },
+                    onSelect = { id -> store.update { it.copy(drawerColumns = (id.toIntOrNull() ?: 4).coerceIn(3, 6)) } },
+                ),
                 SettingsEntry.SingleChoice(
                     id = "phone_drawer_opacity", title = "App Drawer Transparency",
                     summary = "Adjust frosted glass opacity for the All Apps drawer",

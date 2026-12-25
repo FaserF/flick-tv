@@ -19,7 +19,7 @@ class PhoneWorkspaceAndSearchTest {
         val state = PhoneWorkspaceOps.migrateFromLists(home, dock, cols = 4, rows = 5)
         assertEquals(2, state.pageCount)
         assertEquals(22, state.items.size)
-        assertEquals(DOCK_SLOT_COUNT, state.dock.size)
+        assertEquals(MAX_DOCK_SLOT_COUNT, state.dock.size)
         assertTrue(state.dock[0] is PhoneDockItem.App)
         assertEquals(PhoneDockItem.Empty, state.dock[4])
 

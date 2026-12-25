@@ -117,6 +117,8 @@ fun PixelPhoneShell(
     val badges by LauncherNotificationListenerService.badges.collectAsStateWithLifecycle()
     val glassTier = remember(context) { FaserfGlassTier.detect(context) }
     val ecosystem = remember(context) { (context.applicationContext as? FlickApplication)?.ecosystem }
+    val emptyTuning = remember { kotlinx.coroutines.flow.MutableStateFlow(de.faserf.common.TuningConfig()) }
+    val tuning by (ecosystem?.tuning?.state ?: emptyTuning).collectAsStateWithLifecycle()
     val hubSettingsLabel = stringResource(R.string.vapp_hub_settings_short)
     val displayApps = remember(apps, hubSettingsLabel) {
         apps.map { if (it.packageName == VirtualApps.LAUNCHER_PKG) it.copy(name = hubSettingsLabel) else it }
@@ -127,11 +129,12 @@ fun PixelPhoneShell(
     val isBubble = viewportMetrics.isFloatingBubbleViewport
     val effectiveCols = if (phoneCfg.autoDpiGrid) viewportMetrics.recommendedColumns else phoneCfg.gridColumns
     val effectiveRows = if (phoneCfg.autoDpiGrid) viewportMetrics.recommendedRows else phoneCfg.gridRows
-    val effectivePhoneCfg = remember(phoneCfg, effectiveCols, effectiveRows) {
-        phoneCfg.copy(gridColumns = effectiveCols, gridRows = effectiveRows)
+    val effectiveCompact = phoneCfg.compactMargins || tuning.uiCompact
+    val effectivePhoneCfg = remember(phoneCfg, effectiveCols, effectiveRows, effectiveCompact) {
+        phoneCfg.copy(gridColumns = effectiveCols, gridRows = effectiveRows, compactMargins = effectiveCompact)
     }
-    LaunchedEffect(displayApps, effectiveCols, effectiveRows) {
-        workspaceStore.ensureMigrated(displayApps, cfg, effectiveCols, effectiveRows)
+    LaunchedEffect(displayApps, effectiveCols, effectiveRows, phoneCfg.dockSlots, workspace.items.isEmpty()) {
+        workspaceStore.syncGridLayout(displayApps, cfg, effectiveCols, effectiveRows, phoneCfg.dockSlots)
     }
     LaunchedEffect(displayApps.size) { if (displayApps.isNotEmpty()) PhoneAppSearchIndexer.indexApps(context, displayApps) }
     val appsByPkg = remember(displayApps) { buildPersonalPreferredMap(displayApps) }
@@ -150,18 +153,20 @@ fun PixelPhoneShell(
         val ctx = if (phoneCfg.pixelOnDeviceAiEnabled) ContextualAppPredictor.rankApps(displayApps, predictedRaw.map { it.packageName }, badges, ContextualAppPredictor.readSignals(context, cfg.haConfigured), ContextualAppPredictor.loadHistory(context), phoneCfg.excludedPackages, 8) else emptyList()
         val merged = (ctx + predictedRaw.mapNotNull { appsByPkg[it.packageName] } + usageSuggested).distinctBy { it.packageName }
         if (merged.size >= 6) merged else (merged + PixelPhoneDefaults.resolveSuggested(displayApps, emptyList())).distinctBy { it.packageName } }
-    val homePagerIndex = (workspace.defaultHomePage + 1).coerceIn(1, workspace.pageCount)
-    val totalPagerPages = workspace.pageCount + 1
+    val hasMinusOne = !cfg.appsOnlyMode
+    val minusOneOffset = if (hasMinusOne) 1 else 0
+    val homePagerIndex = (workspace.defaultHomePage + minusOneOffset).coerceIn(minusOneOffset, workspace.pageCount + minusOneOffset - 1)
+    val totalPagerPages = workspace.pageCount + minusOneOffset
     val pagerState = rememberPagerState(initialPage = homePagerIndex, pageCount = { totalPagerPages })
     val (widgetHost, placeWidget) = rememberPhoneWidgetBinder(
         context = context, workspaceStore = workspaceStore, gridColumns = effectiveCols,
-        gridRows = effectiveRows, currentPageIndex = { (pagerState.currentPage - 1).coerceAtLeast(0) },
+        gridRows = effectiveRows, currentPageIndex = { (pagerState.currentPage - minusOneOffset).coerceAtLeast(0) },
     )
     val drawerMotion = remember(scope) { PhoneDrawerMotion(scope) { screenHeightPx } }
     var searchQuery by remember { mutableStateOf("") }; var focusSearchTrigger by remember { mutableIntStateOf(0) }
     var playerExpanded by remember { mutableStateOf(false) }; var popupTarget by remember { mutableStateOf<PhonePopupTarget?>(null) }
     var openFolder by remember { mutableStateOf<PhoneOpenFolderTarget?>(null) }; var editMode by remember { mutableStateOf(false) }
-    val showTwoPane = viewportMetrics.supportsTwoPaneDetail && pagerState.currentPage >= 1 && !editMode
+    val showTwoPane = hasMinusOne && viewportMetrics.supportsTwoPaneDetail && pagerState.currentPage >= minusOneOffset && !editMode
     var resizingWidgetId by remember { mutableStateOf<String?>(null) }; var draggingTile by remember { mutableStateOf(false) }
     var showWidgetPicker by remember { mutableStateOf(false) }; var showSmartHomeSheet by remember { mutableStateOf(false) }
     var widgetFilterPkg by remember { mutableStateOf<String?>(null) }
@@ -303,12 +308,12 @@ fun PixelPhoneShell(
                         canTriggerRecentsHold = { PhoneSystemActions.isAccessibilityEnabled() },
                     ),
                 ) {
-                    val minusOneProgressProvider: () -> Float = remember(pagerState) { { (1f - (pagerState.currentPage + pagerState.currentPageOffsetFraction)).coerceIn(0f, 1f) } }
+                    val minusOneProgressProvider: () -> Float = remember(pagerState, hasMinusOne) { { if (!hasMinusOne) 0f else (1f - (pagerState.currentPage + pagerState.currentPageOffsetFraction)).coerceIn(0f, 1f) } }
                     val minusOneScrimColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLowest
                     val showHomeChrome by remember(pagerState) { derivedStateOf { minusOneProgressProvider() < 0.99f } }
                     Box(Modifier.fillMaxSize().graphicsLayer { val p = minusOneProgressProvider(); alpha = if (p > 0.005f) p * 0.94f else 0f }.background(minusOneScrimColor))
                     if (oneHandPulledDown) Box(Modifier.fillMaxWidth().fillMaxHeight(0.36f).clickable { oneHandPulledDown = false })
-                    val homeHPad = if (phoneCfg.compactMargins || isBubble) 6.dp else 14.dp
+                    val homeHPad = if (effectiveCompact || isBubble) 6.dp else 14.dp
                     val homeVPad = if (viewportMetrics.isLandscape || isBubble) 6.dp else 12.dp
                     Row(
                         modifier = Modifier.fillMaxSize().pixelHomeLayer(
@@ -333,13 +338,14 @@ fun PixelPhoneShell(
                                 ),
                                 modifier = Modifier.fillMaxSize(),
                             ) { pageIdx ->
-                                if (pageIdx == 0) {
+                                if (hasMinusOne && pageIdx == 0) {
                                     PixelPhoneMinusOneHost(
                                         context = context, scope = scope, ecosystem = ecosystem, cfg = cfg, viewportMetrics = viewportMetrics,
                                         playbackController = playbackController, haEntities = haEntities, onOpenCinemaItem = onOpenCinemaItem,
                                         onShowSmartHomeSheet = { showSmartHomeSheet = true }, weather = weather, onOpenHermes = onOpenHermes,
                                     )
                                 } else {
+                                    val wsPage = pageIdx - minusOneOffset
                                     Column(
                                         modifier = Modifier.fillMaxSize().faserfGyroParallax(parallaxState, depthScale = 0.85f).padding(horizontal = homeHPad, vertical = homeVPad),
                                         verticalArrangement = Arrangement.SpaceBetween,
@@ -359,16 +365,16 @@ fun PixelPhoneShell(
                                         if (heroBrowse != null) heroBrowse.PhoneHeader(!drawerSettledOpen && !editMode, phoneHeader) else phoneHeader()
                                         Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp)) {
                                             PhoneWorkspaceGrid(
-                                                pageIndex = pageIdx - 1, items = workspace.items, appsByPkg = appsByPkg, appsByRef = appsByRef, badges = badges,
+                                                pageIndex = wsPage, items = workspace.items, appsByPkg = appsByPkg, appsByRef = appsByRef, badges = badges,
                                                 config = effectivePhoneCfg, widgetHost = widgetHost, resizingWidgetId = resizingWidgetId, viewportMetrics = viewportMetrics,
                                                 onSetResizingWidget = { resizingWidgetId = it },
                                                 onResizeWidget = { id, sx, sy -> workspaceStore.update { PhoneWorkspaceOps.resizeWidgetClamped(it, id, sx, sy, effectiveCols, effectiveRows) } },
                                                 onRemoveItem = { id -> workspaceStore.update { PhoneWorkspaceOps.removeItem(it, id, pruneTrailing = !editMode) } },
                                                 onMoveOrMerge = { id, p, x, y -> workspaceStore.update { PhoneWorkspaceOps.moveItemOrMergeFolder(it, id, p, x, y, effectiveCols, effectiveRows) } },
                                                 onRequestPageShift = { delta, itemId ->
-                                                    val targetWsPage = (pageIdx - 1 + delta).coerceAtLeast(0)
+                                                    val targetWsPage = (wsPage + delta).coerceAtLeast(0)
                                                     workspaceStore.update { PhoneWorkspaceOps.moveItemToPage(it, itemId, targetWsPage, effectiveCols, effectiveRows, pruneTrailing = !editMode) }
-                                                    pendingScrollPagerPage = targetWsPage + 1
+                                                    pendingScrollPagerPage = targetWsPage + minusOneOffset
                                                 },
                                                 onDropToDock = { itemId, localDrop ->
                                                     val dockRect = dockRootRect ?: return@PhoneWorkspaceGrid false
@@ -376,7 +382,7 @@ fun PixelPhoneShell(
                                                     if (localDrop.y >= gridBottomThreshold) {
                                                         val slotW = (dockRect.width / phoneCfg.dockSlots.coerceIn(4, 7)).coerceAtLeast(1f)
                                                         val slotIdx = (localDrop.x / slotW).toInt().coerceIn(0, phoneCfg.dockSlots - 1)
-                                                        workspaceStore.update { PhoneWorkspaceOps.moveItemToDockSlot(it, itemId, slotIdx) }
+                                                        workspaceStore.update { PhoneWorkspaceOps.moveItemToDockSlot(it, itemId, slotIdx, maxDockSlots = phoneCfg.dockSlots) }
                                                         PhoneHaptics.confirm(view)
                                                         true
                                                     } else false
@@ -405,16 +411,16 @@ fun PixelPhoneShell(
                                         if (showHomeChromeLocal && !isBubble) {
                                             PhoneHomeFooterCluster(
                                                 editMode = editMode, playbackController = playbackController, glassTier = glassTier,
-                                                workspace = workspace, currentWorkspacePage = (pagerState.currentPage - 1).coerceAtLeast(0),
+                                                workspace = workspace, currentWorkspacePage = (pagerState.currentPage - minusOneOffset).coerceAtLeast(0),
                                                 effectiveCols = effectiveCols, effectiveRows = effectiveRows, useSideDockRail = viewportMetrics.useSideDockRail,
                                                 minusOneProgressProvider = minusOneProgressProvider,
                                                 onExpandPlayer = { oneHandPulledDown = false; playerExpanded = true },
-                                                onSelectPage = { idx -> scope.launch { pagerState.animateScrollToPage(idx + 1, animationSpec = FaserfMotion.spatialStandard()) } },
-                                                onAddPage = { val n = workspace.pageCount; workspaceStore.update { PhoneWorkspaceOps.addPage(it) }; pendingScrollPagerPage = n + 1 },
-                                                onMovePage = { from, to -> workspaceStore.update { PhoneWorkspaceOps.movePage(it, from, to) }; pendingScrollPagerPage = to + 1 },
+                                                onSelectPage = { idx -> scope.launch { pagerState.animateScrollToPage(idx + minusOneOffset, animationSpec = FaserfMotion.spatialStandard()) } },
+                                                onAddPage = { val n = workspace.pageCount; workspaceStore.update { PhoneWorkspaceOps.addPage(it) }; pendingScrollPagerPage = n + minusOneOffset },
+                                                onMovePage = { from, to -> workspaceStore.update { PhoneWorkspaceOps.movePage(it, from, to) }; pendingScrollPagerPage = to + minusOneOffset },
                                                 onSetDefaultHome = { idx -> workspaceStore.update { PhoneWorkspaceOps.setDefaultHomePage(it, idx) } },
                                                 onDeletePage = { idx, move -> workspaceStore.update { PhoneWorkspaceOps.removePage(it, idx, effectiveCols, effectiveRows, move) } },
-                                                onCompactPage = { val p = (pagerState.currentPage - 1).coerceAtLeast(0); workspaceStore.update { PhoneWorkspaceOps.compactPage(it, p, effectiveCols, effectiveRows) } },
+                                                onCompactPage = { val p = (pagerState.currentPage - minusOneOffset).coerceAtLeast(0); workspaceStore.update { PhoneWorkspaceOps.compactPage(it, p, effectiveCols, effectiveRows) } },
                                                 onWallpapers = { editMode = false; onOpenWallpaperPicker?.invoke() ?: onOpenSettings() },
                                                 onWidgets = { editMode = false; widgetFilterPkg = null; showWidgetPicker = true },
                                                 onHomeSettings = { editMode = false; onOpenHomeSettings?.invoke() ?: onOpenSettings() },
@@ -459,7 +465,7 @@ fun PixelPhoneShell(
                     )
                     PhoneShellOverlays(
                         context = context, view = view, apps = displayApps, appsByPkg = appsByPkg, badges = badges, phoneCfg = effectivePhoneCfg,
-                        workspace = workspace, currentWorkspacePage = (pagerState.currentPage - 1).coerceAtLeast(0), popupTarget = popupTarget,
+                        workspace = workspace, currentWorkspacePage = (pagerState.currentPage - minusOneOffset).coerceAtLeast(0), popupTarget = popupTarget,
                         openFolder = openFolder, showWidgetPicker = showWidgetPicker, widgetFilterPkg = widgetFilterPkg, showLockOptIn = showLockOptIn,
                         prefsStore = prefsStore, workspaceStore = workspaceStore, onSetPopup = { popupTarget = it }, onSetFolder = { openFolder = it },
                         onOpenWidgetsForApp = { widgetFilterPkg = it; showWidgetPicker = true }, onDismissWidgetPicker = { showWidgetPicker = false },
