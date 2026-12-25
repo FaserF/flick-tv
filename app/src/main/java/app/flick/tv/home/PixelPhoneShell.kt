@@ -479,31 +479,22 @@ fun PixelPhoneShell(
                         modifier = Modifier.pixelDrawerSheet(drawerMotion, screenHeightPx, { backTarget == PhoneBackTarget.DRAWER_OR_SEARCH }, { backProgress }),
                     )
                     PhoneShellOverlays(
-                        context = context, view = view, apps = displayApps, appsByPkg = appsByPkg, badges = badges,
-                        phoneCfg = effectivePhoneCfg, workspace = workspace, currentWorkspacePage = (pagerState.currentPage - 1).coerceAtLeast(0),
-                        popupTarget = popupTarget, openFolder = openFolder, showWidgetPicker = showWidgetPicker,
-                        widgetFilterPkg = widgetFilterPkg, showLockOptIn = showLockOptIn,
+                        context = context, view = view, apps = displayApps, appsByPkg = appsByPkg, badges = badges, phoneCfg = effectivePhoneCfg,
+                        workspace = workspace, currentWorkspacePage = (pagerState.currentPage - 1).coerceAtLeast(0), popupTarget = popupTarget,
+                        openFolder = openFolder, showWidgetPicker = showWidgetPicker, widgetFilterPkg = widgetFilterPkg, showLockOptIn = showLockOptIn,
                         prefsStore = prefsStore, workspaceStore = workspaceStore, onSetPopup = { popupTarget = it }, onSetFolder = { openFolder = it },
                         onOpenWidgetsForApp = { widgetFilterPkg = it; showWidgetPicker = true }, onDismissWidgetPicker = { showWidgetPicker = false },
-                        onPickWidget = placeWidget, onOpenFullSettings = onOpenSettings,
-                        onDismissLockOptIn = { showLockOptIn = false },
-                        onLaunchWithReveal = launchWithReveal, folderColumns = viewportMetrics.folderColumns,
-                        backTarget = backTarget, predictiveBackProgress = { backProgress },
+                        onPickWidget = placeWidget, onOpenFullSettings = onOpenSettings, onDismissLockOptIn = { showLockOptIn = false },
+                        onLaunchWithReveal = launchWithReveal, folderColumns = viewportMetrics.folderColumns, backTarget = backTarget, predictiveBackProgress = { backProgress },
                     )
-                    if (showSmartHomeSheet) PhoneSmartHomeSheet(
-                        cfg = cfg, entities = haEntities, onToggleEntity = { entity -> scope.launch { ecosystem?.haLiveRepo?.toggle(entity.entityId) } },
-                        onOpenFullHa = { ecosystem?.openOverlay(EcosystemOverlay.LauncherThreeWay) }, onOpenHermes = onOpenHermes,
-                        onOpenMedia = onOpenMediaHub, onDismiss = { showSmartHomeSheet = false },
-                    )
+                    if (showSmartHomeSheet) PhoneSmartHomeSheet(cfg, haEntities, { e -> scope.launch { ecosystem?.haLiveRepo?.toggle(e.entityId) } }, { ecosystem?.openOverlay(EcosystemOverlay.LauncherThreeWay) }, onOpenHermes, onOpenMediaHub, { showSmartHomeSheet = false })
                     if (ecosystem != null) {
                         app.flick.tv.cast.HandoffOverlayCluster(ecosystem.universalHandoff, { b -> ecosystem.openSurfaceById(b.appId) })
-                        AgyCompanionHost(ecosystem, cfg, isTv = false, cinemaPlaying = false, weatherCondition = weather?.condition?.label) {
-                            ecosystem.openOverlay(EcosystemOverlay.Agents())
-                        }
+                        AgyCompanionHost(ecosystem, cfg, isTv = false, cinemaPlaying = false, weatherCondition = weather?.condition?.label) { ecosystem.openOverlay(EcosystemOverlay.Agents()) }
                     }
                 }
             },
-            sheet = { if (playbackController != null) ImmersivePlayerOverlay(controller = playbackController, tier = glassTier, onCollapse = { playerExpanded = false }) },
+            sheet = { if (playbackController != null) ImmersivePlayerOverlay(playbackController, glassTier) { playerExpanded = false } },
         )
     }
 }

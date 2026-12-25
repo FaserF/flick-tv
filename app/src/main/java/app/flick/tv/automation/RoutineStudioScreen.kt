@@ -54,7 +54,7 @@ import de.faserf.hamqtt.AutomationRuntimeBridge
 import kotlinx.coroutines.launch
 
 /**
- * Dual-Mode Routine Studio combining Google-Routines simplicity with full Tasker Pro power
+ * Dual-Mode Routine Studio combining Google-Routines simplicity with full Automation Pro power
  * (variables, control flow, AutoInput, XML import/export, and Permission Health Center).
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)

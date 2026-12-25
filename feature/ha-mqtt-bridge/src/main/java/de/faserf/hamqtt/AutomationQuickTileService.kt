@@ -5,7 +5,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 
 /**
- * Base Quick Settings Tile triggering a configurable Tasker/Routine slot (`1..3`).
+ * Base Quick Settings Tile triggering a configurable Automation/Routine slot (`1..3`).
  */
 abstract class BaseAutomationQuickTileService(private val slot: Int) : TileService() {
     override fun onStartListening() {

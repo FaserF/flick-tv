@@ -46,7 +46,7 @@ import de.faserf.hamqtt.AutomationRuntimeBridge
 /**
  * Dual-Mode Routine Editor:
  * - Standard mode: clean Google-Routines style When/Then cards.
- * - Pro / Tasker mode: variables browser, control flow (`If/Else`, `Wait`), AutoInput,
+ * - Pro / Automation mode: variables browser, control flow (`If/Else`, `Wait`), AutoInput,
  *   shell commands, and `.prf.xml` import/export.
  */
 @Composable
@@ -70,7 +70,7 @@ fun RoutineEditorScreen(
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Zurück")
             }
             Text("Routine bearbeiten", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text("Pro / Tasker", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(end = 6.dp))
+            Text("Pro / Automation", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(end = 6.dp))
             Switch(checked = proMode, onCheckedChange = { proMode = it })
         }
 
@@ -171,7 +171,7 @@ fun RoutineEditorScreen(
                 item {
                     Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Tasker XML Import / Export (.prf.xml)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Automation XML Import / Export (.prf.xml)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                             OutlinedTextField(
                                 value = xmlText,
                                 onValueChange = { xmlText = it },

@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- Full-Fleet default flavor: 1:1 Tasker telephony, SMS, all-files, and diagnostic permissions. -->
+    <!-- Full-Fleet default flavor: 1:1 Automation telephony, SMS, all-files, and diagnostic permissions. -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />

@@ -174,44 +174,15 @@ internal fun buildHermesAndAboutSections(
         iconTint = if (hasUpdate) SettingsTone.PRIMARY else SettingsTone.SUCCESS,
         badge = updateBadge,
         order = 9,
-        keywords = listOf("update", "ota", "version", "about", "license", "gpl", "credits", "docs"),
-        groups = listOf(
-            SettingsCardGroup(
-                id = "updates_meta",
-                title = "Build, Updates & Credits",
-                entries = listOf(
-                    SettingsEntry.StatusPill(
-                        id = "app_version",
-                        title = "Smart Home Launcher",
-                        summary = "Package ${BuildConfig.APPLICATION_ID} · GPL-3.0-only · ABI ${BuildConfig.TARGET_ABI}${if (BuildConfig.TV_ONLY) " (TV-only)" else ""}",
-                        statusLabel = "v${BuildConfig.VERSION_NAME}",
-                        tone = SettingsTone.SUCCESS,
-                    ),
-                    SettingsEntry.Action(
-                        id = "check_updates",
-                        title = "In-App OTA Updates",
-                        summary = if (hasUpdate) "Update v${updateState.release?.version.orEmpty()} available — download & install directly" else "Check, download & install signed releases directly (${cfg.launcherRepo})",
-                        iconKey = "update",
-                        iconTint = SettingsTone.INFO,
-                        badge = updateBadge ?: SettingsBadge("OTA", SettingsTone.INFO),
-                        onClick = onOpenUpdates,
-                    ),
-                    SettingsEntry.Action(
-                        id = "open_credits",
-                        title = "Open-Source Credits & Licenses",
-                        summary = "View GPL-3.0-only, libmpv, FFmpeg, shaders & font notices",
-                        iconKey = "docs",
-                        onClick = onOpenCredits,
-                    ),
-                    SettingsEntry.Action(
-                        id = "open_docs",
-                        title = "Ecosystem Documentation",
-                        summary = "Open repository documentation",
-                        iconKey = "docs",
-                        onClick = { onOpenDocsUrl(ProjectLinks.DOCS) },
-                    ),
-                ),
-            ),
+        keywords = listOf("update", "ota", "version", "about", "license", "gpl", "credits", "docs", "play store", "mainline", "morphe", "plugins", "fleet"),
+        groups = buildUnifiedUpdateHubGroups(
+            context = context,
+            configStore = configStore,
+            updateState = updateState,
+            onOpenUpdates = onOpenUpdates,
+            onOpenDocsUrl = onOpenDocsUrl,
+            onOpenCredits = onOpenCredits,
+            onMessage = onMessage,
         ),
     )
 

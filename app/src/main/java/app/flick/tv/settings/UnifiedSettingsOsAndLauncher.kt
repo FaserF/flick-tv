@@ -207,7 +207,7 @@ internal fun buildOsAndLauncherSections(
                         summary = context.getString(R.string.routine_studio_subtitle),
                         iconKey = "automation",
                         iconTint = SettingsTone.PRIMARY,
-                        keywords = listOf("tasker", "routine", "automation", "permission", "shizuku", "rechte"),
+                        keywords = listOf("automation", "routine", "automation", "permission", "shizuku", "rechte"),
                         onClick = {
                             val intent = android.content.Intent(
                                 android.content.Intent.ACTION_VIEW,

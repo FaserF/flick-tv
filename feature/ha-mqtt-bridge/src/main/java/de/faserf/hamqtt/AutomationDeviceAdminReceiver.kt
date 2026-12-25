@@ -9,7 +9,7 @@ import de.faserf.common.FaserfLogger
 
 /**
  * DeviceAdminReceiver enabling instant screen-lock (`lockNow()`) and failed-unlock security triggers
- * for 1:1 Tasker parity.
+ * for 1:1 Automation parity.
  */
 class AutomationDeviceAdminReceiver : DeviceAdminReceiver() {
     override fun onEnabled(context: Context, intent: Intent) {

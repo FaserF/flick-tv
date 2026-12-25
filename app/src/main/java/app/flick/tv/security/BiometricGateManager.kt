@@ -7,7 +7,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 
 /**
- * BiometricPrompt gate protecting Private Space, sensitive Tasker routines (root/gaming PC),
+ * BiometricPrompt gate protecting Private Space, sensitive Automation routines (root/gaming PC),
  * and backup export/import flows using strong biometrics or device credentials.
  */
 object BiometricGateManager {

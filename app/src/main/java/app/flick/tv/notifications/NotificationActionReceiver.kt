@@ -10,7 +10,7 @@ import de.faserf.notify.android.RichNotificationDispatcher
 import de.faserf.notify.android.RichNotificationRequest
 
 /**
- * Handles action button taps and `RemoteInput` inline replies from Home Assistant & Tasker
+ * Handles action button taps and `RemoteInput` inline replies from Home Assistant & Automation
  * notifications, routing them straight into [AutomationRuntimeBridge].
  */
 class NotificationActionReceiver : BroadcastReceiver() {

@@ -402,17 +402,17 @@
     <string name="settings_language_os_title">Android App Language Settings</string>
     <string name="settings_language_os_summary">Open system per-app language selector (Android 13–17+)</string>
     <string name="routine_studio_title">Routine Studio</string>
-    <string name="routine_studio_subtitle">1:1 Tasker Engine · Standard &amp; Pro Mode</string>
+    <string name="routine_studio_subtitle">1:1 Automation Engine · Standard &amp; Pro Mode</string>
     <string name="routine_tab_routines">Routines</string>
     <string name="routine_tab_templates">Templates &amp; AI</string>
     <string name="routine_tab_health">Log &amp; Permissions</string>
-    <string name="routine_pro_mode">Pro / Tasker</string>
+    <string name="routine_pro_mode">Pro / Automation</string>
     <string name="routine_save">Save Routine</string>
     <string name="routine_test">Test</string>
     <string name="routine_edit">Edit</string>
     <string name="routine_delete">Delete</string>
     <string name="perm_wizard_auto_grant">Auto-Grant All (Shizuku / ADB / Root)</string>
-    <string name="perm_wizard_all_ready">Ready for 1:1 Tasker &amp; OEM features</string>
+    <string name="perm_wizard_all_ready">Ready for 1:1 Automation &amp; OEM features</string>
     <string name="perm_wizard_open">Open</string>
     <string name="biometric_default_subtitle">Confirm your identity</string>
 </resources>

@@ -94,7 +94,7 @@ fun PermissionHealthWizardContent(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        if (snapshot.allHealthy) "Bereit für 1:1 Tasker- & OEM-Funktionen"
+                        if (snapshot.allHealthy) "Bereit für 1:1 Automation- & OEM-Funktionen"
                         else "Tippe auf Auto-Grant (Shizuku/ADB/Root) oder öffne die Einstellungen.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

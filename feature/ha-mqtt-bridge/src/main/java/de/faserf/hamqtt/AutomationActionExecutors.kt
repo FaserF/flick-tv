@@ -45,7 +45,7 @@ import java.io.File
 import java.util.Locale
 
 /**
- * Real Android executors for all former `AutomationRuntimeBridge` stubs and all 1:1 Tasker
+ * Real Android executors for all former `AutomationRuntimeBridge` stubs and all 1:1 Automation
  * actions (Torch, HTTP Webhook w/ response vars, AutoInput, System Settings, Device Control,
  * TTS, Clipboard, File Ops, Notifications, App Launch/Freeform, SMS/Call, Shizuku/ADB/Root).
  */

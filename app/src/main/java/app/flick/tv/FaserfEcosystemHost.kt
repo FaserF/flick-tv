@@ -437,7 +437,7 @@ class FaserfEcosystemHost(private val context: Context) {
         val cfg = configStore.current
         val isPhone = !BuildConfig.TV_ONLY && de.faserf.common.DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride)
         val baseEntries = VirtualApps.buildVisibleSpecs(
-            launcherTileHidden = cfg.launcherTileHidden || isPhone,
+            launcherTileHidden = cfg.launcherTileHidden,
             installedPackages = pkgSet,
             includeTvRemote = isPhone,
             mediaHubNativeEnabled = cfg.mediaHubNativeEnabled,
@@ -474,7 +474,10 @@ class FaserfEcosystemHost(private val context: Context) {
             VirtualApps.LAUNCHER_PKG, VirtualApps.SETTINGS_PKG -> "settings"
             VirtualApps.CINEMA_PKG -> "cinema"
             "de.faserf.virtual.integrations" -> "integrations"
-            "de.faserf.virtual.updates" -> "updates"
+            "de.faserf.virtual.updates" -> {
+                openOverlay(EcosystemOverlay.LauncherSettings(initialSectionId = de.faserf.settingsui.SettingsSchema.SECTION_UPDATES_ABOUT), standalone = false)
+                return true
+            }
             VirtualApps.MUSIC_PKG, VirtualApps.MEDIA_HUB_PKG -> "music"
             VirtualApps.VIDEO_PKG -> return openVideoOrBridge()
             VirtualApps.HERMES_PKG -> "hermes"
