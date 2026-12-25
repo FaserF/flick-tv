@@ -27,11 +27,11 @@ kotlin {
 
 dependencies {
     api(project(":core:faserf-common"))
-    api("de.faserf:automation-core:11.0.0")
-    implementation("de.faserf:notify-android:11.0.0")
-    api("de.faserf:updater-core:11.0.0")
-    implementation("de.faserf:updater-shizuku:11.0.0")
-    implementation("de.faserf:updater-root:11.0.0")
+    api("de.faserf:automation-core:11.1.0")
+    implementation("de.faserf:notify-android:11.1.0")
+    api("de.faserf:updater-core:11.1.0")
+    implementation("de.faserf:updater-shizuku:11.1.0")
+    implementation("de.faserf:updater-root:11.1.0")
     implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.media:media:1.7.0")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
