@@ -78,11 +78,11 @@ fun PhoneHomeEditBar(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        EditBarButton(Icons.Rounded.Wallpaper, "Wallpaper & style", onWallpapers)
-        EditBarButton(Icons.Rounded.Widgets, "Widgets", onWidgets)
-        EditBarButton(Icons.Rounded.Tune, "Home settings", onHomeSettings)
-        EditBarButton(Icons.Rounded.Add, "Page", onAddPage)
-        EditBarButton(Icons.Rounded.Close, "Done", onDone)
+        EditBarButton(Icons.Rounded.Wallpaper, stringResource(R.string.phone_pages_edit_wallpaper), onWallpapers)
+        EditBarButton(Icons.Rounded.Widgets, stringResource(R.string.phone_pages_edit_widgets), onWidgets)
+        EditBarButton(Icons.Rounded.Tune, stringResource(R.string.phone_pages_edit_settings), onHomeSettings)
+        EditBarButton(Icons.Rounded.Add, stringResource(R.string.phone_pages_edit_add), onAddPage)
+        EditBarButton(Icons.Rounded.Close, stringResource(R.string.phone_pages_edit_done), onDone)
     }
 }
 

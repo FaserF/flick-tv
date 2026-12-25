@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import de.faserf.ecosystem.platform.PixelHapticsEngine
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import de.faserf.designsystem.components.ElasticThinScrubber
@@ -82,6 +84,8 @@ fun ImmersivePlayerOverlay(
     onCastClick: (() -> Unit)? = null,
 ) {
     val ui by controller.uiState.collectAsState()
+    val context = LocalContext.current
+    val view = LocalView.current
     var activeSheet by remember { mutableStateOf(ActivePlayerSheet.NONE) }
 
     BackHandler {
@@ -126,6 +130,7 @@ fun ImmersivePlayerOverlay(
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(if (active) Color.White else Color.Transparent)
                                 .clickable {
+                                    PixelHapticsEngine.elasticTick(context, view)
                                     controller.setVisualMode(mode)
                                     if (mode == PlayerVisualMode.VIDEO) controller.watchCurrentTrackVideo()
                                 }
@@ -210,7 +215,10 @@ fun ImmersivePlayerOverlay(
                         imageVector = if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                         contentDescription = if (liked) "Unlike" else "Like",
                         tint = if (liked) M3ExpressiveTokens.AccentDanger else Color(0xCCCBD5E1),
-                        modifier = Modifier.size(28.dp).clickable { controller.toggleLikeTrack() }.padding(2.dp),
+                        modifier = Modifier.size(28.dp).clickable {
+                            PixelHapticsEngine.confirmWave(context, view)
+                            controller.toggleLikeTrack()
+                        }.padding(2.dp),
                     )
                 }
                 LiveElasticScrubber(controller = controller, durationMs = ui.durationMs, activeColor = Color.White)
@@ -223,23 +231,23 @@ fun ImmersivePlayerOverlay(
                         Icons.Default.Shuffle,
                         "Shuffle",
                         tint = if (ui.shuffle) M3ExpressiveTokens.AccentPrimary else Color(0x99CBD5E1),
-                        modifier = Modifier.size(24.dp).clickable { controller.toggleShuffle() },
+                        modifier = Modifier.size(24.dp).clickable { PixelHapticsEngine.elasticTick(context, view); controller.toggleShuffle() },
                     )
-                    Icon(Icons.Default.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(36.dp).clickable { controller.skipPrevious() })
+                    Icon(Icons.Default.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(36.dp).clickable { PixelHapticsEngine.elasticTick(context, view); controller.skipPrevious() })
                     Box(
-                        modifier = Modifier.size(66.dp).clip(CircleShape).background(Color.White).clickable { controller.togglePlayPause() },
+                        modifier = Modifier.size(66.dp).clip(CircleShape).background(Color.White).clickable { PixelHapticsEngine.springDetent(context, view); controller.togglePlayPause() },
                         contentAlignment = Alignment.Center,
                     ) {
                         GlyphSwap(ui.isPlaying) { playing ->
                             Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", tint = M3ExpressiveTokens.SurfaceBase, modifier = Modifier.size(34.dp))
                         }
                     }
-                    Icon(Icons.Default.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(36.dp).clickable { controller.skipNext() })
+                    Icon(Icons.Default.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(36.dp).clickable { PixelHapticsEngine.elasticTick(context, view); controller.skipNext() })
                     Icon(
                         if (ui.repeatMode == "one") Icons.Default.RepeatOne else Icons.Default.Repeat,
                         "Repeat",
                         tint = if (ui.repeatMode != "off") M3ExpressiveTokens.AccentPrimary else Color(0x99CBD5E1),
-                        modifier = Modifier.size(24.dp).clickable { controller.cycleRepeatMode() },
+                        modifier = Modifier.size(24.dp).clickable { PixelHapticsEngine.elasticTick(context, view); controller.cycleRepeatMode() },
                     )
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {

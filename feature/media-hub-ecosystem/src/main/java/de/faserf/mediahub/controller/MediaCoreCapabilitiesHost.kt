@@ -9,6 +9,8 @@ import de.faserf.mediacore.cache.OfflineSyncCoordinator
 import de.faserf.mediacore.cache.OfflineSyncVault
 import de.faserf.mediacore.cache.OfflineVaultSnapshot
 import de.faserf.mediacore.cache.SyncCycleResult
+import de.faserf.mediacore.engine.SpatialAudioProbeResult
+import de.faserf.mediacore.engine.TvSpatialAudioBridge
 import de.faserf.mediacore.extensions.ExtensionModuleSpec
 import de.faserf.mediacore.extensions.QuickJsExtensionRuntime
 import de.faserf.mediacore.lyrics.AdvancedLyricsCodec
@@ -42,7 +44,8 @@ class MediaCoreCapabilitiesHost(
     private val api: MediaHubApi,
     private val outbox: LibraryMutationOutbox,
 ) {
-    private val vaultFile = File(context.applicationContext.filesDir, "music_offline_vault.json")
+    private val appContext = context.applicationContext
+    private val vaultFile = File(appContext.filesDir, "music_offline_vault.json")
     val vault = OfflineSyncVault(vaultFile)
     val queueHistory = QueueHistoryStore(maxSaved = 20, minTracks = 2, maxUndoDepth = 15)
     private var quickJsRuntime: QuickJsExtensionRuntime? = null
@@ -177,6 +180,10 @@ class MediaCoreCapabilitiesHost(
             ),
         )
     }
+
+    /** Probes TV 16 IAMF/Eclipsa, Spatializer, HDMI Atmos/DTS-HD, or DSP virtual spatial fallback. */
+    fun probeSpatialAudio(preferredDspFallbackId: String = "wide_stereo"): SpatialAudioProbeResult =
+        TvSpatialAudioBridge.probe(appContext, preferredDspFallbackId)
 
     fun close() {
         quickJsRuntime?.close()

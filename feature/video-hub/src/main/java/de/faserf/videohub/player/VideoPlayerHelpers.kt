@@ -10,6 +10,9 @@ import android.util.Rational
 import android.view.Surface
 import android.view.Window
 import de.faserf.common.FaserfLogger
+import de.faserf.designsystem.tv.TvPipConfig
+import de.faserf.designsystem.tv.TvPipController
+import de.faserf.ecosystem.platform.Android18PlatformCompat
 import de.faserf.videoengine.VideoCaptionTrack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -215,6 +218,7 @@ object VideoMedia3HardwareHelper {
 
     fun applyWindowHdrMode(window: Window?, hdrActive: Boolean) {
         if (window == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        if (hdrActive && Android18PlatformCompat.enableUltraHdrIfSupported(window)) return
         runCatching {
             window.colorMode = if (hdrActive) ActivityInfo.COLOR_MODE_HDR else ActivityInfo.COLOR_MODE_DEFAULT
         }.onFailure { err -> FaserfLogger.d(TAG, "Window HDR mode skipped: ${err.message}") }
@@ -223,10 +227,9 @@ object VideoMedia3HardwareHelper {
     fun configureAutoPip(activity: Activity?, enabled: Boolean, isPlaying: Boolean) {
         if (activity == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         runCatching {
-            val params = PictureInPictureParams.Builder()
-                .setAspectRatio(Rational(16, 9))
-                .setAutoEnterEnabled(enabled && isPlaying)
-                .build()
+            val params = TvPipController.buildPipParams(
+                TvPipConfig(aspectWidth = 16, aspectHeight = 9, autoEnterEnabled = enabled && isPlaying, seamlessResizeEnabled = true, isPlaying = isPlaying),
+            )
             activity.setPictureInPictureParams(params)
         }.onFailure { err -> FaserfLogger.d(TAG, "Auto-PiP config skipped: ${err.message}") }
     }

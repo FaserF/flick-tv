@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -87,6 +88,8 @@ fun PhoneWorkspaceGrid(
     onDragStateChanged: (Boolean) -> Unit,
     viewportMetrics: AdaptiveViewportMetrics? = null,
     onDropToDock: ((String, Offset) -> Boolean)? = null,
+    appsByRef: Map<PhoneAppRef, AppEntry> = emptyMap(),
+    onRequestPageShift: ((delta: Int, itemId: String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -100,6 +103,8 @@ fun PhoneWorkspaceGrid(
     var settlingId by remember { mutableStateOf<String?>(null) }
     val settleAnim = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
     var hoverCell by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var edgeHoverDelta by remember { mutableStateOf(0) }
+    val edgeZonePx = with(density) { 30.dp.toPx() }
 
     BoxWithConstraints(
         modifier = modifier
@@ -118,6 +123,21 @@ fun PhoneWorkspaceGrid(
         val cellH = maxHeight / config.gridRows
         val cellWPx = with(density) { cellW.toPx() }.coerceAtLeast(1f)
         val cellHPx = with(density) { cellH.toPx() }.coerceAtLeast(1f)
+        val maxWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
+        val activeDragId = draggingId
+        LaunchedEffect(activeDragId, edgeHoverDelta) {
+            if (activeDragId != null && edgeHoverDelta != 0 && onRequestPageShift != null) {
+                kotlinx.coroutines.delay(450L)
+                val idToMove = activeDragId
+                val delta = edgeHoverDelta
+                draggingId = null
+                dragOffset = Offset.Zero
+                hoverCell = null
+                edgeHoverDelta = 0
+                onDragStateChanged(false)
+                onRequestPageShift(delta, idToMove)
+            }
+        }
         val fitScale = (minOf(cellW.value, cellH.value) / 78f).coerceIn(0.62f, 1.15f)
         val cellMetrics = viewportMetrics?.computeCellMetrics(
             availableWidthDp = maxWidth.value,
@@ -133,6 +153,15 @@ fun PhoneWorkspaceGrid(
             config.copy(
                 iconScale = (config.iconScale * fitScale).coerceIn(0.6f, 1.25f),
                 showHomeLabels = config.showHomeLabels && cellH.value >= 56f,
+            )
+        }
+
+        if (draggingId != null && edgeHoverDelta != 0) {
+            Box(
+                modifier = Modifier
+                    .align(if (edgeHoverDelta < 0) Alignment.CenterStart else Alignment.CenterEnd)
+                    .size(width = 24.dp, height = maxHeight)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
             )
         }
 
@@ -189,13 +218,13 @@ fun PhoneWorkspaceGrid(
             ) {
                 when (item) {
                     is PhoneGridItem.AppTile -> {
-                        val entry = appsByPkg[item.packageName]
+                        val entry = resolveProfileEntry(item.packageName, item.userSerial, appsByRef, appsByPkg)
                         if (entry != null) {
                             PhoneAdaptiveIconTile(
                                 entry = entry,
                                 config = scaledTileCfg,
                                 showLabel = scaledTileCfg.showHomeLabels && (cellMetrics?.showLabelFits ?: true),
-                                badgeCount = badges[entry.packageName]?.count ?: 0,
+                                badgeCount = if (entry.isWorkProfile) 0 else badges[entry.packageName]?.count ?: 0,
                                 cellMetrics = cellMetrics,
                                 onClick = { rect ->
                                     if (resizingWidgetId != null) onSetResizingWidget(null)
@@ -212,6 +241,13 @@ fun PhoneWorkspaceGrid(
                                 },
                                 onDragMove = { delta ->
                                     dragOffset += delta
+                                    val absX = (item.cellX + 0.5f) * cellWPx + dragOffset.x
+                                    edgeHoverDelta = when {
+                                        onRequestPageShift == null -> 0
+                                        absX < edgeZonePx -> -1
+                                        absX > maxWidthPx - edgeZonePx -> 1
+                                        else -> 0
+                                    }
                                     val cx = (item.cellX + (dragOffset.x / cellWPx).roundToInt()).coerceIn(0, config.gridColumns - 1)
                                     val cy = (item.cellY + (dragOffset.y / cellHPx).roundToInt()).coerceIn(0, config.gridRows - 1)
                                     if (hoverCell != cx to cy) {
@@ -220,6 +256,7 @@ fun PhoneWorkspaceGrid(
                                     }
                                 },
                                 onDragEnd = {
+                                    edgeHoverDelta = 0
                                     val target = hoverCell
                                     val releaseOffset = dragOffset
                                     val droppedToDock = onDropToDock?.invoke(
@@ -266,7 +303,7 @@ fun PhoneWorkspaceGrid(
                     }
 
                     is PhoneGridItem.ShortcutTile -> {
-                        val entry = appsByPkg[item.packageName]
+                        val entry = resolveProfileEntry(item.packageName, item.userSerial, appsByRef, appsByPkg)
                         if (entry != null) {
                             PhoneAdaptiveIconTile(
                                 entry = entry.copy(name = item.label.ifBlank { entry.name }),
@@ -279,8 +316,8 @@ fun PhoneWorkspaceGrid(
                     }
 
                     is PhoneGridItem.FolderTile -> {
-                        val entries = item.packages.mapNotNull { appsByPkg[it] }
-                        val count = item.packages.sumOf { badges[it]?.count ?: 0 }
+                        val entries = item.packages.mapNotNull { resolveEncodedProfileEntry(it, appsByRef, appsByPkg) }
+                        val count = entries.sumOf { if (it.isWorkProfile) 0 else badges[it.packageName]?.count ?: 0 }
                         PhoneFolderPreviewTile(
                             title = item.title,
                             entries = entries,

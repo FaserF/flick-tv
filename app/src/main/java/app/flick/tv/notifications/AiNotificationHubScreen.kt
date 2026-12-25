@@ -37,6 +37,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +57,12 @@ import de.faserf.hamqtt.digest.DigestClusterSummary
 import de.faserf.hamqtt.digest.NotificationDigestCategory
 import de.faserf.hamqtt.digest.NotificationDigestCoordinator
 import de.faserf.hamqtt.digest.SnapchatNotificationClassifier
+import de.faserf.pixelai.AiExecutionTier
+import de.faserf.pixelai.AiSummaryRequest
+import de.faserf.pixelai.DefaultAiCoreDetector
+import de.faserf.pixelai.LocalAiEngine
+import de.faserf.pixelai.PixelAiCoreRuntime
+import de.faserf.pixelai.TensorG5HardwareProfile
 
 private enum class HubFilter {
     ALL,
@@ -88,7 +95,30 @@ fun AiNotificationHubScreen(
     var showSettings by remember { mutableStateOf(false) }
 
     val totalCount = remember(clusters) { clusters.sumOf { it.itemCount } }
-    val usedGeminiNano = remember(clusters) { clusters.any { it.usedAiEngine == DigestClusterSummary.ENGINE_GEMINI_NANO } }
+    val hwProfile = remember(context) { runCatching { TensorG5HardwareProfile.probe(context) }.getOrNull() }
+    val aiRuntime = remember(context) { PixelAiCoreRuntime(context) }
+    val localAiEngine = remember(context) { LocalAiEngine(nanoAdapter = DefaultAiCoreDetector(context)) }
+    var digestSummaryText by remember { mutableStateOf("") }
+    var digestAiTier by remember {
+        mutableStateOf(
+            runCatching { aiRuntime.probeCapabilities().activeTier }.getOrDefault(AiExecutionTier.ON_DEVICE_HEURISTIC),
+        )
+    }
+    LaunchedEffect(clusters) {
+        if (clusters.isEmpty()) {
+            digestSummaryText = ""
+        } else {
+            val lines = clusters.take(6).map { "${it.headline}: ${it.summaryText}" }
+            val res = localAiEngine.summarize(AiSummaryRequest("Summarize pending notifications", lines))
+            digestSummaryText = res.text
+            digestAiTier = res.tier
+        }
+    }
+    val usedGeminiNano = remember(clusters, digestAiTier) {
+        clusters.any { it.usedAiEngine == DigestClusterSummary.ENGINE_GEMINI_NANO } ||
+            digestAiTier == AiExecutionTier.ON_DEVICE_NPU_MANAGER ||
+            digestAiTier == AiExecutionTier.ON_DEVICE_AICORE_NANO
+    }
     val snapDirect = remember(clusters) { clusters.firstOrNull { it.clusterKey == "snapchat:direct" } }
     val snapNoise = remember(clusters) { clusters.firstOrNull { it.clusterKey == "snapchat:noise" } }
 
@@ -258,6 +288,31 @@ fun AiNotificationHubScreen(
                     OutlinedButton(shape = LauncherShapeTokens.Pill, onClick = onOpenBlocker) {
                         Icon(Icons.Rounded.NotificationsOff, contentDescription = null, modifier = Modifier.size(16.dp))
                         Text(" ${stringResource(R.string.notif_blocker_title)}")
+                    }
+                }
+            }
+        }
+
+        if (digestSummaryText.isNotBlank()) {
+            item {
+                Card(
+                    shape = LauncherShapeTokens.CardLarge,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "${digestAiTier.name} · ${hwProfile?.budget?.name ?: "DEFAULT"}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = digestSummaryText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
                     }
                 }
             }

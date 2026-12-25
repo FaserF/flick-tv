@@ -88,6 +88,7 @@ fun PhoneFolderSheet(
     onLaunchApp: (AppEntry, Rect?) -> Unit,
     onExtractApp: (String) -> Unit,
     onDismiss: () -> Unit,
+    appsByRef: Map<PhoneAppRef, AppEntry> = emptyMap(),
 ) {
     val context = LocalContext.current
     val prefsStore = remember(context) { PhoneLauncherPrefsStore.get(context) }
@@ -107,7 +108,9 @@ fun PhoneFolderSheet(
             vaultAuth.verify(unlockTitle, unlockDesc) { ok -> if (ok) unlocked = true }
         }
     }
-    val memberEntries = remember(packages, appsByPkg) { packages.mapNotNull { appsByPkg[it] } }
+    val memberEntries = remember(packages, appsByRef, appsByPkg) {
+        packages.mapNotNull { resolveEncodedProfileEntry(it, appsByRef, appsByPkg) }
+    }
 
     val primary = MaterialTheme.colorScheme.primary
     val isMonet = config.folderStyle == PhoneFolderStyle.MONET_TINTED
@@ -317,8 +320,9 @@ fun PhoneFolderSheet(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     modifier = Modifier.fillMaxWidth().heightIn(max = 330.dp),
                                 ) {
-                                    items(filtered, key = { "fpick_${it.packageName}" }) { app ->
-                                        val included = app.packageName in packages
+                                    items(filtered, key = { "fpick_${it.userSerial}_${it.packageName}" }) { app ->
+                                        val refKey = PhoneAppRef.fromEntry(app).encode()
+                                        val included = refKey in packages || (app.userSerial == 0L && app.packageName in packages)
                                         Box(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(14.dp))
@@ -331,7 +335,7 @@ fun PhoneFolderSheet(
                                                 config = config,
                                                 showLabel = true,
                                                 labelColor = contentColor,
-                                                onClick = { onToggleMember(app.packageName) },
+                                                onClick = { onToggleMember(refKey) },
                                             )
                                         }
                                     }
@@ -345,19 +349,20 @@ fun PhoneFolderSheet(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
                         ) {
-                            items(memberEntries, key = { "fm_${it.packageName}" }) { app ->
+                            items(memberEntries, key = { "fm_${it.userSerial}_${it.packageName}" }) { app ->
+                                val refKey = PhoneAppRef.fromEntry(app).encode()
                                 Box(contentAlignment = Alignment.Center) {
                                     PhoneAdaptiveIconTile(
                                         entry = app,
                                         config = config,
                                         showLabel = true,
                                         labelColor = contentColor,
-                                        badgeCount = badges[app.packageName]?.count ?: 0,
+                                        badgeCount = if (app.isWorkProfile) 0 else badges[app.packageName]?.count ?: 0,
                                         onClick = { rect ->
                                             onLaunchApp(app, rect)
                                             if (config.folderAutoClose) onDismiss()
                                         },
-                                        onLongClick = { onExtractApp(app.packageName) },
+                                        onLongClick = { onExtractApp(refKey) },
                                     )
                                 }
                             }

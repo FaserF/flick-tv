@@ -43,6 +43,14 @@ import de.faserf.common.SeerrWallpaperItem
 import de.faserf.common.SmartFeedCard
 import de.faserf.common.TuningConfig
 import de.faserf.common.pinMediaTabsToTvHome
+import de.faserf.designsystem.dpad.ProvideFaserfTvPivotScroll
+import de.faserf.designsystem.tv.LocalFaserfTvGraphicsTier
+import de.faserf.designsystem.tv.TvInAppPipHost
+import de.faserf.designsystem.tv.TvInAppPipState
+import de.faserf.designsystem.tv.TvPipController
+import de.faserf.designsystem.tv.TvPipCorner
+import de.faserf.designsystem.tv.TvPipMode
+import de.faserf.designsystem.tv.rememberTvGraphicsCapabilityTier
 import de.faserf.mediahub.MediaDetailItem
 import de.faserf.mediahub.fromJellyfinRec
 import de.faserf.mediahub.fromSeerrItem
@@ -90,6 +98,10 @@ internal fun TvShellCoordinator(
     heroBrowse: app.flick.tv.home.HeroWallpaperController? = null,
 ) {
     val context = LocalContext.current
+    val tvTier = rememberTvGraphicsCapabilityTier()
+    val tvPipMode = remember(context) { TvPipController.detectMode(context) }
+    var cameraPipCorner by remember { mutableStateOf(TvPipCorner.TOP_RIGHT) }
+    var cameraPipPlaying by remember(activeCameraPip?.id) { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     val pkgSet = remember(state.apps) { state.apps.map { it.packageName }.toSet() }
     var qrCard by remember { mutableStateOf<SmartFeedCard?>(null) }
@@ -204,6 +216,8 @@ internal fun TvShellCoordinator(
         Box(Modifier.fillMaxSize().background(M3ExpressiveTokens.SurfaceBase.copy(alpha = subScrimAlpha)))
     }
 
+    CompositionLocalProvider(LocalFaserfTvGraphicsTier provides tvTier) {
+    ProvideFaserfTvPivotScroll(anchorFraction = 0.35f) {
     Box(
         modifier = app.flick.tv.home.applyHeroWallpaperGlobalKeys(Modifier.fillMaxSize(), selectedTab == LauncherTab.ForYou && (heroBrowse?.count ?: 0) > 1 && selectedMediaDetail == null) { heroBrowse?.step(it) }.onPreviewKeyEvent { ev ->
             if (ev.type == KeyEventType.KeyDown) markUserActivity()
@@ -351,12 +365,48 @@ internal fun TvShellCoordinator(
 
         app.flick.tv.cast.HandoffOverlayCluster(ecosystem.universalHandoff, { b -> ecosystem.openSurfaceById(b.appId) }, onMessage)
 
-        TvDoorbellCameraPipOverlay(activeCameraPip, onDismissCameraPip, onOpenHomeCamera, onRunCameraPipAction, modifier = Modifier.align(Alignment.TopEnd))
+        val camPip = activeCameraPip
+        if (camPip != null && tvPipMode == TvPipMode.IN_APP_CORNER_DOCK) {
+            TvInAppPipHost(
+                state = TvInAppPipState(
+                    visible = true,
+                    corner = cameraPipCorner,
+                    isPlaying = cameraPipPlaying,
+                    title = camPip.title,
+                    subtitle = "HA Camera · Live",
+                ),
+                onExpand = { onOpenHomeCamera(camPip.cameraEntityId) },
+                onTogglePlayPause = { cameraPipPlaying = !cameraPipPlaying },
+                onCycleCorner = { cameraPipCorner = cameraPipCorner.next() },
+                onDismiss = onDismissCameraPip,
+                tvTier = tvTier,
+            ) {
+                if (camPip.snapshotUrl.isNotBlank() && cameraPipPlaying) {
+                    coil.compose.AsyncImage(
+                        model = camPip.snapshotUrl,
+                        contentDescription = camPip.title,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Box(Modifier.fillMaxSize().background(M3ExpressiveTokens.SurfaceBase), contentAlignment = Alignment.Center) {
+                        androidx.tv.material3.Text(
+                            if (cameraPipPlaying) "LIVE" else "PAUSED",
+                            color = androidx.compose.ui.graphics.Color.White,
+                        )
+                    }
+                }
+            }
+        } else {
+            TvDoorbellCameraPipOverlay(activeCameraPip, onDismissCameraPip, onOpenHomeCamera, onRunCameraPipAction, modifier = Modifier.align(Alignment.TopEnd))
+        }
         Box(modifier = Modifier.align(Alignment.TopEnd).padding(top = 88.dp, end = 44.dp)) {
             if (selectedTab == LauncherTab.ForYou) AgyConditionalAlertPill(ecosystem, ecoCfg) { onSelectTab(LauncherTab.Agents) }
         }
         AgyCompanionHost(ecosystem, ecoCfg, isTv = true, cinemaPlaying = false, weatherCondition = state.weather?.condition?.label) {
             onSelectTab(LauncherTab.Agents)
         }
+    }
+    }
     }
 }

@@ -3,7 +3,8 @@ package de.faserf.hermesjarvis.suite
 
 import android.content.Intent
 import android.net.Uri
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -115,9 +116,14 @@ fun HermesSuperAppScreen(
         Surface(color = Color(0xFF0B101D), modifier = Modifier.fillMaxSize()) {
             val currentApp = activeAppId
             if (currentApp != null) {
-                BackHandler {
-                    if (initialVirtualAppId != null && onExitHost != null) onExitHost()
-                    else activeAppId = null
+                PredictiveBackHandler(enabled = true) { progressFlow ->
+                    try {
+                        progressFlow.collect { }
+                        if (initialVirtualAppId != null && onExitHost != null) onExitHost()
+                        else activeAppId = null
+                    } catch (_: CancellationException) {
+                        // Gesture cancelled; remain inside virtual app.
+                    }
                 }
                 val env = remember(domainClient, capabilities, isTv, isOnline, pendingOutbox) {
                     HermesVirtualAppEnv(

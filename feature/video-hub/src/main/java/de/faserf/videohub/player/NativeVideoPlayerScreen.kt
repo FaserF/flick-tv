@@ -59,6 +59,13 @@ import de.faserf.cinema.engine.mpv.LoadRequest
 import de.faserf.cinema.engine.mpv.MpvVideoView
 import de.faserf.cinema.engine.mpv.PlayerEngineListener
 import de.faserf.cinema.engine.mpv.VideoLayout
+import de.faserf.designsystem.tv.TvDisplayQualityBridge
+import de.faserf.designsystem.tv.TvPipConfig
+import de.faserf.designsystem.tv.TvPipController
+import de.faserf.designsystem.tv.TvPipMode
+import de.faserf.designsystem.tv.selectBestDisplayMode
+import de.faserf.ecosystem.platform.Android18PlatformCompat
+import de.faserf.mediacore.engine.TvSpatialAudioBridge
 import de.faserf.videoengine.SponsorAction
 import de.faserf.videoengine.VideoAudioTrack
 import de.faserf.videoengine.VideoCaptionTrack
@@ -124,7 +131,7 @@ fun NativeVideoPlayerScreen(
     var whitelistVersion by remember { mutableIntStateOf(0) }
     var translateToLang by remember { mutableStateOf("") }
     var transcriptCues by remember(bundle.videoId) { mutableStateOf<List<TranscriptCue>>(emptyList()) }
-    var selectedAudioTrack by remember(bundle.videoId) { mutableStateOf<VideoAudioTrack?>(VideoStreamSelector.selectPreferredAudioTrack(bundle, settings)) }
+    var selectedAudioTrack by remember(bundle.videoId) { mutableStateOf<VideoAudioTrack?>(VideoStreamSelector.selectPreferredAudioTrack(bundle, settings, runCatching { TvSpatialAudioBridge.probe(context).tier }.getOrNull())) }
     var selectedCaption by remember(bundle.videoId) { mutableStateOf<VideoCaptionTrack?>(null) }
     var skippedUuids by remember(bundle.videoId) { mutableStateOf(emptySet<String>()) }
     var lastSkipOriginMs by remember(bundle.videoId) { mutableStateOf<Long?>(null) }
@@ -174,7 +181,20 @@ fun NativeVideoPlayerScreen(
     }
 
     val enterPip: (() -> Unit)? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && activity != null) {
-        { runCatching { activity.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) } }
+        {
+            val mode = TvPipController.enterPip(
+                activity = activity,
+                config = TvPipConfig(
+                    aspectWidth = 16,
+                    aspectHeight = 9,
+                    autoEnterEnabled = settings.pipAutoEnter,
+                    seamlessResizeEnabled = true,
+                    title = bundle.title,
+                    isPlaying = isPlaying,
+                ),
+            )
+            if (mode == TvPipMode.IN_APP_CORNER_DOCK) onMinimize?.invoke(positionMs)
+        }
     } else null
     val listenInMusic: () -> Unit = {
         val qIds = state.queue.mapNotNull { it.videoId.ifBlank { it.id }.takeIf(String::isNotBlank) }
@@ -226,9 +246,32 @@ fun NativeVideoPlayerScreen(
         exoPlayer?.let { p -> loudnessEnhancer = VideoMedia3HardwareHelper.updateLoudnessEnhancer(p.audioSessionId, volumeBoostDb, drcNormalization, loudnessEnhancer) }
     }
     LaunchedEffect(activity, settings.pipAutoEnter, isPlaying) { VideoMedia3HardwareHelper.configureAutoPip(activity, settings.pipAutoEnter, isPlaying) }
-    LaunchedEffect(activity, settings.forceHdr, bundle.videoStreams) { VideoMedia3HardwareHelper.applyWindowHdrMode(activity?.window, settings.forceHdr || bundle.videoStreams.any { it.isHdr }) }
+    LaunchedEffect(activity, settings.forceHdr, bundle.videoStreams) {
+        val hdrActive = settings.forceHdr || bundle.videoStreams.any { it.isHdr }
+        VideoMedia3HardwareHelper.applyWindowHdrMode(activity?.window, hdrActive)
+        if (activity != null) {
+            if (hdrActive) Android18PlatformCompat.enableUltraHdrIfSupported(activity.window)
+            val mqCaps = runCatching { TvDisplayQualityBridge.probe(activity) }.getOrNull()
+            if (mqCaps?.mediaQualityServiceAvailable == true) {
+                TvDisplayQualityBridge.selectMediaQualityProfile(activity, if (hdrActive) "HDR" else "Standard")
+            }
+        }
+    }
     LaunchedEffect(media3SurfaceView, settings.afrEnabled, exoPlayer?.videoFormat?.frameRate) {
-        VideoMedia3HardwareHelper.applyMedia3FrameRate(media3SurfaceView?.holder?.surface, exoPlayer?.videoFormat?.frameRate ?: bundle.bestAdaptiveVideo?.fps?.toFloat() ?: 0f, settings.afrEnabled)
+        val targetFps = exoPlayer?.videoFormat?.frameRate ?: bundle.bestAdaptiveVideo?.fps?.toFloat() ?: 0f
+        VideoMedia3HardwareHelper.applyMedia3FrameRate(media3SurfaceView?.holder?.surface, targetFps, settings.afrEnabled)
+        if (settings.afrEnabled && targetFps > 1f && activity != null) {
+            val best = runCatching { selectBestDisplayMode(TvDisplayQualityBridge.probe(activity).availableModes, targetFps, preferSeamless = true) }.getOrNull()
+            if (best != null) {
+                runCatching {
+                    val attrs = activity.window.attributes
+                    if (attrs.preferredDisplayModeId != best.modeId) {
+                        attrs.preferredDisplayModeId = best.modeId
+                        activity.window.attributes = attrs
+                    }
+                }
+            }
+        }
     }
     LaunchedEffect(mpvEngine, selectedCaption, translateToLang) {
         val mpv = mpvEngine ?: return@LaunchedEffect

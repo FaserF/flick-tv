@@ -9,6 +9,10 @@ import de.faserf.cinemaproto.offline.ShowSyncRule
 import de.faserf.cinemaproto.offline.SyncRuleEvaluator
 import de.faserf.cinemaproto.offline.WatchedOutboxEntry
 import de.faserf.common.FaserfLogger
+import de.faserf.notify.android.LiveUpdateMetadata
+import de.faserf.notify.android.ProgressSegmentSpec
+import de.faserf.notify.android.RichNotificationDispatcher
+import de.faserf.notify.android.RichNotificationRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -86,6 +90,36 @@ class CinemaOfflineStore(context: Context) {
         } + record
         _records.value = next
         saveRecords(next)
+        publishDownloadLiveUpdate(record)
+    }
+
+    /** Publishes or demotes v11 `ProgressStyle` Live Update metadata for an offline download record. */
+    fun publishDownloadLiveUpdate(record: OfflineMediaRecord, titleOverride: String? = null): LiveUpdateMetadata {
+        val title = titleOverride ?: metadataFor(record.serverId, record.itemId)?.title ?: record.itemId
+        val pct = record.progressPercent.coerceIn(0, 100)
+        val ongoing = record.state == OfflineDownloadState.DOWNLOADING || record.state == OfflineDownloadState.QUEUED
+        val req = RichNotificationRequest(
+            channelId = "cinema_downloads",
+            notificationId = LIVE_UPDATE_NOTIF_BASE + (metadataKey(record.serverId, record.itemId).hashCode() and 0x0FFF),
+            tag = "cinema_dl_${record.itemId}",
+            title = title,
+            body = if (ongoing) "Downloading ($pct%)" else record.state.wireName,
+            ongoing = ongoing,
+            silent = true,
+            progress = pct,
+            progressMax = 100,
+            promotedShortText = if (ongoing) "$pct%" else "",
+            progressSegments = listOf(ProgressSegmentSpec(100)),
+        )
+        val meta = RichNotificationDispatcher.buildLiveUpdateMetadata(req)
+        runCatching {
+            if (ongoing) {
+                RichNotificationDispatcher.publish(appContext, req)
+            } else {
+                RichNotificationDispatcher.endLiveUpdate(appContext, req.notificationId, req.tag, req, cancelAfter = true)
+            }
+        }
+        return meta
     }
 
     fun removeRecord(serverId: String, itemId: String) {
@@ -351,5 +385,6 @@ class CinemaOfflineStore(context: Context) {
         private const val KEY_OUTBOX = "outbox_json"
         private const val KEY_SAF_FOLDER_URI = "saf_download_folder_uri"
         private const val KEY_DOWNLOAD_QUALITY = "default_download_quality_preset"
+        private const val LIVE_UPDATE_NOTIF_BASE = 49100
     }
 }

@@ -3,6 +3,10 @@ package de.faserf.cinema.engine.mpv
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.os.Build
+import de.faserf.mediacore.engine.SpatialAudioTier
+import de.faserf.mediacore.engine.detectHdmiEncodings
+import de.faserf.mediacore.engine.isIamfOrEclipsaCodecDescriptor
+import de.faserf.mediacore.engine.selectSpatialAudioTier
 
 enum class MpvIecShape { STEREO_48K, STEREO_192K, SURROUND_192K }
 
@@ -158,3 +162,24 @@ internal fun iecRouteSupported(
     sdkInt >= Build.VERSION_CODES.Q -> directPlaybackSupported()
     else -> hdmiRouteAdvertised()
 }
+
+/** Pure-JVM spatial tier selector delegating to v11 `TvSpatialAudioBridge` rules (IAMF/Eclipsa -> Atmos -> DTS-HD -> DSP). */
+fun resolveMpvSpatialAudioTier(
+    hasIamfEclipsa: Boolean,
+    hasPlatformSpatializer: Boolean,
+    hasHdmiAtmos: Boolean,
+    hasHdmiDtsHd: Boolean,
+): SpatialAudioTier = selectSpatialAudioTier(
+    hasIamfEclipsa = hasIamfEclipsa,
+    hasPlatformSpatializer = hasPlatformSpatializer,
+    hasHdmiAtmos = hasHdmiAtmos,
+    hasHdmiDtsHd = hasHdmiDtsHd,
+)
+
+/** Pure-JVM check matching IAMF / Eclipsa Audio decoder names or MIME types. */
+fun isMpvIamfOrEclipsaCodec(mimeTypes: Iterable<String>, codecName: String): Boolean =
+    isIamfOrEclipsaCodecDescriptor(mimeTypes, codecName)
+
+/** Pure-JVM HDMI encoding probe returning `(hasAtmos, hasDtsHd)`. */
+fun detectMpvHdmiSpatialEncodings(encodings: IntArray): Pair<Boolean, Boolean> =
+    detectHdmiEncodings(encodings)

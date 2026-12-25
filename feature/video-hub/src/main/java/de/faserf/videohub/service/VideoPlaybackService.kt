@@ -15,6 +15,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import de.faserf.common.FaserfLogger
+import de.faserf.mediacore.engine.FaserfMediaSessionController
 import java.lang.ref.WeakReference
 
 /**
@@ -26,6 +27,13 @@ class VideoPlaybackService : MediaSessionService() {
 
     private var ownedPlayer: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
+    private var standbyController: FaserfMediaSessionController? = null
+    private var standbyListenerPlayer: Player? = null
+    private val standbyPlayerListener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            standbyController?.notifyPlaybackState(isPlaying)
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -34,6 +42,15 @@ class VideoPlaybackService : MediaSessionService() {
             .setId(SESSION_ID)
             .build()
         activeSessionRef = WeakReference(mediaSession)
+        standbyController = FaserfMediaSessionController(
+            context = this,
+            onPausePlayback = {
+                mediaSession?.player?.pause()
+                FaserfLogger.i(TAG, "Paused VideoPlaybackService on TV standby/HDMI disconnect")
+            },
+            onSuspendPolling = {},
+        ).also { it.start() }
+        attachStandbyListener(player)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
@@ -70,6 +87,10 @@ class VideoPlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        standbyListenerPlayer?.removeListener(standbyPlayerListener)
+        standbyListenerPlayer = null
+        standbyController?.stop()
+        standbyController = null
         activeSessionRef = null
         mediaSession?.run {
             release()
@@ -80,6 +101,13 @@ class VideoPlaybackService : MediaSessionService() {
         super.onDestroy()
     }
 
+    private fun attachStandbyListener(player: Player) {
+        standbyListenerPlayer?.removeListener(standbyPlayerListener)
+        standbyListenerPlayer = player
+        player.addListener(standbyPlayerListener)
+        standbyController?.notifyPlaybackState(player.isPlaying)
+    }
+
     private fun rebindSessionPlayer(player: Player) {
         runCatching {
             mediaSession?.release()
@@ -87,6 +115,7 @@ class VideoPlaybackService : MediaSessionService() {
                 .setId(SESSION_ID)
                 .build()
             activeSessionRef = WeakReference(mediaSession)
+            attachStandbyListener(player)
         }.onFailure { err ->
             FaserfLogger.w(TAG, "Failed rebinding MediaSession player: ${err.message}", err)
         }

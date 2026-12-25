@@ -16,6 +16,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -32,6 +33,12 @@ import de.faserf.cinemaproto.settings.PlaybackEngine
 import de.faserf.cinemaproto.vault.MediaServerConfig
 import de.faserf.common.DeviceModeHelper
 import de.faserf.common.FaserfLogger
+import de.faserf.designsystem.dpad.ProvideFaserfTvPivotScroll
+import de.faserf.designsystem.tv.LocalFaserfTvGraphicsTier
+import de.faserf.designsystem.tv.TvPipConfig
+import de.faserf.designsystem.tv.TvPipController
+import de.faserf.designsystem.tv.rememberTvGraphicsCapabilityTier
+import de.faserf.ecosystem.platform.Android18PlatformCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -62,6 +69,7 @@ class CinemaPlayerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        Android18PlatformCompat.enableUltraHdrIfSupported(window)
         val vaultManager = CinemaVaultManager(this)
         val settingsStore = CinemaSettingsStore(this)
         val offlineStore = CinemaOfflineStore(this)
@@ -110,6 +118,9 @@ class CinemaPlayerActivity : ComponentActivity() {
 
         setContent {
             val state by uiState.collectAsState()
+            val tvTier = rememberTvGraphicsCapabilityTier()
+            CompositionLocalProvider(LocalFaserfTvGraphicsTier provides tvTier) {
+            ProvideFaserfTvPivotScroll(anchorFraction = 0.35f) {
             Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
                 AndroidView(
                     factory = { ctx ->
@@ -162,6 +173,8 @@ class CinemaPlayerActivity : ComponentActivity() {
                         onClose = ::exitPlayer,
                     ),
                 )
+            }
+            }
             }
         }
         handleLaunchIntent(intent)
@@ -263,8 +276,19 @@ class CinemaPlayerActivity : ComponentActivity() {
 
     private fun tryEnterPip() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            runCatching { enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) }
-                .onFailure { FaserfLogger.w(TAG, "Unable to enter Picture-in-Picture", it) }
+            runCatching {
+                TvPipController.enterPip(
+                    activity = this,
+                    config = TvPipConfig(
+                        aspectWidth = 16,
+                        aspectHeight = 9,
+                        autoEnterEnabled = controller.settingsStore.current.autoPipOnLeave,
+                        seamlessResizeEnabled = true,
+                        title = uiState.value.title,
+                        isPlaying = !uiState.value.isPaused,
+                    ),
+                )
+            }.onFailure { FaserfLogger.w(TAG, "Unable to enter Picture-in-Picture", it) }
         }
     }
 

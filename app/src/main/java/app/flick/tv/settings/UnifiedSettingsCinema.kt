@@ -29,6 +29,12 @@ internal fun buildCinemaSection(
     onExportJson: () -> Unit,
     onImportJson: () -> Unit,
     onEditMpvConf: () -> Unit = {},
+    mediaQualityEnabled: Boolean = true,
+    onToggleMediaQuality: (Boolean) -> Unit = {},
+    spatialAudioEnabled: Boolean = true,
+    onToggleSpatialAudio: (Boolean) -> Unit = {},
+    mediaQualityStatus: String = "TV 16 MQ / TV 11+ AFR",
+    spatialAudioStatus: String = "IAMF / Spatializer / Atmos",
 ): SettingsSection {
     val engineGroup = SettingsCardGroup(
         id = "cinema_engine",
@@ -75,7 +81,9 @@ internal fun buildCinemaSection(
         id = "cinema_display",
         title = "Display, AFR & HDR",
         entries = listOf(
-            SettingsEntry.Toggle(id = "cinema_afr", title = "Auto Frame Rate Matching", summary = "Switch display refresh rate to match content FPS", checked = cinema.autoFrameRate) { v -> onUpdate { it.copy(autoFrameRate = v) } },
+            SettingsEntry.Toggle(id = "cinema_afr", title = "Auto Frame Rate Matching", summary = "Seamless 23.976–60 Hz TV 11+ AFR via TvDisplayQualityBridge", checked = cinema.autoFrameRate) { v -> onUpdate { it.copy(autoFrameRate = v) } },
+            SettingsEntry.Toggle(id = "cinema_mq_profile", title = "TV 16 MediaQualityManager Profile", summary = "Auto-select HDR/Cinema picture profile when available", checked = mediaQualityEnabled, onCheckedChange = onToggleMediaQuality),
+            SettingsEntry.StatusPill(id = "cinema_mq_status", title = "Display Quality Engine", summary = "Active HDR & refresh-rate matching bridge", statusLabel = mediaQualityStatus, tone = SettingsTone.INFO),
             SettingsEntry.Toggle(id = "cinema_res_match", title = "Match Display Resolution", summary = "Match TV output resolution to source video", checked = cinema.matchDisplayResolution) { v -> onUpdate { it.copy(matchDisplayResolution = v) } },
             SettingsEntry.SliderStep(
                 "cinema_hdmi_delay", "HDMI Switch Delay", value = cinema.hdmiSwitchDelayMs.toFloat(), valueRange = 0f..5000f, steps = 20,
@@ -103,6 +111,8 @@ internal fun buildCinemaSection(
         title = "Audio & Passthrough",
         entries = listOf(
             SettingsEntry.Toggle(id = "cinema_passthrough", title = "HDMI Audio Passthrough", summary = "Bitstream TrueHD, DTS-HD, EAC3 & Atmos when supported", checked = cinema.audioPassthroughEnabled) { v -> onUpdate { it.copy(audioPassthroughEnabled = v) } },
+            SettingsEntry.Toggle(id = "cinema_spatial_iamf", title = "IAMF / Eclipsa & Spatial Audio", summary = "Auto-negotiate TV 16 IAMF/Eclipsa, Spatializer, Atmos or DSP", checked = spatialAudioEnabled, onCheckedChange = onToggleSpatialAudio),
+            SettingsEntry.StatusPill(id = "cinema_spatial_status", title = "Spatial Audio Tier", summary = "Active multichannel rendering pipeline", statusLabel = spatialAudioStatus, tone = SettingsTone.INFO),
             SettingsEntry.SingleChoice(
                 "cinema_ch_limit", "Channel Limit", selectedId = cinema.audioChannelLimit.wireName,
                 options = AudioChannelLimit.entries.map { SettingsChoiceOption(it.wireName, it.name.replace('_', ' ')) },

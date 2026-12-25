@@ -20,7 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -30,11 +29,14 @@ import de.faserf.pixelai.AiExecutionTier
 import de.faserf.pixelai.AiSummaryRequest
 import de.faserf.pixelai.DefaultAiCoreDetector
 import de.faserf.pixelai.HttpOmniRouteFallback
+import de.faserf.pixelai.InferenceBudget
 import de.faserf.pixelai.LocalAiEngine
+import de.faserf.pixelai.PixelAiCoreRuntime
+import de.faserf.pixelai.TensorG5HardwareProfile
 
 /**
- * Upgraded At-a-Glance / SmartSpace bar using local-first AI (AICore/Nano -> heuristic)
- * with opt-in OmniRoute fallback only when local AI is unavailable.
+ * Upgraded At-a-Glance / SmartSpace bar using Tensor G5 thermal-aware [PixelAiCoreRuntime]
+ * and local-first AI (NPU Manager -> AICore/Nano -> heuristic) with opt-in OmniRoute fallback.
  */
 @Composable
 fun PixelSmartSpaceBar(
@@ -49,7 +51,12 @@ fun PixelSmartSpaceBar(
     onClick: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val engine = remember(preferLocal, omniRouteEnabled, omniRouteUrl, omniRouteKey) {
+    val hardwareProfile = remember(context) {
+        runCatching { TensorG5HardwareProfile.probe(context) }.getOrNull()
+    }
+    val runtime = remember(context) { PixelAiCoreRuntime(context) }
+    val thermalAllowsLocal = hardwareProfile?.budget != InferenceBudget.CLOUD_OR_HEURISTIC_ONLY
+    val engine = remember(preferLocal, thermalAllowsLocal, omniRouteEnabled, omniRouteUrl, omniRouteKey) {
         LocalAiEngine(
             nanoAdapter = DefaultAiCoreDetector(context),
             omniRouteAdapter = if (omniRouteUrl.isNotBlank() && omniRouteKey.isNotBlank()) {
@@ -57,12 +64,16 @@ fun PixelSmartSpaceBar(
             } else {
                 null
             },
-            preferLocal = { preferLocal },
+            preferLocal = { preferLocal && thermalAllowsLocal },
             omniRouteFallbackEnabled = { omniRouteEnabled },
         )
     }
     var summary by remember { mutableStateOf(contextLines.firstOrNull().orEmpty()) }
-    var tier by remember { mutableStateOf(AiExecutionTier.ON_DEVICE_HEURISTIC) }
+    var tier by remember {
+        mutableStateOf(
+            runCatching { runtime.probeCapabilities().activeTier }.getOrDefault(AiExecutionTier.ON_DEVICE_HEURISTIC),
+        )
+    }
 
     LaunchedEffect(headline, contextLines) {
         if (contextLines.isNotEmpty()) {
@@ -72,38 +83,52 @@ fun PixelSmartSpaceBar(
         }
     }
 
+    val tierColor = when (tier) {
+        AiExecutionTier.OMNIROUTE_FALLBACK -> MaterialTheme.colorScheme.tertiary
+        AiExecutionTier.ON_DEVICE_NPU_MANAGER, AiExecutionTier.ON_DEVICE_AICORE_NANO -> MaterialTheme.colorScheme.primary
+        AiExecutionTier.ON_DEVICE_HEURISTIC -> MaterialTheme.colorScheme.secondary
+    }
+    val tierLabel = when (tier) {
+        AiExecutionTier.OMNIROUTE_FALLBACK -> stringResource(R.string.pai_tier_fallback)
+        AiExecutionTier.ON_DEVICE_NPU_MANAGER -> "NPU"
+        AiExecutionTier.ON_DEVICE_AICORE_NANO -> "AICore"
+        AiExecutionTier.ON_DEVICE_HEURISTIC -> stringResource(R.string.pai_tier_local)
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xCC0F172A))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.86f))
             .let { if (onClick != null) it.clickable { onClick() } else it }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Text(
                 text = headline,
                 style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = stringResource(
-                    if (tier == AiExecutionTier.OMNIROUTE_FALLBACK) R.string.pai_tier_fallback else R.string.pai_tier_local,
-                ),
+                text = tierLabel,
                 style = MaterialTheme.typography.labelSmall,
-                color = if (tier == AiExecutionTier.OMNIROUTE_FALLBACK) Color(0xFFFBBF24) else Color(0xFF34D399),
+                color = tierColor,
             )
         }
         if (summary.isNotBlank()) {
             Text(
                 text = summary,
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFFCBD5E1),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -114,10 +139,10 @@ fun PixelSmartSpaceBar(
                     Text(
                         text = badge,
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFF38BDF8),
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFF1E293B))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }

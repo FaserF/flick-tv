@@ -18,6 +18,9 @@ import de.faserf.cinema.engine.output.ExitRestoringOutputHost
 import de.faserf.cinema.engine.output.ModeSwitch
 import de.faserf.cinema.engine.output.OutputPlan
 import de.faserf.cinema.engine.output.PauseSuppression
+import de.faserf.designsystem.tv.TvDisplayQualityBridge
+import de.faserf.designsystem.tv.selectBestDisplayMode
+import de.faserf.ecosystem.platform.Android18PlatformCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -45,6 +48,7 @@ class CinemaPlaybackOutput(
     private var initial: DisplayMode? = null
     private var held = false
     private var hdrShown = false
+    private var mediaQualityProfileApplied = false
 
     private val suppression = PauseSuppression()
     private val suppressionOver = Runnable { switching(held) }
@@ -92,7 +96,25 @@ class CinemaPlaybackOutput(
         Log.i(TAG, "Applying output plan: $plan")
         engine.setHdrOutput(plan.hdrOutput)
         engine.setDolbyVisionConversion(plan.dolbyVisionConversion)
-        follow(plan)
+        if (plan.hdrOutput) {
+            Android18PlatformCompat.enableUltraHdrIfSupported(window())
+        }
+        val mqCaps = runCatching { TvDisplayQualityBridge.probe(appContext) }.getOrNull()
+        if (mqCaps?.mediaQualityServiceAvailable == true) {
+            val profile = if (plan.hdr || plan.hdrOutput) "HDR" else "Cinema"
+            mediaQualityProfileApplied = TvDisplayQualityBridge.selectMediaQualityProfile(appContext, profile)
+        }
+        val resolvedPlan = if (plan.mode == null && plan.frameRate != null && plan.frameRate > 0.0 && mqCaps != null) {
+            val best = selectBestDisplayMode(mqCaps.availableModes, plan.frameRate.toFloat(), preferSeamless = true)
+            if (best != null) {
+                plan.copy(mode = DisplayMode(best.modeId, best.width, best.height, best.refreshRateHz.toDouble()))
+            } else {
+                plan
+            }
+        } else {
+            plan
+        }
+        follow(resolvedPlan)
         return plan.hdrOutput
     }
 
@@ -155,6 +177,10 @@ class CinemaPlaybackOutput(
         suppression.clear()
         release()
         restoreMode(window(), afterHdr = hdrShown)
+        if (mediaQualityProfileApplied) {
+            runCatching { TvDisplayQualityBridge.selectMediaQualityProfile(appContext, "Standard") }
+            mediaQualityProfileApplied = false
+        }
         if (routeWatched) {
             audio?.unregisterAudioDeviceCallback(routeCallback)
             routeWatched = false

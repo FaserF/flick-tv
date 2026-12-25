@@ -19,6 +19,7 @@ import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
 import de.faserf.ecosystem.http.FaserfHttpPool
 import de.faserf.mediacore.engine.BiquadFilterMath
+import de.faserf.mediacore.engine.FaserfMediaSessionController
 import de.faserf.mediacore.engine.TransitionStyle
 import de.faserf.mediahub.controller.FaserfPlaybackController
 import de.faserf.mediahub.controller.MediaHubDspEngine
@@ -35,6 +36,13 @@ import java.util.concurrent.ConcurrentHashMap
 class FaserfMediaLibraryService : MediaLibraryService() {
     private var mediaLibrarySession: MediaLibrarySession? = null
     private var dualDeck: DualDeckPlayerEngine? = null
+    private var standbyController: FaserfMediaSessionController? = null
+    private var standbyListenerPlayer: Player? = null
+    private val standbyPlayerListener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            standbyController?.notifyPlaybackState(isPlaying)
+        }
+    }
     private val urlHeaders = ConcurrentHashMap<String, Map<String, String>>()
     private lateinit var configStore: EcosystemConfigStore
 
@@ -177,12 +185,27 @@ class FaserfMediaLibraryService : MediaLibraryService() {
         mediaLibrarySession = MediaLibrarySession.Builder(this, forwardingPlayer, callback)
             .setSessionActivity(sessionActivityIntent)
             .build()
+        standbyController = FaserfMediaSessionController(
+            context = this,
+            onPausePlayback = {
+                dualDeck?.activePlayer?.pause()
+                FaserfLogger.i(TAG, "Paused FaserfMediaLibraryService on TV standby/HDMI disconnect")
+            },
+            onSuspendPolling = {},
+        ).also { it.start() }
+        standbyListenerPlayer = engine.activePlayer
+        engine.activePlayer.addListener(standbyPlayerListener)
+        standbyController?.notifyPlaybackState(engine.activePlayer.isPlaying)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
         mediaLibrarySession
 
     override fun onDestroy() {
+        standbyListenerPlayer?.removeListener(standbyPlayerListener)
+        standbyListenerPlayer = null
+        standbyController?.stop()
+        standbyController = null
         urlHeaders.clear()
         mediaLibrarySession?.release()
         mediaLibrarySession = null

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.cinema.player
 
+import android.content.Context
 import de.faserf.cinema.engine.CinemaMpvEngine
 import de.faserf.cinema.engine.mpv.AudioChannels
 import de.faserf.cinema.engine.mpv.Downmix
@@ -19,6 +20,9 @@ import de.faserf.cinemaproto.settings.CinemaSettings
 import de.faserf.cinemaproto.settings.TrackMemoryEntry
 import de.faserf.cinemaproto.vault.MediaServerKind
 import de.faserf.common.FaserfLogger
+import de.faserf.mediacore.engine.SpatialAudioProbeResult
+import de.faserf.mediacore.engine.SpatialAudioTier
+import de.faserf.mediacore.engine.TvSpatialAudioBridge
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -245,6 +249,24 @@ internal object CinemaSubtitleAndQualityOps {
                 assOverride = s.subtitleAssOverride.wireName,
             ),
         )
+    }
+
+    /** Probes TV 16 IAMF/Eclipsa, Spatializer, HDMI Atmos/DTS-HD, or DSP fallback and aligns mpv audio routing. */
+    fun applySpatialAudioTier(
+        engine: CinemaMpvEngine,
+        context: Context,
+        preferredDspFallbackId: String = "wide_stereo",
+    ): SpatialAudioProbeResult {
+        val probe = TvSpatialAudioBridge.probe(context, preferredDspFallbackId)
+        FaserfLogger.i(TAG, "Spatial audio tier=${probe.tier} (iamf=${probe.hasIamfEclipsaCodec || probe.hasIamfAudioEncoding}, atmos=${probe.hasHdmiAtmos}, dtsHd=${probe.hasHdmiDtsHd})")
+        when (probe.tier) {
+            SpatialAudioTier.IAMF_ECLIPSA_NATIVE,
+            SpatialAudioTier.PLATFORM_SPATIALIZER,
+            SpatialAudioTier.HDMI_PASSTHROUGH_ATMOS,
+            SpatialAudioTier.HDMI_PASSTHROUGH_DTS_HD -> engine.setAudioChannels(AudioChannels.AUTO, Downmix.DEFAULT)
+            SpatialAudioTier.DSP_VIRTUAL_FALLBACK -> Unit
+        }
+        return probe
     }
 
     /** Reports progress/stopped state to Jellyfin/Emby or falls back to the offline watched outbox. */

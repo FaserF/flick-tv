@@ -31,6 +31,8 @@ import de.faserf.common.DeviceModeHelper
 import de.faserf.common.FaserfLocaleManager
 import de.faserf.common.UnifiedWallpaperStore
 import de.faserf.common.withAppLocale
+import de.faserf.ecosystem.platform.Android18PlatformCompat
+import de.faserf.feature.pixelai.LauncherAppFunctionsBridge
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -102,6 +104,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        Android18PlatformCompat.enableUltraHdrIfSupported(window)
         UnifiedWallpaperStore.init(this)
         model = ViewModelProvider(this)[LauncherViewModel::class.java]
         exportingTheme = savedInstanceState?.getString("exportingTheme")?.let { runCatching { ThemeCodec.read(it) }.getOrNull() }
@@ -140,7 +143,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun configureWindowMode(isPhoneMode: Boolean) {
-        requestedOrientation = if (isPhoneMode) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        val isPhone = isPhoneMode
+        requestedOrientation = if (isPhone) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        Android18PlatformCompat.enableUltraHdrIfSupported(window)
+        LauncherAppFunctionsBridge.setLocusContext(this, if (isPhone) "locus:phone_home" else "locus:tv_home")
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         if (isPhoneMode) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)

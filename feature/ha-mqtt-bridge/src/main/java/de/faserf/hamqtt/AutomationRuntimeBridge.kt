@@ -370,14 +370,15 @@ object AutomationRuntimeBridge {
 
     private suspend fun executeAction(rule: AutomationRule, action: ActionSpec): ActionStepResult {
         val ctx = appContext ?: return ActionStepResult(action::class.java.simpleName, false, "Context not ready")
-        return when (action) {
+        val totalSteps = rule.actions.size
+        val stepIndex = rule.actions.indexOfFirst { it === action }.takeIf { it >= 0 } ?: 0
+        if (totalSteps >= 2) RoutineLiveProgressNotifier.publishStep(ctx, rule.id, rule.name, stepIndex, totalSteps)
+        val result = when (action) {
             is ActionSpec.ExplicitBroadcastIntent -> executeExplicitIntent(ctx, action)
             is ActionSpec.AudioVolumeDnd -> executeAudioControl(ctx, action)
             is ActionSpec.MediaTransportAction -> executeMediaAction(ctx, action)
             is ActionSpec.LocalOrTvNotice -> {
-                activeScope.launch(Dispatchers.Main) {
-                    Toast.makeText(ctx, action.message, Toast.LENGTH_SHORT).show()
-                }
+                activeScope.launch(Dispatchers.Main) { Toast.makeText(ctx, action.message, Toast.LENGTH_SHORT).show() }
                 ActionStepResult("notice", true, action.message)
             }
             is ActionSpec.LoopbackAdbCommand -> {
@@ -388,11 +389,10 @@ object AutomationRuntimeBridge {
                 ActionStepResult("adb", res.isSuccess, res.getOrDefault(res.exceptionOrNull()?.message.orEmpty()))
             }
             is ActionSpec.HaServiceCall -> executeHaCall(action)
-            else -> {
-                val vars = engine?.variables ?: AutomationVariableStore()
-                AutomationActionExecutors.executeExtended(ctx, action, vars, configStore, adbClient, mqttClient)
-            }
+            else -> AutomationActionExecutors.executeExtended(ctx, action, engine?.variables ?: AutomationVariableStore(), configStore, adbClient, mqttClient)
         }
+        if (totalSteps >= 2 && stepIndex >= totalSteps - 1) RoutineLiveProgressNotifier.finish(ctx, rule.id)
+        return result
     }
 
     private suspend fun executeExplicitIntent(ctx: Context, spec: ActionSpec.ExplicitBroadcastIntent): ActionStepResult {

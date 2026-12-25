@@ -68,9 +68,12 @@ import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import de.faserf.designsystem.components.ElasticThinScrubber
+import de.faserf.designsystem.dpad.ProvideFaserfTvPivotScroll
 import de.faserf.designsystem.glass.TvAntiBandingBackdrop
 import de.faserf.designsystem.lyrics.SweptKaraokeLyricsView
 import de.faserf.designsystem.tokens.FaserfTvTokens
+import de.faserf.designsystem.tv.rememberTvGraphicsCapabilityTier
+import de.faserf.designsystem.tv.tvAdaptiveGlass
 import de.faserf.mediahub.controller.FaserfPlaybackController
 import de.faserf.mediahub.controller.watchCurrentTrackVideo
 import de.faserf.mediahub.controller.sendUniversalHandoff
@@ -92,6 +95,7 @@ fun TvNowPlayingScreen(
     onBack: () -> Unit,
 ) {
     val ui by controller.uiState.collectAsState()
+    val tvTier = rememberTvGraphicsCapabilityTier()
     var oledBlackout by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
     var chromeVisible by remember { mutableStateOf(true) }
@@ -147,6 +151,7 @@ fun TvNowPlayingScreen(
             return@Box
         }
 
+        ProvideFaserfTvPivotScroll(anchorFraction = 0.35f) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
@@ -279,8 +284,7 @@ fun TvNowPlayingScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0x440F172A))
+                                .tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(12.dp), baseFill = Color(0x440F172A))
                                 .padding(horizontal = 10.dp, vertical = 8.dp),
                         ) {
                             val qrPayload = if (ui.togetherRoomCode.isNotBlank()) {
@@ -312,8 +316,7 @@ fun TvNowPlayingScreen(
                 modifier = Modifier
                     .weight(0.55f)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color(0x440B0F19)),
+                    .tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(20.dp), baseFill = Color(0x440B0F19)),
             ) {
                 if (showQueue) {
                     LazyColumn(modifier = Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -348,6 +351,7 @@ fun TvNowPlayingScreen(
                     }
                 }
             }
+        }
         }
     }
 }

@@ -34,8 +34,16 @@ import de.faserf.common.FaserfLogger
 import de.faserf.common.FaserfRuntimeConfig
 import de.faserf.common.TuningConfig
 import de.faserf.designsystem.components.FaserfOverlayContainer
+import de.faserf.designsystem.dpad.ProvideFaserfTvPivotScroll
 import de.faserf.designsystem.glass.LocalFaserfGlassTier
 import de.faserf.designsystem.motion.FaserfMotion
+import de.faserf.designsystem.tv.LocalFaserfTvGraphicsTier
+import de.faserf.designsystem.tv.TvInAppPipHost
+import de.faserf.designsystem.tv.TvInAppPipState
+import de.faserf.designsystem.tv.TvPipController
+import de.faserf.designsystem.tv.TvPipCorner
+import de.faserf.designsystem.tv.TvPipMode
+import de.faserf.designsystem.tv.rememberTvGraphicsCapabilityTier
 import de.faserf.pluginstore.PluginStoreAdaptiveHost
 import de.faserf.pluginstore.PluginStoreTab
 import kotlinx.coroutines.launch
@@ -79,6 +87,10 @@ internal fun FaserfOverlayHost(
     val pendingPairing by ecosystem.pendingCastPairing.collectAsState()
     val isTv = BuildConfig.TV_ONLY || !DeviceModeHelper.isPhoneMode(context, ecoCfg.formFactorOverride)
     val glassTier = LocalFaserfGlassTier.current
+    val tvTier = rememberTvGraphicsCapabilityTier()
+    val tvPipMode = remember(context) { TvPipController.detectMode(context) }
+    var dockedVideoPip by remember { mutableStateOf<TvInAppPipState?>(null) }
+    var dockedVideoId by remember { mutableStateOf<String?>(null) }
 
     val dismissOverlay: () -> Unit = {
         val standalone = ecosystem.launchedStandalone
@@ -125,6 +137,8 @@ internal fun FaserfOverlayHost(
         )
     }
 
+    androidx.compose.runtime.CompositionLocalProvider(LocalFaserfTvGraphicsTier provides tvTier) {
+    ProvideFaserfTvPivotScroll(anchorFraction = 0.35f) {
     app.flick.tv.ui.PredictiveBackScrubContainer(
         enabled = ecoOverlay != EcosystemOverlay.None,
         onBack = dismissOverlay,
@@ -219,7 +233,13 @@ internal fun FaserfOverlayHost(
                             controller = ecosystem.videoHubController,
                             configStore = ecosystem.configStore,
                             isTv = isTv,
-                            onBack = dismissOverlay,
+                            onBack = {
+                                if (isTv && tvPipMode == TvPipMode.IN_APP_CORNER_DOCK && !target.initialVideoId.isNullOrBlank()) {
+                                    dockedVideoId = target.initialVideoId
+                                    dockedVideoPip = TvInAppPipState(visible = true, corner = TvPipCorner.BOTTOM_RIGHT, isPlaying = true, title = "Video Hub", subtitle = "In-App PiP")
+                                }
+                                dismissOverlay()
+                            },
                             onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings(initialSectionId = "section_video_bridge")) },
                             onPlayAudioOnly = { vid, title, url -> EcosystemGlueHelpers.handoffVideoToAudioPlayer(ecosystem, vid, title, url) },
                             initialVideoId = target.initialVideoId,
@@ -402,7 +422,25 @@ internal fun FaserfOverlayHost(
                 app.flick.tv.media.UnifiedMediaMiniPlayerBar(ecosystem = ecosystem)
             }
         }
+        val activeDockedVideo = dockedVideoPip
+        if (isTv && activeDockedVideo != null && activeDockedVideo.visible && ecoOverlay !is EcosystemOverlay.Video) {
+            TvInAppPipHost(
+                state = activeDockedVideo,
+                onExpand = { val id = dockedVideoId; dockedVideoPip = null; ecosystem.openOverlay(EcosystemOverlay.Video(initialVideoId = id)) },
+                onTogglePlayPause = { dockedVideoPip = activeDockedVideo.copy(isPlaying = !activeDockedVideo.isPlaying) },
+                onCycleCorner = { dockedVideoPip = activeDockedVideo.copy(corner = activeDockedVideo.corner.next()) },
+                onDismiss = { dockedVideoPip = null; dockedVideoId = null },
+                tvTier = tvTier,
+            ) {
+                androidx.compose.foundation.layout.Box(
+                    modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                ) { Text(if (activeDockedVideo.isPlaying) "PLAYING" else "PAUSED") }
+            }
         }
+        }
+    }
+    }
     }
     }
 

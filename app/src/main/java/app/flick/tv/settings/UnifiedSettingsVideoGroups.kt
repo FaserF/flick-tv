@@ -4,6 +4,8 @@ package app.flick.tv.settings
 import android.content.Context
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.UnifiedMediaCredentials
+import de.faserf.designsystem.tv.TvDisplayQualityBridge
+import de.faserf.mediacore.engine.TvSpatialAudioBridge
 import de.faserf.settingsui.SettingsCardGroup
 import de.faserf.settingsui.SettingsChoiceOption
 import de.faserf.settingsui.SettingsEntry
@@ -21,6 +23,10 @@ internal fun buildVideoQualityAndAudioGroups(
     video: VideoSettingsConfig,
     updateVideo: ((VideoSettingsConfig) -> VideoSettingsConfig) -> Unit,
     onEditVideoFilter: (VideoFilterField) -> Unit,
+    mediaQualityEnabled: Boolean = true,
+    onToggleMediaQuality: (Boolean) -> Unit = {},
+    spatialAudioEnabled: Boolean = true,
+    onToggleSpatialAudio: (Boolean) -> Unit = {},
 ): List<SettingsCardGroup> {
     val qualityGroup = SettingsCardGroup(
         id = "video_quality_codec",
@@ -54,7 +60,8 @@ internal fun buildVideoQualityAndAudioGroups(
             ),
             SettingsEntry.Toggle(id = "video_force_4k", title = "Force 4K Streams", summary = "Prefer 2160p streams even on smaller displays", checked = video.force4k) { v -> updateVideo { it.copy(force4k = v) } },
             SettingsEntry.Toggle(id = "video_force_hdr", title = "Force HDR Output", summary = "Prefer HDR10/HLG streams when supported by hardware", checked = video.forceHdr) { v -> updateVideo { it.copy(forceHdr = v) } },
-            SettingsEntry.Toggle(id = "video_afr_enabled", title = "Video: Auto Frame Rate Matching", summary = "Match display refresh rate to video frame rate", checked = video.afrEnabled) { v -> updateVideo { it.copy(afrEnabled = v) } },
+            SettingsEntry.Toggle(id = "video_afr_enabled", title = "Video: Auto Frame Rate Matching", summary = "Seamless 23.976–60 Hz TV 11+ AFR via TvDisplayQualityBridge", checked = video.afrEnabled) { v -> updateVideo { it.copy(afrEnabled = v) } },
+            SettingsEntry.Toggle(id = "video_mq_profile", title = "Video: TV 16 MediaQualityManager Profile", summary = "Auto-apply HDR/Cinema picture profile when supported", checked = mediaQualityEnabled, onCheckedChange = onToggleMediaQuality),
             SettingsEntry.Toggle(id = "video_ambient_glow", title = "Ambient Glow Backdrop", summary = "Soft color aura around the player frame", checked = video.ambientGlow) { v -> updateVideo { it.copy(ambientGlow = v) } },
             SettingsEntry.Toggle(id = "video_stats_for_nerds", title = "Stats for Nerds Overlay", summary = "Show codec, resolution, bitrate & dropped frames", checked = video.statsForNerds) { v -> updateVideo { it.copy(statsForNerds = v) } },
         ),
@@ -65,6 +72,7 @@ internal fun buildVideoQualityAndAudioGroups(
         title = "Audio & Playback",
         entries = listOf(
             SettingsEntry.Toggle(id = "video_force_original_audio", title = "Force Original Audio Track", summary = "Avoid auto-dubbed tracks when original audio is available", checked = video.forceOriginalAudio) { v -> updateVideo { it.copy(forceOriginalAudio = v) } },
+            SettingsEntry.Toggle(id = "video_spatial_iamf", title = "IAMF / Eclipsa & Spatial Audio", summary = "Prefer IAMF/Eclipsa, Spatializer, or HDMI Atmos tracks", checked = spatialAudioEnabled, onCheckedChange = onToggleSpatialAudio),
             SettingsEntry.Action(
                 id = "video_preferred_audio_lang",
                 title = "Video: Preferred Audio Language",
@@ -153,6 +161,8 @@ internal fun buildEnhancementsAndAccountGroups(
     onMessage: (String) -> Unit,
 ): List<SettingsCardGroup> {
     val cfg = configStore.current
+    val displayCaps = runCatching { TvDisplayQualityBridge.probe(context) }.getOrNull()
+    val spatialProbe = runCatching { TvSpatialAudioBridge.probe(context) }.getOrNull()
     val authSummary = parseAuthStatusLabel(cfg.youtubeOAuthJson)
     val signedIn = authSummary != null
 
@@ -168,6 +178,13 @@ internal fun buildEnhancementsAndAccountGroups(
             SettingsEntry.Toggle(id = "video_hide_live", title = "Hide Live Streams", checked = video.hideLive) { v -> updateVideo { it.copy(hideLive = v) } },
             SettingsEntry.Toggle(id = "video_disable_auto_refresh", title = "Disable Auto Feed Refresh", checked = video.disableAutoFeedRefresh) { v -> updateVideo { it.copy(disableAutoFeedRefresh = v) } },
             SettingsEntry.Toggle(id = "video_liquid_glass", title = "Liquid Glass Player UI", checked = video.liquidGlassEnabled) { v -> updateVideo { it.copy(liquidGlassEnabled = v) } },
+            SettingsEntry.StatusPill(
+                id = "video_tv_av_caps",
+                title = "TV Pro A/V Capabilities",
+                summary = if (displayCaps?.mediaQualityServiceAvailable == true) "MediaQualityManager active · ${displayCaps.supportedHdrFormats.joinToString("/").ifBlank { "SDR" }}" else "TV 11+ AFR · ${displayCaps?.supportedHdrFormats?.joinToString("/").orEmpty().ifBlank { "SDR" }}",
+                statusLabel = spatialProbe?.tier?.name?.replace('_', ' ') ?: "AUTO",
+                tone = SettingsTone.INFO,
+            ),
             SettingsEntry.Toggle(id = "video_touch_gestures", title = "Touch Brightness & Volume Gestures", checked = video.touchGesturesEnabled) { v -> updateVideo { it.copy(touchGesturesEnabled = v) } },
             SettingsEntry.Action(
                 id = "video_keyword_filters",

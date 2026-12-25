@@ -78,6 +78,7 @@ fun PhoneBottomDockAndQsb(
     onDockBoundsChanged: ((Rect) -> Unit)? = null,
     onVoiceQueryResult: ((String) -> Unit)? = null,
     onOpenHermes: ((String) -> Unit)? = null,
+    appsByRef: Map<PhoneAppRef, AppEntry> = emptyMap(),
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -167,14 +168,14 @@ fun PhoneBottomDockAndQsb(
     val renderSlot: @Composable (PhoneDockItem) -> Unit = { slot ->
         when (slot) {
             is PhoneDockItem.App -> {
-                val entry = appsByPkg[slot.packageName]
+                val entry = resolveProfileEntry(slot.packageName, slot.userSerial, appsByRef, appsByPkg)
                 if (entry != null) {
                     PhoneAdaptiveIconTile(
                         entry = entry,
                         config = config,
                         showLabel = false,
                         iconSize = dockIconSize,
-                        badgeCount = badges[entry.packageName]?.count ?: 0,
+                        badgeCount = if (entry.isWorkProfile) 0 else badges[entry.packageName]?.count ?: 0,
                         onClick = { rect -> if (editMode) onLongPressApp(entry, rect) else onLaunchApp(entry, rect) },
                         onLongClick = { rect -> onLongPressApp(entry, rect) },
                     )
@@ -183,8 +184,8 @@ fun PhoneBottomDockAndQsb(
                 }
             }
             is PhoneDockItem.Folder -> {
-                val entries = slot.packages.mapNotNull { appsByPkg[it] }
-                val count = slot.packages.sumOf { badges[it]?.count ?: 0 }
+                val entries = slot.packages.mapNotNull { resolveEncodedProfileEntry(it, appsByRef, appsByPkg) }
+                val count = entries.sumOf { if (it.isWorkProfile) 0 else badges[it.packageName]?.count ?: 0 }
                 PhoneFolderPreviewTile(
                     title = slot.title,
                     entries = entries,
@@ -199,7 +200,7 @@ fun PhoneBottomDockAndQsb(
                 )
             }
             is PhoneDockItem.Shortcut -> {
-                val entry = appsByPkg[slot.packageName]
+                val entry = resolveProfileEntry(slot.packageName, slot.userSerial, appsByRef, appsByPkg)
                 if (entry != null) {
                     PhoneAdaptiveIconTile(
                         entry = entry.copy(name = slot.label),

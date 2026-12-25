@@ -43,7 +43,7 @@ object PixelPhoneDefaults {
         raw.split(',').map { it.trim() }.filter { it.isNotBlank() }.distinct()
 
     fun resolveHotseat(apps: List<AppEntry>, cfg: FaserfRuntimeConfig): List<AppEntry> {
-        val byPkg = apps.associateBy { it.packageName }
+        val byPkg = app.flick.tv.phone.buildPersonalPreferredMap(apps)
         val custom = parseCsv(cfg.phoneHotseatPackages).mapNotNull { byPkg[it] }
         if (custom.isNotEmpty()) return custom.take(5)
         val picked = mutableListOf<AppEntry>()
@@ -68,7 +68,7 @@ object PixelPhoneDefaults {
     }
 
     fun resolveHomeApps(apps: List<AppEntry>, cfg: FaserfRuntimeConfig, hotseat: List<AppEntry>): List<AppEntry> {
-        val byPkg = apps.associateBy { it.packageName }
+        val byPkg = app.flick.tv.phone.buildPersonalPreferredMap(apps)
         val hotseatPkgs = hotseat.map { it.packageName }.toSet()
         val custom = parseCsv(cfg.phoneHomePackages).mapNotNull { byPkg[it] }.filter { it.packageName !in hotseatPkgs }
         if (custom.isNotEmpty()) return custom
@@ -105,7 +105,7 @@ object PixelPhoneDefaults {
         )
         fun isVirtual(pkg: String): Boolean =
             pkg.startsWith("virtual.") || pkg.startsWith("de.faserf.virtual.")
-        val byPkg = apps.associateBy { it.packageName }
+        val byPkg = app.flick.tv.phone.buildPersonalPreferredMap(apps)
         val out = mutableListOf<AppEntry>()
         val used = mutableSetOf<String>()
         for (entry in hotseat) {

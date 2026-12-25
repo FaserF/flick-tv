@@ -2,7 +2,8 @@
 package app.flick.tv.phone
 
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -73,7 +74,14 @@ fun HaHybridAppScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    BackHandler(onBack = onClose)
+    PredictiveBackHandler(enabled = true) { progressFlow ->
+        try {
+            progressFlow.collect { }
+            onClose()
+        } catch (_: CancellationException) {
+            // Gesture cancelled; keep hybrid screen open.
+        }
+    }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val configStore = remember(context) { (context.applicationContext as? FlickApplication)?.ecosystem?.configStore }

@@ -51,6 +51,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import de.faserf.designsystem.tv.rememberTvGraphicsCapabilityTier
+import de.faserf.designsystem.tv.tvAdaptiveGlass
 import de.faserf.videobridge.manifest.MostReplayedHeatmap
 import de.faserf.videobridge.manifest.StoryboardSpriteParser
 import de.faserf.videoengine.SponsorSegment
@@ -97,6 +99,7 @@ internal fun VideoPlayerOverlay(
     loopBadgeText: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    val tvTier = rememberTvGraphicsCapabilityTier()
     Box(modifier = modifier.fillMaxSize()) {
         if (showControls) {
             Row(
@@ -133,8 +136,7 @@ internal fun VideoPlayerOverlay(
                 if (onListenInMusic != null) {
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(VideoHubDesign.PillRadius))
-                            .background(VideoHubDesign.AccentTeal.copy(alpha = 0.24f))
+                            .tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(VideoHubDesign.PillRadius), baseFill = VideoHubDesign.AccentTeal.copy(alpha = 0.24f))
                             .clickable(onClick = onListenInMusic)
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -266,7 +268,7 @@ internal fun VideoPlayerOverlay(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(start = 20.dp, bottom = 92.dp)
-                    .background(Color.Black.copy(alpha = 0.82f), RoundedCornerShape(VideoHubDesign.PillRadius))
+                    .tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(VideoHubDesign.PillRadius), baseFill = Color.Black.copy(alpha = 0.82f))
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -284,7 +286,7 @@ internal fun VideoPlayerOverlay(
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(VideoHubDesign.PillRadius))
+                    .tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(VideoHubDesign.PillRadius), baseFill = Color.Black.copy(alpha = 0.72f))
                     .padding(horizontal = 18.dp, vertical = 10.dp),
             ) {
                 Text(gestureHudText, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -296,7 +298,7 @@ internal fun VideoPlayerOverlay(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(start = 16.dp, top = 64.dp)
-                    .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+                    .tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(8.dp), baseFill = Color.Black.copy(alpha = 0.7f))
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             ) {
                 Text(

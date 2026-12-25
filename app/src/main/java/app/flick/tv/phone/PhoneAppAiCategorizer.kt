@@ -7,6 +7,11 @@ import app.flick.tv.apps.AppEntry
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
 import de.faserf.ecosystem.http.FaserfHttpPool
+import de.faserf.pixelai.AiSummaryRequest
+import de.faserf.pixelai.GenAiTaskKind
+import de.faserf.pixelai.InferenceBudget
+import de.faserf.pixelai.PixelAiCoreRuntime
+import de.faserf.pixelai.TensorG5HardwareProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -118,7 +123,9 @@ object PhoneAppAiCategorizer {
                 return@withContext
             }
 
-            val raw = callOmniRoute(baseUrl, ecoCfg.omniRouteApiKey.trim(), toClassify) ?: return@withContext
+            val raw = tryOnDeviceClassify(context, toClassify)
+                ?: callOmniRoute(baseUrl, ecoCfg.omniRouteApiKey.trim(), toClassify)
+                ?: return@withContext
             val allowedPkgs = toClassify.mapTo(HashSet(toClassify.size)) { it.packageName }
             val parsed = parseAiCategoryResponse(raw, allowedPkgs)
             if (parsed.isEmpty()) return@withContext
@@ -205,6 +212,17 @@ object PhoneAppAiCategorizer {
             root.put(pkg, JSONObject().put("c", entry.category.name).put("v", entry.versionCode))
         }
         return root.toString()
+    }
+
+    private suspend fun tryOnDeviceClassify(context: Context, batch: List<AppEntry>): String? {
+        val profile = runCatching { TensorG5HardwareProfile.probe(context) }.getOrNull() ?: return null
+        if (profile.budget == InferenceBudget.CLOUD_OR_HEURISTIC_ONLY) return null
+        val runtime = PixelAiCoreRuntime(context)
+        if (!runtime.hasOnDeviceAccelerator()) return null
+        val lines = batch.map { "${it.packageName}=${it.name.take(32)}" }
+        val prompt = "Classify apps into [${ALLOWED_CATEGORY_NAMES.joinToString(",")}]. Return flat JSON object only."
+        return runtime.generateOnDevice(AiSummaryRequest(prompt, lines), GenAiTaskKind.PROMPT)
+            .getOrNull()?.first
     }
 
     private fun callOmniRoute(baseUrl: String, apiKey: String, batch: List<AppEntry>): String? {

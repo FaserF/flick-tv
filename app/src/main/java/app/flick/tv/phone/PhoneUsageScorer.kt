@@ -55,7 +55,7 @@ object PhoneUsageScorer {
             scoreByPkg[pkg] = (scoreByPkg[pkg] ?: 0.0) + combined
         }
 
-        val byPkg = apps.filterNot { it.isPrivateSpace }.associateBy { it.packageName }
+        val byPkg = buildPersonalPreferredMap(apps)
         scoreByPkg.entries
             .sortedByDescending { it.value }
             .mapNotNull { byPkg[it.key] }

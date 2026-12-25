@@ -10,12 +10,10 @@ import android.nfc.Tag
 import android.nfc.tech.Ndef
 import android.nfc.tech.NdefFormatable
 import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import de.faserf.cast.continuity.NfcHandoffRequest
 import de.faserf.cast.continuity.NfcHandoffUriCodec
 import de.faserf.common.FaserfLogger
+import de.faserf.ecosystem.platform.PixelHapticsEngine
 
 enum class NfcToggleAction {
     PUSH,
@@ -111,16 +109,7 @@ object NfcHandoffManager {
 
     fun triggerHapticPulse(context: Context) {
         runCatching {
-            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val mgr = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-                mgr?.defaultVibrator
-            } else {
-                @Suppress("DEPRECATION")
-                context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-            }
-            if (vibrator?.hasVibrator() == true) {
-                vibrator.vibrate(VibrationEffect.createOneShot(45L, VibrationEffect.DEFAULT_AMPLITUDE))
-            }
+            PixelHapticsEngine.confirmWave(context)
         }.onFailure { err ->
             FaserfLogger.d(TAG, "NFC haptic pulse skipped: ${err.message}")
         }

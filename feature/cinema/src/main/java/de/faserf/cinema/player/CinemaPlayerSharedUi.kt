@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.sp
 import de.faserf.cinema.R
 import de.faserf.cinemaproto.api.MediaChapter
 import de.faserf.cinemaproto.settings.ShaderPreset
+import de.faserf.designsystem.tv.rememberTvGraphicsCapabilityTier
+import de.faserf.designsystem.tv.tvAdaptiveGlass
 
 /**
  * D-Pad navigable timeline bar with chapter tick markers (replaces touch-only Material Slider on TV).
@@ -140,10 +142,11 @@ internal fun TrickplayPreviewCard(
     state: CinemaPlayerUiState,
     modifier: Modifier = Modifier,
 ) {
+    val tvTier = rememberTvGraphicsCapabilityTier()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
-            .background(Color(0xCC0D111A), RoundedCornerShape(12.dp))
+            .tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(12.dp), baseFill = Color(0xCC0D111A))
             .padding(8.dp),
     ) {
         val crop = state.trickplayCrop
@@ -187,10 +190,11 @@ internal fun NextEpisodeBanner(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tvTier = rememberTvGraphicsCapabilityTier()
     Surface(
-        modifier = modifier.width(300.dp),
+        modifier = modifier.width(300.dp).tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(16.dp), baseFill = Color(0xEE141824)),
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xEE141824),
+        color = Color.Transparent,
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val epLabel = if (prompt.episode.parentIndexNumber != null && prompt.episode.indexNumber != null) {
@@ -235,6 +239,7 @@ internal fun CinemaPlayerSettingsDrawer(
     onDismiss: () -> Unit,
 ) {
     var subLangQuery by remember { mutableStateOf("eng") }
+    val tvTier = rememberTvGraphicsCapabilityTier()
 
     Box(modifier = Modifier.fillMaxWidth().background(Color(0x88000000)).clickable { onDismiss() }) {
         Surface(
@@ -242,9 +247,10 @@ internal fun CinemaPlayerSettingsDrawer(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .padding(16.dp)
+                .tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(22.dp), baseFill = Color(0xF2151821))
                 .clickable(enabled = false) {},
             shape = RoundedCornerShape(22.dp),
-            color = Color(0xF2151821),
+            color = Color.Transparent,
         ) {
             Column(
                 modifier = Modifier.padding(18.dp).verticalScroll(rememberScrollState()),

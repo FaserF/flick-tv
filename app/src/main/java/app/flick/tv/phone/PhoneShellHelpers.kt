@@ -19,9 +19,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import de.faserf.designsystem.adaptive.AdaptiveViewportCalculator
+import de.faserf.designsystem.adaptive.AdaptiveViewportMetrics
+import de.faserf.designsystem.adaptive.FoldableHingePosture
 
 private const val PHONE_WIDGET_HOST_ID = 0xFA5E
 
@@ -157,5 +163,33 @@ fun ObservePhoneLifecycleForRecents(drawerMotion: PhoneDrawerMotion) {
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+}
+
+/**
+ * Computes [AdaptiveViewportMetrics] via [AdaptiveViewportCalculator.computeWithPosture]
+ * deriving foldable hinge posture safely without extra Jetpack Window artifacts.
+ */
+@Composable
+fun rememberPhonePostureViewport(
+    isTvHardware: Boolean,
+    formFactorOverride: String = "auto",
+): AdaptiveViewportMetrics {
+    val cfg = LocalConfiguration.current
+    val density = LocalDensity.current
+    return remember(cfg.screenWidthDp, cfg.screenHeightDp, cfg.densityDpi, density.fontScale, isTvHardware, formFactorOverride) {
+        val w = cfg.screenWidthDp
+        val h = cfg.screenHeightDp
+        val sw = minOf(w, h)
+        val posture = when {
+            sw >= 600 && w > h && (w.toFloat() / h.coerceAtLeast(1)) in 1.02f..1.42f -> FoldableHingePosture.BOOK_HALF_OPENED
+            sw >= 600 && h >= w && (h.toFloat() / w.coerceAtLeast(1)) in 1.02f..1.42f -> FoldableHingePosture.TABLETOP_HALF_OPENED
+            else -> FoldableHingePosture.FLAT
+        }
+        AdaptiveViewportCalculator.computeWithPosture(
+            widthDp = w, heightDp = h, densityDpi = cfg.densityDpi,
+            fontScale = density.fontScale, isTvHardware = isTvHardware,
+            formFactorOverride = formFactorOverride, foldPosture = posture,
+        )
     }
 }

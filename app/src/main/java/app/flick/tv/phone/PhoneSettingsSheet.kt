@@ -222,7 +222,7 @@ fun PhoneSettingsSheet(
             )
             if (config.hiddenPackages.isNotEmpty()) {
                 SectionLabel("Hidden Apps (${config.hiddenPackages.size})")
-                val byPkg = allApps.associateBy { it.packageName }
+                val byPkg = buildPersonalPreferredMap(allApps)
                 config.hiddenPackages.forEach { pkg ->
                     Row(
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 14.dp, vertical = 6.dp),

@@ -34,6 +34,7 @@ sealed interface PhoneGridItem {
         override val cellX: Int,
         override val cellY: Int,
         val swipeShortcutId: String? = null,
+        val userSerial: Long = 0L,
     ) : PhoneGridItem {
         override val spanX: Int get() = 1
         override val spanY: Int get() = 1
@@ -48,6 +49,7 @@ sealed interface PhoneGridItem {
         override val page: Int,
         override val cellX: Int,
         override val cellY: Int,
+        val userSerial: Long = 0L,
     ) : PhoneGridItem {
         override val spanX: Int get() = 1
         override val spanY: Int get() = 1
@@ -79,7 +81,7 @@ sealed interface PhoneGridItem {
 }
 
 sealed interface PhoneDockItem {
-    data class App(val packageName: String) : PhoneDockItem
+    data class App(val packageName: String, val userSerial: Long = 0L) : PhoneDockItem
     data class Folder(
         val id: String,
         val title: String,
@@ -91,6 +93,7 @@ sealed interface PhoneDockItem {
         val shortcutId: String,
         val label: String,
         val intentUri: String,
+        val userSerial: Long = 0L,
     ) : PhoneDockItem
     data object Empty : PhoneDockItem
 }
@@ -99,12 +102,15 @@ data class PhoneWorkspaceState(
     val pageCount: Int = 1,
     val items: List<PhoneGridItem> = emptyList(),
     val dock: List<PhoneDockItem> = List(DOCK_SLOT_COUNT) { PhoneDockItem.Empty },
+    val defaultHomePage: Int = 0,
 ) {
     fun normalized(): PhoneWorkspaceState {
         val paddedDock = if (dock.size >= DOCK_SLOT_COUNT) dock.take(DOCK_SLOT_COUNT)
         else dock + List(DOCK_SLOT_COUNT - dock.size) { PhoneDockItem.Empty }
         val maxPage = items.maxOfOrNull { it.page + 1 } ?: 1
-        return copy(pageCount = maxOf(1, pageCount, maxPage), dock = paddedDock)
+        val nextCount = maxOf(1, pageCount, maxPage)
+        val clampedHome = defaultHomePage.coerceIn(0, nextCount - 1)
+        return copy(pageCount = nextCount, dock = paddedDock, defaultHomePage = clampedHome)
     }
 }
 
@@ -122,11 +128,13 @@ object PhoneWorkspaceCodec {
                 is PhoneGridItem.AppTile -> o.put("type", "app")
                     .put("pkg", item.packageName)
                     .put("swipe", item.swipeShortcutId.orEmpty())
+                    .apply { if (item.userSerial > 0L) put("us", item.userSerial) }
                 is PhoneGridItem.ShortcutTile -> o.put("type", "shortcut")
                     .put("pkg", item.packageName)
                     .put("sid", item.shortcutId)
                     .put("label", item.label)
                     .put("uri", item.intentUri)
+                    .apply { if (item.userSerial > 0L) put("us", item.userSerial) }
                 is PhoneGridItem.FolderTile -> o.put("type", "folder")
                     .put("title", item.title)
                     .put("pkgs", JSONArray(item.packages))
@@ -143,7 +151,9 @@ object PhoneWorkspaceCodec {
         norm.dock.forEach { slot ->
             val o = JSONObject()
             when (slot) {
-                is PhoneDockItem.App -> o.put("type", "app").put("pkg", slot.packageName)
+                is PhoneDockItem.App -> o.put("type", "app")
+                    .put("pkg", slot.packageName)
+                    .apply { if (slot.userSerial > 0L) put("us", slot.userSerial) }
                 is PhoneDockItem.Folder -> o.put("type", "folder")
                     .put("id", slot.id)
                     .put("title", slot.title)
@@ -154,13 +164,15 @@ object PhoneWorkspaceCodec {
                     .put("sid", slot.shortcutId)
                     .put("label", slot.label)
                     .put("uri", slot.intentUri)
+                    .apply { if (slot.userSerial > 0L) put("us", slot.userSerial) }
                 PhoneDockItem.Empty -> o.put("type", "empty")
             }
             dockArr.put(o)
         }
         return JSONObject()
-            .put("version", 2)
+            .put("version", 3)
             .put("pageCount", norm.pageCount)
+            .apply { if (norm.defaultHomePage > 0) put("defaultPage", norm.defaultHomePage) }
             .put("items", itemsArr)
             .put("dock", dockArr)
             .toString()
@@ -169,6 +181,7 @@ object PhoneWorkspaceCodec {
     fun decode(raw: String): PhoneWorkspaceState? = runCatching {
         val root = JSONObject(raw)
         val pageCount = root.optInt("pageCount", 1).coerceAtLeast(1)
+        val defaultHomePage = root.optInt("defaultPage", 0).coerceAtLeast(0)
         val itemsArr = root.optJSONArray("items") ?: JSONArray()
         val items = buildList {
             for (i in 0 until itemsArr.length()) {
@@ -180,7 +193,17 @@ object PhoneWorkspaceCodec {
                 val y = o.optInt("y", 0).coerceAtLeast(0)
                 when (o.optString("type")) {
                     "app" -> o.optString("pkg").takeIf { it.isNotBlank() }?.let { pkg ->
-                        add(PhoneGridItem.AppTile(id, pkg, page, x, y, o.optString("swipe").ifBlank { null }))
+                        add(
+                            PhoneGridItem.AppTile(
+                                id = id,
+                                packageName = pkg,
+                                page = page,
+                                cellX = x,
+                                cellY = y,
+                                swipeShortcutId = o.optString("swipe").ifBlank { null },
+                                userSerial = o.optLong("us", 0L).coerceAtLeast(0L),
+                            ),
+                        )
                     }
                     "shortcut" -> add(
                         PhoneGridItem.ShortcutTile(
@@ -192,6 +215,7 @@ object PhoneWorkspaceCodec {
                             page = page,
                             cellX = x,
                             cellY = y,
+                            userSerial = o.optLong("us", 0L).coerceAtLeast(0L),
                         ),
                     )
                     "folder" -> {
@@ -220,18 +244,26 @@ object PhoneWorkspaceCodec {
         val dock = (0 until dockArr.length()).map { i ->
             val o = dockArr.optJSONObject(i) ?: return@map PhoneDockItem.Empty
             when (o.optString("type")) {
-                "app" -> o.optString("pkg").takeIf { it.isNotBlank() }?.let(PhoneDockItem::App) ?: PhoneDockItem.Empty
+                "app" -> o.optString("pkg").takeIf { it.isNotBlank() }?.let { pkg ->
+                    PhoneDockItem.App(pkg, o.optLong("us", 0L).coerceAtLeast(0L))
+                } ?: PhoneDockItem.Empty
                 "folder" -> {
                     val arr = o.optJSONArray("pkgs") ?: JSONArray()
                     val pkgs = (0 until arr.length()).mapNotNull { arr.optString(it).takeIf(String::isNotBlank) }
                     if (pkgs.isEmpty()) PhoneDockItem.Empty
                     else PhoneDockItem.Folder(o.optString("id", "dock_folder_$i"), o.optString("title", "Folder"), pkgs, o.optBoolean("swipeFirst", true))
                 }
-                "shortcut" -> PhoneDockItem.Shortcut(o.optString("pkg"), o.optString("sid"), o.optString("label"), o.optString("uri"))
+                "shortcut" -> PhoneDockItem.Shortcut(
+                    packageName = o.optString("pkg"),
+                    shortcutId = o.optString("sid"),
+                    label = o.optString("label"),
+                    intentUri = o.optString("uri"),
+                    userSerial = o.optLong("us", 0L).coerceAtLeast(0L),
+                )
                 else -> PhoneDockItem.Empty
             }
         }
-        PhoneWorkspaceState(pageCount, items, dock).normalized()
+        PhoneWorkspaceState(pageCount, items, dock, defaultHomePage).normalized()
     }.getOrNull()
 }
 

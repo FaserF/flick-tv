@@ -40,9 +40,12 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import de.faserf.cinemaproto.api.MediaBadges
 import de.faserf.cinemaproto.api.MediaItem
+import de.faserf.designsystem.glass.GlassSurface
 import de.faserf.designsystem.tokens.FaserfDarkColors
 import de.faserf.designsystem.tokens.FaserfEcoAccents
 import de.faserf.designsystem.tokens.FaserfTvTokens
+import de.faserf.designsystem.tv.rememberTvGraphicsCapabilityTier
+import de.faserf.designsystem.tv.tvAdaptiveGlass
 
 /** Shared adaptive palette backed by `FaserfColorTokens` / `FaserfTvTokens` (10-ft TV & M3 Expressive dark). */
 object CinemaColors {
@@ -73,12 +76,11 @@ fun CinemaPosterCard(
         } else {
             null
         }
+    val tvTier = rememberTvGraphicsCapabilityTier()
     Column(
         modifier = modifier
             .width(152.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(CinemaColors.SurfaceGlass)
-            .border(1.dp, CinemaColors.BorderGlass, RoundedCornerShape(14.dp))
+            .tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(14.dp), baseFill = CinemaColors.SurfaceGlass)
             .clickable(onClick = onClick),
     ) {
         Box(modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
@@ -154,6 +156,7 @@ fun CinemaBadgeRow(badges: MediaBadges, modifier: Modifier = Modifier) {
         badges.audioChannelsLabel?.let(::add)
     }.distinct()
     if (chips.isEmpty()) return
+    val tvTier = rememberTvGraphicsCapabilityTier()
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         chips.take(6).forEach { badge ->
             val bg = when {
@@ -161,7 +164,7 @@ fun CinemaBadgeRow(badges: MediaBadges, modifier: Modifier = Modifier) {
                 badge.contains("HDR") -> CinemaColors.BadgeHdr.copy(alpha = 0.25f)
                 else -> CinemaColors.SurfaceElevated
             }
-            Surface(shape = RoundedCornerShape(6.dp), color = bg) {
+            GlassSurface(tier = tvTier.toGlassTier(), shape = RoundedCornerShape(6.dp), fill = bg) {
                 Text(badge, color = CinemaColors.TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
             }
         }

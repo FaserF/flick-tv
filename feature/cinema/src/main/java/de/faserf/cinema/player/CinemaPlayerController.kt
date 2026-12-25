@@ -30,6 +30,7 @@ import de.faserf.cinemaproto.api.MediaServerApiClient
 import de.faserf.cinemaproto.api.TrickplayManifest
 import de.faserf.cinemaproto.settings.ShaderPreset
 import de.faserf.common.FaserfLogger
+import de.faserf.mediacore.engine.FaserfMediaSessionController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -86,6 +87,7 @@ internal class CinemaPlayerController(
     private var nextEpisodeFetchedForItemId: String? = null
     private var nextEpisodeCancelled: Boolean = false
     private var lastReportedPaused: Boolean = false
+    private var standbyController: FaserfMediaSessionController? = null
     private var progressJob: Job? = null; private var sleepJob: Job? = null; private var nextEpisodeCountdownJob: Job? = null
 
     fun initEngines() {
@@ -99,6 +101,18 @@ internal class CinemaPlayerController(
         shaderManager = ShaderPresetManager.forAndroid(context, ShaderRenderer.OPENGL_ES)
         ambientLighting = AmbientLightingController(engine, shaderManager.shaderFiles, settingsStore::setAmbientLightingEnabled, scope).apply { saved = settingsStore.ambientLightingEnabled.value }
         CinemaSubtitleAndQualityOps.applyInitialEngineAudioAndSubtitleStyle(engine, s)
+        runCatching { CinemaSubtitleAndQualityOps.applySpatialAudioTier(engine, context) }
+        standbyController = FaserfMediaSessionController(
+            context = context,
+            onPausePlayback = {
+                if (!uiState.value.isPaused) {
+                    setPaused(true)
+                    FaserfLogger.i(TAG, "Paused Cinema playback on TV standby/HDMI disconnect")
+                }
+            },
+            onSuspendPolling = { progressJob?.cancel() },
+            onResumePolling = { if (activeResolvedItemId != null && !uiState.value.isPaused) startProgressLoop() },
+        ).also { it.start() }
         engine.setListener(::onEngineState)
         if (useMedia3Engine) {
             media3Player = CinemaMedia3Player(context, coordinator.httpClient).also { m3 ->
@@ -178,6 +192,7 @@ internal class CinemaPlayerController(
     private fun onEngineState(state: EngineState) {
         val posMs = (state.positionSeconds * 1000.0).toLong().coerceAtLeast(0L)
         val durMs = (state.durationSeconds * 1000.0).toLong().coerceAtLeast(0L)
+        standbyController?.notifyPlaybackState(!state.paused && state.loaded)
         if (state.loaded && !useMedia3Engine) ambientLighting.onFirstFrame()
         if (state.tracks.isNotEmpty()) maybeApplyTracksOnce(state.tracks)
 
@@ -363,6 +378,7 @@ internal class CinemaPlayerController(
     }
 
     fun release() {
+        standbyController?.stop(); standbyController = null
         progressJob?.cancel(); sleepJob?.cancel(); nextEpisodeCountdownJob?.cancel(); reportPlayState(stopped = true)
         if (::playbackOutput.isInitialized) playbackOutput.restore()
         mpvEngine?.release(); media3Player?.release(); coordinator.close()

@@ -15,7 +15,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import de.faserf.common.EcosystemConfigStore
+import de.faserf.ecosystem.platform.PixelHapticsEngine
 import de.faserf.common.FaserfLogger
 import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.tvremote.apps.HomeLauncherSwitcher
@@ -71,6 +73,7 @@ fun TvRemoteScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
     val uiMode = remember(context) { context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager }
     val isTv = remember(uiMode) { uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION }
@@ -183,6 +186,7 @@ fun TvRemoteScreen(
             }
         } else {
             updateState { it.copy(connectionState = coord.connectionState.value, statusMessage = res.exceptionOrNull()?.message ?: "Connection failed") }
+            PixelHapticsEngine.rejectPulse(context, view)
         }
     }
 
@@ -227,10 +231,10 @@ fun TvRemoteScreen(
 
     val callbacks = remember(activeTransport, uiState.activeDevice, uiState.currentDir) {
         TvRemoteCallbacks(
-            onSendKey = { key -> scope.launch { activeTransport?.sendKey(key) ?: onSendRemote(JSONObject().put("command", key.name)) } },
-            onSendText = { txt -> scope.launch { activeTransport?.sendText(txt) ?: onSendRemote(JSONObject().put("command", "INPUT_TEXT").put("text", txt)) } },
-            onModeChange = { m -> updateState { it.copy(inputMode = m) } },
-            onLaunchStreaming = { preset -> scope.launch { activeTransport?.let { appsMgr.launchApp(it, preset.packageName) } } },
+            onSendKey = { key -> PixelHapticsEngine.elasticTick(context, view); scope.launch { activeTransport?.sendKey(key) ?: onSendRemote(JSONObject().put("command", key.name)) } },
+            onSendText = { txt -> PixelHapticsEngine.springDetent(context, view); scope.launch { activeTransport?.sendText(txt) ?: onSendRemote(JSONObject().put("command", "INPUT_TEXT").put("text", txt)) } },
+            onModeChange = { m -> PixelHapticsEngine.springDetent(context, view); updateState { it.copy(inputMode = m) } },
+            onLaunchStreaming = { preset -> PixelHapticsEngine.confirmWave(context, view); scope.launch { activeTransport?.let { appsMgr.launchApp(it, preset.packageName) } } },
             onDisableDebloatApp = { app ->
                 val tr = activeTransport ?: return@TvRemoteCallbacks
                 val tvId = uiState.activeDevice?.id ?: return@TvRemoteCallbacks

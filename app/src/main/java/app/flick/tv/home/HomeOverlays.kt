@@ -15,6 +15,9 @@ import androidx.tv.material3.Text
 import androidx.tv.material3.MaterialTheme
 import coil.compose.AsyncImage
 import de.faserf.common.FaserfLogger
+import de.faserf.designsystem.tv.LocalFaserfTvGraphicsTier
+import de.faserf.designsystem.tv.rememberTvGraphicsCapabilityTier
+import de.faserf.designsystem.tv.tvAdaptiveGlass
 import app.flick.tv.apps.AppEntry
 import app.flick.tv.profiles.ProfilePicker
 import app.flick.tv.profiles.ProfilePin
@@ -30,6 +33,8 @@ internal fun HomeOverlays(panel: HomePanel, state: HomeState, actions: HomeActio
     isCurrent: () -> Boolean, onClose: () -> Unit, onAppOptionsBack: () -> Unit, onPanel: (HomePanel) -> Unit,
     onMove: (AppEntry) -> Unit, onRemoveContinue: () -> Unit,
     focusedApp: String? = null, onFocusedApp: (String) -> Unit = {}) {
+    val tvTier = rememberTvGraphicsCapabilityTier()
+    androidx.compose.runtime.CompositionLocalProvider(LocalFaserfTvGraphicsTier provides tvTier) {
     // The page stays mounted with its scroll and focus target while its menu is on top.
     if (panel == HomePanel.AllApps || panel is HomePanel.AppOptions && panel.fromAllApps) {
         AllAppsDrawer(state, actions, allAppsScroll, focusedApp, onFocusedApp, onPanel, onClose,
@@ -58,7 +63,11 @@ internal fun HomeOverlays(panel: HomePanel, state: HomeState, actions: HomeActio
             }
         }
         is HomePanel.ContinueOptions -> TvDialog("", onDismiss = onClose, width = 300.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.tvAdaptiveGlass(tier = tvTier, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 val safeArtwork = panel.item.artwork?.takeIf { DeniedArtworkAuthorities.isAllowed(it) }
                 if (safeArtwork != null) {
                     AsyncImage(
@@ -95,5 +104,6 @@ internal fun HomeOverlays(panel: HomePanel, state: HomeState, actions: HomeActio
             }, onSuccess = onClose, onConfirm = { pin, complete -> actions.chooseProfile(panel.profile, pin, complete) })
         }
         else -> Unit
+    }
     }
 }

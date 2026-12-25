@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.videohub.player
 
+import android.content.Context
+import de.faserf.mediacore.engine.SpatialAudioProbeResult
+import de.faserf.mediacore.engine.SpatialAudioTier
+import de.faserf.mediacore.engine.TvSpatialAudioBridge
+import de.faserf.mediacore.engine.selectSpatialAudioTier
 import de.faserf.videoengine.VideoAudioTrack
 import de.faserf.videoengine.VideoCaptionTrack
 import de.faserf.videoengine.VideoPlaybackBundle
@@ -146,10 +151,22 @@ object VideoStreamSelector {
         )
     }
 
-    /** Picks explicit audio track, preferred language, original, and prefers DRC-free tracks. */
+    /** Probes device spatial audio tier (`IAMF`/`Eclipsa`, `Spatializer`, Atmos, DTS-HD, or DSP fallback). */
+    fun probeSpatialAudio(context: Context): SpatialAudioProbeResult = TvSpatialAudioBridge.probe(context)
+
+    /** Pure-JVM tier selector backed by v11 `media-core` `selectSpatialAudioTier`. */
+    fun resolveSpatialAudioTier(
+        hasIamfEclipsa: Boolean,
+        hasPlatformSpatializer: Boolean,
+        hasHdmiAtmos: Boolean,
+        hasHdmiDtsHd: Boolean,
+    ): SpatialAudioTier = selectSpatialAudioTier(hasIamfEclipsa, hasPlatformSpatializer, hasHdmiAtmos, hasHdmiDtsHd)
+
+    /** Picks explicit audio track, preferred language, original, and prefers DRC-free / spatial tracks. */
     fun selectPreferredAudioTrack(
         bundle: VideoPlaybackBundle,
         settings: VideoSettingsConfig,
+        preferredSpatialTier: SpatialAudioTier? = null,
     ): VideoAudioTrack? {
         val valid = bundle.audioTracks.filter { it.url.isNotBlank() }
         if (valid.isEmpty()) return bundle.bestAudioTrack?.takeIf { it.url.isNotBlank() }
@@ -165,7 +182,13 @@ object VideoStreamSelector {
             else -> valid.filter { it.isDefault || it.isOriginal }.ifEmpty { valid }
         }
         val drcFree = pool.filter { !it.isDrc }.ifEmpty { pool }
-        return drcFree.maxByOrNull { it.bitrate }
+        val spatialPreferred = when (preferredSpatialTier) {
+            SpatialAudioTier.IAMF_ECLIPSA_NATIVE -> drcFree.filter { it.mimeType.contains("iamf", true) || it.displayName.contains("iamf", true) || it.displayName.contains("eclipsa", true) }
+            SpatialAudioTier.HDMI_PASSTHROUGH_ATMOS -> drcFree.filter { it.mimeType.contains("ec-3", true) || it.displayName.contains("atmos", true) || it.displayName.contains("5.1", true) }
+            SpatialAudioTier.HDMI_PASSTHROUGH_DTS_HD -> drcFree.filter { it.mimeType.contains("dts", true) || it.displayName.contains("dts", true) }
+            else -> emptyList()
+        }.ifEmpty { drcFree }
+        return spatialPreferred.maxByOrNull { it.bitrate }
     }
 
     /** Maps a [VideoCaptionTrack] URL/format to a Media3 subtitle MIME type (`text/vtt` or `application/ttml+xml`). */

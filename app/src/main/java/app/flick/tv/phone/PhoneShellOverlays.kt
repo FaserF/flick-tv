@@ -68,6 +68,8 @@ fun PhoneShellOverlays(
     folderColumns: Int = 3,
     backTarget: PhoneBackTarget = PhoneBackTarget.NONE,
     predictiveBackProgress: () -> Float = { 0f },
+    appsByRef: Map<PhoneAppRef, AppEntry> = emptyMap(),
+    onRequestMoveToPage: ((itemId: String, currentPage: Int) -> Unit)? = null,
 ) {
     var retainedPopup by remember { mutableStateOf<PhonePopupTarget?>(popupTarget) }
     LaunchedEffect(popupTarget) { if (popupTarget != null) retainedPopup = popupTarget }
@@ -81,12 +83,18 @@ fun PhoneShellOverlays(
         onDismissComplete = { if (popupTarget == null) retainedPopup = null },
     ) {
         val target = popupTarget ?: retainedPopup ?: return@SharedContainerMorphHost
-        val isHome = workspace.items.any { it is PhoneGridItem.AppTile && it.packageName == target.app.packageName }
-        val isDock = workspace.dock.any { it is PhoneDockItem.App && it.packageName == target.app.packageName }
+        val targetUs = target.app.userSerial.coerceAtLeast(0L)
+        val homeTile = workspace.items.firstOrNull {
+            it is PhoneGridItem.AppTile && it.packageName == target.app.packageName && it.userSerial == targetUs
+        }
+        val isHome = homeTile != null
+        val isDock = workspace.dock.any {
+            it is PhoneDockItem.App && it.packageName == target.app.packageName && it.userSerial == targetUs
+        }
         PhoneAnchoredShortcutPopup(
             app = target.app,
             anchorBounds = target.anchor,
-            badge = badges[target.app.packageName],
+            badge = if (target.app.isWorkProfile) null else badges[target.app.packageName],
             isPinnedHome = isHome,
             isPinnedDock = isDock,
             onLaunchShortcut = { sc -> PhoneShortcuts.launch(context, sc, view, target.anchor) },
@@ -101,25 +109,32 @@ fun PhoneShellOverlays(
                         cols = phoneCfg.gridColumns,
                         rows = phoneCfg.gridRows,
                         preferredPage = currentWorkspacePage,
+                        userSerial = targetUs,
                     )
                 }
             },
             onToggleHome = {
                 workspaceStore.update { st ->
-                    val existing = st.items.firstOrNull { it is PhoneGridItem.AppTile && it.packageName == target.app.packageName }
+                    val existing = st.items.firstOrNull {
+                        it is PhoneGridItem.AppTile && it.packageName == target.app.packageName && it.userSerial == targetUs
+                    }
                     if (existing != null) PhoneWorkspaceOps.removeItem(st, existing.id)
-                    else PhoneWorkspaceOps.addAppToHome(st, target.app.packageName, phoneCfg.gridColumns, phoneCfg.gridRows, currentWorkspacePage)
+                    else PhoneWorkspaceOps.addAppToHome(st, target.app.packageName, phoneCfg.gridColumns, phoneCfg.gridRows, currentWorkspacePage, targetUs)
                 }
             },
-            onToggleDock = { workspaceStore.update { PhoneWorkspaceOps.toggleDockPin(it, target.app.packageName) } },
+            onToggleDock = { workspaceStore.update { PhoneWorkspaceOps.toggleDockPin(it, target.app.packageName, targetUs) } },
             onOpenWidgetsForApp = { onOpenWidgetsForApp(target.app.packageName) },
             onHideApp = { prefsStore.update { it.copy(hiddenPackages = it.hiddenPackages + target.app.packageName) } },
             onLockApp = {
                 prefsStore.update { it.copy(lockedPackages = it.lockedPackages + target.app.packageName) }
                 workspaceStore.update { st ->
-                    val existing = st.items.firstOrNull { it is PhoneGridItem.AppTile && it.packageName == target.app.packageName }
+                    val existing = st.items.firstOrNull {
+                        it is PhoneGridItem.AppTile && it.packageName == target.app.packageName && it.userSerial == targetUs
+                    }
                     val trimmed = if (existing != null) PhoneWorkspaceOps.removeItem(st, existing.id) else st
-                    trimmed.copy(dock = trimmed.dock.map { slot -> if (slot is PhoneDockItem.App && slot.packageName == target.app.packageName) PhoneDockItem.Empty else slot })
+                    trimmed.copy(dock = trimmed.dock.map { slot ->
+                        if (slot is PhoneDockItem.App && slot.packageName == target.app.packageName && slot.userSerial == targetUs) PhoneDockItem.Empty else slot
+                    })
                 }
             },
             onAppInfo = { PixelPhoneDefaults.openAppInfo(context, target.app.packageName) },
@@ -144,6 +159,9 @@ fun PhoneShellOverlays(
                 }
             },
             onDismiss = { onSetPopup(null) },
+            onMoveToPage = if (homeTile != null && onRequestMoveToPage != null) {
+                { onRequestMoveToPage(homeTile.id, homeTile.page) }
+            } else null,
         )
     }
 
@@ -191,11 +209,12 @@ fun PhoneShellOverlays(
                     }
                 },
                 onLaunchApp = onLaunchWithReveal,
-                onExtractApp = { pkg ->
-                    workspaceStore.update { PhoneWorkspaceOps.extractFromFolder(it, folder.tile.id, pkg, phoneCfg.gridColumns, phoneCfg.gridRows) }
+                onExtractApp = { refKey ->
+                    workspaceStore.update { PhoneWorkspaceOps.extractFromFolder(it, folder.tile.id, refKey, phoneCfg.gridColumns, phoneCfg.gridRows) }
                     onSetFolder(null)
                 },
                 onDismiss = { onSetFolder(null) },
+                appsByRef = appsByRef,
             )
             is PhoneOpenFolderTarget.Dock -> PhoneFolderSheet(
                 title = folder.slot.title,
@@ -242,20 +261,25 @@ fun PhoneShellOverlays(
                     }
                 },
                 onLaunchApp = onLaunchWithReveal,
-                onExtractApp = { pkg ->
+                onExtractApp = { refKey ->
+                    val parsed = PhoneAppRef.parse(refKey)
                     workspaceStore.update { st ->
                         val d = st.dock.toMutableList()
-                        val rem = folder.slot.packages - pkg
+                        val rem = folder.slot.packages.filterNot { it == refKey || PhoneAppRef.matches(parsed.packageName, parsed.userSerial, it) }
                         d[folder.index] = when {
-                            rem.size == 1 -> PhoneDockItem.App(rem.first())
+                            rem.size == 1 -> {
+                                val r = PhoneAppRef.parse(rem.first())
+                                PhoneDockItem.App(r.packageName, r.userSerial)
+                            }
                             rem.isEmpty() -> PhoneDockItem.Empty
                             else -> folder.slot.copy(packages = rem)
                         }
-                        PhoneWorkspaceOps.addAppToHome(st.copy(dock = d), pkg, phoneCfg.gridColumns, phoneCfg.gridRows)
+                        PhoneWorkspaceOps.addAppToHome(st.copy(dock = d), parsed.packageName, phoneCfg.gridColumns, phoneCfg.gridRows, currentWorkspacePage, parsed.userSerial)
                     }
                     onSetFolder(null)
                 },
                 onDismiss = { onSetFolder(null) },
+                appsByRef = appsByRef,
             )
             null -> Unit
         }

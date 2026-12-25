@@ -11,6 +11,11 @@ import coil.memory.MemoryCache
 import app.flick.tv.updates.UpdateForegroundCoordinator
 import de.faserf.cinema.watchnext.CinemaWatchNextSyncWorker
 import de.faserf.ecosystem.http.FaserfHttpPool
+import de.faserf.ecosystem.platform.FaserfMemoryPressureGovernor
+import de.faserf.ecosystem.platform.MemoryTrimSeverity
+import de.faserf.feature.pixelai.LauncherAppFunctionHost
+import de.faserf.feature.pixelai.LauncherAppFunctionsBridge
+import de.faserf.hamqtt.AutomationRuntimeBridge
 import de.faserf.updater.AutoUpdatePolicy
 import de.faserf.updater.UpdateChannel
 import de.faserf.updater.UpdatePreferencesStore
@@ -43,6 +48,23 @@ class FlickApplication : Application(), ImageLoaderFactory {
         super.onCreate()
         UpdateForegroundCoordinator.install(this)
         app.flick.tv.diagnostics.LauncherIssueReporterBridge.install(this)
+        FaserfMemoryPressureGovernor.install(this)
+        FaserfMemoryPressureGovernor.registerEvictor("phone_icon_cache", priority = 80) { severity ->
+            val level = when (severity) {
+                MemoryTrimSeverity.CRITICAL -> ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
+                MemoryTrimSeverity.MODERATE -> ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
+                MemoryTrimSeverity.SOFT_BACKGROUND -> ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE
+            }
+            runCatching { app.flick.tv.phone.PhoneIconCache.trim(level) }
+        }
+        FaserfMemoryPressureGovernor.registerEvictor("coil_image_cache", priority = 70) { severity ->
+            val memCache = runCatching { imageLoader.memoryCache }.getOrNull() ?: return@registerEvictor
+            when (severity) {
+                MemoryTrimSeverity.CRITICAL -> memCache.clear()
+                MemoryTrimSeverity.MODERATE -> memCache.trimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
+                MemoryTrimSeverity.SOFT_BACKGROUND -> memCache.trimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+            }
+        }
         // Defer non-critical background initialization past the first rendered frame.
         // Foreground services (HaMqttBridgeService) are started strictly from MainActivity.onStart()
         // so Android 12-16 background starts never crash with ForegroundServiceStartNotAllowedException.
@@ -62,7 +84,8 @@ class FlickApplication : Application(), ImageLoaderFactory {
                 val isTv = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
                 if (!isTv) app.flick.tv.style.DynamicLockscreenWallpaperController.start(this@FlickApplication)
             }
-            runCatching { de.faserf.feature.pixelai.LauncherAppFunctionsBridge.publishDynamicShortcuts(this@FlickApplication) }
+            runCatching { bindAppFunctionsHost() }
+            runCatching { LauncherAppFunctionsBridge.publishDynamicShortcuts(this@FlickApplication) }
             runCatching {
                 val isDe = de.faserf.common.FaserfLocaleManager.resolveLocale(
                     de.faserf.common.FaserfLocaleManager.readPersistedMode(this@FlickApplication),
@@ -88,12 +111,52 @@ class FlickApplication : Application(), ImageLoaderFactory {
         }
     }
 
+    private fun bindAppFunctionsHost() {
+        LauncherAppFunctionsBridge.bindHost(object : LauncherAppFunctionHost {
+            override suspend fun toggleHaEntity(entityId: String): Result<String> = runCatching {
+                val ok = ecosystem.haLiveRepo.toggle(entityId)
+                check(ok) { "Failed to toggle $entityId" }
+                "toggled:$entityId"
+            }
+
+            override suspend fun activateHaScene(sceneId: String): Result<String> = runCatching {
+                runtime.homeAssistant.runScene(sceneId)
+                "scene:$sceneId"
+            }
+
+            override suspend fun executeRoutine(routineId: String): Result<String> = runCatching {
+                val engine = AutomationRuntimeBridge.ensureInitialized(this@FlickApplication)
+                val record = engine.testRun(routineId) ?: error("Routine not found: $routineId")
+                if (record.allSucceeded) "routine_ok:$routineId" else "routine_partial:$routineId"
+            }
+
+            override suspend fun mediaControl(action: String): Result<String> = runCatching {
+                val ctl = ecosystem.playbackController
+                when (action.lowercase()) {
+                    "play" -> if (!ctl.uiState.value.isPlaying) ctl.togglePlayPause()
+                    "pause" -> if (ctl.uiState.value.isPlaying) ctl.togglePlayPause()
+                    "next" -> ctl.skipNext()
+                    "prev", "previous" -> ctl.skipPrevious()
+                    else -> ctl.togglePlayPause()
+                }
+                "media:$action"
+            }
+
+            override suspend fun mediaSearch(query: String): Result<String> = runCatching {
+                ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "search"))
+                "media_search:$query"
+            }
+
+            override suspend fun tvRemoteAction(action: String): Result<String> = runCatching {
+                ecosystem.openOverlay(EcosystemOverlay.TvRemote)
+                "tv_remote:$action"
+            }
+        })
+    }
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
-            runCatching { app.flick.tv.phone.PhoneIconCache.trim(level) }
-            runCatching { imageLoader.memoryCache?.trimMemory(level) }
-        }
+        FaserfMemoryPressureGovernor.dispatchTrim(level)
         if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
             _trimMemoryEvents.tryEmit(level)
         }

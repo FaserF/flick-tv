@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_pages_edit_wallpaper">Design</string>
+    <string name="phone_pages_edit_widgets">Widgets</string>
+    <string name="phone_pages_edit_settings">Optionen</string>
+    <string name="phone_pages_edit_add">Seite</string>
+    <string name="phone_pages_edit_done">Fertig</string>
+    <string name="phone_pages_label_fmt">Seite %1$d</string>
+    <string name="phone_pages_items_fmt">%1$d Objekte</string>
+    <string name="phone_pages_empty">Leer</string>
+    <string name="phone_pages_home_badge">Start</string>
+    <string name="phone_pages_set_home">Als Start</string>
+    <string name="phone_pages_move_left">Nach links</string>
+    <string name="phone_pages_move_right">Nach rechts</string>
+    <string name="phone_pages_delete">Löschen</string>
+    <string name="phone_pages_delete_title">Seite %1$d löschen?</string>
+    <string name="phone_pages_delete_body">Diese Seite enthält noch %1$d Objekte. Auf eine andere Seite verschieben oder vom Startbildschirm entfernen?</string>
+    <string name="phone_pages_delete_move">Verschieben</string>
+    <string name="phone_pages_delete_drop">Entfernen</string>
+    <string name="phone_pages_move_to_title">Auf Seite verschieben</string>
+    <string name="phone_pages_move_to_action">Auf Seite…</string>
+    <string name="phone_pages_new_page">Neue Seite</string>
+    <string name="phone_popup_work_badge">Arbeit</string>
+</resources>

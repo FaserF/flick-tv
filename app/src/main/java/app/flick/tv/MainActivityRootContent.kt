@@ -49,9 +49,12 @@ import de.faserf.designsystem.glass.FaserfSkeletonClockProvider
 import de.faserf.designsystem.glass.FrameTimeGovernor
 import de.faserf.designsystem.glass.LocalFaserfGlassTier
 import de.faserf.designsystem.glass.rememberAdaptiveGlassTier
+import de.faserf.designsystem.motion.FaserfSharedTransitionHost
 import de.faserf.designsystem.motion.LocalMorphOriginRegistry
 import de.faserf.designsystem.motion.MorphOriginRegistry
 import de.faserf.designsystem.motion.SharedContainerMorphHost
+import de.faserf.ecosystem.platform.Android18PlatformCompat
+import de.faserf.feature.pixelai.LauncherAppFunctionsBridge
 import de.faserf.settingsui.SettingsSchema
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
@@ -133,6 +136,24 @@ internal fun MainActivityRootContent(
                 ecosystem.syncCinemaVault()
             }
         }
+        LaunchedEffect(ecoOverlay, selectedTab) {
+            val locus = when (ecoOverlay) {
+                is EcosystemOverlay.Media, EcosystemOverlay.Music, is EcosystemOverlay.Cinema -> "locus:media"
+                EcosystemOverlay.TvRemote -> "locus:tv_remote"
+                EcosystemOverlay.HermesAgent, is EcosystemOverlay.Agents -> "locus:hermes"
+                is EcosystemOverlay.AiNotificationHub -> "locus:ai_digest"
+                is EcosystemOverlay.GoogleHome -> "locus:smarthome"
+                EcosystemOverlay.None -> when (selectedTab) {
+                    LauncherTab.HomeAssistant -> "locus:smarthome"
+                    LauncherTab.Hermes -> "locus:hermes"
+                    LauncherTab.Music, LauncherTab.Movies, LauncherTab.Series, LauncherTab.LiveTv -> "locus:media"
+                    else -> "locus:home"
+                }
+                else -> "locus:overlay"
+            }
+            LauncherAppFunctionsBridge.setLocusContext(activity, locus)
+            Android18PlatformCompat.requestHighRefreshSpringBurst(activity.window?.decorView)
+        }
         PredictiveBackHandler(enabled = ecoOverlay != EcosystemOverlay.None) { progressFlow ->
             try {
                 progressFlow.collect { ev -> overlayBackProgress.floatValue = ev.progress }
@@ -154,6 +175,7 @@ internal fun MainActivityRootContent(
         ) {
             FaserfSkeletonClockProvider {
                 FlickTheme(state.settings.largeText, state.settings.appearance, ecosystem.configStore.current.dynamicColorEnabled) {
+                    FaserfSharedTransitionHost(modifier = Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize()) {
                         Box(Modifier.fillMaxSize().focusProperties { canFocus = ecoOverlay == EcosystemOverlay.None }) {
                             val activeProf = HomePolicy.profile(state.settings)
@@ -273,6 +295,7 @@ internal fun MainActivityRootContent(
                                 overlayContent()
                             }
                         }
+                    }
                     }
                 }
             }

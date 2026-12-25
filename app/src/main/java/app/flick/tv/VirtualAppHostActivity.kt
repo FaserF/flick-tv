@@ -22,6 +22,8 @@ import app.flick.tv.home.HermesDjHandler
 import app.flick.tv.home.LauncherTab
 import app.flick.tv.ui.theme.FlickTheme
 import de.faserf.common.FaserfLogger
+import de.faserf.ecosystem.platform.Android18PlatformCompat
+import de.faserf.feature.pixelai.LauncherAppFunctionsBridge
 import de.faserf.virtualapps.VirtualAppRegistry
 
 /**
@@ -34,6 +36,7 @@ class VirtualAppHostActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        Android18PlatformCompat.enableUltraHdrIfSupported(window)
         if (Build.VERSION.SDK_INT >= 34) {
             runCatching {
                 clearOverrideActivityTransition(OVERRIDE_TRANSITION_OPEN)
@@ -42,6 +45,7 @@ class VirtualAppHostActivity : ComponentActivity() {
         }
 
         val surfaceId = resolveSurfaceId(intent)
+        LauncherAppFunctionsBridge.setLocusContext(this, "locus:vapp_$surfaceId")
         val meta = VirtualAppMeta.forSurface(this, surfaceId)
         applyTaskDescription(meta)
 
@@ -91,7 +95,9 @@ class VirtualAppHostActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        applyTaskDescription(VirtualAppMeta.forSurface(this, resolveSurfaceId(intent)))
+        val surfaceId = resolveSurfaceId(intent)
+        LauncherAppFunctionsBridge.setLocusContext(this, "locus:vapp_$surfaceId")
+        applyTaskDescription(VirtualAppMeta.forSurface(this, surfaceId))
     }
 
     override fun finish() {

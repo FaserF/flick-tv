@@ -15,6 +15,19 @@ object AtAGlanceIntelligenceEngine {
     const val PRIORITY_ANCHOR = 10
     const val MAX_CARDS = 4
 
+    /** Maps a prioritized SmartSpace card to a Magic Cue / Pixel Screenshots `LocusId` tag. */
+    fun locusTagForCard(card: AtAGlanceCard?): String = when (card?.kind) {
+        AtAGlanceCardKind.URGENT_WARNING, AtAGlanceCardKind.DATE_WEATHER -> "locus:weather"
+        AtAGlanceCardKind.HA_ALERT -> "locus:smarthome"
+        AtAGlanceCardKind.HERMES_AGY -> "locus:hermes"
+        AtAGlanceCardKind.MEDIA_PLAYING -> "locus:media"
+        AtAGlanceCardKind.AI_DIGEST -> "locus:ai_digest"
+        AtAGlanceCardKind.LIVE_UPDATE, AtAGlanceCardKind.PACKAGE_DELIVERY -> "locus:live_update"
+        AtAGlanceCardKind.CALENDAR, AtAGlanceCardKind.CALENDAR_URGENT, AtAGlanceCardKind.ALARM, AtAGlanceCardKind.TIMER -> "locus:calendar"
+        AtAGlanceCardKind.COMMUTE -> "locus:transit"
+        else -> "locus:home"
+    }
+
     fun buildCards(input: AtAGlanceInput): List<AtAGlanceCard> {
         val candidates = mutableListOf<AtAGlanceCard>()
         val seenHeadlines = mutableSetOf<String>()

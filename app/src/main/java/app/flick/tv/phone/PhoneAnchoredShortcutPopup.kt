@@ -78,6 +78,7 @@ fun PhoneAnchoredShortcutPopup(
     onAppInfo: () -> Unit,
     onUninstall: () -> Unit,
     onDismiss: () -> Unit,
+    onMoveToPage: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -188,7 +189,7 @@ fun PhoneAnchoredShortcutPopup(
                 .clickable(enabled = false) {},
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            PopupHeaderPill(app.name, pwaBadge) { PhoneHaptics.tick(view); onDismiss() }
+            PopupHeaderPill(app.name, pwaBadge, app.isWorkProfile) { PhoneHaptics.tick(view); onDismiss() }
 
             if (badge != null) {
                 PopupNotificationCard(
@@ -274,6 +275,13 @@ fun PhoneAnchoredShortcutPopup(
                     PopupActionCircle(Icons.Rounded.Widgets, "Widgets") { PhoneHaptics.tick(view); onOpenWidgetsForApp(); onDismiss() }
                     PopupActionCircle(Icons.Rounded.PushPin, if (isPinnedHome) "Unpin from Home" else "Pin to Home", active = isPinnedHome) { PhoneHaptics.tick(view); onToggleHome(); onDismiss() }
                     PopupActionCircle(Icons.Rounded.Dock, if (isPinnedDock) "Unpin from Dock" else "Pin to Dock", active = isPinnedDock) { PhoneHaptics.tick(view); onToggleDock(); onDismiss() }
+                    if (isPinnedHome && onMoveToPage != null) {
+                        PopupActionCircle(Icons.Rounded.DriveFileMove, stringResource(R.string.phone_pages_move_to_action)) {
+                            PhoneHaptics.tick(view)
+                            onDismiss()
+                            onMoveToPage()
+                        }
+                    }
                     PopupActionCircle(Icons.Rounded.VisibilityOff, "Hide app") { PhoneHaptics.tick(view); onHideApp(); onDismiss() }
                     if (onLockApp != null) {
                         PopupActionCircle(Icons.Rounded.Lock, "Lock app") { PhoneHaptics.tick(view); onLockApp(); onDismiss() }
@@ -288,7 +296,7 @@ fun PhoneAnchoredShortcutPopup(
 }
 
 @Composable
-private fun PopupHeaderPill(title: String, pwaBadge: String?, onClose: () -> Unit) {
+private fun PopupHeaderPill(title: String, pwaBadge: String?, isWorkProfile: Boolean, onClose: () -> Unit) {
     ExpressiveSplitCard {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
@@ -296,6 +304,15 @@ private fun PopupHeaderPill(title: String, pwaBadge: String?, onClose: () -> Uni
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (isWorkProfile) {
+                Text(
+                    text = stringResource(R.string.phone_popup_work_badge),
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.tertiaryContainer).padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+            }
             pwaBadge?.let {
                 Text(
                     text = it,

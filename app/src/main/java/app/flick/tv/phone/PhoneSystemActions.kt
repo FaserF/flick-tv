@@ -3,18 +3,21 @@ package app.flick.tv.phone
 
 import android.annotation.SuppressLint
 import android.app.ActivityOptions
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.LauncherApps
+import android.graphics.Rect as AndroidRect
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.RecognizerIntent
-import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.ui.geometry.Rect
 import app.flick.tv.R
 import de.faserf.common.FaserfLogger
+import de.faserf.ecosystem.platform.PixelHapticsEngine
 import de.faserf.hamqtt.LauncherAccessibilityService
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -106,13 +109,34 @@ object PhoneSystemActions {
         view: View?,
         bounds: Rect?,
         packageName: String,
+        userSerial: Long = 0L,
+        componentName: String = "",
     ): Boolean {
         if (packageName == context.packageName) return false
+        val opts = buildClipRevealOptions(view, bounds)
+        if (userSerial > 0L) {
+            val la = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? LauncherApps
+            val handle = PhoneProfileSupport.findUserHandle(context, userSerial)
+            val comp = componentName.takeIf { it.isNotBlank() }?.let(ComponentName::unflattenFromString)
+                ?: la?.getActivityList(packageName, handle)?.firstOrNull()?.componentName
+            if (la != null && comp != null) {
+                val sourceBounds = bounds?.let {
+                    AndroidRect(it.left.roundToInt(), it.top.roundToInt(), it.right.roundToInt(), it.bottom.roundToInt())
+                }
+                return runCatching {
+                    la.startMainActivity(comp, handle, sourceBounds, opts)
+                    PhoneRecentAppsTracker.recordLaunch(packageName)
+                    ContextualAppPredictor.recordLaunch(context, packageName)
+                    true
+                }.onFailure {
+                    FaserfLogger.w("PhoneSystemActions", "Profile launch failed for $packageName (u$userSerial)", it)
+                }.getOrDefault(false)
+            }
+        }
         val intent = context.packageManager.getLaunchIntentForPackage(packageName)
             ?: context.packageManager.getLeanbackLaunchIntentForPackage(packageName)
             ?: return false
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val opts = buildClipRevealOptions(view, bounds)
         return runCatching {
             if (opts != null) context.startActivity(intent, opts) else context.startActivity(intent)
             PhoneRecentAppsTracker.recordLaunch(packageName)
@@ -247,46 +271,26 @@ object PhoneSystemActions {
 
 object PhoneHaptics {
     fun tick(view: View) {
-        runCatching { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+        runCatching { PixelHapticsEngine.elasticTick(view.context, view) }
     }
 
     fun longPress(view: View) {
-        runCatching { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
+        runCatching { PixelHapticsEngine.springDetent(view.context, view) }
     }
 
     fun confirm(view: View) {
-        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            HapticFeedbackConstants.CONFIRM
-        } else {
-            HapticFeedbackConstants.VIRTUAL_KEY
-        }
-        runCatching { view.performHapticFeedback(code) }
+        runCatching { PixelHapticsEngine.confirmWave(view.context, view) }
     }
 
     fun gestureSnap(view: View) {
-        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            HapticFeedbackConstants.GESTURE_START
-        } else {
-            HapticFeedbackConstants.CLOCK_TICK
-        }
-        runCatching { view.performHapticFeedback(code) }
+        runCatching { PixelHapticsEngine.springDetent(view.context, view) }
     }
 
     fun gestureEnd(view: View) {
-        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            HapticFeedbackConstants.GESTURE_END
-        } else {
-            HapticFeedbackConstants.CLOCK_TICK
-        }
-        runCatching { view.performHapticFeedback(code) }
+        runCatching { PixelHapticsEngine.confirmWave(view.context, view) }
     }
 
     fun segmentTick(view: View) {
-        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            HapticFeedbackConstants.SEGMENT_TICK
-        } else {
-            HapticFeedbackConstants.CLOCK_TICK
-        }
-        runCatching { view.performHapticFeedback(code) }
+        runCatching { PixelHapticsEngine.elasticTick(view.context, view) }
     }
 }

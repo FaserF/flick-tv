@@ -81,6 +81,9 @@ import app.flick.tv.profiles.Profile
 import app.flick.tv.ui.components.horizontalFadingEdges
 import app.flick.tv.weather.WeatherReading
 import de.faserf.designsystem.motion.FaserfMotion
+import de.faserf.designsystem.tv.LocalFaserfTvGraphicsTier
+import de.faserf.designsystem.tv.rememberTvGraphicsCapabilityTier
+import de.faserf.designsystem.tv.tvAdaptiveGlass
 import de.faserf.common.M3ExpressiveTokens
 
 enum class LauncherTab(val label: String, val icon: ImageVector) {
@@ -169,6 +172,7 @@ fun GoogleTvTopTabs(
     pinMediaTabsToTvHome: Boolean = !smartGroupingEnabled,
     modifier: Modifier = Modifier,
 ) {
+    val tvTier = rememberTvGraphicsCapabilityTier()
     val navAlpha by animateFloatAsState(if (isIdle) 0.55f else 1f, tween(if (isIdle) 420 else 120), label = "navAlpha")
     val visibleTabs = remember(showMoviesTab, showSeriesTab, showCollectionsTab, showSeerrTab, showLiveTvTab, showMusicTab, showHomeTab, showHermesTab, showAgentsTab, showWidgetsTab) {
         LauncherTab.entries.filter { tab ->
@@ -217,7 +221,10 @@ fun GoogleTvTopTabs(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(colorStops = topBarGradientStops(isScrolled))),
+            .then(
+                if (isScrolled) Modifier.tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(0.dp), baseFill = Color(0x88020617))
+                else Modifier.background(Brush.verticalGradient(colorStops = topBarGradientStops(isScrolled))),
+            ),
     ) {
         Row(
             modifier = Modifier
@@ -323,7 +330,7 @@ fun GoogleTvTopTabs(
                             DropdownMenu(
                                 expanded = showOverflowMenu,
                                 onDismissRequest = { showOverflowMenu = false },
-                                modifier = Modifier.background(Color(0xF20F172A)),
+                                modifier = Modifier.tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(14.dp), baseFill = Color(0xF20F172A)),
                             ) {
                                 slot.subTabs.forEach { extra ->
                                     DropdownMenuItem(

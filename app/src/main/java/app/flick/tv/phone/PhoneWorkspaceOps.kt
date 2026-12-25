@@ -84,9 +84,12 @@ object PhoneWorkspaceOps {
         cols: Int,
         rows: Int,
         preferredPage: Int = 0,
+        userSerial: Long = 0L,
     ): PhoneWorkspaceState {
+        val us = userSerial.coerceAtLeast(0L)
         val (page, x, y) = findFirstFreeSlot(state, 1, 1, cols, rows, preferredPage)
-        val tile = PhoneGridItem.AppTile("app_${packageName}_${shortId()}", packageName, page, x, y)
+        val suffix = if (us > 0L) "_u$us" else ""
+        val tile = PhoneGridItem.AppTile("app_${packageName}${suffix}_${shortId()}", packageName, page, x, y, userSerial = us)
         return state.copy(pageCount = maxOf(state.pageCount, page + 1), items = state.items + tile).normalized()
     }
 
@@ -99,14 +102,22 @@ object PhoneWorkspaceOps {
         cols: Int,
         rows: Int,
         preferredPage: Int = 0,
+        userSerial: Long = 0L,
     ): PhoneWorkspaceState {
+        val us = userSerial.coerceAtLeast(0L)
         val (page, x, y) = findFirstFreeSlot(state, 1, 1, cols, rows, preferredPage)
-        val tile = PhoneGridItem.ShortcutTile("sc_${packageName}_${shortcutId}_${shortId()}", packageName, shortcutId, label, intentUri, page, x, y)
+        val tile = PhoneGridItem.ShortcutTile("sc_${packageName}_${shortcutId}_${shortId()}", packageName, shortcutId, label, intentUri, page, x, y, userSerial = us)
         return state.copy(pageCount = maxOf(state.pageCount, page + 1), items = state.items + tile).normalized()
     }
 
-    fun removeItem(state: PhoneWorkspaceState, itemId: String): PhoneWorkspaceState =
-        state.copy(items = state.items.filterNot { it.id == itemId }).normalized()
+    fun removeItem(
+        state: PhoneWorkspaceState,
+        itemId: String,
+        pruneTrailing: Boolean = true,
+    ): PhoneWorkspaceState {
+        val next = state.copy(items = state.items.filterNot { it.id == itemId }).normalized()
+        return if (pruneTrailing) pruneEmptyTrailingPages(next) else next
+    }
 
     fun moveItemOrMergeFolder(
         state: PhoneWorkspaceState,
@@ -130,25 +141,27 @@ object PhoneWorkspaceOps {
 
         // Folder creation / addition when dropping a single AppTile onto another AppTile or FolderTile.
         if (moving is PhoneGridItem.AppTile) {
+            val movingRef = PhoneAppRef(moving.packageName, moving.userSerial).encode()
             val target = state.items.firstOrNull {
                 it.id != itemId && it.page == tp && it.cellX == tx && it.cellY == ty
             }
             if (target is PhoneGridItem.AppTile) {
+                val targetRef = PhoneAppRef(target.packageName, target.userSerial).encode()
                 val folder = PhoneGridItem.FolderTile(
                     id = "folder_${shortId()}",
                     title = "Folder",
-                    packages = listOf(target.packageName, moving.packageName).distinct(),
+                    packages = listOf(targetRef, movingRef).distinct(),
                     page = tp,
                     cellX = tx,
                     cellY = ty,
                 )
                 val nextItems = state.items.filterNot { it.id == itemId || it.id == target.id } + folder
-                return state.copy(items = nextItems).normalized()
+                return pruneEmptyTrailingPages(state.copy(items = nextItems).normalized())
             }
             if (target is PhoneGridItem.FolderTile) {
-                val updated = target.copy(packages = (target.packages + moving.packageName).distinct())
+                val updated = target.copy(packages = (target.packages + movingRef).distinct())
                 val nextItems = state.items.filterNot { it.id == itemId }.map { if (it.id == target.id) updated else it }
-                return state.copy(items = nextItems).normalized()
+                return pruneEmptyTrailingPages(state.copy(items = nextItems).normalized())
             }
         }
         return state
@@ -157,22 +170,41 @@ object PhoneWorkspaceOps {
     fun extractFromFolder(
         state: PhoneWorkspaceState,
         folderId: String,
-        packageName: String,
+        encodedRef: String,
         cols: Int,
         rows: Int,
     ): PhoneWorkspaceState {
         val folder = state.items.firstOrNull { it.id == folderId } as? PhoneGridItem.FolderTile ?: return state
-        val remaining = folder.packages.filterNot { it == packageName }
+        val extractedRef = PhoneAppRef.parse(encodedRef)
+        val remaining = folder.packages.filterNot { it == encodedRef || PhoneAppRef.matches(extractedRef.packageName, extractedRef.userSerial, it) }
         val baseItems = when {
             remaining.isEmpty() -> state.items.filterNot { it.id == folderId }
-            remaining.size == 1 -> state.items.map {
-                if (it.id == folderId) PhoneGridItem.AppTile("app_${remaining.first()}_${shortId()}", remaining.first(), folder.page, folder.cellX, folder.cellY)
-                else it
+            remaining.size == 1 -> {
+                val remRef = PhoneAppRef.parse(remaining.first())
+                state.items.map {
+                    if (it.id == folderId) {
+                        PhoneGridItem.AppTile(
+                            id = "app_${remRef.packageName}_${shortId()}",
+                            packageName = remRef.packageName,
+                            page = folder.page,
+                            cellX = folder.cellX,
+                            cellY = folder.cellY,
+                            userSerial = remRef.userSerial,
+                        )
+                    } else it
+                }
             }
             else -> state.items.map { if (it.id == folderId) folder.copy(packages = remaining) else it }
         }
         val intermediate = state.copy(items = baseItems)
-        return addAppToHome(intermediate, packageName, cols, rows, preferredPage = folder.page)
+        return addAppToHome(
+            state = intermediate,
+            packageName = extractedRef.packageName,
+            cols = cols,
+            rows = rows,
+            preferredPage = folder.page,
+            userSerial = extractedRef.userSerial,
+        )
     }
 
     fun resizeWidgetClamped(
@@ -195,16 +227,21 @@ object PhoneWorkspaceOps {
         return state.copy(items = state.items.map { if (it.id == widgetId) resized else it }).normalized()
     }
 
-    fun toggleDockPin(state: PhoneWorkspaceState, packageName: String): PhoneWorkspaceState {
+    fun toggleDockPin(
+        state: PhoneWorkspaceState,
+        packageName: String,
+        userSerial: Long = 0L,
+    ): PhoneWorkspaceState {
+        val us = userSerial.coerceAtLeast(0L)
         val dock = state.normalized().dock.toMutableList()
-        val existing = dock.indexOfFirst { it is PhoneDockItem.App && it.packageName == packageName }
+        val existing = dock.indexOfFirst { it is PhoneDockItem.App && it.packageName == packageName && it.userSerial == us }
         if (existing >= 0) {
             dock[existing] = PhoneDockItem.Empty
             return state.copy(dock = dock).normalized()
         }
         val free = dock.indexOfFirst { it == PhoneDockItem.Empty }
-        if (free >= 0) dock[free] = PhoneDockItem.App(packageName)
-        else dock[DOCK_SLOT_COUNT - 1] = PhoneDockItem.App(packageName)
+        if (free >= 0) dock[free] = PhoneDockItem.App(packageName, us)
+        else dock[DOCK_SLOT_COUNT - 1] = PhoneDockItem.App(packageName, us)
         return state.copy(dock = dock).normalized()
     }
 
@@ -213,13 +250,106 @@ object PhoneWorkspaceOps {
         val item = state.items.firstOrNull { it.id == itemId } ?: return state
         val dock = state.normalized().dock.toMutableList()
         val dockItem = when (item) {
-            is PhoneGridItem.AppTile -> PhoneDockItem.App(item.packageName)
+            is PhoneGridItem.AppTile -> PhoneDockItem.App(item.packageName, item.userSerial)
             is PhoneGridItem.FolderTile -> PhoneDockItem.Folder(item.id, item.title, item.packages, item.swipeFirstApp)
-            is PhoneGridItem.ShortcutTile -> PhoneDockItem.Shortcut(item.packageName, item.shortcutId, item.label, item.intentUri)
+            is PhoneGridItem.ShortcutTile -> PhoneDockItem.Shortcut(item.packageName, item.shortcutId, item.label, item.intentUri, item.userSerial)
             is PhoneGridItem.WidgetTile -> return state
         }
         dock[idx] = dockItem
-        return state.copy(items = state.items.filterNot { it.id == itemId }, dock = dock).normalized()
+        return pruneEmptyTrailingPages(state.copy(items = state.items.filterNot { it.id == itemId }, dock = dock).normalized())
+    }
+
+    fun addPage(state: PhoneWorkspaceState): PhoneWorkspaceState =
+        state.normalized().let { norm -> norm.copy(pageCount = norm.pageCount + 1) }
+
+    fun setDefaultHomePage(state: PhoneWorkspaceState, pageIndex: Int): PhoneWorkspaceState =
+        state.normalized().let { norm -> norm.copy(defaultHomePage = pageIndex.coerceIn(0, norm.pageCount - 1)) }
+
+    fun pruneEmptyTrailingPages(
+        state: PhoneWorkspaceState,
+        keepMinPageCount: Int = 1,
+    ): PhoneWorkspaceState {
+        val norm = state.normalized()
+        val occupiedPages = norm.items.maxOfOrNull { it.page + 1 } ?: 1
+        val targetCount = maxOf(keepMinPageCount.coerceAtLeast(1), occupiedPages)
+        return norm.copy(
+            pageCount = targetCount,
+            defaultHomePage = norm.defaultHomePage.coerceIn(0, targetCount - 1),
+        )
+    }
+
+    fun movePage(state: PhoneWorkspaceState, fromIndex: Int, toIndex: Int): PhoneWorkspaceState {
+        val norm = state.normalized()
+        if (fromIndex == toIndex || fromIndex !in 0 until norm.pageCount || toIndex !in 0 until norm.pageCount) {
+            return norm
+        }
+        val mapped = norm.items.map { item ->
+            val newPage = when {
+                item.page == fromIndex -> toIndex
+                fromIndex < toIndex && item.page in (fromIndex + 1)..toIndex -> item.page - 1
+                fromIndex > toIndex && item.page in toIndex until fromIndex -> item.page + 1
+                else -> item.page
+            }
+            if (newPage == item.page) item else relocate(item, newPage, item.cellX, item.cellY)
+        }
+        val newDefault = when {
+            norm.defaultHomePage == fromIndex -> toIndex
+            fromIndex < toIndex && norm.defaultHomePage in (fromIndex + 1)..toIndex -> norm.defaultHomePage - 1
+            fromIndex > toIndex && norm.defaultHomePage in toIndex until fromIndex -> norm.defaultHomePage + 1
+            else -> norm.defaultHomePage
+        }
+        return norm.copy(items = mapped, defaultHomePage = newDefault).normalized()
+    }
+
+    fun removePage(
+        state: PhoneWorkspaceState,
+        pageIndex: Int,
+        cols: Int,
+        rows: Int,
+        moveItemsToAdjacent: Boolean = true,
+    ): PhoneWorkspaceState {
+        val norm = state.normalized()
+        if (norm.pageCount <= 1 || pageIndex !in 0 until norm.pageCount) return norm
+        val orphaned = norm.items.filter { it.page == pageIndex }
+        val shifted = norm.items
+            .filterNot { it.page == pageIndex }
+            .map { if (it.page > pageIndex) relocate(it, it.page - 1, it.cellX, it.cellY) else it }
+        val nextCount = (norm.pageCount - 1).coerceAtLeast(1)
+        val nextDefault = when {
+            norm.defaultHomePage == pageIndex -> (pageIndex - 1).coerceIn(0, nextCount - 1)
+            norm.defaultHomePage > pageIndex -> norm.defaultHomePage - 1
+            else -> norm.defaultHomePage
+        }
+        var result = norm.copy(pageCount = nextCount, items = shifted, defaultHomePage = nextDefault).normalized()
+        if (moveItemsToAdjacent && orphaned.isNotEmpty()) {
+            val preferred = (pageIndex - 1).coerceIn(0, result.pageCount - 1)
+            for (item in orphaned) {
+                val (tp, tx, ty) = findFirstFreeSlot(result, item.spanX, item.spanY, cols, rows, preferredPage = preferred)
+                val placed = relocate(item, tp, tx, ty)
+                result = result.copy(pageCount = maxOf(result.pageCount, tp + 1), items = result.items + placed).normalized()
+            }
+        }
+        return pruneEmptyTrailingPages(result)
+    }
+
+    fun moveItemToPage(
+        state: PhoneWorkspaceState,
+        itemId: String,
+        targetPage: Int,
+        cols: Int,
+        rows: Int,
+        pruneTrailing: Boolean = true,
+    ): PhoneWorkspaceState {
+        val norm = state.normalized()
+        val moving = norm.items.firstOrNull { it.id == itemId } ?: return norm
+        val tp = targetPage.coerceAtLeast(0)
+        if (moving.page == tp) return norm
+        val without = norm.items.filterNot { it.id == itemId }
+        val tempState = norm.copy(pageCount = maxOf(norm.pageCount, tp + 1), items = without)
+        val (resolvedPage, x, y) = findFirstFreeSlot(tempState, moving.spanX, moving.spanY, cols, rows, preferredPage = tp)
+        val placed = relocate(moving, resolvedPage, x, y)
+        val updated = tempState.copy(pageCount = maxOf(tempState.pageCount, resolvedPage + 1), items = without + placed).normalized()
+        return if (pruneTrailing) pruneEmptyTrailingPages(updated) else updated
     }
 
     private fun relocate(item: PhoneGridItem, page: Int, x: Int, y: Int): PhoneGridItem = when (item) {

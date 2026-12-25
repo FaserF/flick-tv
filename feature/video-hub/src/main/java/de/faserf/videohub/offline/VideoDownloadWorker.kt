@@ -12,6 +12,10 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import de.faserf.common.FaserfLogger
+import de.faserf.notify.android.LiveUpdateMetadata
+import de.faserf.notify.android.ProgressSegmentSpec
+import de.faserf.notify.android.RichNotificationDispatcher
+import de.faserf.notify.android.RichNotificationRequest
 import de.faserf.videoengine.VideoExtractorRouter
 import de.faserf.videoengine.VideoPlaybackBundle
 import de.faserf.videoengine.VideoSettingsConfig
@@ -169,6 +173,7 @@ class VideoDownloadWorker(
                                 lastPct = pct
                                 setProgress(workDataOf(KEY_PROGRESS to pct, KEY_VIDEO_ID to videoId))
                                 upsertRecord(applicationContext, initial.copy(progressPercent = pct, fileSizeBytes = copied, updatedAtMs = System.currentTimeMillis()))
+                                publishLiveUpdate(applicationContext, videoId, title, pct, ongoing = true)
                             }
                         }
                     }
@@ -176,6 +181,7 @@ class VideoDownloadWorker(
                 if (isStopped || !headerValidated) {
                     tmpFile.delete()
                     upsertRecord(applicationContext, initial.copy(status = VideoDownloadStatus.CANCELLED))
+                    publishLiveUpdate(applicationContext, videoId, title, lastPct.coerceAtLeast(0), ongoing = false, statusText = "Cancelled")
                     return@withContext Result.failure()
                 }
                 if (!tmpFile.renameTo(outFile)) {
@@ -192,12 +198,14 @@ class VideoDownloadWorker(
                         updatedAtMs = System.currentTimeMillis(),
                     ),
                 )
+                publishLiveUpdate(applicationContext, videoId, title, 100, ongoing = false, statusText = "Saved")
                 Result.success(workDataOf(KEY_VIDEO_ID to videoId, KEY_PROGRESS to 100))
             }
         }.onFailure { err ->
             tmpFile.delete()
             FaserfLogger.w(TAG, "Offline download failed for $videoId: ${err.message}", err)
             upsertRecord(applicationContext, initial.copy(status = VideoDownloadStatus.FAILED, errorMessage = err.message, updatedAtMs = System.currentTimeMillis()))
+            publishLiveUpdate(applicationContext, videoId, title, 0, ongoing = false, statusText = "Failed")
         }.getOrElse { Result.failure() }
     }
 
@@ -219,6 +227,7 @@ class VideoDownloadWorker(
         private const val KEY_MAX_RES = "max_res"
         private const val KEY_STREAM_URL = "stream_url"
         private const val KEY_PROGRESS = "progress"
+        private const val LIVE_UPDATE_NOTIF_BASE = 49200
 
         private val httpClient: OkHttpClient by lazy {
             OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
@@ -276,6 +285,40 @@ class VideoDownloadWorker(
 
         private fun upsertRecord(context: Context, item: VideoDownloadItem) {
             saveAll(context, (listOf(item) + listDownloads(context).filterNot { it.videoId == item.videoId }).take(200))
+        }
+
+        /** Publishes or ends v11 `ProgressStyle` Live Update notification metadata for a video download. */
+        fun publishLiveUpdate(
+            context: Context,
+            videoId: String,
+            title: String,
+            progressPercent: Int,
+            ongoing: Boolean,
+            statusText: String = "",
+        ): LiveUpdateMetadata {
+            val pct = progressPercent.coerceIn(0, 100)
+            val req = RichNotificationRequest(
+                channelId = "video_hub_downloads",
+                notificationId = LIVE_UPDATE_NOTIF_BASE + (videoId.hashCode() and 0x0FFF),
+                tag = "video_dl_$videoId",
+                title = title,
+                body = if (ongoing) "Downloading ($pct%)" else statusText.ifBlank { "Done" },
+                ongoing = ongoing,
+                silent = true,
+                progress = pct,
+                progressMax = 100,
+                promotedShortText = if (ongoing) "$pct%" else "",
+                progressSegments = listOf(ProgressSegmentSpec(100)),
+            )
+            val meta = RichNotificationDispatcher.buildLiveUpdateMetadata(req)
+            runCatching {
+                if (ongoing) {
+                    RichNotificationDispatcher.publish(context, req)
+                } else {
+                    RichNotificationDispatcher.endLiveUpdate(context, req.notificationId, req.tag, req, cancelAfter = true)
+                }
+            }
+            return meta
         }
 
         private fun saveAll(context: Context, items: List<VideoDownloadItem>) {

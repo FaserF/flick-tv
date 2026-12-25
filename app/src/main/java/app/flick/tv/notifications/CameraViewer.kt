@@ -50,6 +50,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import de.faserf.designsystem.tv.TvPipConfig
+import de.faserf.designsystem.tv.TvPipController
+import de.faserf.designsystem.tv.TvPipCorner
+import de.faserf.designsystem.tv.TvPipMode
 import de.faserf.ecosystem.http.FaserfHttpPool
 import okhttp3.CacheControl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -76,11 +80,31 @@ internal class CameraViewer(
     )
     private val freshPlaylist = CacheControl.Builder().noCache().noStore().build()
     private var popup: CameraPopup? = null
+    private var pipCorner: TvPipCorner = TvPipCorner.TOP_RIGHT
+
+    @MainThread
+    fun enterPip(activity: Activity?, title: String): TvPipMode {
+        val current = popup ?: return TvPipMode.IN_APP_CORNER_DOCK
+        val mode = if (activity != null) {
+            TvPipController.enterPip(
+                activity = activity,
+                config = TvPipConfig(aspectWidth = 16, aspectHeight = 9, autoEnterEnabled = true, seamlessResizeEnabled = true, title = title, isPlaying = true),
+                keepClearViews = listOf(current.frame.statusView),
+            )
+        } else {
+            TvPipMode.IN_APP_CORNER_DOCK
+        }
+        if (mode == TvPipMode.IN_APP_CORNER_DOCK) {
+            pipCorner = pipCorner.next()
+            current.frame.toggleCornerDock(pipCorner)
+        }
+        return mode
+    }
 
     @MainThread
     fun show(title: String, camera: String, activity: Activity?, onBack: () -> Unit): Boolean {
         dismiss()
-        val frame = CameraFrame(activity ?: context, title, onBack)
+        val frame = CameraFrame(activity ?: context, title, onBack) { activity?.let { enterPip(it, title) } ?: enterPip(null, title) }
         val dialog = activity?.let { Dialog(it, R.style.Theme_Flick) }
         // Post playback cleanup to Main rather than releasing inside a Media3 callback.
         val playback = scope.launch(Dispatchers.Main, start = CoroutineStart.LAZY) { playCamera(frame, camera) }
@@ -306,9 +330,17 @@ internal class CameraViewer(
         cornerRadius = dp(64).toFloat()
     }
 
-    private inner class CameraFrame(context: Context, title: String, private val onBack: () -> Unit) : FrameLayout(context) {
+    private inner class CameraFrame(
+        context: Context,
+        title: String,
+        private val onBack: () -> Unit,
+        private val onDockPip: () -> Unit = {},
+    ) : FrameLayout(context) {
         val texture = TextureView(context)
         private var videoAspectRatio = 0f
+        private var dockedCorner: TvPipCorner? = null
+        val statusView: TextView
+            get() = status
         private val status = label(context, "Connecting…", 14f).apply {
             setPadding(dp(14), dp(8), dp(14), dp(8))
             background = pill(0xee16212a.toInt())
@@ -323,6 +355,7 @@ internal class CameraViewer(
             addView(texture, LayoutParams(1, 1, Gravity.CENTER))
             addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitVideo() }
             val back = control(context, "‹  Back", ::close)
+            val pipBtn = control(context, "PiP", onDockPip)
             val heading = LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(48), dp(28), dp(48), dp(22))
@@ -330,6 +363,7 @@ internal class CameraViewer(
                 addView(back, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)))
                 addView(label(context, title.ifBlank { "Camera" }, 22f).apply { maxLines = 1 },
                     LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(16) })
+                addView(pipBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)).apply { marginEnd = dp(12) })
                 addView(status)
             }
             addView(heading, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
@@ -342,6 +376,24 @@ internal class CameraViewer(
         fun showBuffering() { status.text = "Buffering…" }
         fun showLive() { status.text = live }
         fun showUnavailable() { status.text = "Camera unavailable" }
+
+        fun toggleCornerDock(corner: TvPipCorner) {
+            dockedCorner = corner
+            val w = dp(320)
+            val h = dp(180)
+            val grav = when (corner) {
+                TvPipCorner.TOP_RIGHT -> Gravity.TOP or Gravity.END
+                TvPipCorner.BOTTOM_RIGHT -> Gravity.BOTTOM or Gravity.END
+                TvPipCorner.BOTTOM_LEFT -> Gravity.BOTTOM or Gravity.START
+                TvPipCorner.TOP_LEFT -> Gravity.TOP or Gravity.START
+            }
+            val lp = texture.layoutParams as? LayoutParams ?: LayoutParams(w, h, grav)
+            lp.width = w
+            lp.height = h
+            lp.gravity = grav
+            lp.setMargins(dp(24), dp(24), dp(24), dp(24))
+            texture.layoutParams = lp
+        }
 
         fun updateVideoAspectRatio(aspectRatio: Float) {
             videoAspectRatio = aspectRatio
