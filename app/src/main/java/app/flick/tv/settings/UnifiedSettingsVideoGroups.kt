@@ -175,6 +175,7 @@ internal fun buildEnhancementsAndAccountGroups(
             SettingsEntry.Toggle(id = "video_dearrow_thumbs", title = "DeArrow Thumbnails", checked = video.deArrowThumbnails) { v -> updateVideo { it.copy(deArrowThumbnails = v) } },
             SettingsEntry.Toggle(id = "video_ryd", title = "Return YouTube Dislike", summary = "Display community-estimated dislike counts", checked = video.rydEnabled) { v -> updateVideo { it.copy(rydEnabled = v) } },
             SettingsEntry.Toggle(id = "video_hide_shorts", title = "Hide Shorts", checked = video.hideShorts) { v -> updateVideo { it.copy(hideShorts = v) } },
+            SettingsEntry.Toggle(id = "video_redirect_shorts_app", title = "Open Shorts in dedicated Shorts app", summary = "Routes YouTube Shorts taps into the phone-only Shorts app with Focus limits", checked = video.redirectShortsToShortsApp) { v -> updateVideo { it.copy(redirectShortsToShortsApp = v) } },
             SettingsEntry.Toggle(id = "video_hide_live", title = "Hide Live Streams", checked = video.hideLive) { v -> updateVideo { it.copy(hideLive = v) } },
             SettingsEntry.Toggle(id = "video_disable_auto_refresh", title = "Disable Auto Feed Refresh", checked = video.disableAutoFeedRefresh) { v -> updateVideo { it.copy(disableAutoFeedRefresh = v) } },
             SettingsEntry.Toggle(id = "video_liquid_glass", title = "Liquid Glass Player UI", checked = video.liquidGlassEnabled) { v -> updateVideo { it.copy(liquidGlassEnabled = v) } },

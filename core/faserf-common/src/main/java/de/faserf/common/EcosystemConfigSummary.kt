@@ -61,6 +61,7 @@ fun FaserfRuntimeConfig.toRedactedSummaryJson(): JSONObject = JSONObject().apply
     put("mdblist_configured", c.mdblistApiKey.isNotBlank())
     put("cinema_icon_enabled", c.cinemaIconEnabled)
     put("video_icon_enabled", c.videoIconEnabled)
+    put("shorts_icon_enabled", c.shortsIconEnabled)
     put("video_backend_preference", c.videoBackendPreference)
     put("youtube_oauth_configured", c.youtubeOAuthJson.isNotBlank())
     put("hide_managed_media_icons", c.hideManagedMediaIcons)

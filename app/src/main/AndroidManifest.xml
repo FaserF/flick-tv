@@ -262,6 +262,13 @@
                 <data android:scheme="https" android:host="www.youtube.com" />
                 <data android:scheme="https" android:host="m.youtube.com" />
                 <data android:scheme="https" android:host="youtu.be" />
+                <data android:scheme="https" android:host="instagram.com" />
+                <data android:scheme="https" android:host="www.instagram.com" />
+                <data android:scheme="https" android:host="tiktok.com" />
+                <data android:scheme="https" android:host="www.tiktok.com" />
+                <data android:scheme="https" android:host="vm.tiktok.com" />
+                <data android:scheme="https" android:host="vt.tiktok.com" />
+                <data android:scheme="https" android:host="m.tiktok.com" />
                 <data android:scheme="https" android:host="t.me" />
                 <data android:scheme="https" android:host="wa.me" />
                 <data android:scheme="https" android:host="imdb.com" />
@@ -357,6 +364,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".ShortsLauncherAlias" android:targetActivity=".MainActivity" android:label="Shorts" android:icon="@drawable/ic_virtual_shorts" android:enabled="false" android:exported="true">
+            <meta-data android:name="faserf.start_surface" android:value="shorts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
         <activity-alias

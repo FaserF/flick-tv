@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shorts_app_title">Shorts</string>
+    <string name="shorts_tab_feed">Feed</string>
+    <string name="shorts_tab_discover">Discover</string>
+    <string name="shorts_tab_saved">Saved</string>
+    <string name="shorts_tab_wellbeing">Focus</string>
+    <string name="shorts_filter_mix">Mix</string>
+    <string name="shorts_filter_youtube">YouTube</string>
+    <string name="shorts_filter_instagram">Reels</string>
+    <string name="shorts_filter_tiktok">TikTok</string>
+    <string name="shorts_phone_only_title">Phone Only</string>
+    <string name="shorts_phone_only_desc">Shorts is optimized for vertical touch swiping on phones and is hidden on TV to keep focus clean.</string>
+    <string name="shorts_open_in_media">Open in Media</string>
+    <string name="shorts_open_in_music">Listen in Music</string>
+    <string name="shorts_less_like_this">Less like this</string>
+    <string name="shorts_block_creator">Block creator</string>
+    <string name="shorts_block_topic">Block topic</string>
+    <string name="shorts_search_hint">Search #shorts or paste Reels/TikTok URL</string>
+    <string name="shorts_saved_empty">No saved shorts yet</string>
+    <string name="shorts_history_empty">No watch history yet</string>
+    <string name="shorts_clear_history">Clear history</string>
+    <string name="shorts_comments">Comments</string>
+    <string name="shorts_comments_empty">No comments loaded</string>
+    <string name="shorts_wellbeing_title">Focus &amp; Limits</string>
+    <string name="shorts_algo_title">My Algorithm (On-Device)</string>
+    <string name="shorts_providers_title">Providers &amp; Login</string>
+    <string name="shorts_anon_youtube">Anonymous Shorts Mode</string>
+    <string name="shorts_onboarding_title">Choose your starting topics</string>
+    <string name="shorts_onboarding_skip">Skip</string>
+    <string name="shorts_onboarding_start">Start feed</string>
+    <string name="shorts_close_app">Close Shorts</string>
+</resources>

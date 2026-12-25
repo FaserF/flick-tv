@@ -56,6 +56,7 @@ object LauncherSoundscapeHost {
         is app.flick.tv.EcosystemOverlay.Media,
         app.flick.tv.EcosystemOverlay.MediaHub,
         is app.flick.tv.EcosystemOverlay.Video,
+        is app.flick.tv.EcosystemOverlay.Shorts,
         -> LauncherSoundSurface.IN_APP_MEDIA
         else -> LauncherSoundSurface.BACKGROUND
     }

@@ -67,6 +67,7 @@ fun NativeVideoHubScreen(
     onBack: () -> Unit,
     onOpenSettings: () -> Unit = {},
     onPlayAudioOnly: ((videoId: String, title: String, streamUrl: String) -> Unit)? = null,
+    onOpenShorts: ((videoId: String?) -> Unit)? = null,
     onSwitchToMusic: ((videoId: String, positionMs: Long, handoffUri: String) -> Unit)? = null,
     initialVideoId: String? = null,
     finishOnEnded: Boolean = false,
@@ -121,7 +122,15 @@ fun NativeVideoHubScreen(
             onBack = controller::closeChannel,
             onToggleSubscribe = { controller.toggleSubscription(activeChannelId, state.activeChannelName) },
             onToggleWhitelist = { controller.toggleChannelWhitelist(activeChannelId, state.activeChannelName) },
-            onPlayVideo = { item -> scope.launch { controller.closeChannel(); controller.playVideoById(item.videoId.ifBlank { item.id }) } },
+            onPlayVideo = { item ->
+                val vid = item.videoId.ifBlank { item.id }
+                if (item.isShort && state.videoSettings.redirectShortsToShortsApp && onOpenShorts != null) {
+                    controller.closeChannel()
+                    onOpenShorts(vid)
+                } else {
+                    scope.launch { controller.closeChannel(); controller.playVideoById(vid) }
+                }
+            },
             onPlayPlaylist = { pl -> scope.launch { controller.closeChannel(); controller.playPlaylist(pl) } },
             onToggleWatchLater = { controller.toggleWatchLater(it) },
             onDownload = { controller.requestDownload(it, audioOnly = false) },
@@ -230,9 +239,25 @@ fun NativeVideoHubScreen(
                         scope.launch { controller.search(state.searchQuery) }
                     }
                 }
+                if (!isTv && onOpenShorts != null) {
+                    androidx.compose.material3.TextButton(
+                        onClick = { onOpenShorts(null) },
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    ) {
+                        Text("Shorts →", color = VideoHubDesign.AccentPurple)
+                    }
+                }
                 SectionContent(
                     state = state, isTv = false, compact = isCompactLandscape,
-                    onPlay = { vid, sec -> scope.launch { controller.playVideoById(vid, startSeconds = sec) } },
+                    onPlay = { vid, sec ->
+                        val allItems = state.recommendedItems + state.subscriptionItems + state.historyItems + state.watchLaterItems
+                        val isShort = allItems.any { (it.videoId.ifBlank { it.id }) == vid && it.isShort }
+                        if (isShort && state.videoSettings.redirectShortsToShortsApp && onOpenShorts != null) {
+                            onOpenShorts(vid)
+                        } else {
+                            scope.launch { controller.playVideoById(vid, startSeconds = sec) }
+                        }
+                    },
                     onPlayPlaylist = { pl -> scope.launch { controller.playPlaylist(pl) } },
                     onPlayOffline = { dl -> controller.playOfflineDownload(dl) },
                     onOpenChannel = openChannel,

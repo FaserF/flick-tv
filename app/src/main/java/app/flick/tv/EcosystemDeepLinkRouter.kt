@@ -124,6 +124,18 @@ internal object EcosystemDeepLinkRouter {
                 else ecosystem.openOverlay(EcosystemOverlay.Music, standalone)
                 true
             }
+            "shorts", "shorts_hub", "reels" -> {
+                val urlOrId = uri.getQueryParameter("url")?.takeIf { it.isNotBlank() }
+                    ?: uri.getQueryParameter("id")?.takeIf { it.isNotBlank() }
+                    ?: uri.getQueryParameter("videoId")?.takeIf { it.isNotBlank() }
+                val provider = uri.getQueryParameter("provider")?.takeIf { it.isNotBlank() }
+                val tab = uri.getQueryParameter("tab")?.takeIf { it.isNotBlank() }
+                ecosystem.openOverlay(
+                    EcosystemOverlay.Shorts(initialUrlOrId = urlOrId, initialProvider = provider, initialTab = tab),
+                    standalone,
+                )
+                true
+            }
             "notification-blocker", "notification_blocker", "notif-blocker" -> {
                 ecosystem.openOverlay(EcosystemOverlay.NotificationBlocker, standalone)
                 true
@@ -157,6 +169,8 @@ internal object EcosystemDeepLinkRouter {
         val h = host.trim().lowercase().removePrefix("www.")
         if (h.isEmpty()) return null
         return when {
+            h == "instagram.com" || h == "m.instagram.com" ||
+                h == "tiktok.com" || h == "m.tiktok.com" || h == "vm.tiktok.com" || h == "vt.tiktok.com" -> "shorts"
             h == "youtube.com" || h == "m.youtube.com" || h == "youtu.be" -> "video"
             h == "music.youtube.com" || h == "open.spotify.com" -> "music"
             h == "t.me" || h == "wa.me" -> "messaging_hub"
@@ -186,6 +200,9 @@ internal object EcosystemDeepLinkRouter {
         val target = resolveHttpTarget(host, privateBaseHost) ?: return null
         val segs = parsed.path.orEmpty().split('/').filter { it.isNotBlank() }
         val query = parseQueryParams(parsed.rawQuery.orEmpty())
+        val isYouTubeShortPath = (host == "youtube.com" || host == "m.youtube.com") &&
+            segs.firstOrNull().equals("shorts", ignoreCase = true)
+        val effectiveTarget = if (isYouTubeShortPath) "shorts" else target
 
         val videoId = when (host) {
             "youtu.be" -> segs.firstOrNull()
@@ -215,7 +232,7 @@ internal object EcosystemDeepLinkRouter {
             else -> null
         }?.takeIf { it.isNotBlank() }
 
-        return ParsedHttpDeepLink(target = target, videoId = videoId, trackId = trackId, movieId = movieId)
+        return ParsedHttpDeepLink(target = effectiveTarget, videoId = videoId, trackId = trackId, movieId = movieId)
     }
 
     private fun parseQueryParams(rawQuery: String): Map<String, String> {
@@ -239,6 +256,20 @@ internal object EcosystemDeepLinkRouter {
     ): Boolean {
         val parsed = parseHttpDeepLink(uri.toString()) ?: return false
         return when (parsed.target) {
+            "shorts" -> {
+                ecosystem.openOverlay(
+                    EcosystemOverlay.Shorts(
+                        initialUrlOrId = parsed.videoId ?: uri.toString(),
+                        initialProvider = when {
+                            uri.host?.contains("instagram", ignoreCase = true) == true -> "instagram"
+                            uri.host?.contains("tiktok", ignoreCase = true) == true -> "tiktok"
+                            else -> "youtube"
+                        },
+                    ),
+                    standalone,
+                )
+                true
+            }
             "video" -> {
                 val vid = parsed.videoId
                 if (!vid.isNullOrBlank()) {

@@ -26,6 +26,7 @@ data class VideoSettingsConfig(
     val deArrowThumbnails: Boolean = true,
     val rydEnabled: Boolean = true,
     val hideShorts: Boolean = false,
+    val redirectShortsToShortsApp: Boolean = false,
     val hideLive: Boolean = false,
     val disableAutoFeedRefresh: Boolean = false,
     val keywordFilters: List<String> = emptyList(),
@@ -68,6 +69,7 @@ data class VideoSettingsConfig(
         put("deArrowThumbnails", deArrowThumbnails)
         put("rydEnabled", rydEnabled)
         put("hideShorts", hideShorts)
+        put("redirectShortsToShortsApp", redirectShortsToShortsApp)
         put("hideLive", hideLive)
         put("disableAutoFeedRefresh", disableAutoFeedRefresh)
         put("keywordFilters", JSONArray(keywordFilters))
@@ -121,6 +123,7 @@ data class VideoSettingsConfig(
                     deArrowThumbnails = obj.optBoolean("deArrowThumbnails", DEFAULT.deArrowThumbnails),
                     rydEnabled = obj.optBoolean("rydEnabled", DEFAULT.rydEnabled),
                     hideShorts = obj.optBoolean("hideShorts", DEFAULT.hideShorts),
+                    redirectShortsToShortsApp = obj.optBoolean("redirectShortsToShortsApp", DEFAULT.redirectShortsToShortsApp),
                     hideLive = obj.optBoolean("hideLive", DEFAULT.hideLive),
                     disableAutoFeedRefresh = obj.optBoolean("disableAutoFeedRefresh", DEFAULT.disableAutoFeedRefresh),
                     keywordFilters = obj.optJSONArray("keywordFilters").toStringList(),

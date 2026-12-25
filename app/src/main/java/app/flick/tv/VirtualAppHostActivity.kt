@@ -167,6 +167,7 @@ private data class VirtualAppMeta(
     companion object {
         fun forSurface(context: Context, rawId: String): VirtualAppMeta = when (rawId.lowercase()) {
             VirtualAppRegistry.CORE_MUSIC -> VirtualAppMeta("Music", R.drawable.ic_virtual_music, 0xFF064E3B.toInt())
+            VirtualAppRegistry.CORE_SHORTS, "shorts", "shorts_hub", "reels" -> VirtualAppMeta("Shorts", R.drawable.ic_virtual_shorts, 0xFF4C0519.toInt())
             VirtualAppRegistry.CORE_MEDIA, VirtualAppRegistry.CORE_CINEMA, "media_hub", "mediahub" -> VirtualAppMeta("Media", R.drawable.ic_virtual_cinema, 0xFF1E1B4B.toInt())
             VirtualAppRegistry.CORE_VIDEO, "video" -> VirtualAppMeta("Media", R.drawable.ic_virtual_cinema, 0xFF1E1B4B.toInt())
             VirtualAppRegistry.CORE_TV_REMOTE, "remote" -> VirtualAppMeta("Remote", R.drawable.ic_virtual_remote, 0xFF083344.toInt())
@@ -190,6 +191,7 @@ private data class VirtualAppMeta(
 
         fun overlayForSurface(rawId: String, intent: Intent?): EcosystemOverlay = when (rawId.lowercase()) {
             VirtualAppRegistry.CORE_MUSIC -> EcosystemOverlay.Music
+            VirtualAppRegistry.CORE_SHORTS, "shorts", "shorts_hub", "reels" -> EcosystemOverlay.Shorts()
             VirtualAppRegistry.CORE_MEDIA -> EcosystemOverlay.Media()
             VirtualAppRegistry.CORE_CINEMA, "media_hub", "mediahub" -> EcosystemOverlay.Media(initialTab = "cinema")
             VirtualAppRegistry.CORE_VIDEO, "video" -> EcosystemOverlay.Media(initialTab = "videos")

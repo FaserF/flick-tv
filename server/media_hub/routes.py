@@ -39,6 +39,7 @@ from .routes_radio import build_radio_router
 from .routes_settings import build_settings_router
 from .routes_sync_outbox import build_sync_outbox_router
 from .routes_synthesis import build_synthesis_router
+from .routes_shorts import build_shorts_router
 from .routes_video import build_video_router
 from .store_models import build_custom_extension_ai_guide
 
@@ -76,6 +77,7 @@ def build_router(state: Any) -> APIRouter:
     router.include_router(build_synthesis_router(state, _get_user, _get_admin))
     router.include_router(build_sync_outbox_router(state, _get_user))
     router.include_router(build_video_router(state, _get_user))
+    router.include_router(build_shorts_router(state, _get_user))
     router.include_router(build_radio_router(_get_user))
     router.include_router(build_lyrics_meaning_router(_get_user))
     router.include_router(build_lyrics_router(state, _get_user))

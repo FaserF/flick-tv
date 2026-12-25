@@ -129,8 +129,10 @@ class EcosystemConfigStore(context: Context) {
         mdblistApiKey = prefs.getString("mdblist_api_key", "").orEmpty(),
         cinemaIconEnabled = prefs.getBoolean("cinema_icon_enabled", true),
         videoIconEnabled = prefs.getBoolean("video_icon_enabled", true),
+        shortsIconEnabled = prefs.getBoolean("shorts_icon_enabled", true),
         videoBackendPreference = prefs.getString("video_backend_preference", "auto").orEmpty().ifBlank { "auto" },
         videoSettingsJson = prefs.getString("video_settings_json", "{}").orEmpty().ifBlank { "{}" },
+        shortsSettingsJson = prefs.getString("shorts_settings_json", "{}").orEmpty().ifBlank { "{}" },
         youtubeOAuthJson = prefs.getString("youtube_oauth_json", "").orEmpty(),
         hideManagedMediaIcons = prefs.getBoolean("hide_managed_media_icons", true),
         morphePortalUrl = prefs.getString("morphe_portal_url", "").orEmpty(),
@@ -276,8 +278,10 @@ class EcosystemConfigStore(context: Context) {
             .putString("mdblist_api_key", next.mdblistApiKey)
             .putBoolean("cinema_icon_enabled", next.cinemaIconEnabled)
             .putBoolean("video_icon_enabled", next.videoIconEnabled)
+            .putBoolean("shorts_icon_enabled", next.shortsIconEnabled)
             .putString("video_backend_preference", next.videoBackendPreference.ifBlank { "auto" })
             .putString("video_settings_json", next.videoSettingsJson.ifBlank { "{}" })
+            .putString("shorts_settings_json", next.shortsSettingsJson.ifBlank { "{}" })
             .putString("youtube_oauth_json", next.youtubeOAuthJson)
             .putBoolean("hide_managed_media_icons", next.hideManagedMediaIcons)
             .putString("morphe_portal_url", next.morphePortalUrl.trimEnd('/'))

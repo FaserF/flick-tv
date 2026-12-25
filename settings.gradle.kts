@@ -34,6 +34,7 @@ include(
     ":feature:media-hub-ecosystem",
     ":feature:cinema",
     ":feature:video-hub",
+    ":feature:shorts-hub",
     ":feature:plugin-store",
     ":feature:antigravity",
     ":feature:launcher-ux",
@@ -94,6 +95,8 @@ if (localPackagesDir.resolve("settings.gradle.kts").exists()) {
             substitute(module("de.faserf:design-tokens")).using(project(":design-tokens"))
             substitute(module("de.faserf:network-core")).using(project(":network-core"))
             substitute(module("de.faserf:ai-transport-core")).using(project(":ai-transport-core"))
+            substitute(module("de.faserf:wellbeing-core")).using(project(":wellbeing-core"))
+            substitute(module("de.faserf:shorts-core")).using(project(":shorts-core"))
         }
     }
 }

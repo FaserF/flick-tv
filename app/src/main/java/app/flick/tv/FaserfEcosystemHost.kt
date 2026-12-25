@@ -95,14 +95,16 @@ class FaserfEcosystemHost(private val context: Context) {
         VideoHubController(gateway = de.faserf.videohub.NativeVideoHubGateway(context.applicationContext, configStore, ComponentName(context.applicationContext, LauncherNotificationListenerService::class.java), { configStore.current.mediaHubUrl }, { configStore.current.mediaHubToken }), initialPreferredBackend = configStore.current.videoBackendPreference)
     }
     val shortsHubController: de.faserf.shortshub.ShortsHubController by lazy {
-        val vault = de.faserf.videoengine.auth.VideoAuthVault(context.applicationContext)
-        val innerTube = de.faserf.videoengine.innertube.InnerTubeClient(accessTokenProvider = { vault.loadSession()?.accessToken.orEmpty() })
+        val appCtx = context.applicationContext
+        val vault = de.faserf.videoengine.auth.VideoAuthVault(de.faserf.videoengine.auth.SharedPrefsVideoKeyValueStore.createEncrypted(appCtx, "faserf_video_oauth_vault"))
+        val library = de.faserf.videoengine.auth.LocalVideoLibraryStore(de.faserf.videoengine.auth.SharedPrefsVideoKeyValueStore.createEncrypted(appCtx, "faserf_video_library"))
+        val innerTube = de.faserf.videoengine.innertube.InnerTubeClient(accessTokenProvider = { vault.currentSession()?.accessToken.orEmpty() })
         de.faserf.shortshub.ShortsHubController(
-            storageDir = File(context.applicationContext.filesDir, "shorts_hub"),
+            storageDir = File(appCtx.filesDir, "shorts_hub"),
             innerTube = innerTube,
-            sessionVault = de.faserf.shortshub.providers.EncryptedProviderSessionVault(context.applicationContext),
-            hasYouTubeVaultAuth = { vault.loadSession()?.accessToken?.isNotBlank() == true },
-            localVideoLibrary = de.faserf.videoengine.auth.LocalVideoLibraryStore(context.applicationContext),
+            sessionVault = de.faserf.shortshub.providers.EncryptedProviderSessionVault(appCtx),
+            hasYouTubeVaultAuth = { vault.currentSession()?.accessToken?.isNotBlank() == true },
+            localVideoLibrary = library,
             hermesUrlProvider = { configStore.current.hermesHubUrl.ifBlank { configStore.current.hermesUrl } },
             hermesTokenProvider = { configStore.current.hermesToken },
             mediaHubUrlProvider = { configStore.current.mediaHubUrl },

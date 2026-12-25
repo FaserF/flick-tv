@@ -55,6 +55,38 @@ object InnerTubeParsers {
         return cards.values.toList() to continuation
     }
 
+    /** Parses `reel/reel_watch_sequence` responses into ordered Short [VideoFeedCard] entries. */
+    fun parseReelWatchSequence(json: JSONObject): Pair<List<VideoFeedCard>, String> {
+        val cards = LinkedHashMap<String, VideoFeedCard>()
+        val entries = json.optJSONArray("entries")
+        if (entries != null) {
+            for (i in 0 until entries.length()) {
+                val cmd = entries.optJSONObject(i)?.optJSONObject("command")
+                val watch = cmd?.optJSONObject("reelWatchEndpoint") ?: continue
+                val id = watch.optString("videoId").trim()
+                if (id.isEmpty()) continue
+                val thumbs = watch.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
+                val thumbUrl = bestThumbnailUrl(thumbs).ifBlank { "https://i.ytimg.com/vi/$id/hqdefault.jpg" }
+                val title = readText(watch.optJSONObject("overlay")?.optJSONObject("reelPlayerOverlayRenderer")?.optJSONObject("reelPlayerHeaderSupportedRenderers")?.optJSONObject("reelPlayerHeaderRenderer")?.optJSONObject("reelTitleText"))
+                cards.putIfAbsent(
+                    id,
+                    VideoFeedCard(
+                        id = id,
+                        title = title,
+                        channelName = "",
+                        thumbnailUrl = thumbUrl,
+                        isShort = true,
+                        badge = "SHORTS",
+                    ),
+                )
+            }
+        }
+        val (extra, cont) = parseFeedResponse(json)
+        extra.forEach { cards.putIfAbsent(it.id, it.copy(isShort = true)) }
+        val nextCont = json.optString("continuationEndpoint").ifBlank { cont }
+        return cards.values.toList() to nextCont
+    }
+
     fun parsePlayerResponse(
         json: JSONObject,
         clientProfile: String = "",

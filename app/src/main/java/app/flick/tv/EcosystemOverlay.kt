@@ -8,6 +8,11 @@ sealed interface EcosystemOverlay {
     data class Media(val initialTab: String? = null, val initialItemId: String? = null, val serverId: String? = null, val initialVideoId: String? = null) : EcosystemOverlay
     data class Cinema(val initialItemId: String? = null, val serverId: String? = null) : EcosystemOverlay
     data object Music : EcosystemOverlay
+    data class Shorts(
+        val initialUrlOrId: String? = null,
+        val initialProvider: String? = null,
+        val initialTab: String? = null,
+    ) : EcosystemOverlay
     data class Video(val initialVideoId: String? = null, val finishOnEnded: Boolean = false) : EcosystemOverlay
     data object MediaHub : EcosystemOverlay
     data class LauncherSettings(

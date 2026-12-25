@@ -197,8 +197,10 @@ object EcosystemConfigKeys {
         "mdblist_api_key" -> c.mdblistApiKey
         "cinema_icon_enabled" -> c.cinemaIconEnabled
         "video_icon_enabled" -> c.videoIconEnabled
+        "shorts_icon_enabled" -> c.shortsIconEnabled
         "video_backend_preference" -> c.videoBackendPreference
         "video_settings_json" -> c.videoSettingsJson
+        "shorts_settings_json" -> c.shortsSettingsJson
         "youtube_oauth_json" -> c.youtubeOAuthJson
         "hide_managed_media_icons" -> c.hideManagedMediaIcons
         "dbf_base_url" -> c.dbfBaseUrl

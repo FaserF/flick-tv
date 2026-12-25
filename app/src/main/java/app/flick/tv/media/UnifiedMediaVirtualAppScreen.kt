@@ -327,6 +327,11 @@ fun UnifiedMediaVirtualAppScreen(
                         onBack = { activeTab = UnifiedMediaTab.FOR_YOU },
                         onOpenSettings = onOpenSettings,
                         onPlayAudioOnly = { vid, title, url -> EcosystemGlueHelpers.handoffVideoToAudioPlayer(ecosystem, vid, title, url) },
+                        onOpenShorts = if (!isTv) { vid ->
+                            ecosystem.openOverlay(
+                                EcosystemOverlay.Shorts(initialUrlOrId = vid, initialProvider = "youtube"),
+                            )
+                        } else null,
                         initialVideoId = activeVideoId,
                     )
                     UnifiedMediaTab.STREAMING -> StreamingHubScreen(

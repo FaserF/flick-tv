@@ -81,6 +81,7 @@ MEDIA_HUB_PREFIXES: tuple[str, ...] = (
     "/api/v1/ecosystem/",
     "/api/v1/sync/",
     "/api/v1/video/",
+    "/api/v1/shorts/",
     "/api/v1/cinema/",
     "/api/v1/guides/",
     "/api/v1/settings/",
@@ -121,6 +122,8 @@ HOP_BY_HOP_HEADERS = frozenset(
 def resolve_upstream(path: str, media_url: str, hermes_url: str) -> tuple[str, str]:
     """Return ``(service_name, base_url)`` for a given request path."""
     if path == "/api/mcp/music" or path.startswith("/api/mcp/music/"):
+        return ("hermes_hub", hermes_url.rstrip("/"))
+    if path.startswith(("/api/v1/shorts/vector/", "/api/v1/shorts/wellbeing/")):
         return ("hermes_hub", hermes_url.rstrip("/"))
     for prefix in MEDIA_HUB_PREFIXES:
         if path == prefix.rstrip("/") or path.startswith(prefix):

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shorts_app_title">Shorts</string>
+    <string name="shorts_tab_feed">Feed</string>
+    <string name="shorts_tab_discover">Entdecken</string>
+    <string name="shorts_tab_saved">Gespeichert</string>
+    <string name="shorts_tab_wellbeing">Fokus</string>
+    <string name="shorts_filter_mix">Mix</string>
+    <string name="shorts_filter_youtube">YouTube</string>
+    <string name="shorts_filter_instagram">Reels</string>
+    <string name="shorts_filter_tiktok">TikTok</string>
+    <string name="shorts_phone_only_title">Nur für Phone</string>
+    <string name="shorts_phone_only_desc">Shorts ist auf vertikales Wischen am Phone optimiert und auf dem TV ausgeblendet.</string>
+    <string name="shorts_open_in_media">In Media öffnen</string>
+    <string name="shorts_open_in_music">In Music hören</string>
+    <string name="shorts_less_like_this">Weniger davon</string>
+    <string name="shorts_block_creator">Creator blockieren</string>
+    <string name="shorts_block_topic">Thema blockieren</string>
+    <string name="shorts_search_hint">#shorts suchen oder Reels/TikTok-URL einfügen</string>
+    <string name="shorts_saved_empty">Noch keine Shorts gespeichert</string>
+    <string name="shorts_history_empty">Noch kein Verlauf vorhanden</string>
+    <string name="shorts_clear_history">Verlauf löschen</string>
+    <string name="shorts_comments">Kommentare</string>
+    <string name="shorts_comments_empty">Keine Kommentare geladen</string>
+    <string name="shorts_wellbeing_title">Fokus &amp; Limits</string>
+    <string name="shorts_algo_title">Mein Algorithmus (Lokal)</string>
+    <string name="shorts_providers_title">Anbieter &amp; Login</string>
+    <string name="shorts_anon_youtube">Anonymer Shorts-Modus</string>
+    <string name="shorts_onboarding_title">Wähle deine Start-Themen</string>
+    <string name="shorts_onboarding_skip">Überspringen</string>
+    <string name="shorts_onboarding_start">Feed starten</string>
+    <string name="shorts_close_app">Shorts schließen</string>
+</resources>

@@ -48,35 +48,96 @@ class InnerTubeClient(
         browseId: String = "FEwhat_to_watch",
         continuation: String = "",
         profileId: String = "",
+        anonymousOverride: Boolean = false,
     ): Pair<List<VideoFeedCard>, String> {
-        val profile = resolveProfile(resolvePreferredProfileId(profileId))
+        val profile = resolveProfile(resolvePreferredProfileId(profileId, anonymousOverride))
         val payload = JSONObject().apply {
             put("context", buildContextJson(profile))
             if (continuation.isNotBlank()) put("continuation", continuation) else put("browseId", browseId)
         }
-        val json = post("browse", payload, profile) ?: return emptyList<VideoFeedCard>() to ""
+        val json = post("browse", payload, profile, anonymousOverride) ?: return emptyList<VideoFeedCard>() to ""
         return InnerTubeParsers.parseFeedResponse(json)
+    }
+
+    /** Fetches the YouTube Shorts browse feed (`FEshorts`) with a `#shorts` search seed fallback. */
+    suspend fun browseShortsFeed(
+        continuation: String = "",
+        anonymousOverride: Boolean = false,
+    ): Pair<List<VideoFeedCard>, String> {
+        val (cards, next) = browse("FEshorts", continuation = continuation, anonymousOverride = anonymousOverride)
+        if (cards.isNotEmpty() || continuation.isNotBlank()) return cards to next
+        return search("#shorts", anonymousOverride = anonymousOverride)
+    }
+
+    /** Fetches YouTube's `reel/reel_watch_sequence` queue for seamless vertical swiping. */
+    suspend fun reelWatchSequence(
+        sequenceParams: String = "",
+        continuation: String = "",
+        anonymousOverride: Boolean = false,
+    ): Pair<List<VideoFeedCard>, String> {
+        val profile = resolveProfile(if (anonymousOverride) "WEB" else resolvePreferredProfileId("", false))
+        val payload = JSONObject().apply {
+            put("context", buildContextJson(profile))
+            if (sequenceParams.isNotBlank()) put("sequenceParams", sequenceParams)
+            if (continuation.isNotBlank()) put("continuation", continuation)
+        }
+        val json = post("reel/reel_watch_sequence", payload, profile, anonymousOverride)
+            ?: return browseShortsFeed(continuation, anonymousOverride)
+        val parsed = InnerTubeParsers.parseReelWatchSequence(json)
+        return if (parsed.first.isNotEmpty()) parsed else browseShortsFeed(continuation, anonymousOverride)
+    }
+
+    /** Resolves a single YouTube Short via `reel/reel_item_watch` with fallback to [player]. */
+    suspend fun reelItemWatch(
+        videoId: String,
+        params: String = "",
+        anonymousOverride: Boolean = false,
+    ): VideoPlaybackBundle? {
+        val profile = resolveProfile(if (anonymousOverride) "ANDROID_VR" else resolvePreferredProfileId("ANDROID_VR", false))
+        val payload = JSONObject().apply {
+            put("context", buildContextJson(profile))
+            put(
+                "playerRequest",
+                JSONObject().apply {
+                    put("videoId", videoId)
+                    put("contentCheckOk", true)
+                    put("racyCheckOk", true)
+                },
+            )
+            if (params.isNotBlank()) put("params", params)
+        }
+        val json = post("reel/reel_item_watch", payload, profile, anonymousOverride)
+        val playerObj = json?.optJSONObject("playerResponse") ?: json
+        if (playerObj != null) {
+            val parsed = InnerTubeParsers.parsePlayerResponse(playerObj, clientProfile = profile.id)
+            if (parsed != null && (parsed.videoStreams.any { it.url.isNotBlank() } || parsed.hlsManifestUrl.isNotBlank())) {
+                return solveBundleChallenges(parsed)
+            }
+        }
+        return player(videoId, anonymousOverride = anonymousOverride)
     }
 
     suspend fun search(
         query: String,
         continuation: String = "",
         profileId: String = "",
+        anonymousOverride: Boolean = false,
     ): Pair<List<VideoFeedCard>, String> {
-        val profile = resolveProfile(resolvePreferredProfileId(profileId))
+        val profile = resolveProfile(resolvePreferredProfileId(profileId, anonymousOverride))
         val payload = JSONObject().apply {
             put("context", buildContextJson(profile))
             if (continuation.isNotBlank()) put("continuation", continuation) else put("query", query)
         }
-        val json = post("search", payload, profile) ?: return emptyList<VideoFeedCard>() to ""
+        val json = post("search", payload, profile, anonymousOverride) ?: return emptyList<VideoFeedCard>() to ""
         return InnerTubeParsers.parseFeedResponse(json)
     }
 
     suspend fun player(
         videoId: String,
         profileOrder: List<String> = emptyList(),
+        anonymousOverride: Boolean = false,
     ): VideoPlaybackBundle? {
-        val hasToken = accessTokenProvider().isNotBlank()
+        val hasToken = !anonymousOverride && accessTokenProvider().isNotBlank()
         val effectiveOrder = profileOrder.ifEmpty {
             YouTubeClientProfiles.playbackFallbackOrder(authenticated = hasToken).map { it.id }
         }
@@ -103,7 +164,7 @@ class InnerTubeClient(
                     put("serviceIntegrityDimensions", JSONObject().put("poToken", poToken))
                 }
             }
-            val json = post("player", payload, profile) ?: continue
+            val json = post("player", payload, profile, anonymousOverride) ?: continue
             val status = json.optJSONObject("playabilityStatus")?.optString("status").orEmpty()
             if (status.isNotEmpty() && !status.equals("OK", ignoreCase = true)) {
                 FaserfLogger.d(TAG, "Profile ${profile.id} returned playabilityStatus=$status for $videoId")
@@ -173,10 +234,10 @@ class InnerTubeClient(
         incognito = incognito,
     )
 
-    internal fun resolvePreferredProfileId(requestedProfileId: String): String {
+    internal fun resolvePreferredProfileId(requestedProfileId: String, anonymousOverride: Boolean = false): String {
         val trimmed = requestedProfileId.trim()
         if (trimmed.isNotEmpty()) return trimmed
-        if (accessTokenProvider().isNotBlank()) {
+        if (!anonymousOverride && accessTokenProvider().isNotBlank()) {
             return configStore.current().highestPriorityOAuthProfile()?.id ?: "TVHTML5"
         }
         return "WEB"
@@ -249,6 +310,7 @@ class InnerTubeClient(
         endpoint: String,
         payload: JSONObject,
         profile: InnerTubeClientProfile,
+        anonymousOverride: Boolean = false,
     ): JSONObject? = withContext(Dispatchers.IO) {
         val baseUrl = configStore.current().innertubeBaseUrl.trimEnd('/')
         val url = "$baseUrl/$endpoint?prettyPrint=false"
@@ -265,7 +327,7 @@ class InnerTubeClient(
             .post(payload.toString().toRequestBody(jsonMediaType))
         if (profile.userAgent.isNotBlank()) reqBuilder.header("User-Agent", profile.userAgent)
         if (visitor.isNotBlank()) reqBuilder.header("X-Goog-Visitor-Id", visitor)
-        val token = accessTokenProvider().trim()
+        val token = if (anonymousOverride) "" else accessTokenProvider().trim()
         if (token.isNotBlank() && profile.supportsOAuth) {
             reqBuilder.header("Authorization", "Bearer $token")
         }
