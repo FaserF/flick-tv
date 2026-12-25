@@ -240,7 +240,7 @@ fun TvHeroBrowseZone(
             activeIndex = activeIndex,
             highlighted = highlighted,
             visible = visible,
-            modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 0.dp),
+            modifier = Modifier.padding(start = 8.dp, bottom = 6.dp),
         )
         if (showHighlight) {
             Text(
@@ -393,7 +393,7 @@ class HeroWallpaperController(
             focusRequester = focusRequester,
             onMoveUp = onMoveUp,
             onMoveDown = onMoveDown,
-            modifier = Modifier.padding(start = 42.dp, top = 92.dp).width(560.dp).height(116.dp),
+            modifier = Modifier.padding(start = 42.dp, top = 74.dp).width(560.dp).height(104.dp),
         )
     }
 

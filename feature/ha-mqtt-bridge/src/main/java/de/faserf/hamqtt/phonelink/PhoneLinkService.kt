@@ -67,7 +67,14 @@ class PhoneLinkService : Service() {
         scope.launch { transportLoop() }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        runCatching { startSafeForeground(withMediaProjection = false) }.onFailure { err ->
+            FaserfLogger.w(TAG, "startForeground failed in onStartCommand: ${err.message}")
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        return START_STICKY
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -217,6 +224,7 @@ class PhoneLinkService : Service() {
         @Volatile private var instance: PhoneLinkService? = null
 
         fun start(context: Context) {
+            if (instance != null) return
             runCatching {
                 val intent = Intent(context, PhoneLinkService::class.java)
                 context.startForegroundService(intent)

@@ -129,9 +129,9 @@ fun SeerrWallpaperBackdrop(
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .graphicsLayer { alpha = metaAlpha }
-                            .padding(start = 48.dp, top = 112.dp, end = 48.dp)
+                            .padding(start = 48.dp, top = 80.dp, end = 48.dp)
                             .widthIn(max = 560.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -152,8 +152,8 @@ fun SeerrWallpaperBackdrop(
                             current.title,
                             style = TextStyle(
                                 color = Color.White,
-                                fontSize = 24.sp,
-                                lineHeight = 28.sp,
+                                fontSize = 22.sp,
+                                lineHeight = 26.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 shadow = shadow,
                             ),
@@ -196,9 +196,9 @@ fun SeerrWallpaperMetadataOverlay(
         Column(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(start = 48.dp, top = 112.dp, end = 48.dp)
+                .padding(start = 48.dp, top = 80.dp, end = 48.dp)
                 .widthIn(max = 560.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             val isAmbient = item.source.equals("ambient", ignoreCase = true)
             Row(
@@ -230,8 +230,8 @@ fun SeerrWallpaperMetadataOverlay(
                 item.title,
                 style = TextStyle(
                     color = Color.White,
-                    fontSize = 24.sp,
-                    lineHeight = 28.sp,
+                    fontSize = 22.sp,
+                    lineHeight = 26.sp,
                     fontWeight = FontWeight.SemiBold,
                     shadow = shadow,
                 ),

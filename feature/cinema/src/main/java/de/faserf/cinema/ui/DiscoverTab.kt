@@ -148,13 +148,15 @@ fun DiscoverTab(
         contentPadding = PaddingValues(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        hero?.let { spotlight ->
-            item {
-                HeroSpotlightCard(
-                    item = spotlight,
-                    onPlay = { onPlayItem(spotlight, null) },
-                    onDetails = { onOpenItem(spotlight) },
-                )
+        if (!hideContinueWatching) {
+            hero?.let { spotlight ->
+                item {
+                    HeroSpotlightCard(
+                        item = spotlight,
+                        onPlay = { onPlayItem(spotlight, null) },
+                        onDetails = { onOpenItem(spotlight) },
+                    )
+                }
             }
         }
 
@@ -267,7 +269,7 @@ private fun HeroSpotlightCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(270.dp)
+            .height(300.dp)
             .padding(horizontal = 20.dp, vertical = 12.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(CinemaColors.SurfaceElevated),
@@ -290,18 +292,18 @@ private fun HeroSpotlightCard(
             ),
         )
         Column(
-            modifier = Modifier.align(Alignment.BottomStart).padding(22.dp).fillMaxWidth(0.75f),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.align(Alignment.BottomStart).padding(20.dp).fillMaxWidth(0.88f),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(item.seriesName?.takeIf { it.isNotBlank() } ?: item.name, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.seriesName?.takeIf { it.isNotBlank() } ?: item.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             CinemaBadgeRow(item.badges)
             item.overview?.let {
                 Text(it, color = Color(0xDDFFFFFF), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(2.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onPlay) { Text(if (item.playbackPositionMs > 0L) "Resume" else "Play") }
-                OutlinedButton(onClick = onDetails) { Text(stringResource(R.string.cinema_details), color = Color.White) }
+                Button(onClick = onPlay) { Text(if (item.playbackPositionMs > 0L) "Resume" else "Play", maxLines = 1, softWrap = false) }
+                OutlinedButton(onClick = onDetails) { Text(stringResource(R.string.cinema_details), color = Color.White, maxLines = 1, softWrap = false) }
             }
         }
     }

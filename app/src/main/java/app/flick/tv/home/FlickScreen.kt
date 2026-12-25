@@ -36,6 +36,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -211,10 +212,10 @@ fun FlickScreen(
     val visibleRowKeys = remember(orderedRows, hiddenRows, child, state.settings.showContinue, smartFeed.isNotEmpty(), state.continueItems.isNotEmpty(), jellyfinRecs.isNotEmpty(), seerrTrending.isNotEmpty(), videoSubscriptions.isNotEmpty(), videoRecommended.isNotEmpty(), state.previewChannels.isNotEmpty(), tvInputIds.isNotEmpty()) {
         computeVisibleHomeRowKeys(orderedRows, hiddenRows, child, state.settings.showContinue, smartFeed.isNotEmpty(), state.continueItems.isNotEmpty(), jellyfinRecs.isNotEmpty(), seerrTrending.isNotEmpty(), videoSubscriptions.isNotEmpty(), videoRecommended.isNotEmpty(), state.previewChannels.isNotEmpty(), tvInputIds.isNotEmpty())
     }
-    LaunchedEffect(homeListState, activeRowKey, visibleRowKeys) {
+    val heroMetaHidePx = with(LocalDensity.current) { 48.dp.roundToPx() }
+    LaunchedEffect(homeListState, heroMetaHidePx) {
         snapshotFlow {
-            val onFirstRow = activeRowKey == visibleRowKeys.firstOrNull()
-            onFirstRow || (homeListState.firstVisibleItemIndex == 0 && homeListState.firstVisibleItemScrollOffset < 220)
+            homeListState.firstVisibleItemIndex == 0 && homeListState.firstVisibleItemScrollOffset < heroMetaHidePx
         }
             .distinctUntilChanged()
             .collect(onHeroMetaVisible)

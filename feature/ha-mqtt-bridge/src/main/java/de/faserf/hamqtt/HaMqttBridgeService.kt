@@ -152,10 +152,16 @@ class HaMqttBridgeService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        intent?.getStringExtra("config_patch_json")?.let { raw ->
-            runCatching {
-                configStore.applyJsonPatch(JSONObject(raw))
-                registerMqttHandlers()
+        if (!promoteForeground()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (::configStore.isInitialized) {
+            intent?.getStringExtra("config_patch_json")?.let { raw ->
+                runCatching {
+                    configStore.applyJsonPatch(JSONObject(raw))
+                    registerMqttHandlers()
+                }
             }
         }
         return START_STICKY
@@ -476,11 +482,16 @@ class HaMqttBridgeService : Service() {
 
         fun start(context: Context, configPatchJson: String? = null, force: Boolean = false) {
             if (!force && !shouldRunOnDevice(context)) return
+            if (instance != null && configPatchJson.isNullOrBlank()) return
             val intent = Intent(context, HaMqttBridgeService::class.java).apply {
                 if (!configPatchJson.isNullOrBlank()) putExtra("config_patch_json", configPatchJson)
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
-            else context.startService(intent)
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
+                else context.startService(intent)
+            }.onFailure { err ->
+                de.faserf.common.FaserfLogger.w("BridgeService", "Deferred HaMqttBridgeService start: ${err.message}", err)
+            }
         }
     }
 }

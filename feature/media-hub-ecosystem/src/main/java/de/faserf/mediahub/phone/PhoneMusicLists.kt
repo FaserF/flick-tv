@@ -109,22 +109,29 @@ internal fun DiscoverList(
     onOpenSettings: (() -> Unit)? = null,
 ) {
     if (tracks.isEmpty()) {
+        val authRequired = error.contains("401") || error.contains("403") ||
+            error.contains("sign-in", ignoreCase = true) || error.contains("token", ignoreCase = true)
         val needsSetup = error.contains("not configured", ignoreCase = true) || error.isBlank()
+        val actionableSetup = needsSetup || authRequired
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             FaserfServiceSetupCard(
                 icon = Icons.Rounded.MusicNote,
-                title = if (needsSetup) "Connect music sources" else "No tracks loaded yet",
+                title = when {
+                    authRequired -> "Reconnect Media Hub"
+                    needsSetup -> "Connect music sources"
+                    else -> "No tracks loaded yet"
+                },
                 body = if (needsSetup) {
                     "Connect Media Hub or Jellyfin/Emby in Settings to stream Spotify, YouTube Music, SoundCloud and your library."
                 } else {
                     error
                 },
-                primaryActionLabel = if (needsSetup && onOpenSettings != null) stringResource(R.string.media_configure) else stringResource(R.string.media_retry),
+                primaryActionLabel = if (actionableSetup && onOpenSettings != null) stringResource(R.string.media_configure) else stringResource(R.string.media_retry),
                 onPrimaryAction = {
-                    if (needsSetup && onOpenSettings != null) onOpenSettings() else onRetry?.invoke()
+                    if (actionableSetup && onOpenSettings != null) onOpenSettings() else onRetry?.invoke()
                 },
-                secondaryActionLabel = if (needsSetup && onOpenSettings != null && onRetry != null) stringResource(R.string.media_retry) else null,
-                onSecondaryAction = if (needsSetup && onOpenSettings != null) onRetry else null,
+                secondaryActionLabel = if (actionableSetup && onOpenSettings != null && onRetry != null) stringResource(R.string.media_retry) else null,
+                onSecondaryAction = if (actionableSetup && onOpenSettings != null) onRetry else null,
                 accentColor = accentColor,
             )
         }

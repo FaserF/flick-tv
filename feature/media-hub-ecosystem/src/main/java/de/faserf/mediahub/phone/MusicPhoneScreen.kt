@@ -291,8 +291,12 @@ fun MusicPhoneScreen(
                             .distinctBy { "${it.source}:${it.id}" }
 
                         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (configStore != null && configStore.current.mediaHubConfigured) {
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (configStore != null && configStore.current.mediaHubConfigured && (combined.isNotEmpty() || !ui.catalogError.contains("401"))) {
+                                LazyRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentPadding = PaddingValues(end = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
                                     items(listOf("Focus", "Chill", "Workout", "Synth", "Energy")) { mood ->
                                         FilterChip(
                                             selected = activeMood == mood,

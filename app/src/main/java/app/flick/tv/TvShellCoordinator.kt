@@ -217,7 +217,7 @@ internal fun TvShellCoordinator(
     }
 
     CompositionLocalProvider(LocalFaserfTvGraphicsTier provides tvTier) {
-    ProvideFaserfTvPivotScroll(anchorFraction = 0.35f) {
+    ProvideFaserfTvPivotScroll(anchorFraction = if (selectedTab == LauncherTab.ForYou) 0.46f else 0.35f) {
     Box(
         modifier = app.flick.tv.home.applyHeroWallpaperGlobalKeys(Modifier.fillMaxSize(), selectedTab == LauncherTab.ForYou && (heroBrowse?.count ?: 0) > 1 && selectedMediaDetail == null) { heroBrowse?.step(it) }.onPreviewKeyEvent { ev ->
             if (ev.type == KeyEventType.KeyDown) markUserActivity()
@@ -230,8 +230,11 @@ internal fun TvShellCoordinator(
         ) { tab, isTabActive ->
             val activeBinder: ((() -> Unit) -> Unit)? = if (isTabActive) ({ fn -> focusTabAction = fn }) else null
             if (tab == LauncherTab.ForYou) {
+                val effectiveTvState = (if (ecoCfg.appsOnlyMode) state.copy(continueItems = emptyList(), previewChannels = emptyList()) else state.copy(continueItems = mergedContinue)).let { base ->
+                    if (tuning.uiCompact && !base.settings.compactTiles) base.copy(settings = base.settings.copy(compactTiles = true)) else base
+                }
                 FlickScreen(
-                    state = if (ecoCfg.appsOnlyMode) state.copy(continueItems = emptyList(), previewChannels = emptyList()) else state.copy(continueItems = mergedContinue),
+                    state = effectiveTvState,
                     actions = tvHomeActions,
                     smartFeed = if (ecoCfg.appsOnlyMode) emptyList() else smartFeed,
                     rowOrder = if (ecoCfg.appsOnlyMode) listOf("your_apps") else rowOrder,

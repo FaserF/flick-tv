@@ -349,11 +349,7 @@ internal fun MainActivityRootContent(
                                     onChooseWallpaperFolder = actions.chooseWallpaperFolder,
                                 )
                             }
-                            if (isPhoneOverlay) {
-                                Box(Modifier.fillMaxSize().background(Color(0xFF060913))) { overlayContent() }
-                            } else {
-                                overlayContent()
-                            }
+                            Box(Modifier.fillMaxSize().background(Color(0xFF060913))) { overlayContent() }
                         }
                     }
                     }
