@@ -10,12 +10,16 @@ import android.content.IntentFilter
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
+import android.media.RingtoneManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.CallLog
+import android.telecom.TelecomManager
 import android.telephony.SmsManager
 import de.faserf.common.FaserfLogger
 import de.faserf.hamqtt.AccessibilityRpcHelper
@@ -68,6 +72,7 @@ object PhoneLinkRpcDispatcher {
             .put("dnd_mode", if (dnd) "on" else "off")
             .put("model", Build.MODEL.orEmpty())
             .put("android_version", Build.VERSION.RELEASE.orEmpty())
+            .put("app", "de.fabiseitz.launcher")
             .put("notifications_granted", LauncherNotificationListenerService.instance != null)
             .put("accessibility_granted", LauncherAccessibilityService.instance != null)
             .put("protected_app_active", LauncherAccessibilityService.instance?.isProtectedForeground() == true)
@@ -78,7 +83,10 @@ object PhoneLinkRpcDispatcher {
         PhoneLinkEventBus.log("rpc:$m", params.toString().take(120))
         return when (m) {
             "ping" -> JSONObject().put("ok", true).put("ts", System.currentTimeMillis() / 1000)
-            "telemetry", "get_telemetry" -> collectTelemetry(context)
+            "telemetry", "get_telemetry", "get_status", "status", "wake_sync" -> collectTelemetry(context)
+            "ring_device", "find_phone" -> ringDevice(context)
+            "end_call" -> endCall(context)
+            "answer_call" -> answerCall(context)
             "get_logs" -> JSONObject().put("ok", true).put("logs", PhoneLinkEventBus.getLogs(params.optInt("limit", 50)))
             "notification_list" -> {
                 val list = NotificationActionHelper.listActiveNotifications(
@@ -377,5 +385,44 @@ object PhoneLinkRpcDispatcher {
             ?: return JSONObject().put("ok", false).put("error", "app not found")
         context.startActivity(intent)
         return JSONObject().put("ok", true)
+    }
+
+    private fun ringDevice(context: Context): JSONObject {
+        return runCatching {
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val rt = RingtoneManager.getRingtone(context, uri)
+                ?: return JSONObject().put("ok", false).put("error", "no ringtone")
+            rt.play()
+            Handler(Looper.getMainLooper()).postDelayed({ runCatching { rt.stop() } }, 4_000L)
+            JSONObject().put("ok", true).put("ringing", true)
+        }.getOrElse { err -> JSONObject().put("ok", false).put("error", err.message ?: "ring failed") }
+    }
+
+    @Suppress("DEPRECATION", "MissingPermission")
+    private fun endCall(context: Context): JSONObject {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            return JSONObject().put("ok", false).put("error", "requires API 28+")
+        }
+        val tm = context.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
+            ?: return JSONObject().put("ok", false).put("error", "no telecom service")
+        return runCatching {
+            val ok = tm.endCall()
+            JSONObject().put("ok", ok)
+        }.getOrElse { err ->
+            JSONObject().put("ok", false).put("error", err.message ?: "ANSWER_PHONE_CALLS permission required")
+        }
+    }
+
+    @Suppress("DEPRECATION", "MissingPermission")
+    private fun answerCall(context: Context): JSONObject {
+        val tm = context.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
+            ?: return JSONObject().put("ok", false).put("error", "no telecom service")
+        return runCatching {
+            tm.acceptRingingCall()
+            JSONObject().put("ok", true)
+        }.getOrElse { err ->
+            JSONObject().put("ok", false).put("error", err.message ?: "ANSWER_PHONE_CALLS permission required")
+        }
     }
 }

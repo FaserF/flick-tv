@@ -112,6 +112,17 @@ class PhoneLinkConfigStore(context: Context) {
         get() = prefs.getStringSet("muted_packages", emptySet()).orEmpty()
         set(value) = prefs.edit().putStringSet("muted_packages", value).apply()
 
+    fun syncFromEcosystem(hermesBaseUrl: String, hermesToken: String) {
+        val normalizedUrl = normalizeHubUrl(hermesBaseUrl)
+        if (hubUrl.isBlank() && normalizedUrl.isNotBlank()) {
+            hubUrl = normalizedUrl
+        }
+        val cleanToken = hermesToken.trim()
+        if (hubToken.isBlank() && cleanToken.isNotBlank()) {
+            hubToken = cleanToken
+        }
+    }
+
     fun getPairedLanTokens(): Set<String> = prefs.getStringSet("lan_tokens", emptySet()).orEmpty()
 
     fun addPairedLanToken(token: String) {
@@ -139,5 +150,7 @@ class PhoneLinkConfigStore(context: Context) {
 
     companion object {
         private const val PREFS_NAME = "faserf_phone_link_prefs"
+
+        fun normalizeHubUrl(raw: String): String = raw.trim().trimEnd('/')
     }
 }

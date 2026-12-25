@@ -31,7 +31,11 @@ fun FaserfPlaybackController.refreshHomeAndLibrary() {
         val shelves = if (homeRes.ok) MediaHubCatalogParser.parseHomeShelves(homeRes.body) else emptyList()
         val lib = if (libRes.ok) MediaHubCatalogParser.parseLibraryTracks(libRes.body) else emptyList()
         val err = if (!homeRes.ok && !libRes.ok && multiShelves.isEmpty() && lib.isEmpty()) {
-            "Could not reach Media Hub (HTTP ${homeRes.code})."
+            if (homeRes.code == 401 || homeRes.code == 403) {
+                "Media Hub sign-in required (HTTP ${homeRes.code}). Check token in Settings."
+            } else {
+                "Could not reach Media Hub (HTTP ${homeRes.code})."
+            }
         } else ""
         _uiState.value = _uiState.value.copy(
             homeShelves = shelves,

@@ -217,8 +217,12 @@ class PhoneLinkService : Service() {
         @Volatile private var instance: PhoneLinkService? = null
 
         fun start(context: Context) {
-            val intent = Intent(context, PhoneLinkService::class.java)
-            context.startForegroundService(intent)
+            runCatching {
+                val intent = Intent(context, PhoneLinkService::class.java)
+                context.startForegroundService(intent)
+            }.onFailure { err ->
+                FaserfLogger.w(TAG, "Deferred PhoneLinkService start: ${err.message}")
+            }
         }
 
         fun promoteMediaProjectionAndAttach(context: Context, resultCode: Int, data: Intent) {

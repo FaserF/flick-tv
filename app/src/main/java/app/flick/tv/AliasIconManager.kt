@@ -151,7 +151,6 @@ object AliasIconManager {
         setEnabled(context, ALIAS_TV_REMOTE, desired.tvRemote)
         setEnabled(context, ALIAS_CINEMA, desired.cinema)
         setEnabled(context, ALIAS_MUSIC, desired.music)
-        setEnabled(context, ALIAS_VIDEO, desired.video)
         setEnabled(context, ALIAS_HERMES, desired.hermes)
         val coreManifests = VirtualAppRegistry.coreApps.map(::manifestWithResources)
         shortcutBridge(context).publishDynamicShortcuts(coreManifests)
@@ -193,6 +192,10 @@ object AliasIconManager {
             PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         }
         return runCatching {
+            val declared = runCatching {
+                pm.getActivityInfo(component, PackageManager.MATCH_DISABLED_COMPONENTS)
+            }.getOrNull()
+            if (declared == null) return true
             if (pm.getComponentEnabledSetting(component) != desired) {
                 pm.setComponentEnabledSetting(component, desired, PackageManager.DONT_KILL_APP)
             }

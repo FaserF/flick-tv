@@ -28,4 +28,13 @@ class PhoneLinkRpcTest {
         val logs = PhoneLinkEventBus.getLogs(10)
         assertFalse(logs.length() == 0)
     }
+
+    @Test
+    fun `normalizeHubUrl trims whitespace and trailing slashes`() {
+        org.junit.Assert.assertEquals(
+            "https://hub.example.invalid",
+            PhoneLinkConfigStore.normalizeHubUrl("  https://hub.example.invalid///  "),
+        )
+        org.junit.Assert.assertEquals("", PhoneLinkConfigStore.normalizeHubUrl("   "))
+    }
 }
