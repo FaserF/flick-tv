@@ -128,8 +128,8 @@ fun HeroWallpaperIndicator(
     if (count <= 1) return
     val targetAlpha = when {
         !visible -> 0f
-        highlighted -> 0.92f
-        else -> 0.34f
+        highlighted -> 0.98f
+        else -> 0.56f
     }
     val alpha by animateFloatAsState(targetAlpha, tween(200), label = "heroIndicatorAlpha")
     if (alpha <= 0.01f) return
@@ -242,6 +242,19 @@ fun TvHeroBrowseZone(
             visible = visible,
             modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 0.dp),
         )
+        if (showHighlight) {
+            Text(
+                text = if (item.source.equals("ambient", ignoreCase = true)) "◀ ▶ Browse  ·  OK Next" else "◀ ▶ Browse  ·  OK Details",
+                color = Color.White.copy(alpha = 0.88f),
+                fontSize = 10.sp,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 10.dp, bottom = 6.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0x99020617))
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+        }
     }
 }
 
@@ -380,7 +393,7 @@ class HeroWallpaperController(
             focusRequester = focusRequester,
             onMoveUp = onMoveUp,
             onMoveDown = onMoveDown,
-            modifier = Modifier.padding(start = 42.dp, top = 104.dp).width(560.dp).height(132.dp),
+            modifier = Modifier.padding(start = 42.dp, top = 92.dp).width(560.dp).height(116.dp),
         )
     }
 
@@ -416,31 +429,50 @@ fun rememberHeroWallpaperController(
     sourceMode: WallpaperSourceMode,
     intervalSeconds: Int,
     onFallbackAdvance: () -> Unit,
+    currentFallbackUrl: String = "",
+    currentFallbackTitle: String = "",
+    currentFallbackCredit: String = "",
 ): HeroWallpaperController {
     val browse = rememberHeroWallpaperBrowseState()
     val controller = remember(browse) { HeroWallpaperController(browse) { ecoCfg.recManualScrollPauseSec } }
     val recAvailable = ecoCfg.seerrConnected || (ecoCfg.jellyfinUrl.isNotBlank() && ecoCfg.jellyfinApiKey.isNotBlank())
-    controller.sourceActive = sourceMode == WallpaperSourceMode.Seerr && recAvailable
+    val isSingleStatic = sourceMode == WallpaperSourceMode.Local || sourceMode == WallpaperSourceMode.Url
+    val poolItems = remember(sourceMode, currentFallbackUrl, currentFallbackTitle, currentFallbackCredit) {
+        de.faserf.common.UnifiedWallpaperStore.poolAsHeroItems(currentFallbackUrl, currentFallbackTitle, currentFallbackCredit)
+    }
+    controller.sourceActive = !isSingleStatic
     var lastRecKey by remember { mutableStateOf<Any?>(null) }
 
-    val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(sourceMode, recAvailable, ecoCfg.seerrUserOverride, ecoCfg.recommendation) {
-        if (sourceMode == WallpaperSourceMode.Seerr && recAvailable) {
+    LaunchedEffect(sourceMode, recAvailable, ecoCfg.seerrUserOverride, ecoCfg.recommendation, poolItems) {
+        if (isSingleStatic) {
+            controller.items = emptyList()
+            browse.clampTo(0)
+            return@LaunchedEffect
+        }
+        val useRecs = recAvailable && (sourceMode == WallpaperSourceMode.Seerr || sourceMode == WallpaperSourceMode.All)
+        if (useRecs) {
             val nextKey = Triple(ecoCfg.seerrUrl, ecoCfg.seerrUserOverride, ecoCfg.recommendation)
             val force = lastRecKey != null && lastRecKey != nextKey
             lastRecKey = nextKey
-            controller.items = SeerrWallpaperEngine.fetchRecommendations(ecoCfg, forceRefresh = force)
-            browse.clampTo(controller.items.size)
+            val recs = SeerrWallpaperEngine.fetchRecommendations(ecoCfg, forceRefresh = force)
+            controller.items = when {
+                sourceMode == WallpaperSourceMode.Seerr && recs.isNotEmpty() -> recs
+                sourceMode == WallpaperSourceMode.All && recs.isNotEmpty() -> (recs + poolItems).distinctBy { it.backdropUrl }
+                else -> poolItems
+            }
+        } else {
+            controller.items = poolItems
         }
+        browse.clampTo(controller.items.size)
     }
     CarouselAutoRotateEffect(
-        enabled = true,
-        itemCount = if (sourceMode == WallpaperSourceMode.Seerr) controller.items.size else 2,
+        enabled = !isSingleStatic,
+        itemCount = controller.items.size,
         intervalSeconds = intervalSeconds,
         isHighlighted = controller.isHeroHighlighted,
         remainingPauseMs = browse::remainingPauseMs,
         onAdvance = {
-            if (sourceMode == WallpaperSourceMode.Seerr && controller.items.isNotEmpty()) {
+            if (controller.items.size > 1) {
                 browse.step(1, controller.items.size, 0)
             } else {
                 onFallbackAdvance()

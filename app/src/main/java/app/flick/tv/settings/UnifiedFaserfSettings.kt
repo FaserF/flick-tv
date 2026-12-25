@@ -91,6 +91,7 @@ fun UnifiedFaserfSettingsHost(
     val isTv = BuildConfig.TV_ONLY || !DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride)
     var showCredits by remember { mutableStateOf(false) }
     var editingMpvConf by remember { mutableStateOf(false) }
+    var editingLibraryBadges by remember { mutableStateOf(false) }
     var editingRecFilter by remember { mutableStateOf<RecFilterField?>(null) }
     var editingVideoFilter by remember { mutableStateOf<VideoFilterField?>(null) }
     var editingNewsletterEmail by remember { mutableStateOf(false) }
@@ -152,7 +153,12 @@ fun UnifiedFaserfSettingsHost(
             onOpenIssueReporter = { eco?.openOverlay(app.flick.tv.EcosystemOverlay.IssueReporter) },
             onMessage = onMessage,
         )
-        val cinemaSection = buildCinemaSection(cinemaSettings, onUpdateCinemaSettings, onOpenCinema, exportCinemaJson, importCinemaJson, onEditMpvConf = { editingMpvConf = true })
+        val cinemaSection = buildCinemaSection(
+            cinemaSettings, onUpdateCinemaSettings, onOpenCinema, exportCinemaJson, importCinemaJson,
+            onEditMpvConf = { editingMpvConf = true },
+            libraryBadgeMappingSummary = de.faserf.common.JellyfinLibraryBadgeMapper.formatSummary(cfg.jellyfinLibraryBadgeMappings),
+            onEditLibraryBadges = { editingLibraryBadges = true },
+        )
         val subtitlesSection = buildCinemaSubtitlesSection(cinemaSettings, onUpdateCinemaSettings)
         val videoSection = buildVideoBackendSection(
             context = context,
@@ -421,31 +427,24 @@ fun UnifiedFaserfSettingsHost(
     if (showCredits) {
         OpenSourceCreditsDialog(onDismiss = { showCredits = false })
     }
+    if (editingLibraryBadges) {
+        LibraryBadgeMappingDialog(
+            currentSpec = cfg.jellyfinLibraryBadgeMappings,
+            onDismiss = { editingLibraryBadges = false },
+            onSave = { newSpec ->
+                configStore.update { it.copy(jellyfinLibraryBadgeMappings = newSpec) }
+                editingLibraryBadges = false
+                onMessage("Library badge mapping saved")
+            },
+        )
+    }
     if (editingMpvConf) {
-        var draft by remember(cinemaSettings.mpvCustomConfig) { mutableStateOf(cinemaSettings.mpvCustomConfig) }
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { editingMpvConf = false },
-            title = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(de.faserf.cinema.R.string.cinema_mpv_conf)) },
-            text = {
-                androidx.compose.material3.OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    minLines = 5,
-                    maxLines = 12,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    val sanitized = de.faserf.cinema.player.CinemaTrackAndSyncHelper.sanitizeMpvConf(draft)
-                    onUpdateCinemaSettings { it.copy(mpvCustomConfig = sanitized) }
-                    editingMpvConf = false
-                }) { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(android.R.string.ok)) }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { editingMpvConf = false }) {
-                    androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(android.R.string.cancel))
-                }
+        MpvConfEditDialog(
+            initialConfig = cinemaSettings.mpvCustomConfig,
+            onDismiss = { editingMpvConf = false },
+            onSave = { sanitized ->
+                onUpdateCinemaSettings { it.copy(mpvCustomConfig = sanitized) }
+                editingMpvConf = false
             },
         )
     }

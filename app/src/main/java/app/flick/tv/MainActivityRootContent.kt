@@ -200,9 +200,15 @@ internal fun MainActivityRootContent(
                             val context = LocalContext.current
                             val isPhoneMode = remember(ecoCfg.formFactorOverride) { DeviceModeHelper.isPhoneMode(context, ecoCfg.formFactorOverride) }
                             val unifiedWall by UnifiedWallpaperStore.state.collectAsStateWithLifecycle()
-                            val heroBrowse = rememberHeroWallpaperController(ecoCfg, unifiedWall.sourceMode, unifiedWall.intervalSeconds) {
-                                UnifiedWallpaperStore.advanceFallback(context)
-                            }
+                            val heroBrowse = rememberHeroWallpaperController(
+                                ecoCfg = ecoCfg,
+                                sourceMode = unifiedWall.sourceMode,
+                                intervalSeconds = unifiedWall.intervalSeconds,
+                                onFallbackAdvance = { UnifiedWallpaperStore.advanceFallback(context) },
+                                currentFallbackUrl = unifiedWall.currentUrl,
+                                currentFallbackTitle = unifiedWall.currentTitle,
+                                currentFallbackCredit = unifiedWall.currentCredit,
+                            )
                             var focusedContinueBackdrop by remember { mutableStateOf<SeerrWallpaperItem?>(null) }
                             var heroMetaVisible by remember { mutableStateOf(true) }
                             heroBrowse.isFocusedContinue = focusedContinueBackdrop != null
@@ -212,16 +218,28 @@ internal fun MainActivityRootContent(
                             LaunchedEffect(isPhoneMode) { configureWindowMode(isPhoneMode) }
                             val activeSeerr = heroBrowse.activeItem
                             val dynamicBackdrop = if (!isPhoneMode) focusedContinueBackdrop ?: activeSeerr else activeSeerr
+                            val prefetchUrls = remember(heroBrowse.items, heroBrowse.browse.index) {
+                                val list = heroBrowse.items
+                                if (list.size <= 1) emptyList()
+                                else {
+                                    val idx = heroBrowse.browse.index.coerceIn(0, list.lastIndex)
+                                    listOf(
+                                        list[(idx + 1) % list.size].backdropUrl,
+                                        list[(idx - 1 + list.size) % list.size].backdropUrl,
+                                    ).filter { it.isNotBlank() }.distinct()
+                                }
+                            }
                             val bgUrl = if (unifiedWall.sourceMode == WallpaperSourceMode.Local) state.displayedWallpaperUri ?: unifiedWall.currentUrl
                             else unifiedWall.currentUrl.ifBlank { state.displayedWallpaperUri }
                             LauncherBackdropHost(
                                 dynamicBackdrop = dynamicBackdrop, staticBgUrl = bgUrl, isPhoneMode = isPhoneMode,
                                 isFocusedContinue = focusedContinueBackdrop != null && !isPhoneMode,
-                                showHeroMeta = selectedTab == LauncherTab.ForYou && heroMetaVisible,
+                                showHeroMeta = selectedTab == LauncherTab.ForYou && (heroMetaVisible || heroBrowse.isHeroHighlighted),
                                 backdropProgress = { phoneBackdropProvider() },
                                 browseDirection = heroBrowse.browse.direction,
                                 dimAmount = state.wallpaperSettings.dimAmount, blurAmount = state.wallpaperSettings.blurAmount,
                                 parallaxFraction = { phoneParallaxProvider() },
+                                prefetchUrls = prefetchUrls,
                             )
                             if (isPhoneMode) {
                                 val phoneHomeShortcut by homeShortcutVersion.collectAsStateWithLifecycle()

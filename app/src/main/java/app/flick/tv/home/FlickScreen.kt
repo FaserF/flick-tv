@@ -151,8 +151,11 @@ fun FlickScreen(
     LaunchedEffect(activeRowKey) {
         if (activeRowKey !in setOf("continue_watching", "jellyfin_recs", "seerr_trending")) onContinueFocus(null)
     }
-    LaunchedEffect(homeListState) {
-        snapshotFlow { homeListState.firstVisibleItemIndex == 0 && homeListState.firstVisibleItemScrollOffset < 40 }
+    LaunchedEffect(homeListState, activeRowKey) {
+        snapshotFlow {
+            val onFirstRow = activeRowKey == visibleRowKeys.firstOrNull()
+            onFirstRow || (homeListState.firstVisibleItemIndex == 0 && homeListState.firstVisibleItemScrollOffset < 220)
+        }
             .distinctUntilChanged()
             .collect(onHeroMetaVisible)
     }

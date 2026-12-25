@@ -52,7 +52,9 @@ fun HomeClockHeader(
         OsDateTimeFormat.formatTime(context, now)
     }
     val dateText = remember(now, configuration) {
-        OsDateTimeFormat.formatShortDate(context, now)
+        val locale = configuration.locales.get(0) ?: java.util.Locale.getDefault()
+        val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEdMMM")
+        java.text.SimpleDateFormat(pattern, locale).format(now)
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -119,10 +121,10 @@ fun HomeClockHeader(
             text = timeText,
             style = TextStyle(
                 color = Color.White,
-                fontSize = 46.sp,
-                lineHeight = 46.sp,
+                fontSize = 40.sp,
+                lineHeight = 40.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = (-1.2).sp,
+                letterSpacing = (-1.0).sp,
                 fontFeatureSettings = "tnum",
                 shadow = shadow,
             ),

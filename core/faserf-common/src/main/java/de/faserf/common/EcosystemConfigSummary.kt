@@ -36,6 +36,7 @@ fun FaserfRuntimeConfig.toRedactedSummaryJson(): JSONObject = JSONObject().apply
     put("home_row_order", c.homeRowOrder)
     put("home_top_spacer_dp", c.homeTopSpacerDp)
     put("jellyfin_client_package", c.jellyfinClientPackage)
+    put("jellyfin_library_badge_mappings", c.jellyfinLibraryBadgeMappings)
     put("tv_widgets_tab_enabled", c.tvWidgetsTabEnabled)
     put("wol_mac", c.wolMac)
     put("media_hub_native_enabled", c.mediaHubNativeEnabled)

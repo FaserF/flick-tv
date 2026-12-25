@@ -17,6 +17,7 @@ data class UnifiedMinusOneMediaItem(
     val serverId: String = "",
     val progress: Float = 0f,
     val videoIdForPreview: String? = null,
+    val libraryName: String = "",
 )
 
 /**
@@ -58,6 +59,8 @@ object UnifiedContinueMerger {
                     progress = entry.progress,
                     subtitle = entry.subtitle.ifBlank { entry.badgeLabel.ifBlank { "Cinema" } },
                     remainingMinutes = rem,
+                    libraryName = entry.libraryName,
+                    sourceKind = "cinema",
                 ),
             )
         }
@@ -74,6 +77,7 @@ object UnifiedContinueMerger {
                     intentUri = "faserf-app://video/play?videoId=${URLEncoder.encode(vidId, "UTF-8")}",
                     progress = 0f,
                     subtitle = vid.channelName.orEmpty().ifBlank { "Video" },
+                    sourceKind = "video",
                 ),
             )
         }
@@ -93,6 +97,7 @@ object UnifiedContinueMerger {
                     intentUri = "faserf-app://music?trackId=${URLEncoder.encode(track.id, "UTF-8")}",
                     progress = 0f,
                     subtitle = listOf(track.artist, "Music").filter { it.isNotBlank() }.joinToString(" · "),
+                    sourceKind = "music",
                 ),
             )
         }
@@ -123,6 +128,7 @@ object UnifiedContinueMerger {
                     payloadId = e.id,
                     serverId = e.serverId,
                     progress = e.progress,
+                    libraryName = e.libraryName,
                 ),
             )
         }

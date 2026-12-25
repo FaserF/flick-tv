@@ -171,6 +171,35 @@ object UnifiedWallpaperStore {
         return _state.value
     }
 
+    fun poolAsHeroItems(currentUrl: String = "", currentTitle: String = "", currentCredit: String = ""): List<SeerrWallpaperItem> {
+        val base = FALLBACK_POOL.mapIndexed { idx, (url, title, credit) ->
+            SeerrWallpaperItem(
+                id = "ambient_$idx",
+                title = title,
+                overview = credit,
+                backdropUrl = url,
+                recommendedFor = "AMBIENT 4K",
+                mediaType = "ambient",
+                source = "ambient",
+            )
+        }
+        return if (currentUrl.isNotBlank() && base.none { it.backdropUrl == currentUrl }) {
+            listOf(
+                SeerrWallpaperItem(
+                    id = "ambient_current",
+                    title = currentTitle.ifBlank { "Featured Wallpaper" },
+                    overview = currentCredit.ifBlank { "4K Ambient" },
+                    backdropUrl = currentUrl,
+                    recommendedFor = "AMBIENT 4K",
+                    mediaType = "ambient",
+                    source = "ambient",
+                ),
+            ) + base
+        } else {
+            base
+        }
+    }
+
     fun summaryJson(context: Context): JSONObject {
         val st = get(context)
         return JSONObject()

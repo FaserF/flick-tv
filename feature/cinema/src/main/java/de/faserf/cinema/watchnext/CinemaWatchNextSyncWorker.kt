@@ -71,13 +71,20 @@ class CinemaWatchNextSyncWorker(
         }
         entries.forEach { (item, type) ->
             runCatching {
-                val deepLink = FaserfDeepLinks.build(
+                val baseDeepLink = FaserfDeepLinks.build(
                     FaserfDeepLink.CinemaPlay(
                         itemId = item.id,
                         serverId = item.serverId,
                         startMs = item.playbackPositionMs.takeIf { it > 0L },
                     ),
                 )
+                val lib = item.libraryName?.trim().orEmpty()
+                val deepLink = if (lib.isNotBlank()) {
+                    val sep = if (baseDeepLink.contains('?')) '&' else '?'
+                    "$baseDeepLink${sep}lib=${Uri.encode(lib)}"
+                } else {
+                    baseDeepLink
+                }
                 val intent = Intent(Intent.ACTION_VIEW, Uri.parse(deepLink)).setPackage(applicationContext.packageName)
                 val builder = WatchNextProgram.Builder()
                     .setType(

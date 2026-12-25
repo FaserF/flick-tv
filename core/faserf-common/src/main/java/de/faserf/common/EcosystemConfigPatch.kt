@@ -72,6 +72,11 @@ internal object EcosystemConfigPatch {
             hiddenHomeRows = obj.optString("hidden_home_rows", cur.hiddenHomeRows),
             homeTopSpacerDp = obj.optInt("home_top_spacer_dp", cur.homeTopSpacerDp).coerceIn(48, 340),
             jellyfinClientPackage = obj.optString("jellyfin_client_package", cur.jellyfinClientPackage),
+            jellyfinLibraryBadgeMappings = if (obj.has("jellyfin_library_badge_mappings")) {
+                obj.optString("jellyfin_library_badge_mappings", cur.jellyfinLibraryBadgeMappings)
+            } else {
+                cur.jellyfinLibraryBadgeMappings
+            },
             tvMediaTabEnabled = obj.optBoolean("tv_media_tab_enabled", cur.tvMediaTabEnabled),
             tvHomeTabEnabled = obj.optBoolean("tv_home_tab_enabled", cur.tvHomeTabEnabled),
             tvHermesTabEnabled = obj.optBoolean("tv_hermes_tab_enabled", cur.tvHermesTabEnabled),

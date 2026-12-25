@@ -68,11 +68,22 @@ internal fun AppCard(
                 modifier = if (app.artworkIsBanner) Modifier.fillMaxSize() else Modifier.size(44.dp).align(Alignment.Center),
             )
         } else {
-            Text(
-                app.name,
-                modifier = Modifier.align(Alignment.Center).padding(12.dp),
-                style = MaterialTheme.typography.titleMedium,
-            )
+            Column(
+                modifier = Modifier.align(Alignment.Center).padding(horizontal = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    app.name,
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
         }
         if (moving) Icon(Icons.Default.SwapHoriz, "Moving ${app.name}", Modifier.align(Alignment.BottomCenter).padding(6.dp))
     }
@@ -316,8 +327,22 @@ internal fun ContinueCard(
                 }
             }
         }
-        val sourceLabel = remember(item.packageName) {
-            app.flick.tv.apps.AndroidCatalogue.humanizePackageLabel(item.packageName)
+        val badgeSpec = ecoCfg?.jellyfinLibraryBadgeMappings ?: de.faserf.common.JellyfinLibraryBadgeMapper.DEFAULT_MAPPING_SPEC
+        val sourceLabel = remember(item.packageName, item.intentUri, item.libraryName, item.sourceKind, badgeSpec) {
+            val uriStr = item.intentUri
+            val isOwnPkg = item.packageName == context.packageName
+            when {
+                item.sourceKind == "cinema" || uriStr.startsWith("faserf-app://cinema") || (isOwnPkg && item.libraryName.isNotBlank()) -> {
+                    val uriLib = if (item.libraryName.isBlank() && uriStr.contains("lib=")) {
+                        runCatching { android.net.Uri.parse(uriStr).getQueryParameter("lib").orEmpty() }.getOrDefault("")
+                    } else item.libraryName
+                    de.faserf.common.JellyfinLibraryBadgeMapper.resolveJellyfinBadge(uriLib, badgeSpec)
+                }
+                item.sourceKind == "video" || uriStr.startsWith("faserf-app://video") -> "Video"
+                item.sourceKind == "music" || uriStr.startsWith("faserf-app://music") -> "Music"
+                isOwnPkg -> de.faserf.common.JellyfinLibraryBadgeMapper.resolveJellyfinBadge(item.libraryName, badgeSpec)
+                else -> app.flick.tv.apps.AndroidCatalogue.humanizePackageLabel(item.packageName)
+            }
         }
         Box(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.64f).background(

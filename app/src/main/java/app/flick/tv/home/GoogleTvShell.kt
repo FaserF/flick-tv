@@ -110,14 +110,14 @@ internal fun shouldCollapseActiveTab(isActive: Boolean, isFocused: Boolean = fal
 internal fun topBarGradientStops(isScrolled: Boolean): Array<Pair<Float, Color>> =
     if (isScrolled) {
         arrayOf(
-            0.0f to Color(0x80020617),
-            0.55f to Color(0x38020617),
+            0.0f to Color(0xB8020617),
+            0.72f to Color(0x4D020617),
             1.0f to Color.Transparent,
         )
     } else {
         arrayOf(
-            0.0f to Color(0x55020617),
-            0.60f to Color(0x1C020617),
+            0.0f to Color(0x66020617),
+            0.65f to Color(0x1E020617),
             1.0f to Color.Transparent,
         )
     }
@@ -221,16 +221,13 @@ fun GoogleTvTopTabs(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .then(
-                if (isScrolled) Modifier.tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(0.dp), baseFill = Color(0x88020617))
-                else Modifier.background(Brush.verticalGradient(colorStops = topBarGradientStops(isScrolled))),
-            ),
+            .background(Brush.verticalGradient(colorStops = topBarGradientStops(isScrolled))),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 76.dp)
-                .padding(horizontal = 36.dp, vertical = 12.dp)
+                .heightIn(min = 72.dp)
+                .padding(horizontal = 36.dp, vertical = 10.dp)
                 .onPreviewKeyEvent { event ->
                     if (
                         !showOverflowMenu &&
@@ -253,8 +250,12 @@ fun GoogleTvTopTabs(
                 modifier = Modifier
                     .weight(1f)
                     .graphicsLayer { alpha = navAlpha }
-                    .horizontalFadingEdges(stripState, startFade = 12.dp, endFade = 28.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .let { m ->
+                        if (stripState.canScrollForward || stripState.canScrollBackward) {
+                            m.horizontalFadingEdges(stripState, startFade = 10.dp, endFade = 10.dp)
+                        } else m
+                    },
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 itemsIndexed(headerSlots, key = { _, slot -> slot.id }) { _, slot ->
@@ -262,8 +263,8 @@ fun GoogleTvTopTabs(
                     val isSlotFocused = focusedSlotId == slot.id
                     val bgColor by animateColorAsState(
                         targetValue = when {
-                            isSlotFocused -> Color(0xE6FFFFFF)
-                            isSlotActive -> M3ExpressiveTokens.GlassHairline
+                            isSlotFocused -> Color(0xF2FFFFFF)
+                            isSlotActive -> Color(0x26FFFFFF)
                             else -> Color.Transparent
                         },
                         animationSpec = FaserfMotion.tabPill(),
@@ -273,7 +274,7 @@ fun GoogleTvTopTabs(
                         targetValue = when {
                             isSlotFocused -> Color(0xFF0B1120)
                             isSlotActive -> Color.White
-                            else -> Color(0xB8E2E8F0)
+                            else -> Color(0xCCE2E8F0)
                         },
                         animationSpec = FaserfMotion.tabPill(),
                         label = "slotColor_${slot.id}",
@@ -285,7 +286,7 @@ fun GoogleTvTopTabs(
                                 else onSelect(slot.primaryTab)
                             },
                             modifier = Modifier
-                                .height(38.dp)
+                                .height(36.dp)
                                 .focusRequester(requesterFor(slot.id))
                                 .onFocusChanged { f ->
                                     if (f.isFocused) focusedSlotId = slot.id
@@ -295,28 +296,28 @@ fun GoogleTvTopTabs(
                             colors = ClickableSurfaceDefaults.colors(
                                 containerColor = bgColor,
                                 contentColor = labelColor,
-                                focusedContainerColor = Color(0xE6FFFFFF),
+                                focusedContainerColor = Color(0xF2FFFFFF),
                                 focusedContentColor = Color(0xFF0B1120),
                             ),
                             border = ClickableSurfaceDefaults.border(
-                                border = if (isSlotActive && !isSlotFocused) Border(BorderStroke(0.8.dp, Color(0x52FFFFFF)), shape = CircleShape) else Border.None,
-                                focusedBorder = Border(BorderStroke(1.dp, Color.White), shape = CircleShape),
+                                border = Border.None,
+                                focusedBorder = Border.None,
                             ),
                             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
                         ) {
                             Row(
-                                modifier = Modifier.height(38.dp).padding(horizontal = 13.dp),
+                                modifier = Modifier.height(36.dp).padding(horizontal = 11.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
                                 Icon(
                                     imageVector = slot.icon,
                                     contentDescription = if (isSlotActive && !isSlotFocused) slot.label else null,
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(15.dp),
                                 )
                                 Text(
                                     text = slot.label,
-                                    fontSize = 13.5.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = if (isSlotActive || isSlotFocused) FontWeight.SemiBold else FontWeight.Medium,
                                     maxLines = 1,
                                     softWrap = false,
@@ -350,7 +351,7 @@ fun GoogleTvTopTabs(
             // Pinned right utility cluster: NEVER pushed off-screen.
             Row(
                 modifier = Modifier.graphicsLayer { alpha = navAlpha },
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (showMiniPlayer) {

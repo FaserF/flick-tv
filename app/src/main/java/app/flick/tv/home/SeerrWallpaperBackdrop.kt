@@ -200,19 +200,30 @@ fun SeerrWallpaperMetadataOverlay(
                 .widthIn(max = 560.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
+            val isAmbient = item.source.equals("ambient", ignoreCase = true)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 MetaChip(
-                    if (isFocusedContinue) "CONTINUE WATCHING" else "FOR ${item.recommendedFor.uppercase()}",
-                    if (isFocusedContinue) Color(0xE638BDF8) else Color(0xD9F8FAFC),
-                    Color(0xFF020617),
+                    when {
+                        isFocusedContinue -> "CONTINUE WATCHING"
+                        isAmbient -> "4K AMBIENT"
+                        else -> "FOR ${item.recommendedFor.uppercase()}"
+                    },
+                    when {
+                        isFocusedContinue -> Color(0xE638BDF8)
+                        isAmbient -> Color(0xB80F172A)
+                        else -> Color(0xD9F8FAFC)
+                    },
+                    if (isAmbient) Color(0xFFE2E8F0) else Color(0xFF020617),
                 )
-                if (item.rating.isNotBlank()) MetaChip("★ ${item.rating}", Color(0xEEF5C518), Color(0xFF020617))
-                if (item.year.isNotBlank()) MetaChip(item.year, Color(0x990B1221), Color.White)
-                item.genres.take(2).forEach { g ->
-                    MetaChip(g, Color(0x770B1221), Color(0xFFE2E8F0))
+                if (!isAmbient && item.rating.isNotBlank()) MetaChip("★ ${item.rating}", Color(0xEEF5C518), Color(0xFF020617))
+                if (!isAmbient && item.year.isNotBlank()) MetaChip(item.year, Color(0x990B1221), Color.White)
+                if (!isAmbient) {
+                    item.genres.take(2).forEach { g ->
+                        MetaChip(g, Color(0x770B1221), Color(0xFFE2E8F0))
+                    }
                 }
             }
             Text(

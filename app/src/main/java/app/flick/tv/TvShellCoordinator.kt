@@ -293,11 +293,18 @@ internal fun TvShellCoordinator(
 
         // Render Hero Carousel focus zone above FlickScreen so D-Pad focus stays reliably on the carousel.
         heroBrowse?.TvHost(
-            visible = selectedTab == LauncherTab.ForYou && heroMetaVisible && selectedMediaDetail == null,
+            visible = selectedTab == LauncherTab.ForYou && (heroMetaVisible || heroBrowse.isHeroHighlighted) && selectedMediaDetail == null,
             onUserActivity = markUserActivity,
             onMoveUp = { markUserActivity(); headerFocusTrigger++ },
             onMoveDown = { markUserActivity(); focusTabAction?.invoke() },
-        ) { item -> mediaRequestStatus = ""; selectedMediaDetail = app.flick.tv.home.seerrWallpaperToMediaDetail(item) }
+        ) { item ->
+            if (item.source.equals("ambient", ignoreCase = true)) {
+                heroBrowse.step(1)
+            } else {
+                mediaRequestStatus = ""
+                selectedMediaDetail = app.flick.tv.home.seerrWallpaperToMediaDetail(item)
+            }
+        }
 
         val miniPlayerFlow = remember(ecosystem.playbackController) {
             ecosystem.playbackController.uiState
@@ -332,7 +339,7 @@ internal fun TvShellCoordinator(
                     runCatching { heroBrowse.focusRequester.requestFocus(); true }.getOrDefault(false)
                 if (!focusedHero) focusTabAction?.invoke()
             },
-            onOpenTvInputs = { showTvInputsDialog = true },
+            onOpenTvInputs = if (connectedTvInputs.isNotEmpty()) ({ showTvInputsDialog = true }) else null,
             onOpenSearch = { ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "search")) },
             playbackController = ecosystem.playbackController,
             videoHubController = ecosystem.videoHubController,

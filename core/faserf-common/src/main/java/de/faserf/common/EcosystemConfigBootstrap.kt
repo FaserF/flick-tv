@@ -160,6 +160,7 @@ internal object EcosystemConfigBootstrap {
             s("hidden_home_rows", prev.hiddenHomeRows, next.hiddenHomeRows)
             i("home_top_spacer_dp", prev.homeTopSpacerDp, next.homeTopSpacerDp.coerceIn(48, 340))
             s("jellyfin_client_package", prev.jellyfinClientPackage, next.jellyfinClientPackage)
+            s("jellyfin_library_badge_mappings", prev.jellyfinLibraryBadgeMappings, next.jellyfinLibraryBadgeMappings)
             b("tv_media_tab_enabled", prev.tvMediaTabEnabled, next.tvMediaTabEnabled)
             b("tv_home_tab_enabled", prev.tvHomeTabEnabled, next.tvHomeTabEnabled)
             b("tv_hermes_tab_enabled", prev.tvHermesTabEnabled, next.tvHermesTabEnabled)

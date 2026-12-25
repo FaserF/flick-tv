@@ -237,8 +237,10 @@ fun UnifiedMediaVirtualAppScreen(
             IconButton(onClick = { showSearch = !showSearch }) {
                 Icon(Icons.Rounded.Search, contentDescription = "Global Search", tint = MaterialTheme.colorScheme.onSurface)
             }
-            IconButton(onClick = { ecosystem.openOverlay(EcosystemOverlay.Music) }) {
-                Icon(Icons.Rounded.LibraryMusic, contentDescription = "Open Music", tint = MaterialTheme.colorScheme.onSurface)
+            if (isTv) {
+                IconButton(onClick = { ecosystem.openOverlay(EcosystemOverlay.Music) }) {
+                    Icon(Icons.Rounded.LibraryMusic, contentDescription = "Open Music", tint = MaterialTheme.colorScheme.onSurface)
+                }
             }
             IconButton(onClick = { showCastSheet = true }) {
                 Icon(
@@ -249,6 +251,9 @@ fun UnifiedMediaVirtualAppScreen(
             }
         },
         overflowMenuContent = { dismiss ->
+            if (!isTv) {
+                DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.LibraryMusic, null) }, text = { Text("Open Music") }, onClick = { dismiss(); ecosystem.openOverlay(EcosystemOverlay.Music) })
+            }
             DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Storage, null) }, text = { Text("Servers & Vault") }, onClick = { dismiss(); showVaultWizard = true })
             DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.VideoLibrary, null) }, text = { Text("Requests (Seerr)") }, onClick = { dismiss(); activeTab = UnifiedMediaTab.CINEMA; cinemaSubMode = "explore" })
             DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Download, null) }, text = { Text(stringResource(R.string.media_downloads)) }, onClick = { dismiss(); activeTab = UnifiedMediaTab.LIVE_OFFLINE; liveOfflineMode = "downloads" })

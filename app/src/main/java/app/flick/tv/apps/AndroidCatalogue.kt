@@ -265,6 +265,9 @@ class AndroidCatalogue(context: Context) {
                     val fallbackArt = if (thumb != null && poster != null && thumb != poster) poster else null
                     val uri = cursor.getString(5) ?: continue
                     val pkg = cursor.getString(1) ?: continue
+                    val parsedUri = runCatching { Uri.parse(uri) }.getOrNull()
+                    val faserfHost = if (parsedUri?.scheme.equals("faserf-app", ignoreCase = true)) parsedUri?.host?.lowercase().orEmpty() else ""
+                    val libName = if (faserfHost == "cinema") parsedUri?.getQueryParameter("lib").orEmpty() else ""
                     val remain = if (duration > pos && duration > 0L) ((duration - pos) / 60_000L).toInt().coerceAtLeast(1) else 0
                     val prog = if (duration > 0L) (pos.toDouble() / duration).toFloat().coerceIn(0f, 1f) else 0f
                     results.add(
@@ -278,6 +281,8 @@ class AndroidCatalogue(context: Context) {
                             subtitle = cursor.getString(8).orEmpty().take(80),
                             remainingMinutes = remain,
                             fallbackArtwork = fallbackArt,
+                            libraryName = libName,
+                            sourceKind = faserfHost.takeIf { it in setOf("cinema", "video", "music") }.orEmpty(),
                         ),
                     )
                 }
@@ -302,6 +307,9 @@ class AndroidCatalogue(context: Context) {
                         val key = "$pkg:$title"
                         if (title.isBlank() || key in seen) continue
                         val uri = cursor.getString(5) ?: continue
+                        val parsedUri = runCatching { Uri.parse(uri) }.getOrNull()
+                        val faserfHost = if (parsedUri?.scheme.equals("faserf-app", ignoreCase = true)) parsedUri?.host?.lowercase().orEmpty() else ""
+                        val libName = if (faserfHost == "cinema") parsedUri?.getQueryParameter("lib").orEmpty() else ""
                         val pos = cursor.getLong(6)
                         val duration = cursor.getLong(7)
                         val thumb = cursor.getString(4)?.takeIf(String::isNotBlank)
@@ -322,6 +330,8 @@ class AndroidCatalogue(context: Context) {
                                 subtitle = cursor.getString(8).orEmpty().take(80),
                                 remainingMinutes = remain,
                                 fallbackArtwork = fallbackArt,
+                                libraryName = libName,
+                                sourceKind = faserfHost.takeIf { it in setOf("cinema", "video", "music") }.orEmpty(),
                             ),
                         )
                     }

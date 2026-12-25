@@ -98,6 +98,22 @@ internal object EcosystemDeepLinkRouter {
                 true
             }
             "feed" -> EcosystemGlueHelpers.dispatchFeedDeepLink(uri, ecosystem)
+            "media" -> {
+                val tab = firstSeg.ifBlank { uri.getQueryParameter("tab").orEmpty() }.takeIf { it.isNotBlank() }
+                val itemId = uri.getQueryParameter("id")?.takeIf { it.isNotBlank() }
+                val serverId = uri.getQueryParameter("server")?.takeIf { it.isNotBlank() }
+                val videoId = uri.getQueryParameter("videoId")?.takeIf { it.isNotBlank() }
+                ecosystem.openOverlay(
+                    EcosystemOverlay.Media(
+                        initialTab = tab,
+                        initialItemId = itemId,
+                        initialServerId = serverId,
+                        initialVideoId = videoId,
+                    ),
+                    standalone,
+                )
+                true
+            }
             "cinema" -> dispatchCinema(context, uri, firstSeg, ecosystem, standalone)
             "video" -> dispatchVideo(context, uri, firstSeg, ecosystem, standalone)
             "music", "media_hub" -> {

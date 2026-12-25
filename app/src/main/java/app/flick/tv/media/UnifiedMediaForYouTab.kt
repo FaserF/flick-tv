@@ -52,6 +52,7 @@ data class CrossProviderForYouCard(
     val kind: String, // cinema | video | streaming | live
     val serverId: String = "",
     val payloadId: String = "",
+    val progress: Float = 0f,
 )
 
 /**
@@ -63,6 +64,7 @@ internal fun rankCrossProviderForYou(
     videoItems: List<VideoHubItem>,
     streamingTitles: List<StreamingTitle>,
     taste: UserTasteSummary = UserTasteSummary(),
+    badgeMappingSpec: String = de.faserf.common.JellyfinLibraryBadgeMapper.DEFAULT_MAPPING_SPEC,
 ): List<CrossProviderForYouCard> {
     val cards = mutableListOf<CrossProviderForYouCard>()
 
@@ -83,12 +85,13 @@ internal fun rankCrossProviderForYou(
                 id = "cinema_${entry.id}",
                 title = entry.title,
                 subtitle = entry.subtitle.ifBlank { "Cinema" },
-                providerTag = if (entry.progress > 0f) "CONTINUE" else "CINEMA",
+                providerTag = de.faserf.common.JellyfinLibraryBadgeMapper.resolveJellyfinBadge(entry.libraryName, badgeMappingSpec),
                 imageUrl = entry.imageUrl.takeIf { it.isNotBlank() },
                 score = scored.score + boost,
                 kind = "cinema",
                 serverId = entry.serverId,
                 payloadId = entry.id,
+                progress = entry.progress,
             ),
         )
     }
@@ -159,11 +162,13 @@ internal fun UnifiedMediaForYouTab(
     val videoUi by ecosystem.videoHubController.uiState.collectAsStateWithLifecycle()
     val streamUi by ecosystem.pluginRuntime.streamingHubController.state.collectAsStateWithLifecycle()
 
-    val crossRanked = remember(continueEntries, videoUi.recommendedItems, videoUi.subscriptionItems, streamUi.allMerged) {
+    val ecoCfg by ecosystem.configStore.state.collectAsStateWithLifecycle()
+    val crossRanked = remember(continueEntries, videoUi.recommendedItems, videoUi.subscriptionItems, streamUi.allMerged, ecoCfg.jellyfinLibraryBadgeMappings) {
         rankCrossProviderForYou(
             continueEntries = continueEntries,
             videoItems = (videoUi.subscriptionItems + videoUi.recommendedItems).distinctBy { it.videoId.ifBlank { it.id } },
             streamingTitles = streamUi.allMerged,
+            badgeMappingSpec = ecoCfg.jellyfinLibraryBadgeMappings,
         )
     }
 
@@ -207,12 +212,28 @@ internal fun UnifiedMediaForYouTab(
                                     Box(
                                         modifier = Modifier
                                             .align(Alignment.TopStart)
-                                            .padding(6.dp)
+                                            .padding(5.dp)
                                             .clip(RoundedCornerShape(999.dp))
-                                            .background(FaserfDarkColors.Bg.copy(alpha = 0.82f))
-                                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                                            .background(androidx.compose.ui.graphics.Color(0xB8020617))
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
                                     ) {
-                                        Text(card.providerTag, color = FaserfDarkColors.Info, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                        Text(card.providerTag, color = androidx.compose.ui.graphics.Color(0xFFF1F5F9), fontSize = 8.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    }
+                                    if (card.progress > 0.01f) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.BottomStart)
+                                                .fillMaxWidth()
+                                                .height(3.dp)
+                                                .background(androidx.compose.ui.graphics.Color(0x66000000)),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth(card.progress.coerceIn(0f, 1f))
+                                                    .height(3.dp)
+                                                    .background(androidx.compose.ui.graphics.Color(0xFF818CF8)),
+                                            )
+                                        }
                                     }
                                 }
                                 Row(modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp)) {
@@ -235,6 +256,7 @@ internal fun UnifiedMediaForYouTab(
                 isTv = isTv,
                 onConnectServer = onConnectServer,
                 onOpenDownloads = onOpenDownloads,
+                hideContinueWatching = crossRanked.any { it.kind == "cinema" },
             )
         }
     }

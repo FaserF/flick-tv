@@ -99,6 +99,7 @@ class EcosystemConfigStore(context: Context) {
         hiddenHomeRows = prefs.getString("hidden_home_rows", "").orEmpty(),
         homeTopSpacerDp = prefs.getInt("home_top_spacer_dp", 220).coerceIn(48, 340),
         jellyfinClientPackage = prefs.getString("jellyfin_client_package", "").orEmpty(),
+        jellyfinLibraryBadgeMappings = prefs.getString("jellyfin_library_badge_mappings", JellyfinLibraryBadgeMapper.DEFAULT_MAPPING_SPEC) ?: JellyfinLibraryBadgeMapper.DEFAULT_MAPPING_SPEC,
         tvMediaTabEnabled = prefs.getBoolean("tv_media_tab_enabled", true),
         tvHomeTabEnabled = prefs.getBoolean("tv_home_tab_enabled", true),
         tvHermesTabEnabled = prefs.getBoolean("tv_hermes_tab_enabled", true),
@@ -247,6 +248,7 @@ class EcosystemConfigStore(context: Context) {
             .putString("hidden_home_rows", next.hiddenHomeRows)
             .putInt("home_top_spacer_dp", next.homeTopSpacerDp.coerceIn(48, 340))
             .putString("jellyfin_client_package", next.jellyfinClientPackage)
+            .putString("jellyfin_library_badge_mappings", next.jellyfinLibraryBadgeMappings)
             .putBoolean("tv_media_tab_enabled", next.tvMediaTabEnabled)
             .putBoolean("tv_home_tab_enabled", next.tvHomeTabEnabled)
             .putBoolean("tv_hermes_tab_enabled", next.tvHermesTabEnabled)

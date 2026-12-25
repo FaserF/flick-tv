@@ -58,6 +58,9 @@ import de.faserf.cinemaproto.api.MediaSortBy
 import de.faserf.cinemaproto.api.MediaSortOrder
 import de.faserf.common.FaserfLogger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Discover tab: Hero spotlight, cross-server deduplicated Continue Watching (with multi-copy picker),
@@ -71,6 +74,7 @@ fun DiscoverTab(
     isTv: Boolean = false,
     onConnectServer: (() -> Unit)? = null,
     onOpenDownloads: (() -> Unit)? = null,
+    hideContinueWatching: Boolean = false,
 ) {
     val vault by coordinator.vaultManager.vault.collectAsState()
     var continueWatching by remember { mutableStateOf<List<DeduplicatedItem<MediaItem>>>(emptyList()) }
@@ -88,18 +92,33 @@ fun DiscoverTab(
         isLoading = true
         try {
             coordinator.vaultManager.ensureAllUserIdsResolved()
-            continueWatching = coordinator.loadContinueWatchingMerged(16)
-            nextUp = coordinator.loadNextUpMerged(16)
             val client = coordinator.vaultManager.activeClient()
-            recommendations = client?.browse?.getMovies(
-                options = BrowseQueryOptions(
-                    limit = 16,
-                    sortBy = MediaSortBy.COMMUNITY_RATING,
-                    sortOrder = MediaSortOrder.DESCENDING,
-                    filters = listOf("IsUnplayed"),
-                ),
-            )?.items.orEmpty()
-            suggestarrFeed = client?.let { CinemaPluginsBridge.fetchSuggestarrFeed(it.faserfPlugins, limit = 16) }.orEmpty()
+            coroutineScope {
+                val cwDef = if (!hideContinueWatching) async { runCatching { coordinator.loadContinueWatchingMerged(16) }.getOrDefault(emptyList()) } else null
+                val nextDef = async { runCatching { coordinator.loadNextUpMerged(16) }.getOrDefault(emptyList()) }
+                val recDef = async {
+                    runCatching {
+                        client?.browse?.getMovies(
+                            options = BrowseQueryOptions(
+                                limit = 16,
+                                sortBy = MediaSortBy.COMMUNITY_RATING,
+                                sortOrder = MediaSortOrder.DESCENDING,
+                                filters = listOf("IsUnplayed"),
+                            ),
+                        )?.items.orEmpty()
+                    }.getOrDefault(emptyList())
+                }
+                val sugDef = async {
+                    withTimeoutOrNull(2_500L) {
+                        runCatching { client?.let { CinemaPluginsBridge.fetchSuggestarrFeed(it.faserfPlugins, limit = 16) }.orEmpty() }
+                            .getOrDefault(emptyList())
+                    }.orEmpty()
+                }
+                continueWatching = cwDef?.await().orEmpty()
+                nextUp = nextDef.await()
+                recommendations = recDef.await()
+                suggestarrFeed = sugDef.await()
+            }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -110,7 +129,13 @@ fun DiscoverTab(
     }
 
     if (isLoading) {
-        FaserfVirtualLoadingSkeleton(isTv = isTv, style = VirtualSkeletonStyle.POSTER_GRID)
+        if (hideContinueWatching) {
+            Box(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                FaserfVirtualLoadingSkeleton(isTv = isTv, style = VirtualSkeletonStyle.LIST)
+            }
+        } else {
+            FaserfVirtualLoadingSkeleton(isTv = isTv, style = VirtualSkeletonStyle.POSTER_GRID)
+        }
         return
     }
 
@@ -133,7 +158,7 @@ fun DiscoverTab(
             }
         }
 
-        if (continueWatching.isNotEmpty()) {
+        if (!hideContinueWatching && continueWatching.isNotEmpty()) {
             item {
                 SectionHeader("Continue Watching")
                 LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

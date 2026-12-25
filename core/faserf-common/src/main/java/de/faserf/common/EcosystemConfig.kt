@@ -63,6 +63,7 @@ data class FaserfRuntimeConfig(
     val hiddenHomeRows: String = "",
     val homeTopSpacerDp: Int = 220,
     val jellyfinClientPackage: String = "",
+    val jellyfinLibraryBadgeMappings: String = JellyfinLibraryBadgeMapper.DEFAULT_MAPPING_SPEC,
     val tvMediaTabEnabled: Boolean = true,
     val tvHomeTabEnabled: Boolean = true,
     val tvHermesTabEnabled: Boolean = true,

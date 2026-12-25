@@ -53,8 +53,8 @@
     <string name="media_tab_discover">For You</string>
     <string name="media_tab_library">Cinema</string>
     <string name="media_tab_videos">Video</string>
-    <string name="media_tab_streaming">Streaming</string>
-    <string name="media_tab_live_offline">Live &amp; Offline</string>
+    <string name="media_tab_streaming">Stream</string>
+    <string name="media_tab_live_offline">Live</string>
     <string name="media_live_tv">Live TV</string>
     <string name="media_downloads">Downloads</string>
 </resources>

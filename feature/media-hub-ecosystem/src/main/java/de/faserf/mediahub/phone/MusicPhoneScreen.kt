@@ -109,6 +109,7 @@ fun MusicPhoneScreen(
     controller: FaserfPlaybackController,
     tier: FaserfGlassTier = FaserfGlassTier.FROST_BLUR,
     configStore: EcosystemConfigStore? = null,
+    isTv: Boolean = false,
     onOpenNowPlaying: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
     onOpenSettings: (() -> Unit)? = null,
@@ -129,6 +130,7 @@ fun MusicPhoneScreen(
     LaunchedEffect(Unit) {
         controller.connect()
         controller.refreshHomeAndLibrary()
+        controller.refreshServerMusic()
     }
 
     if (expandedPlayer) {
@@ -188,7 +190,7 @@ fun MusicPhoneScreen(
         FaserfMediaShell(
             title = stringResource(R.string.media_music_title),
             accentColor = musicAccent,
-            isTv = false,
+            isTv = isTv,
             onBack = {
                 when {
                     showQueueSheet -> showQueueSheet = false
@@ -296,8 +298,26 @@ fun MusicPhoneScreen(
                                 }
                             }
                             if (ui.isLoadingCatalog && combined.isEmpty()) {
-                                FaserfVirtualLoadingSkeleton(isTv = false, style = VirtualSkeletonStyle.LIST)
+                                FaserfVirtualLoadingSkeleton(isTv = isTv, style = VirtualSkeletonStyle.LIST)
                             } else {
+                                val authExpired = ui.catalogError.contains("401") ||
+                                    ui.catalogError.contains("403") ||
+                                    ui.catalogError.contains("token", ignoreCase = true) ||
+                                    ui.catalogError.contains("auth", ignoreCase = true)
+                                if (authExpired && combined.isNotEmpty()) {
+                                    androidx.compose.material3.Surface(
+                                        color = Color(0x33F59E0B),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.fillMaxWidth().clickable { onOpenSettings?.invoke() },
+                                    ) {
+                                        Text(
+                                            text = "Media Hub auth expired · Showing Jellyfin Music",
+                                            color = Color(0xFFFDE68A),
+                                            fontSize = 11.5.sp,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                        )
+                                    }
+                                }
                                 DiscoverList(
                                     tracks = combined,
                                     error = ui.catalogError,
@@ -305,7 +325,10 @@ fun MusicPhoneScreen(
                                     onPlay = { t, list -> controller.playTrack(t, list) },
                                     onPlayNext = controller::playNext,
                                     onAddToQueue = controller::addToQueue,
-                                    onRetry = { controller.refreshHomeAndLibrary() },
+                                    onRetry = {
+                                        controller.refreshHomeAndLibrary()
+                                        controller.refreshServerMusic()
+                                    },
                                     onOpenSettings = onOpenSettings,
                                 )
                             }

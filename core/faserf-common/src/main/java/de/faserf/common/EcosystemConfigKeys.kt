@@ -67,6 +67,7 @@ object EcosystemConfigKeys {
         SettingSpec("hidden_home_rows", SettingType.String, "", store = "ecosystem"),
         SettingSpec("home_top_spacer_dp", SettingType.Int, "220", 48.0, 340.0, store = "ecosystem"),
         SettingSpec("jellyfin_client_package", SettingType.String, "", description = "Optional override Jellyfin client app package", store = "ecosystem"),
+        SettingSpec("jellyfin_library_badge_mappings", SettingType.String, JellyfinLibraryBadgeMapper.DEFAULT_MAPPING_SPEC, description = "Custom Jellyfin library name to display badge mappings (Library=Badge per line)", store = "ecosystem"),
         SettingSpec("tv_media_tab_enabled", SettingType.Bool, "true", description = "Show Media tab in TV header bar (opt-out)", store = "ecosystem"),
         SettingSpec("tv_home_tab_enabled", SettingType.Bool, "true", description = "Show Home (Home Assistant) tab in TV header bar (opt-out)", store = "ecosystem"),
         SettingSpec("tv_hermes_tab_enabled", SettingType.Bool, "true", description = "Show Hermes tab in TV header bar (opt-out)", store = "ecosystem"),
@@ -182,6 +183,7 @@ object EcosystemConfigKeys {
         "hidden_home_rows" -> c.hiddenHomeRows
         "home_top_spacer_dp" -> c.homeTopSpacerDp
         "jellyfin_client_package" -> c.jellyfinClientPackage
+        "jellyfin_library_badge_mappings" -> c.jellyfinLibraryBadgeMappings
         "tv_widgets_tab_enabled" -> c.tvWidgetsTabEnabled
         "wol_mac" -> c.wolMac
         "media_hub_native_enabled" -> c.mediaHubNativeEnabled

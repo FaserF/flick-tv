@@ -51,7 +51,7 @@ import de.faserf.hamqtt.PhoneNotificationBadge
  * Single clean dock cluster supporting portrait bottom Hotseat + Expressive QSB pill
  * and landscape vertical side-dock rail (`verticalRail = true`).
  * - Real Google Lens, Android Speech Recognition voice input, and configurable AI shortcut
- * - Stays visible and editable during Home Edit Mode (`editMode = true`)
+ * - Hides the bottom QSB pill during Home Edit Mode (`editMode = true`) so the compact dark-glass edit cluster stays uncluttered
  * - Exposes root bounds for drag-and-drop into dock slots
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -251,19 +251,21 @@ fun PhoneBottomDockAndQsb(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.90f)
-                    .clip(CircleShape)
-                    .background(Color(0x33FFFFFF))
-                    .clickable {
-                        PhoneHaptics.tick(view)
-                        onOpenInstantSearch()
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Rounded.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(20.dp))
+            if (!editMode) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.90f)
+                        .clip(CircleShape)
+                        .background(Color(0x33FFFFFF))
+                        .clickable {
+                            PhoneHaptics.tick(view)
+                            onOpenInstantSearch()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(20.dp))
+                }
             }
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -271,7 +273,7 @@ fun PhoneBottomDockAndQsb(
             ) {
                 effectiveSlots.take(5).forEach { slot -> renderSlot(slot) }
             }
-            if (config.qsbShowAi) {
+            if (!editMode && config.qsbShowAi) {
                 Box(
                     modifier = Modifier
                         .size(40.dp)
@@ -327,6 +329,7 @@ fun PhoneBottomDockAndQsb(
             }
         }
 
+        if (!editMode) {
         ExpressiveSearchPill(
             text = "",
             placeholder = stringResource(R.string.phone_qsb_search_placeholder),
@@ -395,5 +398,6 @@ fun PhoneBottomDockAndQsb(
                 }
             },
         )
+        }
     }
 }

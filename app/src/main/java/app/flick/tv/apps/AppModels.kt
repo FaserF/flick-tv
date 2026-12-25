@@ -28,6 +28,8 @@ data class ContinueItem(
     val subtitle: String = "",
     val remainingMinutes: Int = 0,
     val fallbackArtwork: String? = null,
+    val libraryName: String = "",
+    val sourceKind: String = "",
 )
 
 data class PreviewChannel(

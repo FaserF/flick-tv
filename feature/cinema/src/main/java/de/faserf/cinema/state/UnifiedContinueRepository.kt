@@ -29,6 +29,7 @@ data class UnifiedContinueEntry(
     val deepLinkUri: String = "",
     val badgeLabel: String = "",
     val year: Int? = null,
+    val libraryName: String = "",
 ) {
     val dedupKey: String
         get() = "${title.trim().lowercase()}|${subtitle.trim().lowercase()}"
@@ -105,7 +106,8 @@ class UnifiedContinueRepository(
                         .put("src", e.source)
                         .put("uri", e.deepLinkUri)
                         .put("b", e.badgeLabel)
-                        .put("y", e.year ?: 0),
+                        .put("y", e.year ?: 0)
+                        .put("lib", e.libraryName),
                 )
             }
             cacheFile.writeText(arr.toString(), Charsets.UTF_8)
@@ -134,6 +136,7 @@ class UnifiedContinueRepository(
                         deepLinkUri = o.optString("uri"),
                         badgeLabel = o.optString("b"),
                         year = o.optInt("y", 0).takeIf { it > 0 },
+                        libraryName = o.optString("lib"),
                     ),
                 )
             }
@@ -176,6 +179,8 @@ class UnifiedContinueRepository(
                 isNextUp -> "NEXT UP"
                 else -> ""
             }
+            val lib = libraryName?.trim().orEmpty()
+            val libParam = if (lib.isNotBlank()) "&lib=${java.net.URLEncoder.encode(lib, "UTF-8")}" else ""
             return UnifiedContinueEntry(
                 id = id,
                 serverId = serverId,
@@ -188,9 +193,10 @@ class UnifiedContinueRepository(
                 imageUrl = backdropImageUrl ?: primaryImageUrl.orEmpty(),
                 isNextUp = isNextUp,
                 source = "cinema",
-                deepLinkUri = "faserf-app://cinema/play?id=$id&server=$serverId&startMs=$playbackPositionMs",
+                deepLinkUri = "faserf-app://cinema/play?id=$id&server=$serverId&startMs=$playbackPositionMs$libParam",
                 badgeLabel = badge,
                 year = productionYear,
+                libraryName = lib,
             )
         }
     }
