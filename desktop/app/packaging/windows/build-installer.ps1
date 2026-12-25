@@ -77,6 +77,7 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=commandline
 CloseApplications=yes
 RestartApplications=no
+UsePreviousTasks=no
 ArchitecturesAllowed=$ArchAllowed
 ArchitecturesInstallIn64BitMode=$ArchAllowed
 

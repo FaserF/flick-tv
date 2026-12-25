@@ -60,6 +60,47 @@ object AutomationRuntimeBridge {
     var engine: AutomationEngine? = null
         private set
 
+    @Synchronized
+    fun ensureInitialized(context: Context): AutomationEngine {
+        val ctx = context.applicationContext
+        this.appContext = ctx
+        if (this.configStore == null) {
+            this.configStore = EcosystemConfigStore.get(ctx)
+        }
+        if (this.adbClient == null) {
+            this.adbClient = LoopbackAdbClient(java.io.File(ctx.filesDir, "adb"))
+        }
+        engine?.let { return it }
+        val kv = PrefsAutomationStore(ctx)
+        val ruleStore = AutomationRuleStore(kv)
+        val eng = AutomationEngine(
+            scope = activeScope,
+            executor = AutomationActionExecutor(::executeAction),
+            ruleStore = ruleStore,
+            variables = AutomationVariableStore(kv),
+            confirmationRequester = { rule, onApprove ->
+                AutomationConfirmationBroker.requestConfirmation(ctx, rule, onApprove)
+            },
+        )
+        val existing = eng.rules.value
+        val defaults = SmartAutomationPresets.all()
+        if (existing.isEmpty()) {
+            eng.setRules(defaults)
+        } else {
+            val existingIds = existing.map { it.id }.toSet()
+            val missing = defaults.filter { it.id !in existingIds }
+            if (missing.isNotEmpty()) eng.setRules(existing + missing)
+        }
+        engine = eng
+        runCatching { AutomationSensorMonitor.syncWithRules(ctx, eng.rules.value) }
+        runCatching { AutomationScheduleReceiver.syncWithRules(ctx, eng.rules.value) }
+        runCatching { GoogleClockAlarmMonitor.register(ctx) }
+        runCatching { DistinctChimePlayer.ensureDoorbellChannel(ctx) }
+        runCatching { HomePresenceMonitor.evaluateCurrentState(ctx, configStore?.current, activeScope) }
+        FaserfLogger.i(TAG, "AutomationRuntimeBridge initialized (${eng.rules.value.size} rules)")
+        return eng
+    }
+
     fun init(
         context: Context,
         configStore: EcosystemConfigStore,
@@ -73,32 +114,8 @@ object AutomationRuntimeBridge {
         this.adbClient = adb
         this.mqttClient = mqtt
         this.activeScope = scope
-        if (engine == null) {
-            val kv = PrefsAutomationStore(ctx)
-            val ruleStore = AutomationRuleStore(kv)
-            val eng = AutomationEngine(
-                scope = scope,
-                executor = AutomationActionExecutor(::executeAction),
-                ruleStore = ruleStore,
-                variables = AutomationVariableStore(kv),
-                confirmationRequester = { rule, onApprove ->
-                    AutomationConfirmationBroker.requestConfirmation(ctx, rule, onApprove)
-                },
-            )
-            val existing = eng.rules.value
-            val defaults = SmartAutomationPresets.all()
-            if (existing.isEmpty()) {
-                eng.setRules(defaults)
-            } else {
-                val existingIds = existing.map { it.id }.toSet()
-                val missing = defaults.filter { it.id !in existingIds }
-                if (missing.isNotEmpty()) eng.setRules(existing + missing)
-            }
-            engine = eng
-            AutomationSensorMonitor.syncWithRules(ctx, eng.rules.value)
-            AutomationScheduleReceiver.syncWithRules(ctx, eng.rules.value)
-        }
-        FaserfLogger.i(TAG, "AutomationRuntimeBridge initialized (${engine?.rules?.value?.size ?: 0} rules)")
+        ensureInitialized(ctx)
+        HomePresenceMonitor.evaluateCurrentState(ctx, configStore.current, scope)
     }
 
     fun dispatchForegroundApp(packageName: String) {

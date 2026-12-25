@@ -14,6 +14,9 @@ import de.faserf.common.FaserfLogger
 import de.faserf.ecosystem.http.FaserfHttpPool
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import okhttp3.Request
 import org.json.JSONObject
@@ -32,8 +35,11 @@ object HomePresenceMonitor {
 
     @Volatile var lastSsid: String = ""
         private set
-    @Volatile var lastAtHome: Boolean = false
-        private set
+    private val _atHomeFlow = MutableStateFlow(false)
+    val atHomeFlow: StateFlow<Boolean> = _atHomeFlow.asStateFlow()
+    var lastAtHome: Boolean
+        get() = _atHomeFlow.value
+        private set(value) { _atHomeFlow.value = value }
     @Volatile var lastTransport: String = ""
         private set
 

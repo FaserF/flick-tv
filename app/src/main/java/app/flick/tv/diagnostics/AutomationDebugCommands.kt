@@ -32,12 +32,12 @@ internal object AutomationDebugCommands {
 
     fun handle(cmd: String, context: Context, intent: Intent): JSONObject? = when (cmd) {
         "automation_status" -> {
-            val engine = AutomationRuntimeBridge.engine
-            val rules = engine?.rules?.value.orEmpty()
+            val engine = AutomationRuntimeBridge.ensureInitialized(context)
+            val rules = engine.rules.value
             val enabledArr = JSONArray()
             rules.filter { it.enabled }.forEach { enabledArr.put(it.id) }
             val runsArr = JSONArray()
-            engine?.history?.value.orEmpty().takeLast(8).forEach { rec ->
+            engine.history.value.takeLast(8).forEach { rec ->
                 runsArr.put(
                     JSONObject()
                         .put("rule_id", rec.ruleId)
@@ -60,7 +60,8 @@ internal object AutomationDebugCommands {
             val ssid = intent.getStringExtra("ssid").orEmpty()
             val person = intent.getStringExtra("person_entity") ?: HomePresenceMonitor.getPersonEntityId(context)
             HomePresenceMonitor.saveConfig(context, ssid, person)
-            HomePresenceMonitor.evaluateCurrentState(context, null, ioScope)
+            AutomationRuntimeBridge.ensureInitialized(context)
+            HomePresenceMonitor.evaluateCurrentState(context, de.faserf.common.EcosystemConfigStore.get(context).current, ioScope)
             JSONObject()
                 .put("ok", true)
                 .put("home_ssid", HomePresenceMonitor.getHomeSsidPattern(context))
@@ -91,7 +92,7 @@ internal object AutomationDebugCommands {
     }
 
     private fun configurePreset(context: Context, intent: Intent): JSONObject {
-        val engine = AutomationRuntimeBridge.engine ?: return JSONObject().put("ok", false).put("error", "Engine not ready")
+        val engine = AutomationRuntimeBridge.ensureInitialized(context)
         val presetId = intent.getStringExtra("id").orEmpty()
         val enabled = intent.getBooleanExtra("enabled", true)
         val homeSsid = intent.getStringExtra("home_ssid").orEmpty().ifBlank { HomePresenceMonitor.getHomeSsidPattern(context) }

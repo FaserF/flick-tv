@@ -38,6 +38,12 @@ class LauncherPrewarmer(
                 runCatching { ecosystem.bootstrapBundledPlugins() }
                     .onFailure { FaserfLogger.w("Prewarmer", "Bundled plugin bootstrap skipped: ${it.message}", it) }
             }
+            if (context != null) {
+                launch {
+                    runCatching { de.faserf.hamqtt.AutomationRuntimeBridge.ensureInitialized(context) }
+                        .onFailure { FaserfLogger.w("Prewarmer", "Automation bridge lazy init skipped: ${it.message}", it) }
+                }
+            }
             val cfg = ecosystem.configStore.current
             launch {
                 runCatching {

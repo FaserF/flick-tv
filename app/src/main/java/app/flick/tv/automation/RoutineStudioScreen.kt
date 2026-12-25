@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.flick.tv.R
 import de.faserf.automation.ActionSpec
@@ -78,10 +79,11 @@ fun RoutineStudioScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val engine = AutomationRuntimeBridge.engine
+    val engine = remember(context) { AutomationRuntimeBridge.ensureInitialized(context) }
     val scope = rememberCoroutineScope()
-    val rules by (engine?.rules ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
-    val history by (engine?.history ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
+    val rules by engine.rules.collectAsState()
+    val history by engine.history.collectAsState()
+    val isAtHome by HomePresenceMonitor.atHomeFlow.collectAsState()
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var selectedCategory by remember { mutableStateOf("all") }
@@ -102,7 +104,7 @@ fun RoutineStudioScreen(
         RoutineEditorScreen(
             initialRule = editingRule!!,
             onSave = { updated ->
-                engine?.upsertRule(updated)
+                engine.upsertRule(updated)
                 AutomationRuntimeBridge.syncMonitors()
                 editingRule = null
                 statusBanner = context.getString(R.string.routine_saved_fmt, updated.name)
@@ -118,7 +120,7 @@ fun RoutineStudioScreen(
             AutomationPresetWizardContent(
                 rule = wizardRule!!,
                 onSave = { updated ->
-                    engine?.upsertRule(updated)
+                    engine.upsertRule(updated)
                     AutomationRuntimeBridge.syncMonitors()
                     wizardRule = null
                     statusBanner = context.getString(R.string.routine_saved_fmt, updated.name)
@@ -134,10 +136,10 @@ fun RoutineStudioScreen(
                 Text(stringResource(R.string.routine_studio_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text(stringResource(R.string.routine_studio_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Surface(shape = RoundedCornerShape(999.dp), color = if (HomePresenceMonitor.lastAtHome) Color(0x3322C55E) else MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Surface(shape = RoundedCornerShape(999.dp), color = if (isAtHome) Color(0x3322C55E) else MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(Icons.Rounded.Home, contentDescription = null, modifier = Modifier.size(14.dp))
-                    Text(stringResource(if (HomePresenceMonitor.lastAtHome) R.string.routine_status_home else R.string.routine_status_away), style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(if (isAtHome) R.string.routine_status_home else R.string.routine_status_away), style = MaterialTheme.typography.labelSmall)
                 }
             }
             IconButton(onClick = {
@@ -162,9 +164,9 @@ fun RoutineStudioScreen(
         }
 
         PrimaryTabRow(selectedTabIndex = selectedTab) {
-            Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("${stringResource(R.string.routine_tab_routines)} (${rules.count { it.enabled }}/${rules.size})") })
-            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text(stringResource(R.string.routine_tab_templates)) })
-            Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text(stringResource(R.string.routine_tab_health)) })
+            Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("${stringResource(R.string.routine_tab_routines)} (${rules.count { it.enabled }}/${rules.size})", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
+            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text(stringResource(R.string.routine_tab_templates), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
+            Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text(stringResource(R.string.routine_tab_health), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
         }
 
         when (selectedTab) {

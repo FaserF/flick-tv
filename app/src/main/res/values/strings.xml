@@ -405,7 +405,7 @@
     <string name="routine_studio_subtitle">1:1 Automation Engine · Standard &amp; Pro Mode</string>
     <string name="routine_tab_routines">Routines</string>
     <string name="routine_tab_templates">Templates &amp; AI</string>
-    <string name="routine_tab_health">Log &amp; Permissions</string>
+    <string name="routine_tab_health">Log &amp; Health</string>
     <string name="routine_pro_mode">Pro / Automation</string>
     <string name="routine_save">Save Routine</string>
     <string name="routine_test">Test</string>
