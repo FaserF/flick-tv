@@ -64,9 +64,14 @@ internal fun LauncherStartupLifecycleEffect(
     var bgCheckTriggered by remember { mutableStateOf(false) }
     var modalAutoShownForVersion by remember { mutableStateOf<String?>(null) }
 
+    val sessionSkipped by ecosystem.setupSessionSkipped.collectAsState()
     LaunchedEffect(skipForE2e) {
         if (skipForE2e || lifecycleHandled) return@LaunchedEffect
         lifecycleHandled = true
+        if (app.flick.tv.home.shouldShowSetupOnLaunch(ecoCfg.setupCompleted, skipForE2e, sessionSkipped)) {
+            if (ecoOverlay == EcosystemOverlay.None) ecosystem.openOverlay(EcosystemOverlay.SetupWizard)
+            return@LaunchedEffect
+        }
         val hasExistingCfg = ecoCfg.hermesConfigured ||
             ecoCfg.haUrl.isNotBlank() ||
             ecoCfg.jellyfinUrl.isNotBlank() ||
@@ -81,7 +86,6 @@ internal fun LauncherStartupLifecycleEffect(
                 if (ecoOverlay == EcosystemOverlay.None) ecosystem.openOverlay(EcosystemOverlay.SetupWizard)
             }
             AppLaunchEvent.ExistingUserMigration -> {
-                ecosystem.configStore.update { it.copy(setupCompleted = true) }
                 prefs.recordInstalledVersion(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toLong(), BuildConfig.BUILD_DATE)
             }
             is AppLaunchEvent.AppUpdated -> {

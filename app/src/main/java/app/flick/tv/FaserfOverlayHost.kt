@@ -232,6 +232,11 @@ internal fun FaserfOverlayHost(
                         )
                     }
                 }
+                is EcosystemOverlay.Shorts -> de.faserf.shortshub.ui.ShortsVirtualAppScreen(
+                    ecosystem.shortsHubController, isTv, target.initialUrlOrId, target.initialProvider, target.initialTab, dismissOverlay,
+                    onOpenInMedia = { vid -> ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "video", initialVideoId = vid)) },
+                    onOpenInMusic = { vid, title, url -> EcosystemGlueHelpers.handoffVideoToAudioPlayer(ecosystem, vid, title, url) },
+                )
                 is EcosystemOverlay.Video -> {
                     if (!EcosystemGlueHelpers.isNativeVideoEnabled(ecoCfg)) {
                         LaunchedEffect(target.initialVideoId) { ecosystem.launchExternalYouTube(target.initialVideoId); dismissOverlay() }
@@ -339,6 +344,7 @@ internal fun FaserfOverlayHost(
                 )
                 EcosystemOverlay.SetupWizard -> {
                     val showQrState = remember { mutableStateOf(false) }
+                    val wizardStep by ecosystem.setupWizardStep.collectAsState()
                     if (showQrState.value) {
                         app.flick.tv.home.QrSsoLoginDialog(
                             configStore = ecosystem.configStore,
@@ -356,6 +362,12 @@ internal fun FaserfOverlayHost(
                                 }
                             },
                             onFinish = dismissOverlay,
+                            onSkipSession = {
+                                ecosystem.skipSetupForSession()
+                                dismissOverlay()
+                            },
+                            initialStep = wizardStep,
+                            onStepChanged = { next -> ecosystem.setSetupWizardStep(next) },
                         )
                     }
                 }

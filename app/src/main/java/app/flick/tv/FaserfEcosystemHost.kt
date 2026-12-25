@@ -94,6 +94,21 @@ class FaserfEcosystemHost(private val context: Context) {
     val videoHubController: VideoHubController by lazy {
         VideoHubController(gateway = de.faserf.videohub.NativeVideoHubGateway(context.applicationContext, configStore, ComponentName(context.applicationContext, LauncherNotificationListenerService::class.java), { configStore.current.mediaHubUrl }, { configStore.current.mediaHubToken }), initialPreferredBackend = configStore.current.videoBackendPreference)
     }
+    val shortsHubController: de.faserf.shortshub.ShortsHubController by lazy {
+        val vault = de.faserf.videoengine.auth.VideoAuthVault(context.applicationContext)
+        val innerTube = de.faserf.videoengine.innertube.InnerTubeClient(accessTokenProvider = { vault.loadSession()?.accessToken.orEmpty() })
+        de.faserf.shortshub.ShortsHubController(
+            storageDir = File(context.applicationContext.filesDir, "shorts_hub"),
+            innerTube = innerTube,
+            sessionVault = de.faserf.shortshub.providers.EncryptedProviderSessionVault(context.applicationContext),
+            hasYouTubeVaultAuth = { vault.loadSession()?.accessToken?.isNotBlank() == true },
+            localVideoLibrary = de.faserf.videoengine.auth.LocalVideoLibraryStore(context.applicationContext),
+            hermesUrlProvider = { configStore.current.hermesHubUrl.ifBlank { configStore.current.hermesUrl } },
+            hermesTokenProvider = { configStore.current.hermesToken },
+            mediaHubUrlProvider = { configStore.current.mediaHubUrl },
+            mediaHubTokenProvider = { configStore.current.mediaHubToken },
+        )
+    }
 
     init {
         de.faserf.cinema.state.CinemaTrailerRouter.nativeTrailerLauncher = { videoId ->
@@ -196,10 +211,33 @@ class FaserfEcosystemHost(private val context: Context) {
 
     private val _overlay = MutableStateFlow<EcosystemOverlay>(EcosystemOverlay.None)
     val overlay: StateFlow<EcosystemOverlay> = _overlay.asStateFlow()
+    private val _setupSessionSkipped = MutableStateFlow(false)
+    val setupSessionSkipped: StateFlow<Boolean> = _setupSessionSkipped.asStateFlow()
+    private val _setupWizardStep = MutableStateFlow(app.flick.tv.home.SetupStep.WELCOME)
+    val setupWizardStep: StateFlow<app.flick.tv.home.SetupStep> = _setupWizardStep.asStateFlow()
     private val _requestedTab = MutableStateFlow<app.flick.tv.home.LauncherTab?>(null)
     val requestedTab: StateFlow<app.flick.tv.home.LauncherTab?> = _requestedTab.asStateFlow()
     fun requestTab(tab: app.flick.tv.home.LauncherTab) { _requestedTab.value = tab }
     fun clearRequestedTab() { _requestedTab.value = null }
+
+    fun setSetupWizardStep(step: app.flick.tv.home.SetupStep) {
+        _setupWizardStep.value = step
+    }
+
+    fun openSetupWizard(step: app.flick.tv.home.SetupStep = app.flick.tv.home.SetupStep.WELCOME) {
+        _setupSessionSkipped.value = false
+        _setupWizardStep.value = step
+        openOverlay(EcosystemOverlay.SetupWizard)
+    }
+
+    /** Closes Initial Setup for the current session only; it will reappear on the next cold start. */
+    fun skipSetupForSession() {
+        _setupSessionSkipped.value = true
+    }
+
+    fun clearSetupSessionSkip() {
+        _setupSessionSkipped.value = false
+    }
 
     @Volatile
     private var bridgeStarted = false
@@ -380,6 +418,7 @@ class FaserfEcosystemHost(private val context: Context) {
             VirtualAppRegistry.CORE_MEDIA -> EcosystemOverlay.Media()
             VirtualAppRegistry.CORE_CINEMA, "media_hub", "mediahub" -> EcosystemOverlay.Media(initialTab = "cinema")
             VirtualAppRegistry.CORE_MUSIC -> EcosystemOverlay.Music
+            VirtualAppRegistry.CORE_SHORTS, "shorts", "shorts_hub", "reels" -> EcosystemOverlay.Shorts()
             VirtualAppRegistry.CORE_HERMES -> EcosystemOverlay.HermesAgent
             "updates", "fleet_updates" -> EcosystemOverlay.Updates
             "private_dns", "privatedns", "dns" -> EcosystemOverlay.PrivateDns
@@ -454,6 +493,7 @@ class FaserfEcosystemHost(private val context: Context) {
             "de.faserf.virtual.integrations" -> "integrations"
             "de.faserf.virtual.updates" -> "updates"
             VirtualApps.MUSIC_PKG, VirtualApps.MEDIA_HUB_PKG -> "music"
+            "de.faserf.virtual.shorts" -> "shorts"
             VirtualApps.VIDEO_PKG -> return openVideoOrBridge()
             VirtualApps.HERMES_PKG -> "hermes"
             VirtualApps.AUTOMATIONS_PKG, "de.faserf.virtual.automations" -> "automations"

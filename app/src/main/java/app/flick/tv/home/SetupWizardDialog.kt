@@ -50,7 +50,9 @@ fun SetupWizardDialog(
     onOpenQrLogin: () -> Unit,
     onRestoreBackup: () -> Unit,
     onFinish: () -> Unit,
+    onSkipSession: () -> Unit = onFinish,
     initialStep: SetupStep = SetupStep.WELCOME,
+    onStepChanged: (SetupStep) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -61,9 +63,12 @@ fun SetupWizardDialog(
     }
     val prefs = remember(context) { UpdatePreferencesStore(context) }
 
-    var stepName by rememberSaveable { mutableStateOf(initialStep.name) }
+    var stepName by rememberSaveable(initialStep) { mutableStateOf(initialStep.name) }
     val step = SetupStep.entries.firstOrNull { it.name == stepName } ?: SetupStep.WELCOME
-    fun setStep(next: SetupStep) { stepName = next.name }
+    fun setStep(next: SetupStep) {
+        stepName = next.name
+        onStepChanged(next)
+    }
 
     var snapshot by remember(isTv) { mutableStateOf(inspectLauncherPermissions(context, isTv)) }
     var autoGrantBusy by remember { mutableStateOf(false) }
@@ -89,7 +94,7 @@ fun SetupWizardDialog(
     }
 
     BackHandler {
-        if (step != SetupStep.WELCOME) setStep(resolveBackSetupStep(step))
+        if (step != SetupStep.WELCOME) setStep(resolveBackSetupStep(step)) else onSkipSession()
     }
 
     val essentialGranted = snapshot.items.count { it.id.isEssential && it.granted }
@@ -140,10 +145,10 @@ fun SetupWizardDialog(
         SetupStep.READY -> stringResource(R.string.setup_finish)
     }
     val skipLabel = when (step) {
-        SetupStep.WELCOME -> stringResource(R.string.setup_skip)
+        SetupStep.WELCOME -> stringResource(R.string.setup_skip_for_now)
+        SetupStep.PERMISSIONS -> stringResource(R.string.setup_skip_for_now)
         SetupStep.PAIR_HUB -> stringResource(R.string.setup_skip)
         SetupStep.READY -> stringResource(R.string.setup_restore_backup)
-        SetupStep.PERMISSIONS -> null
     }
 
     FaserfSetupWizardShell(
@@ -162,10 +167,10 @@ fun SetupWizardDialog(
         onBack = if (step != SetupStep.WELCOME) ({ setStep(resolveBackSetupStep(step)) }) else null,
         skipLabel = skipLabel,
         onSkip = when (step) {
-            SetupStep.WELCOME -> (::finishSetup)
+            SetupStep.WELCOME -> onSkipSession
+            SetupStep.PERMISSIONS -> onSkipSession
             SetupStep.PAIR_HUB -> ({ setStep(SetupStep.READY) })
             SetupStep.READY -> ({ onRestoreBackup(); finishSetup() })
-            SetupStep.PERMISSIONS -> null
         },
         isTv = isTv,
         scrollableBody = step != SetupStep.PERMISSIONS,

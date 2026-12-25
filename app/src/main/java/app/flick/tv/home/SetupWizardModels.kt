@@ -67,6 +67,19 @@ fun resolveBackSetupStep(current: SetupStep): SetupStep = when (current) {
     SetupStep.READY -> SetupStep.PAIR_HUB
 }
 
+/** Always re-show Initial Setup on launch until it is explicitly completed (unless skipped for this session or E2E). */
+fun shouldShowSetupOnLaunch(
+    setupCompleted: Boolean,
+    skipForE2e: Boolean,
+    sessionSkipped: Boolean,
+): Boolean = !setupCompleted && !skipForE2e && !sessionSkipped
+
+fun parseSetupStep(raw: String?): SetupStep? {
+    val norm = raw?.trim()?.uppercase().orEmpty()
+    if (norm.isEmpty()) return null
+    return SetupStep.entries.firstOrNull { it.name == norm }
+}
+
 fun computeSetupProgress(items: List<SetupPermissionItem>): SetupProgress {
     val essential = items.filter { it.isEssential }
     val optional = items.filterNot { it.isEssential }

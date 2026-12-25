@@ -1,6 +1,8 @@
 package app.flick.tv
 
 import app.flick.tv.control.AndroidControlBridge
+import app.flick.tv.home.SetupStep
+import app.flick.tv.home.parseSetupStep
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -161,7 +163,7 @@ class FaserfConfigReceiver : BroadcastReceiver() {
                         "media_hub" -> host.openOverlay(EcosystemOverlay.MediaHub)
                         "settings" -> host.openOverlay(EcosystemOverlay.LauncherSettings())
                         "qr_login" -> host.openOverlay(EcosystemOverlay.QrSsoLogin)
-                        "wizard" -> host.openOverlay(EcosystemOverlay.SetupWizard)
+                        "wizard" -> host.openSetupWizard(SetupStep.WELCOME)
                         "tv_remote" -> host.openOverlay(EcosystemOverlay.TvRemote)
                         "private_dns", "dns" -> host.openOverlay(EcosystemOverlay.PrivateDns)
                         "integrations" -> host.openOverlay(EcosystemOverlay.IntegrationsHub)
@@ -170,6 +172,64 @@ class FaserfConfigReceiver : BroadcastReceiver() {
                         else -> host.closeOverlay()
                     }
                     JSONObject().put("ok", true).put("overlay", target.ifBlank { "none" })
+                }
+                "setup_status" -> {
+                    val updatePrefs = de.faserf.updater.UpdatePreferencesStore(context)
+                    JSONObject()
+                        .put("ok", true)
+                        .put("setup_completed", host.configStore.current.setupCompleted)
+                        .put("session_skipped", host.setupSessionSkipped.value)
+                        .put("step", host.setupWizardStep.value.name)
+                        .put("overlay_open", host.overlay.value == EcosystemOverlay.SetupWizard)
+                        .put("last_seen_version", updatePrefs.lastSeenVersionName ?: JSONObject.NULL)
+                }
+                "setup_show" -> {
+                    val step = parseSetupStep(intent.getStringExtra("step"))
+                        ?: SetupStep.WELCOME
+                    host.openSetupWizard(step)
+                    JSONObject().put("ok", true).put("step", step.name).put("overlay_open", true)
+                }
+                "setup_step" -> {
+                    val raw = intent.getStringExtra("step")
+                    val step = parseSetupStep(raw)
+                        ?: return@runCatching JSONObject().put("ok", false).put("error", "Invalid step '$raw'")
+                    host.setSetupWizardStep(step)
+                    JSONObject().put("ok", true).put("step", step.name)
+                }
+                "setup_skip" -> {
+                    val permanent = intent.getBooleanExtra("permanent", false)
+                    if (permanent) {
+                        host.configStore.update { it.copy(setupCompleted = true) }
+                        de.faserf.updater.UpdatePreferencesStore(context).recordInstalledVersion(
+                            BuildConfig.VERSION_NAME,
+                            BuildConfig.VERSION_CODE.toLong(),
+                            BuildConfig.BUILD_DATE,
+                        )
+                    } else {
+                        host.skipSetupForSession()
+                    }
+                    if (host.overlay.value == EcosystemOverlay.SetupWizard) host.closeOverlay()
+                    JSONObject()
+                        .put("ok", true)
+                        .put("permanent", permanent)
+                        .put("setup_completed", host.configStore.current.setupCompleted)
+                        .put("session_skipped", host.setupSessionSkipped.value)
+                }
+                "setup_complete" -> {
+                    host.configStore.update { it.copy(setupCompleted = true) }
+                    host.clearSetupSessionSkip()
+                    de.faserf.updater.UpdatePreferencesStore(context).recordInstalledVersion(
+                        BuildConfig.VERSION_NAME,
+                        BuildConfig.VERSION_CODE.toLong(),
+                        BuildConfig.BUILD_DATE,
+                    )
+                    if (host.overlay.value == EcosystemOverlay.SetupWizard) host.closeOverlay()
+                    JSONObject().put("ok", true).put("setup_completed", true)
+                }
+                "setup_reset" -> {
+                    host.configStore.update { it.copy(setupCompleted = false) }
+                    host.openSetupWizard(SetupStep.WELCOME)
+                    JSONObject().put("ok", true).put("setup_completed", false).put("step", SetupStep.WELCOME.name)
                 }
                 else -> ExtraDebugCommands.handle(cmd, context, intent, host)
                     ?: JSONObject().put("ok", false).put("error", "Unknown cmd '$cmd'")
