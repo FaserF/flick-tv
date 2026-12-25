@@ -418,6 +418,7 @@
     <string name="ha_hybrid_quick_controls">Schnellsteuerung</string>
     <string name="popup_suggested">Vorschläge</string>
     <string name="search_ask_google_ai">Google KI fragen</string>
+    <string name="phone_gemini_prompt_copied">Prompt kopiert – in Gemini einfügen</string>
     <string name="folder_no_matching_apps">Keine passenden Apps</string>
     <string name="folder_search_apps_hint">Apps suchen…</string>
     <string name="ha_builder_title">HA Ingress &amp; App-Builder</string>

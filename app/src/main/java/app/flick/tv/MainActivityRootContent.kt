@@ -227,13 +227,23 @@ internal fun MainActivityRootContent(
                                 val phoneHomeShortcut by homeShortcutVersion.collectAsStateWithLifecycle()
                                 val haLiveSnap by ecosystem.haLiveRepo.state.collectAsStateWithLifecycle()
                                 val phoneHaControls = remember(state.homeControls, haLiveSnap.entities) {
-                                    if (state.homeControls.isNotEmpty()) state.homeControls else ecosystem.liveHaControls()
+                                    val liveDevices = ecosystem.liveHaControls().filter {
+                                        it.id.substringBefore('.') in de.faserf.ecosystem.ha.HaLiveStateRepository.INTERACTIVE_DEVICE_DOMAINS
+                                    }
+                                    liveDevices.ifEmpty { state.homeControls }
                                 }
                                 PixelPhoneShell(
                                     apps = state.apps, configStore = ecosystem.configStore,
                                     playbackController = ecosystem.playbackController, homeShortcutVersion = phoneHomeShortcut,
                                     weather = state.weather, homeControls = phoneHaControls,
-                                    onToggleHomeControl = { ctrl -> model.setHomePower(ctrl, ctrl.state != "on") },
+                                    onToggleHomeControl = { ctrl ->
+                                        val inLive = ecosystem.haLiveRepo.state.value.entities.any { it.entityId == ctrl.id }
+                                        if (inLive) {
+                                            djScope.launch { ecosystem.haLiveRepo.toggle(ctrl.id) }
+                                        } else {
+                                            model.setHomePower(ctrl, ctrl.state != "on")
+                                        }
+                                    },
                                     onOpenWallpaperPicker = { ecosystem.openOverlay(EcosystemOverlay.WallpaperAndStyle) },
                                     onOpenHomeSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings(initialSectionId = SettingsSchema.SECTION_LAUNCHER)) },
                                     onBindBackdropProgressProvider = { phoneBackdropProvider = it },

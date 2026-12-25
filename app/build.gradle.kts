@@ -196,6 +196,7 @@ dependencies {
     implementation("de.faserf:notify-android:11.1.0")
     implementation("de.faserf:issue-reporter-core:11.1.0")
     implementation("de.faserf:integration-core:11.1.0")
+    implementation("de.faserf:universal-search-core:11.1.0")
     implementation("de.faserf:pwa-engine-core:11.1.0")
     implementation("de.faserf:app-control-core:11.1.0")
     implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.32.0")

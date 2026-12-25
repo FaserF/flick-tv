@@ -192,7 +192,10 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             setIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
-            if (ecosystem.overlay.value != EcosystemOverlay.None) { ecosystem.closeOverlay(); homeShortcutVersion.value += 1 }
+            if (ecosystem.overlay.value != EcosystemOverlay.None) {
+                ecosystem.closeOverlay()
+            }
+            homeShortcutVersion.value += 1
             runtime.notifications.closeLauncherCamera()
             model.requestHome()
             return

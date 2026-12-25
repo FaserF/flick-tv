@@ -18,16 +18,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -41,7 +38,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -122,8 +118,6 @@ fun PhoneUniversalSearchDrawer(
     var shortcutMatches by remember { mutableStateOf<List<PhoneShortcutMatch>>(emptyList()) }
     var appSearchHits by remember { mutableStateOf<List<IndexedSearchHit>>(emptyList()) }
     var pluginHits by remember { mutableStateOf<List<PluginSearchHit>>(emptyList()) }
-    var liveBundle by remember { mutableStateOf(LiveSearchBundle()) }
-    var isLiveSearching by remember { mutableStateOf(false) }
 
     val capabilities by PhoneAppCategorizer.capabilities.collectAsState()
     val aiOverrides by PhoneAppAiCategorizer.overrides.collectAsState()
@@ -169,8 +163,6 @@ fun PhoneUniversalSearchDrawer(
             contactMatches = emptyList()
             shortcutMatches = emptyList()
             appSearchHits = emptyList()
-            liveBundle = LiveSearchBundle()
-            isLiveSearching = false
             return@LaunchedEffect
         }
         delay(90L)
@@ -178,14 +170,6 @@ fun PhoneUniversalSearchDrawer(
         shortcutMatches = shortcutIndex.filter { it.label.lowercase().contains(ql) }.take(4)
         contactMatches = LocalCalendarAndContactsProvider.searchContacts(context, q)
         appSearchHits = PhoneAppSearchIndexer.search(context, q, limit = 6)
-        delay(90L)
-        isLiveSearching = true
-        try {
-            val eco = (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem
-            liveBundle = PhoneLiveSearchEngine.searchAll(q, ecoCfg, config, ecosystem = eco)
-        } finally {
-            isLiveSearching = false
-        }
     }
     suspend fun requestDrawerSearchKeyboard() {
         withFrameNanos {}
@@ -273,23 +257,26 @@ fun PhoneUniversalSearchDrawer(
     val workFiltered = remember(workApps, selectedCategory, excludedPkgs, resolvedWork) { PhoneSearchEngine.filterByCategory(workApps, selectedCategory, excludedPkgs, resolvedWork) }
     val searchPool = if (onWorkPage) workApps else personalApps
     val searchIndex = remember(searchPool) { PhoneSearchIndex(searchPool) }
-    val recentPackages = remember(focusSearchTrigger, searchQuery) { PhoneRecentAppsTracker.recentList() }
-    val searchResults = remember(searchQuery, searchIndex, excludedPkgs, homeControls, appSearchHits, recentPackages) {
-        val base = PhoneSearchEngine.search(
-            query = searchQuery,
-            apps = searchPool,
-            hiddenPackages = excludedPkgs,
-            homeControls = homeControls,
-            precomputed = searchIndex,
-            recentPackages = recentPackages,
-        )
-        if (appSearchHits.isEmpty()) base else {
-            val hitPkgs = appSearchHits.mapTo(HashSet()) { it.packageName }
-            base.copy(apps = (base.apps + searchPool.filter { it.packageName in hitPkgs && it.packageName !in excludedPkgs }).distinctBy { "${it.userSerial}_${it.packageName}" })
-        }
-    }
-
-    val isSearchMode = searchQuery.isNotBlank()
+    val ecosystem = remember(context) { (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem }
+    val prefsStore = remember(context) { PhoneLauncherPrefsStore.get(context) }
+    var activeChipScope by remember { mutableStateOf(de.faserf.search.SearchScope.ALL) }
+    val usSession = app.flick.tv.phone.search.rememberUniversalSearchSession(
+        context = context, scope = scope, ecosystem = ecosystem, prefsStore = prefsStore,
+        ecoCfg = ecoCfg, searchQuery = searchQuery, activeChipScope = activeChipScope,
+        excludedPkgs = excludedPkgs, searchPool = searchPool, searchIndex = searchIndex,
+        contactMatches = contactMatches, shortcutMatches = shortcutMatches,
+        pluginHits = pluginHits, appSearchHits = appSearchHits,
+        onLaunchApp = { entry -> onLaunchApp(entry, null) },
+        onOpenCinemaItem = { id -> onSearchChange(""); onClose(); onOpenCinemaItem?.invoke(id) },
+        onOpenMusicHub = { onSearchChange(""); onClose(); onOpenMusicHub?.invoke() },
+        onOpenPluginHit = onOpenPluginHit,
+        onCloseDrawer = { keyboard?.hide(); focusManager.clearFocus(); onSearchChange(""); onClose() },
+    )
+    val personalizer = usSession.personalizer
+    val universalState = usSession.state
+    val german = usSession.german
+    val recentQueries = usSession.recentQueries
+    val isSearchMode = searchQuery.isNotBlank() || activeChipScope != de.faserf.search.SearchScope.ALL
     val activeGridState = when {
         isSearchMode -> searchGridState
         onWorkPage -> workGridState
@@ -308,7 +295,6 @@ fun PhoneUniversalSearchDrawer(
         handleTogglePrivateVault(context, privateProfile, privateUnlocked, { unlockLauncher.launch(it) }) { privateUnlocked = it }
     }
     val vaultAuth = rememberVaultAuthRequester()
-    val prefsStore = remember(context) { PhoneLauncherPrefsStore.get(context) }
     var openVaultKind by remember { mutableStateOf<de.faserf.designsystem.launcher.AppVaultKind?>(null) }
     val hiddenAuthTitle = stringResource(R.string.vault_hidden_title)
     val lockedAuthTitle = stringResource(R.string.vault_locked_title)
@@ -341,10 +327,9 @@ fun PhoneUniversalSearchDrawer(
             modifier = Modifier.fillMaxSize().padding(top = 10.dp, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(
-                Modifier.align(Alignment.CenterHorizontally).width(38.dp).height(4.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.36f)),
+            app.flick.tv.phone.search.PhoneDrawerDragHandle(
+                motion = motion,
+                onDismissKeyboard = { keyboard?.hide(); focusManager.clearFocus() },
             )
 
             if (!isSearchMode && hasWorkTab) {
@@ -371,26 +356,43 @@ fun PhoneUniversalSearchDrawer(
                 modifier = Modifier.fillMaxWidth().weight(1f),
             ) { searching ->
                 if (searching) {
-                    PhoneDrawerSearchContent(
+                    val recordAndRun: (de.faserf.search.UniversalSearchItem) -> Unit = { item ->
+                        personalizer.recordSelection(item, searchQuery)
+                        usSession.onRecentsUpdated(personalizer.recentQueries())
+                        item.onPrimaryAction()
+                    }
+                    app.flick.tv.phone.search.PhoneIntelligentSearchFeed(
+                        context = context,
                         gridState = searchGridState,
-                        searchQuery = searchQuery,
-                        searchResults = searchResults,
-                        contactMatches = contactMatches,
-                        shortcutMatches = shortcutMatches,
-                        pluginHits = pluginHits,
-                        liveBundle = liveBundle,
+                        rawQuery = searchQuery,
+                        activeChipScope = activeChipScope,
+                        searchState = universalState,
+                        recentQueries = recentQueries,
                         badges = badges,
                         config = config,
+                        german = german,
                         reducedMotion = reducedMotion,
-                        onLaunchApp = onLaunchApp,
+                        onSelectScope = { activeChipScope = it },
+                        onPickQuery = { q -> onSearchChange(q) },
+                        onClearRecents = { personalizer.clearRecentQueries(); usSession.onRecentsUpdated(emptyList()) },
+                        onSelectItem = recordAndRun,
+                        onLaunchAppTile = { entry, rect ->
+                            personalizer.recordSelection(
+                                de.faserf.search.UniversalSearchItem(
+                                    id = "app:${entry.userSerial}:${entry.packageName}",
+                                    kind = de.faserf.search.SearchResultKind.APP,
+                                    scope = de.faserf.search.SearchScope.APPS,
+                                    title = entry.name,
+                                ),
+                                searchQuery,
+                            )
+                            usSession.onRecentsUpdated(personalizer.recentQueries())
+                            onLaunchApp(entry, rect)
+                        },
                         onLongPressApp = onLongPressApp,
-                        onToggleHaControl = onToggleHaControl,
-                        onOpenPluginHit = onOpenPluginHit,
-                        onOpenCinemaItem = { id -> onSearchChange(""); onClose(); onOpenCinemaItem?.invoke(id) },
-                        onOpenMusicHub = { onSearchChange(""); onClose(); onOpenMusicHub?.invoke() },
+                        onContinueGemini = { q -> PhoneSystemActions.openAskGemini(context, q) },
+                        onContinueHermes = { onSearchChange(""); onClose(); onAskAi(searchQuery) },
                         onHideKeyboard = { keyboard?.hide() },
-                        onAskGoogleAi = { q -> PhoneSystemActions.openGoogleAiSearch(context, q) },
-                        onWebSearch = { q -> PhoneSystemActions.openWebSearch(context, q) },
                     )
                 } else {
                     HorizontalPager(
@@ -442,11 +444,14 @@ fun PhoneUniversalSearchDrawer(
                 }
             }
 
-            PhoneDrawerSearchDispatchBar(
-                searchQuery = searchQuery,
+            de.faserf.search.SearchSmartAiActionBar(
+                visible = searchQuery.isNotBlank(),
+                german = german,
                 reducedMotion = reducedMotion,
-                onAskAi = { keyboard?.hide(); PhoneSystemActions.openGoogleAiSearch(context, searchQuery) },
-                onWebSearch = { keyboard?.hide(); PhoneSystemActions.openWebSearch(context, searchQuery) },
+                onAskGoogleAi = { keyboard?.hide(); PhoneSystemActions.openGoogleAiSearch(context, universalState.parsed.cleanQuery.ifBlank { searchQuery }) },
+                onAskGemini = { keyboard?.hide(); PhoneSystemActions.openAskGemini(context, universalState.parsed.cleanQuery.ifBlank { searchQuery }) },
+                onGeminiLive = { keyboard?.hide(); PhoneSystemActions.openGeminiLive(context) },
+                onWebSearch = { keyboard?.hide(); PhoneSystemActions.openWebSearch(context, universalState.parsed.cleanQuery.ifBlank { searchQuery }) },
             )
 
             Column(
@@ -456,42 +461,37 @@ fun PhoneUniversalSearchDrawer(
                 PhoneDrawerUniversalSearchBar(
                     query = searchQuery,
                     focusRequester = focusRequester,
-                    onQueryChange = onSearchChange,
+                    onQueryChange = { next ->
+                        if (next.isEmpty() && searchQuery.isNotEmpty()) activeChipScope = de.faserf.search.SearchScope.ALL
+                        onSearchChange(next)
+                    },
                     onSubmit = {
-                        val top = searchResults.apps.firstOrNull()
-                        if (top != null && PhoneSearchEngine.isStrongAppMatch(searchQuery, top)) {
-                            keyboard?.hide()
-                            onLaunchApp(top, null)
-                        } else if (searchQuery.isNotBlank()) {
-                            keyboard?.hide()
-                            PhoneSystemActions.openGoogleAiSearch(context, searchQuery)
-                        }
+                        app.flick.tv.phone.search.handleUniversalSearchSubmit(
+                            context = context,
+                            searchQuery = searchQuery,
+                            universalState = universalState,
+                            topApp = universalState.sections.firstOrNull { it.scope == de.faserf.search.SearchScope.APPS }?.items?.firstOrNull()?.payload as? AppEntry,
+                            personalizer = personalizer,
+                            onRecentsUpdated = usSession.onRecentsUpdated,
+                            onHideKeyboard = { keyboard?.hide() },
+                            onLaunchApp = { onLaunchApp(it, null) },
+                        )
                     },
                     onVoiceClick = startDrawerVoiceSearch,
-                    onClose = { keyboard?.hide(); focusManager.clearFocus(); onClose() },
-                    isLiveSearching = isLiveSearching,
+                    onClose = { activeChipScope = de.faserf.search.SearchScope.ALL; keyboard?.hide(); focusManager.clearFocus(); onClose() },
+                    isLiveSearching = universalState.isLoadingLive,
                     reducedMotion = reducedMotion,
                 )
             }
         }
 
-        openVaultKind?.let { kind ->
-            PhoneAppVaultModal(
-                kind = kind,
-                allApps = personalApps + workApps,
-                config = config,
-                onLaunchApp = onLaunchApp,
-                onUpdatePackages = { next ->
-                    prefsStore.update { cur ->
-                        if (kind == de.faserf.designsystem.launcher.AppVaultKind.HIDDEN) cur.copy(hiddenPackages = next)
-                        else cur.copy(lockedPackages = next)
-                    }
-                },
-                onToggleHiddenAuth = { req ->
-                    prefsStore.update { it.copy(hiddenAppsAuthRequired = req) }
-                },
-                onDismiss = { openVaultKind = null },
-            )
-        }
+        app.flick.tv.phone.search.PhoneDrawerVaultHost(
+            openVaultKind = openVaultKind,
+            allApps = personalApps + workApps,
+            config = config,
+            prefsStore = prefsStore,
+            onLaunchApp = onLaunchApp,
+            onDismiss = { openVaultKind = null },
+        )
     }
 }

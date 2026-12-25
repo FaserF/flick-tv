@@ -293,18 +293,6 @@ internal fun PhoneDrawerSearchContent(
                 }
             }
         }
-        if (trimmedQuery.isNotEmpty() && (onAskGoogleAi != null || onWebSearch != null)) {
-            item(key = "sr_inline_ai_actions", span = { GridItemSpan(cols) }) {
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (onAskGoogleAi != null) {
-                        SearchDispatchPill(Icons.Rounded.AutoAwesome, stringResource(R.string.search_ask_google_ai), Modifier.weight(1f), reducedMotion) { onHideKeyboard(); onAskGoogleAi(trimmedQuery) }
-                    }
-                    if (onWebSearch != null) {
-                        SearchDispatchPill(Icons.Rounded.Search, stringResource(R.string.phone_search_web), reducedMotion = reducedMotion) { onHideKeyboard(); onWebSearch(trimmedQuery) }
-                    }
-                }
-            }
-        }
     }
 }
 

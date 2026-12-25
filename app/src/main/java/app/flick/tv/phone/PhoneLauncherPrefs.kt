@@ -95,6 +95,9 @@ data class PhoneLauncherConfig(
     val liveSearchGoogle: Boolean = true,
     val liveSearchMedia: Boolean = true,
     val liveSearchStore: Boolean = true,
+    val liveSearchFinance: Boolean = true,
+    val liveSearchPaperless: Boolean = true,
+    val liveSearchInlineAi: Boolean = true,
     val hiddenPackages: Set<String> = emptySet(),
     val hiddenAppsAuthRequired: Boolean = false,
     val lockedPackages: Set<String> = emptySet(),
@@ -134,7 +137,19 @@ class PhoneLauncherPrefsStore(context: Context) {
 
     val current: PhoneLauncherConfig get() = _state.value
 
-    private fun load(): PhoneLauncherConfig = PhoneLauncherConfig(
+    private fun load(): PhoneLauncherConfig {
+        val loadedHidden = prefs.getStringSet(K_HIDDEN, emptySet()).orEmpty().toSet()
+        val migratedHidden = if (!prefs.getBoolean(K_UPDATES_TILE_DEFAULT_HIDDEN_V1, false)) {
+            val withUpdates = loadedHidden + DEFAULT_HIDDEN_UPDATES_PACKAGES
+            prefs.edit()
+                .putStringSet(K_HIDDEN, withUpdates)
+                .putBoolean(K_UPDATES_TILE_DEFAULT_HIDDEN_V1, true)
+                .apply()
+            withUpdates
+        } else {
+            loadedHidden
+        }
+        return PhoneLauncherConfig(
         autoDpiGrid = prefs.getBoolean(K_AUTO_DPI, true),
         gridColumns = prefs.getInt(K_COLS, 4).coerceIn(4, 8),
         gridRows = prefs.getInt(K_ROWS, 5).coerceIn(4, 10),
@@ -158,7 +173,10 @@ class PhoneLauncherPrefsStore(context: Context) {
         liveSearchGoogle = prefs.getBoolean(K_LIVE_GOOGLE, true),
         liveSearchMedia = prefs.getBoolean(K_LIVE_MEDIA, true),
         liveSearchStore = prefs.getBoolean(K_LIVE_STORE, true),
-        hiddenPackages = prefs.getStringSet(K_HIDDEN, emptySet()).orEmpty().toSet(),
+        liveSearchFinance = prefs.getBoolean(K_LIVE_FINANCE, true),
+        liveSearchPaperless = prefs.getBoolean(K_LIVE_PAPERLESS, true),
+        liveSearchInlineAi = prefs.getBoolean(K_LIVE_INLINE_AI, true),
+        hiddenPackages = migratedHidden,
         hiddenAppsAuthRequired = prefs.getBoolean(K_HIDDEN_AUTH, false),
         lockedPackages = prefs.getStringSet(K_LOCKED_PKGS, emptySet()).orEmpty().toSet(),
         lockedFolderIds = prefs.getStringSet(K_LOCKED_FOLDERS, emptySet()).orEmpty().toSet(),
@@ -184,6 +202,7 @@ class PhoneLauncherPrefsStore(context: Context) {
         lockLayout = prefs.getBoolean(K_LOCK_LAYOUT, false),
         iconPackPackage = prefs.getString(K_ICON_PACK, "").orEmpty(),
     )
+    }
 
     fun update(transform: (PhoneLauncherConfig) -> PhoneLauncherConfig) {
         val next = transform(_state.value).let { cfg ->
@@ -219,6 +238,9 @@ class PhoneLauncherPrefsStore(context: Context) {
             .putBoolean(K_LIVE_GOOGLE, next.liveSearchGoogle)
             .putBoolean(K_LIVE_MEDIA, next.liveSearchMedia)
             .putBoolean(K_LIVE_STORE, next.liveSearchStore)
+            .putBoolean(K_LIVE_FINANCE, next.liveSearchFinance)
+            .putBoolean(K_LIVE_PAPERLESS, next.liveSearchPaperless)
+            .putBoolean(K_LIVE_INLINE_AI, next.liveSearchInlineAi)
             .putStringSet(K_HIDDEN, next.hiddenPackages)
             .putBoolean(K_HIDDEN_AUTH, next.hiddenAppsAuthRequired)
             .putStringSet(K_LOCKED_PKGS, next.lockedPackages)
@@ -291,6 +313,9 @@ class PhoneLauncherPrefsStore(context: Context) {
             .put("phone_live_search_google", c.liveSearchGoogle)
             .put("phone_live_search_media", c.liveSearchMedia)
             .put("phone_live_search_store", c.liveSearchStore)
+            .put("phone_live_search_finance", c.liveSearchFinance)
+            .put("phone_live_search_paperless", c.liveSearchPaperless)
+            .put("phone_live_search_inline_ai", c.liveSearchInlineAi)
             .put("discover_smartspace_v1", DiscoverAndSmartSpaceStore.get(appContext).exportSyncJson())
     }
 
@@ -339,6 +364,9 @@ class PhoneLauncherPrefsStore(context: Context) {
             liveSearchGoogle = if (obj.has("phone_live_search_google")) obj.optBoolean("phone_live_search_google", cur.liveSearchGoogle) else cur.liveSearchGoogle,
             liveSearchMedia = if (obj.has("phone_live_search_media")) obj.optBoolean("phone_live_search_media", cur.liveSearchMedia) else cur.liveSearchMedia,
             liveSearchStore = if (obj.has("phone_live_search_store")) obj.optBoolean("phone_live_search_store", cur.liveSearchStore) else cur.liveSearchStore,
+            liveSearchFinance = if (obj.has("phone_live_search_finance")) obj.optBoolean("phone_live_search_finance", cur.liveSearchFinance) else cur.liveSearchFinance,
+            liveSearchPaperless = if (obj.has("phone_live_search_paperless")) obj.optBoolean("phone_live_search_paperless", cur.liveSearchPaperless) else cur.liveSearchPaperless,
+            liveSearchInlineAi = if (obj.has("phone_live_search_inline_ai")) obj.optBoolean("phone_live_search_inline_ai", cur.liveSearchInlineAi) else cur.liveSearchInlineAi,
         )
     }
     }
@@ -369,6 +397,11 @@ class PhoneLauncherPrefsStore(context: Context) {
         private const val K_CAT_CHIPS = "drawer_cat_chips"
         private const val K_AI_CAT = "drawer_ai_categorization"
         private const val K_HIDDEN = "hidden_pkgs"
+        private const val K_UPDATES_TILE_DEFAULT_HIDDEN_V1 = "updates_tile_default_hidden_v1"
+        private val DEFAULT_HIDDEN_UPDATES_PACKAGES = setOf(
+            "de.faserf.virtual.updates",
+            "virtual.faserf.updates",
+        )
         private const val K_HIDDEN_AUTH = "hidden_apps_auth_required"
         private const val K_LOCKED_PKGS = "locked_pkgs"
         private const val K_LOCKED_FOLDERS = "locked_folder_ids"
@@ -396,6 +429,9 @@ class PhoneLauncherPrefsStore(context: Context) {
         private const val K_LIVE_GOOGLE = "live_search_google"
         private const val K_LIVE_MEDIA = "live_search_media"
         private const val K_LIVE_STORE = "live_search_store"
+        private const val K_LIVE_FINANCE = "live_search_finance"
+        private const val K_LIVE_PAPERLESS = "live_search_paperless"
+        private const val K_LIVE_INLINE_AI = "live_search_inline_ai"
 
         @Volatile
         private var cached: PhoneLauncherPrefsStore? = null

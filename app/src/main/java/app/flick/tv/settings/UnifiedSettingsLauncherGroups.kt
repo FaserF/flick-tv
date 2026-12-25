@@ -445,6 +445,24 @@ internal fun buildLauncherDrawerSearchGroups(
                     checked = cfg.liveSearchStore, visibleOn = phoneOnly,
                     onCheckedChange = { v -> store.update { it.copy(liveSearchStore = v) } },
                 ),
+                SettingsEntry.Toggle(
+                    id = "phone_live_search_finance", title = "Live Finance Hub & Bills Search",
+                    summary = "Search Finance Hub balances, accounts & invoices inside Universal Search",
+                    checked = cfg.liveSearchFinance, visibleOn = phoneOnly,
+                    onCheckedChange = { v -> store.update { it.copy(liveSearchFinance = v) } },
+                ),
+                SettingsEntry.Toggle(
+                    id = "phone_live_search_paperless", title = "Live Paperless-ngx Document Search",
+                    summary = "Search Paperless documents & open PDFs directly from Universal Search",
+                    checked = cfg.liveSearchPaperless, visibleOn = phoneOnly,
+                    onCheckedChange = { v -> store.update { it.copy(liveSearchPaperless = v) } },
+                ),
+                SettingsEntry.Toggle(
+                    id = "phone_live_search_ai", title = "Inline AI Quick Answers (/ai & ?)",
+                    summary = "Answer questions directly in search via configured AI endpoint",
+                    checked = cfg.liveSearchInlineAi, visibleOn = phoneOnly,
+                    onCheckedChange = { v -> store.update { it.copy(liveSearchInlineAi = v) } },
+                ),
                 SettingsEntry.SingleChoice(
                     id = "phone_qsb_ai_target", title = "QSB AI Button Target",
                     summary = "Choose what the Search Bar AI shortcut opens",

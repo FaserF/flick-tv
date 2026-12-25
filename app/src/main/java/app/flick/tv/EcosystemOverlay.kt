@@ -10,7 +10,10 @@ sealed interface EcosystemOverlay {
     data object Music : EcosystemOverlay
     data class Video(val initialVideoId: String? = null, val finishOnEnded: Boolean = false) : EcosystemOverlay
     data object MediaHub : EcosystemOverlay
-    data class LauncherSettings(val initialSectionId: String? = null) : EcosystemOverlay
+    data class LauncherSettings(
+        val initialSectionId: String? = null,
+        val initialEntryId: String? = null,
+    ) : EcosystemOverlay
     data object WallpaperAndStyle : EcosystemOverlay
     data object QrSsoLogin : EcosystemOverlay
     data object SetupWizard : EcosystemOverlay

@@ -72,6 +72,7 @@ fun UnifiedFaserfSettingsHost(
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
     initialSectionId: String? = null,
+    initialEntryId: String? = null,
     soundscapeEngine: de.faserf.settingsui.sound.LauncherSoundscapeEngine? = null,
     onOpenWallpaperAndStyle: () -> Unit = {},
     onOpenPwaManager: () -> Unit = {},
@@ -373,7 +374,7 @@ fun UnifiedFaserfSettingsHost(
         val targetId = if (!isTv && rawId == "phone_home_gestures") SettingsSchema.SECTION_LAUNCHER else rawId
         schema.sections.firstOrNull { it.id == targetId }
     }
-    if (deepLinkedSection != null) {
+    if (deepLinkedSection != null && initialEntryId.isNullOrBlank()) {
         DeepLinkedSettingsSectionHost(
             section = deepLinkedSection,
             isTv = isTv,
@@ -394,6 +395,8 @@ fun UnifiedFaserfSettingsHost(
             isTv = false,
             isDark = isSystemInDarkTheme(),
             followSystemTheme = true,
+            initialSectionId = activeDeepLinkId,
+            initialEntryId = initialEntryId,
             onExit = onExit,
             modifier = modifier,
         )

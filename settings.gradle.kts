@@ -80,6 +80,7 @@ if (localPackagesDir.resolve("settings.gradle.kts").exists()) {
             substitute(module("de.faserf:integration-core")).using(project(":integration-core"))
             substitute(module("de.faserf:privatedns-core")).using(project(":privatedns-core"))
             substitute(module("de.faserf:pixel-ai-core")).using(project(":pixel-ai-core"))
+            substitute(module("de.faserf:universal-search-core")).using(project(":universal-search-core"))
             substitute(module("de.faserf:streaming-hub-core")).using(project(":streaming-hub-core"))
             substitute(module("de.faserf:messaging-hub-core")).using(project(":messaging-hub-core"))
             substitute(module("de.faserf:app-store-core")).using(project(":app-store-core"))

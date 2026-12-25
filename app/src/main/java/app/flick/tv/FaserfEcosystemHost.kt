@@ -291,6 +291,12 @@ class FaserfEcosystemHost(private val context: Context) {
     /** Converts live HA entities into [HaControl] items for phone Universal Search. */
     fun liveHaControls(): List<HaControl> = haLiveRepo.state.value.entities.map { it.toHaControl() }
 
+    /** Interactive physical HA devices only (excludes automations, scenes, scripts, sensors). */
+    fun liveHaDeviceEntities(): List<de.faserf.ecosystem.ha.HaLiveEntity> =
+        haLiveRepo.state.value.entities.filter {
+            it.domain in de.faserf.ecosystem.ha.HaLiveStateRepository.INTERACTIVE_DEVICE_DOMAINS
+        }
+
     fun answerCastPairing(accepted: Boolean) {
         pendingPairingDeferred?.complete(accepted)
     }

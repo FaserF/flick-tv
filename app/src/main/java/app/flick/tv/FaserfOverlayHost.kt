@@ -107,7 +107,7 @@ internal fun FaserfOverlayHost(
         }
     }
 
-    val renderSettingsHost: @Composable (String?) -> Unit = { initialSectionId ->
+    val renderSettingsHost: @Composable (String?, String?) -> Unit = { initialSectionId, initialEntryId ->
         val ambiStatus = remember(tuning.ambilightEnabled, tuning.ambilightProfile, ecosystem.ambilight) {
             val st = ecosystem.ambilightStatus()
             val ctrl = st.optString("controller", "Idle / HA Controlled")
@@ -132,6 +132,7 @@ internal fun FaserfOverlayHost(
             onAmbilightCalibrate = { ecosystem.triggerAmbilightCalibrate() }, onAmbilightRestore = { ecosystem.triggerAmbilightRestore() },
             onOpenDocsUrl = openDocsUrl, onMessage = onMessage, onExit = dismissOverlay,
             initialSectionId = initialSectionId,
+            initialEntryId = initialEntryId,
             soundscapeEngine = app.flick.tv.ui.components.LauncherSoundscapeHost.engine(context),
             onOpenWallpaperAndStyle = { ecosystem.openOverlay(EcosystemOverlay.WallpaperAndStyle) },
             onOpenPwaManager = { ecosystem.openOverlay(EcosystemOverlay.PwaManager) },
@@ -172,10 +173,10 @@ internal fun FaserfOverlayHost(
                             onDismiss = dismissOverlay,
                         )
                     } else {
-                        renderSettingsHost(null)
+                        renderSettingsHost(null, null)
                     }
                 }
-                is EcosystemOverlay.LauncherSettings -> renderSettingsHost(target.initialSectionId)
+                is EcosystemOverlay.LauncherSettings -> renderSettingsHost(target.initialSectionId, target.initialEntryId)
                 EcosystemOverlay.WallpaperAndStyle -> {
                     app.flick.tv.style.WallpaperAndStyleScreen(
                         isTv = isTv,

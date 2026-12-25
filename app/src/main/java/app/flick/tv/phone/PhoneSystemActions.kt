@@ -166,16 +166,26 @@ object PhoneSystemActions {
         return openViewUrl(context, url, "Web search failed")
     }
 
-    /** Opens Google AI Search mode (`udm=50`), optionally prefilled with [query]. */
-    fun openGoogleAiSearch(context: Context, query: String = ""): Boolean {
-        val trimmed = query.trim()
-        val url = if (trimmed.isEmpty()) {
-            "https://www.google.com/search?udm=50"
-        } else {
-            "https://www.google.com/search?udm=50&q=" + Uri.encode(trimmed)
+    /** Opens Google AI Search mode (`udm=50`) in a real browser / Custom Tab (bypasses Google App stripping). */
+    fun openGoogleAiSearch(context: Context, query: String = ""): Boolean =
+        de.faserf.pixelai.GoogleAiSearchLauncher.openGoogleAiSearch(context, query)
+
+    /** Hands [query] off to the native Gemini app (ACTION_SEND or clipboard fallback) with helpful feedback. */
+    fun openAskGemini(context: Context, query: String = ""): de.faserf.pixelai.GeminiDispatchResult {
+        val result = de.faserf.pixelai.GeminiAppBridge.askGemini(context, query)
+        if (result == de.faserf.pixelai.GeminiDispatchResult.OPENED_APP_WITH_CLIPBOARD && query.isNotBlank()) {
+            android.widget.Toast.makeText(
+                context,
+                context.getString(R.string.phone_gemini_prompt_copied),
+                android.widget.Toast.LENGTH_SHORT,
+            ).show()
         }
-        return openViewUrl(context, url, "Google AI Search failed")
+        return result
     }
+
+    /** Opens Gemini Live voice conversation directly when available. */
+    fun openGeminiLive(context: Context): Boolean =
+        de.faserf.pixelai.GeminiAppBridge.launch(context, de.faserf.pixelai.GeminiLaunchAction.LIVE)
 
     /**
      * Opens Google Lens via dedicated package, Google app Lens activity, `googleapp://lens`,
@@ -221,26 +231,7 @@ object PhoneSystemActions {
             true
         }
         PhoneQsbAiTarget.GEMINI_APP -> {
-            val geminiIntent = context.packageManager.getLaunchIntentForPackage("com.google.android.apps.bard")
-            val openedGemini = geminiIntent != null && runCatching {
-                geminiIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(geminiIntent)
-                true
-            }.onFailure {
-                FaserfLogger.d("PhoneSystemActions", "Gemini launch failed: ${it.message}")
-            }.getOrDefault(false)
-            if (openedGemini) {
-                true
-            } else {
-                val voiceCmd = Intent(Intent.ACTION_VOICE_COMMAND).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                val openedVoice = runCatching {
-                    context.startActivity(voiceCmd)
-                    true
-                }.onFailure {
-                    FaserfLogger.d("PhoneSystemActions", "Voice command fallback failed: ${it.message}")
-                }.getOrDefault(false)
-                if (openedVoice) true else openGoogleAiSearch(context, query)
-            }
+            openAskGemini(context, query) != de.faserf.pixelai.GeminiDispatchResult.FAILED
         }
     }
 
