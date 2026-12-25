@@ -67,5 +67,13 @@ class DefaultHomeOverridePolicyTest {
                 nowMs = 10_000L, bypassUntilMs = 0L, lastRedirectMs = 0L,
             ),
         )
+        // Quickstep Recents / Overview must never trigger a home redirect loop
+        assertFalse(
+            DefaultHomeOverridePolicy.shouldRedirectToHome(
+                "com.google.android.apps.nexuslauncher", "de.fabiseitz.launcher", true,
+                nowMs = 10_000L, bypassUntilMs = 0L, lastRedirectMs = 0L,
+                foregroundClass = "com.android.quickstep.RecentsActivity",
+            ),
+        )
     }
 }

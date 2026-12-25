@@ -29,6 +29,22 @@ object DefaultHomeOverridePolicy {
         "com.amazon.tv.launcher",
     )
 
+    private val NON_HOME_CLASS_MARKERS = listOf(
+        "recents",
+        "quickstep",
+        "overview",
+        "fallback",
+        "search",
+        "settings",
+        "wallpaper",
+        "widget",
+        "picker",
+        "chooser",
+        "gesture",
+        "secondary",
+        "resolver",
+    )
+
     fun shouldRedirectToHome(
         foregroundPkg: String,
         selfPkg: String,
@@ -36,10 +52,15 @@ object DefaultHomeOverridePolicy {
         nowMs: Long,
         bypassUntilMs: Long,
         lastRedirectMs: Long,
+        foregroundClass: String = "",
     ): Boolean {
         if (!overrideEnabled) return false
         if (foregroundPkg.isBlank() || foregroundPkg == selfPkg) return false
         if (foregroundPkg !in STOCK_LAUNCHER_PACKAGES) return false
+        if (foregroundClass.isNotBlank()) {
+            val lowerClass = foregroundClass.lowercase()
+            if (NON_HOME_CLASS_MARKERS.any { lowerClass.contains(it) }) return false
+        }
         if (nowMs < bypassUntilMs) return false
         if (nowMs - lastRedirectMs < DEBOUNCE_MS) return false
         return true
@@ -64,13 +85,14 @@ class LauncherAccessibilityService : AccessibilityService() {
                 event.packageName?.toString()?.let { pkg ->
                     foregroundPackage = pkg
                     onForegroundChanged?.invoke(pkg)
-                    GoogleClockAlarmMonitor.onForegroundWindow(pkg, event.className?.toString().orEmpty())
+                    val cls = event.className?.toString().orEmpty()
+                    GoogleClockAlarmMonitor.onForegroundWindow(pkg, cls)
                     AutomationRuntimeBridge.dispatchForegroundApp(pkg)
                     if (pkg != packageName && pkg != "android" && pkg != "com.android.systemui") {
                         AutomationRuntimeBridge.notifyUserInteraction("app:$pkg")
                     }
                     if (!maybeInterceptOemButton(pkg)) {
-                        maybeOverrideStockLauncher(pkg)
+                        maybeOverrideStockLauncher(pkg, cls)
                     }
                 }
                 checkInputFocusState()
@@ -320,7 +342,7 @@ class LauncherAccessibilityService : AccessibilityService() {
     /** AutoInput helper: sets text on the currently focused editable field. */
     fun typeTextIntoFocused(text: String): Boolean = injectText(text)
 
-    private fun maybeOverrideStockLauncher(pkg: String) {
+    private fun maybeOverrideStockLauncher(pkg: String, cls: String = "") {
         val now = System.currentTimeMillis()
         if (!DefaultHomeOverridePolicy.shouldRedirectToHome(
                 foregroundPkg = pkg,
@@ -329,6 +351,7 @@ class LauncherAccessibilityService : AccessibilityService() {
                 nowMs = now,
                 bypassUntilMs = temporaryBypassUntilMs,
                 lastRedirectMs = lastHomeRedirectMs,
+                foregroundClass = cls,
             )
         ) {
             return
