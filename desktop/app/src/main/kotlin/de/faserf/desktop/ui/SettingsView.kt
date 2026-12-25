@@ -110,10 +110,10 @@ fun SettingsView(state: DesktopUiState, controller: DesktopAppController) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Start minimized with Windows", fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
+                        Text(tr("desk_autostart_title"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
                         Text(
-                            if (autostartEnabled && autostartCmd.isNotBlank()) "Autostart active: $autostartCmd"
-                            else "Launch Smart Home Launcher in the system tray when signing in",
+                            if (autostartEnabled && autostartCmd.isNotBlank()) "Autostart: $autostartCmd"
+                            else tr("desk_autostart_subtitle"),
                             style = MaterialTheme.typography.bodySmall,
                             color = DesktopColors.TextMuted,
                         )

@@ -18,6 +18,8 @@
     <string name="desk_language_system">System</string>
     <string name="desk_language_en">English</string>
     <string name="desk_language_de">Deutsch</string>
+    <string name="desk_autostart_title">Minimiert mit Windows starten</string>
+    <string name="desk_autostart_subtitle">Smart Home Launcher beim Anmelden im Infobereich starten</string>
     <string name="desk_toggle_tv_mode">10-Fuß-TV-Modus erzwingen</string>
     <string name="desk_toggle_afr">Automatische Bildraten-Anpassung</string>
     <string name="desk_toggle_res">Bildschirmauflösung anpassen</string>

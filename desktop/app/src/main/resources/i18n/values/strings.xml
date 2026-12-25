@@ -18,6 +18,8 @@
     <string name="desk_language_system">System</string>
     <string name="desk_language_en">English</string>
     <string name="desk_language_de">Deutsch</string>
+    <string name="desk_autostart_title">Start minimized with Windows</string>
+    <string name="desk_autostart_subtitle">Launch Smart Home Launcher in the system tray when signing in</string>
     <string name="desk_toggle_tv_mode">Force 10-ft TV Mode</string>
     <string name="desk_toggle_afr">Auto Frame Rate Matching</string>
     <string name="desk_toggle_res">Match Display Resolution</string>

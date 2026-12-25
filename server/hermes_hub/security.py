@@ -99,7 +99,7 @@ def is_safe_url(url: str, allow_tailnet: bool = True) -> tuple[bool, str]:
     if not allow_tailnet and (hostname.endswith(".localhost") or hostname == "localhost"):
         return False, "Tailnet destination disallowed in this context"
 
-    # Check IP addresses directly (unwrapping IPv4-mapped IPv6 like ::ffff:10.0.0.1)
+    # Check IP addresses directly (unwrapping IPv4-mapped IPv6 addresses)
     try:
         ip = ipaddress.ip_address(hostname)
         return _check_ip(ip, allow_tailnet=allow_tailnet)

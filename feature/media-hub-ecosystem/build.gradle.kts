@@ -48,13 +48,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.json:json:20240303")
     implementation("xyz.gianlu.librespot:librespot-player:1.6.5") {
-        exclude(group = "org.apache.logging.log4j")
-        exclude(group = "org.slf4j")
-        exclude(group = "xyz.gianlu.librespot", module = "librespot-sink")
-    }
-    implementation("xyz.gianlu.librespot:librespot-lib:1.6.5") {
-        exclude(group = "org.apache.logging.log4j")
-        exclude(group = "org.slf4j")
+        isTransitive = false
     }
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
