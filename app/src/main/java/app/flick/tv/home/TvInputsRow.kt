@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import app.flick.tv.ui.components.TvFocusSurface
@@ -55,7 +56,7 @@ import de.faserf.common.FaserfLogger
 import de.faserf.common.M3ExpressiveTokens
 import de.faserf.designsystem.tokens.FaserfDarkColors
 
-internal data class TvInputItem(
+data class TvInputItem(
     val id: String,
     val label: String,
     val state: Int,
@@ -200,11 +201,22 @@ private fun defaultInputLabel(info: TvInputInfo): String = when (info.type) {
 @Composable
 internal fun rememberConnectedTvInputs(): List<TvInputItem> {
     val context = LocalContext.current
-    var inputs by remember(context) { mutableStateOf(queryConnectedTvInputs(context)) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var inputs by remember(context) { mutableStateOf<List<TvInputItem>>(emptyList()) }
+    androidx.compose.runtime.LaunchedEffect(context) {
+        inputs = kotlinx.coroutines.withContext(app.flick.tv.platform.TvBackgroundDispatcher.dispatcher) {
+            queryConnectedTvInputs(context)
+        }
+    }
     DisposableEffect(context) {
         val tim = context.getSystemService(Context.TV_INPUT_SERVICE) as? TvInputManager
         if (tim == null) return@DisposableEffect onDispose { }
-        val refresh = { inputs = queryConnectedTvInputs(context) }
+        val refresh = {
+            scope.launch(app.flick.tv.platform.TvBackgroundDispatcher.dispatcher) {
+                val updated = queryConnectedTvInputs(context)
+                inputs = updated
+            }
+        }
         val callback = object : TvInputManager.TvInputCallback() {
             override fun onInputStateChanged(inputId: String, state: Int) { refresh() }
             override fun onInputAdded(inputId: String) { refresh() }
@@ -241,7 +253,11 @@ internal fun TvInputsRow(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = PaddingValues(start = startPad, end = TvLayout.SafeHorizontal, top = 8.dp, bottom = 10.dp),
     ) {
-        itemsIndexed(inputs, key = { _, input -> input.id }) { index, input ->
+        itemsIndexed(
+            inputs,
+            key = { _, input -> input.id },
+            contentType = { _, _ -> "tv_input_card" },
+        ) { index, input ->
             val icon = when {
                 input.isTuner -> Icons.Default.LiveTv
                 input.label.contains("HDMI", ignoreCase = true) -> Icons.Default.Cable

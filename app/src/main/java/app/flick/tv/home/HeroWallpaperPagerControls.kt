@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.tv.material3.Text
 import de.faserf.common.FaserfRuntimeConfig
+import de.faserf.common.JellyfinRecItem
 import de.faserf.common.SeerrWallpaperEngine
 import de.faserf.common.SeerrWallpaperItem
 import de.faserf.common.WallpaperSourceMode
@@ -432,6 +433,8 @@ fun rememberHeroWallpaperController(
     currentFallbackUrl: String = "",
     currentFallbackTitle: String = "",
     currentFallbackCredit: String = "",
+    jellyfinRecs: List<JellyfinRecItem> = emptyList(),
+    isIdle: Boolean = false,
 ): HeroWallpaperController {
     val browse = rememberHeroWallpaperBrowseState()
     val controller = remember(browse) { HeroWallpaperController(browse) { ecoCfg.recManualScrollPauseSec } }
@@ -440,33 +443,41 @@ fun rememberHeroWallpaperController(
     val poolItems = remember(sourceMode, currentFallbackUrl, currentFallbackTitle, currentFallbackCredit) {
         de.faserf.common.UnifiedWallpaperStore.poolAsHeroItems(currentFallbackUrl, currentFallbackTitle, currentFallbackCredit)
     }
+    val mappedJellyfinRecs = remember(jellyfinRecs) {
+        jellyfinRecs.mapNotNull { SeerrWallpaperEngine.jellyfinRecToWallpaperItem(it) }
+    }
     controller.sourceActive = !isSingleStatic
     var lastRecKey by remember { mutableStateOf<Any?>(null) }
 
-    LaunchedEffect(sourceMode, recAvailable, ecoCfg.seerrUserOverride, ecoCfg.recommendation, poolItems) {
+    LaunchedEffect(
+        sourceMode, recAvailable, ecoCfg.seerrUserOverride, ecoCfg.recommendation, poolItems, mappedJellyfinRecs, isIdle,
+    ) {
         if (isSingleStatic) {
             controller.items = emptyList()
             browse.clampTo(0)
             return@LaunchedEffect
         }
-        val useRecs = recAvailable && (sourceMode == WallpaperSourceMode.Seerr || sourceMode == WallpaperSourceMode.All)
-        if (useRecs) {
+        if (isIdle && controller.items.isNotEmpty()) return@LaunchedEffect
+        // Always include AI / Jellyfin plugin recommendations as primary hero items,
+        // falling back to ambient wallpapers only to fill remaining slots or when recs are empty.
+        val engineRecs = if (recAvailable) {
             val nextKey = Triple(ecoCfg.seerrUrl, ecoCfg.seerrUserOverride, ecoCfg.recommendation)
             val force = lastRecKey != null && lastRecKey != nextKey
             lastRecKey = nextKey
-            val recs = SeerrWallpaperEngine.fetchRecommendations(ecoCfg, forceRefresh = force)
-            controller.items = when {
-                sourceMode == WallpaperSourceMode.Seerr && recs.isNotEmpty() -> recs
-                sourceMode == WallpaperSourceMode.All && recs.isNotEmpty() -> (recs + poolItems).distinctBy { it.backdropUrl }
-                else -> poolItems
-            }
+            SeerrWallpaperEngine.fetchRecommendations(ecoCfg, forceRefresh = force)
         } else {
-            controller.items = poolItems
+            emptyList()
         }
+        controller.items = SeerrWallpaperEngine.mergeRecommendationPool(
+            primaryRecs = engineRecs,
+            jellyfinPluginRecs = mappedJellyfinRecs,
+            ambientPool = poolItems,
+            limit = 24,
+        )
         browse.clampTo(controller.items.size)
     }
     CarouselAutoRotateEffect(
-        enabled = !isSingleStatic,
+        enabled = !isSingleStatic && !isIdle,
         itemCount = controller.items.size,
         intervalSeconds = intervalSeconds,
         isHighlighted = controller.isHeroHighlighted,

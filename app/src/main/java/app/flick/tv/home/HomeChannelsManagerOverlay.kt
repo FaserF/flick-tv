@@ -1,0 +1,304 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package app.flick.tv.home
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import app.flick.tv.apps.AppEntry
+import app.flick.tv.apps.PreviewChannel
+import de.faserf.common.EcosystemConfigStore
+import de.faserf.common.M3ExpressiveTokens
+import de.faserf.common.TvChannelKind
+import de.faserf.common.TvHomeChannelConfig
+import de.faserf.common.TvHomeChannelsCodec
+
+private val CATEGORY_PRESETS = listOf("Streaming", "Gaming", "Smart Home", "Music", "Tools")
+
+/**
+ * Full Projectivy-style two-pane TV Home Channels & Categories manager:
+ * reorder, hide/show, rename, resize cards, switch Row/Grid, and create custom app categories.
+ */
+@Composable
+fun HomeChannelsManagerOverlay(
+    configStore: EcosystemConfigStore,
+    allApps: List<AppEntry>,
+    previewChannels: List<PreviewChannel>,
+    initialChannelId: String? = null,
+    onDismiss: () -> Unit,
+) {
+    val cfg = configStore.current
+    val previewMeta = remember(previewChannels) {
+        previewChannels.map { Triple(it.id, it.displayName, it.packageName) }
+    }
+    val initialChannels = remember(cfg.tvHomeChannelsJson, cfg.homeRowOrder, cfg.hiddenHomeRows, previewMeta) {
+        TvHomeChannelsCodec.resolveEffectiveChannels(
+            savedJson = cfg.tvHomeChannelsJson,
+            legacyRowOrder = cfg.homeRowOrder.split(','),
+            legacyHiddenRows = cfg.hiddenHomeRows.split(',').map { it.trim() }.filter { it.isNotBlank() }.toSet(),
+            previewChannels = previewMeta,
+        )
+    }
+    var channels by remember { mutableStateOf(initialChannels) }
+    var selectedId by remember { mutableStateOf(initialChannelId?.takeIf { id -> initialChannels.any { it.id == id } } ?: initialChannels.firstOrNull()?.id) }
+    var showCreatePresets by remember { mutableStateOf(false) }
+
+    fun persist(next: List<TvHomeChannelConfig>) {
+        channels = next
+        configStore.update { cur ->
+            cur.copy(
+                tvHomeChannelsJson = TvHomeChannelsCodec.encode(next),
+                homeRowOrder = TvHomeChannelsCodec.toLegacyRowOrder(next),
+                hiddenHomeRows = TvHomeChannelsCodec.toLegacyHiddenRows(next),
+            )
+        }
+    }
+
+    BackHandler {
+        if (showCreatePresets) showCreatePresets = false else onDismiss()
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xD8040812))
+            .padding(horizontal = 40.dp, vertical = 28.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0xF00B1324))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(24.dp)),
+        ) {
+            // Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0x660F172A))
+                    .padding(horizontal = 22.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Tv, null, tint = M3ExpressiveTokens.AccentPrimary, modifier = Modifier.size(22.dp))
+                    Column {
+                        Text("Home Channels & Categories", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Reorder, hide, resize or add custom categories — Projectivy style", color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 11.sp)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    EditorPillButton(
+                        label = "Reset Defaults",
+                        icon = Icons.Rounded.RestartAlt,
+                        onClick = {
+                            val reset = TvHomeChannelsCodec.resetDefaults(previewMeta)
+                            persist(reset)
+                            selectedId = reset.firstOrNull()?.id
+                        },
+                    )
+                    EditorPillButton(
+                        label = "Done",
+                        icon = Icons.Rounded.Close,
+                        selected = true,
+                        onClick = onDismiss,
+                    )
+                }
+            }
+
+            // Two-pane body
+            Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                // Left Pane: Ordered Channel List + Add New Category
+                Column(
+                    modifier = Modifier
+                        .width(340.dp)
+                        .fillMaxHeight()
+                        .background(Color(0x44070C18))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    EditorPillButton(
+                        label = if (showCreatePresets) "Cancel New Category" else "New Category / Channel",
+                        icon = Icons.Rounded.Add,
+                        selected = !showCreatePresets,
+                        onClick = { showCreatePresets = !showCreatePresets },
+                    )
+                    if (showCreatePresets) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0x881E293B))
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text("Choose a preset:", color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                CATEGORY_PRESETS.take(3).forEach { name ->
+                                    EditorPillButton(name) {
+                                        val (next, created) = TvHomeChannelsCodec.addCustomAppCategory(channels, name, emptyList())
+                                        persist(next)
+                                        selectedId = created.id
+                                        showCreatePresets = false
+                                    }
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                CATEGORY_PRESETS.drop(3).forEach { name ->
+                                    EditorPillButton(name) {
+                                        val (next, created) = TvHomeChannelsCodec.addCustomAppCategory(channels, name, emptyList())
+                                        persist(next)
+                                        selectedId = created.id
+                                        showCreatePresets = false
+                                    }
+                                }
+                                EditorPillButton("Custom") {
+                                    val (next, created) = TvHomeChannelsCodec.addCustomAppCategory(channels, "My Apps", emptyList())
+                                    persist(next)
+                                    selectedId = created.id
+                                    showCreatePresets = false
+                                }
+                            }
+                        }
+                    }
+
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        items(channels, key = { it.id }) { ch ->
+                            val isSelected = ch.id == selectedId
+                            Surface(
+                                onClick = { selectedId = ch.id },
+                                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+                                colors = ClickableSurfaceDefaults.colors(
+                                    containerColor = if (isSelected) M3ExpressiveTokens.AccentPrimary.copy(alpha = 0.22f) else Color(0x441E293B),
+                                    contentColor = Color.White,
+                                    focusedContainerColor = Color(0x6638BDF8),
+                                    focusedContentColor = Color.White,
+                                ),
+                                border = ClickableSurfaceDefaults.border(
+                                    border = Border(
+                                        BorderStroke(
+                                            if (isSelected) 1.5.dp else 0.8.dp,
+                                            if (isSelected) M3ExpressiveTokens.AccentPrimary else Color.White.copy(alpha = 0.12f),
+                                        ),
+                                        shape = RoundedCornerShape(12.dp),
+                                    ),
+                                    focusedBorder = Border(BorderStroke(1.8.dp, Color.White), shape = RoundedCornerShape(12.dp)),
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = ch.customTitle.ifBlank { TvHomeChannelsCodec.builtinDefaultTitle(ch.id) },
+                                            fontSize = 13.sp,
+                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = when (ch.kind) {
+                                                TvChannelKind.BUILTIN -> "Built-in"
+                                                TvChannelKind.PREVIEW_CHANNEL -> "TV Channel"
+                                                TvChannelKind.CUSTOM_APPS -> "Custom · ${ch.appPackages.size} apps"
+                                            },
+                                            color = M3ExpressiveTokens.OnSurfaceMuted,
+                                            fontSize = 9.5.sp,
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(24.dp)
+                                            .clip(CircleShape)
+                                            .background(if (ch.visible) Color(0x3322C55E) else Color(0x3394A3B8)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = if (ch.visible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                                            contentDescription = if (ch.visible) "Visible" else "Hidden",
+                                            tint = if (ch.visible) Color(0xFF4ADE80) else Color(0xFF94A3B8),
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Right Pane: Personalization Controls
+                val selected = channels.firstOrNull { it.id == selectedId }
+                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    if (selected != null) {
+                        HomeChannelEditorPane(
+                            channel = selected,
+                            allApps = allApps,
+                            onUpdate = { transform ->
+                                persist(TvHomeChannelsCodec.updateChannel(channels, selected.id, transform))
+                            },
+                            onMoveDelta = { delta ->
+                                persist(TvHomeChannelsCodec.moveChannel(channels, selected.id, delta))
+                            },
+                            onDelete = {
+                                val next = TvHomeChannelsCodec.deleteCustomChannel(channels, selected.id)
+                                persist(next)
+                                selectedId = next.firstOrNull()?.id
+                            },
+                        )
+                    } else {
+                        Text(
+                            "Select a channel on the left to customize it.",
+                            color = M3ExpressiveTokens.OnSurfaceMuted,
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

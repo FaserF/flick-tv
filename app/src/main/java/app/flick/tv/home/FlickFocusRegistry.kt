@@ -25,13 +25,19 @@ internal fun computeValidHomeFocusKeys(
     videoSubscriptions: List<VideoHubItem>,
     videoRecommended: List<VideoHubItem>,
     tvInputIds: List<String> = emptyList(),
+    hasHeroCarousel: Boolean = false,
+    customCategoryApps: Map<String, List<AppEntry>> = emptyMap(),
 ): Set<String> = buildSet {
+    if (hasHeroCarousel) add("hero:carousel")
     displayedApps.forEach { add("app:${it.packageName}") }
     continueItems.forEach { add("show:${it.id}") }
     smartFeed.forEach { add("feed:${it.id}") }
     if (smartFeed.isNotEmpty()) add("feed:hero")
     previewChannels.forEach { ch ->
         ch.items.forEach { add("channel:${ch.id}:${it.id}") }
+    }
+    customCategoryApps.forEach { (chId, apps) ->
+        apps.forEach { add("custom:$chId:${it.packageName}") }
     }
     jellyfinRecs.forEach { add("jfrec:${it.id}") }
     seerrTrending.forEach { add("seerr:${it.mediaType}:${it.id}") }
@@ -44,13 +50,14 @@ internal fun computeValidHomeFocusKeys(
     add("settings")
     add("wallpaper")
     add("all-apps")
+    add("customize-channels")
 }
 
 internal fun retainValidHomeRequesters(
     requesters: MutableMap<String, FocusRequester>,
     validKeys: Set<String>,
 ) {
-    requesters.keys.retainAll { key -> key in validKeys || key.startsWith("music:") }
+    requesters.keys.retainAll { key -> key in validKeys || key.startsWith("music:") || key.startsWith("gutter:") }
 }
 
 internal fun resolveEffectiveOrderedRows(
@@ -82,19 +89,25 @@ internal fun computeVisibleHomeRowKeys(
     hasVideoRecs: Boolean,
     hasChannels: Boolean,
     hasTvInputs: Boolean,
+    hasHeroCarousel: Boolean = false,
+    previewChannelIds: Set<String> = emptySet(),
+    customCategoryIds: Set<String> = emptySet(),
 ): List<String> {
     val withInputs = resolveEffectiveOrderedRows(orderedRows, hiddenRows, hasTvInputs)
     return withInputs.filter { key ->
-        when (key) {
-            "smart_feed" -> !child && hasSmartFeed
-            "your_apps" -> true
-            "tv_inputs" -> !child && hasTvInputs
-            "continue_watching" -> !child && showContinue && hasContinue
-            "jellyfin_recs" -> !child && hasJellyfinRecs
-            "seerr_trending" -> !child && hasSeerrTrending
-            "video_subscriptions" -> !child && hasVideoSubs
-            "video_recommended" -> !child && hasVideoRecs
-            "channels" -> !child && showContinue && hasChannels
+        when {
+            key == "hero_carousel" -> !child && hasHeroCarousel
+            key == "smart_feed" -> !child && hasSmartFeed
+            key == "your_apps" -> true
+            key == "tv_inputs" -> !child && hasTvInputs
+            key == "continue_watching" -> !child && showContinue && hasContinue
+            key == "jellyfin_recs" -> !child && hasJellyfinRecs
+            key == "seerr_trending" -> !child && hasSeerrTrending
+            key == "video_subscriptions" -> !child && hasVideoSubs
+            key == "video_recommended" -> !child && hasVideoRecs
+            key == "channels" -> !child && showContinue && hasChannels
+            key in previewChannelIds -> !child && showContinue
+            key in customCategoryIds -> !child
             else -> false
         }
     }
@@ -121,16 +134,24 @@ internal fun resolveRowStartKey(
     videoSubscriptions: List<VideoHubItem>,
     videoRecommended: List<VideoHubItem>,
     tvInputIds: List<String> = emptyList(),
-): String? = when (rowKey) {
-    "smart_feed" -> "feed:hero".takeIf { smartFeed.isNotEmpty() }
-    "your_apps" -> displayedApps.firstOrNull()?.let { "app:${it.packageName}" } ?: "all-apps"
-    "tv_inputs" -> tvInputIds.firstOrNull()?.let { "tv_input:$it" }
-    "continue_watching" -> continueItems.firstOrNull()?.let { "show:${it.id}" }
-    "jellyfin_recs" -> jellyfinRecs.firstOrNull()?.let { "jfrec:${it.id}" }
-    "seerr_trending" -> seerrTrending.firstOrNull()?.let { "seerr:${it.mediaType}:${it.id}" }
-    "video_subscriptions" -> videoSubscriptions.firstOrNull()?.let { "video:sub:${it.id}" } ?: "video:sub:row"
-    "video_recommended" -> videoRecommended.firstOrNull()?.let { "video:rec:${it.id}" } ?: "video:rec:row"
-    "channels" -> previewChannels.firstOrNull()?.let { ch -> ch.items.firstOrNull()?.let { "channel:${ch.id}:${it.id}" } }
+    hasHeroCarousel: Boolean = false,
+    customCategoryApps: Map<String, List<AppEntry>> = emptyMap(),
+): String? = when {
+    rowKey == "hero_carousel" -> "hero:carousel".takeIf { hasHeroCarousel }
+    rowKey == "smart_feed" -> smartFeed.firstOrNull()?.let { "feed:${it.id}" } ?: "feed:hero"
+    rowKey == "your_apps" -> displayedApps.firstOrNull()?.let { "app:${it.packageName}" } ?: "all-apps"
+    rowKey == "tv_inputs" -> tvInputIds.firstOrNull()?.let { "tv_input:$it" }
+    rowKey == "continue_watching" -> continueItems.firstOrNull()?.let { "show:${it.id}" }
+    rowKey == "jellyfin_recs" -> jellyfinRecs.firstOrNull()?.let { "jfrec:${it.id}" }
+    rowKey == "seerr_trending" -> seerrTrending.firstOrNull()?.let { "seerr:${it.mediaType}:${it.id}" }
+    rowKey == "video_subscriptions" -> videoSubscriptions.firstOrNull()?.let { "video:sub:${it.id}" } ?: "video:sub:row"
+    rowKey == "video_recommended" -> videoRecommended.firstOrNull()?.let { "video:rec:${it.id}" } ?: "video:rec:row"
+    rowKey == "channels" -> previewChannels.firstOrNull()?.let { ch -> ch.items.firstOrNull()?.let { "channel:${ch.id}:${it.id}" } }
+    rowKey.startsWith("preview:") -> {
+        val chId = rowKey.removePrefix("preview:").toLongOrNull()
+        previewChannels.firstOrNull { it.id == chId }?.let { ch -> ch.items.firstOrNull()?.let { "channel:${ch.id}:${it.id}" } }
+    }
+    rowKey.startsWith("custom:") -> customCategoryApps[rowKey]?.firstOrNull()?.let { "custom:$rowKey:${it.packageName}" }
     else -> displayedApps.firstOrNull()?.let { "app:${it.packageName}" } ?: "all-apps"
 }
 

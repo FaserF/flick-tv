@@ -3,14 +3,13 @@ package app.flick.tv.home
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import android.content.Context
 import android.os.PowerManager
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -40,7 +39,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
@@ -91,33 +89,26 @@ fun SmartFeedHeroRow(
     inlineQrEnabled: Boolean,
     enabled: Boolean,
     rowFocused: Boolean,
-    bodyModifier: (SmartFeedCard) -> Modifier,
+    bodyModifier: (Int, SmartFeedCard) -> Modifier,
     miniModifier: (Int, SmartFeedCard) -> Modifier = { _, _ -> Modifier },
     onPrimaryClick: (SmartFeedCard) -> Unit,
     onLongPressQr: (SmartFeedCard) -> Unit,
     onQuickAction: (SmartFeedCard, SmartFeedAction) -> Unit,
     isIdle: Boolean = false,
+    isRowProminent: Boolean = true,
+    startPad: Dp = TvLayout.SafeHorizontal + TvLayout.HomeRowPadding,
     modifier: Modifier = Modifier,
 ) {
     if (cards.isEmpty()) return
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var activeCardId by remember { mutableStateOf(cards.first().id) }
-    var focusedMiniCardId by remember { mutableStateOf<String?>(null) }
-    var focusExpandedHeroToken by remember { mutableStateOf(0) }
-    val heroFocusRequester = remember { FocusRequester() }
     val safeIndex = resolveActiveSmartFeedIndex(cards.map { it.id }, activeCardId)
     val activeCard = cards[safeIndex]
     val progressAnim = remember { Animatable(0f) }
     val rowState = rememberLazyListState()
     val powerSave = remember(context) {
         (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isPowerSaveMode == true
-    }
-    LaunchedEffect(focusExpandedHeroToken) {
-        if (focusExpandedHeroToken > 0) {
-            withFrameNanos { }
-            runCatching { heroFocusRequester.requestFocus() }
-        }
     }
 
     // Pre-warm upcoming inline QR bitmaps off the UI thread so card switches feel instantaneous.
@@ -130,7 +121,7 @@ fun SmartFeedHeroRow(
         }
     }
 
-    val shouldRotate = rotateSeconds > 0 && cards.size > 1 && !rowFocused && !isIdle && !powerSave
+    val shouldRotate = rotateSeconds > 0 && cards.size > 1 && !rowFocused && !isIdle && !powerSave && isRowProminent
     LaunchedEffect(lifecycleOwner, shouldRotate, activeCard.id, rotateSeconds, cards.size) {
         progressAnim.snapTo(0f)
         if (!shouldRotate) return@LaunchedEffect
@@ -145,24 +136,31 @@ fun SmartFeedHeroRow(
         }
     }
 
-    LaunchedEffect(activeCardId, rowFocused, cards.size) {
+    LaunchedEffect(safeIndex, rowFocused, cards.size) {
         if (rowFocused && safeIndex >= 0 && cards.size > 1) {
             rowState.animateScrollToItem(safeIndex)
         }
     }
 
-    val startPad = TvLayout.SafeHorizontal + TvLayout.HomeRowPadding
     LazyRow(
         state = rowState,
         modifier = modifier
             .fillMaxWidth()
-            .horizontalFadingEdges(rowState, startFade = 56.dp, endFade = 40.dp),
+            .horizontalFadingEdges(rowState, startFade = 48.dp, endFade = 36.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(start = startPad, end = TvLayout.SafeHorizontal, top = 4.dp, bottom = 6.dp),
     ) {
-        itemsIndexed(cards, key = { _, c -> c.id }) { index, card ->
+        itemsIndexed(
+            cards,
+            key = { _, c -> c.id },
+            contentType = { _, c -> if (c.id == activeCard.id) "smart_feed_hero" else "smart_feed_mini" },
+        ) { index, card ->
             val isExpanded = card.id == activeCard.id
-            val cardWidth = if (isExpanded) 580.dp else 124.dp
+            val cardWidth by animateDpAsState(
+                targetValue = if (isExpanded) 520.dp else 136.dp,
+                animationSpec = tween(180),
+                label = "smartFeedCardW",
+            )
             Box(modifier = Modifier.width(cardWidth)) {
                 if (isExpanded) {
                     SmartFeedHeroCard(
@@ -174,7 +172,9 @@ fun SmartFeedHeroRow(
                         inlineQrEnabled = inlineQrEnabled,
                         enabled = enabled,
                         cardWidth = cardWidth,
-                        bodyModifier = bodyModifier(card).focusRequester(heroFocusRequester),
+                        bodyModifier = bodyModifier(index, card).onFocusChanged { fs ->
+                            if (fs.hasFocus) activeCardId = resolveSmartFeedFocus(activeCardId, card.id)
+                        },
                         onPrimaryClick = { onPrimaryClick(card) },
                         onLongPressQr = { onLongPressQr(card) },
                         onQuickAction = { action -> onQuickAction(card, action) },
@@ -182,23 +182,15 @@ fun SmartFeedHeroRow(
                 } else {
                     SmartFeedMiniCard(
                         card = card,
-                        isActive = card.id == focusedMiniCardId,
+                        isActive = false,
                         enabled = enabled,
                         cardWidth = cardWidth,
                         modifier = miniModifier(index, card),
                         onFocusChanged = { hasFocus ->
-                            if (hasFocus) focusedMiniCardId = card.id
-                            else if (focusedMiniCardId == card.id) focusedMiniCardId = null
+                            // Auto-expand immediately on D-Pad focus — no manual expand/collapse trap.
+                            if (hasFocus) activeCardId = resolveSmartFeedFocus(activeCardId, card.id)
                         },
-                        onClick = {
-                            when (val result = resolveSmartFeedClick(activeCard.id, card.id)) {
-                                is SmartFeedClickResult.Expand -> {
-                                    activeCardId = result.cardId
-                                    focusExpandedHeroToken++
-                                }
-                                is SmartFeedClickResult.Open -> onPrimaryClick(card)
-                            }
-                        },
+                        onClick = { onPrimaryClick(card) },
                         onLongClick = { onLongPressQr(card) },
                     )
                 }
@@ -236,8 +228,8 @@ private fun SmartFeedHeroCard(
             .width(cardWidth)
             .height(142.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xCC0B1221))
-            .border(1.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(18.dp))
+            .background(Color(0xD60B1324))
+            .border(1.dp, accent.copy(alpha = 0.24f), RoundedCornerShape(18.dp))
             .padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,

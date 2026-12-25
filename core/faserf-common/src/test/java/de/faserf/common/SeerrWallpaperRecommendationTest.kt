@@ -143,4 +143,42 @@ class SeerrWallpaperRecommendationTest {
         assertEquals(1, result.count { it.mediaType == "movie" && it.id.startsWith("mn") })
         assertFalse(result.any { it.recommendedFor != "Alex" })
     }
+
+    @Test
+    fun mergeRecommendationPoolPrioritizesPrimaryThenJellyfinThenAmbient() {
+        val aiPick = SeerrWallpaperItem(
+            id = "ai_1", title = "AI Movie", year = "2026", rating = "8.8",
+            genres = listOf("Sci-Fi"), overview = "Top AI pick",
+            backdropUrl = "https://img.example/ai1.jpg", recommendedFor = "You",
+            mediaType = "movie", tmdbId = 101, reason = "AI Match", source = "streamhub",
+        )
+        val jfRec = JellyfinRecItem(
+            id = "local_9", title = "Jellyfin Gem", subtitle = "Because you watched X",
+            year = "2025", imdb = "8.1", backdropUrl = "https://img.example/jf9.jpg",
+            reasonTag = "Library Pick", mediaType = "Series", genres = listOf("Drama"), source = "jellyfin",
+        )
+        val jfDuplicate = jfRec.copy(id = "local_dup", backdropUrl = "https://img.example/ai1.jpg")
+        val jfBlankArt = jfRec.copy(id = "local_blank", backdropUrl = "")
+        val ambient = SeerrWallpaperItem(
+            id = "amb_1", title = "Mountain Lake", year = "", rating = "",
+            genres = emptyList(), overview = "", backdropUrl = "https://img.example/amb1.jpg",
+            recommendedFor = "You", mediaType = "image", source = "ambient",
+        )
+
+        val mappedJf = listOfNotNull(
+            SeerrWallpaperEngine.jellyfinRecToWallpaperItem(jfRec, "Alex"),
+            SeerrWallpaperEngine.jellyfinRecToWallpaperItem(jfDuplicate, "Alex"),
+            SeerrWallpaperEngine.jellyfinRecToWallpaperItem(jfBlankArt, "Alex"),
+        )
+        assertEquals(2, mappedJf.size)
+        assertEquals("Alex", mappedJf.first().recommendedFor)
+
+        val merged = SeerrWallpaperEngine.mergeRecommendationPool(
+            primaryRecs = listOf(aiPick),
+            jellyfinPluginRecs = mappedJf,
+            ambientPool = listOf(ambient),
+            limit = 10,
+        )
+        assertEquals(listOf("ai_1", "jf_local_9", "amb_1"), merged.map { it.id })
+    }
 }

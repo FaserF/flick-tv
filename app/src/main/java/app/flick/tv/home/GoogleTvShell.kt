@@ -170,6 +170,7 @@ fun GoogleTvTopTabs(
     focusActiveTabTrigger: Int = 0,
     smartGroupingEnabled: Boolean = true,
     pinMediaTabsToTvHome: Boolean = !smartGroupingEnabled,
+    onNowPlayingVisibleChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val tvTier = rememberTvGraphicsCapabilityTier()
@@ -258,7 +259,11 @@ fun GoogleTvTopTabs(
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                itemsIndexed(headerSlots, key = { _, slot -> slot.id }) { _, slot ->
+                itemsIndexed(
+                    headerSlots,
+                    key = { _, slot -> slot.id },
+                    contentType = { _, _ -> "header_tab_slot" },
+                ) { _, slot ->
                     val isSlotActive = slot.isActive
                     val isSlotFocused = focusedSlotId == slot.id
                     val bgColor by animateColorAsState(
@@ -354,14 +359,6 @@ fun GoogleTvTopTabs(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (showMiniPlayer) {
-                    NowPlayingPill(
-                        onOpenMediaHub = onOpenNowPlaying,
-                        playbackController = playbackController,
-                        videoHubController = videoHubController,
-                        onCastClick = onCastClick,
-                    )
-                }
                 if (onOpenSearch != null) {
                     MinimalIconButton(
                         icon = Icons.Default.Search,
@@ -451,6 +448,29 @@ fun GoogleTvTopTabs(
                     }
                 }
             }
+        }
+        // Integrated Now Playing bar docked cleanly below the header (never overlaps tabs or clock).
+        if (showMiniPlayer) {
+            NowPlayingSubBar(
+                onOpenMediaHub = onOpenNowPlaying,
+                playbackController = playbackController,
+                videoHubController = videoHubController,
+                onCastClick = onCastClick,
+                onVisibilityChanged = onNowPlayingVisibleChanged,
+                modifier = Modifier.onPreviewKeyEvent { event ->
+                    if (
+                        event.type == KeyEventType.KeyDown &&
+                        event.key == Key.DirectionDown &&
+                        event.nativeKeyEvent.repeatCount == 0 &&
+                        onMoveDown != null
+                    ) {
+                        onMoveDown()
+                        true
+                    } else false
+                },
+            )
+        } else {
+            LaunchedEffect(Unit) { onNowPlayingVisibleChanged(false) }
         }
     }
 }

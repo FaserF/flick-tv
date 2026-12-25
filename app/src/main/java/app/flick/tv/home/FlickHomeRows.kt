@@ -1,61 +1,42 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package app.flick.tv.home
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Icon
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.flick.tv.R
 import app.flick.tv.apps.AppEntry
-import app.flick.tv.apps.ContinueItem
-import app.flick.tv.ui.components.TvAction
-import app.flick.tv.ui.components.TvFocusSurface
-import app.flick.tv.ui.components.horizontalFadingEdges
-import app.flick.tv.ui.icons.FlickIcons
 import app.flick.tv.ui.theme.TvLayout
 import de.faserf.common.JellyfinRecItem
 import de.faserf.common.SeerrWallpaperItem
 import de.faserf.common.SmartFeedAction
 import de.faserf.common.SmartFeedCard
-import de.faserf.designsystem.glass.SkeletonAppRow
+import de.faserf.common.TvChannelKind
+import de.faserf.common.TvHomeChannelConfig
+import de.faserf.common.TvHomeChannelsCodec
 import de.faserf.designsystem.glass.SkeletonMediaRow
 import de.faserf.mediahub.SeerrDiscoverItem
 import de.faserf.plugin.PluginShelf
 import de.faserf.videohub.VideoHomeFeedRow
 import de.faserf.videohub.VideoHubItem
+import kotlinx.coroutines.launch
 
 internal data class FlickHomeRowContext(
     val state: HomeState,
@@ -66,7 +47,7 @@ internal data class FlickHomeRowContext(
     val moving: String?,
     val moveOrder: List<String>,
     val lastTopAction: String,
-    val activeRowKey: String,
+    val focusState: TvHomeFocusState,
     val isIdle: Boolean,
     val fontScale: Float,
     val backgroundEnabled: Boolean,
@@ -85,6 +66,12 @@ internal data class FlickHomeRowContext(
     val jellyfinRecsScroll: LazyListState,
     val seerrHomeScroll: LazyListState,
     val channelScroll: LazyListState,
+    val homeListState: LazyListState,
+    val headerBottomPx: Int,
+    val channels: List<TvHomeChannelConfig>,
+    val reorderingChannelId: String?,
+    val heroBrowse: HeroWallpaperController?,
+    val customAppsByChannel: Map<String, List<AppEntry>>,
     val homeFocus: (id: String, startBoundary: Boolean, endBoundary: Boolean, rowKey: String?, itemIndex: Int) -> Modifier,
     val onActiveRowChange: (String) -> Unit,
     val onOpenPanel: (HomePanel) -> Unit,
@@ -97,305 +84,436 @@ internal data class FlickHomeRowContext(
     val onSeerrItemClick: (SeerrDiscoverItem) -> Unit,
     val onVideoItemClick: (VideoHubItem) -> Unit,
     val onOpenVideoHub: () -> Unit,
+    val onOpenHeroDetail: (SeerrWallpaperItem) -> Unit,
+    val onStartReorder: (String) -> Unit,
+    val onMoveChannelDelta: (String, Int) -> Unit,
+    val onFinishReorder: () -> Unit,
+    val onOpenChannelManager: (String?) -> Unit,
+    val onHideChannel: (String) -> Unit,
     val pluginShelves: List<PluginShelf> = emptyList(),
     val onOpenPluginLink: (String) -> Unit = {},
     val pluginQuickBar: (@androidx.compose.runtime.Composable () -> Unit)? = null,
 )
 
 /**
- * Renders every configured Home row as a first-class independent [LazyColumn] entry,
- * including `"seerr_trending"`, `"video_subscriptions"`, and `"video_recommended"`.
+ * Renders every visible TV Home channel in the exact Projectivy-style personalized order,
+ * including `hero_carousel`, built-in rows, individual `preview:<id>` channels, and
+ * user-created `custom:<id>` app categories — each with inline left-gutter controls and
+ * draw-phase behind-header fading (94% transparent when scrolled behind the header bar).
  */
 internal fun LazyListScope.renderFlickHomeRows(
-    orderedRows: List<String>,
+    channels: List<TvHomeChannelConfig>,
     ctx: FlickHomeRowContext,
 ) {
     val profile = HomePolicy.profile(ctx.state.settings)
-    orderedRows.forEach { rowKey ->
-        val isRowActive = ctx.activeRowKey == rowKey
-        val rowStyle = resolveRowVisualStyle(isRowActive, ctx.isIdle, ctx.state.settings.compactTiles, ctx.fontScale)
-        val rowAlpha = rowStyle.alpha
-        val headerSizeSp = rowStyle.headerSizeSp
-        val headerAlpha = rowStyle.headerAlpha
-        val appWidth = rowStyle.appTileWidthDp.dp
-        val mediaWidth = rowStyle.mediaCardWidthDp.dp
-        val rowVPad = rowStyle.verticalPaddingDp.dp
-        val headerWeight = if (isRowActive && !ctx.isIdle) FontWeight.SemiBold else FontWeight.Medium
+    val showGutter = !ctx.child
 
-        when (rowKey) {
-            "smart_feed" -> if (!ctx.child && ctx.smartFeed.isNotEmpty()) {
-                item(key = "smart-feed") {
-                    val feedTargetAlpha = when {
-                        ctx.activeRowKey == "your_apps" -> 0.06f
-                        isRowActive && !ctx.isIdle -> 1f
-                        ctx.isIdle -> 0.25f
-                        else -> 0.65f
-                    }
-                    val al by animateFloatAsState(feedTargetAlpha, tween(220), label = "feedAlpha")
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.graphicsLayer { alpha = al }.onFocusChanged { if (it.hasFocus) ctx.onActiveRowChange("smart_feed") },
-                    ) {
-                        Text(stringResource(R.string.tv_row_smart_feed), fontSize = (15 * ctx.fontScale).sp, color = Color.White.copy(alpha = 0.90f), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
-                        SmartFeedHeroRow(
-                            cards = ctx.smartFeed,
-                            rotateSeconds = ctx.smartFeedRotateSeconds,
-                            inlineQrEnabled = ctx.smartFeedInlineQr,
-                            enabled = ctx.backgroundEnabled,
-                            rowFocused = isRowActive && !ctx.isIdle,
-                            bodyModifier = { _ -> ctx.homeFocus("feed:hero", true, false, "smart_feed", 0) },
-                            miniModifier = { index, card -> ctx.homeFocus("feed:${card.id}", index == 0, index == ctx.smartFeed.lastIndex, "smart_feed", index) },
-                            onPrimaryClick = ctx.onSmartFeedClick,
-                            onLongPressQr = ctx.onSmartFeedLongPressQr,
-                            onQuickAction = ctx.onSmartFeedQuickAction,
-                            isIdle = ctx.isIdle,
-                        )
-                    }
-                }
-            }
-            "your_apps" -> item(key = "apps-dock") {
-                val animRowAlpha by animateFloatAsState(rowAlpha, tween(180, easing = de.faserf.designsystem.motion.FaserfMotion.EaseEmphasized), label = "appsRowAlpha")
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.graphicsLayer { alpha = animRowAlpha }.padding(vertical = rowVPad)
-                        .onFocusChanged { if (it.hasFocus) ctx.onActiveRowChange("your_apps") },
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(start = ctx.rowStartPad, end = TvLayout.SafeHorizontal),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(stringResource(R.string.tv_row_your_apps), fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha))
-                        if (!ctx.child && ctx.state.settings.showHomeAssistant && ctx.state.haConfiguration.configured) {
-                            TvAction(
-                                label = "Home Assistant",
-                                icon = FlickIcons.HomeAssistant,
-                                enabled = ctx.backgroundEnabled,
-                                modifier = ctx.homeFocus("home-assistant", false, ctx.lastTopAction == "home-assistant", "your_apps", 0),
-                                onClick = { ctx.onOpenPanel(HomePanel.HomeAssistantControls) },
+    channels.filter { it.visible }.forEach { ch ->
+        val rowKey = ch.id
+        val scale = ch.cardSize.widthScale
+        val baseRowStyle = computeEffectiveRowAlpha(rowKey, false, ctx.isIdle, ctx.state.settings.compactTiles, ctx.fontScale)
+        val appWidth = (baseRowStyle.appTileWidthDp * scale).dp
+        val mediaWidth = (baseRowStyle.mediaCardWidthDp * scale).dp
+        val rowVPad = baseRowStyle.verticalPaddingDp.dp
+        val headerSizeSp = baseRowStyle.headerSizeSp
+        val displayTitle = ch.customTitle.ifBlank { TvHomeChannelsCodec.builtinDefaultTitle(ch.id) }
+        val isReorderingThis = ctx.reorderingChannelId == ch.id
+
+        @androidx.compose.runtime.Composable
+        fun rememberRowActive(): Boolean = androidx.compose.runtime.remember(ctx.focusState, rowKey) {
+            androidx.compose.runtime.derivedStateOf { ctx.focusState.activeRowKey == rowKey }
+        }.value
+
+        @androidx.compose.runtime.Composable
+        fun WrapChannel(itemKey: String, body: @androidx.compose.runtime.Composable (Dp) -> Unit) {
+            val isRowActive = rememberRowActive()
+            val rowStyle = computeEffectiveRowAlpha(rowKey, isRowActive, ctx.isIdle, ctx.state.settings.compactTiles, ctx.fontScale)
+            val baseAlpha = animatedRowAlpha(rowStyle.alpha, "rowAlpha_$itemKey")
+            TvChannelRowShell(
+                channel = ch,
+                isReordering = isReorderingThis,
+                showGutter = showGutter,
+                enabled = ctx.backgroundEnabled,
+                onStartReorder = { ctx.onStartReorder(ch.id) },
+                onMoveDelta = { delta -> ctx.onMoveChannelDelta(ch.id, delta) },
+                onFinishReorder = ctx.onFinishReorder,
+                onEditChannel = { ctx.onOpenChannelManager(ch.id) },
+                onHideChannel = { ctx.onHideChannel(ch.id) },
+                onRowFocused = { ctx.onActiveRowChange(rowKey) },
+                modifier = Modifier.fadeBehindHeader(ctx.homeListState, itemKey, ctx.headerBottomPx, baseAlpha, isRowActive),
+                content = body,
+            )
+        }
+
+        when {
+            ch.kind == TvChannelKind.PREVIEW_CHANNEL -> {
+                val preview = ctx.state.previewChannels.firstOrNull { it.id == ch.previewChannelId }
+                if (!ctx.child && ctx.state.settings.showContinue && preview != null && preview.items.isNotEmpty()) {
+                    val itemKey = "preview-channel-${preview.id}"
+                    item(key = itemKey, contentType = "preview_channel_row") {
+                        val scroll = rememberChannelScrollState()
+                        val shown = remember(preview.items, ch.maxItems) { preview.items.take(ch.maxItems) }
+                        WrapChannel(itemKey) { startPad ->
+                            val isRowActive = rememberRowActive()
+                            val rowStyle = computeEffectiveRowAlpha(rowKey, isRowActive, ctx.isIdle, ctx.state.settings.compactTiles, ctx.fontScale)
+                            val headerAlpha = rowStyle.headerAlpha
+                            val headerWeight = if (isRowActive && !ctx.isIdle) FontWeight.SemiBold else FontWeight.Medium
+                            MediaContinueChannelBody(
+                                title = ch.customTitle.ifBlank { preview.displayName },
+                                showTitle = ch.showTitle,
+                                items = shown,
+                                keyPrefix = "channel:${preview.id}:",
+                                rowKey = rowKey,
+                                scrollState = scroll,
+                                startPad = startPad,
+                                rowVPad = rowVPad,
+                                headerSizeSp = headerSizeSp,
+                                headerWeight = headerWeight,
+                                headerAlpha = headerAlpha,
+                                mediaWidth = mediaWidth,
+                                focusedScale = rowStyle.cardFocusedScale,
+                                showGutter = showGutter,
+                                ctx = ctx,
+                                isChannel = true,
                             )
                         }
                     }
-                    LazyRow(
-                        state = ctx.appsScroll,
-                        modifier = Modifier.fillMaxWidth().horizontalFadingEdges(ctx.appsScroll, startFade = 56.dp, endFade = 40.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        contentPadding = PaddingValues(start = ctx.rowStartPad, end = TvLayout.SafeHorizontal, top = 8.dp, bottom = 10.dp),
-                    ) {
-                        itemsIndexed(
-                            ctx.displayedApps,
-                            key = { _, app -> app.packageName },
-                            contentType = { _, _ -> "app_card" },
-                        ) { index, app ->
-                            AppCard(
-                                app,
+                }
+            }
+
+            ch.kind == TvChannelKind.CUSTOM_APPS -> if (!ctx.child) {
+                val itemKey = "custom-channel-${ch.id}"
+                val customApps = ctx.customAppsByChannel[ch.id].orEmpty().take(ch.maxItems)
+                item(key = itemKey, contentType = "custom_apps_row") {
+                    val scroll = rememberChannelScrollState()
+                    WrapChannel(itemKey) { startPad ->
+                        val isRowActive = rememberRowActive()
+                        val rowStyle = computeEffectiveRowAlpha(rowKey, isRowActive, ctx.isIdle, ctx.state.settings.compactTiles, ctx.fontScale)
+                        val headerAlpha = rowStyle.headerAlpha
+                        val headerWeight = if (isRowActive && !ctx.isIdle) FontWeight.SemiBold else FontWeight.Medium
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = rowVPad)) {
+                            if (ch.showTitle) {
+                                Text(displayTitle, fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = startPad))
+                            }
+                            CustomAppCategoryContent(
+                                channel = ch,
+                                apps = customApps,
+                                scrollState = scroll,
+                                startPad = startPad,
                                 enabled = ctx.backgroundEnabled,
                                 tileWidth = appWidth,
                                 focusedScale = rowStyle.cardFocusedScale,
                                 showFocusedLabel = isRowActive && !ctx.isIdle,
-                                modifier = ctx.homeFocus("app:${app.packageName}", index == 0, ctx.child && index == ctx.displayedApps.lastIndex, "your_apps", index),
                                 compact = ctx.state.settings.compactTiles,
-                                moving = ctx.moving == app.packageName,
-                                onClick = { if (ctx.moving != null) ctx.onSaveMove() else ctx.actions.launchApp(app) },
-                                onLongClick = { ctx.onOpenPanel(HomePanel.AppOptions(app)) },
+                                itemModifier = { idx, app ->
+                                    ctx.homeFocus("custom:${ch.id}:${app.packageName}", idx == 0 && !showGutter, idx == customApps.lastIndex, rowKey, idx)
+                                },
+                                onLaunchApp = { app -> ctx.actions.launchApp(app) },
+                                onLongClickApp = { app -> ctx.onOpenPanel(HomePanel.AppOptions(app)) },
                             )
                         }
-                        if (!ctx.child) item(key = "all-apps") {
-                            TvFocusSurface(
-                                onClick = { ctx.onOpenPanel(HomePanel.AllApps) },
+                    }
+                }
+            }
+
+            rowKey == "hero_carousel" -> {
+                val hero = ctx.heroBrowse
+                if (!ctx.child && hero != null && hero.items.isNotEmpty()) {
+                    val itemKey = "hero-carousel"
+                    item(key = itemKey, contentType = "hero_carousel") {
+                        WrapChannel(itemKey) { startPad ->
+                            HeroCarouselRow(
+                                items = hero.items,
+                                activeIndex = hero.browse.index,
+                                direction = hero.browse.direction,
                                 enabled = ctx.backgroundEnabled,
-                                focusedScale = rowStyle.cardFocusedScale,
-                                focusedBorderColor = Color.White,
-                                focusedBorderWidth = 2.5.dp,
-                                focusedGlowColor = Color(0x6638BDF8),
-                                focusedGlowElevation = 14.dp,
-                                modifier = ctx.homeFocus("all-apps", ctx.displayedApps.isEmpty(), true, "your_apps", ctx.displayedApps.size).width(appWidth).aspectRatio(16f / 9f),
-                            ) {
-                                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Icon(Icons.Default.Apps, "All apps", Modifier.size(28.dp))
-                                    Text(stringResource(R.string.ui_all_apps), fontSize = 11.sp)
-                                }
-                            }
+                                cardHeight = (186 * scale.coerceIn(0.85f, 1.18f)).dp,
+                                onStep = { hero.step(it) },
+                                onOpenDetail = ctx.onOpenHeroDetail,
+                                onHeroFocusChanged = { focused ->
+                                    hero.isHeroHighlighted = focused
+                                    if (focused) ctx.onActiveRowChange("hero_carousel")
+                                },
+                                modifier = Modifier
+                                    .padding(start = startPad, end = TvLayout.SafeHorizontal, top = 4.dp, bottom = 6.dp)
+                                    .then(ctx.homeFocus("hero:carousel", !showGutter, false, "hero_carousel", 0)),
+                            )
                         }
                     }
-                    if (shouldShowColdStartSkeleton(ctx.state.loading, !ctx.appsEmpty)) SkeletonAppRow(count = 7, tileWidth = appWidth, horizontalPadding = ctx.rowStartPad)
-                    if (!ctx.state.loading && ctx.child && ctx.displayedApps.isEmpty()) {
-                        Text(stringResource(R.string.ui_no_allowed_apps), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = ctx.rowStartPad))
+                }
+            }
+
+            rowKey == "smart_feed" -> if (!ctx.child && ctx.smartFeed.isNotEmpty()) {
+                val itemKey = "smart-feed"
+                item(key = itemKey, contentType = "smart_feed_row") {
+                    WrapChannel(itemKey) { startPad ->
+                        val isRowActive = rememberRowActive()
+                        val rowStyle = computeEffectiveRowAlpha(rowKey, isRowActive, ctx.isIdle, ctx.state.settings.compactTiles, ctx.fontScale)
+                        val headerAlpha = rowStyle.headerAlpha
+                        val headerWeight = if (isRowActive && !ctx.isIdle) FontWeight.SemiBold else FontWeight.Medium
+                        val smartFeedProminent by androidx.compose.runtime.remember(ctx.focusState, rowKey) {
+                            androidx.compose.runtime.derivedStateOf { ctx.focusState.activeRowKey == rowKey || ctx.focusState.activeRowKey != "your_apps" }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = rowVPad)) {
+                            if (ch.showTitle) {
+                                Text(ch.customTitle.ifBlank { stringResource(R.string.tv_row_smart_feed) }, fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = startPad))
+                            }
+                            SmartFeedHeroRow(
+                                cards = ctx.smartFeed,
+                                rotateSeconds = ctx.smartFeedRotateSeconds,
+                                inlineQrEnabled = ctx.smartFeedInlineQr,
+                                enabled = ctx.backgroundEnabled,
+                                rowFocused = isRowActive && !ctx.isIdle,
+                                startPad = startPad,
+                                bodyModifier = { index, card ->
+                                    ctx.homeFocus(
+                                        "feed:${card.id}",
+                                        resolveSmartFeedStartBoundary(index, hasInlineGutter = showGutter),
+                                        resolveSmartFeedEndBoundary(index, ctx.smartFeed.lastIndex, card.quickActions.isNotEmpty()),
+                                        "smart_feed",
+                                        index,
+                                    )
+                                },
+                                miniModifier = { index, card ->
+                                    ctx.homeFocus(
+                                        "feed:${card.id}",
+                                        resolveSmartFeedStartBoundary(index, hasInlineGutter = showGutter),
+                                        index == ctx.smartFeed.lastIndex,
+                                        "smart_feed",
+                                        index,
+                                    )
+                                },
+                                onPrimaryClick = ctx.onSmartFeedClick,
+                                onLongPressQr = ctx.onSmartFeedLongPressQr,
+                                onQuickAction = ctx.onSmartFeedQuickAction,
+                                isIdle = ctx.isIdle,
+                                isRowProminent = smartFeedProminent,
+                            )
+                        }
                     }
                 }
             }
-            "tv_inputs" -> if (!ctx.child && ctx.tvInputs.isNotEmpty()) {
-                item(key = "tv-inputs") {
-                    val animRowAlpha by animateFloatAsState(rowAlpha, tween(180, easing = de.faserf.designsystem.motion.FaserfMotion.EaseEmphasized), label = "inputsRowAlpha")
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.graphicsLayer { alpha = animRowAlpha }.padding(vertical = rowVPad)
-                            .onFocusChanged { if (it.hasFocus) ctx.onActiveRowChange("tv_inputs") },
-                    ) {
-                        Text(stringResource(R.string.tv_row_inputs), fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
-                        TvInputsRow(
-                            inputs = ctx.tvInputs,
-                            scrollState = ctx.tvInputsScroll,
-                            startPad = ctx.rowStartPad,
-                            enabled = ctx.backgroundEnabled,
-                            tileWidth = appWidth,
-                            focusedScale = rowStyle.cardFocusedScale,
-                            itemModifier = { idx, input -> ctx.homeFocus("tv_input:${input.id}", idx == 0, idx == ctx.tvInputs.lastIndex, "tv_inputs", idx) },
-                        )
+
+            rowKey == "your_apps" -> item(key = "apps-dock", contentType = "apps_dock") {
+                WrapChannel("apps-dock") { startPad ->
+                    val isRowActive = rememberRowActive()
+                    val rowStyle = computeEffectiveRowAlpha(rowKey, isRowActive, ctx.isIdle, ctx.state.settings.compactTiles, ctx.fontScale)
+                    YourAppsChannelBody(ch, ctx, startPad, appWidth, rowStyle, isRowActive, showGutter)
+                }
+            }
+
+            rowKey == "tv_inputs" -> if (!ctx.child && ctx.tvInputs.isNotEmpty()) {
+                val itemKey = "tv-inputs"
+                item(key = itemKey, contentType = "tv_inputs_row") {
+                    WrapChannel(itemKey) { startPad ->
+                        val isRowActive = rememberRowActive()
+                        val rowStyle = computeEffectiveRowAlpha(rowKey, isRowActive, ctx.isIdle, ctx.state.settings.compactTiles, ctx.fontScale)
+                        val headerAlpha = rowStyle.headerAlpha
+                        val headerWeight = if (isRowActive && !ctx.isIdle) FontWeight.SemiBold else FontWeight.Medium
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = rowVPad)) {
+                            if (ch.showTitle) {
+                                Text(ch.customTitle.ifBlank { stringResource(R.string.tv_row_inputs) }, fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = startPad))
+                            }
+                            TvInputsRow(
+                                inputs = ctx.tvInputs.take(ch.maxItems),
+                                scrollState = ctx.tvInputsScroll,
+                                startPad = startPad,
+                                enabled = ctx.backgroundEnabled,
+                                tileWidth = appWidth,
+                                focusedScale = rowStyle.cardFocusedScale,
+                                itemModifier = { idx, input -> ctx.homeFocus("tv_input:${input.id}", idx == 0 && !showGutter, idx == ctx.tvInputs.lastIndex, "tv_inputs", idx) },
+                            )
+                        }
                     }
                 }
             }
-            "continue_watching" -> if (!ctx.child && ctx.state.settings.showContinue) {
+
+            rowKey == "continue_watching" -> if (!ctx.child && ctx.state.settings.showContinue) {
                 if (ctx.state.continueItems.isNotEmpty()) {
-                    item(key = "continue-watching") {
-                        MediaContinueRow("Continue watching", ctx.state.continueItems, "show:", "continue_watching", ctx.continueScroll, rowAlpha, rowVPad, headerSizeSp, headerWeight, headerAlpha, mediaWidth, rowStyle.cardFocusedScale, ctx)
+                    val itemKey = "continue-watching"
+                    item(key = itemKey, contentType = "continue_row") {
+                        val shown = remember(ctx.state.continueItems, ch.maxItems) { ctx.state.continueItems.take(ch.maxItems) }
+                        WrapChannel(itemKey) { startPad ->
+                            val isRowActive = rememberRowActive()
+                            val rowStyle = computeEffectiveRowAlpha(rowKey, isRowActive, ctx.isIdle, ctx.state.settings.compactTiles, ctx.fontScale)
+                            val headerAlpha = rowStyle.headerAlpha
+                            val headerWeight = if (isRowActive && !ctx.isIdle) FontWeight.SemiBold else FontWeight.Medium
+                            MediaContinueChannelBody(
+                                title = ch.customTitle.ifBlank { "Continue watching" },
+                                showTitle = ch.showTitle,
+                                items = shown,
+                                keyPrefix = "show:",
+                                rowKey = "continue_watching",
+                                scrollState = ctx.continueScroll,
+                                startPad = startPad,
+                                rowVPad = rowVPad,
+                                headerSizeSp = headerSizeSp,
+                                headerWeight = headerWeight,
+                                headerAlpha = headerAlpha,
+                                mediaWidth = mediaWidth,
+                                focusedScale = rowStyle.cardFocusedScale,
+                                showGutter = showGutter,
+                                ctx = ctx,
+                            )
+                        }
                     }
                 } else if (shouldShowColdStartSkeleton(ctx.state.loading, hasItems = false)) {
-                    item(key = "continue-watching-skeleton") {
+                    item(key = "continue-watching-skeleton", contentType = "skeleton_row") {
                         SkeletonMediaRow(count = 5, cardWidth = mediaWidth, horizontalPadding = ctx.rowStartPad, modifier = Modifier.padding(vertical = rowVPad))
                     }
                 }
             }
-            "jellyfin_recs" -> if (!ctx.child && ctx.jellyfinRecs.isNotEmpty()) {
-                item(key = "jellyfin-recs") {
+
+            rowKey == "jellyfin_recs" -> if (!ctx.child && ctx.jellyfinRecs.isNotEmpty()) {
+                val itemKey = "jellyfin-recs"
+                item(key = itemKey, contentType = "jellyfin_row") {
                     var selectedPreset by remember { mutableStateOf("all") }
-                    val filteredRecs = remember(ctx.jellyfinRecs, selectedPreset) {
-                        EveningQuickPresets.filterItems(ctx.jellyfinRecs, selectedPreset)
+                    val filteredRecs = remember(ctx.jellyfinRecs, selectedPreset, ch.maxItems) {
+                        EveningQuickPresets.filterItems(ctx.jellyfinRecs, selectedPreset).take(ch.maxItems)
                     }
-                    val animRowAlpha by animateFloatAsState(rowAlpha, tween(180, easing = de.faserf.designsystem.motion.FaserfMotion.EaseEmphasized), label = "jfRowAlpha")
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.graphicsLayer { alpha = animRowAlpha }.padding(vertical = rowVPad)
-                            .onFocusChanged { if (it.hasFocus) ctx.onActiveRowChange("jellyfin_recs") },
-                    ) {
-                        Text(stringResource(R.string.tv_row_for_you_jellyfin), fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
-                        EveningQuickPickerRow(
-                            selectedPresetId = selectedPreset, startPad = ctx.rowStartPad, enabled = ctx.backgroundEnabled,
-                            onSelectPreset = { selectedPreset = if (it == EveningQuickPresets.SURPRISE_ID) it else if (selectedPreset == it) "all" else it },
-                            onOpenDigestItem = ctx.onJellyfinRecClick,
-                        )
-                        if (filteredRecs.isNotEmpty()) {
-                            JellyfinRecsRow(
-                                items = filteredRecs, scrollState = ctx.jellyfinRecsScroll, startPad = ctx.rowStartPad,
-                                enabled = ctx.backgroundEnabled, cardWidth = mediaWidth, focusedScale = rowStyle.cardFocusedScale,
-                                itemModifier = { idx, rec -> ctx.homeFocus("jfrec:${rec.id}", idx == 0, idx == filteredRecs.lastIndex, "jellyfin_recs", idx) },
-                                onFocused = ctx.onContinueFocus, onClick = ctx.onJellyfinRecClick,
+                    WrapChannel(itemKey) { startPad ->
+                        val isRowActive = rememberRowActive()
+                        val rowStyle = computeEffectiveRowAlpha(rowKey, isRowActive, ctx.isIdle, ctx.state.settings.compactTiles, ctx.fontScale)
+                        val headerAlpha = rowStyle.headerAlpha
+                        val headerWeight = if (isRowActive && !ctx.isIdle) FontWeight.SemiBold else FontWeight.Medium
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = rowVPad)) {
+                            if (ch.showTitle) {
+                                Text(ch.customTitle.ifBlank { stringResource(R.string.tv_row_for_you_jellyfin) }, fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = startPad))
+                            }
+                            EveningQuickPickerRow(
+                                selectedPresetId = selectedPreset, startPad = startPad, enabled = ctx.backgroundEnabled,
+                                onSelectPreset = { selectedPreset = if (it == EveningQuickPresets.SURPRISE_ID) it else if (selectedPreset == it) "all" else it },
+                                onOpenDigestItem = ctx.onJellyfinRecClick,
                             )
-                        } else {
-                            Text(stringResource(R.string.evening_empty_filter), fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
+                            if (filteredRecs.isNotEmpty()) {
+                                JellyfinRecsRow(
+                                    items = filteredRecs, scrollState = ctx.jellyfinRecsScroll, startPad = startPad,
+                                    enabled = ctx.backgroundEnabled, cardWidth = mediaWidth, focusedScale = rowStyle.cardFocusedScale,
+                                    itemModifier = { idx, rec -> ctx.homeFocus("jfrec:${rec.id}", idx == 0 && !showGutter, idx == filteredRecs.lastIndex, "jellyfin_recs", idx) },
+                                    onFocused = ctx.onContinueFocus, onClick = ctx.onJellyfinRecClick,
+                                )
+                            } else {
+                                Text(stringResource(R.string.evening_empty_filter), fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(horizontal = startPad))
+                            }
                         }
                     }
                 }
             }
-            "seerr_trending" -> if (!ctx.child && ctx.seerrTrending.isNotEmpty()) {
-                item(key = "seerr-trending") {
-                    val seerrCtx = androidx.compose.ui.platform.LocalContext.current
+
+            rowKey == "seerr_trending" -> if (!ctx.child && ctx.seerrTrending.isNotEmpty()) {
+                val itemKey = "seerr-trending"
+                item(key = itemKey, contentType = "seerr_row") {
+                    val seerrCtx = LocalContext.current
                     val seerrScope = rememberCoroutineScope()
                     val seerrStore = remember(seerrCtx) { de.faserf.common.EcosystemConfigStore.get(seerrCtx) }
                     var dismissedIds by remember { mutableStateOf(emptySet<String>()) }
-                    val visibleSeerr = remember(ctx.seerrTrending, dismissedIds) { ctx.seerrTrending.filterNot { "${it.mediaType}:${it.id}" in dismissedIds } }
-                    val animRowAlpha by animateFloatAsState(rowAlpha, tween(180, easing = de.faserf.designsystem.motion.FaserfMotion.EaseEmphasized), label = "seerrRowAlpha")
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.graphicsLayer { alpha = animRowAlpha }.padding(vertical = rowVPad)
-                            .onFocusChanged { if (it.hasFocus) ctx.onActiveRowChange("seerr_trending") },
-                    ) {
-                        Text(stringResource(R.string.tv_row_trending_seerr), fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
-                        SeerrHomeRow(
-                            items = visibleSeerr, scrollState = ctx.seerrHomeScroll, startPad = ctx.rowStartPad,
-                            enabled = ctx.backgroundEnabled, cardWidth = mediaWidth, focusedScale = rowStyle.cardFocusedScale,
-                            itemModifier = { idx, s -> ctx.homeFocus("seerr:${s.mediaType}:${s.id}", idx == 0, idx == visibleSeerr.lastIndex, "seerr_trending", idx) },
-                            onFocused = ctx.onContinueFocus, onClick = ctx.onSeerrItemClick,
-                            onDismiss = { item ->
-                                dismissedIds = dismissedIds + "${item.mediaType}:${item.id}"
-                                seerrScope.launch { EveningQuickPresets.dismissItem(seerrStore, "seerr:${item.mediaType}:${item.id}") }
-                            },
+                    val visibleSeerr = remember(ctx.seerrTrending, dismissedIds, ch.maxItems) {
+                        ctx.seerrTrending.filterNot { "${it.mediaType}:${it.id}" in dismissedIds }.take(ch.maxItems)
+                    }
+                    WrapChannel(itemKey) { startPad ->
+                        val isRowActive = rememberRowActive()
+                        val rowStyle = computeEffectiveRowAlpha(rowKey, isRowActive, ctx.isIdle, ctx.state.settings.compactTiles, ctx.fontScale)
+                        val headerAlpha = rowStyle.headerAlpha
+                        val headerWeight = if (isRowActive && !ctx.isIdle) FontWeight.SemiBold else FontWeight.Medium
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = rowVPad)) {
+                            if (ch.showTitle) {
+                                Text(ch.customTitle.ifBlank { stringResource(R.string.tv_row_trending_seerr) }, fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = startPad))
+                            }
+                            SeerrHomeRow(
+                                items = visibleSeerr, scrollState = ctx.seerrHomeScroll, startPad = startPad,
+                                enabled = ctx.backgroundEnabled, cardWidth = mediaWidth, focusedScale = rowStyle.cardFocusedScale,
+                                itemModifier = { idx, s -> ctx.homeFocus("seerr:${s.mediaType}:${s.id}", idx == 0 && !showGutter, idx == visibleSeerr.lastIndex, "seerr_trending", idx) },
+                                onFocused = ctx.onContinueFocus, onClick = ctx.onSeerrItemClick,
+                                onDismiss = { item ->
+                                    dismissedIds = dismissedIds + "${item.mediaType}:${item.id}"
+                                    seerrScope.launch { EveningQuickPresets.dismissItem(seerrStore, "seerr:${item.mediaType}:${item.id}") }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+
+            rowKey == "video_subscriptions" -> if (!ctx.child && ctx.videoSubscriptions.isNotEmpty()) {
+                val itemKey = "video-subscriptions"
+                item(key = itemKey, contentType = "video_row") {
+                    WrapChannel(itemKey) { startPad ->
+                        VideoHomeFeedRow(
+                            title = ch.customTitle.ifBlank { "Subscriptions · Video" },
+                            items = ctx.videoSubscriptions.take(ch.maxItems),
+                            onItemClick = ctx.onVideoItemClick,
+                            onSeeAllClick = ctx.onOpenVideoHub,
+                            badgeText = "SUBS",
+                            cardWidth = mediaWidth,
+                            horizontalPadding = startPad,
+                            modifier = Modifier.padding(vertical = rowVPad).then(ctx.homeFocus("video:sub:row", !showGutter, false, "video_subscriptions", 0)),
                         )
                     }
                 }
             }
-            "video_subscriptions" -> if (!ctx.child && ctx.videoSubscriptions.isNotEmpty()) {
-                item(key = "video-subscriptions") {
-                    VideoHomeFeedRow(
-                        title = "Subscriptions · Video",
-                        items = ctx.videoSubscriptions,
-                        onItemClick = ctx.onVideoItemClick,
-                        onSeeAllClick = ctx.onOpenVideoHub,
-                        badgeText = "SUBS",
-                        cardWidth = mediaWidth,
-                        horizontalPadding = ctx.rowStartPad,
-                        modifier = Modifier.graphicsLayer { alpha = rowAlpha }.padding(vertical = rowVPad)
-                            .then(ctx.homeFocus("video:sub:row", true, false, "video_subscriptions", 0))
-                            .onFocusChanged { if (it.hasFocus) ctx.onActiveRowChange("video_subscriptions") },
-                    )
+
+            rowKey == "video_recommended" -> if (!ctx.child && ctx.videoRecommended.isNotEmpty()) {
+                val itemKey = "video-recommended"
+                item(key = itemKey, contentType = "video_row") {
+                    WrapChannel(itemKey) { startPad ->
+                        VideoHomeFeedRow(
+                            title = ch.customTitle.ifBlank { "Recommended · Video" },
+                            items = ctx.videoRecommended.take(ch.maxItems),
+                            onItemClick = ctx.onVideoItemClick,
+                            onSeeAllClick = ctx.onOpenVideoHub,
+                            badgeText = "FOR YOU",
+                            cardWidth = mediaWidth,
+                            horizontalPadding = startPad,
+                            modifier = Modifier.padding(vertical = rowVPad).then(ctx.homeFocus("video:rec:row", !showGutter, false, "video_recommended", 0)),
+                        )
+                    }
                 }
             }
-            "video_recommended" -> if (!ctx.child && ctx.videoRecommended.isNotEmpty()) {
-                item(key = "video-recommended") {
-                    VideoHomeFeedRow(
-                        title = "Recommended · Video",
-                        items = ctx.videoRecommended,
-                        onItemClick = ctx.onVideoItemClick,
-                        onSeeAllClick = ctx.onOpenVideoHub,
-                        badgeText = "FOR YOU",
-                        cardWidth = mediaWidth,
-                        horizontalPadding = ctx.rowStartPad,
-                        modifier = Modifier.graphicsLayer { alpha = rowAlpha }.padding(vertical = rowVPad)
-                            .then(ctx.homeFocus("video:rec:row", true, false, "video_recommended", 0))
-                            .onFocusChanged { if (it.hasFocus) ctx.onActiveRowChange("video_recommended") },
-                    )
-                }
-            }
-            "channels" -> if (!ctx.child && ctx.state.settings.showContinue && ctx.state.previewChannels.isNotEmpty()) {
-                ctx.state.previewChannels.forEachIndexed { chIdx, ch ->
-                    item(key = "preview-channel-${ch.id}") {
-                        val chScroll = if (chIdx == 0) ctx.channelScroll else androidx.compose.foundation.lazy.rememberLazyListState()
-                        MediaContinueRow(ch.displayName, ch.items, "channel:${ch.id}:", "channels", chScroll, rowAlpha, rowVPad, headerSizeSp, headerWeight, headerAlpha, mediaWidth, rowStyle.cardFocusedScale, ctx, isChannel = true)
+
+            rowKey == "music_continue" -> if (!ctx.child) {
+                val itemKey = "music-continue-row"
+                item(key = itemKey, contentType = "music_row") {
+                    val localCtx = LocalContext.current
+                    val app = localCtx.applicationContext as? app.flick.tv.FlickApplication
+                    val playbackReady = app?.ecosystem?.isPlaybackInitialized?.collectAsState()?.value == true
+                    val ecoStore = remember(localCtx) { de.faserf.common.EcosystemConfigStore.get(localCtx) }
+                    val ecoCfg by ecoStore.state.collectAsState()
+                    if (ecoCfg.modularNav.homeMusicRowEnabled && playbackReady) {
+                        val player = app.ecosystem.playbackController
+                        val ui by player.uiState.collectAsState()
+                        val shelfTracks = remember(ui.libraryTracks, ui.queue, ch.maxItems) {
+                            (ui.queue + ui.libraryTracks).distinctBy { "${it.source}:${it.id}" }.take(ch.maxItems)
+                        }
+                        if (shelfTracks.isNotEmpty()) {
+                            WrapChannel(itemKey) { startPad ->
+                                val isRowActive = rememberRowActive()
+                                val rowStyle = computeEffectiveRowAlpha(rowKey, isRowActive, ctx.isIdle, ctx.state.settings.compactTiles, ctx.fontScale)
+                                val headerAlpha = rowStyle.headerAlpha
+                                val headerWeight = if (isRowActive && !ctx.isIdle) FontWeight.SemiBold else FontWeight.Medium
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = rowVPad)) {
+                                    if (ch.showTitle) {
+                                        Text(ch.customTitle.ifBlank { stringResource(R.string.tv_row_music) }, fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = startPad))
+                                    }
+                                    MusicContinueHomeRow(
+                                        tracks = shelfTracks,
+                                        startPad = startPad,
+                                        cardWidth = mediaWidth * 0.85f,
+                                        itemModifier = { idx, track -> ctx.homeFocus("music:${track.source}:${track.id}", idx == 0 && !showGutter, idx == shelfTracks.lastIndex, "music_continue", idx) },
+                                        onPlayTrack = { track -> player.playTrack(track, shelfTracks) },
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
     }
-    if (!ctx.child) {
-        item(key = "music-continue-row") {
-            val localCtx = androidx.compose.ui.platform.LocalContext.current
-            val ecoStore = androidx.compose.runtime.remember(localCtx) { de.faserf.common.EcosystemConfigStore.get(localCtx) }
-            val ecoCfg by ecoStore.state.collectAsState()
-            if (ecoCfg.modularNav.homeMusicRowEnabled) {
-                val player = androidx.compose.runtime.remember(localCtx) {
-                    de.faserf.mediahub.controller.FaserfPlaybackController.getOrCreate(localCtx, ecoStore)
-                }
-                val ui by player.uiState.collectAsState()
-                val shelfTracks = androidx.compose.runtime.remember(ui.libraryTracks, ui.queue) {
-                    (ui.queue + ui.libraryTracks).distinctBy { "${it.source}:${it.id}" }.take(14)
-                }
-                if (shelfTracks.isNotEmpty()) {
-                    val musicActive = ctx.activeRowKey == "music_continue"
-                    val musicStyle = resolveRowVisualStyle(musicActive, ctx.isIdle, ctx.state.settings.compactTiles, ctx.fontScale)
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.graphicsLayer { alpha = musicStyle.alpha }.padding(vertical = musicStyle.verticalPaddingDp.dp)
-                            .onFocusChanged { if (it.hasFocus) ctx.onActiveRowChange("music_continue") },
-                    ) {
-                        Text(stringResource(R.string.tv_row_music), fontSize = musicStyle.headerSizeSp.sp, fontWeight = if (musicActive && !ctx.isIdle) FontWeight.SemiBold else FontWeight.Medium, color = Color.White.copy(alpha = musicStyle.headerAlpha), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
-                        MusicContinueHomeRow(
-                            tracks = shelfTracks,
-                            startPad = ctx.rowStartPad,
-                            cardWidth = musicStyle.mediaCardWidthDp.dp * 0.85f,
-                            itemModifier = { idx, track -> ctx.homeFocus("music:${track.source}:${track.id}", idx == 0, idx == shelfTracks.lastIndex, "music_continue", idx) },
-                            onPlayTrack = { track -> player.playTrack(track, shelfTracks) },
-                        )
-                    }
-                }
-            }
-        }
-    }
+
     if (profile.child) return
-    ctx.pluginQuickBar?.let { bar ->
-        item(key = "plugin-quick-bar") { bar() }
-    }
+    ctx.pluginQuickBar?.let { bar -> item(key = "plugin-quick-bar", contentType = "plugin_quick_bar") { bar() } }
     if (ctx.pluginShelves.isNotEmpty()) {
-        item(key = "plugin-shelves") {
+        item(key = "plugin-shelves", contentType = "plugin_shelves") {
             app.flick.tv.PluginShelvesSection(
                 shelves = ctx.pluginShelves,
                 isTv = true,
@@ -405,51 +523,11 @@ internal fun LazyListScope.renderFlickHomeRows(
             )
         }
     }
-}
-
-@androidx.compose.runtime.Composable
-private fun MediaContinueRow(
-    title: String,
-    items: List<ContinueItem>,
-    keyPrefix: String,
-    rowKey: String,
-    scrollState: LazyListState,
-    rowAlpha: Float,
-    rowVPad: Dp,
-    headerSizeSp: Float,
-    headerWeight: FontWeight,
-    headerAlpha: Float,
-    mediaWidth: Dp,
-    focusedScale: Float,
-    ctx: FlickHomeRowContext,
-    isChannel: Boolean = false,
-) {
-    val animRowAlpha by animateFloatAsState(rowAlpha, tween(180, easing = de.faserf.designsystem.motion.FaserfMotion.EaseEmphasized), label = "contRowAlpha")
-    Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.graphicsLayer { alpha = animRowAlpha }.padding(vertical = rowVPad)
-            .onFocusChanged { if (it.hasFocus) ctx.onActiveRowChange(rowKey) },
-    ) {
-        Text(title, fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
-        LazyRow(
-            state = scrollState,
-            modifier = Modifier.fillMaxWidth().horizontalFadingEdges(scrollState, startFade = 56.dp, endFade = 40.dp),
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
-            contentPadding = PaddingValues(start = ctx.rowStartPad, end = TvLayout.SafeHorizontal, top = 12.dp, bottom = 14.dp),
-        ) {
-            itemsIndexed(
-                items,
-                key = { _, item -> if (isChannel) "${keyPrefix}${item.id}" else item.id },
-                contentType = { _, _ -> if (isChannel) "channel_card" else "continue_card" },
-            ) { idx, item ->
-                ContinueCard(
-                    item, enabled = ctx.backgroundEnabled, cardWidth = mediaWidth, focusedScale = focusedScale,
-                    modifier = ctx.homeFocus("$keyPrefix${item.id}", idx == 0, idx == items.lastIndex, rowKey, idx),
-                    onFocused = if (isChannel) ({}) else ctx.onContinueFocus,
-                    onClick = { ctx.actions.openContinue(item) },
-                    onLongClick = { ctx.onOpenPanel(HomePanel.ContinueOptions(item)) },
-                )
-            }
-        }
+    item(key = "customize-channels-footer", contentType = "footer") {
+        CustomizeChannelsFooterButton(
+            enabled = ctx.backgroundEnabled,
+            modifier = ctx.homeFocus("customize-channels", false, false, null, 0),
+            onClick = { ctx.onOpenChannelManager(null) },
+        )
     }
 }

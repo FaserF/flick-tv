@@ -100,6 +100,59 @@ object SeerrWallpaperEngine {
         return items.filter { EveningPresetSelector.matches(it.toCandidate(), preset) }
     }
 
+    /**
+     * Deterministic primary-first merge for hero wallpaper carousels:
+     * 1. Primary AI / StreamHub picks
+     * 2. Local Jellyfin plugin recommendations (`JellyfinRecommendationEngine`)
+     * 3. Ambient wallpaper pool (fallback / supplement only)
+     */
+    fun mergeRecommendationPool(
+        primaryRecs: List<SeerrWallpaperItem>,
+        jellyfinPluginRecs: List<SeerrWallpaperItem>,
+        ambientPool: List<SeerrWallpaperItem>,
+        limit: Int = 24,
+    ): List<SeerrWallpaperItem> {
+        val seenKeys = HashSet<String>()
+        val result = ArrayList<SeerrWallpaperItem>(limit.coerceAtLeast(1))
+        fun addUnique(items: List<SeerrWallpaperItem>) {
+            for (item in items) {
+                if (result.size >= limit) return
+                val url = item.backdropUrl.trim()
+                if (url.isBlank()) continue
+                val tmdbKey = item.tmdbId?.let { "tmdb:${item.mediaType.lowercase(Locale.ROOT)}:$it" }
+                val titleKey = "title:${item.title.trim().lowercase(Locale.ROOT)}:$url"
+                val urlKey = "url:$url"
+                if (tmdbKey != null && !seenKeys.add(tmdbKey)) continue
+                if (!seenKeys.add(urlKey)) continue
+                seenKeys.add(titleKey)
+                result.add(item)
+            }
+        }
+        addUnique(primaryRecs)
+        addUnique(jellyfinPluginRecs)
+        addUnique(ambientPool)
+        return result
+    }
+
+    /** Maps a [JellyfinRecItem] from the Jellyfin/StreamHub recommendation engine into a hero item. */
+    fun jellyfinRecToWallpaperItem(rec: JellyfinRecItem, recommendedFor: String = "You"): SeerrWallpaperItem? {
+        val art = normalizeArtworkUrl(rec.backdropUrl.trim())
+        if (art.isBlank()) return null
+        return SeerrWallpaperItem(
+            id = "jf_${rec.id}",
+            title = rec.title.trim(),
+            year = rec.year.trim(),
+            rating = rec.imdb.trim(),
+            genres = rec.genres.take(2),
+            overview = rec.subtitle.trim().ifBlank { rec.reasonTag.trim() },
+            backdropUrl = art,
+            recommendedFor = recommendedFor,
+            mediaType = rec.mediaType.lowercase(Locale.ROOT).ifBlank { "movie" },
+            reason = rec.reasonTag.trim(),
+            source = rec.source.ifBlank { "jellyfin" },
+        )
+    }
+
     internal fun fetchDiscoveryItems(cfg: FaserfRuntimeConfig, limit: Int = 20): List<SeerrWallpaperItem> {
         val user = resolvePrimaryUser(cfg)
         return fetchDirectSeerr(cfg, user)
@@ -126,6 +179,15 @@ object SeerrWallpaperEngine {
         val targetCount = count.coerceIn(1, 40)
         val jfUserId = if (hasJellyfin) JellyfinHistoryMapper.resolveUserId(http, jfBase, jfKey) else null
 
+        val cachedJfItems = JellyfinRecommendationEngine.peekCached()
+            .ifEmpty {
+                if (hasJellyfin) {
+                    runCatching { JellyfinRecommendationEngine.fetchRecommendations(cfg, forceRefresh = false) }
+                        .getOrDefault(emptyList())
+                } else emptyList()
+            }
+            .mapNotNull { jellyfinRecToWallpaperItem(it, primaryUser) }
+
         if (jfUserId != null && (profile.sourceMode == RecommendationSourceMode.HYBRID || profile.sourceMode == RecommendationSourceMode.STREAMHUB)) {
             val streamHubItems = streamHubClient.generate(jfBase, jfUserId, targetCount, profile, jfKey)
                 .onFailure { err -> FaserfLogger.d("SeerrWallpaper", "StreamHub unavailable, falling back: ${err.message}") }
@@ -136,12 +198,13 @@ object SeerrWallpaperEngine {
                     if (art.isBlank()) null else candidate.copy(posterUrl = art).toWallpaperItem(primaryUser, candidate.reason)
                 }
             if (streamHubItems.isNotEmpty()) {
-                cachedItems = streamHubItems
+                val merged = mergeRecommendationPool(streamHubItems, cachedJfItems, emptyList(), targetCount)
+                cachedItems = merged
                 lastFetchMs = now
-                FaserfLogger.i("SeerrWallpaper", "Loaded ${streamHubItems.size} StreamHub wallpaper picks for '$primaryUser'")
-                return@withContext streamHubItems
+                FaserfLogger.i("SeerrWallpaper", "Loaded ${merged.size} StreamHub+Jellyfin wallpaper picks for '$primaryUser'")
+                return@withContext merged
             }
-            if (profile.sourceMode == RecommendationSourceMode.STREAMHUB) {
+            if (profile.sourceMode == RecommendationSourceMode.STREAMHUB && cachedJfItems.isEmpty()) {
                 return@withContext cachedItems
             }
         }
@@ -169,8 +232,12 @@ object SeerrWallpaperEngine {
             emptyList()
         }
         val pool = (seerrCandidates + localCandidates).distinctBy { it.tmdbId?.let { id -> "${it.mediaType}:$id" } ?: it.id }
-        val items = rankCandidatesForWallpaper(pool, history, profile, targetCount, primaryUser)
-            .ifEmpty { seerrItems }
+        val items = mergeRecommendationPool(
+            primaryRecs = rankCandidatesForWallpaper(pool, history, profile, targetCount, primaryUser),
+            jellyfinPluginRecs = cachedJfItems,
+            ambientPool = seerrItems,
+            limit = targetCount,
+        )
         if (items.isNotEmpty()) {
             cachedItems = items
             lastFetchMs = now

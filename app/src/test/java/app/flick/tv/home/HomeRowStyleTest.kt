@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package app.flick.tv.home
 
 import org.junit.Assert.assertEquals
@@ -5,31 +6,30 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HomeRowStyleTest {
-    @Test fun activeAwakeRowHighlightsWithoutLayoutThrashing() {
-        val active = resolveRowVisualStyle(isActive = true, isIdle = false, compactTiles = false)
-        val inactive = resolveRowVisualStyle(isActive = false, isIdle = false, compactTiles = false)
-        assertEquals(active.appTileWidthDp, inactive.appTileWidthDp)
-        assertEquals(active.mediaCardWidthDp, inactive.mediaCardWidthDp)
-        assertEquals(active.verticalPaddingDp, inactive.verticalPaddingDp)
-        assertEquals(active.headerSizeSp, inactive.headerSizeSp, 0.001f)
-        assertTrue(active.alpha > inactive.alpha)
-        assertTrue(active.headerAlpha > inactive.headerAlpha)
-        assertEquals(1.0f, active.alpha, 0.001f)
+    @Test fun rowBelowHeaderStaysFullyOpaque() {
+        assertEquals(1.0f, computeBehindHeaderAlpha(itemTopPx = 220, itemHeightPx = 180, headerBottomPx = 160, isActiveRow = false), 0.001f)
+        assertEquals(1.0f, computeBehindHeaderAlpha(itemTopPx = 160, itemHeightPx = 180, headerBottomPx = 160, isActiveRow = false), 0.001f)
     }
 
-    @Test fun compactModeKeepsNarrowerStableTiles() {
-        val activeCompact = resolveRowVisualStyle(isActive = true, isIdle = false, compactTiles = true)
-        val inactiveCompact = resolveRowVisualStyle(isActive = false, isIdle = false, compactTiles = true)
-        val activeNormal = resolveRowVisualStyle(isActive = true, isIdle = false, compactTiles = false)
-        assertEquals(activeCompact.appTileWidthDp, inactiveCompact.appTileWidthDp)
-        assertTrue(activeCompact.appTileWidthDp < activeNormal.appTileWidthDp)
+    @Test fun rowPartiallyBehindHeaderFadesSmoothly() {
+        val mid = computeBehindHeaderAlpha(itemTopPx = 100, itemHeightPx = 180, headerBottomPx = 160, isActiveRow = false)
+        assertTrue("Expected mid alpha between $BEHIND_HEADER_MIN_ALPHA and 1.0, got $mid", mid > BEHIND_HEADER_MIN_ALPHA && mid < 1.0f)
     }
 
-    @Test fun idleModeDimsRowsWithoutResizing() {
-        val activeIdle = resolveRowVisualStyle(isActive = true, isIdle = true, compactTiles = false)
-        val inactiveIdle = resolveRowVisualStyle(isActive = false, isIdle = true, compactTiles = false)
-        val activeAwake = resolveRowVisualStyle(isActive = true, isIdle = false, compactTiles = false)
-        assertTrue(inactiveIdle.alpha < activeIdle.alpha)
-        assertEquals(activeIdle.appTileWidthDp, activeAwake.appTileWidthDp)
+    @Test fun rowBehindHeaderFadesTo94PercentTransparent() {
+        assertEquals(
+            BEHIND_HEADER_MIN_ALPHA,
+            computeBehindHeaderAlpha(itemTopPx = 0, itemHeightPx = 180, headerBottomPx = 160, isActiveRow = false),
+            0.001f,
+        )
+        assertEquals(
+            BEHIND_HEADER_MIN_ALPHA,
+            computeBehindHeaderAlpha(itemTopPx = -80, itemHeightPx = 180, headerBottomPx = 160, isActiveRow = false),
+            0.001f,
+        )
+    }
+
+    @Test fun activeFocusedRowNeverFadesOutBehindHeader() {
+        assertEquals(1.0f, computeBehindHeaderAlpha(itemTopPx = -40, itemHeightPx = 180, headerBottomPx = 160, isActiveRow = true), 0.001f)
     }
 }

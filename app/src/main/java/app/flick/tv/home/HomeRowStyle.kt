@@ -1,5 +1,13 @@
 package app.flick.tv.home
 
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+
+/** Minimum alpha for a channel row scrolled behind the top header bar (94% transparent). */
+internal const val BEHIND_HEADER_MIN_ALPHA = 0.06f
+
 internal data class RowVisualStyle(
     val alpha: Float,
     val headerSizeSp: Float,
@@ -36,4 +44,41 @@ internal fun resolveRowVisualStyle(
         verticalPaddingDp = 8,
         cardFocusedScale = 1.09f,
     )
+}
+
+/**
+ * Computes draw-phase opacity for a channel row scrolling behind the top header bar.
+ * Rows below the header stay at 1.0f; rows overlapping behind the header fade smoothly
+ * down to [BEHIND_HEADER_MIN_ALPHA] (94% transparent). Active focused rows stay at 1.0f.
+ */
+internal fun computeBehindHeaderAlpha(
+    itemTopPx: Int,
+    itemHeightPx: Int,
+    headerBottomPx: Int,
+    isActiveRow: Boolean,
+): Float {
+    if (isActiveRow || headerBottomPx <= 0 || itemHeightPx <= 0) return 1f
+    if (itemTopPx >= headerBottomPx) return 1f
+    val overlapPx = (headerBottomPx - itemTopPx).coerceAtLeast(0)
+    val fadeDistancePx = (headerBottomPx * 0.75f).coerceAtLeast(1f)
+    val fraction = (overlapPx / fadeDistancePx).coerceIn(0f, 1f)
+    return 1f - fraction * (1f - BEHIND_HEADER_MIN_ALPHA)
+}
+
+/** Zero-recomposition draw-phase fade for any TV channel row scrolled behind the header bar. */
+internal fun Modifier.fadeBehindHeader(
+    listState: LazyListState,
+    itemKey: Any,
+    headerBottomPx: Int,
+    baseAlpha: Float,
+    isActiveRow: Boolean,
+): Modifier = graphicsLayer {
+    compositingStrategy = CompositingStrategy.ModulateAlpha
+    val info = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == itemKey }
+    val behindAlpha = if (info != null) {
+        computeBehindHeaderAlpha(info.offset, info.size, headerBottomPx, isActiveRow)
+    } else {
+        1f
+    }
+    alpha = (baseAlpha * behindAlpha).coerceIn(0f, 1f)
 }

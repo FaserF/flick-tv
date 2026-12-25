@@ -254,6 +254,19 @@ internal fun buildOsAndLauncherSections(
                         checked = cfg.appsOnlyMode,
                         onCheckedChange = { v -> configStore.update { it.copy(appsOnlyMode = v) } },
                     ),
+                    SettingsEntry.Action(
+                        id = "tv_home_channels_manager",
+                        title = "Home Channels & Categories",
+                        summary = "Personalize, reorder, hide, resize or add custom TV home rows (Projectivy style)",
+                        iconKey = "tune",
+                        iconTint = SettingsTone.PRIMARY,
+                        visibleOn = setOf(de.faserf.settingsui.SettingsFormFactor.TV),
+                        keywords = listOf("channels", "categories", "rows", "reorder", "hide", "projectivy", "custom", "layout"),
+                        onClick = {
+                            (context.applicationContext as? app.flick.tv.FlickApplication)
+                                ?.ecosystem?.openOverlay(app.flick.tv.EcosystemOverlay.HomeChannelsManager())
+                        },
+                    ),
                     SettingsEntry.SingleChoice(
                         id = "form_factor",
                         title = "Form Factor Override",

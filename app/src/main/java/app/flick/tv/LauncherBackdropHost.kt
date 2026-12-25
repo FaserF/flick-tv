@@ -54,6 +54,7 @@ internal fun LauncherBackdropHost(
     parallaxFraction: () -> Float = { 0f },
     cornerSpotlight: Boolean = false,
     prefetchUrls: List<String> = emptyList(),
+    suppressHeroMetaOverlay: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -79,8 +80,15 @@ internal fun LauncherBackdropHost(
     }
 
     val activeUrl = debouncedDynamic?.backdropUrl?.takeIf { it.isNotBlank() } ?: staticBgUrl
-    val targetSize = remember(isPhoneMode) {
-        if (isPhoneMode) IntSize(1080, 1920) else IntSize(1280, 720)
+    val isLowRamTv = remember(isPhoneMode, context) {
+        !isPhoneMode && (context.applicationContext as? FlickApplication)?.isLowRamDevice == true
+    }
+    val targetSize = remember(isPhoneMode, isLowRamTv) {
+        when {
+            isPhoneMode -> IntSize(1080, 1920)
+            isLowRamTv -> IntSize(960, 540)
+            else -> IntSize(1280, 720)
+        }
     }
     val scrimBrush = remember {
         Brush.verticalGradient(
@@ -162,7 +170,7 @@ internal fun LauncherBackdropHost(
         }
 
         AnimatedVisibility(
-            visible = !isPhoneMode && debouncedDynamic != null && showHeroMeta,
+            visible = !isPhoneMode && debouncedDynamic != null && showHeroMeta && (!suppressHeroMetaOverlay || isFocusedContinue),
             enter = fadeIn(),
             exit = fadeOut(),
         ) {

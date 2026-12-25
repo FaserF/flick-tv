@@ -61,6 +61,9 @@ import de.faserf.common.JellyfinRecItem
 import de.faserf.common.SeerrWallpaperItem
 import de.faserf.common.SmartFeedAction
 import de.faserf.common.SmartFeedCard
+import de.faserf.common.TvChannelKind
+import de.faserf.common.TvHomeChannelConfig
+import de.faserf.common.TvHomeChannelsCodec
 import de.faserf.designsystem.motion.FaserfMotion
 import de.faserf.mediahub.SeerrDiscoverItem
 import de.faserf.videohub.VideoHubItem
@@ -80,6 +83,7 @@ fun FlickScreen(
     hiddenRows: Set<String> = emptySet(),
     topSpacerDp: Int = 64,
     isIdle: Boolean = false,
+    tvInputs: List<TvInputItem>? = null,
     smartFeedRotateSeconds: Int = 8,
     smartFeedInlineQr: Boolean = true,
     onUserActivity: () -> Unit = {},
@@ -101,6 +105,13 @@ fun FlickScreen(
     onOpenVideoHub: () -> Unit = {},
     onOpenUnifiedSettings: (() -> Unit)? = null,
     onMoveToHeader: (() -> Unit)? = null,
+    channels: List<TvHomeChannelConfig> = emptyList(),
+    heroBrowse: HeroWallpaperController? = null,
+    onOpenHeroDetail: (SeerrWallpaperItem) -> Unit = {},
+    nowPlayingBarVisible: Boolean = false,
+    onMoveChannel: (String, Int) -> Unit = { _, _ -> },
+    onHideChannel: (String) -> Unit = {},
+    onOpenChannelManager: (String?) -> Unit = {},
     pluginShelves: List<de.faserf.plugin.PluginShelf> = emptyList(),
     onOpenPluginLink: (String) -> Unit = {},
     pluginQuickBar: (@Composable () -> Unit)? = null,
@@ -135,22 +146,47 @@ fun FlickScreen(
     val homeListState = rememberLazyListState()
     val shortcutScope = rememberCoroutineScope()
     val requesters = remember { mutableMapOf<String, FocusRequester>() }
-    val lastFocusedKeyByRow = remember { mutableStateMapOf<String, String>() }
-    val tvInputs = rememberConnectedTvInputs()
-    val tvInputIds = remember(tvInputs) { tvInputs.map { it.id } }
-    var returnFocus by remember { mutableStateOf("") }
+    val focusState = remember { TvHomeFocusState("your_apps") }
+    val lastFocusedKeyByRow = focusState.lastFocusedKeyByRow
+    val resolvedTvInputs = tvInputs ?: rememberConnectedTvInputs()
+    val tvInputIds = remember(resolvedTvInputs) { resolvedTvInputs.map { it.id } }
     var hadPanel by remember { mutableStateOf(false) }
     var initialHomeFocusPending by remember { mutableStateOf(true) }
     var initialAppsAligned by remember(profile.id, state.profileSession.generation) { mutableStateOf(false) }
     var homePlaced by remember { mutableStateOf(false) }
-    var activeRowKey by remember { mutableStateOf("your_apps") }
-    var focusedIndexInRow by remember { mutableIntStateOf(0) }
     var lastBackPressMs by remember { mutableLongStateOf(0L) }
     var lastHomeShortcutAtMs by remember { mutableLongStateOf(0L) }
     var resumeToken by remember { mutableIntStateOf(0) }
+    var reorderingChannelId by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(activeRowKey) {
-        if (activeRowKey !in setOf("continue_watching", "jellyfin_recs", "seerr_trending")) onContinueFocus(null)
+    val effectiveChannels = remember(channels, rowOrder, hiddenRows, state.previewChannels) {
+        if (channels.isNotEmpty()) channels
+        else TvHomeChannelsCodec.resolveEffectiveChannels(
+            savedJson = "",
+            legacyRowOrder = rowOrder,
+            legacyHiddenRows = hiddenRows,
+            previewChannels = state.previewChannels.map { Triple(it.id, it.displayName, it.packageName) },
+        )
+    }
+    val customAppsByChannel = remember(effectiveChannels, byPackage) {
+        effectiveChannels.filter { it.kind == TvChannelKind.CUSTOM_APPS }
+            .associate { ch -> ch.id to ch.appPackages.mapNotNull(byPackage::get) }
+    }
+    val hasHeroCarousel = heroBrowse != null && heroBrowse.items.isNotEmpty()
+    val previewChannelIds = remember(effectiveChannels, state.previewChannels) {
+        val avail = state.previewChannels.filter { it.items.isNotEmpty() }.mapTo(HashSet()) { it.id }
+        effectiveChannels.filter { it.kind == TvChannelKind.PREVIEW_CHANNEL && it.previewChannelId in avail }.mapTo(HashSet()) { it.id }
+    }
+    val customCategoryIds = remember(effectiveChannels) {
+        effectiveChannels.filter { it.kind == TvChannelKind.CUSTOM_APPS }.mapTo(HashSet()) { it.id }
+    }
+
+    LaunchedEffect(focusState) {
+        snapshotFlow { focusState.activeRowKey }
+            .distinctUntilChanged()
+            .collect { row ->
+                if (row !in setOf("continue_watching", "jellyfin_recs", "seerr_trending")) onContinueFocus(null)
+            }
     }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -168,20 +204,17 @@ fun FlickScreen(
 
     val backgroundEnabled = panel == null && !panelVisibility.currentState && !panelVisibility.targetState
     val homeSemantics = if (backgroundEnabled) Modifier else Modifier.clearAndSetSemantics {}
-    val homeFocus: (String, Boolean, Boolean, String?, Int) -> Modifier = { id, startB, endB, rowKey, itemIndex ->
-        Modifier.focusProperties {
-            canFocus = backgroundEnabled
-            start = if (startB) FocusRequester.Cancel else FocusRequester.Default
-            end = if (endB) FocusRequester.Cancel else FocusRequester.Default
-        }.focusRequester(requesters.getOrPut(id) { FocusRequester() }).onFocusChanged {
-            if (it.isFocused) {
-                initialHomeFocusPending = false
-                if (rowKey != null) {
-                    activeRowKey = rowKey
-                    focusedIndexInRow = itemIndex
-                    lastFocusedKeyByRow[rowKey] = id
+    val homeFocus: (String, Boolean, Boolean, String?, Int) -> Modifier = remember(backgroundEnabled, hadPanel, focusState) {
+        { id, startB, endB, rowKey, itemIndex ->
+            Modifier.focusProperties {
+                canFocus = backgroundEnabled
+                start = if (startB) FocusRequester.Cancel else FocusRequester.Default
+                end = if (endB) FocusRequester.Cancel else FocusRequester.Default
+            }.focusRequester(requesters.getOrPut(id) { FocusRequester() }).onFocusChanged {
+                if (it.isFocused) {
+                    initialHomeFocusPending = false
+                    focusState.onItemFocused(rowKey, id, itemIndex, recordReturn = backgroundEnabled && !hadPanel)
                 }
-                if (backgroundEnabled && !hadPanel) returnFocus = id
             }
         }
     }
@@ -199,18 +232,26 @@ fun FlickScreen(
     LaunchedEffect(moving, windowFocused, byPackage.keys) { movePress.cancel(); if (moving != null && moving !in byPackage) moving = null }
     DisposableEffect(movePress) { onDispose { movePress.cancel() } }
 
-    SideEffect {
+    LaunchedEffect(
+        displayedApps.size, state.continueItems.size, smartFeed.size, state.previewChannels.size,
+        jellyfinRecs.size, seerrTrending.size, videoSubscriptions.size, videoRecommended.size,
+        tvInputIds.size, hasHeroCarousel, customAppsByChannel.size,
+    ) {
         val valid = computeValidHomeFocusKeys(
             displayedApps, state.continueItems, smartFeed, state.previewChannels,
             jellyfinRecs, seerrTrending, videoSubscriptions, videoRecommended, tvInputIds,
+            hasHeroCarousel = hasHeroCarousel, customCategoryApps = customAppsByChannel,
         )
         retainValidHomeRequesters(requesters, valid)
     }
-    val orderedRows = remember(rowOrder, hiddenRows, tvInputIds.isNotEmpty()) {
-        resolveEffectiveOrderedRows(rowOrder, hiddenRows, tvInputIds.isNotEmpty())
-    }
-    val visibleRowKeys = remember(orderedRows, hiddenRows, child, state.settings.showContinue, smartFeed.isNotEmpty(), state.continueItems.isNotEmpty(), jellyfinRecs.isNotEmpty(), seerrTrending.isNotEmpty(), videoSubscriptions.isNotEmpty(), videoRecommended.isNotEmpty(), state.previewChannels.isNotEmpty(), tvInputIds.isNotEmpty()) {
-        computeVisibleHomeRowKeys(orderedRows, hiddenRows, child, state.settings.showContinue, smartFeed.isNotEmpty(), state.continueItems.isNotEmpty(), jellyfinRecs.isNotEmpty(), seerrTrending.isNotEmpty(), videoSubscriptions.isNotEmpty(), videoRecommended.isNotEmpty(), state.previewChannels.isNotEmpty(), tvInputIds.isNotEmpty())
+    val orderedRows = remember(effectiveChannels) { effectiveChannels.filter { it.visible }.map { it.id } }
+    val visibleRowKeys = remember(orderedRows, child, state.settings.showContinue, smartFeed.isNotEmpty(), state.continueItems.isNotEmpty(), jellyfinRecs.isNotEmpty(), seerrTrending.isNotEmpty(), videoSubscriptions.isNotEmpty(), videoRecommended.isNotEmpty(), state.previewChannels.isNotEmpty(), tvInputIds.isNotEmpty(), hasHeroCarousel, previewChannelIds, customCategoryIds) {
+        computeVisibleHomeRowKeys(
+            orderedRows, emptySet(), child, state.settings.showContinue, smartFeed.isNotEmpty(), state.continueItems.isNotEmpty(),
+            jellyfinRecs.isNotEmpty(), seerrTrending.isNotEmpty(), videoSubscriptions.isNotEmpty(), videoRecommended.isNotEmpty(),
+            state.previewChannels.isNotEmpty(), tvInputIds.isNotEmpty(),
+            hasHeroCarousel = hasHeroCarousel, previewChannelIds = previewChannelIds, customCategoryIds = customCategoryIds,
+        )
     }
     val heroMetaHidePx = with(LocalDensity.current) { 48.dp.roundToPx() }
     LaunchedEffect(homeListState, heroMetaHidePx) {
@@ -223,6 +264,7 @@ fun FlickScreen(
     fun rowStartKey(rowKey: String): String? = resolveRowStartKey(
         rowKey, displayedApps, state.continueItems, smartFeed, state.previewChannels,
         jellyfinRecs, seerrTrending, videoSubscriptions, videoRecommended, tvInputIds,
+        hasHeroCarousel = hasHeroCarousel, customCategoryApps = customAppsByChannel,
     )
 
     fun openPanel(destination: HomePanel) {
@@ -237,7 +279,7 @@ fun FlickScreen(
     fun closePanel() { panelVisibility.targetState = false; panel = null }
     fun focusEntry(): Boolean {
         val visibleAppKeys = appsScroll.layoutInfo.visibleItemsInfo.mapNotNull { info -> displayedApps.getOrNull(info.index)?.let { "app:${it.packageName}" } }
-        val candidates = resolveInitialHomeFocusCandidates(returnFocus, visibleAppKeys, displayedApps, state.continueItems, smartFeed)
+        val candidates = resolveInitialHomeFocusCandidates(focusState.returnFocus, visibleAppKeys, displayedApps, state.continueItems, smartFeed)
         return candidates.any { key -> requesters[key]?.let { runCatching { it.requestFocus() }.isSuccess } == true }
     }
     val fontScale = if (state.settings.largeText) 1.12f else 1f
@@ -255,14 +297,14 @@ fun FlickScreen(
         state = state, actions = actions, child = child, displayedApps = displayedApps, smartFeed = smartFeed,
         panel = panel, panelVisibility = panelVisibility, windowFocused = windowFocused, homePlaced = homePlaced,
         backgroundEnabled = backgroundEnabled, hadPanel = hadPanel, initialHomeFocusPending = initialHomeFocusPending,
-        initialAppsAligned = initialAppsAligned, returnFocus = returnFocus, moving = moving, moveOrder = moveOrder,
+        initialAppsAligned = initialAppsAligned, returnFocus = focusState.returnFocus, moving = moving, moveOrder = moveOrder,
         resumeToken = resumeToken, homeShortcutVersion = homeShortcutVersion, lastHomeShortcutAtMs = lastHomeShortcutAtMs,
         homeListState = homeListState, appsScroll = appsScroll, continueScroll = continueScroll, requesters = requesters,
         onMoveToHeader = onMoveToHeader, onUserActivity = onUserActivity, onFocusEntry = ::focusEntry,
         onClosePanel = ::closePanel, onOpenPanel = ::openPanel, onClearMoving = { moving = null },
         onClearPanelState = { hadPanel = false; retainedPanel = null },
         onInitialAppsAligned = { initialAppsAligned = true },
-        onFirstAppFocused = { firstKey -> activeRowKey = "your_apps"; focusedIndexInRow = 0; returnFocus = firstKey },
+        onFirstAppFocused = { firstKey -> focusState.activeRowKey = "your_apps"; focusState.focusedIndexInRow = 0; focusState.returnFocus = firstKey },
         onLastHomeShortcutAtMs = { lastHomeShortcutAtMs = it },
     )
 
@@ -270,20 +312,21 @@ fun FlickScreen(
     BackHandler {
         onUserActivity()
         if (panel != null) { closePanel(); moving = null; lastBackPressMs = 0L; return@BackHandler }
+        if (reorderingChannelId != null) { reorderingChannelId = null; lastBackPressMs = 0L; return@BackHandler }
         if (moving != null) { moving = null; lastBackPressMs = 0L; return@BackHandler }
         val now = System.currentTimeMillis()
         if (now - lastBackPressMs <= 650L) {
             lastBackPressMs = 0L
-            if (focusedIndexInRow > 0) {
+            if (focusState.focusedIndexInRow > 0) {
                 val jump = resolveHomeRowStartTarget(
-                    activeRowKey, displayedApps, state.continueItems, smartFeed, state.previewChannels,
+                    focusState.activeRowKey, displayedApps, state.continueItems, smartFeed, state.previewChannels,
                     jellyfinRecs, seerrTrending, videoSubscriptions, videoRecommended,
                     feedScroll, appsScroll, continueScroll, jellyfinRecsScroll, seerrHomeScroll, videoSubsScroll, videoRecsScroll, channelScroll,
                     tvInputIds = tvInputIds, tvInputsScroll = tvInputsScroll,
                 )
                 shortcutScope.launch {
                     runCatching { jump.scrollState.animateScrollToItem(0) }
-                    withFrameNanos { }; focusedIndexInRow = 0
+                    withFrameNanos { }; focusState.focusedIndexInRow = 0
                     jump.requesterKey?.let { key -> runCatching { requesters[key]?.requestFocus() } }
                 }
             } else onStartScreensaver()
@@ -294,49 +337,52 @@ fun FlickScreen(
         handleFlickHomeKeyEvent(
             event = event, panel = panel, moving = moving, moveOrder = moveOrder, byPackageKeys = byPackage.keys,
             layoutDirection = layoutDirection, child = child, backgroundEnabled = backgroundEnabled,
-            activeRowKey = activeRowKey, visibleRowKeys = visibleRowKeys, movePress = movePress,
+            activeRowKey = focusState.activeRowKey, visibleRowKeys = visibleRowKeys, movePress = movePress,
             onUserActivity = onUserActivity, onOpenSettings = ::openSettings,
             onFocusUp = {
-                val target = resolveUpwardRowFocusTarget(activeRowKey, visibleRowKeys, lastFocusedKeyByRow, ::rowStartKey)
-                if (target != null) {
-                    shortcutScope.launch { scrollAndFocusRowTarget(target, visibleRowKeys, headerItemsCount, homeListState, requesters, ::rowStartKey) }
-                    true
-                } else false
+                // Projectivy instant focus: let Compose native 2D focus + pivot scroll handle
+                // inter-row Up movement immediately on KeyDown without coroutine delay.
+                false
             },
             onMoveToHeader = onMoveToHeader, onMoveOrderChange = { moveOrder = it },
             onCommitMove = { actions.reorderApps(profile.id, moveOrder.filter(byPackage::containsKey)); moving = null },
         )
     }) {
         val rowStartPad = TvLayout.SafeHorizontal + TvLayout.HomeRowPadding
-        val isScrolledDown by remember { derivedStateOf { homeListState.firstVisibleItemIndex > 0 } }
-        val effectiveTopSpacerDp by animateDpAsState(
-            targetValue = if (isScrolledDown) 88.dp else topSpacerDp.coerceIn(48, 340).dp,
-            animationSpec = FaserfMotion.spatialStandard(),
-            label = "heroTopSpacer",
-        )
+        val headerHeightDp = if (nowPlayingBarVisible) 130.dp else 82.dp
+        val headerBottomPx = with(LocalDensity.current) { headerHeightDp.roundToPx() }
+        // Constant contentPadding eliminates per-frame LazyColumn re-measure/re-layout thrashing.
         val rowCtx = FlickHomeRowContext(
             state = state, actions = actions, child = child, appsEmpty = apps.isEmpty(), displayedApps = displayedApps,
-            moving = moving, moveOrder = moveOrder, lastTopAction = lastTopAction, activeRowKey = activeRowKey, isIdle = isIdle,
+            moving = moving, moveOrder = moveOrder, lastTopAction = lastTopAction, focusState = focusState, isIdle = isIdle,
             fontScale = fontScale, backgroundEnabled = backgroundEnabled, rowStartPad = rowStartPad, smartFeed = smartFeed,
             smartFeedRotateSeconds = smartFeedRotateSeconds, smartFeedInlineQr = smartFeedInlineQr,
             jellyfinRecs = jellyfinRecs, seerrTrending = seerrTrending, videoSubscriptions = videoSubscriptions, videoRecommended = videoRecommended,
-            tvInputs = tvInputs, appsScroll = appsScroll, tvInputsScroll = tvInputsScroll, continueScroll = continueScroll, jellyfinRecsScroll = jellyfinRecsScroll, seerrHomeScroll = seerrHomeScroll, channelScroll = channelScroll,
-            homeFocus = homeFocus, onActiveRowChange = { activeRowKey = it }, onOpenPanel = ::openPanel,
+            tvInputs = resolvedTvInputs, appsScroll = appsScroll, tvInputsScroll = tvInputsScroll, continueScroll = continueScroll, jellyfinRecsScroll = jellyfinRecsScroll, seerrHomeScroll = seerrHomeScroll, channelScroll = channelScroll,
+            homeListState = homeListState, headerBottomPx = headerBottomPx, channels = effectiveChannels,
+            reorderingChannelId = reorderingChannelId, heroBrowse = heroBrowse, customAppsByChannel = customAppsByChannel,
+            homeFocus = homeFocus, onActiveRowChange = { focusState.activeRowKey = it }, onOpenPanel = ::openPanel,
             onSaveMove = { actions.reorderApps(profile.id, moveOrder); moving = null },
             onSmartFeedClick = onSmartFeedClick, onSmartFeedLongPressQr = onSmartFeedLongPressQr, onSmartFeedQuickAction = onSmartFeedQuickAction,
             onContinueFocus = onContinueFocus, onJellyfinRecClick = onJellyfinRecClick, onSeerrItemClick = onSeerrItemClick,
             onVideoItemClick = onVideoItemClick, onOpenVideoHub = onOpenVideoHub,
+            onOpenHeroDetail = onOpenHeroDetail,
+            onStartReorder = { reorderingChannelId = it },
+            onMoveChannelDelta = onMoveChannel,
+            onFinishReorder = { reorderingChannelId = null },
+            onOpenChannelManager = onOpenChannelManager,
+            onHideChannel = onHideChannel,
             pluginShelves = pluginShelves, onOpenPluginLink = onOpenPluginLink, pluginQuickBar = pluginQuickBar,
         )
         LazyColumn(
             state = homeListState,
             modifier = Modifier.fillMaxSize().focusGroup().onPlaced { homePlaced = true }.then(homeSemantics),
-            contentPadding = PaddingValues(top = effectiveTopSpacerDp, bottom = 24.dp),
+            contentPadding = PaddingValues(top = headerHeightDp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (!homeText.isNullOrBlank()) item(key = "home-banner-text") { Text(homeText, style = messageStyle, color = FaserfDarkColors.Text, modifier = Modifier.padding(horizontal = rowStartPad)) }
-            if (moving != null) item(key = "moving-hint") { Text(stringResource(R.string.tv_moving_hint), style = MaterialTheme.typography.bodySmall, color = M3ExpressiveTokens.AccentPrimary, modifier = Modifier.padding(horizontal = rowStartPad)) }
-            renderFlickHomeRows(orderedRows, rowCtx)
+            if (!homeText.isNullOrBlank()) item(key = "home-banner-text", contentType = "banner_text") { Text(homeText, style = messageStyle, color = FaserfDarkColors.Text, modifier = Modifier.padding(horizontal = rowStartPad)) }
+            if (moving != null) item(key = "moving-hint", contentType = "moving_hint") { Text(stringResource(R.string.tv_moving_hint), style = MaterialTheme.typography.bodySmall, color = M3ExpressiveTokens.AccentPrimary, modifier = Modifier.padding(horizontal = rowStartPad)) }
+            renderFlickHomeRows(effectiveChannels, rowCtx)
         }
 
         FlickPanelAndOverlayLayer(
@@ -357,13 +403,13 @@ fun FlickScreen(
             onOpenPanel = ::openPanel,
             onClosePanel = ::closePanel,
             onStartMove = { rf, pkg, order ->
-                returnFocus = rf
+                focusState.returnFocus = rf
                 moving = pkg
                 moveOrder = order
                 closePanel()
             },
             onRemoveContinue = { rf, item ->
-                returnFocus = rf
+                focusState.returnFocus = rf
                 actions.removeContinue(item)
                 closePanel()
             },

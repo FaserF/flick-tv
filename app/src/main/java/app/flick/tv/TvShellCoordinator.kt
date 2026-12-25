@@ -107,8 +107,14 @@ internal fun TvShellCoordinator(
     var showTvInputsDialog by remember { mutableStateOf(false) }
     val connectedTvInputs = app.flick.tv.home.rememberConnectedTvInputs()
     val activityChannel = remember { Channel<Unit>(Channel.CONFLATED) }
-    val markUserActivity: () -> Unit = remember(activityChannel) { { activityChannel.trySend(Unit) } }
+    val markUserActivity: () -> Unit = remember(activityChannel) {
+        {
+            app.flick.tv.platform.TvLowRamInteractionGuard.markUserInteraction()
+            activityChannel.trySend(Unit)
+        }
+    }
     var isIdle by remember { mutableStateOf(false) }
+    LaunchedEffect(isIdle) { app.flick.tv.platform.TvIdlePowerController.setIdle(isIdle) }
     var headerFocusTrigger by remember { mutableIntStateOf(0) }
     var focusTabAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val widgetsFocusRequester = remember { FocusRequester() }
@@ -134,8 +140,8 @@ internal fun TvShellCoordinator(
     }
     LaunchedEffect(ecoCfg.idleFadeSeconds, activityChannel) {
         isIdle = false
-        val timeoutMs = ecoCfg.idleFadeSeconds * 1000L
-        if (timeoutMs <= 0L) return@LaunchedEffect
+        val effectiveSec = if (ecoCfg.idleFadeSeconds > 0) ecoCfg.idleFadeSeconds else 45
+        val timeoutMs = effectiveSec * 1000L
         while (true) {
             val event = withTimeoutOrNull(timeoutMs) { activityChannel.receive() }
             if (event == null) {
@@ -148,18 +154,62 @@ internal fun TvShellCoordinator(
         }
     }
 
-    val smartFeed = rememberSmartFeedCards(ecoCfg, tuning, isPhoneMode = false, installedPackages = pkgSet, playbackController = ecosystem.playbackController)
+    val playbackReady by ecosystem.isPlaybackInitialized.collectAsStateWithLifecycle()
+    val smartFeed = rememberSmartFeedCards(
+        ecoCfg,
+        tuning,
+        isPhoneMode = false,
+        installedPackages = pkgSet,
+        playbackController = if (playbackReady) ecosystem.playbackController else null,
+    )
     val mediaTabSnap by ecosystem.mediaTabRepo.state.collectAsStateWithLifecycle()
     val jellyfinRecs = mediaTabSnap.jfRecs
     val seerrTrending = mediaTabSnap.seerrTrending
-    val videoState by ecosystem.videoHubController.uiState.collectAsStateWithLifecycle()
-    val unifiedContinue by ecosystem.unifiedContinueRepo.entries.collectAsStateWithLifecycle()
-    val musicUi by ecosystem.playbackController.uiState.collectAsStateWithLifecycle()
-    val mergedContinue = remember(unifiedContinue, videoState.historyItems, musicUi.queue, musicUi.libraryTracks, state.continueItems, context.packageName) {
+    var videoState by remember { mutableStateOf(de.faserf.videohub.VideoHubUiState()) }
+    var unifiedContinue by remember { mutableStateOf<List<de.faserf.cinema.state.UnifiedContinueEntry>>(emptyList()) }
+    val rowOrder = remember(ecoCfg.homeRowOrder) { ecoCfg.homeRowOrder.split(',').map { it.trim() }.filter { it.isNotBlank() } }
+    val hiddenRows = remember(ecoCfg.hiddenHomeRows) { ecoCfg.hiddenHomeRows.split(',').map { it.trim() }.filter { it.isNotBlank() }.toSet() }
+    val previewMeta = remember(state.previewChannels) { state.previewChannels.map { Triple(it.id, it.displayName, it.packageName) } }
+    val effectiveChannels = remember(ecoCfg.appsOnlyMode, ecoCfg.tvHomeChannelsJson, rowOrder, hiddenRows, previewMeta) {
+        if (ecoCfg.appsOnlyMode) {
+            listOf(de.faserf.common.TvHomeChannelConfig("your_apps", de.faserf.common.TvChannelKind.BUILTIN))
+        } else {
+            de.faserf.common.TvHomeChannelsCodec.resolveEffectiveChannels(
+                savedJson = ecoCfg.tvHomeChannelsJson,
+                legacyRowOrder = rowOrder,
+                legacyHiddenRows = hiddenRows,
+                previewChannels = previewMeta,
+            )
+        }
+    }
+    LaunchedEffect(ecosystem, effectiveChannels) {
+        val wantsVideoRows = effectiveChannels.any { it.visible && (it.id == "video_subscriptions" || it.id == "video_recommended") }
+        if (!wantsVideoRows) return@LaunchedEffect
+        kotlinx.coroutines.delay(2_200L)
+        app.flick.tv.platform.TvIdlePowerController.awaitActive()
+        app.flick.tv.platform.TvLowRamInteractionGuard.awaitIdleWindow(context, 3_000L)
+        ecosystem.videoHubController.uiState.collect { videoState = it }
+    }
+    LaunchedEffect(ecosystem) {
+        kotlinx.coroutines.delay(900L)
+        app.flick.tv.platform.TvLowRamInteractionGuard.awaitIdleWindow(context, 1_500L)
+        ecosystem.unifiedContinueRepo.entries.collect { unifiedContinue = it }
+    }
+    val musicTracksFlow = remember(ecosystem, playbackReady) {
+        if (playbackReady) {
+            ecosystem.playbackController.uiState
+                .map { ui -> (ui.queue + ui.libraryTracks).distinctBy { "${it.source}:${it.id}" } }
+                .distinctUntilChanged()
+        } else {
+            kotlinx.coroutines.flow.flowOf(emptyList())
+        }
+    }
+    val recentMusicTracks by musicTracksFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val mergedContinue = remember(unifiedContinue, videoState.historyItems, recentMusicTracks, state.continueItems, context.packageName) {
         app.flick.tv.home.UnifiedContinueMerger.mergeForTv(
             cinemaEntries = unifiedContinue,
             videoHistory = videoState.historyItems,
-            recentTracks = (musicUi.queue + musicUi.libraryTracks).distinctBy { "${it.source}:${it.id}" },
+            recentTracks = recentMusicTracks,
             tvWatchNext = state.continueItems,
             ownPackage = context.packageName,
         )
@@ -173,10 +223,17 @@ internal fun TvShellCoordinator(
             },
         )
     }
-    val pluginShelves by ecosystem.pluginRuntime.shelves.collectAsStateWithLifecycle()
+    val pluginShelvesFlow = remember { MutableStateFlow<List<de.faserf.plugin.PluginShelf>>(emptyList()) }
+    val pluginShelves by pluginShelvesFlow.collectAsStateWithLifecycle()
     LaunchedEffect(activeProfile.id, ecoCfg.streamingHubEnabled, ecoCfg.messagingHubEnabled, ecoCfg.appStoreEnabled, ecoCfg.googleHomeEnabled) {
+        val anyPluginEnabled = ecoCfg.streamingHubEnabled || ecoCfg.messagingHubEnabled || ecoCfg.appStoreEnabled || ecoCfg.googleHomeEnabled
+        if (!anyPluginEnabled) return@LaunchedEffect
+        kotlinx.coroutines.delay(2_200L)
+        app.flick.tv.platform.TvIdlePowerController.awaitActive()
+        app.flick.tv.platform.TvLowRamInteractionGuard.awaitIdleWindow(context, 3_000L)
         ecosystem.pluginRuntime.isKidsProfileProvider = { activeProfile.child }
         ecosystem.pluginRuntime.refreshShelves()
+        ecosystem.pluginRuntime.shelves.collect { pluginShelvesFlow.value = it }
     }
     var selectedMediaDetail by remember { mutableStateOf<MediaDetailItem?>(null) }
     var mediaRequestStatus by remember { mutableStateOf("") }
@@ -193,6 +250,7 @@ internal fun TvShellCoordinator(
             "ambilight_toggle" -> {
                 val next = !ecosystem.tuning.current.ambilightEnabled
                 ecosystem.tuning.update { it.copy(ambilightEnabled = next) }
+                if (next) ecosystem.ensureAmbilight()
                 onMessage("Ambilight ${if (next) "enabled" else "disabled"}")
             }
             "tab_ha" -> onSelectTab(LauncherTab.HomeAssistant)
@@ -209,15 +267,24 @@ internal fun TvShellCoordinator(
         }
     }
 
-    val rowOrder = remember(ecoCfg.homeRowOrder) { ecoCfg.homeRowOrder.split(',').map { it.trim() }.filter { it.isNotBlank() } }
-    val hiddenRows = remember(ecoCfg.hiddenHomeRows) { ecoCfg.hiddenHomeRows.split(',').map { it.trim() }.filter { it.isNotBlank() }.toSet() }
+    val persistChannels: (List<de.faserf.common.TvHomeChannelConfig>) -> Unit = { next ->
+        ecosystem.configStore.update { cur ->
+            cur.copy(
+                tvHomeChannelsJson = de.faserf.common.TvHomeChannelsCodec.encode(next),
+                homeRowOrder = de.faserf.common.TvHomeChannelsCodec.toLegacyRowOrder(next),
+                hiddenHomeRows = de.faserf.common.TvHomeChannelsCodec.toLegacyHiddenRows(next),
+            )
+        }
+    }
+    var nowPlayingBarVisible by remember { mutableStateOf(false) }
     val subScrimAlpha by animateFloatAsState(subTabScrimAlpha(selectedTab != LauncherTab.ForYou), tween(200), label = "subViewScrim")
     if (subScrimAlpha > 0.01f) {
         Box(Modifier.fillMaxSize().background(M3ExpressiveTokens.SurfaceBase.copy(alpha = subScrimAlpha)))
     }
 
+    app.flick.tv.ui.components.ProvideTvRemotePressCoordinator {
     CompositionLocalProvider(LocalFaserfTvGraphicsTier provides tvTier) {
-    ProvideFaserfTvPivotScroll(anchorFraction = if (selectedTab == LauncherTab.ForYou) 0.46f else 0.35f) {
+    ProvideFaserfTvPivotScroll(anchorFraction = if (selectedTab == LauncherTab.ForYou) 0.28f else 0.35f) {
     Box(
         modifier = app.flick.tv.home.applyHeroWallpaperGlobalKeys(Modifier.fillMaxSize(), selectedTab == LauncherTab.ForYou && (heroBrowse?.count ?: 0) > 1 && selectedMediaDetail == null) { heroBrowse?.step(it) }.onPreviewKeyEvent { ev ->
             if (ev.type == KeyEventType.KeyDown) markUserActivity()
@@ -230,8 +297,10 @@ internal fun TvShellCoordinator(
         ) { tab, isTabActive ->
             val activeBinder: ((() -> Unit) -> Unit)? = if (isTabActive) ({ fn -> focusTabAction = fn }) else null
             if (tab == LauncherTab.ForYou) {
-                val effectiveTvState = (if (ecoCfg.appsOnlyMode) state.copy(continueItems = emptyList(), previewChannels = emptyList()) else state.copy(continueItems = mergedContinue)).let { base ->
-                    if (tuning.uiCompact && !base.settings.compactTiles) base.copy(settings = base.settings.copy(compactTiles = true)) else base
+                val effectiveTvState = remember(state, ecoCfg.appsOnlyMode, mergedContinue, tuning.uiCompact) {
+                    (if (ecoCfg.appsOnlyMode) state.copy(continueItems = emptyList(), previewChannels = emptyList()) else state.copy(continueItems = mergedContinue)).let { base ->
+                        if (tuning.uiCompact && !base.settings.compactTiles) base.copy(settings = base.settings.copy(compactTiles = true)) else base
+                    }
                 }
                 FlickScreen(
                     state = effectiveTvState,
@@ -241,6 +310,7 @@ internal fun TvShellCoordinator(
                     hiddenRows = hiddenRows,
                     topSpacerDp = ecoCfg.homeTopSpacerDp,
                     isIdle = isIdle,
+                    tvInputs = connectedTvInputs,
                     smartFeedRotateSeconds = tuning.smartFeedRotateSeconds,
                     smartFeedInlineQr = tuning.smartFeedInlineQr,
                     onUserActivity = markUserActivity,
@@ -261,11 +331,26 @@ internal fun TvShellCoordinator(
                     onVideoItemClick = { vid -> scope.launch { ecosystem.videoHubController.playVideo(vid) } },
                     onOpenVideoHub = { ecosystem.openVideoOrBridge() },
                     onOpenUnifiedSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
-                    onMoveToHeader = {
-                        val focusedHero = heroBrowse?.canFocusTvHero == true && heroMetaVisible &&
-                            runCatching { heroBrowse.focusRequester.requestFocus(); true }.getOrDefault(false)
-                        if (!focusedHero) headerFocusTrigger++
+                    onMoveToHeader = { headerFocusTrigger++ },
+                    channels = effectiveChannels,
+                    heroBrowse = heroBrowse,
+                    onOpenHeroDetail = { item ->
+                        if (item.source.equals("ambient", ignoreCase = true)) {
+                            heroBrowse?.step(1)
+                        } else {
+                            mediaRequestStatus = ""
+                            selectedMediaDetail = app.flick.tv.home.seerrWallpaperToMediaDetail(item)
+                        }
                     },
+                    nowPlayingBarVisible = nowPlayingBarVisible,
+                    onMoveChannel = { chId, delta ->
+                        persistChannels(de.faserf.common.TvHomeChannelsCodec.moveChannel(effectiveChannels, chId, delta))
+                    },
+                    onHideChannel = { chId ->
+                        persistChannels(de.faserf.common.TvHomeChannelsCodec.setChannelVisible(effectiveChannels, chId, false))
+                        onMessage("Channel hidden — restore via Customize Channels")
+                    },
+                    onOpenChannelManager = { chId -> ecosystem.openOverlay(EcosystemOverlay.HomeChannelsManager(chId)) },
                     pluginShelves = if (ecoCfg.appsOnlyMode) emptyList() else pluginShelves,
                     onOpenPluginLink = { uri -> dispatchPluginDeepLink(context, ecosystem, uri) },
                     pluginQuickBar = if (ecoCfg.appsOnlyMode) null else ({
@@ -294,25 +379,14 @@ internal fun TvShellCoordinator(
             )
         }
 
-        // Render Hero Carousel focus zone above FlickScreen so D-Pad focus stays reliably on the carousel.
-        heroBrowse?.TvHost(
-            visible = selectedTab == LauncherTab.ForYou && (heroMetaVisible || heroBrowse.isHeroHighlighted) && selectedMediaDetail == null,
-            onUserActivity = markUserActivity,
-            onMoveUp = { markUserActivity(); headerFocusTrigger++ },
-            onMoveDown = { markUserActivity(); focusTabAction?.invoke() },
-        ) { item ->
-            if (item.source.equals("ambient", ignoreCase = true)) {
-                heroBrowse.step(1)
+        val miniPlayerFlow = remember(ecosystem, playbackReady) {
+            if (playbackReady) {
+                ecosystem.playbackController.uiState
+                    .map { ui -> Triple(ui.track != null, ui.track?.title.orEmpty(), ui.isPlaying) }
+                    .distinctUntilChanged()
             } else {
-                mediaRequestStatus = ""
-                selectedMediaDetail = app.flick.tv.home.seerrWallpaperToMediaDetail(item)
+                kotlinx.coroutines.flow.flowOf(Triple(false, "", false))
             }
-        }
-
-        val miniPlayerFlow = remember(ecosystem.playbackController) {
-            ecosystem.playbackController.uiState
-                .map { ui -> Triple(ui.track != null, ui.track?.title.orEmpty(), ui.isPlaying) }
-                .distinctUntilChanged()
         }
         val miniPlayer by miniPlayerFlow.collectAsStateWithLifecycle(initialValue = Triple(false, "", false))
         GoogleTvTopTabs(
@@ -338,15 +412,14 @@ internal fun TvShellCoordinator(
             clock24 = state.settings.clock24, showWeather = state.settings.showWeather, weather = state.weather,
             onMoveDown = {
                 markUserActivity()
-                val focusedHero = selectedTab == LauncherTab.ForYou && heroBrowse?.canFocusTvHero == true && heroMetaVisible &&
-                    runCatching { heroBrowse.focusRequester.requestFocus(); true }.getOrDefault(false)
-                if (!focusedHero) focusTabAction?.invoke()
+                focusTabAction?.invoke()
             },
             onOpenTvInputs = if (connectedTvInputs.isNotEmpty()) ({ showTvInputsDialog = true }) else null,
             onOpenSearch = { ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "search")) },
-            playbackController = ecosystem.playbackController,
-            videoHubController = ecosystem.videoHubController,
+            playbackController = if (playbackReady) ecosystem.playbackController else null,
+            videoHubController = null,
             smartGroupingEnabled = !ecoCfg.pinMediaTabsToTvHome,
+            onNowPlayingVisibleChanged = { nowPlayingBarVisible = it },
             focusActiveTabTrigger = headerFocusTrigger,
             modifier = Modifier.align(Alignment.TopCenter),
         )
@@ -416,6 +489,7 @@ internal fun TvShellCoordinator(
         AgyCompanionHost(ecosystem, ecoCfg, isTv = true, cinemaPlaying = false, weatherCondition = state.weather?.condition?.label) {
             onSelectTab(LauncherTab.Agents)
         }
+    }
     }
     }
     }

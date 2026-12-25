@@ -3,9 +3,11 @@ package app.flick.tv.home
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -270,6 +272,181 @@ fun NowPlayingPill(
                         .height(2.dp)
                         .background(Color.White.copy(alpha = 0.12f)),
                 ) {
+                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(accent))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Integrated full-width TV Now Playing sub-bar docked cleanly directly below
+ * the header tab row (zero floating overlap over tabs, clock, or icons).
+ */
+@Composable
+fun NowPlayingSubBar(
+    onOpenMediaHub: () -> Unit,
+    modifier: Modifier = Modifier,
+    playbackController: FaserfPlaybackController? = null,
+    videoHubController: VideoHubController? = null,
+    onCastClick: (() -> Unit)? = null,
+    onVisibilityChanged: (Boolean) -> Unit = {},
+) {
+    val context = LocalContext.current
+    val media by LauncherNotificationListenerService.media.collectAsStateWithLifecycle()
+    val emptyMusicFlow = remember { kotlinx.coroutines.flow.MutableStateFlow<de.faserf.mediahub.controller.NativePlayerUiState?>(null) }
+    val musicUi by (playbackController?.uiState ?: emptyMusicFlow).collectAsStateWithLifecycle()
+    val emptyVideoFlow = remember { kotlinx.coroutines.flow.MutableStateFlow<de.faserf.videohub.VideoHubUiState?>(null) }
+    val videoUi by (videoHubController?.uiState ?: emptyVideoFlow).collectAsStateWithLifecycle()
+
+    val nativeTrack = musicUi?.track
+    val activeVideo = videoUi?.activePlayingItem
+    val useNativeMusic = nativeTrack != null && (musicUi?.isPlaying == true || !media.isActive)
+    val useNativeVideo = !useNativeMusic && activeVideo != null && !media.isActive
+    val isVisible = useNativeMusic || useNativeVideo || media.isActive
+
+    LaunchedEffect(isVisible) { onVisibilityChanged(isVisible) }
+
+    val displayTitle = when {
+        useNativeMusic -> nativeTrack!!.title
+        useNativeVideo -> activeVideo!!.title
+        else -> media.title.ifBlank { "Now Playing" }
+    }
+    val displayArtist = when {
+        useNativeMusic -> nativeTrack!!.artist
+        useNativeVideo -> activeVideo!!.channelName.orEmpty()
+        else -> media.artist
+    }
+    val displaySource = when {
+        useNativeMusic -> "Music"
+        useNativeVideo -> "Video"
+        else -> friendlyMediaSource(media.packageName)
+    }
+    val displayArtworkUri = when {
+        useNativeMusic -> nativeTrack!!.artworkUrl
+        useNativeVideo -> activeVideo!!.thumbnailUrl.orEmpty()
+        else -> media.artworkUri
+    }
+    val isPlaying = when {
+        useNativeMusic -> musicUi?.isPlaying == true
+        useNativeVideo -> true
+        else -> media.state == "playing"
+    }
+    val basePosMs = if (useNativeMusic) (musicUi?.positionMs ?: 0L) else media.positionMs
+    val totalDurMs = if (useNativeMusic) (musicUi?.durationMs ?: nativeTrack?.durationMs ?: 0L) else media.durationMs
+    var livePosMs by remember(displayTitle, basePosMs, isPlaying) { mutableLongStateOf(basePosMs) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, displayTitle, basePosMs, isPlaying, totalDurMs) {
+        livePosMs = basePosMs
+        if (!isPlaying || totalDurMs <= 0L) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (livePosMs < totalDurMs) {
+                delay(1_000L)
+                livePosMs = (livePosMs + 1_000L).coerceAtMost(totalDurMs)
+            }
+        }
+    }
+    val progress = if (totalDurMs > 0L) (livePosMs.toFloat() / totalDurMs.toFloat()).coerceIn(0f, 1f) else 0f
+
+    AnimatedVisibility(
+        visible = isVisible,
+        enter = fadeIn(tween(200)) + expandVertically(tween(220)),
+        exit = fadeOut(tween(160)) + shrinkVertically(tween(180)),
+        modifier = modifier,
+    ) {
+        val accent = if (!useNativeMusic && media.packageName.contains("spotify", true)) M3ExpressiveTokens.AccentPositive else M3ExpressiveTokens.AccentPrimary
+        val barShape = RoundedCornerShape(14.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 36.dp)
+                .padding(bottom = 6.dp)
+                .height(44.dp)
+                .clip(barShape)
+                .background(Color(0xB80B1324))
+                .border(1.dp, Color.White.copy(alpha = 0.12f), barShape),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Surface(
+                    onClick = {
+                        if (useNativeMusic || useNativeVideo || media.mediaHubActive) onOpenMediaHub()
+                        else LauncherNotificationListenerService.openActiveApp(context)
+                    },
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+                    colors = ClickableSurfaceDefaults.colors(
+                        containerColor = Color.Transparent,
+                        contentColor = Color.White,
+                        focusedContainerColor = accent.copy(alpha = 0.20f),
+                        focusedContentColor = Color.White,
+                    ),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(M3ExpressiveTokens.SurfaceContainerHigh),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            when {
+                                !useNativeMusic && !useNativeVideo && media.artworkBitmap != null -> Image(
+                                    bitmap = media.artworkBitmap!!.asImageBitmap(),
+                                    contentDescription = displayTitle,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(30.dp),
+                                )
+                                displayArtworkUri.isNotBlank() && DeniedArtworkAuthorities.isAllowed(displayArtworkUri) -> AsyncImage(
+                                    model = displayArtworkUri,
+                                    contentDescription = displayTitle,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(30.dp),
+                                )
+                                else -> Icon(Icons.Default.MusicNote, null, tint = accent, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(displayTitle, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val sub = listOf(displaySource, displayArtist).filter { it.isNotBlank() }.joinToString(" · ")
+                            if (sub.isNotBlank()) {
+                                Text(sub, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (useNativeMusic || media.canSkipPrev) {
+                        MiniTransportButton(Icons.Default.SkipPrevious, "Previous track", accent) {
+                            if (useNativeMusic) playbackController?.skipPrevious()
+                            else LauncherNotificationListenerService.sendTransportCommand(context, "previous")
+                        }
+                    }
+                    MiniTransportButton(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", accent) {
+                        if (useNativeMusic) playbackController?.togglePlayPause()
+                        else LauncherNotificationListenerService.sendTransportCommand(context, "play_pause")
+                    }
+                    if (useNativeMusic || media.canSkipNext) {
+                        MiniTransportButton(Icons.Default.SkipNext, "Next track", accent) {
+                            if (useNativeMusic) playbackController?.skipNext()
+                            else LauncherNotificationListenerService.sendTransportCommand(context, "next")
+                        }
+                    }
+                    if (onCastClick != null) {
+                        MiniTransportButton(Icons.Default.Cast, "Cast to device", accent, onCastClick)
+                    }
+                }
+            }
+            if (progress > 0f) {
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.10f))) {
                     Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(accent))
                 }
             }
