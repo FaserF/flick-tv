@@ -7,3 +7,10 @@ eafcaa514fa5000d33c7419a2e2ce8a3f4942547:server/hermes_hub/gameseerr.py:generic-
 # False positive: localStorage dismiss preference key name in PWA install banner
 6a936255a2b1b27c48a4f24d88be14fcc7bfa1e1:web/src/components/PwaInstallBanner.tsx:generic-api-key:5
 web/src/components/PwaInstallBanner.tsx:generic-api-key:5
+# False positives: synthetic mock credentials in account sync unit tests
+38086ea0c77c026e03c6f8a213cf9a583e7d319c:server/tests/test_ha_oidc_and_account_sync.py:generic-api-key:79
+38086ea0c77c026e03c6f8a213cf9a583e7d319c:server/tests/test_ha_oidc_and_account_sync.py:generic-api-key:83
+38086ea0c77c026e03c6f8a213cf9a583e7d319c:server/tests/test_ha_oidc_and_account_sync.py:generic-api-key:103
+server/tests/test_ha_oidc_and_account_sync.py:generic-api-key:79
+server/tests/test_ha_oidc_and_account_sync.py:generic-api-key:83
+server/tests/test_ha_oidc_and_account_sync.py:generic-api-key:103

@@ -110,6 +110,8 @@ internal class AndroidControlTarget(
     override fun getSetting(key: String): Any? {
         val norm = normalizeSettingKey(key)
         return when {
+            norm == "language" -> androidLanguage
+            norm == "theme" -> androidTheme
             norm in WALLPAPER_KEYS -> host.getWallpaperSetting(norm)
             norm in PHONE_PREF_KEYS -> host.getPhonePref(norm)
             else -> {
@@ -124,6 +126,18 @@ internal class AndroidControlTarget(
         val norm = normalizeSettingKey(key)
         val raw = value?.toString().orEmpty()
         return when {
+            norm == "language" -> {
+                val next = raw.trim().lowercase().ifBlank { "system" }
+                require(next in setOf("system", "en", "de")) { "Unsupported language '$next'" }
+                androidLanguage = next
+                next
+            }
+            norm == "theme" -> {
+                val next = raw.trim().lowercase().ifBlank { "dark" }
+                require(next in setOf("dark", "light", "system")) { "Unsupported theme '$next'" }
+                androidTheme = next
+                next
+            }
             norm in WALLPAPER_KEYS -> host.setWallpaperSetting(norm, raw).getOrThrow()
             norm in PHONE_PREF_KEYS -> host.setPhonePref(norm, raw).getOrThrow()
             else -> {
@@ -146,6 +160,14 @@ internal class AndroidControlTarget(
         }
         val norm = normalizeSettingKey(key)
         return when {
+            norm == "language" -> {
+                androidLanguage = "system"
+                JSONObject().put("ok", true).put("key", norm).put("value", androidLanguage)
+            }
+            norm == "theme" -> {
+                androidTheme = "dark"
+                JSONObject().put("ok", true).put("key", norm).put("value", androidTheme)
+            }
             norm in WALLPAPER_KEYS -> {
                 val def = AndroidControlSpecs.EXTRA_SETTING_SPECS.first { it.key == norm }.defaultValue
                 val v = host.setWallpaperSetting(norm, def).getOrThrow()
@@ -256,6 +278,8 @@ internal class AndroidControlTarget(
         "mqtt", "ha" -> host.mqttBridgeStatus().put("bridge_ready", true)
         "config", "ecosystem" -> host.configAdapter.ecosystemSummary()
         "settings" -> ConfigCommandRouter.listSettings(host.configAdapter)
+            .put("language", androidLanguage)
+            .put("theme", androidTheme)
         "updater", "updates" -> host.updateStatus()
         "ambilight" -> host.ambilightStatus()
         "virtual_apps" -> JSONObject().put("available", true).put("apps", host.listVirtualApps())
@@ -277,6 +301,8 @@ internal class AndroidControlTarget(
     companion object {
         @Volatile private var offlineMode: Boolean = false
         @Volatile private var selectedProfile: String? = null
+        @Volatile private var androidLanguage: String = "system"
+        @Volatile private var androidTheme: String = "dark"
         val WALLPAPER_KEYS = setOf("wallpaper_source_mode", "wallpaper_interval_seconds")
         val PHONE_PREF_KEYS = AndroidControlSpecs.EXTRA_SETTING_SPECS
             .filter { it.store == "phone_prefs" }
