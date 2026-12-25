@@ -197,4 +197,75 @@ class GoogleHomeTest {
         assertEquals("MT:Y.K9042C00KA0648G00", commissioningPayloadSeen)
         assertTrue(published.any { it.first == "googlehome" && it.second == GoogleHomeRelayProtocol.SUBTOPIC_COMMAND_ACK })
     }
+
+    @Test
+    fun relayClientPublishesAndHostHandlesCreateAutomation() = runTest {
+        val draft = GoogleHomeAutomationDraft(
+            name = "Night Lights Off",
+            originalPrompt = "Turn off sofa lamp at 22:00",
+            locale = "en",
+            trigger = GoogleHomeTrigger(type = "time", description = "At 22:00", cronOrTime = "22:00"),
+            actions = listOf(
+                GoogleHomeActionSpec(
+                    targetId = "light-1",
+                    targetName = "Sofa Lamp",
+                    traitName = "on_off",
+                    command = "turn_off",
+                    params = mapOf("fade" to "fast"),
+                ),
+            ),
+            warnings = listOf("verify room"),
+            confidence = 0.92,
+        )
+
+        val tvClient = GoogleHomeRelayDriver(isRelayHost = false, deviceId = "tv-living", scope = this)
+        val clientRes = tvClient.createAutomation(draft)
+        assertTrue(clientRes.isSuccess)
+        val queued = clientRes.getOrThrow()
+        assertTrue(queued.id.startsWith("auto-pending-"))
+        assertFalse(queued.enabled)
+        val reqMsg = published.last()
+        assertEquals(GoogleHomeRelayProtocol.NAMESPACE, reqMsg.first)
+        assertEquals(GoogleHomeRelayDriver.SUBTOPIC_AUTOMATION_CREATE_REQ, reqMsg.second)
+
+        var hostReceivedDraft: GoogleHomeAutomationDraft? = null
+        val local = object : GoogleHomeDriver {
+            override val structuresFlow = kotlinx.coroutines.flow.MutableStateFlow(emptyList<GoogleHomeStructure>())
+            override val automationsFlow = kotlinx.coroutines.flow.MutableStateFlow(emptyList<GoogleHomeAutomation>())
+            override val cameraEventsFlow = kotlinx.coroutines.flow.MutableStateFlow(emptyList<CameraEventEntry>())
+            override val capabilities = kotlinx.coroutines.flow.MutableStateFlow(GoogleHomeCapabilities())
+            override suspend fun executeCommand(command: GoogleHomeCommand) = GoogleHomeCommandResult(true, "ok")
+            override suspend fun triggerAutomation(automationId: String) = GoogleHomeCommandResult(true, "ok")
+            override suspend fun createAutomation(draft: GoogleHomeAutomationDraft): Result<GoogleHomeAutomation> {
+                hostReceivedDraft = draft
+                return Result.success(
+                    GoogleHomeAutomation(
+                        id = "auto-created-1",
+                        name = draft.name,
+                        structureId = "home-1",
+                        enabled = true,
+                        trigger = draft.trigger,
+                        actions = draft.actions,
+                    ),
+                )
+            }
+            override suspend fun startCommissioning(setupPayload: String?) = GoogleHomeCommandResult(true, "ok")
+        }
+        val host = GoogleHomeRelayDriver(isRelayHost = true, localDriver = local, scope = this)
+        host.handleRelayMessage("home/synergy/googlehome/${GoogleHomeRelayDriver.SUBTOPIC_AUTOMATION_CREATE_REQ}", reqMsg.third)
+        testScheduler.advanceUntilIdle()
+        assertEquals(draft, hostReceivedDraft)
+        val ackMsg = published.last()
+        assertEquals(GoogleHomeRelayProtocol.NAMESPACE, ackMsg.first)
+        assertEquals(GoogleHomeRelayProtocol.SUBTOPIC_COMMAND_ACK, ackMsg.second)
+        val ack = GoogleHomeRelayProtocol.decodeCommandResult(ackMsg.third).getOrThrow()
+        assertTrue(ack.success)
+        assertEquals("auto-created-1", ack.deviceId)
+        assertEquals(queued.id, ack.requestId)
+
+        PluginRelayRouter.setPublisher(null)
+        val offlineRes = tvClient.createAutomation(draft)
+        assertTrue(offlineRes.isFailure)
+        assertTrue(offlineRes.exceptionOrNull() is IllegalStateException)
+    }
 }

@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.UUID
 
 /**
@@ -207,6 +209,49 @@ class GoogleHomeRelayDriver(
                     )
                 }
             }
+            topic.endsWith("/$SUBTOPIC_AUTOMATION_CREATE_REQ") && isRelayHost -> {
+                decodeAutomationDraft(payload).onSuccess { (draft, requestId) ->
+                    scope.launch {
+                        val driver = localDriver
+                        val result = if (driver == null) {
+                            GoogleHomeCommandResult(false, "No local Home driver on host", requestId = requestId)
+                        } else {
+                            driver.createAutomation(draft).fold(
+                                onSuccess = { created ->
+                                    GoogleHomeCommandResult(
+                                        success = true,
+                                        message = "Created automation: ${created.name}",
+                                        deviceId = created.id,
+                                        requestId = requestId,
+                                    )
+                                },
+                                onFailure = { err ->
+                                    GoogleHomeCommandResult(
+                                        success = false,
+                                        message = err.message ?: "Failed to create automation",
+                                        requestId = requestId,
+                                    )
+                                },
+                            )
+                        }
+                        PluginRelayRouter.publish(
+                            GoogleHomeRelayProtocol.NAMESPACE,
+                            GoogleHomeRelayProtocol.SUBTOPIC_COMMAND_ACK,
+                            GoogleHomeRelayProtocol.encodeCommandResult(result),
+                        )
+                    }
+                }.onFailure { err ->
+                    FaserfLogger.w("GoogleHomeRelay", "Invalid automation_create_req payload", err)
+                    scope.launch {
+                        val ack = GoogleHomeCommandResult(false, "Invalid automation draft payload")
+                        PluginRelayRouter.publish(
+                            GoogleHomeRelayProtocol.NAMESPACE,
+                            GoogleHomeRelayProtocol.SUBTOPIC_COMMAND_ACK,
+                            GoogleHomeRelayProtocol.encodeCommandResult(ack),
+                        )
+                    }
+                }
+            }
             topic.endsWith("/${GoogleHomeRelayProtocol.SUBTOPIC_COMMISSIONING_REQ}") && isRelayHost -> {
                 scope.launch {
                     val setupPayload = payload.trim().ifEmpty { null }
@@ -254,7 +299,30 @@ class GoogleHomeRelayDriver(
 
     override suspend fun createAutomation(draft: GoogleHomeAutomationDraft): Result<GoogleHomeAutomation> {
         if (isRelayHost && localDriver != null) return localDriver.createAutomation(draft)
-        return Result.failure(UnsupportedOperationException("Automation creation runs on the paired Phone host"))
+        if (!draft.isValid) {
+            return Result.failure(IllegalArgumentException("Automation draft requires a name and at least one action"))
+        }
+        val requestId = "auto-pending-${UUID.randomUUID().toString().take(8)}"
+        val sent = PluginRelayRouter.publish(
+            GoogleHomeRelayProtocol.NAMESPACE,
+            SUBTOPIC_AUTOMATION_CREATE_REQ,
+            encodeAutomationDraft(draft, deviceId, requestId),
+        )
+        return if (sent) {
+            val structureId = _structures.value.firstOrNull()?.id ?: "pending"
+            Result.success(
+                GoogleHomeAutomation(
+                    id = requestId,
+                    name = draft.name,
+                    structureId = structureId,
+                    enabled = false,
+                    trigger = draft.trigger,
+                    actions = draft.actions,
+                ),
+            )
+        } else {
+            Result.failure(IllegalStateException("Phone relay offline"))
+        }
     }
 
     override suspend fun startCommissioning(setupPayload: String?): GoogleHomeCommandResult {
@@ -271,6 +339,89 @@ class GoogleHomeRelayDriver(
     fun lastAckResult(): GoogleHomeCommandResult? = lastAck
 
     companion object {
+        const val SUBTOPIC_AUTOMATION_CREATE_REQ = "automation_create_req"
+
+        internal fun encodeAutomationDraft(
+            draft: GoogleHomeAutomationDraft,
+            senderId: String = "",
+            requestId: String = "",
+        ): String = JSONObject().apply {
+            put("v", GoogleHomeRelayProtocol.PROTOCOL_VERSION)
+            put("type", SUBTOPIC_AUTOMATION_CREATE_REQ)
+            put("senderId", senderId)
+            put("requestId", requestId)
+            put("name", draft.name)
+            put("originalPrompt", draft.originalPrompt)
+            put("locale", draft.locale)
+            put("confidence", draft.confidence)
+            put("warnings", JSONArray(draft.warnings))
+            put("trigger", JSONObject().apply {
+                put("type", draft.trigger.type)
+                put("description", draft.trigger.description)
+                draft.trigger.cronOrTime?.let { put("cronOrTime", it) }
+                draft.trigger.deviceId?.let { put("deviceId", it) }
+            })
+            put("actions", JSONArray().apply {
+                draft.actions.forEach { act ->
+                    put(JSONObject().apply {
+                        put("targetId", act.targetId)
+                        put("targetName", act.targetName)
+                        put("traitName", act.traitName)
+                        put("command", act.command)
+                        put("params", JSONObject().apply { act.params.forEach { (k, v) -> put(k, v) } })
+                    })
+                }
+            })
+        }.toString()
+
+        internal fun decodeAutomationDraft(raw: String): Result<Pair<GoogleHomeAutomationDraft, String>> = runCatching {
+            val obj = JSONObject(raw)
+            val requestId = obj.optString("requestId", "")
+            val tr = obj.optJSONObject("trigger") ?: JSONObject()
+            val warningsArr = obj.optJSONArray("warnings")
+            val warnings = buildList {
+                if (warningsArr != null) {
+                    for (i in 0 until warningsArr.length()) add(warningsArr.optString(i))
+                }
+            }
+            val actionsArr = obj.optJSONArray("actions")
+            val actions = buildList {
+                if (actionsArr != null) {
+                    for (i in 0 until actionsArr.length()) {
+                        val a = actionsArr.optJSONObject(i) ?: continue
+                        val pObj = a.optJSONObject("params")
+                        val params = buildMap<String, String> {
+                            pObj?.keys()?.forEach { k -> put(k, pObj.optString(k, "")) }
+                        }
+                        add(
+                            GoogleHomeActionSpec(
+                                targetId = a.optString("targetId", ""),
+                                targetName = a.optString("targetName", ""),
+                                traitName = a.optString("traitName", "on_off"),
+                                command = a.optString("command", ""),
+                                params = params,
+                            ),
+                        )
+                    }
+                }
+            }
+            val draft = GoogleHomeAutomationDraft(
+                name = obj.getString("name"),
+                originalPrompt = obj.optString("originalPrompt", ""),
+                locale = obj.optString("locale", "en"),
+                trigger = GoogleHomeTrigger(
+                    type = tr.optString("type", "manual"),
+                    description = tr.optString("description", ""),
+                    cronOrTime = tr.optString("cronOrTime", "").ifBlank { null },
+                    deviceId = tr.optString("deviceId", "").ifBlank { null },
+                ),
+                actions = actions,
+                warnings = warnings,
+                confidence = obj.optDouble("confidence", 0.0),
+            )
+            draft to requestId
+        }
+
         /**
          * Combines Google Home and Home Assistant structures according to [mode].
          * In [GoogleHomeSourceMode.MERGED] mode, devices are deduplicated by normalized

@@ -220,10 +220,9 @@ fun SeerrHubScreen(
             ) {
                 items(requests, key = { "sr-${it.id}" }) { req ->
                     Surface(
-                        onClick = {},
-                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
-                        colors = ClickableSurfaceDefaults.colors(containerColor = CinemaColors.SurfaceGlass, focusedContainerColor = CinemaColors.SurfaceElevated),
-                        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(14.dp))),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = androidx.tv.material3.SurfaceDefaults.colors(containerColor = CinemaColors.SurfaceGlass),
+                        border = Border(BorderStroke(1.dp, CinemaColors.BorderGlass), shape = RoundedCornerShape(14.dp)),
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("${req.title}${if (req.is4k) " [4K]" else ""}", color = CinemaColors.TextPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -257,10 +256,9 @@ fun SeerrHubScreen(
             ) {
                 items(issues, key = { "is-${it.id}" }) { issue ->
                     Surface(
-                        onClick = {},
-                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
-                        colors = ClickableSurfaceDefaults.colors(containerColor = CinemaColors.SurfaceGlass, focusedContainerColor = CinemaColors.SurfaceElevated),
-                        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(14.dp))),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = androidx.tv.material3.SurfaceDefaults.colors(containerColor = CinemaColors.SurfaceGlass),
+                        border = Border(BorderStroke(1.dp, CinemaColors.BorderGlass), shape = RoundedCornerShape(14.dp)),
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(issue.mediaTitle.ifBlank { "Issue #${issue.id}" }, color = CinemaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
