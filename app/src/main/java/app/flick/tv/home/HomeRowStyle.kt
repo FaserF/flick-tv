@@ -65,7 +65,11 @@ internal fun computeBehindHeaderAlpha(
     return 1f - fraction * (1f - BEHIND_HEADER_MIN_ALPHA)
 }
 
-/** Zero-recomposition draw-phase fade for any TV channel row scrolled behind the header bar. */
+/**
+ * Zero-FBO draw-phase fade for TV channel rows scrolling behind the top header bar.
+ * Steady-state inactive rows keep alpha = 1f (contrast stays crisp via [RowVisualStyle.headerAlpha])
+ * so Skia OpenGL ES does not allocate 80 Scratch RenderTargets for rounded child cards.
+ */
 internal fun Modifier.fadeBehindHeader(
     listState: LazyListState,
     itemKey: Any,
@@ -80,5 +84,9 @@ internal fun Modifier.fadeBehindHeader(
     } else {
         1f
     }
-    alpha = (baseAlpha * behindAlpha).coerceIn(0f, 1f)
+    alpha = when {
+        behindAlpha < 0.99f -> (baseAlpha * behindAlpha).coerceIn(0f, 1f)
+        baseAlpha < 0.50f -> baseAlpha.coerceIn(0f, 1f) // Pre-Screensaver idle dim
+        else -> 1f
+    }
 }

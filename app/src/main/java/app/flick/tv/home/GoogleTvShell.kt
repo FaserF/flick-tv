@@ -56,6 +56,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -250,7 +251,7 @@ fun GoogleTvTopTabs(
                 state = stripState,
                 modifier = Modifier
                     .weight(1f)
-                    .graphicsLayer { alpha = navAlpha }
+                    .let { m -> if (navAlpha < 0.99f) m.graphicsLayer { compositingStrategy = CompositingStrategy.ModulateAlpha; alpha = navAlpha } else m }
                     .let { m ->
                         if (stripState.canScrollForward || stripState.canScrollBackward) {
                             m.horizontalFadingEdges(stripState, startFade = 10.dp, endFade = 10.dp)
@@ -355,7 +356,7 @@ fun GoogleTvTopTabs(
             }
             // Pinned right utility cluster: NEVER pushed off-screen.
             Row(
-                modifier = Modifier.graphicsLayer { alpha = navAlpha },
+                modifier = if (navAlpha < 0.99f) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.ModulateAlpha; alpha = navAlpha } else Modifier,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

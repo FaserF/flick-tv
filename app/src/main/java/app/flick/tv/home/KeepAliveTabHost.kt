@@ -87,10 +87,14 @@ fun KeepAliveTabHost(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .zIndex(if (isActive) 1f else 0f)
-                        .graphicsLayer {
-                            this.alpha = alpha
-                            translationX = tx
+                        .let { m -> if (visited.size > 1) m.zIndex(if (isActive) 1f else 0f) else m }
+                        .let { m ->
+                            if (visited.size > 1 || alpha < 0.999f || tx != 0f) {
+                                m.graphicsLayer {
+                                    this.alpha = alpha
+                                    translationX = tx
+                                }
+                            } else m
                         }
                         .focusProperties { canFocus = isActive },
                 ) {

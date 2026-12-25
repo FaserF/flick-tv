@@ -133,12 +133,14 @@ internal fun LauncherBackdropHost(
                 driftEnabled = !isOledZeroBlur,
                 durationMs = if (isOledZeroBlur) 0 else SMOOTH_BACKDROP_DURATION_MS,
                 cornerSpotlight = !isPhoneMode && cornerSpotlight && debouncedDynamic != null,
+                tvScrimMode = if (!isPhoneMode) (if (debouncedDynamic != null) 2 else 1) else 0,
+                dimAmount = if (!isPhoneMode) dimAmount else 0f,
                 fallbackColor = if (isPhoneMode) Color.Transparent else Color(0xFF0A0F18),
                 prefetchModels = prefetchUrls,
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        if (isPhoneMode) {
+                    .let { base ->
+                        if (isPhoneMode) base.graphicsLayer {
                             val p = backdropProgress().coerceIn(0f, 1f)
                             val px = parallaxFraction().coerceIn(0f, 1f)
                             val s = 1.08f + 0.06f * p
@@ -147,25 +149,20 @@ internal fun LauncherBackdropHost(
                             scaleX = s
                             scaleY = s
                             translationX = (-centered * 14.dp.toPx()).coerceIn(-maxShift, maxShift)
-                        }
+                        } else base
                     }
                     .then(blurModifier),
             )
-            // Static outer scrim stays mounted outside the animated image layer (zero GPU overdraw spike).
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .drawBehind {
-                        if (debouncedDynamic != null && !isPhoneMode) {
-                            drawRect(tvVerticalScrim)
-                            drawRect(tvHorizontalScrim)
-                        } else {
-                            drawRect(scrimBrush)
-                        }
-                    },
-            )
-            if (dimAmount > 0.01f && debouncedDynamic == null) {
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dimAmount.coerceIn(0f, 0.7f))))
+            // On TV, scrims + dim are pre-baked directly into the backdrop bitmap (1 pass instead of 6).
+            if (isPhoneMode) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawBehind { drawRect(scrimBrush) },
+                )
+                if (dimAmount > 0.01f && debouncedDynamic == null) {
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dimAmount.coerceIn(0f, 0.7f))))
+                }
             }
         }
 

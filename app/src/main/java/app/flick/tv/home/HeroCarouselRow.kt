@@ -122,10 +122,7 @@ fun HeroCarouselRow(
         modifier = modifier
             .fillMaxWidth()
             .height(cardHeight)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
+            .let { m -> if (scale > 1.001f) m.graphicsLayer { scaleX = scale; scaleY = scale } else m }
             .clip(shape)
             .background(Color(0xFF0A101E))
             .border(BorderStroke(borderWidth, borderColor), shape)

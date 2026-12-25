@@ -137,6 +137,9 @@ internal fun UpdatesOverlayContent(
         )
     }
 
+    val isTv = remember(context, ecoCfg.formFactorOverride) {
+        BuildConfig.TV_ONLY || !de.faserf.common.DeviceModeHelper.isPhoneMode(context, ecoCfg.formFactorOverride)
+    }
     val fleetContent: (@Composable () -> Unit)? = if (fleet != null) {
         {
             CentralizedUpdateScreen(
@@ -146,6 +149,7 @@ internal fun UpdatesOverlayContent(
                 morpheConfigured = ecoCfg.morpheConfigured,
                 morpheLastRun = morpheRun,
                 installedApps = installedApps,
+                isTv = isTv,
                 showTopBar = false,
                 onBack = dismissOverlay,
                 onCheckAll = { scope.launch { fleet.checkAll() } },

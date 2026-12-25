@@ -138,7 +138,6 @@ internal fun TvChannelRowShell(
                     modifier = Modifier
                         .width(PROJECTIVY_GUTTER_WIDTH)
                         .padding(start = 8.dp)
-                        .graphicsLayer { alpha = gutterAlpha }
                         .onFocusChanged { gutterFocused = it.hasFocus },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(5.dp),
@@ -148,6 +147,7 @@ internal fun TvChannelRowShell(
                         contentDescription = if (isReordering) "Done moving" else "Reorder row",
                         active = isReordering,
                         enabled = enabled,
+                        idleAlpha = gutterAlpha,
                         modifier = if (reorderFocusRequester != null) Modifier.focusRequester(reorderFocusRequester) else Modifier,
                         onClick = { if (isReordering) onFinishReorder() else onStartReorder() },
                     )
@@ -155,6 +155,7 @@ internal fun TvChannelRowShell(
                         icon = Icons.Rounded.Tune,
                         contentDescription = "Customize channel",
                         enabled = enabled && !isReordering,
+                        idleAlpha = gutterAlpha,
                         onClick = onEditChannel,
                     )
                     if (channel.id != "your_apps") {
@@ -162,6 +163,7 @@ internal fun TvChannelRowShell(
                             icon = Icons.Rounded.VisibilityOff,
                             contentDescription = "Hide channel",
                             enabled = enabled && !isReordering,
+                            idleAlpha = gutterAlpha,
                             onClick = onHideChannel,
                         )
                     }
@@ -189,6 +191,7 @@ private fun GutterIconButton(
     contentDescription: String,
     enabled: Boolean,
     active: Boolean = false,
+    idleAlpha: Float = 1f,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
@@ -197,13 +200,13 @@ private fun GutterIconButton(
         enabled = enabled,
         shape = ClickableSurfaceDefaults.shape(CircleShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (active) M3ExpressiveTokens.AccentPrimary else Color(0x660F172A),
-            contentColor = if (active) Color(0xFF070C18) else Color.White,
+            containerColor = if (active) M3ExpressiveTokens.AccentPrimary else Color(0x660F172A).copy(alpha = 0.40f * idleAlpha),
+            contentColor = if (active) Color(0xFF070C18) else Color.White.copy(alpha = idleAlpha),
             focusedContainerColor = Color.White,
             focusedContentColor = Color(0xFF070C18),
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(0.8.dp, Color.White.copy(alpha = 0.22f)), shape = CircleShape),
+            border = Border(BorderStroke(0.8.dp, Color.White.copy(alpha = 0.22f * idleAlpha)), shape = CircleShape),
             focusedBorder = Border(BorderStroke(1.5.dp, M3ExpressiveTokens.AccentPrimary), shape = CircleShape),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.12f),
