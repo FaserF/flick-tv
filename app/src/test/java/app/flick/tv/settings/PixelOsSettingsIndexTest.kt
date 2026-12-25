@@ -15,11 +15,11 @@ class PixelOsSettingsIndexTest {
         assertEquals("Duplicate IDs found in PixelOsSettingsIndex", entries.size, uniqueIds.size)
     }
 
-    @Test fun allEightPixelCategoriesArePopulated() {
+    @Test fun allNinePixelCategoriesArePopulated() {
         val groups = PixelOsSettingsIndex.groups
-        assertEquals("Expected exactly 8 Pixel OS categories", 8, groups.size)
+        assertEquals("Expected 9 Pixel OS categories (incl. Pixel Specials)", 9, groups.size)
         val validGroupIds = groups.map { it.id }.toSet()
-        assertEquals(8, validGroupIds.size)
+        assertEquals(9, validGroupIds.size)
 
         for (group in groups) {
             val items = PixelOsSettingsIndex.entriesForGroup(group.id)
@@ -49,7 +49,7 @@ class PixelOsSettingsIndexTest {
         val queries = mapOf(
             "hotspot" to "px_hotspot",
             "nfc" to "px_nfc",
-            "adb" to "px_wireless_adb",
+            "adb" to "px_dev_opts",
             "fingerprint" to "px_biometrics",
             "dark mode" to "px_dark_theme",
             "wlan" to "px_wifi",

@@ -13,6 +13,7 @@ fun mapUpdateStateToOtaModel(
     downloadSizeLabel: String? = null,
     permissionNeeded: Boolean = false,
     fleetPendingCount: Int = 0,
+    silentInstallEngine: String? = null,
 ): OtaUpdateUiModel {
     val phase = when (state.phase) {
         UpdatePhase.Idle -> OtaUiPhase.Idle
@@ -45,5 +46,9 @@ fun mapUpdateStateToOtaModel(
         abiWarningMessage = state.abiWarningMessage,
         ignoredVersion = state.ignoredVersion,
         fleetPendingCount = fleetPendingCount,
+        availableReleaseDate = state.release?.publishedAt?.takeIf { it.isNotBlank() },
+        availableSha256Short = state.release?.sha256?.takeIf { it.isNotBlank() }?.take(12),
+        silentInstallEngine = silentInstallEngine,
+        channelLabel = state.release?.channel?.takeIf { it.isNotBlank() },
     )
 }

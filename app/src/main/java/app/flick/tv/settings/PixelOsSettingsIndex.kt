@@ -27,6 +27,8 @@ data class PixelOsSettingSpec(
     val tone: SettingsTone,
     val intentAction: String,
     val keywords: List<String>,
+    val fallbackActions: List<String> = emptyList(),
+    val launchPackage: String? = null,
 )
 
 /**
@@ -52,9 +54,12 @@ object PixelOsSettingsIndex {
     private fun s(
         id: String, grp: String, title: String, summary: String,
         icon: String, tone: SettingsTone, action: String, vararg kw: String,
-    ) = PixelOsSettingSpec(id, grp, title, summary, icon, tone, action, kw.toList())
+        fallbacks: List<String> = emptyList(),
+        launchPackage: String? = null,
+    ) = PixelOsSettingSpec(id, grp, title, summary, icon, tone, action, kw.toList(), fallbacks, launchPackage)
 
     val groups: List<PixelOsGroupSpec> = listOf(
+        PixelOsGroupSpec("px_special", "Pixel Specials", "Quick Tap, Clear Calling, Private Space, App Lock & AI", "bolt", SettingsTone.PRIMARY, listOf("pixel", "quick tap", "clear calling", "private space", "app lock", "promoted", "live updates", "navigation", "one handed", "wellbeing")),
         PixelOsGroupSpec("px_net", "Network & internet", "Wi-Fi, mobile, hotspot, VPN & Private DNS", "wifi", SettingsTone.INFO, listOf("network", "internet", "wlan", "wifi", "hotspot", "vpn", "dns", "sim", "netzwerk")),
         PixelOsGroupSpec("px_conn", "Connected devices", "Bluetooth, Cast, NFC, Quick Share & USB", "bluetooth", SettingsTone.PRIMARY, listOf("bluetooth", "devices", "cast", "nfc", "usb", "printing", "geräte", "drucker")),
         PixelOsGroupSpec("px_apps", "Apps & notifications", "All apps, permissions, DND & special access", "apps", SettingsTone.AMBER, listOf("apps", "notifications", "permissions", "dnd", "benachrichtigungen", "berechtigungen")),
@@ -66,30 +71,42 @@ object PixelOsSettingsIndex {
     )
 
     val entries: List<PixelOsSettingSpec> = listOf(
+        // 0. Pixel Specials (verified on Pixel 10 Pro / Android 17)
+        s("px_sp_quick_tap", "px_special", "Quick Tap", "Double-tap back of Pixel for actions", "bolt", SettingsTone.PRIMARY, "com.google.android.settings.gestures.QUICK_TAP_SETTINGS", "quick tap", "columbus", "double tap", "rückseite", fallbacks = listOf(ACT_SETTINGS)),
+        s("px_sp_clear_call", "px_special", "Clear Calling", "Reduce background noise during phone calls", "music", SettingsTone.TEAL, "com.google.android.settings.notification.CLEAR_CALLING", "clear calling", "noise", "voice", "anruf", fallbacks = listOf(ACT_SOUND)),
+        s("px_sp_private_space", "px_special", "Private Space", "Isolated biometric-locked app container", "security", SettingsTone.PURPLE, "com.android.settings.action.OPEN_PRIVATE_SPACE_SETTINGS", "private space", "privater bereich", "vault", fallbacks = listOf(ACT_SECURITY)),
+        s("px_sp_app_lock", "px_special", "App Lock", "Biometric protection for individual apps", "security", SettingsTone.AMBER, "android.settings.APP_LOCK_SETTINGS", "app lock", "sperre", "biometric", fallbacks = listOf(ACT_SECURITY)),
+        s("px_sp_promoted", "px_special", "Promoted Live Updates", "Allow status-bar & lockscreen Live Updates", "notifications", SettingsTone.TEAL, "android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS", "live updates", "promoted", "status bar", fallbacks = listOf(ACT_NOTIFS)),
+        s("px_sp_notif_bundles", "px_special", "Notification Bundles & AI", "Smart notification grouping & summaries", "notifications", SettingsTone.INFO, "android.settings.NOTIFICATION_BUNDLES", "bundles", "summaries", "ai", "bündel", fallbacks = listOf("android.settings.NOTIFICATION_SUMMARIZATION", ACT_NOTIFS)),
+        s("px_sp_nav_mode", "px_special", "Navigation mode", "Gesture navigation or 3-button bar", "tune", SettingsTone.PRIMARY, "com.android.settings.NAVIGATION_MODE_SETTINGS", "navigation", "gestures", "buttons", "gestensteuerung", fallbacks = listOf(ACT_SETTINGS)),
+        s("px_sp_one_handed", "px_special", "One-handed mode", "Reach top of screen with a quick swipe", "tune", SettingsTone.INFO, "android.settings.action.ONE_HANDED_SETTINGS", "one handed", "einhandmodus", fallbacks = listOf(ACT_SETTINGS)),
+        s("px_sp_pixel_update", "px_special", "Pixel Software Update", "Check Pixel OS & Feature Drop updates", "update", SettingsTone.SUCCESS, "com.google.android.settings.update.SOFTWARE_UPDATE", "pixel update", "feature drop", "ota", fallbacks = listOf("android.settings.SYSTEM_UPDATE_SETTINGS")),
+        s("px_sp_wellbeing", "px_special", "Digital Wellbeing", "Screen time dashboard & focus timers", "tune", SettingsTone.TEAL, ACT_SETTINGS, "wellbeing", "screen time", "bildschirmzeit", launchPackage = "com.google.android.apps.wellbeing"),
+
         // 1. Network & internet (10)
         s("px_wifi", "px_net", "Wi-Fi", "Connect to wireless networks & saved profiles", "wifi", SettingsTone.INFO, ACT_WIFI, "wifi", "wlan", "wireless", "internet", "network", "netzwerk"),
-        s("px_mobile", "px_net", "Mobile network", "5G/LTE data, roaming & carrier settings", "wifi", SettingsTone.INFO, "android.settings.DATA_ROAMING_SETTINGS", "mobile", "cellular", "5g", "lte", "roaming", "mobilfunk", "daten"),
-        s("px_sims", "px_net", "SIMs & eSIM", "Manage active SIM cards & mobile carriers", "devices", SettingsTone.INFO, "android.settings.NETWORK_OPERATOR_SETTINGS", "sim", "esim", "carrier", "provider", "netzanbieter"),
-        s("px_hotspot", "px_net", "Hotspot & tethering", "Share internet via Wi-Fi, USB or Bluetooth", "wifi", SettingsTone.TEAL, "android.settings.TETHER_SETTINGS", "hotspot", "tethering", "ap", "share internet", "wlan hotspot"),
+        s("px_wifi_saved", "px_net", "Saved Wi-Fi networks", "Manage & forget previously joined networks", "wifi", SettingsTone.INFO, "android.settings.WIFI_SAVED_NETWORK_SETTINGS", "saved wifi", "gespeicherte netzwerke", fallbacks = listOf(ACT_WIFI)),
+        s("px_mobile", "px_net", "Mobile network", "5G/LTE data, roaming & carrier settings", "wifi", SettingsTone.INFO, "android.settings.MOBILE_NETWORK_LIST", "mobile", "cellular", "5g", "lte", "roaming", "mobilfunk", "daten", fallbacks = listOf("android.settings.DATA_ROAMING_SETTINGS")),
+        s("px_sims", "px_net", "SIMs & eSIM", "Manage active SIM cards & mobile carriers", "devices", SettingsTone.INFO, "android.settings.MANAGE_ALL_SIM_PROFILES_SETTINGS", "sim", "esim", "carrier", "provider", "netzanbieter", fallbacks = listOf("android.settings.NETWORK_OPERATOR_SETTINGS")),
+        s("px_hotspot", "px_net", "Hotspot & tethering", "Share internet via Wi-Fi, USB or Bluetooth", "wifi", SettingsTone.TEAL, "com.android.settings.WIFI_TETHER_SETTINGS", "hotspot", "tethering", "ap", "share internet", "wlan hotspot", fallbacks = listOf("android.settings.TETHER_SETTINGS")),
         s("px_vpn", "px_net", "VPN", "Always-on VPN profiles & Tailscale tunnel", "shield", SettingsTone.PRIMARY, "android.settings.VPN_SETTINGS", "vpn", "wireguard", "tailscale", "tunnel", "proxy"),
+        s("px_data_usage", "px_net", "Data usage", "Mobile & Wi-Fi data usage statistics", "wifi", SettingsTone.INFO, "android.settings.DATA_USAGE_SETTINGS", "data usage", "datenverbrauch", fallbacks = listOf(ACT_WIRELESS)),
         s("px_data_saver", "px_net", "Data Saver", "Restrict background mobile data usage", "wifi", SettingsTone.AMBER, "android.settings.DATA_SAVER_SETTINGS", "data saver", "datensparmodus", "background data", "limit"),
-        s("px_airplane", "px_net", "Airplane mode", "Disable wireless radios quickly", "wifi", SettingsTone.DEFAULT, "android.settings.AIRPLANE_MODE_SETTINGS", "airplane", "flight mode", "flugmodus", "radios"),
         s("px_private_dns", "px_net", "Private DNS", "DNS-over-TLS ad-blocking & provider mode", "security", SettingsTone.TEAL, ACT_WIRELESS, "private dns", "dns", "dot", "adblock", "privates dns"),
-        s("px_net_prefs", "px_net", "Network preferences", "Auto-connect, IP config & advanced wireless", "tune", SettingsTone.INFO, "android.settings.WIFI_IP_SETTINGS", "network preferences", "ip", "dhcp", "netzwerkeinstellungen"),
         s("px_wireless_all", "px_net", "All network settings", "Full Android network & internet panel", "wifi", SettingsTone.INFO, ACT_WIRELESS, "wireless", "connectivity", "internet", "wlan"),
 
         // 2. Connected devices (9)
-        s("px_bt", "px_conn", "Bluetooth", "Manage paired headphones, speakers & remotes", "bluetooth", SettingsTone.PRIMARY, ACT_BT, "bluetooth", "audio", "headphones", "kopfhörer", "bt"),
-        s("px_pair_new", "px_conn", "Pair new device", "Scan and pair nearby Bluetooth accessories", "bluetooth", SettingsTone.PRIMARY, ACT_BT, "pair", "new device", "koppeln", "accessory", "controller"),
+        s("px_bt", "px_conn", "Bluetooth", "Manage paired headphones, speakers & remotes", "bluetooth", SettingsTone.PRIMARY, "android.settings.BLUETOOTH_DASHBOARD_SETTINGS", "bluetooth", "audio", "headphones", "kopfhörer", "bt", fallbacks = listOf(ACT_BT)),
+        s("px_pair_new", "px_conn", "Pair new device", "Scan and pair nearby Bluetooth accessories", "bluetooth", SettingsTone.PRIMARY, "android.settings.BLUETOOTH_PAIRING_SETTINGS", "pair", "new device", "koppeln", "accessory", "controller", fallbacks = listOf("com.android.settings.action.LAUNCH_BLUETOOTH_PAIRING", ACT_BT)),
         s("px_cast", "px_conn", "Cast", "Mirror screen or stream media to receivers", "devices", SettingsTone.TEAL, "android.settings.CAST_SETTINGS", "cast", "chromecast", "miracast", "screen mirror", "übertragen"),
         s("px_nfc", "px_conn", "NFC", "Contactless payments, tags & tap handoff", "devices", SettingsTone.INFO, "android.settings.NFC_SETTINGS", "nfc", "contactless", "tap", "kontaktlos", "wallet"),
-        s("px_android_auto", "px_conn", "Android Auto", "In-car dashboard & projection settings", "devices", SettingsTone.TEAL, ACT_WIRELESS, "android auto", "car", "auto", "dashboard"),
-        s("px_quick_share", "px_conn", "Quick Share", "Nearby file sharing with phones & laptops", "sync", SettingsTone.PRIMARY, "android.settings.NFCSHARING_SETTINGS", "quick share", "nearby share", "send file", "teilen"),
+        s("px_conn_dashboard", "px_conn", "Connected devices hub", "All paired & nearby connected devices", "devices", SettingsTone.INFO, "android.settings.CONNECTED_DEVICES", "connected", "devices", "verbundene geräte", fallbacks = listOf(ACT_WIRELESS)),
+        s("px_bt_audio_share", "px_conn", "Audio sharing (LE Audio)", "Share Bluetooth audio with nearby headsets", "bluetooth", SettingsTone.TEAL, "com.android.settings.BLUETOOTH_AUDIO_SHARING_SETTINGS", "audio sharing", "le audio", "auracast", fallbacks = listOf(ACT_BT)),
         s("px_usb", "px_conn", "USB preferences", "File transfer, MIDI, tethering & charging", "storage", SettingsTone.DEFAULT, ACT_DEV, "usb", "mtp", "file transfer", "dateiübertragung"),
         s("px_print", "px_conn", "Printing", "System print services & network printers", "docs", SettingsTone.DEFAULT, "android.settings.PRINT_SETTINGS", "printing", "printer", "drucker", "drucken", "pdf"),
-        s("px_conn_prefs", "px_conn", "Connection preferences", "All connected device protocols & options", "devices", SettingsTone.INFO, ACT_WIRELESS, "connection", "verbindung", "accessories", "zubehör"),
+        s("px_conn_prefs", "px_conn", "Connection preferences", "All connected device protocols & options", "devices", SettingsTone.INFO, "com.android.settings.ADVANCED_CONNECTED_DEVICE_SETTINGS", "connection", "verbindung", "accessories", "zubehör", fallbacks = listOf(ACT_WIRELESS)),
 
-        // 3. Apps & notifications (15)
+        // 3. Apps & notifications (14)
         s("px_all_apps", "px_apps", "All apps", "Inspect, force stop, clear cache or uninstall", "apps", SettingsTone.AMBER, "android.settings.MANAGE_APPLICATIONS_SETTINGS", "apps", "installed", "uninstall", "storage", "anwendungen"),
         s("px_default_apps", "px_apps", "Default apps", "Home launcher, browser, phone & SMS defaults", "home", SettingsTone.PRIMARY, "android.settings.MANAGE_DEFAULT_APPS_SETTINGS", "default apps", "launcher", "home", "browser", "standard-apps"),
         s("px_app_perms", "px_apps", "App permissions", "Camera, microphone, location & storage access", "shield", SettingsTone.AMBER, "android.settings.APPLICATION_SETTINGS", "permissions", "berechtigungen", "access", "zugriff"),
@@ -98,8 +115,7 @@ object PixelOsSettingsIndex {
         s("px_bubbles", "px_apps", "Bubbles", "Floating conversation bubbles over apps", "notifications", SettingsTone.TEAL, "android.settings.APP_NOTIFICATION_BUBBLE_SETTINGS", "bubbles", "chat heads", "blasen", "floating"),
         s("px_dnd", "px_apps", "Do Not Disturb & Modes", "Focus schedules, bedside & driving modes", "notifications", SettingsTone.PURPLE, "android.settings.ZEN_MODE_SETTINGS", "dnd", "do not disturb", "modes", "nicht stören", "fokus"),
         s("px_zen_prio", "px_apps", "Priority interruptions", "Allow calls, alarms & starred contacts in DND", "notifications", SettingsTone.PURPLE, "android.settings.ZEN_MODE_PRIORITY_SETTINGS", "priority", "exceptions", "ausnahmen", "alarms"),
-        s("px_emerg_alerts", "px_apps", "Wireless emergency alerts", "Extreme weather, AMBER & public safety alerts", "shield", SettingsTone.AMBER, ACT_NOTIFS, "emergency alerts", "cell broadcast", "warnungen", "katastrophenschutz"),
-        s("px_special_access", "px_apps", "Special app access", "System-level permissions & exemptions", "security", SettingsTone.AMBER, "android.settings.action.MANAGE_WRITE_SETTINGS", "special access", "modify system", "sonderzugriff"),
+        s("px_special_access", "px_apps", "Special app access", "System-level permissions & exemptions", "security", SettingsTone.AMBER, "android.settings.SPECIAL_ACCESS_SETTINGS", "special access", "modify system", "sonderzugriff", fallbacks = listOf("android.settings.action.MANAGE_WRITE_SETTINGS")),
         s("px_usage_access", "px_apps", "Usage access", "Apps allowed to view app usage statistics", "apps", SettingsTone.INFO, "android.settings.USAGE_ACCESS_SETTINGS", "usage access", "nutzungszugriff", "stats", "screen time"),
         s("px_notif_access", "px_apps", "Notification access", "Read, reply & manage active notifications", "notifications", SettingsTone.TEAL, "android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS", "notification access", "listener", "benachrichtigungszugriff"),
         s("px_unknown_apps", "px_apps", "Install unknown apps", "Allow APK sideloading per app source", "apps", SettingsTone.AMBER, "android.settings.MANAGE_UNKNOWN_APP_SOURCES", "unknown apps", "sideload", "apk", "unbekannte quellen"),
@@ -107,82 +123,63 @@ object PixelOsSettingsIndex {
         s("px_battery_opt", "px_apps", "Battery optimization", "Unrestricted background activity for key apps", "bolt", SettingsTone.SUCCESS, "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS", "battery optimization", "doze", "akkuoptimierung", "unrestricted"),
         s("px_all_files", "px_apps", "All files access", "Manage full shared storage permission", "storage", SettingsTone.AMBER, "android.settings.MANAGE_ALL_FILES_ACCESS_PERMISSION", "all files", "storage access", "dateizugriff"),
 
-        // 4. Sound & vibration (10)
-        s("px_volume", "px_sound", "Sound & volume", "Master volume sliders & audio output routing", "music", SettingsTone.PURPLE, ACT_SOUND, "sound", "volume", "ton", "lautstärke", "audio"),
-        s("px_ringtone", "px_sound", "Ringtone", "Incoming call ringtone & default melody", "music", SettingsTone.PURPLE, ACT_SOUND, "ringtone", "klingelton", "call", "anruf", "ton"),
-        s("px_media_vol", "px_sound", "Media volume", "Music, video & game playback loudness", "music", SettingsTone.PRIMARY, ACT_SOUND, "media", "music volume", "medienlautstärke", "musik"),
-        s("px_alarm_vol", "px_sound", "Alarm volume", "Clock alarms & timer alert loudness", "notifications", SettingsTone.AMBER, ACT_SOUND, "alarm", "wecker", "timer", "lautstärke"),
-        s("px_notif_sound", "px_sound", "Notification sound", "Default chime for alerts and messages", "notifications", SettingsTone.INFO, ACT_SOUND, "notification sound", "alert tone", "benachrichtigungston"),
-        s("px_vibration", "px_sound", "Vibration & haptics", "Touch feedback, ring vibration & intensity", "tune", SettingsTone.PURPLE, ACT_SOUND, "vibration", "haptics", "haptik", "touch feedback"),
+        // 4. Sound & vibration (8)
+        s("px_volume", "px_sound", "Sound & volume", "Master volume sliders & audio output routing", "music", SettingsTone.PURPLE, "com.android.settings.SOUND_SETTINGS", "sound", "volume", "ton", "lautstärke", "audio", fallbacks = listOf(ACT_SOUND)),
+        s("px_ringtone", "px_sound", "Ringtone", "Incoming call ringtone & default melody", "music", SettingsTone.PURPLE, "com.google.android.settings.RINGTONE_SOUND", "ringtone", "klingelton", "call", "anruf", "ton", fallbacks = listOf(ACT_SOUND)),
+        s("px_alarm_vol", "px_sound", "Alarm sound", "Clock alarms & timer alert tone", "notifications", SettingsTone.AMBER, "com.google.android.settings.ALARM_SOUND", "alarm", "wecker", "timer", "lautstärke", fallbacks = listOf(ACT_SOUND)),
+        s("px_notif_sound", "px_sound", "Notification sound", "Default chime for alerts and messages", "notifications", SettingsTone.INFO, "com.google.android.settings.NOTIFICATION_SOUND", "notification sound", "alert tone", "benachrichtigungston", fallbacks = listOf(ACT_SOUND)),
         s("px_live_caption", "px_sound", "Live Caption", "Real-time on-device speech captions", "text", SettingsTone.TEAL, ACT_CAPTIONS, "live caption", "subtitles", "untertitel", "automatische untertitel"),
-        s("px_media_ctrl", "px_sound", "Media controls", "Quick player persistence & recommendations", "music", SettingsTone.INFO, ACT_SOUND, "media controls", "player", "mediensteuerung"),
-        s("px_call_screen", "px_sound", "Call screening", "Filter spam calls & caller ID options", "shield", SettingsTone.SUCCESS, ACT_SOUND, "call screening", "spam", "anrufprüfung", "anruf"),
-        s("px_audio_prefs", "px_sound", "Now Playing & audio", "Spatial audio, Do Not Disturb & mono options", "music", SettingsTone.TEAL, ACT_SOUND, "now playing", "spatial", "audio", "ton"),
+        s("px_media_ctrl", "px_sound", "Media controls", "Quick player persistence & recommendations", "music", SettingsTone.INFO, "android.settings.ACTION_MEDIA_CONTROLS_SETTINGS", "media controls", "player", "mediensteuerung", fallbacks = listOf(ACT_SOUND)),
+        s("px_other_sound", "px_sound", "Vibration & other sounds", "Touch feedback, dial tones & haptics", "tune", SettingsTone.PURPLE, "android.settings.ACTION_OTHER_SOUND_SETTINGS", "vibration", "haptics", "haptik", "touch feedback", fallbacks = listOf(ACT_SOUND)),
+        s("px_vol_panel", "px_sound", "Quick volume panel", "Open system volume slider sheet", "music", SettingsTone.PRIMARY, "android.settings.panel.action.VOLUME", "volume panel", "sliders", fallbacks = listOf(ACT_SOUND)),
 
-        // 5. Display & touch (14)
-        s("px_dark_theme", "px_display", "Dark theme", "System-wide dark mode & sunset schedule", "display", SettingsTone.TEAL, ACT_DISPLAY, "dark mode", "dark theme", "dunkelmodus", "night"),
-        s("px_brightness", "px_display", "Brightness level", "Adjust screen backlight manually", "display", SettingsTone.AMBER, ACT_DISPLAY, "brightness", "helligkeit", "screen", "bildschirm"),
-        s("px_adaptive_bright", "px_display", "Adaptive brightness", "Auto-adjust screen brightness to ambient light", "display", SettingsTone.TEAL, ACT_DISPLAY, "adaptive brightness", "auto brightness", "automatische helligkeit"),
+        // 5. Display & touch (12)
+        s("px_dark_theme", "px_display", "Dark theme", "System-wide dark mode & sunset schedule", "display", SettingsTone.TEAL, "android.settings.DARK_THEME_SETTINGS", "dark mode", "dark theme", "dunkelmodus", "night", fallbacks = listOf(ACT_DISPLAY)),
+        s("px_adaptive_bright", "px_display", "Adaptive brightness", "Auto-adjust screen brightness to ambient light", "display", SettingsTone.TEAL, "android.settings.ADAPTIVE_BRIGHTNESS_SETTINGS", "adaptive brightness", "auto brightness", "automatische helligkeit", fallbacks = listOf(ACT_DISPLAY)),
         s("px_night_light", "px_display", "Night Light", "Reduce blue light with warm evening tint", "palette", SettingsTone.AMBER, "android.settings.NIGHT_DISPLAY_SETTINGS", "night light", "blue light", "nachtlicht", "blaulicht"),
-        s("px_timeout", "px_display", "Screen timeout", "Idle delay before turning off display", "display", SettingsTone.INFO, ACT_DISPLAY, "screen timeout", "sleep", "bildschirm-timeout", "standby"),
+        s("px_timeout", "px_display", "Screen timeout", "Idle delay before turning off display", "display", SettingsTone.INFO, "android.settings.SCREEN_TIMEOUT_SETTINGS", "screen timeout", "sleep", "bildschirm-timeout", "standby", fallbacks = listOf(ACT_DISPLAY)),
         s("px_auto_rotate", "px_display", "Auto-rotate screen", "Rotate display with device orientation", "display", SettingsTone.TEAL, "android.settings.AUTO_ROTATE_SETTINGS", "auto rotate", "rotation", "drehen", "bildschirm drehen"),
-        s("px_font_size", "px_display", "Font size", "Global system text scaling", "text", SettingsTone.PRIMARY, ACT_DISPLAY, "font size", "text size", "schriftgröße", "text"),
-        s("px_display_size", "px_display", "Display size & text", "UI density, DPI scaling & bold text", "text", SettingsTone.PRIMARY, ACT_DISPLAY, "display size", "dpi", "zoom", "anzeigegröße"),
-        s("px_refresh_rate", "px_display", "Smooth Display / Refresh rate", "60 Hz / 120 Hz adaptive refresh rate", "bolt", SettingsTone.TEAL, ACT_DISPLAY, "refresh rate", "120hz", "60hz", "bildwiederholrate", "smooth"),
-        s("px_lockscreen", "px_display", "Lock screen", "Notifications, privacy & clock on lock screen", "security", SettingsTone.INFO, ACT_DISPLAY, "lock screen", "sperrbildschirm", "clock"),
-        s("px_aod", "px_display", "Always-On Display", "Show time and icons while screen sleeps", "screensaver", SettingsTone.PURPLE, ACT_DISPLAY, "aod", "always on display", "ambient", "immer aktiv"),
-        s("px_dream", "px_display", "Screensaver", "Docked or charging ambient display mode", "screensaver", SettingsTone.PURPLE, "android.settings.DREAM_SETTINGS", "screensaver", "dream", "bildschirmschoner", "ambient"),
-        s("px_contrast", "px_display", "Color contrast", "Standard, medium or high UI contrast", "palette", SettingsTone.INFO, ACT_DISPLAY, "color contrast", "contrast", "kontrast", "colors"),
-        s("px_touch", "px_display", "Touch sensitivity", "Screen protector mode & tap responsiveness", "tune", SettingsTone.TEAL, ACT_DISPLAY, "touch", "screen protector", "berührung", "empfindlichkeit"),
+        s("px_font_size", "px_display", "Display size & text", "Font size, UI density & bold text", "text", SettingsTone.PRIMARY, "android.settings.TEXT_READING_SETTINGS", "font size", "text size", "schriftgröße", "display size", "dpi", fallbacks = listOf(ACT_DISPLAY)),
+        s("px_color_mode", "px_display", "Colors", "Natural vs Adaptive color gamut", "palette", SettingsTone.INFO, "android.settings.COLOR_MODE_SETTINGS", "colors", "gamut", "farben", fallbacks = listOf(ACT_DISPLAY)),
+        s("px_contrast", "px_display", "Color contrast", "Standard, medium or high UI contrast", "palette", SettingsTone.INFO, "android.settings.ACCESSIBILITY_COLOR_CONTRAST_SETTINGS", "color contrast", "contrast", "kontrast", "colors", fallbacks = listOf(ACT_DISPLAY)),
+        s("px_lockscreen", "px_display", "Lock screen", "Notifications, privacy & clock on lock screen", "security", SettingsTone.INFO, "android.settings.LOCK_SCREEN_SETTINGS", "lock screen", "sperrbildschirm", "clock", fallbacks = listOf(ACT_DISPLAY)),
+        s("px_dream", "px_display", "Screensaver", "Docked or charging ambient display mode", "screensaver", SettingsTone.PURPLE, "android.settings.DREAM_SETTINGS", "screensaver", "dream", "bildschirmschoner", "ambient", fallbacks = listOf("com.android.settings.action.SCREEN_SAVER")),
+        s("px_touch", "px_display", "Touch sensitivity", "Screen protector mode & tap responsiveness", "tune", SettingsTone.TEAL, "com.google.android.settings.touch.TOUCH_SENSITIVITY_SETTINGS", "touch", "screen protector", "berührung", "empfindlichkeit", fallbacks = listOf(ACT_DISPLAY)),
+        s("px_display_all", "px_display", "All display settings", "Refresh rate, AOD & full display screen", "display", SettingsTone.TEAL, "com.android.settings.DISPLAY_SETTINGS", "display", "bildschirm", "refresh rate", "120hz", fallbacks = listOf(ACT_DISPLAY)),
 
-        // 6. Security, Privacy & Location (14)
+        // 6. Security, Privacy & Location (10)
         s("px_location", "px_sec", "Location", "GPS, Wi-Fi scanning & emergency location", "pin", SettingsTone.SUCCESS, ACT_LOCATION, "location", "gps", "standort", "position"),
-        s("px_loc_perms", "px_sec", "App location permissions", "Allow while using, always or deny per app", "pin", SettingsTone.SUCCESS, ACT_LOCATION, "location permissions", "standortberechtigungen", "gps"),
+        s("px_loc_scan", "px_sec", "Location services & scanning", "Wi-Fi & Bluetooth accuracy scanning", "pin", SettingsTone.SUCCESS, "android.settings.LOCATION_SCANNING_SETTINGS", "location scanning", "accuracy", fallbacks = listOf(ACT_LOCATION)),
         s("px_privacy_dash", "px_sec", "Privacy dashboard", "Timeline of camera, mic & location access", "security", SettingsTone.SUCCESS, ACT_PRIVACY, "privacy dashboard", "datenschutz", "timeline"),
-        s("px_mic_access", "px_sec", "Microphone access", "System microphone kill switch & permissions", "security", SettingsTone.AMBER, ACT_PRIVACY, "microphone", "mic", "mikrofon", "audio privacy"),
-        s("px_cam_access", "px_sec", "Camera access", "System camera kill switch & permissions", "security", SettingsTone.AMBER, ACT_PRIVACY, "camera", "kamera", "privacy"),
-        s("px_security_hub", "px_sec", "Security hub", "Play Protect, updates & device integrity", "shield", SettingsTone.SUCCESS, ACT_SECURITY, "security", "play protect", "sicherheit", "check"),
-        s("px_screen_lock", "px_sec", "Screen lock", "PIN, pattern, password or swipe unlock", "security", SettingsTone.PRIMARY, ACT_SECURITY, "screen lock", "pin", "password", "passwort", "bildschirmsperre"),
-        s("px_biometrics", "px_sec", "Biometrics & Fingerprint", "Enroll fingerprint & biometric unlock", "shield", SettingsTone.PRIMARY, "android.settings.FINGERPRINT_ENROLL", "fingerprint", "biometrics", "fingerabdruck", "unlock"),
-        s("px_face_unlock", "px_sec", "Face unlock", "Enroll face recognition or class-3 unlock", "shield", SettingsTone.PRIMARY, "android.settings.BIOMETRIC_ENROLL", "face unlock", "biometric", "gesichtserkennung"),
-        s("px_encryption", "px_sec", "Encryption & credentials", "Certificates, CA store & storage encryption", "security", SettingsTone.INFO, ACT_SECURITY, "encryption", "certificates", "verschlüsselung", "zertifikat"),
-        s("px_passkeys", "px_sec", "Passwords & passkeys", "Saved credentials & FIDO2 passkey provider", "security", SettingsTone.TEAL, ACT_AUTOFILL, "passwords", "passkeys", "passwörter", "fido"),
-        s("px_autofill", "px_sec", "Autofill service", "Bitwarden, KeePass or system autofill", "security", SettingsTone.TEAL, ACT_AUTOFILL, "autofill", "bitwarden", "keepass", "ausfüllen"),
-        s("px_find_my", "px_sec", "Find My Device", "Locate, ring or wipe your device remotely", "pin", SettingsTone.INFO, ACT_SECURITY, "find my device", "locate", "mein gerät finden", "lost"),
-        s("px_safety", "px_sec", "Safety & emergency", "Medical info, SOS & emergency contacts", "shield", SettingsTone.AMBER, ACT_SECURITY, "safety", "emergency", "sos", "notfall", "sicherheit"),
+        s("px_privacy_ctrl", "px_sec", "Privacy controls", "Camera, microphone & clipboard toggles", "security", SettingsTone.AMBER, "android.settings.PRIVACY_CONTROLS", "privacy controls", "camera", "microphone", fallbacks = listOf(ACT_PRIVACY)),
+        s("px_security_hub", "px_sec", "Security & privacy", "Play Protect, updates & device integrity", "shield", SettingsTone.SUCCESS, ACT_SECURITY, "security", "play protect", "sicherheit", "check"),
+        s("px_biometrics", "px_sec", "Device unlock & biometrics", "Fingerprint, Face Unlock & screen lock", "shield", SettingsTone.PRIMARY, "android.settings.COMBINED_BIOMETRICS_SETTINGS", "fingerprint", "biometrics", "fingerabdruck", "unlock", fallbacks = listOf("android.settings.FINGERPRINT_SETTINGS_V2", "android.settings.FINGERPRINT_ENROLL", ACT_SECURITY)),
+        s("px_face_unlock", "px_sec", "Face unlock", "Manage Face Unlock settings", "shield", SettingsTone.PRIMARY, "android.settings.FACE_SETTINGS", "face unlock", "biometric", "gesichtserkennung", fallbacks = listOf("android.settings.BIOMETRIC_ENROLL", ACT_SECURITY)),
+        s("px_passkeys", "px_sec", "Passwords & passkeys", "Saved credentials & FIDO2 passkey provider", "security", SettingsTone.TEAL, "android.settings.CREDENTIAL_PROVIDER", "passwords", "passkeys", "passwörter", "fido", fallbacks = listOf(ACT_AUTOFILL)),
+        s("px_safety", "px_sec", "Safety & emergency", "Medical info, SOS & emergency contacts", "shield", SettingsTone.AMBER, "android.settings.EMERGENCY_SETTINGS", "safety", "emergency", "sos", "notfall", "sicherheit", fallbacks = listOf(ACT_SECURITY)),
+        s("px_sec_adv", "px_sec", "More security & privacy", "Encryption, certificates & advanced guards", "security", SettingsTone.INFO, "com.android.settings.MORE_SECURITY_PRIVACY_SETTINGS", "encryption", "certificates", "verschlüsselung", fallbacks = listOf(ACT_SECURITY)),
 
-        // 7. Accounts, Backup & Wellbeing (11)
-        s("px_accounts", "px_acc", "Accounts & sync", "Manage signed-in accounts & auto-sync", "sync", SettingsTone.INFO, "android.settings.SYNC_SETTINGS", "accounts", "sync", "konten", "synchronisierung"),
+        // 7. Accounts, Backup & Wellbeing (6)
+        s("px_accounts", "px_acc", "Accounts & backup", "Signed-in accounts, sync & cloud backup", "sync", SettingsTone.INFO, "com.android.settings.action.ACCOUNTS_AND_BACKUP_SETTINGS", "accounts", "sync", "backup", "konten", "sicherung", fallbacks = listOf("android.settings.SYNC_SETTINGS")),
         s("px_add_account", "px_acc", "Add account", "Sign in to a new email, cloud or app account", "sync", SettingsTone.PRIMARY, "android.settings.ADD_ACCOUNT_SETTINGS", "add account", "konto hinzufügen", "sign in"),
-        s("px_backup", "px_acc", "Backup", "Cloud backup for apps, SMS & device settings", "backup", SettingsTone.INFO, ACT_PRIVACY, "backup", "sicherung", "cloud", "restore"),
-        s("px_google_srv", "px_acc", "Google services", "Preferences for platform services & ads", "settings", SettingsTone.DEFAULT, ACT_SETTINGS, "google", "services", "dienste", "ads"),
-        s("px_wellbeing", "px_acc", "Digital Wellbeing", "Screen time dashboard & app timers", "tune", SettingsTone.TEAL, ACT_SETTINGS, "wellbeing", "screen time", "bildschirmzeit", "timers"),
-        s("px_parental", "px_acc", "Parental controls", "Content restrictions & family supervision", "shield", SettingsTone.AMBER, ACT_SETTINGS, "parental", "family", "kindersicherung", "eltern"),
+        s("px_backup", "px_acc", "Cloud backup", "Backup apps, SMS & device settings", "backup", SettingsTone.INFO, "com.android.settings.BACKUP_SETTINGS", "backup", "sicherung", "cloud", "restore", fallbacks = listOf(ACT_PRIVACY)),
         s("px_a11y", "px_acc", "Accessibility", "All screen reader, display & motor aids", "shield", SettingsTone.TEAL, ACT_A11Y, "accessibility", "bedienungshilfen", "barrierefreiheit"),
-        s("px_talkback", "px_acc", "TalkBack", "Spoken feedback screen reader", "shield", SettingsTone.TEAL, ACT_A11Y, "talkback", "screen reader", "sprachausgabe"),
-        s("px_color_corr", "px_acc", "Color correction", "Color blindness filters & grayscale", "palette", SettingsTone.INFO, ACT_A11Y, "color correction", "colorblind", "farbkorrektur"),
         s("px_captions", "px_acc", "Captions & subtitles", "System caption size, style & language", "text", SettingsTone.INFO, ACT_CAPTIONS, "captions", "subtitles", "untertitel"),
-        s("px_hearing", "px_acc", "Hearing devices", "Bluetooth hearing aids & audio balance", "bluetooth", SettingsTone.INFO, ACT_A11Y, "hearing", "hörgeräte", "mono audio", "balance"),
+        s("px_hearing", "px_acc", "Hearing devices", "Bluetooth hearing aids & audio balance", "bluetooth", SettingsTone.INFO, "android.settings.HEARING_DEVICES_SETTINGS", "hearing", "hörgeräte", "mono audio", "balance", fallbacks = listOf(ACT_A11Y)),
 
-        // 8. System, Developer & ADB (19)
-        s("px_lang", "px_sys", "Languages", "System language, region & per-app locales", "language", SettingsTone.PRIMARY, "android.settings.LOCALE_SETTINGS", "language", "locale", "sprache", "region", "deutsch"),
+        // 8. System, Developer & ADB (12)
+        s("px_lang", "px_sys", "Languages", "System language, region & per-app locales", "language", SettingsTone.PRIMARY, "android.settings.LANGUAGE_SETTINGS", "language", "locale", "sprache", "region", "deutsch", fallbacks = listOf("android.settings.LOCALE_SETTINGS")),
+        s("px_regional", "px_sys", "Regional preferences", "Temperature unit, week start & numbering", "language", SettingsTone.INFO, "android.settings.REGIONAL_PREFERENCES_SETTINGS", "regional", "celsius", "week", fallbacks = listOf("android.settings.LOCALE_SETTINGS")),
         s("px_keyboard", "px_sys", "On-screen keyboard", "Virtual keyboards, voice typing & autofill", "text", SettingsTone.INFO, "android.settings.INPUT_METHOD_SETTINGS", "keyboard", "tastatur", "ime", "gboard"),
         s("px_hw_kb", "px_sys", "Physical keyboard", "Bluetooth/USB keyboard layouts & shortcuts", "text", SettingsTone.DEFAULT, "android.settings.HARD_KEYBOARD_SETTINGS", "physical keyboard", "hardware keyboard", "tastatur"),
-        s("px_dict", "px_sys", "Personal dictionary", "Custom words & text expansion shortcuts", "docs", SettingsTone.DEFAULT, "android.settings.USER_DICTIONARY_SETTINGS", "dictionary", "wörterbuch", "shortcuts"),
         s("px_date_time", "px_sys", "Date & time", "Automatic time zone, 24-hour clock & NTP", "tune", SettingsTone.INFO, "android.settings.DATE_SETTINGS", "date", "time", "timezone", "datum", "uhrzeit"),
-        s("px_gestures", "px_sys", "Gestures", "Quick tap, camera launch & power menu", "tune", SettingsTone.PURPLE, ACT_SETTINGS, "gestures", "gesten", "quick tap", "swipe"),
-        s("px_nav_mode", "px_sys", "Navigation mode", "Gesture navigation or 3-button bar", "tune", SettingsTone.PRIMARY, ACT_SETTINGS, "navigation", "buttons", "gestensteuerung", "bar"),
-        s("px_sys_update", "px_sys", "System update (OTA)", "Check Android OS firmware updates", "update", SettingsTone.INFO, "android.settings.SYSTEM_UPDATE_SETTINGS", "system update", "ota", "firmware", "android update"),
+        s("px_sys_update", "px_sys", "System update (OTA)", "Check Android OS firmware updates", "update", SettingsTone.INFO, "com.google.android.settings.update.SOFTWARE_UPDATE", "system update", "ota", "firmware", "android update", fallbacks = listOf("android.settings.SYSTEM_UPDATE_SETTINGS")),
         s("px_play_update", "px_sys", "Google Play system update", "Project Mainline security & module updates", "shield", SettingsTone.SUCCESS, "android.settings.MODULE_UPDATE_SETTINGS", "play system", "mainline", "security update", "modul"),
         s("px_storage", "px_sys", "Storage", "Internal storage breakdown & cache cleanup", "storage", SettingsTone.AMBER, "android.settings.INTERNAL_STORAGE_SETTINGS", "storage", "space", "speicher", "cache", "free"),
-        s("px_battery", "px_sys", "Battery", "Battery level, app drain & usage graph", "bolt", SettingsTone.SUCCESS, "android.intent.action.POWER_USAGE_SUMMARY", "battery", "akku", "power", "energie", "usage"),
+        s("px_battery", "px_sys", "Battery", "Battery level, app drain & usage graph", "bolt", SettingsTone.SUCCESS, "com.android.settings.battery.action.POWER_USAGE_ADVANCED", "battery", "akku", "power", "energie", "usage", fallbacks = listOf("android.intent.action.POWER_USAGE_SUMMARY")),
         s("px_bat_saver", "px_sys", "Battery saver", "Extreme & standard power saving schedules", "bolt", SettingsTone.AMBER, "android.settings.BATTERY_SAVER_SETTINGS", "battery saver", "energiesparmodus", "low power"),
-        s("px_dev_opts", "px_sys", "Developer options", "Debugging, logger buffers & system flags", "code", SettingsTone.DEFAULT, ACT_DEV, "developer", "entwickler", "flags", "debug"),
-        s("px_wireless_adb", "px_sys", "Wireless debugging (ADB)", "Wi-Fi ADB pairing code & loopback port", "code", SettingsTone.TEAL, ACT_DEV, "wireless debugging", "wireless adb", "adb", "wlan debugging"),
-        s("px_usb_adb", "px_sys", "USB debugging (ADB)", "Enable ADB bridge over USB connection", "code", SettingsTone.TEAL, ACT_DEV, "usb debugging", "adb", "usb", "bridge"),
-        s("px_stay_awake", "px_sys", "Stay awake", "Keep screen on while plugged into power", "bolt", SettingsTone.INFO, ACT_DEV, "stay awake", "wach bleiben", "charging"),
-        s("px_show_taps", "px_sys", "Show taps", "Visual feedback dot for screen touches", "tune", SettingsTone.INFO, ACT_DEV, "show taps", "show touches", "tippen anzeigen"),
-        s("px_anim_scale", "px_sys", "Window animation scale", "Tune window, transition & animator speed", "tune", SettingsTone.PURPLE, ACT_DEV, "animation", "transition", "speed", "animator"),
+        s("px_reverse_charge", "px_sys", "Battery Share", "Reverse wireless charging for buds/watches", "bolt", SettingsTone.TEAL, "android.settings.REVERSE_CHARGING_SETTINGS", "battery share", "reverse charging", fallbacks = listOf("android.intent.action.POWER_USAGE_SUMMARY")),
+        s("px_dev_opts", "px_sys", "Developer options & ADB", "Wireless/USB debugging, logs & animation scales", "code", SettingsTone.DEFAULT, ACT_DEV, "developer", "entwickler", "flags", "debug", "adb"),
         s("px_about", "px_sys", "About phone / device", "Model, Android version, build & kernel info", "info", SettingsTone.INFO, "android.settings.DEVICE_INFO_SETTINGS", "about", "über", "version", "build", "model", "imei"),
         s("px_regulatory", "px_sys", "Regulatory labels", "Compliance marks, FCC/CE & SAR info", "docs", SettingsTone.DEFAULT, "android.settings.SHOW_REGULATORY_INFO", "regulatory", "ce", "fcc", "rechtliche hinweise"),
     )
@@ -202,11 +199,44 @@ object PixelOsSettingsIndex {
     }
 }
 
-/** Safely dispatches an OS settings action with fallback to `android.settings.SETTINGS`. */
-internal fun openPixelOsAction(context: Context, action: String, openIntent: (Intent) -> Unit) {
-    val target = Intent(action)
-    val canResolve = runCatching { target.resolveActivity(context.packageManager) != null }.getOrDefault(false)
-    openIntent(if (canResolve) target else Intent("android.settings.SETTINGS"))
+/** Resolves a Pixel/Android Settings spec across primary action, fallbacks, package launch, and main Settings. */
+internal fun resolvePixelOsIntent(context: Context, spec: PixelOsSettingSpec): Intent? {
+    val pm = context.packageManager
+    for (action in listOf(spec.intentAction) + spec.fallbackActions) {
+        val candidate = Intent(action)
+        if (runCatching { candidate.resolveActivity(pm) != null }.getOrDefault(false)) return candidate
+    }
+    if (!spec.launchPackage.isNullOrBlank()) {
+        val launch = runCatching { pm.getLaunchIntentForPackage(spec.launchPackage) }.getOrNull()
+        if (launch != null) return launch
+    }
+    return null
+}
+
+/** Safely dispatches an OS settings action with fallback chain to `android.settings.SETTINGS`. */
+internal fun openPixelOsAction(
+    context: Context,
+    action: String,
+    openIntent: (Intent) -> Unit,
+    fallbackActions: List<String> = emptyList(),
+    launchPackage: String? = null,
+) {
+    val pm = context.packageManager
+    for (candidateAction in listOf(action) + fallbackActions) {
+        val target = Intent(candidateAction)
+        if (runCatching { target.resolveActivity(pm) != null }.getOrDefault(false)) {
+            openIntent(target)
+            return
+        }
+    }
+    if (!launchPackage.isNullOrBlank()) {
+        val launch = runCatching { pm.getLaunchIntentForPackage(launchPackage) }.getOrNull()
+        if (launch != null) {
+            openIntent(launch)
+            return
+        }
+    }
+    openIntent(Intent("android.settings.SETTINGS"))
 }
 
 /**
@@ -308,7 +338,13 @@ internal fun buildPixelOsCategoryEntries(
                 iconKey = spec.iconKey, iconTint = spec.tone, keywords = spec.keywords,
                 onClick = {
                     if (spec.id == "px_private_dns") onOpenPrivateDns()
-                    else openPixelOsAction(context, spec.intentAction, openIntent)
+                    else openPixelOsAction(
+                        context = context,
+                        action = spec.intentAction,
+                        openIntent = openIntent,
+                        fallbackActions = spec.fallbackActions,
+                        launchPackage = spec.launchPackage,
+                    )
                 },
             ))
         }

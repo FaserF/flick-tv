@@ -10,9 +10,6 @@ import android.os.SystemClock
 import android.provider.Settings
 import app.flick.tv.BuildConfig
 import de.faserf.common.EcosystemConfigStore
-import de.faserf.notify.android.FaserfNotificationChannelRegistry
-import de.faserf.notify.android.RichNotificationDispatcher
-import de.faserf.notify.android.RichNotificationRequest
 import de.faserf.updater.ApkSafetyChecker
 import de.faserf.updater.AppUpdateCheck
 import de.faserf.updater.ChangelogEntry
@@ -116,6 +113,29 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
         mutableState.update { it.copy(ignoredVersion = null) }
     }
 
+    fun silentInstallEngine(): String? = UpdateSilentInstallHelper.detectEngine(app)
+
+    suspend fun loadInstalledReleaseNotes(ownerRepo: String): Pair<String?, List<ChangelogEntry>> =
+        UpdateSilentInstallHelper.loadInstalledReleaseNotes(app, repository, prefs, ownerRepo)
+
+    /** One-tap download -> verify -> install flow used by the Morphe/Revera Update Available modal. */
+    fun downloadAndInstall(onPermissionRequired: (Intent) -> Unit, ignoreMetered: Boolean = false) {
+        if (!canInstall() || busy()) return
+        if (state.value.phase == UpdatePhase.Ready) {
+            install(onPermissionRequired)
+            return
+        }
+        if (state.value.release == null) return
+        download(ignoreMetered = ignoreMetered)
+        val job = operation ?: return
+        scope.launch {
+            job.join()
+            if (state.value.phase == UpdatePhase.Ready && canInstall()) {
+                install(onPermissionRequired)
+            }
+        }
+    }
+
     fun check() {
         if (!canInstall() || busy()) return
         val epoch = generation.incrementAndGet()
@@ -174,6 +194,8 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
                                 assetUrl = asset.browserDownloadUrl,
                                 sha256 = sha,
                                 size = asset.size,
+                                publishedAt = checked.target.publishedAt,
+                                channel = channel.wire,
                             )
                             prefs.rememberLatestSeen(rel.version, checked.target.prerelease)
                             mutableState.update {
@@ -274,52 +296,23 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
         }
     }
 
-    private fun publishDownloadLiveUpdate(version: String, percent: Int) {
-        RichNotificationDispatcher.publish(
-            app,
-            RichNotificationRequest(
-                channelId = FaserfNotificationChannelRegistry.CH_LIVE_UPDATES,
-                notificationId = LIVE_DOWNLOAD_NOTIFICATION_ID,
-                title = "Downloading v$version",
-                body = "$percent% complete",
-                ongoing = true,
-                silent = true,
-                progress = percent.coerceIn(0, 100),
-                progressMax = 100,
-                promotedShortText = "$percent%",
-            ),
-        )
-    }
+    private fun publishDownloadLiveUpdate(version: String, percent: Int) =
+        UpdateSilentInstallHelper.publishDownloadLiveUpdate(app, version, percent)
 
-    private fun endDownloadLiveUpdate() {
-        RichNotificationDispatcher.endLiveUpdate(
-            context = app,
-            notificationId = LIVE_DOWNLOAD_NOTIFICATION_ID,
-            finalRequest = RichNotificationRequest(
-                channelId = FaserfNotificationChannelRegistry.CH_LIVE_UPDATES,
-                notificationId = LIVE_DOWNLOAD_NOTIFICATION_ID,
-                title = "Update download finished",
-                body = "",
-            ),
-        )
-    }
-
-    private companion object {
-        const val LIVE_DOWNLOAD_NOTIFICATION_ID = 7110
-    }
+    private fun endDownloadLiveUpdate() =
+        UpdateSilentInstallHelper.endDownloadLiveUpdate(app)
 
     /** Permission return never installs automatically; the viewer selects Install update again. */
     fun install(onPermissionRequired: (Intent) -> Unit) {
         if (!canInstall() || busy() || state.value.phase != UpdatePhase.Ready) return
         val release = state.value.release ?: return
         val file = readyFile ?: return
-        if (!installer.allowed()) {
+        val silentEngine = silentInstallEngine()
+        if (silentEngine == null && !installer.allowed()) {
             UpdateForegroundCoordinator.runOrDeferInstall({ install(onPermissionRequired) })
             mutableState.update { it.copy(message = "Allow Flick to install updates, installation will resume automatically.") }
-            try { onPermissionRequired(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}"))) }
-            catch (_: Exception) { mutableState.update {
-                it.copy(message = "Open Android Settings and allow Flick under Install unknown apps, then return to Updates.")
-            } }
+            runCatching { onPermissionRequired(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}"))) }
+                .onFailure { mutableState.update { it.copy(message = "Open Android Settings and allow Flick under Install unknown apps, then return to Updates.") } }
             return
         }
         val epoch = generation.incrementAndGet()
@@ -329,20 +322,37 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
                 catch (cancelled: CancellationException) { throw cancelled }
                 catch (failure: Exception) { deleteReadyFile(); throw failure }
             if (!canInstall()) throw UpdateException("Choose an adult profile and open Updates to continue.")
-            var pending: PendingUpdate? = null
-            try {
-                pending = installer.stage(file, versionCode)
-                activeSession = pending
-                currentCoroutineContext().ensureActive()
-                if (!canInstall()) throw UpdateException("Choose an adult profile and open Updates to continue.")
-                mutableState.update { it.copy(phase = UpdatePhase.Installing) }
-                installer.commit(pending)
-                deleteReadyFile()
-            } catch (failure: Exception) {
-                withContext(NonCancellable) { installer.abandon(pending ?: installer.pending()) }
-                activeSession = null
-                throw failure
+            if (silentEngine != null) {
+                mutableState.update { it.copy(phase = UpdatePhase.Installing, message = "Installing via $silentEngine…") }
+                if (UpdateSilentInstallHelper.trySilentInstall(app, file)) {
+                    deleteReadyFile()
+                    mutableState.value = UpdateState(phase = UpdatePhase.Current, message = "Updated to v${release.version} via $silentEngine.")
+                    return@start
+                }
             }
+            fallbackSessionInstall(file, versionCode, onPermissionRequired)
+        }
+    }
+
+    private suspend fun fallbackSessionInstall(file: File, versionCode: Long, onPermissionRequired: (Intent) -> Unit) {
+        if (!installer.allowed()) {
+            mutableState.update { it.copy(phase = UpdatePhase.Ready, message = "Allow Flick to install updates, then tap Install.") }
+            runCatching { onPermissionRequired(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}"))) }
+            return
+        }
+        var pending: PendingUpdate? = null
+        try {
+            pending = installer.stage(file, versionCode)
+            activeSession = pending
+            currentCoroutineContext().ensureActive()
+            if (!canInstall()) throw UpdateException("Choose an adult profile and open Updates to continue.")
+            mutableState.update { it.copy(phase = UpdatePhase.Installing) }
+            installer.commit(pending)
+            deleteReadyFile()
+        } catch (failure: Exception) {
+            withContext(NonCancellable) { installer.abandon(pending ?: installer.pending()) }
+            activeSession = null
+            throw failure
         }
     }
 
@@ -446,15 +456,7 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
                     else -> {
                         if (!installer.clear(pending)) return@launch
                         activeSession = null
-                        val message = when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
-                            PackageInstaller.STATUS_FAILURE_ABORTED -> "Installation cancelled. You can try again."
-                            PackageInstaller.STATUS_FAILURE_STORAGE -> "Android needs more free space to install this update."
-                            PackageInstaller.STATUS_FAILURE_CONFLICT -> "Android could not update this installation. Keep the existing app and check its update source."
-                            PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "This update is not compatible with this Android device."
-                            PackageInstaller.STATUS_FAILURE_BLOCKED -> "Android blocked the update. Check install permissions and try again."
-                            else -> "Android could not install the update. You can try again."
-                        }
-                        installFailed(message)
+                        installFailed(UpdateSilentInstallHelper.installFailureMessage(intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)))
                     }
                 }
             } catch (cancelled: CancellationException) {

@@ -16,6 +16,8 @@ class OtaUpdateUiMappingTest {
             assetUrl = "https://github.com/FaserF/smarthome-launcher/releases/download/v0.4.1/Smart-Home-Launcher-0.4.1.apk",
             sha256 = "0".repeat(64),
             size = 62_000_000L,
+            publishedAt = "2026-12-25T18:00:00Z",
+            channel = "stable",
         )
         val avail = mapUpdateStateToOtaModel(
             state = UpdateState(
@@ -26,10 +28,15 @@ class OtaUpdateUiMappingTest {
             ),
             buildLabel = "arm64-v8a",
             downloadSizeLabel = "62 MB",
+            silentInstallEngine = "Shizuku",
         )
         assertEquals(OtaUiPhase.Available, avail.phase)
         assertEquals("0.4.1", avail.availableVersion)
         assertEquals("62 MB", avail.downloadSizeLabel)
+        assertEquals("2026-12-25T18:00:00Z", avail.availableReleaseDate)
+        assertEquals("000000000000", avail.availableSha256Short)
+        assertEquals("Shizuku", avail.silentInstallEngine)
+        assertEquals("stable", avail.channelLabel)
         assertFalse(avail.permissionNeeded)
 
         val readyPerm = mapUpdateStateToOtaModel(

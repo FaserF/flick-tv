@@ -65,6 +65,8 @@ internal object AndroidControlSpecs {
         ControlRouteSpec("wallpaper", "Wallpaper & Style", "both"),
         ControlRouteSpec("qr_login", "QR SSO Login", "both"),
         ControlRouteSpec("wizard", "Setup Wizard", "both"),
+        ControlRouteSpec("app_updated", "App Updated (What's New)", "both", listOf("prev")),
+        ControlRouteSpec("update_available", "App Update Available", "both"),
         ControlRouteSpec("tv_remote", "TV Remote", "both"),
         ControlRouteSpec("updates", "Fleet Updates", "both"),
         ControlRouteSpec("private_dns", "Private DNS", "both"),
@@ -133,6 +135,8 @@ internal object AndroidControlSpecs {
         "wallpaper" -> EcosystemOverlay.WallpaperAndStyle
         "qr_login" -> EcosystemOverlay.QrSsoLogin
         "wizard" -> EcosystemOverlay.SetupWizard
+        "app_updated" -> EcosystemOverlay.AppUpdated(previousVersion = sub?.takeIf { it.isNotBlank() } ?: "0.5.11")
+        "update_available" -> EcosystemOverlay.UpdateAvailable
         "tv_remote" -> EcosystemOverlay.TvRemote
         "updates" -> EcosystemOverlay.Updates
         "private_dns", "dns" -> EcosystemOverlay.PrivateDns

@@ -14,6 +14,8 @@ sealed interface EcosystemOverlay {
     data object WallpaperAndStyle : EcosystemOverlay
     data object QrSsoLogin : EcosystemOverlay
     data object SetupWizard : EcosystemOverlay
+    data class AppUpdated(val previousVersion: String) : EcosystemOverlay
+    data object UpdateAvailable : EcosystemOverlay
     data object TvRemote : EcosystemOverlay
     data object Updates : EcosystemOverlay
     data object PrivateDns : EcosystemOverlay

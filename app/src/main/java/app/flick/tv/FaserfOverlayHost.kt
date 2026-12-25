@@ -132,6 +132,7 @@ internal fun FaserfOverlayHost(
             onAmbilightCalibrate = { ecosystem.triggerAmbilightCalibrate() }, onAmbilightRestore = { ecosystem.triggerAmbilightRestore() },
             onOpenDocsUrl = openDocsUrl, onMessage = onMessage, onExit = dismissOverlay,
             initialSectionId = initialSectionId,
+            soundscapeEngine = app.flick.tv.ui.components.LauncherSoundscapeHost.engine(context),
             onOpenWallpaperAndStyle = { ecosystem.openOverlay(EcosystemOverlay.WallpaperAndStyle) },
             onOpenPwaManager = { ecosystem.openOverlay(EcosystemOverlay.PwaManager) },
         )
@@ -147,6 +148,7 @@ internal fun FaserfOverlayHost(
         applySafeInsets = !isTv,
         applyImePadding = true,
     ) {
+        androidx.compose.runtime.CompositionLocalProvider(app.flick.tv.ui.components.LocalLauncherSoundSurface provides app.flick.tv.ui.components.LauncherSoundscapeHost.surfaceForOverlay(ecoOverlay)) {
         androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = ecoOverlay,
@@ -368,6 +370,32 @@ internal fun FaserfOverlayHost(
                     openDocsUrl = openDocsUrl,
                     onMessage = onMessage,
                 )
+                is EcosystemOverlay.AppUpdated -> app.flick.tv.updates.AppUpdatedOverlayContent(
+                    previousVersion = target.previousVersion,
+                    ecoCfg = ecoCfg,
+                    updateController = updateController,
+                    scope = scope,
+                    onMoreDetails = {
+                        app.flick.tv.updates.UpdatesDeepLinkState.set("device", "1")
+                        ecosystem.openOverlay(EcosystemOverlay.Updates)
+                    },
+                    onDismiss = dismissOverlay,
+                )
+                EcosystemOverlay.UpdateAvailable -> app.flick.tv.updates.UpdateAvailableOverlayContent(
+                    ecoCfg = ecoCfg,
+                    updateController = updateController,
+                    updateState = updateState,
+                    openAndroid = openAndroid,
+                    onMoreDetails = {
+                        app.flick.tv.updates.UpdatesDeepLinkState.set("device", "1")
+                        ecosystem.openOverlay(EcosystemOverlay.Updates)
+                    },
+                    onOpenFleetUpdates = {
+                        app.flick.tv.updates.UpdatesDeepLinkState.set("fleet", "0")
+                        ecosystem.openOverlay(EcosystemOverlay.Updates)
+                    },
+                    onDismiss = dismissOverlay,
+                )
                 EcosystemOverlay.PrivateDns -> de.faserf.feature.privatedns.PrivateDnsScreen(defaultCustomHostname = ecoCfg.shieldDnsDotHost)
                 EcosystemOverlay.NotificationBlocker -> app.flick.tv.notifications.NotificationBlockerScreen(
                     onBack = dismissOverlay,
@@ -437,12 +465,7 @@ internal fun FaserfOverlayHost(
                     contentAlignment = androidx.compose.ui.Alignment.Center,
                 ) { Text(if (activeDockedVideo.isPlaying) "PLAYING" else "PAUSED") }
             }
-        }
-        }
-    }
-    }
-    }
-    }
+        } } } } } } }
 
     pendingPairing?.let { req ->
         AlertDialog(
