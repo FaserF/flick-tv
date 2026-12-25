@@ -64,7 +64,7 @@ import kotlinx.coroutines.launch
 internal fun MainActivityRootContent(
     activity: ComponentActivity,
     model: LauncherViewModel,
-    runtime: LauncherRuntime,
+    runtime: FlickRuntime,
     ecosystem: FaserfEcosystemHost,
     homeShortcutVersion: StateFlow<Int>,
     launchers: MainActivityLaunchers,

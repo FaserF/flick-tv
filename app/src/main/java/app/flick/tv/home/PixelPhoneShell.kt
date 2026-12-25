@@ -151,7 +151,6 @@ fun PixelPhoneShell(
     val homePagerIndex = (workspace.defaultHomePage + 1).coerceIn(1, workspace.pageCount)
     val totalPagerPages = workspace.pageCount + 1
     val pagerState = rememberPagerState(initialPage = homePagerIndex, pageCount = { totalPagerPages })
-    val showTwoPane = viewportMetrics.supportsTwoPaneDetail && pagerState.currentPage >= 1 && !editMode
     val (widgetHost, placeWidget) = rememberPhoneWidgetBinder(
         context = context, workspaceStore = workspaceStore, gridColumns = effectiveCols,
         gridRows = effectiveRows, currentPageIndex = { (pagerState.currentPage - 1).coerceAtLeast(0) },
@@ -160,6 +159,7 @@ fun PixelPhoneShell(
     var searchQuery by remember { mutableStateOf("") }; var focusSearchTrigger by remember { mutableIntStateOf(0) }
     var playerExpanded by remember { mutableStateOf(false) }; var popupTarget by remember { mutableStateOf<PhonePopupTarget?>(null) }
     var openFolder by remember { mutableStateOf<PhoneOpenFolderTarget?>(null) }; var editMode by remember { mutableStateOf(false) }
+    val showTwoPane = viewportMetrics.supportsTwoPaneDetail && pagerState.currentPage >= 1 && !editMode
     var resizingWidgetId by remember { mutableStateOf<String?>(null) }; var draggingTile by remember { mutableStateOf(false) }
     var showWidgetPicker by remember { mutableStateOf(false) }; var showSmartHomeSheet by remember { mutableStateOf(false) }
     var widgetFilterPkg by remember { mutableStateOf<String?>(null) }

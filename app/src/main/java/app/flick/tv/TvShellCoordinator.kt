@@ -101,7 +101,6 @@ internal fun TvShellCoordinator(
     val tvTier = rememberTvGraphicsCapabilityTier()
     val tvPipMode = remember(context) { TvPipController.detectMode(context) }
     var cameraPipCorner by remember { mutableStateOf(TvPipCorner.TOP_RIGHT) }
-    var cameraPipPlaying by remember(activeCameraPip?.id) { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     val pkgSet = remember(state.apps) { state.apps.map { it.packageName }.toSet() }
     var qrCard by remember { mutableStateOf<SmartFeedCard?>(null) }
@@ -115,6 +114,7 @@ internal fun TvShellCoordinator(
     val widgetsFocusRequester = remember { FocusRequester() }
     val emptyPipFlow = remember { MutableStateFlow<TvCameraPipAlert?>(null) }
     val activeCameraPip by (cameraPipFlow ?: emptyPipFlow).collectAsStateWithLifecycle()
+    var cameraPipPlaying by remember(activeCameraPip?.id) { mutableStateOf(true) }
 
     LaunchedEffect(homeShortcutVersion) {
         if (homeShortcutVersion > 0) {
