@@ -183,6 +183,54 @@ export async function fetchSyncSnapshot(): Promise<SyncSnapshotPayload> {
   return apiJson("/api/v1/sync/snapshot");
 }
 
+export interface AskMusicResponse {
+  ok?: boolean;
+  answer: string;
+  suggested_tracks?: MediaTrack[];
+  playlist_name?: string;
+}
+
+export async function askMusicAssistant(
+  prompt: string,
+  opts: { currentTrack?: MediaTrack | null; lyricsLines?: string[]; createPlaylist?: boolean } = {},
+): Promise<AskMusicResponse> {
+  return apiJson("/api/v1/music/ask", {
+    method: "POST",
+    body: JSON.stringify({
+      prompt,
+      current_track: opts.currentTrack ?? undefined,
+      lyrics_lines: opts.lyricsLines ?? [],
+      create_playlist: Boolean(opts.createPlaylist),
+    }),
+  });
+}
+
+export interface AiDjCommentaryResponse {
+  ok?: boolean;
+  commentary: string;
+  audio_url?: string;
+  persona?: string;
+}
+
+export async function requestAiDjCommentary(opts: {
+  currentTrack?: MediaTrack | null;
+  nextTrack?: MediaTrack | null;
+  mood?: string;
+  persona?: string;
+  includeTts?: boolean;
+}): Promise<AiDjCommentaryResponse> {
+  return apiJson("/api/v1/music/ai-dj/commentary", {
+    method: "POST",
+    body: JSON.stringify({
+      current_track: opts.currentTrack ?? undefined,
+      next_track: opts.nextTrack ?? undefined,
+      mood: opts.mood ?? "upbeat",
+      persona: opts.persona ?? "radio_host",
+      include_tts: Boolean(opts.includeTts),
+    }),
+  });
+}
+
 export async function pushSyncOutboxBatch(ops: Array<Record<string, unknown>>): Promise<{ accepted: string[]; skipped_duplicates: string[] }> {
   return apiJson("/api/v1/sync/outbox", {
     method: "POST",

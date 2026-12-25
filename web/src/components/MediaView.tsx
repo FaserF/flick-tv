@@ -189,7 +189,7 @@ export function MediaView({
         </div>
       </header>
 
-      <MediaHubSuiteTabs activeTab={activeTab} onTabChange={onTabChange} />
+      <MediaHubSuiteTabs activeTab={activeTab} onTabChange={onTabChange} onHandoff={onHandoff} />
 
       <div className="space-y-4 border-t border-[var(--faserf-glass-border)] pt-6">
         <section className="space-y-4 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-xl">

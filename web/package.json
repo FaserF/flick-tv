@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@faserf/addon-ui": "^10.1.0",
+    "@faserf/pwa-core": "^10.2.0",
     "@faserf/tokens": "^10.0.2",
     "@faserf/ui-core": "^10.1.0",
     "framer-motion": "^11.15.0",

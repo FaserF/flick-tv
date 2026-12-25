@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   buildDefaultAudioLabConfig,
@@ -6,6 +7,7 @@ import {
   effectiveAbLoopAction,
   type AudioLabConfig,
 } from "./audioLabEngine";
+import { DualDeckStateMachine, type AutomixMode, type DeckId } from "./deckStateMachine";
 import {
   fetchLyrics,
   fetchSongMeaning,
@@ -25,95 +27,35 @@ import {
   type RepeatMode,
   type SongMeaning,
 } from "./mediaTypes";
-import { buildSignalPathReport, type SignalPathReport } from "./spectralCheck";
+import { buildSignalPathReport } from "./spectralCheck";
 import { useArtworkPalette } from "./useArtworkPalette";
-import { usePlaybackSocketSync, type SocketPhase } from "./usePlaybackSocketSync";
-import type { ArtworkPalette } from "@faserf/ui-core";
+import { usePlaybackSocketSync } from "./usePlaybackSocketSync";
+import { WebAudioDspGraph } from "./webAudioGraph";
+import {
+  readMediaStorage,
+  useMediaKeyboardShortcuts,
+  useMediaSessionSync,
+  writeMediaStorage,
+} from "./mediaPlayerHelpers";
+import type { MediaPlayerContextValue, PendingVideoSwitch } from "./mediaPlayerTypes";
+
+export type { MediaPlayerContextValue, PendingVideoSwitch } from "./mediaPlayerTypes";
 
 const APPEARANCE_KEY = "shl_media_appearance_v1";
 const RECENT_SEARCH_KEY = "shl_media_recent_searches_v1";
 
-function readStorage<T>(key: string, fallback: T): T {
-  try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeStorage(key: string, value: unknown): void {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage quota/disabled errors
-  }
-}
-
-export interface MediaPlayerContextValue {
-  currentTrack: MediaTrack | null;
-  queue: MediaTrack[];
-  queueIndex: number;
-  isPlaying: boolean;
-  isLoading: boolean;
-  positionSec: number;
-  durationSec: number;
-  volume: number;
-  muted: boolean;
-  shuffle: boolean;
-  repeat: RepeatMode;
-  likedIds: Set<string>;
-  lyrics: LyricsPayload;
-  lyricsOffsetMs: number;
-  showRomanization: boolean;
-  showTranslation: boolean;
-  meaning: SongMeaning | null;
-  trackInfo: Record<string, unknown> | null;
-  signalPath: SignalPathReport;
-  audioLab: AudioLabConfig;
-  appearance: MediaAppearancePrefs;
-  artworkPalette: ArtworkPalette;
-  socketPhase: SocketPhase;
-  immersiveOpen: boolean;
-  drawerOpen: boolean;
-  drawerTab: DrawerTab;
-  castModalOpen: boolean;
-  shortcutsOpen: boolean;
-  recentSearches: string[];
-  sleepRemainingSec: number | null;
-  playTrack: (track: MediaTrack, newQueue?: MediaTrack[]) => Promise<void>;
-  playRadioStation: (station: RadioStation) => Promise<void>;
-  togglePlayPause: () => void;
-  nextTrack: () => void;
-  prevTrack: () => void;
-  seekTo: (sec: number) => void;
-  setVolume: (vol: number) => void;
-  toggleMute: () => void;
-  toggleShuffle: () => void;
-  cycleRepeat: () => void;
-  toggleLike: (track: MediaTrack) => Promise<void>;
-  enqueueTrack: (track: MediaTrack) => void;
-  removeQueueItem: (index: number) => void;
-  reorderQueue: (fromIdx: number, toIdx: number) => void;
-  clearQueue: () => void;
-  setAudioLab: React.Dispatch<React.SetStateAction<AudioLabConfig>>;
-  setAppearance: (patch: Partial<MediaAppearancePrefs>) => void;
-  setLyricsOffsetMs: (ms: number) => void;
-  setShowRomanization: (v: boolean) => void;
-  setShowTranslation: (v: boolean) => void;
-  setImmersiveOpen: (open: boolean) => void;
-  openDrawer: (tab: DrawerTab) => void;
-  setDrawerOpen: (open: boolean) => void;
-  setCastModalOpen: (open: boolean) => void;
-  setShortcutsOpen: (open: boolean) => void;
-  recordSearch: (q: string) => void;
-  clearRecentSearches: () => void;
-}
-
 const MediaPlayerContext = createContext<MediaPlayerContextValue | null>(null);
 
 export function MediaPlayerProvider({ children }: { children: React.ReactNode }) {
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const deckARef = useRef<HTMLAudioElement | null>(null);
+  const deckBRef = useRef<HTMLAudioElement | null>(null);
+  const activeDeckRef = useRef<DeckId>("A");
+  const deckMachineRef = useRef(new DualDeckStateMachine());
+  const dspRef = useRef(new WebAudioDspGraph());
+
+  const getActiveAudio = () => (activeDeckRef.current === "A" ? deckARef.current : deckBRef.current);
+  const getStandbyAudio = () => (activeDeckRef.current === "A" ? deckBRef.current : deckARef.current);
+
   const [currentTrack, setCurrentTrack] = useState<MediaTrack | null>(null);
   const [queue, setQueue] = useState<MediaTrack[]>([]);
   const [queueIndex, setQueueIndex] = useState(0);
@@ -130,36 +72,53 @@ export function MediaPlayerProvider({ children }: { children: React.ReactNode })
   const [lyricsOffsetMs, setLyricsOffsetMs] = useState(0);
   const [showRomanization, setShowRomanization] = useState(true);
   const [showTranslation, setShowTranslation] = useState(true);
+  const [duetMode, setDuetMode] = useState(false);
   const [meaning, setMeaning] = useState<SongMeaning | null>(null);
   const [trackInfo, setTrackInfo] = useState<Record<string, unknown> | null>(null);
   const [audioLab, setAudioLab] = useState<AudioLabConfig>(() => buildDefaultAudioLabConfig());
+  const [automixMode, setAutomixMode] = useState<AutomixMode>("classic_crossfade");
+  const [crossfadeSec, setCrossfadeSec] = useState(3);
+  const [liveFft, setLiveFft] = useState<{ bins: Float32Array; sampleRateHz: number } | null>(null);
   const [appearance, setAppearanceState] = useState<MediaAppearancePrefs>(() => ({
     ...DEFAULT_APPEARANCE_PREFS,
-    ...readStorage<Partial<MediaAppearancePrefs>>(APPEARANCE_KEY, {}),
+    ...readMediaStorage<Partial<MediaAppearancePrefs>>(APPEARANCE_KEY, {}),
   }));
   const [immersiveOpen, setImmersiveOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>("queue");
   const [castModalOpen, setCastModalOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [recentSearches, setRecentSearches] = useState<string[]>(() => readStorage<string[]>(RECENT_SEARCH_KEY, []));
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => readMediaStorage<string[]>(RECENT_SEARCH_KEY, []));
   const [sleepRemainingSec, setSleepRemainingSec] = useState<number | null>(null);
+  const [pendingVideoSwitch, setPendingVideoSwitch] = useState<PendingVideoSwitch | null>(null);
 
   const { phase: socketPhase } = usePlaybackSocketSync({ enabled: true });
   const artworkPalette = useArtworkPalette(currentTrack?.artwork, appearance.accentHex, appearance.meshEnabled);
 
   useEffect(() => {
-    void fetchUserLikes()
-      .then((res) => setLikedIds(new Set((res.items ?? []).map((it) => it.id))))
-      .catch(() => undefined);
+    const dsp = dspRef.current;
+    return () => dsp.dispose();
   }, []);
 
   useEffect(() => {
-    if (audioLab.sleepTimerMinutes && audioLab.sleepTimerMinutes > 0) {
-      setSleepRemainingSec(Math.round(audioLab.sleepTimerMinutes * 60));
-    } else {
-      setSleepRemainingSec(null);
-    }
+    void fetchUserLikes().then((res) => setLikedIds(new Set((res.items ?? []).map((it) => it.id)))).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    dspRef.current.applyConfig(audioLab);
+  }, [audioLab]);
+
+  useEffect(() => {
+    if (!isPlaying) return;
+    const id = window.setInterval(() => {
+      const snap = dspRef.current.readSpectrum();
+      if (snap) setLiveFft({ bins: new Float32Array(snap.fftMagnitudesDb), sampleRateHz: snap.sampleRateHz });
+    }, 1200);
+    return () => window.clearInterval(id);
+  }, [isPlaying]);
+
+  useEffect(() => {
+    setSleepRemainingSec(audioLab.sleepTimerMinutes && audioLab.sleepTimerMinutes > 0 ? Math.round(audioLab.sleepTimerMinutes * 60) : null);
   }, [audioLab.sleepTimerMinutes]);
 
   useEffect(() => {
@@ -168,7 +127,7 @@ export function MediaPlayerProvider({ children }: { children: React.ReactNode })
       setSleepRemainingSec((prev) => {
         if (prev === null) return null;
         if (prev <= 1) {
-          audioRef.current?.pause();
+          getActiveAudio()?.pause();
           setIsPlaying(false);
           setAudioLab((cfg) => ({ ...cfg, sleepTimerMinutes: null }));
           return null;
@@ -180,16 +139,16 @@ export function MediaPlayerProvider({ children }: { children: React.ReactNode })
   }, [sleepRemainingSec !== null, isPlaying]);
 
   useEffect(() => {
-    const el = audioRef.current;
-    if (!el) return;
     const fade = sleepRemainingSec !== null ? computeSleepFadeMultiplier(sleepRemainingSec, 15) : 1;
-    el.volume = muted ? 0 : Math.max(0, Math.min(1, volume * fade));
+    const effVol = muted ? 0 : Math.max(0, Math.min(1, volume * fade));
+    if (deckARef.current) deckARef.current.volume = effVol;
+    if (deckBRef.current) deckBRef.current.volume = effVol;
   }, [volume, muted, sleepRemainingSec]);
 
   useEffect(() => {
-    const el = audioRef.current;
-    if (!el) return;
-    el.playbackRate = clampPlaybackSpeed(audioLab.speedRate);
+    const rate = clampPlaybackSpeed(audioLab.speedRate);
+    if (deckARef.current) deckARef.current.playbackRate = rate;
+    if (deckBRef.current) deckBRef.current.playbackRate = rate;
   }, [audioLab.speedRate]);
 
   const loadMetadata = useCallback(async (track: MediaTrack) => {
@@ -213,8 +172,9 @@ export function MediaPlayerProvider({ children }: { children: React.ReactNode })
   }, []);
 
   const playTrack = useCallback(
-    async (track: MediaTrack, newQueue?: MediaTrack[]) => {
+    async (track: MediaTrack, newQueue?: MediaTrack[], startSec = 0) => {
       setCurrentTrack(track);
+      setLiveFft(null);
       if (newQueue && newQueue.length > 0) {
         setQueue(newQueue);
         const idx = newQueue.findIndex((t) => t.id === track.id);
@@ -233,18 +193,41 @@ export function MediaPlayerProvider({ children }: { children: React.ReactNode })
       setIsLoading(true);
       void loadMetadata(track);
       try {
+        dspRef.current.attachDecks(deckARef.current, deckBRef.current);
+        dspRef.current.applyConfig(audioLab);
+        void dspRef.current.resume();
+
         let streamUrl = track.stream_url ? proxiedStreamUrl(track.stream_url) : "";
         if (!streamUrl) {
           const resolved = await resolveAudioStream(track);
-          const rawUrl = resolved.source?.result?.url ?? "";
-          streamUrl = proxiedStreamUrl(rawUrl);
+          streamUrl = proxiedStreamUrl(resolved.source?.result?.url ?? "");
         }
-        const el = audioRef.current;
-        if (el && streamUrl) {
-          el.src = streamUrl;
-          el.crossOrigin = "anonymous";
-          await el.play().catch(() => undefined);
-          setIsPlaying(!el.paused);
+
+        const curEl = getActiveAudio();
+        const standbyEl = getStandbyAudio();
+        const canCrossfade = Boolean(curEl && !curEl.paused && standbyEl && automixMode !== "off" && crossfadeSec > 0 && startSec === 0);
+        const targetEl = canCrossfade ? standbyEl : curEl;
+
+        if (targetEl && streamUrl) {
+          targetEl.crossOrigin = "anonymous";
+          targetEl.src = streamUrl;
+          if (startSec > 0) targetEl.currentTime = startSec;
+          await targetEl.play().catch(() => undefined);
+
+          if (canCrossfade && curEl) {
+            const sm = deckMachineRef.current;
+            sm.queueLookahead({ id: track.id, title: track.title, artist: track.artist, album: track.album, durationSec: track.duration_s ?? 180 });
+            const { effectiveCrossfadeSec } = sm.beginTransition(automixMode, crossfadeSec);
+            const nextDeck: DeckId = activeDeckRef.current === "A" ? "B" : "A";
+            dspRef.current.crossfadeTo(nextDeck, effectiveCrossfadeSec);
+            activeDeckRef.current = sm.completeSwap();
+            window.setTimeout(() => curEl.pause(), Math.max(150, effectiveCrossfadeSec * 1000));
+          } else {
+            deckMachineRef.current.loadActive({ id: track.id, title: track.title, artist: track.artist, album: track.album, durationSec: track.duration_s ?? 180 });
+            dspRef.current.crossfadeTo(activeDeckRef.current, 0);
+          }
+          setPositionSec(startSec);
+          setIsPlaying(!targetEl.paused);
         } else {
           setIsPlaying(false);
         }
@@ -254,7 +237,7 @@ export function MediaPlayerProvider({ children }: { children: React.ReactNode })
         setIsLoading(false);
       }
     },
-    [loadMetadata],
+    [audioLab, automixMode, crossfadeSec, loadMetadata],
   );
 
   const playRadioStation = useCallback(
@@ -276,8 +259,10 @@ export function MediaPlayerProvider({ children }: { children: React.ReactNode })
   );
 
   const togglePlayPause = useCallback(() => {
-    const el = audioRef.current;
+    const el = getActiveAudio();
     if (!el || !currentTrack) return;
+    dspRef.current.attachDecks(deckARef.current, deckBRef.current);
+    void dspRef.current.resume();
     if (el.paused) {
       void el.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
     } else {
@@ -289,15 +274,14 @@ export function MediaPlayerProvider({ children }: { children: React.ReactNode })
   const nextTrack = useCallback(() => {
     if (queue.length === 0) return;
     if (repeat === "one") {
-      if (audioRef.current) {
-        audioRef.current.currentTime = 0;
-        void audioRef.current.play().catch(() => undefined);
+      const el = getActiveAudio();
+      if (el) {
+        el.currentTime = 0;
+        void el.play().catch(() => undefined);
       }
       return;
     }
-    const nextIdx = shuffle
-      ? Math.floor(Math.random() * queue.length)
-      : (queueIndex + 1) % queue.length;
+    const nextIdx = shuffle ? Math.floor(Math.random() * queue.length) : (queueIndex + 1) % queue.length;
     if (!shuffle && nextIdx === 0 && repeat === "off" && queueIndex === queue.length - 1) {
       setIsPlaying(false);
       return;
@@ -308,8 +292,9 @@ export function MediaPlayerProvider({ children }: { children: React.ReactNode })
   }, [queue, queueIndex, repeat, shuffle, playTrack]);
 
   const prevTrack = useCallback(() => {
-    if (audioRef.current && audioRef.current.currentTime > 4) {
-      audioRef.current.currentTime = 0;
+    const el = getActiveAudio();
+    if (el && el.currentTime > 4) {
+      el.currentTime = 0;
       setPositionSec(0);
       return;
     }
@@ -321,7 +306,7 @@ export function MediaPlayerProvider({ children }: { children: React.ReactNode })
   }, [queue, queueIndex, playTrack]);
 
   const seekTo = useCallback((sec: number) => {
-    const el = audioRef.current;
+    const el = getActiveAudio();
     const clamped = Math.max(0, sec);
     if (el && Number.isFinite(el.duration)) el.currentTime = Math.min(el.duration, clamped);
     setPositionSec(clamped);
@@ -352,9 +337,7 @@ export function MediaPlayerProvider({ children }: { children: React.ReactNode })
     setQueue((prev) => (prev.some((t) => t.id === track.id) ? prev : [...prev, track]));
   }, []);
 
-  const removeQueueItem = useCallback((index: number) => {
-    setQueue((prev) => prev.filter((_, i) => i !== index));
-  }, []);
+  const removeQueueItem = useCallback((index: number) => setQueue((prev) => prev.filter((_, i) => i !== index)), []);
 
   const reorderQueue = useCallback((fromIdx: number, toIdx: number) => {
     setQueue((prev) => {
@@ -374,7 +357,7 @@ export function MediaPlayerProvider({ children }: { children: React.ReactNode })
   const setAppearance = useCallback((patch: Partial<MediaAppearancePrefs>) => {
     setAppearanceState((prev) => {
       const next = { ...prev, ...patch };
-      writeStorage(APPEARANCE_KEY, next);
+      writeMediaStorage(APPEARANCE_KEY, next);
       return next;
     });
   }, []);
@@ -389,89 +372,126 @@ export function MediaPlayerProvider({ children }: { children: React.ReactNode })
     if (!clean) return;
     setRecentSearches((prev) => {
       const next = [clean, ...prev.filter((item) => item.toLowerCase() !== clean.toLowerCase())].slice(0, 12);
-      writeStorage(RECENT_SEARCH_KEY, next);
+      writeMediaStorage(RECENT_SEARCH_KEY, next);
       return next;
     });
   }, []);
 
   const clearRecentSearches = useCallback(() => {
     setRecentSearches([]);
-    writeStorage(RECENT_SEARCH_KEY, []);
+    writeMediaStorage(RECENT_SEARCH_KEY, []);
   }, []);
 
-  useEffect(() => {
-    if (typeof navigator === "undefined" || !("mediaSession" in navigator) || !currentTrack) return;
-    navigator.mediaSession.metadata = new MediaMetadata({
+  const switchToVideoAt = useCallback((sec?: number) => {
+    if (!currentTrack) return;
+    getActiveAudio()?.pause();
+    setIsPlaying(false);
+    setImmersiveOpen(false);
+    setPendingVideoSwitch({
+      videoId: currentTrack.id.startsWith("yt:") ? currentTrack.id.slice(3) : undefined,
       title: currentTrack.title,
       artist: currentTrack.artist,
-      album: currentTrack.album ?? "Media Hub",
-      artwork: currentTrack.artwork ? [{ src: currentTrack.artwork, sizes: "512x512", type: "image/jpeg" }] : [],
+      positionSec: sec ?? positionSec,
     });
-    navigator.mediaSession.setActionHandler("play", togglePlayPause);
-    navigator.mediaSession.setActionHandler("pause", togglePlayPause);
-    navigator.mediaSession.setActionHandler("nexttrack", nextTrack);
-    navigator.mediaSession.setActionHandler("previoustrack", prevTrack);
-  }, [currentTrack, togglePlayPause, nextTrack, prevTrack]);
+    window.dispatchEvent(new CustomEvent("shl:switch-media-tab", { detail: { tab: "video" } }));
+  }, [currentTrack, positionSec]);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
-      if (tag === "input" || tag === "textarea" || tag === "select") return;
-      if (e.key === " ") { e.preventDefault(); togglePlayPause(); }
-      else if (e.key === "j" || e.key === "J") seekTo(positionSec - 10);
-      else if (e.key === "l" || e.key === "L") seekTo(positionSec + 10);
-      else if (e.key === "n" || e.key === "N") nextTrack();
-      else if (e.key === "p" || e.key === "P") prevTrack();
-      else if (e.key === "m" || e.key === "M") toggleMute();
-      else if (e.key === "f" || e.key === "F") setImmersiveOpen((v) => !v);
-      else if (e.key === "?") setShortcutsOpen((v) => !v);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [togglePlayPause, seekTo, positionSec, nextTrack, prevTrack, toggleMute]);
+  const clearPendingVideoSwitch = useCallback(() => setPendingVideoSwitch(null), []);
+
+  const switchToMusicFromVideo = useCallback(
+    async (payload: { videoId: string; title: string; artist: string; artwork?: string; streamUrl?: string; positionSec: number }) => {
+      const track: MediaTrack = {
+        id: `yt:${payload.videoId}`,
+        title: payload.title,
+        artist: payload.artist || "YouTube",
+        artwork: payload.artwork,
+        provider: "youtube",
+        type: "track",
+        stream_url: payload.streamUrl,
+      };
+      await playTrack(track, undefined, payload.positionSec);
+      setImmersiveOpen(true);
+      window.dispatchEvent(new CustomEvent("shl:switch-media-tab", { detail: { tab: "discover" } }));
+    },
+    [playTrack],
+  );
+
+  useMediaSessionSync({
+    track: currentTrack,
+    isPlaying,
+    onTogglePlayPause: togglePlayPause,
+    onNext: nextTrack,
+    onPrev: prevTrack,
+    onSeekBackward: () => seekTo(positionSec - 10),
+    onSeekForward: () => seekTo(positionSec + 10),
+  });
+
+  useMediaKeyboardShortcuts({
+    positionSec,
+    onTogglePlayPause: togglePlayPause,
+    onSeekTo: seekTo,
+    onNext: nextTrack,
+    onPrev: prevTrack,
+    onToggleMute: toggleMute,
+    onToggleImmersive: () => setImmersiveOpen((v) => !v),
+    onToggleShortcuts: () => setShortcutsOpen((v) => !v),
+  });
 
   const signalPath = useMemo(
     () =>
       buildSignalPathReport({
         codec: currentTrack?.codec ?? "flac",
-        sampleRateHz: currentTrack?.sample_rate_hz ?? 44_100,
+        sampleRateHz: liveFft?.sampleRateHz ?? currentTrack?.sample_rate_hz ?? 44_100,
         bitrateKbps: currentTrack?.bitrate_kbps ?? 0,
+        fftMagnitudesDb: liveFft?.bins,
       }),
-    [currentTrack],
+    [currentTrack, liveFft],
   );
+
+  const handleTimeUpdate = (deck: DeckId, e: React.SyntheticEvent<HTMLAudioElement>) => {
+    if (activeDeckRef.current !== deck) return;
+    const cur = e.currentTarget.currentTime;
+    const jumpTo = effectiveAbLoopAction(cur, audioLab.abLoop);
+    if (jumpTo !== null) {
+      e.currentTarget.currentTime = jumpTo;
+      setPositionSec(jumpTo);
+      return;
+    }
+    setPositionSec(cur);
+  };
 
   const value: MediaPlayerContextValue = {
     currentTrack, queue, queueIndex, isPlaying, isLoading, positionSec, durationSec,
     volume, muted, shuffle, repeat, likedIds, lyrics, lyricsOffsetMs,
-    showRomanization, showTranslation, meaning, trackInfo, signalPath,
-    audioLab, appearance, artworkPalette, socketPhase, immersiveOpen, drawerOpen, drawerTab,
-    castModalOpen, shortcutsOpen, recentSearches, sleepRemainingSec,
+    showRomanization, showTranslation, duetMode, meaning, trackInfo, signalPath,
+    audioLab, automixMode, crossfadeSec, appearance, artworkPalette, socketPhase,
+    immersiveOpen, drawerOpen, drawerTab, castModalOpen, shortcutsOpen,
+    recentSearches, sleepRemainingSec, pendingVideoSwitch,
     playTrack, playRadioStation, togglePlayPause, nextTrack, prevTrack, seekTo,
     setVolume, toggleMute, toggleShuffle, cycleRepeat, toggleLike,
     enqueueTrack, removeQueueItem, reorderQueue, clearQueue,
-    setAudioLab, setAppearance, setLyricsOffsetMs, setShowRomanization, setShowTranslation,
-    setImmersiveOpen, openDrawer, setDrawerOpen, setCastModalOpen, setShortcutsOpen,
-    recordSearch, clearRecentSearches,
+    setAudioLab, setAutomixMode, setCrossfadeSec, setAppearance, setLyricsOffsetMs,
+    setShowRomanization, setShowTranslation, setDuetMode, setImmersiveOpen, openDrawer,
+    setDrawerOpen, setCastModalOpen, setShortcutsOpen, recordSearch, clearRecentSearches,
+    switchToVideoAt, clearPendingVideoSwitch, switchToMusicFromVideo,
   };
 
   return (
     <MediaPlayerContext.Provider value={value}>
       {children}
       <audio
-        ref={audioRef}
+        ref={deckARef}
         className="hidden"
-        onTimeUpdate={(e) => {
-          const cur = e.currentTarget.currentTime;
-          const jumpTo = effectiveAbLoopAction(cur, audioLab.abLoop);
-          if (jumpTo !== null) {
-            e.currentTarget.currentTime = jumpTo;
-            setPositionSec(jumpTo);
-            return;
-          }
-          setPositionSec(cur);
-        }}
-        onLoadedMetadata={(e) => setDurationSec(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)}
-        onEnded={nextTrack}
+        onTimeUpdate={(e) => handleTimeUpdate("A", e)}
+        onLoadedMetadata={(e) => activeDeckRef.current === "A" && setDurationSec(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)}
+        onEnded={() => activeDeckRef.current === "A" && nextTrack()}
+      />
+      <audio
+        ref={deckBRef}
+        className="hidden"
+        onTimeUpdate={(e) => handleTimeUpdate("B", e)}
+        onLoadedMetadata={(e) => activeDeckRef.current === "B" && setDurationSec(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)}
+        onEnded={() => activeDeckRef.current === "B" && nextTrack()}
       />
     </MediaPlayerContext.Provider>
   );

@@ -1,5 +1,26 @@
-export type AppRouteId = "home" | "media" | "apps" | "antigravity" | "plugins" | "smarthome" | "hermes" | "comms" | "settings";
-export type MediaSuiteTab = "discover" | "video" | "search" | "library" | "radio" | "vault";
+// SPDX-License-Identifier: GPL-3.0-only
+export type AppRouteId =
+  | "home"
+  | "media"
+  | "apps"
+  | "antigravity"
+  | "plugins"
+  | "smarthome"
+  | "routines"
+  | "notifications"
+  | "hermes"
+  | "comms"
+  | "settings";
+export type MediaSuiteTab =
+  | "discover"
+  | "cinema"
+  | "video"
+  | "streaming"
+  | "live_offline"
+  | "search"
+  | "library"
+  | "radio"
+  | "vault";
 export type ShellMode = "music" | "hub";
 
 export interface InitialShellContext {
@@ -14,7 +35,17 @@ export interface LocationLike {
   search?: string;
 }
 
-const MEDIA_TABS: ReadonlySet<string> = new Set(["discover", "video", "search", "library", "radio", "vault"]);
+const MEDIA_TABS: ReadonlySet<string> = new Set([
+  "discover",
+  "cinema",
+  "video",
+  "streaming",
+  "live_offline",
+  "search",
+  "library",
+  "radio",
+  "vault",
+]);
 
 /**
  * Resolves the initial shell route and mode from generic hostname/path/query heuristics.

@@ -84,6 +84,12 @@ export default defineConfig({
             }
             return undefined;
           }
+          if (/[\\/]src[\\/](components[\\/]media[\\/](Cinema|WebLiveTv)|media[\\/]cinemaApi)/.test(id)) {
+            return "feature-cinema";
+          }
+          if (/[\\/]src[\\/](components[\\/]media[\\/]Video|media[\\/]video)/.test(id)) {
+            return "feature-video";
+          }
           if (/[\\/]src[\\/](components[\\/]media|media)[\\/]/.test(id)) {
             return "feature-media";
           }

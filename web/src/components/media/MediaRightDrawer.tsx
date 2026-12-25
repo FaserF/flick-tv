@@ -17,7 +17,7 @@ export function MediaRightDrawer() {
   if (!mp.drawerOpen) return null;
 
   return (
-    <aside className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-border bg-[#0c0c14]/98 text-text shadow-2xl backdrop-blur-xl">
+    <aside className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-[var(--faserf-glass-border)] bg-[var(--faserf-surface)]/95 text-[var(--faserf-text)] shadow-2xl backdrop-blur-xl">
       <div className="flex items-center justify-between border-b border-border px-3 py-2.5">
         <div className="flex gap-1">
           {TABS.map((tab) => (

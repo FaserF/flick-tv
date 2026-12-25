@@ -18,7 +18,7 @@ export const ALL_JARVIS_MINI_APPS: MiniAppDef[] = [
   { id: "monitor", title: "Monitor & Cron", subtitle: "Live services, watchdogs & scheduled jobs", endpoint: "/api/hmas/status" },
   { id: "remote_devices", title: "Remote & Phone Link", subtitle: "Notifications, SMS, calls, photos, files & screen", route: "comms" },
   { id: "agy_headless", title: "Antigravity", subtitle: "Unified sessions, fleet quotas & Code Agents", route: "antigravity" },
-  { id: "automations", title: "Automations", subtitle: "Cross-device flows, scenes & schedules", endpoint: "/api/automations" },
+  { id: "automations", title: "Automations", subtitle: "Cross-device flows, scenes & schedules", route: "routines" },
   { id: "briefings_news", title: "News & Briefings", subtitle: "Personalized reader & daily briefing", endpoint: "/api/news" },
   { id: "central_settings", title: "Settings & Pairing", subtitle: "Devices, pairing, themes & updates", route: "settings" },
   { id: "smart_home_media", title: "Home & Media", subtitle: "Rooms, TV, music & media requests", route: "smarthome" },

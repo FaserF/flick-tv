@@ -1,4 +1,4 @@
-import { Cast, Heart, ListMusic, Sliders, Volume2, VolumeX } from "lucide-react";
+import { Cast, Heart, ListMusic, PlaySquare, Sliders, Volume2, VolumeX } from "lucide-react";
 import { FloatingMiniPlayer } from "@faserf/addon-ui";
 import { useMediaPlayer } from "../../media/MediaPlayerContext";
 
@@ -36,6 +36,17 @@ export function MediaPlayerBar({ variant = "pill" }: { variant?: "pill" | "bar" 
           >
             <Heart className="h-4 w-4" fill={isLiked ? "currentColor" : "none"} />
           </button>
+          {!isRadio && (
+            <button
+              type="button"
+              aria-label="Switch to Video"
+              title="Switch to Video at current timestamp"
+              onClick={() => mp.switchToVideoAt(mp.positionSec)}
+              className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full text-[var(--faserf-text-muted)] transition hover:bg-[var(--faserf-glass-surface-2)] hover:text-[var(--faserf-accent)]"
+            >
+              <PlaySquare className="h-4 w-4" />
+            </button>
+          )}
           <button
             type="button"
             aria-label="Open Audio Lab"

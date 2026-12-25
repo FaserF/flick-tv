@@ -17,24 +17,25 @@ import {
   Tv,
 } from "lucide-react";
 import {
-  CommandPalette,
   LiquidMeshBackdrop,
   ResponsiveAppShell,
-  type AddonCommandItem,
   type DockTabItem,
   type SidebarNavGroup,
 } from "@faserf/addon-ui";
+import { GlobalCommandPalette, type PaletteNavCommand } from "./components/GlobalCommandPalette";
 import { useI18n } from "./i18n";
 import { fetchHealth, type HubHealth } from "./lib/api";
 import { resolveInitialShellContext, type AppRouteId, type MediaSuiteTab } from "./lib/routeResolver";
+import { payloadFromActivity, resolveRouteFromPayload } from "./lib/appShellHelpers";
 import { applyTheme, readStoredTheme, type ThemeMode } from "./lib/theme";
 import { useHandoffBus } from "./lib/useHandoffBus";
 import { useClipboardSync } from "./lib/useClipboardSync";
-import type { LiveActivityRecord, ProximitySuggestion, UniversalHandoffPayload } from "./lib/handoffTypes";
+import type { ProximitySuggestion, UniversalHandoffPayload } from "./lib/handoffTypes";
 import { OverviewView } from "./components/OverviewView";
 import { MediaView } from "./components/MediaView";
 import { PluginsSyncView } from "./components/PluginsSyncView";
 import { SmartHomeView } from "./components/SmartHomeView";
+import { RoutineStudioView } from "./components/RoutineStudioView";
 import { HermesView } from "./components/HermesView";
 import { CommsView } from "./components/CommsView";
 import { SuiteAppsView } from "./components/miniapps/SuiteAppsView";
@@ -56,45 +57,6 @@ import { MediaCastModal } from "./components/media/MediaCastModal";
 import { ShortcutsModal } from "./components/media/ShortcutsModal";
 
 export type RouteId = AppRouteId;
-
-const VALID_ROUTES: ReadonlySet<string> = new Set([
-  "home",
-  "media",
-  "apps",
-  "antigravity",
-  "plugins",
-  "smarthome",
-  "hermes",
-  "comms",
-  "settings",
-]);
-
-function resolveRouteFromPayload(payload: UniversalHandoffPayload): RouteId {
-  const hint = (payload.virtual_app_route ?? payload.virtual_app_id ?? "").replace(/^\/+/, "").toLowerCase();
-  if (VALID_ROUTES.has(hint)) return hint as RouteId;
-  if (payload.kind === "music_audio" || payload.kind === "cinema_video" || payload.kind === "video_youtube" || payload.kind === "live_tv") {
-    return "media";
-  }
-  if (payload.kind === "camera_stream") return "smarthome";
-  if (payload.kind === "voice_call") return "comms";
-  if (hint.includes("agy") || hint.includes("antigravity") || hint.includes("agent") || hint.includes("coding_fleet")) return "antigravity";
-  if (hint.includes("hermes") || hint.includes("chat")) return "hermes";
-  if (hint.includes("plugin")) return "plugins";
-  if (hint.includes("home") || hint.includes("smart")) return "smarthome";
-  return "home";
-}
-
-function payloadFromActivity(act: LiveActivityRecord): UniversalHandoffPayload {
-  const kind = act.kind === "media" ? "music_audio" : act.kind === "call" ? "voice_call" : "virtual_app";
-  return {
-    kind,
-    title: act.title,
-    subtitle: act.subtitle,
-    virtual_app_id: act.kind,
-    virtual_app_route: act.route ?? undefined,
-    virtual_app_state_json: act.state ? JSON.stringify(act.state) : undefined,
-  };
-}
 
 function AppShellInner() {
   const { t } = useI18n();
@@ -269,15 +231,16 @@ function AppShellInner() {
     [goMedia],
   );
 
-  const commands: AddonCommandItem[] = useMemo(
+  const commands: PaletteNavCommand[] = useMemo(
     () => [
       { id: "cmd-home", title: t("nav.home"), group: "Navigate", onSelect: () => setRoute("home") },
       ...(mediaEnabled
         ? [
-            { id: "cmd-media", title: "Media Hub · Listen Now", group: "Media", onSelect: () => goMedia("discover") },
-            { id: "cmd-search", title: "Media Hub · Search", group: "Media", onSelect: () => goMedia("search") },
-            { id: "cmd-library", title: "Media Hub · Library", group: "Media", onSelect: () => goMedia("library") },
-            { id: "cmd-radio", title: "Media Hub · Live Radio", group: "Media", onSelect: () => goMedia("radio") },
+            { id: "cmd-media", title: "Media Hub · For You", group: "Media", onSelect: () => goMedia("discover") },
+            { id: "cmd-cinema", title: "Media Hub · Cinema", group: "Media", onSelect: () => goMedia("cinema") },
+            { id: "cmd-video", title: "Media Hub · Video", group: "Media", onSelect: () => goMedia("video") },
+            { id: "cmd-streaming", title: "Media Hub · Streaming", group: "Media", onSelect: () => goMedia("streaming") },
+            { id: "cmd-live", title: "Media Hub · Live & Offline", group: "Media", onSelect: () => goMedia("live_offline") },
           ]
         : []),
       { id: "cmd-sh", title: t("nav.smarthome"), group: "Navigate", onSelect: () => setRoute("smarthome") },
@@ -390,6 +353,7 @@ function AppShellInner() {
           {route === "antigravity" && <AntigravityView onHandoff={openHandoffPicker} />}
           {route === "plugins" && <PluginsSyncView onHandoff={openHandoffPicker} />}
           {route === "smarthome" && <SmartHomeView onHandoff={openHandoffPicker} />}
+          {route === "routines" && <RoutineStudioView />}
           {route === "hermes" && <HermesView onHandoff={openHandoffPicker} />}
           {route === "comms" && <CommsView health={mergedHealth} onHandoff={openHandoffPicker} />}
           {route === "settings" && (
@@ -438,7 +402,13 @@ function AppShellInner() {
         onToggleMesh={() => mp.setAppearance({ meshEnabled: !mp.appearance.meshEnabled })}
       />
 
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} items={commands} />
+      <GlobalCommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        navCommands={commands}
+        onGoMedia={goMedia}
+        onPlayMusicTrack={(track) => void mp.playTrack(track)}
+      />
 
       <HandoffPickerModal
         open={pickerPayload !== null}

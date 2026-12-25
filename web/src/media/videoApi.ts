@@ -1,4 +1,4 @@
-import { apiJson } from "../lib/api";
+import { apiJson, apiUrl } from "../lib/api";
 import {
   DEFAULT_SPONSOR_ACTIONS,
   DEFAULT_VIDEO_SETTINGS,
@@ -111,11 +111,70 @@ export async function resolveVideo(
   );
 }
 
+export async function fetchVideoPlayback(
+  videoId: string,
+  opts: { quality?: string; codec?: string; originalAudio?: boolean; audioOnly?: boolean } = {},
+): Promise<VideoResolveResponse> {
+  return apiJson(
+    `/api/v1/video/playback/${encodeURIComponent(videoId)}${safeQuery({
+      quality: opts.quality,
+      codec: opts.codec,
+      original_audio: opts.originalAudio,
+      audio_only: opts.audioOnly,
+    })}`,
+  );
+}
+
+export async function fetchVideoPreview(videoId: string): Promise<{
+  ok: boolean;
+  video_id: string;
+  thumbnail_url: string;
+  frames: string[];
+}> {
+  return apiJson(`/api/v1/video/preview/${encodeURIComponent(videoId)}`);
+}
+
+export async function fetchVideoDeArrow(id: string): Promise<{ title?: string | null; thumbnail_url?: string | null }> {
+  return apiJson(`/api/v1/video/dearrow${safeQuery({ id })}`);
+}
+
+export async function fetchVideoRyd(id: string): Promise<{ likes: number; dislikes: number; rating?: number }> {
+  return apiJson(`/api/v1/video/ryd${safeQuery({ id })}`);
+}
+
+export async function fetchVideoSponsorBlock(id: string): Promise<{
+  video_id: string;
+  categories: string[];
+  segments: Array<{ uuid: string; category: SponsorCategory; start_sec: number; end_sec: number }>;
+}> {
+  return apiJson(`/api/v1/video/sponsorblock${safeQuery({ id })}`);
+}
+
+export async function evaluateSponsorBlock(payload: {
+  position_sec: number;
+  segments: Array<{ uuid: string; category: SponsorCategory; start_sec: number; end_sec: number }>;
+  rules?: Partial<Record<SponsorCategory, SponsorAction>>;
+}): Promise<{ action: SponsorAction | string; jump_to_sec?: number | null }> {
+  return apiJson("/api/v1/sponsorblock/evaluate", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function fetchVideoComments(
   id: string,
-  limit = 30,
-): Promise<{ video_id: string; comments: VideoComment[] }> {
-  return apiJson(`/api/v1/video/comments${safeQuery({ id, limit })}`);
+  limitOrOpts: number | { limit?: number; sort?: "top" | "newest"; continuation?: string; includeReplies?: boolean } = 30,
+): Promise<{ video_id: string; comments: VideoComment[]; continuation?: string; nextpage?: string | null }> {
+  const opts = typeof limitOrOpts === "number" ? { limit: limitOrOpts } : limitOrOpts;
+  return apiJson(
+    `/api/v1/video/comments${safeQuery({
+      id,
+      limit: opts.limit ?? 30,
+      sort: opts.sort,
+      continuation: opts.continuation,
+      include_replies: opts.includeReplies,
+    })}`,
+  );
 }
 
 export async function fetchVideoHealth(): Promise<{
@@ -152,7 +211,7 @@ export async function saveVideoSettings(settings: VideoSettingsConfig): Promise<
     const res = await apiJson<Partial<VideoSettingsConfig> & { settings?: Partial<VideoSettingsConfig> }>(
       "/api/v1/video/settings",
       {
-        method: "POST",
+        method: "PUT",
         body: JSON.stringify(merged),
       },
     );
@@ -187,7 +246,7 @@ export async function saveVideoLibrary(library: VideoLibraryState): Promise<Vide
     const res = await apiJson<Partial<VideoLibraryState> & { library?: Partial<VideoLibraryState> }>(
       "/api/v1/video/library",
       {
-        method: "POST",
+        method: "PUT",
         body: JSON.stringify(library),
       },
     );
@@ -200,6 +259,76 @@ export async function saveVideoLibrary(library: VideoLibraryState): Promise<Vide
     };
   } catch {
     return library;
+  }
+}
+
+export async function deleteVideoLibraryItem(
+  listName: keyof VideoLibraryState,
+  itemId: string,
+): Promise<VideoLibraryState> {
+  const res = await apiJson<Partial<VideoLibraryState> & { library?: Partial<VideoLibraryState> }>(
+    `/api/v1/video/library${safeQuery({ list_name: listName, item_id: itemId })}`,
+    { method: "DELETE" },
+  );
+  const payload = res.library ?? res;
+  const merged: VideoLibraryState = {
+    watch_later: Array.isArray(payload.watch_later) ? payload.watch_later : [],
+    history: Array.isArray(payload.history) ? payload.history : [],
+    bookmarks: Array.isArray(payload.bookmarks) ? payload.bookmarks : [],
+    queue: Array.isArray(payload.queue) ? payload.queue : [],
+  };
+  writeLocalVideoLibrary(merged);
+  return merged;
+}
+
+export function buildVideoProxyUrl(rawUrl: string): string {
+  if (!rawUrl) return "";
+  if (rawUrl.startsWith("/api/v1/video/proxy") || rawUrl.startsWith("./api/v1/video/proxy")) {
+    return rawUrl.startsWith("/") ? apiUrl(rawUrl) : rawUrl;
+  }
+  return apiUrl(`/api/v1/video/proxy?url=${encodeURIComponent(rawUrl)}`);
+}
+
+export function buildVideoManifestUrl(
+  videoId: string,
+  opts: { maxHeight?: number; codec?: string; originalAudio?: boolean } = {},
+): string {
+  return apiUrl(
+    `/api/v1/video/manifest/${encodeURIComponent(videoId)}.mpd${safeQuery({
+      max_height: opts.maxHeight,
+      codec: opts.codec,
+      original_audio: opts.originalAudio,
+    })}`,
+  );
+}
+
+export async function voteSponsorSegment(
+  uuid: string,
+  vote: "up" | "down",
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    return await apiJson<{ ok: boolean }>("/api/v1/sponsorblock/vote", {
+      method: "POST",
+      body: JSON.stringify({ uuid, vote: vote === "up" ? 1 : 0 }),
+    });
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "SponsorBlock vote unavailable" };
+  }
+}
+
+export async function submitSponsorSegment(payload: {
+  video_id: string;
+  category: SponsorCategory;
+  start_sec: number;
+  end_sec: number;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    return await apiJson<{ ok: boolean }>("/api/v1/sponsorblock/submit", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "SponsorBlock submit unavailable" };
   }
 }
 

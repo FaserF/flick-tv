@@ -24,15 +24,15 @@ export const ALL_SPONSOR_CATEGORIES: readonly SponsorCategory[] = [
 ] as const;
 
 export const SPONSOR_CATEGORY_META: Record<SponsorCategory, { label: string; color: string }> = {
-  sponsor: { label: "Sponsor", color: "#00d400" },
-  selfpromo: { label: "Self-Promo", color: "#ffff00" },
-  interaction: { label: "Interaction Reminder", color: "#cc00ff" },
-  intro: { label: "Intro / Intermission", color: "#00ffff" },
-  outro: { label: "Outro / Endcards", color: "#0202ed" },
-  preview: { label: "Preview / Recap", color: "#008fd6" },
-  music_offtopic: { label: "Non-Music Section", color: "#ff9900" },
-  filler: { label: "Filler / Tangent", color: "#7300ff" },
-  poi_highlight: { label: "Highlight", color: "#ff1684" },
+  sponsor: { label: "Sponsor", color: "var(--faserf-ok)" },
+  selfpromo: { label: "Self-Promo", color: "var(--faserf-warn)" },
+  interaction: { label: "Interaction Reminder", color: "var(--faserf-accent)" },
+  intro: { label: "Intro / Intermission", color: "var(--faserf-info)" },
+  outro: { label: "Outro / Endcards", color: "var(--faserf-info)" },
+  preview: { label: "Preview / Recap", color: "var(--faserf-info)" },
+  music_offtopic: { label: "Non-Music Section", color: "var(--faserf-warn)" },
+  filler: { label: "Filler / Tangent", color: "var(--faserf-text-muted)" },
+  poi_highlight: { label: "Highlight", color: "var(--faserf-err)" },
 };
 
 export interface SponsorSegment {
@@ -106,6 +106,7 @@ export interface VideoItem {
 
 export interface VideoAudioTrack {
   id: string;
+  format_id?: string;
   language: string;
   label?: string;
   is_original?: boolean;
@@ -114,8 +115,18 @@ export interface VideoAudioTrack {
   codec?: string;
 }
 
+export interface VideoSubtitleTrack {
+  id?: string;
+  language: string;
+  label?: string;
+  url: string;
+  mime_type?: string;
+  is_auto?: boolean;
+}
+
 export interface VideoStreamFormat {
   id?: string;
+  format_id?: string;
   url: string;
   mime_type: string;
   height?: number;
@@ -129,8 +140,13 @@ export interface VideoStreamFormat {
 
 export interface VideoResolveResponse {
   resolved: boolean;
+  source_tier?: string;
   video_id: string;
   stream_url: string;
+  proxy_stream_url?: string;
+  dash_manifest_url?: string;
+  manifest_url?: string;
+  hls_manifest_url?: string;
   hls_url?: string;
   mime_type: string;
   headers?: Record<string, string>;
@@ -147,7 +163,9 @@ export interface VideoResolveResponse {
   ryd?: RydData | null;
   chapters?: VideoChapter[];
   audio_tracks?: VideoAudioTrack[];
+  subtitles?: VideoSubtitleTrack[];
   formats?: VideoStreamFormat[];
+  video_streams?: VideoStreamFormat[];
   source?: string;
 }
 
