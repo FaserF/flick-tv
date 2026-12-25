@@ -352,6 +352,40 @@ object PhoneWorkspaceOps {
         return if (pruneTrailing) pruneEmptyTrailingPages(updated) else updated
     }
 
+    /**
+     * Packs movable 1x1 tiles on [pageIndex] into top-to-bottom, left-to-right free slots
+     * around anchored widgets so accidental gaps are closed in one tap.
+     */
+    fun compactPage(
+        state: PhoneWorkspaceState,
+        pageIndex: Int,
+        cols: Int,
+        rows: Int,
+    ): PhoneWorkspaceState {
+        val norm = state.normalized()
+        if (pageIndex !in 0 until norm.pageCount) return norm
+        val otherItems = norm.items.filter { it.page != pageIndex }
+        val widgets = norm.items.filter { it.page == pageIndex && it is PhoneGridItem.WidgetTile }
+        val movable = norm.items
+            .filter { it.page == pageIndex && it !is PhoneGridItem.WidgetTile }
+            .sortedWith(compareBy({ it.cellY }, { it.cellX }))
+        val placed = widgets.toMutableList()
+        for (item in movable) {
+            var target: Pair<Int, Int>? = null
+            outer@ for (y in 0 until rows) {
+                for (x in 0 until cols) {
+                    if (isAreaFree(placed, pageIndex, x, y, item.spanX, item.spanY, cols, rows)) {
+                        target = x to y
+                        break@outer
+                    }
+                }
+            }
+            val (tx, ty) = target ?: (item.cellX to item.cellY)
+            placed.add(relocate(item, pageIndex, tx, ty))
+        }
+        return norm.copy(items = otherItems + placed).normalized()
+    }
+
     private fun relocate(item: PhoneGridItem, page: Int, x: Int, y: Int): PhoneGridItem = when (item) {
         is PhoneGridItem.AppTile -> item.copy(page = page, cellX = x, cellY = y)
         is PhoneGridItem.ShortcutTile -> item.copy(page = page, cellX = x, cellY = y)

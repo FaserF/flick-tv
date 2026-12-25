@@ -20,5 +20,6 @@
     <string name="phone_pages_move_to_title">Move to page</string>
     <string name="phone_pages_move_to_action">Move to page…</string>
     <string name="phone_pages_new_page">New page</string>
+    <string name="phone_pages_clean_up">Clean up</string>
     <string name="phone_popup_work_badge">Work</string>
 </resources>

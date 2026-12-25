@@ -20,5 +20,6 @@
     <string name="phone_pages_move_to_title">Auf Seite verschieben</string>
     <string name="phone_pages_move_to_action">Auf Seite…</string>
     <string name="phone_pages_new_page">Neue Seite</string>
+    <string name="phone_pages_clean_up">Aufräumen</string>
     <string name="phone_popup_work_badge">Arbeit</string>
 </resources>

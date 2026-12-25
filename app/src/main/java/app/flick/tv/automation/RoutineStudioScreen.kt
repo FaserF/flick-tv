@@ -178,13 +178,13 @@ fun RoutineStudioScreen(
 
     val tabs = listOf(
         FaserfVirtualTab(TAB_ROUTINES, stringResource(R.string.routine_tab_routines), Icons.Rounded.Bolt, rules.count { it.enabled }),
-        FaserfVirtualTab(TAB_TEMPLATES, stringResource(R.string.routine_tab_templates), Icons.Rounded.AutoAwesome),
-        FaserfVirtualTab(TAB_HEALTH, stringResource(R.string.routine_tab_health), Icons.Rounded.HealthAndSafety),
+        FaserfVirtualTab(TAB_TEMPLATES, "Templates", Icons.Rounded.AutoAwesome),
+        FaserfVirtualTab(TAB_HEALTH, "Activity", Icons.Rounded.HealthAndSafety),
     )
 
     FaserfVirtualAppShell(
         title = stringResource(R.string.routine_studio_title),
-        subtitle = "${rules.count { it.enabled }}/${rules.size} active · ${syncStatus.compactLabel()}",
+        subtitle = "${rules.count { it.enabled }}/${rules.size} active",
         accentColor = FaserfEcoAccents.Ha.accent,
         isTv = isTv,
         onBack = onClose,
@@ -193,24 +193,16 @@ fun RoutineStudioScreen(
         selectedTabId = selectedTab,
         onSelectTab = { selectedTab = it },
         isSyncing = syncStatus.phase == FleetSyncPhase.SYNCING,
-        preferScrollableTabs = !isTv,
+        preferScrollableTabs = false,
         useTvTopPillBar = false,
-        headerBadgeSlot = {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                FaserfRoutineHeaderPill(
-                    label = stringResource(if (isAtHome) R.string.routine_status_home else R.string.routine_status_away),
-                    active = isAtHome,
-                    icon = Icons.Rounded.Home,
-                    isTv = isTv,
-                )
-                FaserfRoutineHeaderPill(
-                    label = syncStatus.compactLabel(),
-                    active = syncStatus.isHealthy,
-                    icon = if (syncStatus.isHealthy) Icons.Rounded.CloudDone else Icons.Rounded.CloudSync,
-                    isTv = isTv,
-                    onClick = { triggerFleetSync(pushLocal = true) },
-                )
-            }
+        statusChip = {
+            FaserfRoutineHeaderPill(
+                label = "${stringResource(if (isAtHome) R.string.routine_status_home else R.string.routine_status_away)} · ${syncStatus.compactLabel()}",
+                active = isAtHome || syncStatus.isHealthy,
+                icon = if (syncStatus.isHealthy) Icons.Rounded.CloudDone else Icons.Rounded.CloudSync,
+                isTv = isTv,
+                onClick = { triggerFleetSync(pushLocal = true) },
+            )
         },
         actions = {
             IconButton(
@@ -375,48 +367,74 @@ private fun RoutineGlassCard(
     onTest: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val summary = remember(rule, locale) { AutomationHumanFormatter.formatRuleSummary(rule, locale) }
     val firstTrigger = remember(rule.triggers, localeTag) {
         rule.triggers.firstOrNull()?.let { AutomationStepDescriptors.describe(it, localeTag) }
     }
     val firstAction = remember(rule.actions, localeTag) {
         rule.actions.firstOrNull()?.let { AutomationStepDescriptors.describe(it, localeTag) }
     }
-    val actions = buildList {
-        add(FaserfRoutineQuickAction("test", stringResource(R.string.routine_test), Icons.Rounded.PlayArrow, emphasized = true, onClick = onTest))
-        if (rule.isPreset) {
-            add(FaserfRoutineQuickAction("cfg", stringResource(R.string.routine_configure), Icons.Rounded.Tune, onClick = onConfigure))
-        }
-        add(FaserfRoutineQuickAction("edit", stringResource(R.string.routine_edit), Icons.Rounded.Edit, onClick = onEdit))
-        if (!rule.isPreset) {
-            add(FaserfRoutineQuickAction("del", stringResource(R.string.routine_delete), Icons.Rounded.Delete, onClick = onDelete))
+    val summary = remember(firstTrigger, firstAction, rule.conditions.size, rule.actions.size) {
+        buildString {
+            append(firstTrigger?.title ?: "Manual")
+            if (rule.conditions.isNotEmpty()) append(" (${rule.conditions.size} if)")
+            append(" → ")
+            append(firstAction?.title ?: "Action")
+            if (rule.actions.size > 1) append(" +${rule.actions.size - 1}")
         }
     }
+    val onOpen = if (rule.isPreset) onConfigure else onEdit
+    val accent = MaterialTheme.colorScheme.primary
 
-    GlassSurface(shape = RoundedCornerShape(FaserfGlass.RadiusLg), modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(rule.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-                Switch(checked = rule.enabled, onCheckedChange = onToggle)
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+    GlassSurface(
+        shape = RoundedCornerShape(FaserfGlass.RadiusLg),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(FaserfGlass.RadiusLg))
+            .let { if (isTv) it.faserfFocus(RoundedCornerShape(FaserfGlass.RadiusLg)) else it }
+            .clickable(onClick = onOpen),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (rule.enabled) accent.copy(alpha = 0.20f) else MaterialTheme.colorScheme.surfaceContainerHighest),
             ) {
-                firstTrigger?.let {
-                    FaserfRoutineHeaderPill(label = "When: ${it.title}", active = rule.enabled, icon = stepIconFor(it.iconKey), isTv = false)
-                }
-                if (rule.conditions.isNotEmpty()) {
-                    FaserfRoutineHeaderPill(label = "If: ${rule.conditions.size}", active = rule.enabled, isTv = false)
-                }
-                firstAction?.let {
-                    FaserfRoutineHeaderPill(label = "Then: ${it.title}", active = rule.enabled, icon = stepIconFor(it.iconKey), isTv = false)
-                }
+                Icon(
+                    imageVector = stepIconFor(firstTrigger?.iconKey.orEmpty()),
+                    contentDescription = null,
+                    tint = if (rule.enabled) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
             }
-            FaserfRoutineQuickActionRow(actions = actions, isTv = isTv)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    rule.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton(
+                onClick = onTest,
+                modifier = Modifier.size(36.dp).clip(CircleShape).background(accent.copy(alpha = 0.14f)),
+            ) {
+                Icon(Icons.Rounded.PlayArrow, contentDescription = stringResource(R.string.routine_test), tint = accent, modifier = Modifier.size(18.dp))
+            }
+            Switch(checked = rule.enabled, onCheckedChange = onToggle)
         }
     }
 }

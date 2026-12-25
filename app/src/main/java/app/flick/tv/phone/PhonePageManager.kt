@@ -23,10 +23,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,12 +46,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.flick.tv.R
+
+private val EditGlassSurface = Color(0xD90B1220)
+private val EditGlassCard = Color(0x22FFFFFF)
+private val EditGlassBorder = Color(0x30FFFFFF)
+private val EditGlassText = Color(0xFFF8FAFC)
+private val EditGlassMuted = Color(0xB8CBD5E1)
+private val EditGlassAccent = Color(0xFF93C5FD)
 
 /**
  * Interactive page indicator row for the Phone launcher:
@@ -109,12 +123,11 @@ fun PhonePageIndicatorRow(
 }
 
 /**
- * Edit-Mode Page Manager strip allowing users to inspect all Home pages,
- * jump between them, add a page, reorder left/right, mark the default Home page,
- * and delete pages (with item-move confirmation when non-empty).
+ * Single unified wallpaper-safe Dark Glass Edit & Page Manager sheet shown while
+ * `editMode == true` (QSB is hidden so Edit Mode stays sleek in both Light & Dark OS themes).
  */
 @Composable
-fun PhonePageManagerStrip(
+fun PhoneHomeEditCluster(
     workspace: PhoneWorkspaceState,
     currentWorkspacePage: Int,
     onSelectPage: (Int) -> Unit,
@@ -122,137 +135,118 @@ fun PhonePageManagerStrip(
     onMovePage: (from: Int, to: Int) -> Unit,
     onSetDefaultHome: (Int) -> Unit,
     onDeletePage: (pageIndex: Int, moveItemsToAdjacent: Boolean) -> Unit,
+    onCompactPage: () -> Unit = {},
+    onWallpapers: () -> Unit,
+    onWidgets: () -> Unit,
+    onHomeSettings: () -> Unit,
+    onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scheme = MaterialTheme.colorScheme
     val counts = remember(workspace.items, workspace.pageCount) {
         IntArray(workspace.pageCount).also { arr ->
             workspace.items.forEach { if (it.page in arr.indices) arr[it.page]++ }
         }
     }
     var pendingDelete by remember { mutableStateOf<Int?>(null) }
+    val activeIdx = currentWorkspacePage.coerceIn(0, (workspace.pageCount - 1).coerceAtLeast(0))
+    val isActiveHome = activeIdx == workspace.defaultHomePage
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(scheme.surfaceContainerHigh.copy(alpha = 0.94f))
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .clip(RoundedCornerShape(26.dp))
+            .background(EditGlassSurface)
+            .border(1.dp, EditGlassBorder, RoundedCornerShape(26.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        // Row 1: Compact page selector chips + inline page actions
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            for (idx in 0 until workspace.pageCount) {
-                val selected = idx == currentWorkspacePage
-                val isHome = idx == workspace.defaultHomePage
-                val count = counts.getOrElse(idx) { 0 }
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                    modifier = Modifier
-                        .width(74.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (selected) scheme.primaryContainer else scheme.surfaceContainer)
-                        .border(
-                            width = if (selected) 1.5.dp else 1.dp,
-                            color = if (selected) scheme.primary else scheme.outlineVariant.copy(alpha = 0.4f),
-                            shape = RoundedCornerShape(14.dp),
-                        )
-                        .clickable { onSelectPage(idx) }
-                        .padding(horizontal = 6.dp, vertical = 7.dp),
-                ) {
+            Row(
+                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                for (idx in 0 until workspace.pageCount) {
+                    val selected = idx == activeIdx
+                    val isHome = idx == workspace.defaultHomePage
+                    val count = counts.getOrElse(idx) { 0 }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .height(34.dp)
+                            .clip(CircleShape)
+                            .background(if (selected) EditGlassAccent.copy(alpha = 0.24f) else EditGlassCard)
+                            .border(1.dp, if (selected) EditGlassAccent else Color.Transparent, CircleShape)
+                            .clickable { onSelectPage(idx) }
+                            .padding(horizontal = 10.dp),
                     ) {
                         if (isHome) {
-                            Icon(
-                                imageVector = Icons.Rounded.Home,
-                                contentDescription = stringResource(R.string.phone_pages_home_badge),
-                                tint = scheme.primary,
-                                modifier = Modifier.size(12.dp),
-                            )
+                            Icon(Icons.Rounded.Home, contentDescription = null, tint = EditGlassAccent, modifier = Modifier.size(13.dp))
                         }
                         Text(
                             text = "${idx + 1}",
-                            color = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
+                            color = EditGlassText,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                         )
+                        if (count == 0) {
+                            Text(
+                                text = "· ${stringResource(R.string.phone_pages_empty)}",
+                                color = EditGlassMuted,
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                            )
+                        }
                     }
-                    Text(
-                        text = if (count == 0) stringResource(R.string.phone_pages_empty) else stringResource(R.string.phone_pages_items_fmt, count),
-                        color = if (selected) scheme.onPrimaryContainer.copy(alpha = 0.85f) else scheme.onSurfaceVariant,
-                        fontSize = 9.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                }
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(EditGlassCard)
+                        .border(1.dp, EditGlassAccent.copy(alpha = 0.55f), CircleShape)
+                        .clickable(onClick = onAddPage),
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.phone_pages_new_page), tint = EditGlassAccent, modifier = Modifier.size(18.dp))
                 }
             }
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .width(56.dp)
-                    .height(48.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(scheme.surfaceContainer)
-                    .border(1.dp, scheme.primary.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-                    .clickable(onClick = onAddPage),
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.phone_pages_new_page), tint = scheme.primary, modifier = Modifier.size(20.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                PageActionIcon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.phone_pages_move_left), activeIdx > 0) {
+                    onMovePage(activeIdx, activeIdx - 1)
+                }
+                PageActionIcon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.phone_pages_move_right), activeIdx < workspace.pageCount - 1) {
+                    onMovePage(activeIdx, activeIdx + 1)
+                }
+                PageActionIcon(Icons.Rounded.Home, stringResource(R.string.phone_pages_set_home), !isActiveHome, if (isActiveHome) EditGlassAccent else EditGlassText) {
+                    onSetDefaultHome(activeIdx)
+                }
+                PageActionIcon(Icons.Rounded.DeleteOutline, stringResource(R.string.phone_pages_delete), workspace.pageCount > 1, Color(0xFFFCA5A5)) {
+                    val c = counts.getOrElse(activeIdx) { 0 }
+                    if (c == 0) onDeletePage(activeIdx, false) else pendingDelete = activeIdx
+                }
             }
         }
 
-        val activeIdx = currentWorkspacePage.coerceIn(0, (workspace.pageCount - 1).coerceAtLeast(0))
-        val isActiveHome = activeIdx == workspace.defaultHomePage
+        HorizontalDivider(color = EditGlassBorder.copy(alpha = 0.5f))
+
+        // Row 2: Single clean 5-action edit bar (no duplicate +Page)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = stringResource(R.string.phone_pages_label_fmt, activeIdx + 1),
-                color = scheme.onSurface,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                PageActionIcon(
-                    icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                    label = stringResource(R.string.phone_pages_move_left),
-                    enabled = activeIdx > 0,
-                    onClick = { onMovePage(activeIdx, activeIdx - 1) },
-                )
-                PageActionIcon(
-                    icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    label = stringResource(R.string.phone_pages_move_right),
-                    enabled = activeIdx < workspace.pageCount - 1,
-                    onClick = { onMovePage(activeIdx, activeIdx + 1) },
-                )
-                PageActionIcon(
-                    icon = Icons.Rounded.Home,
-                    label = stringResource(R.string.phone_pages_set_home),
-                    enabled = !isActiveHome,
-                    tint = if (isActiveHome) scheme.primary else scheme.onSurface,
-                    onClick = { onSetDefaultHome(activeIdx) },
-                )
-                PageActionIcon(
-                    icon = Icons.Rounded.DeleteOutline,
-                    label = stringResource(R.string.phone_pages_delete),
-                    enabled = workspace.pageCount > 1,
-                    tint = if (workspace.pageCount > 1) scheme.error else scheme.onSurfaceVariant.copy(alpha = 0.4f),
-                    onClick = {
-                        val c = counts.getOrElse(activeIdx) { 0 }
-                        if (c == 0) onDeletePage(activeIdx, false) else pendingDelete = activeIdx
-                    },
-                )
-            }
+            GlassEditAction(Icons.Rounded.Wallpaper, stringResource(R.string.phone_pages_edit_wallpaper), onWallpapers)
+            GlassEditAction(Icons.Rounded.Widgets, stringResource(R.string.phone_pages_edit_widgets), onWidgets)
+            GlassEditAction(Icons.Rounded.AutoFixHigh, stringResource(R.string.phone_pages_clean_up), onCompactPage)
+            GlassEditAction(Icons.Rounded.Tune, stringResource(R.string.phone_pages_edit_settings), onHomeSettings)
+            GlassEditAction(Icons.Rounded.Check, stringResource(R.string.phone_pages_edit_done), onDone, accent = true)
         }
     }
 
@@ -283,25 +277,46 @@ fun PhonePageManagerStrip(
 }
 
 @Composable
+private fun GlassEditAction(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    accent: Boolean = false,
+) {
+    val fg = if (accent) EditGlassAccent else EditGlassText
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+    ) {
+        Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(21.dp))
+        Text(label, color = if (accent) EditGlassAccent else EditGlassMuted, fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
 private fun PageActionIcon(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     label: String,
     enabled: Boolean,
-    tint: Color = MaterialTheme.colorScheme.onSurface,
+    tint: Color = EditGlassText,
     onClick: () -> Unit,
 ) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(34.dp)
+            .size(32.dp)
             .clip(CircleShape)
             .clickable(enabled = enabled, onClick = onClick),
     ) {
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = if (enabled) tint else tint.copy(alpha = 0.35f),
-            modifier = Modifier.size(19.dp),
+            tint = if (enabled) tint else tint.copy(alpha = 0.28f),
+            modifier = Modifier.size(18.dp),
         )
     }
 }
@@ -363,41 +378,4 @@ fun PhoneMoveToPageDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
         },
     )
-}
-
-/**
- * Combined Edit-Mode cluster bundling the visual [PhonePageManagerStrip] and [PhoneHomeEditBar].
- */
-@Composable
-fun PhoneHomeEditCluster(
-    workspace: PhoneWorkspaceState,
-    currentWorkspacePage: Int,
-    onSelectPage: (Int) -> Unit,
-    onAddPage: () -> Unit,
-    onMovePage: (from: Int, to: Int) -> Unit,
-    onSetDefaultHome: (Int) -> Unit,
-    onDeletePage: (pageIndex: Int, moveItemsToAdjacent: Boolean) -> Unit,
-    onWallpapers: () -> Unit,
-    onWidgets: () -> Unit,
-    onHomeSettings: () -> Unit,
-    onDone: () -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PhonePageManagerStrip(
-            workspace = workspace,
-            currentWorkspacePage = currentWorkspacePage,
-            onSelectPage = onSelectPage,
-            onAddPage = onAddPage,
-            onMovePage = onMovePage,
-            onSetDefaultHome = onSetDefaultHome,
-            onDeletePage = onDeletePage,
-        )
-        PhoneHomeEditBar(
-            onWallpapers = onWallpapers,
-            onWidgets = onWidgets,
-            onHomeSettings = onHomeSettings,
-            onAddPage = onAddPage,
-            onDone = onDone,
-        )
-    }
 }

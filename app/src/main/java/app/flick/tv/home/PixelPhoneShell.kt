@@ -422,6 +422,7 @@ fun PixelPhoneShell(
                                                         onMovePage = { from, to -> workspaceStore.update { PhoneWorkspaceOps.movePage(it, from, to) }; pendingScrollPagerPage = to + 1 },
                                                         onSetDefaultHome = { idx -> workspaceStore.update { PhoneWorkspaceOps.setDefaultHomePage(it, idx) } },
                                                         onDeletePage = { idx, move -> workspaceStore.update { PhoneWorkspaceOps.removePage(it, idx, effectiveCols, effectiveRows, move) } },
+                                                        onCompactPage = { val p = (pagerState.currentPage - 1).coerceAtLeast(0); workspaceStore.update { PhoneWorkspaceOps.compactPage(it, p, effectiveCols, effectiveRows) } },
                                                         onWallpapers = { editMode = false; onOpenWallpaperPicker?.invoke() ?: onOpenSettings() },
                                                         onWidgets = { editMode = false; widgetFilterPkg = null; showWidgetPicker = true },
                                                         onHomeSettings = { editMode = false; onOpenHomeSettings?.invoke() ?: onOpenSettings() },
