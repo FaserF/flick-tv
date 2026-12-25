@@ -2,6 +2,7 @@
 package app.flick.tv.phone
 
 import android.app.PendingIntent
+import app.flick.tv.phone.smartspace.SmartSpaceTelemetryChip
 
 enum class AtAGlanceCardKind {
     URGENT_WARNING,
@@ -55,6 +56,8 @@ data class AtAGlanceCard(
     val pendingIntent: PendingIntent? = null,
     val isUrgent: Boolean = false,
     val providerId: SmartSpaceProviderId = SmartSpaceProviderId.WEATHER,
+    val chips: List<SmartSpaceTelemetryChip> = emptyList(),
+    val dismissible: Boolean = false,
 )
 
 data class AtAGlanceLiveInput(
@@ -102,6 +105,8 @@ data class AtAGlanceInput(
     val packageDeliveryDetail: String = "",
     val mediaNowPlayingTitle: String = "",
     val mediaNowPlayingSubtitle: String = "",
+    val catchUpNewEpisodesCount: Int = 0,
+    val catchUpNewEpisodeTitle: String = "",
     val batteryPct: Int = -1,
     val isCharging: Boolean = false,
     val chargeEtaMin: Int = -1,
@@ -121,4 +126,11 @@ data class AtAGlanceInput(
     val providerPriorities: Map<SmartSpaceProviderId, Int> = emptyMap(),
     val maxCards: Int = AtAGlanceIntelligenceEngine.MAX_CARDS,
     val showSmartHomeInlineChip: Boolean = true,
+    val hourOfDay: Int = 12,
+    val airplaneMode: Boolean = false,
+    val unreadNotificationCount: Int = 0,
+    val unreadAppLabels: List<String> = emptyList(),
+    val weatherIconHint: String = "",
+    val snoozedCardIds: Set<String> = emptySet(),
+    val tapBoosts: Map<SmartSpaceProviderId, Int> = emptyMap(),
 )

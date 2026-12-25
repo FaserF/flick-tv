@@ -2,6 +2,7 @@
 package app.flick.tv.phone
 
 import app.flick.tv.phone.smartspace.SmartSpaceCopy
+import app.flick.tv.phone.smartspace.SmartSpaceSignalsBridge
 
 /**
  * Pure, testable Universal SmartSpace priority ranker supporting 8 configurable providers,
@@ -14,6 +15,10 @@ object AtAGlanceIntelligenceEngine {
     const val PRIORITY_CONTEXT = 60
     const val PRIORITY_ANCHOR = 10
     const val MAX_CARDS = 4
+
+    /** Optional closed-loop provider names boosted from PostgreSQL 18 `habit_patterns`. */
+    @Volatile
+    var closedLoopBoostedProviders: Set<String> = emptySet()
 
     /** Maps a prioritized SmartSpace card to a Magic Cue / Pixel Screenshots `LocusId` tag. */
     fun locusTagForCard(card: AtAGlanceCard?): String = when (card?.kind) {
@@ -35,13 +40,18 @@ object AtAGlanceIntelligenceEngine {
 
         fun enabled(provider: SmartSpaceProviderId): Boolean = provider in input.enabledProviders
 
-        fun boost(provider: SmartSpaceProviderId): Int =
-            ((input.providerPriorities[provider] ?: provider.defaultPriority) - provider.defaultPriority) / 4
+        fun boost(provider: SmartSpaceProviderId): Int {
+            val base = ((input.providerPriorities[provider] ?: provider.defaultPriority) - provider.defaultPriority) / 4
+            val learned = if (provider.name in closedLoopBoostedProviders) 8 else 0
+            val tapBoost = (input.tapBoosts[provider] ?: 0).coerceIn(0, 12)
+            return base + learned + tapBoost
+        }
 
         fun addUnique(card: AtAGlanceCard) {
+            if (card.id != "anchor_date" && card.id in input.snoozedCardIds) return
             val norm = card.headline.trim().lowercase()
             if (norm.isBlank() || !seenHeadlines.add(norm)) return
-            candidates.add(card)
+            candidates.add(if (card.id == "anchor_date") card else card.copy(dismissible = true))
         }
 
         // 1. WEATHER warnings
@@ -240,7 +250,7 @@ object AtAGlanceIntelligenceEngine {
                         providerId = SmartSpaceProviderId.DEVICE_SYSTEM,
                     ),
                 )
-            } else if (input.batteryPct in 1..20 && !input.isCharging) {
+            } else if (input.batteryPct in 1..SmartSpaceSignalsBridge.LOW_BATTERY_CHIP_THRESHOLD && !input.isCharging) {
                 addUnique(
                     AtAGlanceCard(
                         id = "low_battery",
@@ -249,7 +259,7 @@ object AtAGlanceIntelligenceEngine {
                         priority = PRIORITY_LIVE - 2 + db,
                         iconKey = "battery",
                         actionKind = AtAGlanceActionKind.OPEN_OVERVIEW_SHEET,
-                        isUrgent = input.batteryPct <= 10,
+                        isUrgent = input.batteryPct <= SmartSpaceSignalsBridge.CRITICAL_BATTERY_THRESHOLD,
                         providerId = SmartSpaceProviderId.DEVICE_SYSTEM,
                     ),
                 )
@@ -290,15 +300,26 @@ object AtAGlanceIntelligenceEngine {
         }.takeIf { input.haConfigured && input.showSmartHomeInlineChip && enabled(SmartSpaceProviderId.SMART_HOME) && it.isNotEmpty() }
             ?.joinToString(" · ").orEmpty()
 
+        val hasWeather = input.weatherTempLabel.isNotBlank() && enabled(SmartSpaceProviderId.WEATHER)
         val anchorSub = buildList {
-            if (enabled(SmartSpaceProviderId.WEATHER)) {
-                if (input.weatherTempLabel.isNotBlank()) add(input.weatherTempLabel)
+            if (hasWeather) {
+                add(input.weatherTempLabel)
                 if (input.weatherConditionLabel.isNotBlank()) add(input.weatherConditionLabel)
                 if (input.weatherHighLowLabel.isNotBlank()) add(input.weatherHighLowLabel)
+            } else {
+                add(SmartSpaceSignalsBridge.timeOfDayGreeting(input.hourOfDay, de))
             }
             if (smartHomeChip.isNotBlank()) add(smartHomeChip)
             if (input.dndActive && enabled(SmartSpaceProviderId.DEVICE_SYSTEM)) add(SmartSpaceCopy.dndActive(de))
         }.joinToString(" · ")
+
+        val anchorChips = SmartSpaceSignalsBridge.buildInlineChips(input, de, maxChips = 4)
+        val anchorIconKey = SmartSpaceSignalsBridge.smartAnchorIconKey(
+            hasWeather = hasWeather,
+            hourOfDay = input.hourOfDay,
+            airplaneMode = input.airplaneMode,
+            lightsOnCount = if (input.haConfigured && enabled(SmartSpaceProviderId.SMART_HOME)) input.lightsOnCount else 0,
+        )
 
         addUnique(
             AtAGlanceCard(
@@ -307,11 +328,27 @@ object AtAGlanceIntelligenceEngine {
                 headline = input.dateLabel.ifBlank { input.timeLabel },
                 subtitle = anchorSub,
                 priority = PRIORITY_CONTEXT + 1,
-                iconKey = if (input.weatherTempLabel.isNotBlank() && enabled(SmartSpaceProviderId.WEATHER)) "weather" else "date",
+                iconKey = anchorIconKey,
                 actionKind = AtAGlanceActionKind.OPEN_AT_A_GLANCE,
                 providerId = SmartSpaceProviderId.WEATHER,
+                chips = anchorChips,
             ),
         )
+
+        if (input.unreadNotificationCount > 0 && input.aiDigestHeadline.isBlank() && enabled(SmartSpaceProviderId.MEDIA_CONTINUITY_AI)) {
+            addUnique(
+                AtAGlanceCard(
+                    id = "unread_messages",
+                    kind = AtAGlanceCardKind.AI_DIGEST,
+                    headline = SmartSpaceCopy.unreadHeadline(input.unreadNotificationCount, input.unreadAppLabels, de),
+                    subtitle = if (de) "Tippen zum Öffnen" else "Tap to review",
+                    priority = PRIORITY_CONTEXT - 1 + boost(SmartSpaceProviderId.MEDIA_CONTINUITY_AI),
+                    iconKey = "notifications",
+                    actionKind = AtAGlanceActionKind.OPEN_AI_DIGEST,
+                    providerId = SmartSpaceProviderId.MEDIA_CONTINUITY_AI,
+                ),
+            )
+        }
 
         // 10. Media / AI Digest / Hermes Tasks
         if (enabled(SmartSpaceProviderId.MEDIA_CONTINUITY_AI)) {
@@ -327,6 +364,20 @@ object AtAGlanceIntelligenceEngine {
                         priority = PRIORITY_CONTEXT - 3 + mb,
                         iconKey = "digest",
                         actionKind = AtAGlanceActionKind.OPEN_AI_DIGEST,
+                        providerId = SmartSpaceProviderId.MEDIA_CONTINUITY_AI,
+                    ),
+                )
+            }
+            if (input.catchUpNewEpisodesCount > 0 || input.catchUpNewEpisodeTitle.isNotBlank()) {
+                addUnique(
+                    AtAGlanceCard(
+                        id = "catch_up_new_ep",
+                        kind = AtAGlanceCardKind.MEDIA_PLAYING,
+                        headline = SmartSpaceCopy.newEpisodes(input.catchUpNewEpisodesCount.coerceAtLeast(1), input.catchUpNewEpisodeTitle.trim(), de),
+                        subtitle = if (de) "Jellyfin · Neue Folge" else "Jellyfin · Catch Up",
+                        priority = PRIORITY_CONTEXT - 3 + mb,
+                        iconKey = "media",
+                        actionKind = AtAGlanceActionKind.OPEN_MEDIA,
                         providerId = SmartSpaceProviderId.MEDIA_CONTINUITY_AI,
                     ),
                 )

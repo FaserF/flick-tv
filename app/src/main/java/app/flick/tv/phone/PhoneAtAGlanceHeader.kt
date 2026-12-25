@@ -7,6 +7,11 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.provider.AlarmClock
 import android.provider.CalendarContract
+import android.provider.Settings
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -72,7 +77,12 @@ import app.flick.tv.EcosystemOverlay
 import app.flick.tv.FlickApplication
 import app.flick.tv.R
 import app.flick.tv.phone.smartspace.AtAGlanceOverviewSheet
+import app.flick.tv.phone.smartspace.SmartSpaceChipAction
+import app.flick.tv.phone.smartspace.SmartSpaceGlassCard
 import app.flick.tv.phone.smartspace.SmartSpacePalette
+import app.flick.tv.phone.smartspace.SmartSpacePersonalizationStore
+import app.flick.tv.phone.smartspace.SmartSpaceSignalsBridge
+import app.flick.tv.phone.smartspace.SmartSpaceTelemetryChip
 import app.flick.tv.phone.smartspace.SystemSignalsCollector
 import app.flick.tv.phone.smartspace.rememberSmartSpacePalette
 import app.flick.tv.weather.WeatherReading
@@ -118,11 +128,26 @@ fun PhoneAtAGlanceHeader(
     val context = LocalContext.current
     val german = remember { Locale.getDefault().language == "de" }
     val store = remember(context) { DiscoverAndSmartSpaceStore.get(context) }
+    val personalizationStore = remember(context) { SmartSpacePersonalizationStore.get(context) }
+    val personalizationState by personalizationStore.state.collectAsStateWithLifecycle()
     val smartCfg by store.smartSpace.collectAsStateWithLifecycle()
     val palette = rememberSmartSpacePalette(smartCfg.surfaceStyle)
     var showOverview by remember { mutableStateOf(false) }
     var overviewCustomize by remember { mutableStateOf(false) }
     var flashlightOn by remember { mutableStateOf(false) }
+    var resumeTick by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                resumeTick += 1
+                personalizationStore.refreshPruned()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     var dateLabel by remember { mutableStateOf(OsDateTimeFormat.formatShortDate(context, Date())) }
     var timeLabel by remember { mutableStateOf(OsDateTimeFormat.formatTime(context, Date())) }
@@ -147,7 +172,7 @@ fun PhoneAtAGlanceHeader(
         onDispose { runCatching { context.unregisterReceiver(receiver) } }
     }
 
-    LaunchedEffect(haEntities.size) {
+    LaunchedEffect(haEntities.size, resumeTick) {
         calendarSummary = LocalCalendarAndContactsProvider.summarizeCombinedCalendar(context = context, locale = Locale.getDefault())
             ?: haEntities.firstOrNull { it.domain == "calendar" && it.state.equals("on", true) }?.let {
                 SmartCalendarSummary(it.detail.ifBlank { it.name }, it.name, badge = "HA", accentHex = "#818CF8")
@@ -156,6 +181,10 @@ fun PhoneAtAGlanceHeader(
 
     val phonePrefs by PhoneLauncherPrefsStore.get(context).state.collectAsStateWithLifecycle()
     val rawLiveUpdates by LauncherNotificationListenerService.liveUpdates.collectAsStateWithLifecycle()
+    val notificationBadges by LauncherNotificationListenerService.badges.collectAsStateWithLifecycle()
+    val unreadSummary = remember(notificationBadges) {
+        SmartSpaceSignalsBridge.resolveAppLabels(context, notificationBadges.values)
+    }
     val liveUpdates = if (phonePrefs.liveUpdatesEnabled) rawLiveUpdates else emptyList()
     val signals = remember(timeLabel, liveUpdates, flashlightOn) {
         SystemSignalsCollector.collect(context, liveUpdates, flashlightOn)
@@ -183,15 +212,20 @@ fun PhoneAtAGlanceHeader(
     val topBt = signals.bluetoothDevices.firstOrNull { it.batteryPct in 0..100 }
     val topHaAlert = haSnapshot.alerts.firstOrNull()
 
+    val catchUpItems = remember { de.faserf.common.JellyfinRecommendationEngine.peekCached().filter { it.hasNewEpisodesWithin30d || it.newRegularEpisodeCount > 0 } }
+    val hourOfDay = remember(timeLabel, resumeTick) { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
+    val snoozedIds = remember(personalizationState, resumeTick) { personalizationState.activeSnoozedIds() }
+    val tapBoosts = remember(personalizationState) { personalizationState.tapBoosts() }
     val cards = remember(
-        dateLabel, timeLabel, tempLabel, hiLoLabel, weather, haConfigured, haSnapshot, topHaAlert,
+        dateLabel, timeLabel, tempLabel, hiLoLabel, weather, haWeather, haConfigured, haSnapshot, topHaAlert,
         aiLabel, calendarSummary, liveUpdates, agyAlerts, signals, topDigest, digestExtra,
-        playerState?.isPlaying, playerState?.track?.title, smartCfg, german,
+        playerState?.isPlaying, playerState?.track?.title, catchUpItems, smartCfg, german,
+        hourOfDay, unreadSummary, snoozedIds, tapBoosts,
     ) {
         AtAGlanceIntelligenceEngine.buildCards(
             AtAGlanceInput(
                 dateLabel = dateLabel, timeLabel = timeLabel,
-                weatherTempLabel = tempLabel, weatherConditionLabel = weather?.condition?.label.orEmpty(),
+                weatherTempLabel = tempLabel, weatherConditionLabel = weather?.condition?.label ?: haWeather?.state.orEmpty().takeUnless { it == "unavailable" }.orEmpty(),
                 weatherHighLowLabel = hiLoLabel, weatherWarning = weather?.derivedWarning.orEmpty(),
                 haConfigured = haConfigured, haAlertTitle = topHaAlert?.title.orEmpty(), haAlertDetail = topHaAlert?.detail.orEmpty(),
                 agyPendingApprovals = agyAlerts, lightsOnCount = haSnapshot.lightsOnCount,
@@ -210,12 +244,21 @@ fun PhoneAtAGlanceHeader(
                 packageDeliveryTitle = topPkg?.title.orEmpty(), packageDeliveryDetail = topPkg?.detail.orEmpty(),
                 mediaNowPlayingTitle = if (playerState?.isPlaying == true) playerState.track?.title.orEmpty() else "",
                 mediaNowPlayingSubtitle = if (playerState?.isPlaying == true) playerState.track?.artist.orEmpty() else "",
+                catchUpNewEpisodesCount = catchUpItems.sumOf { it.newRegularEpisodeCount.coerceAtLeast(1) },
+                catchUpNewEpisodeTitle = catchUpItems.firstOrNull()?.title.orEmpty(),
                 batteryPct = signals.batteryPct, isCharging = signals.isCharging, chargeEtaMin = signals.chargeRemainingMin,
                 btDeviceName = topBt?.name.orEmpty(), btDeviceBatteryPct = topBt?.batteryPct ?: -1,
                 flashlightOn = signals.flashlightOn, dndActive = signals.dndActive,
                 german = german, enabledProviders = smartCfg.enabledProviders,
                 providerPriorities = smartCfg.providerPriorities, maxCards = smartCfg.maxCards,
                 showSmartHomeInlineChip = smartCfg.showSmartHomeInlineChip,
+                hourOfDay = hourOfDay,
+                airplaneMode = signals.airplaneMode,
+                unreadNotificationCount = unreadSummary.totalCount,
+                unreadAppLabels = unreadSummary.topApps,
+                weatherIconHint = haWeather?.state.orEmpty(),
+                snoozedCardIds = snoozedIds,
+                tapBoosts = tapBoosts,
             ),
         )
     }
@@ -241,6 +284,7 @@ fun PhoneAtAGlanceHeader(
     }
 
     val onCardTap: (AtAGlanceCard) -> Unit = { card ->
+        personalizationStore.recordTap(card.providerId)
         when (card.actionKind) {
             AtAGlanceActionKind.OPEN_PENDING_INTENT -> runCatching { card.pendingIntent?.send() }.onFailure { showOverview = true; overviewCustomize = false }
             AtAGlanceActionKind.OPEN_CALENDAR -> runCatching {
@@ -260,6 +304,45 @@ fun PhoneAtAGlanceHeader(
         }
     }
 
+    val onChipTap: (SmartSpaceTelemetryChip) -> Unit = { chip ->
+        when (chip.action) {
+            SmartSpaceChipAction.OPEN_SMART_HOME -> {
+                personalizationStore.recordTap(SmartSpaceProviderId.SMART_HOME)
+                onOpenAtAGlance()
+            }
+            SmartSpaceChipAction.OPEN_NOTIFICATIONS -> {
+                personalizationStore.recordTap(SmartSpaceProviderId.MEDIA_CONTINUITY_AI)
+                eco?.openOverlay(EcosystemOverlay.AiNotificationHub())
+            }
+            SmartSpaceChipAction.OPEN_BATTERY -> {
+                personalizationStore.recordTap(SmartSpaceProviderId.DEVICE_SYSTEM)
+                runCatching { context.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    .onFailure { overviewCustomize = false; showOverview = true }
+            }
+            SmartSpaceChipAction.OPEN_AIRPLANE -> {
+                personalizationStore.recordTap(SmartSpaceProviderId.DEVICE_SYSTEM)
+                runCatching { context.startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    .onFailure { overviewCustomize = false; showOverview = true }
+            }
+            SmartSpaceChipAction.OPEN_ALARM -> {
+                personalizationStore.recordTap(SmartSpaceProviderId.CALENDAR_ALARM)
+                runCatching { context.startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+            SmartSpaceChipAction.OPEN_CALENDAR -> {
+                personalizationStore.recordTap(SmartSpaceProviderId.CALENDAR_ALARM)
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, CalendarContract.CONTENT_URI.buildUpon().appendPath("time").build()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+            SmartSpaceChipAction.OPEN_WEATHER -> {
+                personalizationStore.recordTap(SmartSpaceProviderId.WEATHER)
+                onOpenDiscover?.invoke() ?: run { overviewCustomize = false; showOverview = true }
+            }
+            SmartSpaceChipAction.OPEN_HERMES -> {
+                personalizationStore.recordTap(SmartSpaceProviderId.MEDIA_CONTINUITY_AI)
+                onOpenHermes?.invoke() ?: eco?.openOverlay(EcosystemOverlay.Agents())
+            }
+        }
+    }
+
     val hAlign = if (smartCfg.alignment == SmartSpaceAlignment.CENTER) Alignment.CenterHorizontally else Alignment.Start
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = 6.dp),
@@ -276,12 +359,29 @@ fun PhoneAtAGlanceHeader(
         }
         HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth()) { page ->
             val card = cards.getOrNull(page) ?: return@HorizontalPager
-            SmartSpaceCardSurface(
-                card = card, weather = weather, clockStyle = clockStyle, timeLabel = timeLabel,
-                surfaceStyle = smartCfg.surfaceStyle, alignment = smartCfg.alignment, fontScale = smartCfg.fontScale,
-                palette = palette, onClick = { onCardTap(card) },
-                onLongClick = { overviewCustomize = true; showOverview = true },
-            )
+            if (smartCfg.surfaceStyle == SmartSpaceSurfaceStyle.RICH_SMART_CARD) {
+                SmartSpaceGlassCard(
+                    card = card,
+                    weather = weather,
+                    clockStyle = clockStyle,
+                    timeLabel = timeLabel,
+                    fontScale = smartCfg.fontScale,
+                    palette = palette,
+                    onClick = { onCardTap(card) },
+                    onLongClick = { overviewCustomize = true; showOverview = true },
+                    onChipClick = onChipTap,
+                    onDismissCard = if (card.dismissible) {
+                        { personalizationStore.snoozeCard(card.id) }
+                    } else null,
+                )
+            } else {
+                SmartSpaceCardSurface(
+                    card = card, weather = weather, clockStyle = clockStyle, timeLabel = timeLabel,
+                    surfaceStyle = smartCfg.surfaceStyle, alignment = smartCfg.alignment, fontScale = smartCfg.fontScale,
+                    palette = palette, onClick = { onCardTap(card) },
+                    onLongClick = { overviewCustomize = true; showOverview = true },
+                )
+            }
         }
         if (cards.size > 1) {
             Row(

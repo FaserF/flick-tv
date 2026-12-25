@@ -74,4 +74,31 @@ object SmartSpaceCopy {
 
     fun steps(count: Int, german: Boolean): String =
         if (german) "$count Schritte" else "$count steps"
+
+    fun newEpisodes(count: Int, title: String, german: Boolean): String = when {
+        title.isNotBlank() && german -> "Neue Folge · $title"
+        title.isNotBlank() -> "New episode · $title"
+        german && count == 1 -> "1 neue Folge verfügbar"
+        german -> "$count neue Folgen verfügbar"
+        count == 1 -> "1 new episode ready"
+        else -> "$count new episodes ready"
+    }
+
+    fun airplaneMode(german: Boolean): String =
+        if (german) "Flugmodus" else "Flight mode"
+
+    fun batteryPct(pct: Int): String = "$pct%"
+
+    fun unreadChip(count: Int, german: Boolean): String =
+        if (german) "$count ungelesen" else "$count unread"
+
+    fun unreadHeadline(count: Int, topApps: List<String>, german: Boolean): String {
+        val base = if (german) {
+            if (count == 1) "1 ungelesene Nachricht" else "$count ungelesene Nachrichten"
+        } else {
+            if (count == 1) "1 unread message" else "$count unread messages"
+        }
+        val apps = topApps.filter { it.isNotBlank() }.take(2).joinToString(", ")
+        return if (apps.isNotBlank()) "$base · $apps" else base
+    }
 }
