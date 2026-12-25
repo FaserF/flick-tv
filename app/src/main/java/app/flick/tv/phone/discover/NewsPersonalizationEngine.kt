@@ -54,12 +54,16 @@ object NewsPersonalizationEngine {
             }
             val freshness = (24f - ageHours * 0.5f).coerceAtLeast(0f)
             val breaking = if (art.isBreaking) 6f else 0f
-            val topicBoost = (profile.topicWeights[art.topicId.lowercase()] ?: 0f).coerceIn(-12f, 20f)
-            val sourceBoost = (profile.sourceWeights[art.sourceName.lowercase()] ?: 0f).coerceIn(-16f, 20f)
-            val kwBoost = extractKeywords(art.title)
+            val rawSource = profile.sourceWeights[art.sourceName.lowercase()] ?: 0f
+            val isSuppressedSource = rawSource <= -8f
+            val sourceBoost = rawSource.coerceIn(-24f, 20f)
+            val rawTopic = (profile.topicWeights[art.topicId.lowercase()] ?: 0f).coerceIn(-12f, 20f)
+            val topicBoost = if (isSuppressedSource) rawTopic.coerceAtMost(0f) else rawTopic
+            val rawKw = extractKeywords(art.title)
                 .sumOf { (profile.keywordWeights[it] ?: 0f).toDouble() }
                 .toFloat()
                 .coerceIn(-10f, 15f)
+            val kwBoost = if (isSuppressedSource) rawKw.coerceAtMost(0f) else rawKw
             art to (freshness + breaking + topicBoost + sourceBoost + kwBoost)
         }.toMutableList()
 

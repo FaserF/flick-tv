@@ -160,6 +160,7 @@ internal fun ContinueCard(
     var seerrArtFailed by remember(item.id, item.title) { mutableStateOf(false) }
     LaunchedEffect(item.id, item.title, activeUrl == null, ecoCfg) {
         if (activeUrl == null && ecoCfg != null && seerrArtUrl == null && !seerrArtFailed) {
+            kotlinx.coroutines.delay(260L)
             val found = de.faserf.common.SeerrWallpaperEngine.resolveArtworkUrl(ecoCfg, item.title)
             if (found != null) seerrArtUrl = found else seerrArtFailed = true
         }
@@ -180,6 +181,7 @@ internal fun ContinueCard(
             cfg.omdbApiKey.isNotBlank() ||
             cfg.mdblistApiKey.isNotBlank()
         if (hasAnySource) {
+            kotlinx.coroutines.delay(260L)
             ratings = de.faserf.common.MediaRatingsEngine.resolveRatings(cfg, item.title)
         }
     }

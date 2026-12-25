@@ -110,14 +110,14 @@ internal fun shouldCollapseActiveTab(isActive: Boolean, isFocused: Boolean = fal
 internal fun topBarGradientStops(isScrolled: Boolean): Array<Pair<Float, Color>> =
     if (isScrolled) {
         arrayOf(
-            0.0f to Color(0xB8020617),
-            0.72f to Color(0x4D020617),
+            0.0f to Color(0x8C020617),
+            0.60f to Color(0x3D020617),
             1.0f to Color.Transparent,
         )
     } else {
         arrayOf(
-            0.0f to Color(0x66020617),
-            0.65f to Color(0x1E020617),
+            0.0f to Color(0x55020617),
+            0.60f to Color(0x1C020617),
             1.0f to Color.Transparent,
         )
     }

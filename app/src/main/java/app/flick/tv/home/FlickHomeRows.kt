@@ -154,9 +154,10 @@ internal fun LazyListScope.renderFlickHomeRows(
                 }
             }
             "your_apps" -> item(key = "apps-dock") {
+                val animRowAlpha by animateFloatAsState(rowAlpha, tween(180, easing = de.faserf.designsystem.motion.FaserfMotion.EaseEmphasized), label = "appsRowAlpha")
                 Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.graphicsLayer { alpha = rowAlpha }.padding(vertical = rowVPad)
+                    modifier = Modifier.graphicsLayer { alpha = animRowAlpha }.padding(vertical = rowVPad)
                         .onFocusChanged { if (it.hasFocus) ctx.onActiveRowChange("your_apps") },
                 ) {
                     Row(
@@ -225,9 +226,10 @@ internal fun LazyListScope.renderFlickHomeRows(
             }
             "tv_inputs" -> if (!ctx.child && ctx.tvInputs.isNotEmpty()) {
                 item(key = "tv-inputs") {
+                    val animRowAlpha by animateFloatAsState(rowAlpha, tween(180, easing = de.faserf.designsystem.motion.FaserfMotion.EaseEmphasized), label = "inputsRowAlpha")
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.graphicsLayer { alpha = rowAlpha }.padding(vertical = rowVPad)
+                        modifier = Modifier.graphicsLayer { alpha = animRowAlpha }.padding(vertical = rowVPad)
                             .onFocusChanged { if (it.hasFocus) ctx.onActiveRowChange("tv_inputs") },
                     ) {
                         Text(stringResource(R.string.tv_row_inputs), fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
@@ -260,9 +262,10 @@ internal fun LazyListScope.renderFlickHomeRows(
                     val filteredRecs = remember(ctx.jellyfinRecs, selectedPreset) {
                         EveningQuickPresets.filterItems(ctx.jellyfinRecs, selectedPreset)
                     }
+                    val animRowAlpha by animateFloatAsState(rowAlpha, tween(180, easing = de.faserf.designsystem.motion.FaserfMotion.EaseEmphasized), label = "jfRowAlpha")
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.graphicsLayer { alpha = rowAlpha }.padding(vertical = rowVPad)
+                        modifier = Modifier.graphicsLayer { alpha = animRowAlpha }.padding(vertical = rowVPad)
                             .onFocusChanged { if (it.hasFocus) ctx.onActiveRowChange("jellyfin_recs") },
                     ) {
                         Text(stringResource(R.string.tv_row_for_you_jellyfin), fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
@@ -291,9 +294,10 @@ internal fun LazyListScope.renderFlickHomeRows(
                     val seerrStore = remember(seerrCtx) { de.faserf.common.EcosystemConfigStore.get(seerrCtx) }
                     var dismissedIds by remember { mutableStateOf(emptySet<String>()) }
                     val visibleSeerr = remember(ctx.seerrTrending, dismissedIds) { ctx.seerrTrending.filterNot { "${it.mediaType}:${it.id}" in dismissedIds } }
+                    val animRowAlpha by animateFloatAsState(rowAlpha, tween(180, easing = de.faserf.designsystem.motion.FaserfMotion.EaseEmphasized), label = "seerrRowAlpha")
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.graphicsLayer { alpha = rowAlpha }.padding(vertical = rowVPad)
+                        modifier = Modifier.graphicsLayer { alpha = animRowAlpha }.padding(vertical = rowVPad)
                             .onFocusChanged { if (it.hasFocus) ctx.onActiveRowChange("seerr_trending") },
                     ) {
                         Text(stringResource(R.string.tv_row_trending_seerr), fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
@@ -420,9 +424,10 @@ private fun MediaContinueRow(
     ctx: FlickHomeRowContext,
     isChannel: Boolean = false,
 ) {
+    val animRowAlpha by animateFloatAsState(rowAlpha, tween(180, easing = de.faserf.designsystem.motion.FaserfMotion.EaseEmphasized), label = "contRowAlpha")
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.graphicsLayer { alpha = rowAlpha }.padding(vertical = rowVPad)
+        modifier = Modifier.graphicsLayer { alpha = animRowAlpha }.padding(vertical = rowVPad)
             .onFocusChanged { if (it.hasFocus) ctx.onActiveRowChange(rowKey) },
     ) {
         Text(title, fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = ctx.rowStartPad))

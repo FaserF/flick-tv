@@ -110,6 +110,7 @@ object UnifiedContinueMerger {
         videoItems: List<VideoHubItem>,
         recentTracks: List<PlaybackTrack>,
         limit: Int = 16,
+        badgeMappingSpec: String = de.faserf.common.JellyfinLibraryBadgeMapper.DEFAULT_MAPPING_SPEC,
     ): List<UnifiedMinusOneMediaItem> {
         val out = mutableListOf<UnifiedMinusOneMediaItem>()
         val seen = mutableSetOf<String>()
@@ -118,11 +119,13 @@ object UnifiedContinueMerger {
             if (seen.add("${item.kind}:${item.title.trim().lowercase()}")) out.add(item)
         }
         cinemaEntries.take(8).forEach { e ->
+            val libBadge = de.faserf.common.JellyfinLibraryBadgeMapper.resolveJellyfinBadge(e.libraryName, badgeMappingSpec)
+            val resolvedSubtitle = listOf(libBadge, e.subtitle.ifBlank { e.badgeLabel }).filter { it.isNotBlank() }.joinToString(" · ")
             addUnique(
                 UnifiedMinusOneMediaItem(
                     id = "cw_${e.id}",
                     title = e.title,
-                    subtitle = e.subtitle.ifBlank { e.badgeLabel.ifBlank { "Continue · Cinema" } },
+                    subtitle = resolvedSubtitle,
                     imageUrl = e.imageUrl.takeIf { it.isNotBlank() },
                     kind = "cinema",
                     payloadId = e.id,

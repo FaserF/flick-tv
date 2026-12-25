@@ -2,6 +2,13 @@
 package app.flick.tv.media
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -283,7 +290,17 @@ fun UnifiedMediaVirtualAppScreen(
                     },
                 )
             } else {
-                when (activeTab) {
+                androidx.compose.animation.AnimatedContent(
+                    targetState = activeTab,
+                    transitionSpec = {
+                        val dir = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                        (fadeIn(tween(190, easing = de.faserf.designsystem.motion.FaserfMotion.EaseEmphasized)) +
+                            slideInHorizontally(de.faserf.designsystem.motion.FaserfMotion.spatialStandard()) { dir * (it / 18) }) togetherWith
+                            (fadeOut(tween(130)) + slideOutHorizontally(tween(150)) { -dir * (it / 24) })
+                    },
+                    label = "media_tab_transition",
+                ) { tab ->
+                when (tab) {
                     UnifiedMediaTab.FOR_YOU -> UnifiedMediaForYouTab(
                         ecosystem = ecosystem,
                         isTv = isTv,
@@ -325,6 +342,7 @@ fun UnifiedMediaVirtualAppScreen(
                         if (liveOfflineMode == "downloads") OfflineDownloadsTab(offlineStore)
                         else LiveTvEpgTab(coordinator, onTuneChannel = launchChannel)
                     }
+                }
                 }
             }
         }

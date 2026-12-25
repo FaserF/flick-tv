@@ -151,14 +151,6 @@ fun FlickScreen(
     LaunchedEffect(activeRowKey) {
         if (activeRowKey !in setOf("continue_watching", "jellyfin_recs", "seerr_trending")) onContinueFocus(null)
     }
-    LaunchedEffect(homeListState, activeRowKey) {
-        snapshotFlow {
-            val onFirstRow = activeRowKey == visibleRowKeys.firstOrNull()
-            onFirstRow || (homeListState.firstVisibleItemIndex == 0 && homeListState.firstVisibleItemScrollOffset < 220)
-        }
-            .distinctUntilChanged()
-            .collect(onHeroMetaVisible)
-    }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -218,6 +210,14 @@ fun FlickScreen(
     }
     val visibleRowKeys = remember(orderedRows, hiddenRows, child, state.settings.showContinue, smartFeed.isNotEmpty(), state.continueItems.isNotEmpty(), jellyfinRecs.isNotEmpty(), seerrTrending.isNotEmpty(), videoSubscriptions.isNotEmpty(), videoRecommended.isNotEmpty(), state.previewChannels.isNotEmpty(), tvInputIds.isNotEmpty()) {
         computeVisibleHomeRowKeys(orderedRows, hiddenRows, child, state.settings.showContinue, smartFeed.isNotEmpty(), state.continueItems.isNotEmpty(), jellyfinRecs.isNotEmpty(), seerrTrending.isNotEmpty(), videoSubscriptions.isNotEmpty(), videoRecommended.isNotEmpty(), state.previewChannels.isNotEmpty(), tvInputIds.isNotEmpty())
+    }
+    LaunchedEffect(homeListState, activeRowKey, visibleRowKeys) {
+        snapshotFlow {
+            val onFirstRow = activeRowKey == visibleRowKeys.firstOrNull()
+            onFirstRow || (homeListState.firstVisibleItemIndex == 0 && homeListState.firstVisibleItemScrollOffset < 220)
+        }
+            .distinctUntilChanged()
+            .collect(onHeroMetaVisible)
     }
     fun rowStartKey(rowKey: String): String? = resolveRowStartKey(
         rowKey, displayedApps, state.continueItems, smartFeed, state.previewChannels,

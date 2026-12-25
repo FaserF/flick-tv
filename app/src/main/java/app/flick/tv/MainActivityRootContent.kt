@@ -60,6 +60,8 @@ import de.faserf.feature.pixelai.LauncherAppFunctionsBridge
 import de.faserf.settingsui.SettingsSchema
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @Composable
@@ -109,14 +111,17 @@ internal fun MainActivityRootContent(
         }
         PlaybackSideEffects(ecosystem = ecosystem, ecoCfg = ecoCfg)
         OmniRouteSyncEffect(ecoCfg = ecoCfg)
-        val playerUiForLifecycle by ecosystem.playbackController.uiState.collectAsStateWithLifecycle()
+        val isPlayingForLifecycleFlow = remember(ecosystem.playbackController) {
+            ecosystem.playbackController.uiState.map { it.isPlaying }.distinctUntilChanged()
+        }
+        val isPlayingMediaOnTv by isPlayingForLifecycleFlow.collectAsStateWithLifecycle(initialValue = false)
         app.flick.tv.updates.LauncherStartupLifecycleEffect(
             activity = activity,
             ecosystem = ecosystem,
             ecoCfg = ecoCfg,
             ecoOverlay = ecoOverlay,
             updateController = runtime.updates,
-            isPlayingMediaOnTv = playerUiForLifecycle.isPlaying,
+            isPlayingMediaOnTv = isPlayingMediaOnTv,
         )
         val actions = remember(model, sounds) { createMainActivityActions(activity, model, runtime, launchers) }
         val feedback = remember(model, sounds) { { sounds.play(model.state.value.settings.navigationSound) } }
@@ -135,7 +140,16 @@ internal fun MainActivityRootContent(
             Density(baseDensity.density, baseDensity.fontScale * effectiveTextScale)
         }
         val localizedContext = remember(activity, ecoCfg.appLanguage) { activity.withAppLocale(ecoCfg.appLanguage) }
-        val detectedGlassTier = rememberAdaptiveGlassTier()
+        val isPhoneDevice = remember(activity, ecoCfg.formFactorOverride) {
+            DeviceModeHelper.isPhoneMode(activity, ecoCfg.formFactorOverride)
+        }
+        val detectedGlassTier = if (isPhoneDevice) {
+            rememberAdaptiveGlassTier()
+        } else {
+            remember(activity, ecoCfg.oledBlackoutEnabled) {
+                de.faserf.designsystem.tv.detectTvGraphicsTier(activity, isOledMode = ecoCfg.oledBlackoutEnabled).toGlassTier()
+            }
+        }
         var activeGlassTier by remember(detectedGlassTier) { mutableStateOf(detectedGlassTier) }
         val frameGovernor = remember(detectedGlassTier) { FrameTimeGovernor(initialTier = detectedGlassTier) }
         val morphOrigins = remember { MorphOriginRegistry() }

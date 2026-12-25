@@ -29,4 +29,18 @@ class UnifiedCarouselKitTest {
         state.clampTo(2)
         assertTrue(state.index in 0 until 2)
     }
+
+    @Test
+    fun poolAsHeroItemsPrependsDistinctCurrentAsAmbient() {
+        val items = de.faserf.common.UnifiedWallpaperStore.poolAsHeroItems(
+            currentUrl = "https://example.com/custom.jpg",
+            currentTitle = "Custom",
+            currentCredit = "Credit",
+        )
+        assertTrue(items.isNotEmpty())
+        assertEquals("https://example.com/custom.jpg", items.first().backdropUrl)
+        assertEquals("Custom", items.first().title)
+        assertEquals("Credit", items.first().overview)
+        assertEquals("ambient", items.first().source)
+    }
 }

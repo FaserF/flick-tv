@@ -60,8 +60,9 @@ internal fun LauncherBackdropHost(
     val glassTier = LocalFaserfGlassTier.current
     val isOledZeroBlur = glassTier == FaserfGlassTier.OLED_ZERO_BLUR
 
-    LaunchedEffect(staticBgUrl) {
-        if (!staticBgUrl.isNullOrBlank()) {
+    LaunchedEffect(staticBgUrl, isPhoneMode) {
+        if (isPhoneMode && !staticBgUrl.isNullOrBlank()) {
+            delay(500L)
             val seeds = WallpaperPaletteExtractor.extractSeeds(context, staticBgUrl)
             if (seeds.isNotEmpty()) MaterialYouPrefsStore.get(context).setExtractedSeeds(seeds)
         }
@@ -188,4 +189,4 @@ internal fun LauncherBackdropHost(
     }
 }
 
-private const val BACKDROP_FOCUS_DEBOUNCE_MS = 120L
+private const val BACKDROP_FOCUS_DEBOUNCE_MS = 350L

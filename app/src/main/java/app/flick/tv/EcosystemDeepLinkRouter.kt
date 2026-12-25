@@ -107,7 +107,7 @@ internal object EcosystemDeepLinkRouter {
                     EcosystemOverlay.Media(
                         initialTab = tab,
                         initialItemId = itemId,
-                        initialServerId = serverId,
+                        serverId = serverId,
                         initialVideoId = videoId,
                     ),
                     standalone,

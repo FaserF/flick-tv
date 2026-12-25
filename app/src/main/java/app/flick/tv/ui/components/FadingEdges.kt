@@ -31,7 +31,8 @@ fun Modifier.horizontalFadingEdges(
     endFade: Dp = 40.dp,
 ): Modifier = composed {
     val glassTier = LocalFaserfGlassTier.current
-    if (glassTier == FaserfGlassTier.TV_TONAL_GLASS || glassTier == FaserfGlassTier.OLED_ZERO_BLUR) {
+    val tvTier = de.faserf.designsystem.tv.LocalFaserfTvGraphicsTier.current
+    if (!tvTier.supportsRenderEffectBlur || glassTier == FaserfGlassTier.TV_TONAL_GLASS || glassTier == FaserfGlassTier.OLED_ZERO_BLUR) {
         return@composed this
     }
     val startFraction by animateFloatAsState(

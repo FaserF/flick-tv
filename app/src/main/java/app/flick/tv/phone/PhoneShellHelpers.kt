@@ -18,10 +18,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -191,5 +194,71 @@ fun rememberPhonePostureViewport(
             fontScale = density.fontScale, isTvHardware = isTvHardware,
             formFactorOverride = formFactorOverride, foldPosture = posture,
         )
+    }
+}
+
+/** Animated footer cluster hosting the floating mini-player and unified dark-glass edit controls. */
+@Composable
+fun PhoneHomeFooterCluster(
+    editMode: Boolean,
+    playbackController: de.faserf.mediahub.controller.FaserfPlaybackController?,
+    glassTier: de.faserf.designsystem.glass.FaserfGlassTier,
+    workspace: PhoneWorkspaceState,
+    currentWorkspacePage: Int,
+    effectiveCols: Int,
+    effectiveRows: Int,
+    useSideDockRail: Boolean,
+    minusOneProgressProvider: () -> Float,
+    onExpandPlayer: () -> Unit,
+    onSelectPage: (Int) -> Unit,
+    onAddPage: () -> Unit,
+    onMovePage: (Int, Int) -> Unit,
+    onSetDefaultHome: (Int) -> Unit,
+    onDeletePage: (Int, Boolean) -> Unit,
+    onCompactPage: () -> Unit,
+    onWallpapers: () -> Unit,
+    onWidgets: () -> Unit,
+    onHomeSettings: () -> Unit,
+    onDone: () -> Unit,
+    dockBlock: @Composable (Boolean) -> Unit,
+) {
+    androidx.compose.foundation.layout.Column(
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+        modifier = androidx.compose.ui.Modifier.graphicsLayer {
+            val m = minusOneProgressProvider()
+            alpha = (1f - m * 1.15f).coerceIn(0f, 1f)
+            translationY = m * 90.dp.toPx()
+        },
+    ) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible = playbackController != null && !editMode,
+            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)) +
+                androidx.compose.animation.expandVertically(de.faserf.designsystem.motion.FaserfMotion.spatialStandard()),
+            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150)) +
+                androidx.compose.animation.shrinkVertically(de.faserf.designsystem.motion.FaserfMotion.spatialStandard()),
+        ) {
+            playbackController?.let { pc ->
+                de.faserf.mediahub.phone.ImmersiveMiniPlayer(
+                    controller = pc, tier = glassTier,
+                    onExpand = onExpandPlayer,
+                    modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = editMode,
+            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)) +
+                androidx.compose.animation.expandVertically(de.faserf.designsystem.motion.FaserfMotion.spatialStandard()),
+            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150)) +
+                androidx.compose.animation.shrinkVertically(de.faserf.designsystem.motion.FaserfMotion.spatialStandard()),
+        ) {
+            PhoneHomeEditCluster(
+                workspace = workspace, currentWorkspacePage = currentWorkspacePage,
+                onSelectPage = onSelectPage, onAddPage = onAddPage, onMovePage = onMovePage,
+                onSetDefaultHome = onSetDefaultHome, onDeletePage = onDeletePage, onCompactPage = onCompactPage,
+                onWallpapers = onWallpapers, onWidgets = onWidgets, onHomeSettings = onHomeSettings, onDone = onDone,
+            )
+        }
+        if (!useSideDockRail) dockBlock(false)
     }
 }

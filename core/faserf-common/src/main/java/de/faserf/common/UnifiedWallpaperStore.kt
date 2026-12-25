@@ -176,6 +176,9 @@ object UnifiedWallpaperStore {
             SeerrWallpaperItem(
                 id = "ambient_$idx",
                 title = title,
+                year = "",
+                rating = "",
+                genres = emptyList(),
                 overview = credit,
                 backdropUrl = url,
                 recommendedFor = "AMBIENT 4K",
@@ -188,6 +191,9 @@ object UnifiedWallpaperStore {
                 SeerrWallpaperItem(
                     id = "ambient_current",
                     title = currentTitle.ifBlank { "Featured Wallpaper" },
+                    year = "",
+                    rating = "",
+                    genres = emptyList(),
                     overview = currentCredit.ifBlank { "4K Ambient" },
                     backdropUrl = currentUrl,
                     recommendedFor = "AMBIENT 4K",

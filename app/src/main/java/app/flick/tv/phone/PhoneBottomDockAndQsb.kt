@@ -329,7 +329,11 @@ fun PhoneBottomDockAndQsb(
             }
         }
 
-        if (!editMode) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible = !editMode,
+            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)) + androidx.compose.animation.expandVertically(de.faserf.designsystem.motion.FaserfMotion.spatialStandard()),
+            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150)) + androidx.compose.animation.shrinkVertically(de.faserf.designsystem.motion.FaserfMotion.spatialStandard()),
+        ) {
         ExpressiveSearchPill(
             text = "",
             placeholder = stringResource(R.string.phone_qsb_search_placeholder),

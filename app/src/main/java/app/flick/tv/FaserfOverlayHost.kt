@@ -46,6 +46,8 @@ import de.faserf.designsystem.tv.TvPipMode
 import de.faserf.designsystem.tv.rememberTvGraphicsCapabilityTier
 import de.faserf.pluginstore.PluginStoreAdaptiveHost
 import de.faserf.pluginstore.PluginStoreTab
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -141,10 +143,7 @@ internal fun FaserfOverlayHost(
 
     androidx.compose.runtime.CompositionLocalProvider(LocalFaserfTvGraphicsTier provides tvTier) {
     ProvideFaserfTvPivotScroll(anchorFraction = 0.35f) {
-    app.flick.tv.ui.PredictiveBackScrubContainer(
-        enabled = ecoOverlay != EcosystemOverlay.None,
-        onBack = dismissOverlay,
-    ) {
+    androidx.activity.compose.BackHandler(enabled = ecoOverlay != EcosystemOverlay.None, onBack = dismissOverlay)
     FaserfOverlayContainer(
         applySafeInsets = !isTv,
         applyImePadding = true,
@@ -154,8 +153,12 @@ internal fun FaserfOverlayHost(
         AnimatedContent(
             targetState = ecoOverlay,
             transitionSpec = {
-                (fadeIn(FaserfMotion.fastTween()) + scaleIn(FaserfMotion.containerMorph(), initialScale = 0.94f)) togetherWith
-                    (fadeOut(FaserfMotion.fastTween()) + scaleOut(FaserfMotion.predictiveBack(), targetScale = 0.96f))
+                if (initialState == EcosystemOverlay.None || targetState == EcosystemOverlay.None) {
+                    androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                } else {
+                    (fadeIn(androidx.compose.animation.core.tween(220, easing = FaserfMotion.EaseEmphasized)) + scaleIn(FaserfMotion.spatialStandard(), initialScale = 0.96f)) togetherWith
+                        fadeOut(androidx.compose.animation.core.tween(160))
+                }
             },
             label = "faserf_overlay_route_transition",
         ) { target ->
@@ -223,6 +226,7 @@ internal fun FaserfOverlayHost(
                             controller = ecosystem.playbackController,
                             tier = glassTier,
                             configStore = ecosystem.configStore,
+                            isTv = isTv,
                             onBack = dismissOverlay,
                             onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
                         )
@@ -466,7 +470,7 @@ internal fun FaserfOverlayHost(
                     contentAlignment = androidx.compose.ui.Alignment.Center,
                 ) { Text(if (activeDockedVideo.isPlaying) "PLAYING" else "PAUSED") }
             }
-        } } } } } } }
+        } } } } } }
 
     pendingPairing?.let { req ->
         AlertDialog(
@@ -477,11 +481,14 @@ internal fun FaserfOverlayHost(
             dismissButton = { TextButton(onClick = { ecosystem.answerCastPairing(false) }) { Text(stringResource(R.string.cast_pairing_reject)) } },
         )
     }
-    val pb by ecosystem.playbackController.uiState.collectAsState()
+    val isPlayingHudFlow = remember(ecosystem.playbackController) {
+        ecosystem.playbackController.uiState.map { it.isPlaying }.distinctUntilChanged()
+    }
+    val isPlayingHud by isPlayingHudFlow.collectAsState(initial = false)
     DebugHudOverlay(
         versionName = BuildConfig.VERSION_NAME,
         isTv = isTv,
         serverUrl = ecoCfg.mediaHubUrl,
-        playbackLabel = if (pb.isPlaying) "PLAY" else "IDLE",
+        playbackLabel = if (isPlayingHud) "PLAY" else "IDLE",
     )
 }

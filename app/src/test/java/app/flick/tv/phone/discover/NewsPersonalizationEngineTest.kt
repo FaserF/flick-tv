@@ -17,6 +17,7 @@ class NewsPersonalizationEngineTest {
     ): NewsArticle = NewsArticle(
         id = id,
         title = title,
+        summary = "",
         url = "https://example.com/$id",
         sourceName = source,
         topicId = topic,

@@ -96,12 +96,13 @@ class PhoneDrawerMotion(
         val start = currentFraction()
         isDragging = false
         dragOverride.floatValue = -1f
+        val clampedVel = initialVelocity.coerceIn(-6f, 8f)
         scope.launch {
             if (start != progress.value) progress.snapTo(start)
             progress.animateTo(
                 targetValue = 1f,
-                initialVelocity = initialVelocity,
-                animationSpec = spring(dampingRatio = 0.94f, stiffness = 580f),
+                initialVelocity = clampedVel,
+                animationSpec = spring(dampingRatio = 0.88f, stiffness = 300f),
             )
         }
     }
@@ -110,12 +111,13 @@ class PhoneDrawerMotion(
         val start = currentFraction()
         isDragging = false
         dragOverride.floatValue = -1f
+        val clampedVel = initialVelocity.coerceIn(-8f, 6f)
         scope.launch {
             if (start != progress.value) progress.snapTo(start)
             progress.animateTo(
                 targetValue = 0f,
-                initialVelocity = initialVelocity,
-                animationSpec = spring(dampingRatio = 0.96f, stiffness = 650f),
+                initialVelocity = clampedVel,
+                animationSpec = spring(dampingRatio = 0.92f, stiffness = 330f),
             )
         }
     }
@@ -152,16 +154,21 @@ class PhoneDrawerMotion(
         }
     }
 
-    /** Zero coroutine allocation per 120Hz pointer frame. */
+    /** Zero coroutine allocation per 120Hz pointer frame; cancels any running settle spring on grab. */
     fun snapDrag(deltaY: Float) {
-        if (!isDragging) isDragging = true
-        val shiftRangePx = (screenHeightPx() * 0.46f).coerceAtLeast(280f)
+        if (!isDragging) {
+            isDragging = true
+            if (progress.isRunning) {
+                scope.launch { progress.stop() }
+            }
+        }
+        val shiftRangePx = (screenHeightPx() * 0.66f).coerceAtLeast(340f)
         val cur = currentFraction()
         dragOverride.floatValue = (cur - deltaY / shiftRangePx).coerceIn(0f, 1f)
     }
 
-    fun settle(velocityYPxPerSec: Float, flickThresholdPxPerSec: Float = 950f) {
-        val shiftRangePx = (screenHeightPx() * 0.46f).coerceAtLeast(280f)
+    fun settle(velocityYPxPerSec: Float, flickThresholdPxPerSec: Float = 720f) {
+        val shiftRangePx = (screenHeightPx() * 0.66f).coerceAtLeast(340f)
         val normalizedVel = -velocityYPxPerSec / shiftRangePx
         val shouldOpen = shouldSettleDrawerOpen(currentFraction(), velocityYPxPerSec, flickThresholdPxPerSec)
         if (shouldOpen) open(normalizedVel) else close(normalizedVel)
@@ -210,7 +217,7 @@ fun isRecentsHoldEligible(
 fun shouldSettleDrawerOpen(
     fraction: Float,
     velocityYPxPerSec: Float,
-    flickThresholdPxPerSec: Float = 950f,
+    flickThresholdPxPerSec: Float = 720f,
 ): Boolean = when {
     -velocityYPxPerSec > flickThresholdPxPerSec -> true
     velocityYPxPerSec > flickThresholdPxPerSec -> false
@@ -234,7 +241,7 @@ fun Modifier.phoneHomeGestures(
     onDrawerDragStart: () -> Unit,
     canTriggerRecentsHold: () -> Boolean = { true },
 ): Modifier = this.pointerInput(Unit) {
-    val flickThresholdPx = 380.dp.toPx()
+    val flickThresholdPx = 260.dp.toPx()
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
         if (!canStartGesture()) return@awaitEachGesture

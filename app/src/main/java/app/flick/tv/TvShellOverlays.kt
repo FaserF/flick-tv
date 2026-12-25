@@ -95,7 +95,11 @@ internal fun TvShellOverlays(
         )
     }
 
-    AnimatedVisibility(visible = showNowPlaying, enter = fadeIn(FaserfMotion.fastTween()), exit = fadeOut(FaserfMotion.fastTween())) {
+    AnimatedVisibility(
+        visible = showNowPlaying,
+        enter = fadeIn(androidx.compose.animation.core.tween(220, easing = FaserfMotion.EaseEmphasized)) + androidx.compose.animation.scaleIn(FaserfMotion.spatialStandard(), initialScale = 0.95f),
+        exit = fadeOut(androidx.compose.animation.core.tween(160)) + androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(160), targetScale = 0.97f),
+    ) {
         GlobalNowPlayingOverlay(controller = ecosystem.playbackController, onDismiss = { onShowNowPlaying(false) })
     }
 
@@ -103,8 +107,8 @@ internal fun TvShellOverlays(
     LaunchedEffect(selectedMediaDetail) { if (selectedMediaDetail != null) retainedDetail = selectedMediaDetail }
     AnimatedVisibility(
         visible = selectedMediaDetail != null,
-        enter = fadeIn(FaserfMotion.fastTween()),
-        exit = fadeOut(FaserfMotion.fastTween()),
+        enter = fadeIn(androidx.compose.animation.core.tween(220, easing = FaserfMotion.EaseEmphasized)) + androidx.compose.animation.scaleIn(FaserfMotion.spatialStandard(), initialScale = 0.95f),
+        exit = fadeOut(androidx.compose.animation.core.tween(160)) + androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(160), targetScale = 0.97f),
     ) {
         val detail = selectedMediaDetail ?: retainedDetail ?: return@AnimatedVisibility
         MediaDetailOverlay(

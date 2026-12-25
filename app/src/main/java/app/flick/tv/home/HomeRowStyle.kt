@@ -34,6 +34,6 @@ internal fun resolveRowVisualStyle(
         appTileWidthDp = if (compactTiles) 120 else 142,
         mediaCardWidthDp = 214,
         verticalPaddingDp = 8,
-        cardFocusedScale = 1.14f,
+        cardFocusedScale = 1.09f,
     )
 }

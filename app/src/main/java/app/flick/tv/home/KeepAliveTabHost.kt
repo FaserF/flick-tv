@@ -50,9 +50,12 @@ fun KeepAliveTabHost(
         lastOrdinal = selectedTab.ordinal
         visited.remove(selectedTab)
         visited.add(selectedTab)
-        while (visited.size > maxTabs) {
-            val evictIdx = visited.indexOfFirst { it != selectedTab }
-            if (evictIdx >= 0) visited.removeAt(evictIdx) else break
+        if (visited.size > maxTabs) {
+            kotlinx.coroutines.delay(250L)
+            while (visited.size > maxTabs) {
+                val evictIdx = visited.indexOfFirst { it != selectedTab }
+                if (evictIdx >= 0) visited.removeAt(evictIdx) else break
+            }
         }
     }
 
@@ -67,28 +70,32 @@ fun KeepAliveTabHost(
 
     Box(modifier = modifier.fillMaxSize()) {
         visited.forEach { tab ->
-            val isActive = tab == selectedTab
-            val alpha by animateFloatAsState(
-                targetValue = if (isActive) 1f else 0f,
-                animationSpec = FaserfMotion.focusGlide(),
-                label = "tab_alpha_${tab.name}",
-            )
-            val tx by animateFloatAsState(
-                targetValue = if (isActive) 0f else (-direction * 32f),
-                animationSpec = FaserfMotion.focusGlide(),
-                label = "tab_tx_${tab.name}",
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .zIndex(if (isActive) 1f else 0f)
-                    .graphicsLayer {
-                        this.alpha = alpha
-                        translationX = tx
-                    }
-                    .focusProperties { canFocus = isActive },
-            ) {
-                content(tab, isActive)
+            androidx.compose.runtime.key(tab) {
+                val isActive = tab == selectedTab
+                var mountedActive by remember { androidx.compose.runtime.mutableStateOf(isActive && visited.size == 1) }
+                LaunchedEffect(isActive) { mountedActive = isActive }
+                val alpha by animateFloatAsState(
+                    targetValue = if (mountedActive) 1f else 0f,
+                    animationSpec = androidx.compose.animation.core.tween(220, easing = FaserfMotion.EaseEmphasized),
+                    label = "tab_alpha_${tab.name}",
+                )
+                val tx by animateFloatAsState(
+                    targetValue = if (mountedActive) 0f else (direction * 28f),
+                    animationSpec = FaserfMotion.focusGlide(),
+                    label = "tab_tx_${tab.name}",
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .zIndex(if (isActive) 1f else 0f)
+                        .graphicsLayer {
+                            this.alpha = alpha
+                            translationX = tx
+                        }
+                        .focusProperties { canFocus = isActive },
+                ) {
+                    content(tab, isActive)
+                }
             }
         }
     }

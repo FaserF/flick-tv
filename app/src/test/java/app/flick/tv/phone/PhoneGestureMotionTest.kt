@@ -18,8 +18,8 @@ class PhoneGestureMotionTest {
     @Test
     fun snapDragTracksFingerAndClampsBounds() = runTest {
         val motion = PhoneDrawerMotion(this) { 1000f }
-        // Pixel shiftRangePx = max(280f, 1000f * 0.46f) = 460f
-        motion.snapDrag(-230f)
+        // Pixel shiftRangePx = max(340f, 1000f * 0.66f) = 660f
+        motion.snapDrag(-330f)
         advanceUntilIdle()
         assertEquals(0.5f, motion.currentFraction(), 0.001f)
 
@@ -83,17 +83,17 @@ class PhoneGestureMotionTest {
         assertEquals(Offset.Zero, ignored)
         assertEquals(1.0f, motion.currentFraction(), 0.001f)
 
-        // At top: post-scroll down MUST consume and drag drawer closed (shiftRange = 460f)
+        // At top: post-scroll down MUST consume and drag drawer closed (shiftRange = 660f)
         atTop = true
-        val consumed = conn.onPostScroll(Offset.Zero, Offset(0f, 230f), NestedScrollSource.UserInput)
+        val consumed = conn.onPostScroll(Offset.Zero, Offset(0f, 330f), NestedScrollSource.UserInput)
         advanceUntilIdle()
-        assertEquals(230f, consumed.y, 0.001f)
+        assertEquals(330f, consumed.y, 0.001f)
         assertEquals(0.5f, motion.currentFraction(), 0.001f)
 
         // While partially open, pre-scroll consumes drag directly
-        val pre = conn.onPreScroll(Offset(0f, -115f), NestedScrollSource.UserInput)
+        val pre = conn.onPreScroll(Offset(0f, -165f), NestedScrollSource.UserInput)
         advanceUntilIdle()
-        assertEquals(-115f, pre.y, 0.001f)
+        assertEquals(-165f, pre.y, 0.001f)
         assertEquals(0.75f, motion.currentFraction(), 0.001f)
     }
 
@@ -145,7 +145,7 @@ class PhoneGestureMotionTest {
         val motion = PhoneDrawerMotion(this) { 1000f }
 
         // Partial drag must reset to closed (0f)
-        motion.snapDrag(-184f)
+        motion.snapDrag(-264f)
         assertEquals(0.4f, motion.currentFraction(), 0.001f)
         motion.resetIfPartial()
         advanceUntilIdle()

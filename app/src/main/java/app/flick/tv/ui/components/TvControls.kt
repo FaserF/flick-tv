@@ -51,7 +51,8 @@ fun TvFocusSurface(
 ) {
     val interactions = interactionSource ?: remember { MutableInteractionSource() }
     val glassTier = LocalFaserfGlassTier.current
-    val useGlow = glassTier == FaserfGlassTier.ULTRA_LENS || glassTier == FaserfGlassTier.FROST_BLUR
+    val tvTier = de.faserf.designsystem.tv.LocalFaserfTvGraphicsTier.current
+    val useGlow = tvTier.supportsFocusGlow && (glassTier == FaserfGlassTier.ULTRA_LENS || glassTier == FaserfGlassTier.FROST_BLUR)
     var isFocused by remember { mutableStateOf(false) }
     val zModifier = modifier.onFocusChanged { isFocused = it.isFocused }.zIndex(if (isFocused) 10f else 0f)
     Surface(

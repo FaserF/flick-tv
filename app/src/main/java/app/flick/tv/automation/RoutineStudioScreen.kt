@@ -249,7 +249,22 @@ fun RoutineStudioScreen(
                 }
             }
 
-            when (selectedTab) {
+            androidx.compose.animation.AnimatedContent(
+                targetState = selectedTab,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                transitionSpec = {
+                    val dir = if (targetState >= initialState) 1 else -1
+                    val spec = de.faserf.designsystem.motion.FaserfMotion.spatialStandard<androidx.compose.ui.unit.IntOffset>()
+                    androidx.compose.animation.ContentTransform(
+                        targetContentEnter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(190, easing = de.faserf.designsystem.motion.FaserfMotion.EaseEmphasized)) +
+                            androidx.compose.animation.slideInHorizontally(spec) { dir * (it / 18) },
+                        initialContentExit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(130)) +
+                            androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(150)) { -dir * (it / 24) },
+                    )
+                },
+                label = "routine_tab_transition",
+            ) { tab ->
+            when (tab) {
                 TAB_ROUTINES -> RoutinesListTab(
                     rules = filteredRules,
                     selectedCategory = selectedCategory,
@@ -276,7 +291,7 @@ fun RoutineStudioScreen(
                         engine.deleteRule(rule.id)
                         AutomationRuntimeBridge.syncMonitors()
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxSize(),
                 )
                 TAB_TEMPLATES -> TemplatesAndHermesAiTab(
                     locale = autoLocale,
@@ -288,7 +303,7 @@ fun RoutineStudioScreen(
                     },
                     onConfigurePreset = { wizardRule = it },
                     onCustomizePreset = { editingRule = it.copy(enabled = true) },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxSize(),
                 )
                 TAB_HEALTH -> HealthAndSyncTab(
                     history = history,
@@ -296,8 +311,9 @@ fun RoutineStudioScreen(
                     isTv = isTv,
                     onPull = { triggerFleetSync(pushLocal = false) },
                     onPush = { triggerFleetSync(pushLocal = true) },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxSize(),
                 )
+            }
             }
         }
     }

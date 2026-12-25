@@ -433,6 +433,7 @@ fun UnifiedFaserfSettingsHost(
             onDismiss = { editingLibraryBadges = false },
             onSave = { newSpec ->
                 configStore.update { it.copy(jellyfinLibraryBadgeMappings = newSpec) }
+                videoSettingsScope.launch { eco?.unifiedContinueRepo?.refresh() }
                 editingLibraryBadges = false
                 onMessage("Library badge mapping saved")
             },

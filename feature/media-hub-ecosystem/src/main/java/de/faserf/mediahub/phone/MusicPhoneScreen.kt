@@ -2,6 +2,7 @@
 package de.faserf.mediahub.phone
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -266,7 +267,21 @@ fun MusicPhoneScreen(
                 when {
                     showPluginsSheet && configStore != null -> de.faserf.mediahub.ui.MusicExtensionsStoreView(configStore = configStore)
                     showQueueSheet -> QueueList(ui.queue, ui.track?.id, controller, onDone = { showQueueSheet = false })
-                    activeTab == MusicPhoneTab.DISCOVER -> {
+                    else -> androidx.compose.animation.AnimatedContent(
+                        targetState = activeTab,
+                        transitionSpec = {
+                            val dir = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                            (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(190, easing = de.faserf.designsystem.motion.FaserfMotion.EaseEmphasized)) +
+                                androidx.compose.animation.slideInHorizontally(de.faserf.designsystem.motion.FaserfMotion.spatialStandard()) { dir * (it / 18) })
+                                .togetherWith(
+                                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(130)) +
+                                        androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(150)) { -dir * (it / 24) },
+                                )
+                        },
+                        label = "music_tab_transition",
+                    ) { tab ->
+                    when (tab) {
+                    MusicPhoneTab.DISCOVER -> {
                         val combined = (moodTracks +
                             ui.providerShelves.flatMap { s -> s.items.map { it.toPlaybackTrack() } } +
                             ui.homeShelves.flatMap { it.items } +
@@ -334,12 +349,12 @@ fun MusicPhoneScreen(
                             }
                         }
                     }
-                    activeTab == MusicPhoneTab.LIBRARY -> PhoneLibraryTab(
+                    MusicPhoneTab.LIBRARY -> PhoneLibraryTab(
                         controller = controller,
                         onOpenCollection = { col -> activeCollection = col },
                     )
-                    activeTab == MusicPhoneTab.RADIO -> PhoneRadioTab(controller = controller)
-                    activeTab == MusicPhoneTab.SEARCH -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MusicPhoneTab.RADIO -> PhoneRadioTab(controller = controller)
+                    MusicPhoneTab.SEARCH -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         FaserfGlassSearchBar(
                             query = searchQuery,
                             onQueryChange = { searchQuery = it },
@@ -354,6 +369,8 @@ fun MusicPhoneScreen(
                             onPlayNext = controller::playNext,
                             onAddToQueue = controller::addToQueue,
                         )
+                    }
+                    }
                     }
                 }
             }
