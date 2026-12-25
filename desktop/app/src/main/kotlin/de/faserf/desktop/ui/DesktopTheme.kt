@@ -21,13 +21,11 @@ import androidx.compose.ui.unit.dp
 import de.faserf.desktop.shell.FaserfDesktopPalette
 import de.faserf.desktop.shell.FaserfDesktopTheme
 import de.faserf.desktop.shell.FaserfGlassCard
-import de.faserf.desktop.shell.LocalFaserfDesktopSpatialDepthMode
 import de.faserf.desktop.shell.LocalFaserfPalette
 import de.faserf.desktop.style.DesktopWallpaperStyleStore
 import de.faserf.tokens.FaserfDarkColors
 import de.faserf.tokens.FaserfEcoAccents
 import de.faserf.tokens.FaserfLightColors
-import de.faserf.tokens.SpatialDepthMode
 import de.faserf.wallpaperstyle.MaterialYouThemeMode
 import de.faserf.wallpaperstyle.MaterialYouTonalEngine
 
@@ -161,24 +159,19 @@ fun DesktopSuperAppTheme(
             )
         }
     }
-    CompositionLocalProvider(
-        LocalFaserfDesktopSpatialDepthMode provides SpatialDepthMode.fromWire(styleState.spatialDepthMode),
-    ) {
-        FaserfDesktopTheme(palette = palette, tvMode = tvMode, content = content)
-    }
+    FaserfDesktopTheme(palette = palette, tvMode = tvMode, content = content)
 }
 
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    enableHoverTilt: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") enableHoverTilt: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     FaserfGlassCard(
         modifier = modifier,
         onClick = onClick,
-        enableHoverTilt = enableHoverTilt,
         contentPadding = PaddingValues(0.dp),
     ) {
         content()

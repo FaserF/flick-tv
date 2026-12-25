@@ -74,7 +74,7 @@ object DesktopWallpaperStyleStore {
         .put("dimAmount", state.dimAmount.toDouble())
         .put("blurAmount", state.blurAmount.toDouble())
         .put("dynamicEnabled", state.dynamicEnabled)
-        .put("spatialDepthMode", de.faserf.tokens.SpatialDepthMode.fromWire(state.spatialDepthMode).wireValue)
+        .put("spatialDepthMode", normalizeSpatialDepthMode(state.spatialDepthMode))
 
     fun decode(json: JSONObject): DesktopWallpaperStyleState {
         val styleJson = json.optJSONObject("style")
@@ -90,8 +90,13 @@ object DesktopWallpaperStyleStore {
             dimAmount = json.optDouble("dimAmount", 0.18).toFloat().coerceIn(0f, 0.7f),
             blurAmount = json.optDouble("blurAmount", 0.0).toFloat().coerceIn(0f, 1f),
             dynamicEnabled = json.optBoolean("dynamicEnabled", true),
-            spatialDepthMode = de.faserf.tokens.SpatialDepthMode.fromWire(json.optString("spatialDepthMode", "subtle")).wireValue,
+            spatialDepthMode = normalizeSpatialDepthMode(json.optString("spatialDepthMode", "subtle")),
         )
+    }
+
+    private fun normalizeSpatialDepthMode(raw: String): String = when (raw.trim().lowercase()) {
+        "off", "subtle", "expressive" -> raw.trim().lowercase()
+        else -> "subtle"
     }
 
     internal fun loadFrom(file: File): DesktopWallpaperStyleState = runCatching {
