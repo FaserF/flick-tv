@@ -75,7 +75,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
 
       - uses: gradle/actions/setup-gradle@v6
         with:
@@ -85,7 +85,7 @@ jobs:
         working-directory: smarthome-launcher
         shell: pwsh
         run: |
-          ./gradlew.bat --parallel --build-cache :app-desktop:createDistributable
+          .\desktop\gradlew.bat -p desktop --parallel --build-cache :app:createDistributable
           $appDir = "desktop/app/build/compose/binaries/main/app"
           $appImage = Join-Path $appDir "SmartHomeLauncher"
           if (-not (Test-Path -LiteralPath $appImage -PathType Container)) { $appImage = $appDir }
@@ -157,7 +157,9 @@ jobs:
       flows_dir: "e2e/flows/desktop"
       common_flows_dir: "e2e/flows/common"
       mock_server_cmd: "python -m e2e.fixtures.mock_servers.run_mocks"
-      gradle_test_task: ":app-desktop:test"
+      gradle_test_task: ":app:test"
+      desktop_dir: "desktop"
+      java_version: "25"
       docker_compose_file: "e2e/fixtures/docker-compose.yml"
       run_windows: true
       run_linux: true

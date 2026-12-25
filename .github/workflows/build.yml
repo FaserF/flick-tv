@@ -125,7 +125,6 @@ jobs:
             :feature:app-store:testStandardDebugUnitTest
             :feature:app-store:testFullFleetDebugUnitTest
             :feature:google-home:testDebugUnitTest
-            :app-desktop:test
           )
           if [ "${{ github.event_name }}" != "workflow_dispatch" ] || [ "${{ inputs.run_lint }}" = "true" ]; then
             TASKS+=(lintStandardRelease)
@@ -351,7 +350,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
 
       - uses: gradle/actions/setup-gradle@v6
         with:
@@ -375,10 +374,9 @@ jobs:
               if ($semverCode -gt [int]$appBuild) { $appBuild = "$semverCode" }
             }
           }
-          ./gradlew.bat --parallel --build-cache `
+          .\desktop\gradlew.bat -p desktop --parallel --build-cache `
             "-Psmarthomelauncher.version=$appVersion" `
-            "-Psmarthomelauncher.build=$appBuild" `
-            :app-desktop:test :app-desktop:fetchMpvWindows :app-desktop:createDistributable
+            "-Psmarthomelauncher.build=$appBuild" ` :app-desktop:fetchMpvWindows :app-desktop:createDistributable
           $appDir = "desktop/app/build/compose/binaries/main/app"
           $appImage = Join-Path $appDir "SmartHomeLauncher"
           if (-not (Test-Path -LiteralPath $appImage -PathType Container)) { $appImage = $appDir }
