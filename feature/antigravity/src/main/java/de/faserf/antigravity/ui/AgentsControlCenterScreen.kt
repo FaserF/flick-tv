@@ -1,18 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.antigravity.ui
 
-import android.content.Context
-import android.os.PowerManager
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
@@ -20,6 +12,7 @@ import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,7 +28,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -63,11 +55,13 @@ private enum class AgentsTab(val id: String, val label: String) {
     NODE("node", "Node"),
 }
 
+private val ANTIGRAVITY_ACCENT = Color(0xFF8B5CF6)
+
 /**
- * Unified Material 3 Expressive + Android TV 10-ft `Agents` Virtual App built on
+ * Unified Material 3 Expressive + Android TV 10-ft `Antigravity` Virtual App built on
  * [FaserfVirtualAppShell]:
- * - Single clean TopAppBar (left `<-` Back, single Refresh, `⋮` menu for HA Panel & Wardrobe)
- * - 3 clear tabs (`Sessions`, `Fleet`, `Node`) replacing the chaotic button/card stack
+ * - Clean TopAppBar (Back, Refresh, overflow menu for HA Panel, Companion Wardrobe, Quota Probe)
+ * - 3 unified tabs (`Sessions`, `Fleet`, `Node`) merging HA AGY Headless + Hermes Hub + Paseo
  */
 @Composable
 fun AgentsControlCenterScreen(
@@ -83,9 +77,9 @@ fun AgentsControlCenterScreen(
 ) {
     val state by controller.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var activeTab by remember { mutableStateOf(AgentsTab.SESSIONS) }
+    val configured = controller.anyBackendConfigured(ecoCfg)
 
     DisposableEffect(lifecycleOwner, controller) {
         val observer = LifecycleEventObserver { _, event ->
@@ -98,10 +92,8 @@ fun AgentsControlCenterScreen(
     LaunchedEffect(onBindFocusAction, isTabActive) {
         if (isTabActive) onBindFocusAction?.invoke { activeTab = AgentsTab.SESSIONS }
     }
-    LaunchedEffect(isTabActive, ecoCfg.haUrl, ecoCfg.haToken) {
-        if (isTabActive && controller.haConfigured(ecoCfg) && state.snapshot.instances.isEmpty()) {
-            controller.refreshSnapshot()
-        }
+    LaunchedEffect(isTabActive, ecoCfg.haUrl, ecoCfg.haToken, ecoCfg.hermesHubUrl, ecoCfg.hermesUrl) {
+        if (isTabActive && configured && state.snapshot.instances.isEmpty()) controller.refreshSnapshot()
     }
     LaunchedEffect(lifecycleOwner, isTabActive) {
         if (!isTabActive) {
@@ -121,26 +113,27 @@ fun AgentsControlCenterScreen(
     val smartActions = remember(activeNode, state.snapshot.accounts, state.pendingAlert, state.activeSessionId) {
         AgySmartSuggestions.buildSmartActions(activeNode, state.snapshot.accounts, state.pendingAlert, state.activeSessionId)
     }
+    val activeTotal = state.snapshot.runningCount + state.paseoWorkers.size
     val tabs = listOf(
-        FaserfVirtualTab(AgentsTab.SESSIONS.id, AgentsTab.SESSIONS.label, Icons.Rounded.ChatBubbleOutline, state.sessions.size),
+        FaserfVirtualTab(AgentsTab.SESSIONS.id, AgentsTab.SESSIONS.label, Icons.Rounded.ChatBubbleOutline, state.sessions.size + state.paseoWorkers.size),
         FaserfVirtualTab(AgentsTab.FLEET.id, AgentsTab.FLEET.label, Icons.Rounded.Dns, state.snapshot.instances.size),
         FaserfVirtualTab(AgentsTab.NODE.id, AgentsTab.NODE.label, Icons.Rounded.PhoneAndroid),
     )
 
     FaserfVirtualAppShell(
         title = stringResource(R.string.agy_card_title),
-        subtitle = "${state.snapshot.runningCount} active · ${state.snapshot.instances.size} node(s)",
-        accentColor = Color(0xFF8B5CF6),
+        subtitle = "$activeTotal active · ${state.snapshot.instances.size} node(s) · ${state.backendSource.uppercase()}",
+        accentColor = ANTIGRAVITY_ACCENT,
         isTv = isTv,
         onBack = { onBack?.invoke() },
         modifier = modifier,
-        tabs = if (controller.haConfigured(ecoCfg)) tabs else emptyList(),
+        tabs = if (configured) tabs else emptyList(),
         selectedTabId = activeTab.id,
         onSelectTab = { id -> activeTab = AgentsTab.entries.firstOrNull { it.id == id } ?: AgentsTab.SESSIONS },
-        isSyncing = state.isSending,
+        isSyncing = state.isSending || state.isLoading,
         applySafeInsets = false,
         actions = {
-            if (controller.haConfigured(ecoCfg)) {
+            if (configured) {
                 IconButton(
                     onClick = { scope.launch { controller.refreshSnapshot() } },
                     modifier = Modifier.faserfFocus(CircleShape),
@@ -150,13 +143,20 @@ fun AgentsControlCenterScreen(
             }
         },
         overflowMenuContent = { dismiss ->
+            if (controller.haConfigured(ecoCfg)) {
+                DropdownMenuItem(
+                    leadingIcon = { Icon(Icons.Rounded.OpenInBrowser, null) },
+                    text = { Text(stringResource(R.string.agy_ha_panel)) },
+                    onClick = {
+                        dismiss()
+                        controller.avfController.openExternalUrl(HaAgyServiceClient.buildHaPanelUrl(ecoCfg.haUrl, activeNode?.entryId))
+                    },
+                )
+            }
             DropdownMenuItem(
-                leadingIcon = { Icon(Icons.Rounded.OpenInBrowser, null) },
-                text = { Text(stringResource(R.string.agy_ha_panel)) },
-                onClick = {
-                    dismiss()
-                    controller.avfController.openExternalUrl(HaAgyServiceClient.buildHaPanelUrl(ecoCfg.haUrl, activeNode?.entryId))
-                },
+                leadingIcon = { Icon(Icons.Rounded.Speed, null) },
+                text = { Text(stringResource(R.string.agy_force_quota_probe)) },
+                onClick = { dismiss(); scope.launch { controller.forceQuotaProbe() } },
             )
             if (ecoCfg.agySkinMascotEnabled) {
                 DropdownMenuItem(
@@ -167,14 +167,14 @@ fun AgentsControlCenterScreen(
             }
         },
     ) {
-        if (!controller.haConfigured(ecoCfg)) {
+        if (!configured) {
             FaserfServiceSetupCard(
                 icon = Icons.Rounded.AutoAwesome,
                 title = stringResource(R.string.agy_ha_required),
-                body = "Connect Home Assistant with the ha-agy-headless integration to manage sessions, fleet quotas, and Android nodes.",
+                body = stringResource(R.string.agy_setup_body),
                 primaryActionLabel = stringResource(R.string.agy_configure_ha),
                 onPrimaryAction = onOpenHomeAssistantSetup,
-                accentColor = Color(0xFF8B5CF6),
+                accentColor = ANTIGRAVITY_ACCENT,
             )
             return@FaserfVirtualAppShell
         }
@@ -196,7 +196,7 @@ fun AgentsControlCenterScreen(
                 FaserfSubtleStatusBanner(
                     icon = Icons.Rounded.AutoAwesome,
                     text = "${activeTip.title(lang)}: ${activeTip.body(lang)}",
-                    accentColor = Color(0xFF8B5CF6),
+                    accentColor = ANTIGRAVITY_ACCENT,
                     actionLabel = stringResource(R.string.agy_got_it),
                     onAction = { controller.dismissTip(activeTip.id) },
                 )
@@ -204,15 +204,14 @@ fun AgentsControlCenterScreen(
         }
 
         when (activeTab) {
-            AgentsTab.SESSIONS -> Column(
+            AgentsTab.SESSIONS -> Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = if (isTv) 28.dp else 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 AgySessionsAndChatPane(
                     sessions = state.sessions,
+                    paseoWorkers = state.paseoWorkers,
                     projects = state.projects,
                     selectedProject = state.selectedProject,
                     autoRouteNewTasks = state.autoRouteNewTasks,
@@ -231,6 +230,7 @@ fun AgentsControlCenterScreen(
                     onToggleAutoRoute = { controller.setAutoRouteNewTasks(!state.autoRouteNewTasks) },
                     onSmartAction = { act -> scope.launch { controller.executeSmartAction(act, lang) } },
                     onSendPrompt = { txt -> scope.launch { controller.dispatchSmartTask(txt, lang) } },
+                    onStopPaseoWorker = { id -> scope.launch { controller.stopPaseoWorker(id) } },
                     onSessionAction = { action, sid ->
                         scope.launch {
                             if (action == "compact" && activeNode != null) controller.nodeService("compact_session", activeNode.entryId, sid)
@@ -243,6 +243,8 @@ fun AgentsControlCenterScreen(
             }
             AgentsTab.FLEET -> AgentsFleetTabContent(
                 nodes = state.snapshot.instances,
+                paseoWorkers = state.paseoWorkers,
+                hubConfigured = controller.hubConfigured(ecoCfg),
                 activeNode = activeNode,
                 bestSwitch = bestSwitch,
                 autoRouteEnabled = state.autoRouteNewTasks,
@@ -252,6 +254,8 @@ fun AgentsControlCenterScreen(
                 onRestartNode = { id -> scope.launch { controller.nodeService("restart_instance", id) } },
                 onSwitchAccount = { email, id -> scope.launch { controller.switchAccount(email, id) } },
                 onToggleAutoRoute = { controller.setAutoRouteNewTasks(it) },
+                onDispatchPaseoTask = { prompt -> scope.launch { controller.dispatchPaseoTask(prompt) } },
+                onStopPaseoWorker = { id -> scope.launch { controller.stopPaseoWorker(id) } },
                 onRefresh = { scope.launch { controller.refreshSnapshot() } },
             )
             AgentsTab.NODE -> AgentsNodeTabContent(

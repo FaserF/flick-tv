@@ -480,6 +480,10 @@ class AndroidCatalogue(context: Context) {
     }
 
     private fun startWithFade(intent: Intent) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            runCatching { context.startActivity(intent) }
+            return
+        }
         runCatching {
             val opts = android.app.ActivityOptions.makeCustomAnimation(
                 context,

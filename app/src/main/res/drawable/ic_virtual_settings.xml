@@ -8,21 +8,37 @@
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="108" android:endY="108">
-                <item android:color="#334155" android:offset="0.0" />
-                <item android:color="#475569" android:offset="0.52" />
-                <item android:color="#1E293B" android:offset="1.0" />
+                <item android:color="#FF151924" android:offset="0.0" />
+                <item android:color="#FF10131C" android:offset="0.52" />
+                <item android:color="#FF0A0C12" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="radial" android:centerX="30" android:centerY="26" android:gradientRadius="72">
-                <item android:color="#40CBD5E1" android:offset="0.0" />
+            <gradient android:type="radial" android:centerX="30" android:centerY="24" android:gradientRadius="78">
+                <item android:color="#3D94A3B8" android:offset="0.0" />
                 <item android:color="#00000000" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
-    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.32" android:pathData="M54,32a22,22 0 1,1 0,44a22,22 0 1,1 0,-44z"/>
-<path android:fillColor="#FFFFFFFF" android:pathData="M54,36a18,18 0 1,0 0,36a18,18 0 1,0 0,-36zM54,47a7,7 0 1,1 0,14a7,7 0 1,1 0,-14z"/>
-<path android:fillColor="#FFFFFFFF" android:pathData="M51,29h6v7h-6zM51,72h6v7h-6zM29,51h7v6h-7zM72,51h7v6h-7zM36.3,34.9l4.2,4.2l-4.9,4.9l-4.2,-4.2zM67.5,66.1l4.2,4.2l-4.9,4.9l-4.2,-4.2zM71.7,34.9l4.9,4.9l-4.2,4.2l-4.9,-4.9zM40.5,66.1l4.9,4.9l-4.2,4.2l-4.9,-4.9z"/>
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="82" android:centerY="84" android:gradientRadius="72">
+                <item android:color="#1F475569" android:offset="0.0" />
+                <item android:color="#00000000" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Precision dual-ring dial (Settings) -->
+    <path android:strokeColor="#FFCBD5E1" android:strokeWidth="2.6" android:strokeAlpha="0.35"
+        android:pathData="M54,32 A22,22 0 1,0 54,76 A22,22 0 1,0 54,32 Z" />
+    <path android:strokeColor="#FFCBD5E1" android:strokeWidth="3.2" android:strokeLineCap="round"
+        android:pathData="M54,34 L54,39 M54,69 L54,74 M34,54 L39,54 M69,54 L74,54 M39.9,39.9 L43.4,43.4 M64.6,64.6 L68.1,68.1 M68.1,39.9 L64.6,43.4 M43.4,64.6 L39.9,68.1" />
+    <path android:fillColor="#FF94A3B8" android:fillAlpha="0.22"
+        android:pathData="M54,42 A12,12 0 1,0 54,66 A12,12 0 1,0 54,42 Z" />
+    <path android:strokeColor="#FFF8FAFC" android:strokeWidth="3.2"
+        android:pathData="M54,43 A11,11 0 1,0 54,65 A11,11 0 1,0 54,43 Z" />
+    <path android:fillColor="#FFF8FAFC"
+        android:pathData="M54,50 A4,4 0 1,0 54,58 A4,4 0 1,0 54,50 Z" />
 </vector>

@@ -35,8 +35,10 @@ class VirtualAppHostActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 34) {
-            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, R.anim.launcher_app_open_enter, R.anim.launcher_app_open_exit)
-            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, R.anim.launcher_app_close_enter, R.anim.launcher_app_close_exit)
+            runCatching {
+                clearOverrideActivityTransition(OVERRIDE_TRANSITION_OPEN)
+                clearOverrideActivityTransition(OVERRIDE_TRANSITION_CLOSE)
+            }
         }
 
         val surfaceId = resolveSurfaceId(intent)
@@ -94,10 +96,6 @@ class VirtualAppHostActivity : ComponentActivity() {
 
     override fun finish() {
         super.finish()
-        if (Build.VERSION.SDK_INT < 34) {
-            @Suppress("DEPRECATION")
-            overridePendingTransition(R.anim.launcher_app_close_enter, R.anim.launcher_app_close_exit)
-        }
     }
 
     private fun resolveSurfaceId(intent: Intent?): String {
@@ -172,7 +170,7 @@ private data class VirtualAppMeta(
             "streaming_hub", "streaming" -> VirtualAppMeta("Media", R.drawable.ic_virtual_cinema, 0xFF1E1B4B.toInt())
             "messaging_hub", "messaging", "messages" -> VirtualAppMeta("Messages", R.drawable.ic_virtual_messaging, 0xFF0C4A6E.toInt())
             "google_home", "googlehome" -> VirtualAppMeta("Google Home", R.drawable.ic_virtual_google_home, 0xFF1E3A8A.toInt())
-            "agents", "agy", "antigravity" -> VirtualAppMeta("Agents", R.drawable.ic_virtual_agents, 0xFF3B0764.toInt())
+            "agents", "agy", "antigravity", "agy_headless", "coding_fleet" -> VirtualAppMeta("Antigravity", R.drawable.ic_virtual_agents, 0xFF151924.toInt())
             "notification_blocker", "notif_blocker" -> VirtualAppMeta("Notification Blocker", R.drawable.ic_virtual_settings, 0xFF0F172A.toInt())
             "private_dns", "privatedns", "dns" -> VirtualAppMeta("Private DNS", R.drawable.ic_virtual_settings, 0xFF0F172A.toInt())
             "issue_reporter", "diagnostics" -> VirtualAppMeta("Issue Reporter", R.drawable.ic_virtual_settings, 0xFF0F172A.toInt())
@@ -197,8 +195,9 @@ private data class VirtualAppMeta(
             "streaming_hub", "streaming" -> EcosystemOverlay.Media(initialTab = "discover")
             "messaging_hub", "messaging", "messages" -> EcosystemOverlay.MessagingHub()
             "google_home", "googlehome" -> EcosystemOverlay.GoogleHome()
-            "agents", "agy", "antigravity" -> EcosystemOverlay.Agents()
+            "agents", "agy", "antigravity", "agy_headless", "coding_fleet" -> EcosystemOverlay.Agents()
             "notification_blocker", "notif_blocker" -> EcosystemOverlay.NotificationBlocker
+            "ai_notifications", "ai-notifications", "notif_hub", "notification_hub" -> EcosystemOverlay.AiNotificationHub()
             "private_dns", "privatedns", "dns" -> EcosystemOverlay.PrivateDns
             "issue_reporter", "diagnostics" -> EcosystemOverlay.IssueReporter
             "updates", "fleet_updates" -> EcosystemOverlay.Updates

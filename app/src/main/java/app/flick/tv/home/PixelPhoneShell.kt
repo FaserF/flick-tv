@@ -237,7 +237,7 @@ fun PixelPhoneShell(
         } catch (_: CancellationException) { backProgress = 0f }
     }
     val edgePx = with(density) { 28.dp.toPx() }
-    val bottomPx = maxOf(WindowInsets.navigationBars.getBottom(density).toFloat() + with(density) { 28.dp.toPx() }, with(density) { 54.dp.toPx() })
+    val bottomPx = maxOf(WindowInsets.navigationBars.getBottom(density).toFloat() + with(density) { 48.dp.toPx() }, with(density) { 72.dp.toPx() })
     val canStartHomeGesture = { !drawerMotion.isSettledOpen && popupTarget == null && openFolder == null && !draggingTile && !editMode && !showWidgetPicker && !showSmartHomeSheet }
     val dockBlock: @Composable (Boolean) -> Unit = { isRail ->
         PhoneBottomDockAndQsb(
@@ -288,33 +288,31 @@ fun PixelPhoneShell(
                             }
                         },
                         onTwoFingerSwipeDown = { PhoneSystemActions.expandQuickSettingsShade(context) },
-                        onSwipeUpAndHoldRecents = { PhoneHaptics.gestureSnap(view); if (!PhoneSystemActions.openRecents()) showLockOptIn = true },
+                        onSwipeUpAndHoldRecents = { PhoneHaptics.gestureSnap(view); PhoneSystemActions.openRecents() },
                         onPinchIn = { PhoneHaptics.gestureSnap(view); editMode = true },
                         onDrawerDragStart = { if (phoneCfg.drawerAutoKeyboard) focusSearchTrigger++ },
+                        canTriggerRecentsHold = { PhoneSystemActions.isAccessibilityEnabled() },
                     ),
                 ) {
-                    if (oneHandPulledDown) {
-                        Box(Modifier.fillMaxWidth().fillMaxHeight(0.36f).clickable { oneHandPulledDown = false })
+                    val minusOneProgress = (1f - (pagerState.currentPage + pagerState.currentPageOffsetFraction)).coerceIn(0f, 1f)
+                    if (minusOneProgress > 0.005f) {
+                        Box(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = minusOneProgress * 0.94f)))
                     }
+                    if (oneHandPulledDown) Box(Modifier.fillMaxWidth().fillMaxHeight(0.36f).clickable { oneHandPulledDown = false })
+                    val homeHPad = if (phoneCfg.compactMargins) 6.dp else 14.dp
+                    val homeVPad = if (viewportMetrics.isLandscape) 6.dp else 12.dp
                     Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .pixelHomeLayer(
-                                motion = drawerMotion,
-                                screenHeightPx = screenHeightPx,
-                                scaleProvider = {
-                                    val editBack = if (backTarget == PhoneBackTarget.EDIT_OR_RESIZE) backProgress * 0.06f else 0f
-                                    val pageBack = if (backTarget == PhoneBackTarget.NON_HOME_PAGE) backProgress * 0.04f else 0f
-                                    homeReturn.scale.value * editScaleAnim * (1f - editBack - pageBack)
-                                },
-                                reachOffsetPx = { reachOffsetPx },
-                                alphaProvider = { homeReturn.alpha.value },
-                            )
-                            .statusBarsPadding().displayCutoutPadding().navigationBarsPadding()
-                            .padding(horizontal = if (phoneCfg.compactMargins) 6.dp else 14.dp, vertical = if (viewportMetrics.isLandscape) 6.dp else 12.dp),
+                        modifier = Modifier.fillMaxSize().pixelHomeLayer(
+                            motion = drawerMotion, screenHeightPx = screenHeightPx,
+                            scaleProvider = {
+                                val editBack = if (backTarget == PhoneBackTarget.EDIT_OR_RESIZE) backProgress * 0.06f else 0f
+                                val pageBack = if (backTarget == PhoneBackTarget.NON_HOME_PAGE) backProgress * 0.04f else 0f
+                                homeReturn.scale.value * editScaleAnim * (1f - editBack - pageBack)
+                            },
+                            reachOffsetPx = { reachOffsetPx }, alphaProvider = { homeReturn.alpha.value },
+                        ).statusBarsPadding().displayCutoutPadding().navigationBarsPadding(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        val minusOneProgress = (1f - (pagerState.currentPage + pagerState.currentPageOffsetFraction)).coerceIn(0f, 1f)
                         val showHomeChrome = minusOneProgress < 0.99f
                         Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                             HorizontalPager(
@@ -360,7 +358,10 @@ fun PixelPhoneShell(
                                         modifier = Modifier.fillMaxSize(),
                                     )
                                 } else {
-                                    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                                    Column(
+                                        modifier = Modifier.fillMaxSize().padding(horizontal = homeHPad, vertical = homeVPad),
+                                        verticalArrangement = Arrangement.SpaceBetween,
+                                    ) {
                                         val phoneHeader: @Composable () -> Unit = {
                                             PhoneAtAGlanceHeader(
                                                 weather = weather, haConfigured = cfg.haConfigured, aiLabel = aiLabel,

@@ -8,20 +8,33 @@
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="108" android:endY="108">
-                <item android:color="#059669" android:offset="0.0" />
-                <item android:color="#0D9488" android:offset="0.52" />
-                <item android:color="#064E3B" android:offset="1.0" />
+                <item android:color="#FF151924" android:offset="0.0" />
+                <item android:color="#FF10131C" android:offset="0.52" />
+                <item android:color="#FF0A0C12" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="radial" android:centerX="30" android:centerY="26" android:gradientRadius="72">
-                <item android:color="#4834D399" android:offset="0.0" />
+            <gradient android:type="radial" android:centerX="30" android:centerY="24" android:gradientRadius="78">
+                <item android:color="#4534D399" android:offset="0.0" />
                 <item android:color="#00000000" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
-    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.26" android:pathData="M54,30a24,24 0 1,1 0,48a24,24 0 1,1 0,-48z"/>
-<path android:fillColor="#FFFFFFFF" android:pathData="M48,37l21,-5v25.5a8.5,8.5 0 1,1 -5.5,-7.9v-10.2l-10,2.4v19.2a8.5,8.5 0 1,1 -5.5,-7.9z"/>
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="82" android:centerY="84" android:gradientRadius="72">
+                <item android:color="#2210B981" android:offset="0.0" />
+                <item android:color="#00000000" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Sleek acoustic waveform bars (Music) -->
+    <path android:strokeColor="#FF34D399" android:strokeWidth="2.2" android:strokeAlpha="0.35"
+        android:pathData="M54,32 A22,22 0 1,0 54,76 A22,22 0 1,0 54,32 Z" />
+    <path android:strokeColor="#FF34D399" android:strokeWidth="4.2" android:strokeLineCap="round"
+        android:pathData="M40,51 L40,57 M68,51 L68,57" />
+    <path android:strokeColor="#FFF8FAFC" android:strokeWidth="4.4" android:strokeLineCap="round"
+        android:pathData="M47,44 L47,64 M54,38 L54,70 M61,46 L61,62" />
 </vector>

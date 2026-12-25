@@ -56,6 +56,7 @@ class LauncherNotificationListenerService : NotificationListenerService() {
         super.onListenerConnected()
         instance = this
         NotificationHiderEngine.sweepActiveNotifications(this)
+        de.faserf.hamqtt.digest.NotificationDigestCoordinator.get(this).sweepActiveNotifications(this)
         registerSessionsListener()
         refreshMediaSession(this)
         refreshBadges(this)
@@ -91,6 +92,7 @@ class LauncherNotificationListenerService : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn != null && NotificationHiderEngine.evaluateAndSuppress(this, sbn)) return
+        val digestSuppressed = sbn != null && de.faserf.hamqtt.digest.NotificationDigestCoordinator.get(this).processPosted(this, sbn)
         val pkg = sbn?.packageName ?: return
         if (pkg == "com.android.vending") {
             val extras = sbn.notification?.extras
@@ -122,7 +124,9 @@ class LauncherNotificationListenerService : NotificationListenerService() {
                 de.faserf.hamqtt.phonelink.PhoneLinkEventBus.emit("notification_posted", obj)
             }
         }
-        maybeForwardToTv(sbn)
+        if (!digestSuppressed) {
+            maybeForwardToTv(sbn)
+        }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
@@ -224,6 +228,7 @@ class LauncherNotificationListenerService : NotificationListenerService() {
             for (sbn in active) {
                 val pkg = sbn.packageName ?: continue
                 if (pkg == ownPkg || pkg == "android" || pkg == "com.android.systemui") continue
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && sbn.notification?.channelId == de.faserf.hamqtt.digest.SilentDigestNotifier.CHANNEL_ID) continue
                 if (NotificationHiderEngine.shouldHide(hiderStore, sbn)) continue
                 val n = sbn.notification ?: continue
                 if ((n.flags and android.app.Notification.FLAG_GROUP_SUMMARY) != 0) continue

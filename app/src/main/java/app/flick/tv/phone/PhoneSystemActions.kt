@@ -90,6 +90,8 @@ object PhoneSystemActions {
                 runCatching { ActivityOptions.makeScaleUpAnimation(view, x, y, w, h).toBundle() }.getOrNull()
             }
         }
+        // On API 34+, let SystemUI Shell Transitions handle app launch & swipe-to-Recents natively.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null
         return runCatching {
             ActivityOptions.makeCustomAnimation(
                 view.context,

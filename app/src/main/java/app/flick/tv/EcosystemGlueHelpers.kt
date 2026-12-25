@@ -318,14 +318,6 @@ internal object EcosystemGlueHelpers {
     }
 
     fun buildExtraVirtualEntries(context: Context, cfg: FaserfRuntimeConfig): List<AppEntry> = buildList {
-        if (cfg.agyPluginEnabled) {
-            add(AppEntry(
-                packageName = "de.faserf.virtual.hermes.agy",
-                name = "Antigravity Agents",
-                artwork = ContextCompat.getDrawable(context, R.drawable.banner_virtual_hermes),
-                system = false, artworkIsBanner = true, canUninstall = false,
-            ))
-        }
         add(AppEntry(
             packageName = "de.faserf.virtual.updates",
             name = "Updates",

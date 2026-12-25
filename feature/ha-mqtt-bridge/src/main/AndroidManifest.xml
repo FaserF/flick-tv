@@ -72,6 +72,10 @@
             android:exported="false" />
 
         <receiver
+            android:name="de.faserf.hamqtt.digest.DigestActionReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name="de.faserf.hamqtt.AutomationTelephonyReceiver"
             android:exported="true">
             <intent-filter>

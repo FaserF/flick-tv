@@ -76,6 +76,7 @@ sealed interface EcosystemOverlay {
     data object Tailscale : EcosystemOverlay
     data object DbfDepartures : EcosystemOverlay
     data object NotificationBlocker : EcosystemOverlay
+    data class AiNotificationHub(val initialClusterKey: String? = null) : EcosystemOverlay
     data object RoutineStudio : EcosystemOverlay
     data object IssueReporter : EcosystemOverlay
     data object PwaManager : EcosystemOverlay
@@ -392,6 +393,7 @@ class FaserfEcosystemHost(private val context: Context) {
             "tailscale" -> EcosystemOverlay.Tailscale
             "dbf", "dbf_departures" -> EcosystemOverlay.DbfDepartures
             "notification_blocker", "notif_blocker" -> EcosystemOverlay.NotificationBlocker
+            "ai_notifications", "ai-notifications", "notif_hub", "notification_hub" -> EcosystemOverlay.AiNotificationHub()
             "routines", "routine_studio", "automation", "automations" -> EcosystemOverlay.RoutineStudio
             "issue_reporter", "diagnostics" -> EcosystemOverlay.IssueReporter
             "pwa", "pwa_manager", "web_apps" -> EcosystemOverlay.PwaManager
@@ -400,7 +402,7 @@ class FaserfEcosystemHost(private val context: Context) {
             "streaming_hub", "streaming-hub", "streaming" -> EcosystemOverlay.Media(initialTab = "discover")
             "messaging_hub", "messaging-hub", "messaging", "messages" -> EcosystemOverlay.MessagingHub()
             "google_home", "google-home", "googlehome" -> EcosystemOverlay.GoogleHome()
-            "agents", "agy", "antigravity" -> EcosystemOverlay.Agents()
+            "agents", "agy", "antigravity", "agy_headless", "coding_fleet" -> EcosystemOverlay.Agents()
             else -> {
                 val manifest = VirtualAppRegistry.findById(id) ?: return false
                 EcosystemOverlay.VirtualApp(manifest.id)

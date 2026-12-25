@@ -96,6 +96,11 @@ internal object EcosystemDeepLinkRouter {
                 ecosystem.openOverlay(EcosystemOverlay.NotificationBlocker, standalone)
                 true
             }
+            "ai-notifications", "ai_notifications", "notif-hub", "notification-hub" -> {
+                val cluster = uri.getQueryParameter("cluster")
+                ecosystem.openOverlay(EcosystemOverlay.AiNotificationHub(cluster), standalone)
+                true
+            }
             "issue-reporter", "issue_reporter", "diagnostics" -> {
                 ecosystem.openOverlay(EcosystemOverlay.IssueReporter, standalone)
                 true

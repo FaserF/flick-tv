@@ -203,11 +203,12 @@ internal fun DesktopRouteContent(
         DesktopRoute.AGENTS -> DesktopAgentsPanel(
             haUrl = state.preferences.haUrl,
             haToken = controller.getSecret("ha_access_token"),
+            hubApi = controller.hubApi,
             onHandoff = {
                 controller.openHandoff(
                     de.faserf.cast.handoff.UniversalHandoffPayload(
                         kind = de.faserf.cast.handoff.HandoffContentKind.VIRTUAL_APP,
-                        title = "Agents",
+                        title = "Antigravity",
                         virtualAppId = "agents",
                         virtualAppRoute = "agents",
                     ),

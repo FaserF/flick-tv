@@ -402,14 +402,10 @@ class MainActivity : ComponentActivity() {
             controller.hide(WindowInsetsCompat.Type.systemBars())
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            // Always clear overrides so SystemUI owns native Home <-> App <-> Recents Shell Transitions.
             runCatching {
-                if (isPhoneMode) {
-                    overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, R.anim.launcher_app_open_enter, R.anim.launcher_app_open_exit)
-                    overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, R.anim.launcher_app_close_enter, R.anim.launcher_app_close_exit)
-                } else {
-                    clearOverrideActivityTransition(OVERRIDE_TRANSITION_OPEN)
-                    clearOverrideActivityTransition(OVERRIDE_TRANSITION_CLOSE)
-                }
+                clearOverrideActivityTransition(OVERRIDE_TRANSITION_OPEN)
+                clearOverrideActivityTransition(OVERRIDE_TRANSITION_CLOSE)
             }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

@@ -62,6 +62,7 @@ import de.faserf.hamqtt.NotificationMatchMode
 @Composable
 fun NotificationBlockerScreen(
     onBack: () -> Unit,
+    onOpenAiHub: (() -> Unit)? = null,
     onMessage: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -146,6 +147,43 @@ fun NotificationBlockerScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFF94A3B8),
                     )
+                }
+            }
+        }
+
+        if (onOpenAiHub != null) {
+            item {
+                val digestClusters by remember(context) {
+                    de.faserf.hamqtt.digest.NotificationDigestCoordinator.get(context).clusters
+                }.collectAsState()
+                val digestCount = remember(digestClusters) { digestClusters.sumOf { it.itemCount } }
+                Card(
+                    shape = LauncherShapeTokens.CardLarge,
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0F2538)),
+                    border = BorderStroke(1.dp, Color(0x6638BDF8)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.ai_notif_hub_title),
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = stringResource(R.string.ai_notif_blocker_link_stats, digestCount),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF94A3B8),
+                            )
+                        }
+                        Button(shape = LauncherShapeTokens.Pill, onClick = onOpenAiHub) {
+                            Text(stringResource(R.string.ai_notif_open_hub))
+                        }
+                    }
                 }
             }
         }

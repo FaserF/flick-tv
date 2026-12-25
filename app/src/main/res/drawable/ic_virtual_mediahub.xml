@@ -1,8 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="#FF211636" android:pathData="M0,0h108v108h-108z" />
-    <path android:fillColor="#FFA78BFA" android:pathData="M54,26a28,28 0 1,0 0,56a28,28 0 1,0 0,-56zM45,40l24,14l-24,14z" />
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="108" android:endY="108">
+                <item android:color="#FF151924" android:offset="0.0" />
+                <item android:color="#FF10131C" android:offset="0.52" />
+                <item android:color="#FF0A0C12" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="30" android:centerY="24" android:gradientRadius="78">
+                <item android:color="#48818CF8" android:offset="0.0" />
+                <item android:color="#00000000" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="82" android:centerY="84" android:gradientRadius="72">
+                <item android:color="#246366F1" android:offset="0.0" />
+                <item android:color="#00000000" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Minimal layered cinema play prism (Media) -->
+    <path android:fillColor="#FF818CF8" android:fillAlpha="0.28"
+        android:pathData="M37,39 L65,39 A6,6 0 0,1 71,45 L71,69 A6,6 0 0,1 65,75 L37,75 A6,6 0 0,1 31,69 L31,45 A6,6 0 0,1 37,39 Z" />
+    <path android:strokeColor="#FFF8FAFC" android:strokeWidth="2.8" android:fillColor="#18818CF8"
+        android:pathData="M41,34 L69,34 A6,6 0 0,1 75,40 L75,64 A6,6 0 0,1 69,70 L41,70 A6,6 0 0,1 35,64 L35,40 A6,6 0 0,1 41,34 Z" />
+    <path android:fillColor="#FFF8FAFC"
+        android:pathData="M50,44.5 L64,52 L50,59.5 Z" />
 </vector>

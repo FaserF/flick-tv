@@ -334,7 +334,7 @@ internal fun FaserfOverlayHost(
                     onExitHost = dismissOverlay,
                     sharedDomainClient = ecosystem.hermesDomainClient,
                 )
-                is EcosystemOverlay.VirtualApp -> if (target.appId.lowercase() in setOf("agy", "agy_headless", "agents", "antigravity")) {
+                is EcosystemOverlay.VirtualApp -> if (target.appId.lowercase() in setOf("agy", "agy_headless", "coding_fleet", "agents", "antigravity")) {
                     AgyControlCenterOverlay(ecosystem = ecosystem, ecoCfg = ecoCfg, isTv = isTv, onBack = dismissOverlay)
                 } else {
                     de.faserf.hermesjarvis.suite.HermesSuperAppScreen(
@@ -391,7 +391,17 @@ internal fun FaserfOverlayHost(
                     onMessage = onMessage,
                 )
                 EcosystemOverlay.PrivateDns -> de.faserf.feature.privatedns.PrivateDnsScreen(defaultCustomHostname = ecoCfg.shieldDnsDotHost)
-                EcosystemOverlay.NotificationBlocker -> app.flick.tv.notifications.NotificationBlockerScreen(onBack = dismissOverlay, onMessage = onMessage)
+                EcosystemOverlay.NotificationBlocker -> app.flick.tv.notifications.NotificationBlockerScreen(
+                    onBack = dismissOverlay,
+                    onOpenAiHub = { ecosystem.openOverlay(EcosystemOverlay.AiNotificationHub()) },
+                    onMessage = onMessage,
+                )
+                is EcosystemOverlay.AiNotificationHub -> app.flick.tv.notifications.AiNotificationHubScreen(
+                    onBack = dismissOverlay,
+                    onOpenBlocker = { ecosystem.openOverlay(EcosystemOverlay.NotificationBlocker) },
+                    onMessage = onMessage,
+                    initialClusterKey = target.initialClusterKey,
+                )
                 EcosystemOverlay.RoutineStudio -> app.flick.tv.automation.RoutineStudioScreen(onClose = dismissOverlay)
                 EcosystemOverlay.IssueReporter -> app.flick.tv.diagnostics.IssueReporterSettingsScreen(onBack = dismissOverlay, onMessage = onMessage)
                 EcosystemOverlay.PwaManager -> de.faserf.pwaengine.PwaManagerScreen(

@@ -67,10 +67,18 @@ fun HermesSuperAppScreen(
         VirtualAppShortcutBridge(context = context, hostPackage = context.packageName)
     }
 
+    val UNIFIED_AGY_IDS = remember { setOf("agy_headless", "coding_fleet", "agents", "agy", "antigravity") }
+    LaunchedEffect(initialVirtualAppId) {
+        val clean = initialVirtualAppId?.trim()?.lowercase()
+        if (clean != null && clean in UNIFIED_AGY_IDS && onOpenCoreSurface != null) {
+            onOpenCoreSurface("agents")
+        }
+    }
     var activeAppId by remember(initialVirtualAppId) {
         mutableStateOf(
             initialVirtualAppId?.takeIf {
-                it == "remote_devices" || it == "phone_link" || HermesVirtualAppId.fromId(it) != null
+                val clean = it.trim().lowercase()
+                clean !in UNIFIED_AGY_IDS && (it == "remote_devices" || it == "phone_link" || HermesVirtualAppId.fromId(it) != null)
             },
         )
     }
@@ -159,7 +167,12 @@ fun HermesSuperAppScreen(
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
-                    HermesVirtualAppRouter(appId = currentApp, env = env, modifier = Modifier.fillMaxSize())
+                    HermesVirtualAppRouter(
+                        appId = currentApp,
+                        env = env,
+                        onOpenAntigravity = { onOpenCoreSurface?.invoke("agents") },
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 }
             } else {
                 VirtualAppsHubGrid(
@@ -177,8 +190,8 @@ fun HermesSuperAppScreen(
                             VirtualAppRegistry.CORE_CINEMA,
                             VirtualAppRegistry.CORE_MUSIC,
                             VirtualAppRegistry.CORE_VIDEO,
-                            VirtualAppRegistry.CORE_HERMES,
-                            -> onOpenCoreSurface?.invoke(manifest.id)
+                            VirtualAppRegistry.CORE_HERMES -> onOpenCoreSurface?.invoke(manifest.id)
+                            "agy_headless", "coding_fleet", "agents", "agy", "antigravity" -> onOpenCoreSurface?.invoke("agents")
                             else -> activeAppId = manifest.id
                         }
                     },

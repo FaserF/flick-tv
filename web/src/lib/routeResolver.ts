@@ -1,4 +1,4 @@
-export type AppRouteId = "home" | "media" | "apps" | "plugins" | "smarthome" | "hermes" | "comms" | "settings";
+export type AppRouteId = "home" | "media" | "apps" | "antigravity" | "plugins" | "smarthome" | "hermes" | "comms" | "settings";
 export type MediaSuiteTab = "discover" | "video" | "search" | "library" | "radio" | "vault";
 export type ShellMode = "music" | "hub";
 

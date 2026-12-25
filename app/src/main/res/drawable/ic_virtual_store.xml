@@ -8,21 +8,35 @@
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="108" android:endY="108">
-                <item android:color="#0369A1" android:offset="0.0" />
-                <item android:color="#2563EB" android:offset="0.52" />
-                <item android:color="#172554" android:offset="1.0" />
+                <item android:color="#FF151924" android:offset="0.0" />
+                <item android:color="#FF10131C" android:offset="0.52" />
+                <item android:color="#FF0A0C12" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="radial" android:centerX="30" android:centerY="26" android:gradientRadius="72">
-                <item android:color="#447DD3FC" android:offset="0.0" />
+            <gradient android:type="radial" android:centerX="30" android:centerY="24" android:gradientRadius="78">
+                <item android:color="#4538BDF8" android:offset="0.0" />
                 <item android:color="#00000000" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
-    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.30" android:pathData="M42,38c0,-6.6 5.4,-12 12,-12s12,5.4 12,12h-5c0,-3.9 -3.1,-7 -7,-7s-7,3.1 -7,7z"/>
-<path android:fillColor="#FFFFFFFF" android:pathData="M33,40h42l-3.2,32a6,6 0 0,1 -6,5.4h-23.6a6,6 0 0,1 -6,-5.4z"/>
-<path android:fillColor="#FFFFFFFF" android:fillAlpha="0.35" android:pathData="M45,52a4,4 0 1,0 0,8a4,4 0 1,0 0,-8zM63,52a4,4 0 1,0 0,8a4,4 0 1,0 0,-8z"/>
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="82" android:centerY="84" android:gradientRadius="72">
+                <item android:color="#222563EB" android:offset="0.0" />
+                <item android:color="#00000000" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Precision geometric bag / store frame (Store) -->
+    <path android:fillColor="#FF38BDF8" android:fillAlpha="0.24"
+        android:pathData="M35,44 L73,44 L70,74 A4,4 0 0,1 66,77 L42,77 A4,4 0 0,1 38,74 Z" />
+    <path android:strokeColor="#FFF8FAFC" android:strokeWidth="3.0" android:strokeLineJoin="round"
+        android:pathData="M36,45 L72,45 L69.5,73 A4,4 0 0,1 65.5,76 L42.5,76 A4,4 0 0,1 38.5,73 Z" />
+    <path android:strokeColor="#FF7DD3FC" android:strokeWidth="3.0" android:strokeLineCap="round"
+        android:pathData="M45,45 L45,40 A9,9 0 0,1 63,40 L63,45" />
+    <path android:fillColor="#FFF8FAFC"
+        android:pathData="M54,54 L61,61 L54,68 L47,61 Z" />
 </vector>

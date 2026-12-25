@@ -8,22 +8,35 @@
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="108" android:endY="108">
-                <item android:color="#6D28D9" android:offset="0.0" />
-                <item android:color="#7C3AED" android:offset="0.52" />
-                <item android:color="#3B0764" android:offset="1.0" />
+                <item android:color="#FF151924" android:offset="0.0" />
+                <item android:color="#FF10131C" android:offset="0.52" />
+                <item android:color="#FF0A0C12" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="radial" android:centerX="30" android:centerY="26" android:gradientRadius="72">
-                <item android:color="#4CC084FC" android:offset="0.0" />
+            <gradient android:type="radial" android:centerX="30" android:centerY="24" android:gradientRadius="78">
+                <item android:color="#52A78BFA" android:offset="0.0" />
                 <item android:color="#00000000" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
-    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.26" android:pathData="M34,42h40a8,8 0 0,1 8,8v18a10,10 0 0,1 -10,10h-36a10,10 0 0,1 -10,-10v-18a8,8 0 0,1 8,-8z"/>
-<path android:fillColor="#FFFFFFFF" android:pathData="M54,28a3.5,3.5 0 0,1 3.5,3.5v6.5h-7v-6.5a3.5,3.5 0 0,1 3.5,-3.5z"/>
-<path android:fillColor="#FFFFFFFF" android:pathData="M43,54a4.5,4.5 0 1,0 0,9a4.5,4.5 0 1,0 0,-9zM65,54a4.5,4.5 0 1,0 0,9a4.5,4.5 0 1,0 0,-9z"/>
-<path android:fillColor="#FFFFFFFF" android:fillAlpha="0.85" android:pathData="M48,68h12a2,2 0 0,1 0,4h-12a2,2 0 0,1 0,-4z"/>
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="82" android:centerY="84" android:gradientRadius="72">
+                <item android:color="#287C3AED" android:offset="0.0" />
+                <item android:color="#00000000" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Precision orbital prism-spark emblem (Antigravity) -->
+    <path android:strokeColor="#FFA78BFA" android:strokeWidth="2.4" android:strokeAlpha="0.45"
+        android:pathData="M34,63 A23,11 -28 1,0 74,45 A23,11 -28 1,0 34,63" />
+    <path android:fillColor="#FFA78BFA" android:fillAlpha="0.28"
+        android:pathData="M54,32 L63,54 L54,76 L45,54 Z" />
+    <path android:fillColor="#FFF8FAFC"
+        android:pathData="M54,36 C55.6,47.5 60.5,52.4 72,54 C60.5,55.6 55.6,60.5 54,72 C52.4,60.5 47.5,55.6 36,54 C47.5,52.4 52.4,47.5 54,36 Z" />
+    <path android:fillColor="#FFC4B5FD"
+        android:pathData="M69,36 A2.5,2.5 0 1,0 69,41 A2.5,2.5 0 1,0 69,36 Z" />
 </vector>

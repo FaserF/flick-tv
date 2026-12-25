@@ -232,6 +232,7 @@ fun Modifier.phoneHomeGestures(
     onSwipeUpAndHoldRecents: () -> Unit,
     onPinchIn: () -> Unit,
     onDrawerDragStart: () -> Unit,
+    canTriggerRecentsHold: () -> Boolean = { true },
 ): Modifier = this.pointerInput(Unit) {
     val flickThresholdPx = 380.dp.toPx()
     awaitEachGesture {
@@ -296,10 +297,10 @@ fun Modifier.phoneHomeGestures(
                     holdJob?.cancel()
                     holdJob = null
                 }
-                if (holdJob == null && isRecentsHoldEligible(motion.currentFraction(), curVelY)) {
+                if (holdJob == null && canTriggerRecentsHold() && isRecentsHoldEligible(motion.currentFraction(), curVelY)) {
                     holdJob = scope.launch {
                         delay(220L)
-                        if (isRecentsHoldEligible(motion.currentFraction(), tracker.calculateVelocity().y)) {
+                        if (canTriggerRecentsHold() && isRecentsHoldEligible(motion.currentFraction(), tracker.calculateVelocity().y)) {
                             recentsTriggered = true
                             motion.pauseForRecents()
                             onSwipeUpAndHoldRecents()

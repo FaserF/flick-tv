@@ -369,6 +369,33 @@
     <string name="notif_blocker_hidden_badge">%1$d hidden</string>
     <string name="notif_blocker_history_toggle">Recently Hidden (%1$d)</string>
     <string name="notif_blocker_clear_history">Clear</string>
+    <!-- AI Notification Hub -->
+    <string name="ai_notif_hub_title">AI Notification Hub</string>
+    <string name="ai_notif_hub_subtitle">%1$d summarized · On-Device (%2$s)</string>
+    <string name="ai_notif_engine_gemini_nano">Gemini Nano</string>
+    <string name="ai_notif_engine_local">Local</string>
+    <string name="ai_notif_settings">Digest Settings</string>
+    <string name="ai_notif_master_toggle">Enable AI Notification Hub</string>
+    <string name="ai_notif_on_device_ai_toggle">On-Device Gemini Nano (when available)</string>
+    <string name="ai_notif_privacy_note">100% on-device. Encrypted locally with automatic 24-hour deletion. Zero cloud uploads.</string>
+    <string name="ai_notif_snapchat_title">Snapchat Anti-Spam Mode</string>
+    <string name="ai_notif_snapchat_stats">%1$d Snaps/Chats grouped · %2$d Stories/Streaks/Memories silenced</string>
+    <string name="ai_notif_snapchat_hint">Typing indicators are dropped immediately. Snaps &amp; Chats are grouped silently per contact.</string>
+    <string name="ai_notif_clear_all">Clear All</string>
+    <string name="ai_notif_cleared_all">Digest cleared</string>
+    <string name="ai_notif_filter_all">All</string>
+    <string name="ai_notif_filter_vip">VIP</string>
+    <string name="ai_notif_filter_messaging">Messages</string>
+    <string name="ai_notif_filter_social">Social</string>
+    <string name="ai_notif_filter_promo">Promo &amp; News</string>
+    <string name="ai_notif_empty">No summarized notifications in the last 24 hours.</string>
+    <string name="ai_notif_open_app">Open app</string>
+    <string name="ai_notif_open_hub">Open Hub</string>
+    <string name="ai_notif_blocker_link_stats">%1$d notifications grouped &amp; summarized on-device</string>
+    <string name="ai_notif_mode_mirror">Mirror</string>
+    <string name="ai_notif_mode_replace">Replace</string>
+    <string name="ai_notif_mode_hub_only">Hub only</string>
+    <string name="ai_notif_mode_updated">%1$s set to %2$s</string>
     <!-- Issue Reporter -->
     <string name="issue_reporter_title">Diagnostics &amp; Issue Reporter</string>
     <string name="issue_reporter_opt_in">Enable Opt-In Reporting</string>

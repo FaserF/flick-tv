@@ -1,19 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.desktop.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,78 +16,158 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.faserf.agy.client.AgyHubBridgeClient
 import de.faserf.agy.client.HaAgyServiceClient
 import de.faserf.agy.client.HaAgyWsClient
+import de.faserf.agy.model.AgyChatMessage
+import de.faserf.agy.model.AgyChatSession
+import de.faserf.agy.model.AgyPaseoWorker
 import de.faserf.agy.model.AgySnapshot
 import de.faserf.agy.quota.AgyQuotaSmartRanker
-import de.faserf.desktop.i18n.LocalDesktopI18n
-import de.faserf.desktop.i18n.tr
+import de.faserf.desktop.state.DesktopHubApiClient
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 
-/** Native Windows Desktop Antigravity Agents panel sharing `de.faserf:agy-core` with Android TV & Pixel. */
+/**
+ * Unified 3-tab Desktop Antigravity virtual app (`Sessions`, `Fleet`, `Node`)
+ * combining `ha-agy-headless` (primary) with Hermes Hub `/api/agy/quotas` fallback
+ * and Paseo / Code Agents (`/api/paseo/agents`, `/api/hmas/dispatch`).
+ */
 @Composable
 fun DesktopAgentsPanel(
     haUrl: String,
     haToken: String,
+    hubApi: DesktopHubApiClient? = null,
     onHandoff: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val i18nBundle = LocalDesktopI18n.current
     val scope = rememberCoroutineScope()
     val wsClient = remember { HaAgyWsClient() }
     val serviceClient = remember { HaAgyServiceClient() }
+    var activeTab by remember { mutableStateOf("sessions") }
     var snapshot by remember { mutableStateOf(AgySnapshot()) }
+    var sessions by remember { mutableStateOf<List<AgyChatSession>>(emptyList()) }
+    var activeSessionId by remember { mutableStateOf<String?>(null) }
+    var messages by remember { mutableStateOf<List<AgyChatMessage>>(emptyList()) }
+    var paseoWorkers by remember { mutableStateOf<List<AgyPaseoWorker>>(emptyList()) }
+    var backendSource by remember { mutableStateOf("offline") }
+    var isSending by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
 
-    LaunchedEffect(haUrl, haToken) {
-        if (haUrl.isNotBlank() && haToken.isNotBlank()) {
-            wsClient.fetchSnapshot(haUrl, haToken).onSuccess { snapshot = it }.onFailure { status = it.message.orEmpty() }
+    val haConfigured = haUrl.isNotBlank() && haToken.isNotBlank()
+    val hubConfigured = hubApi != null
+
+    suspend fun refreshAll() {
+        var haOk = false
+        if (haConfigured) {
+            wsClient.fetchSnapshot(haUrl, haToken).onSuccess { snap ->
+                snapshot = snap
+                haOk = true
+                snap.instances.firstOrNull()?.entryId?.let { eid ->
+                    wsClient.fetchSessions(haUrl, haToken, eid).onSuccess { sessions = it }
+                }
+            }.onFailure { status = it.message.orEmpty() }
+        }
+        var hubOk = false
+        if (hubApi != null) {
+            runCatching {
+                val res = hubApi.getJson("/api/paseo/agents")
+                paseoWorkers = AgyHubBridgeClient.parsePaseoWorkers(res.toString())
+                hubOk = true
+            }
+            if (!haOk) {
+                runCatching {
+                    val quotas = hubApi.getJson("/api/agy/quotas")
+                    snapshot = AgyHubBridgeClient.parseHubQuotasToSnapshot(quotas.toString())
+                    hubOk = true
+                }.onFailure { status = it.message.orEmpty() }
+            }
+        }
+        backendSource = when {
+            haOk && hubOk -> "hybrid"
+            haOk -> "ha"
+            hubOk -> "hub"
+            else -> "offline"
         }
     }
 
+    LaunchedEffect(haUrl, haToken, hubApi) { refreshAll() }
+
+    val activeNode = snapshot.instances.firstOrNull()
+    val bestSwitch = activeNode?.let { AgyQuotaSmartRanker.recommendBestSwitch(snapshot.accounts, it.activeAccount) }
+
     Column(modifier = modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(tr("desk_agents_title"), color = Color(0xFFEEF2F9), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column {
+                Text("Antigravity", color = Color(0xFFEEF2F9), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("${snapshot.runningCount + paseoWorkers.size} active · ${snapshot.instances.size} node(s) · ${backendSource.uppercase()}", color = Color(0xFF94A3B8), fontSize = 12.sp)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 de.faserf.desktop.ui.handoff.HandoffActionButton(onClick = onHandoff)
-                Button(onClick = {
+                Button(onClick = { scope.launch { refreshAll(); status = "Refreshed" } }) { Text("Refresh") }
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ProviderPill("Sessions (${sessions.size + paseoWorkers.size})", activeTab == "sessions") { activeTab = "sessions" }
+            ProviderPill("Fleet (${snapshot.instances.size})", activeTab == "fleet") { activeTab = "fleet" }
+            ProviderPill("Node", activeTab == "node") { activeTab = "node" }
+        }
+
+        when (activeTab) {
+            "sessions" -> DesktopAgentsSessionsTab(
+                sessions = sessions,
+                paseoWorkers = paseoWorkers,
+                activeSessionId = activeSessionId,
+                messages = messages,
+                activeNodeName = activeNode?.remoteName ?: "Fleet",
+                isSending = isSending,
+                onSelectSession = { sid ->
+                    activeSessionId = sid
+                    if (haConfigured) scope.launch { wsClient.fetchSessionHistory(haUrl, haToken, sid, activeNode?.entryId).onSuccess { messages = it } }
+                },
+                onNewSession = { activeSessionId = null; messages = emptyList() },
+                onSendPrompt = { txt ->
                     scope.launch {
-                        wsClient.fetchSnapshot(haUrl, haToken)
-                            .onSuccess { snapshot = it; status = i18nBundle.get("desk_refreshed") }
-                            .onFailure { status = it.message.orEmpty() }
-                    }
-                }) { Text(tr("desk_omni_refresh")) }
-            }
-        }
-        if (haUrl.isBlank() || haToken.isBlank()) {
-            Text(tr("desk_agents_ha_missing"), color = Color(0xFF94A3B8))
-            return@Column
-        }
-        val best = snapshot.instances.firstOrNull()?.let { AgyQuotaSmartRanker.recommendBestSwitch(snapshot.accounts, it.activeAccount) }
-        if (best != null) {
-            Text(tr("desk_agents_recommended", best.email, best.tierLabel, best.effectivePct?.toInt() ?: 0), color = Color(0xFF7DD3FC), fontSize = 12.sp)
-        }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(snapshot.instances, key = { it.entryId }) { node ->
-                Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF0E1422), border = BorderStroke(1.dp, Color(0x336D8DFF))) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column {
-                            Text(node.remoteName, color = Color(0xFFEEF2F9), fontWeight = FontWeight.Bold)
-                            Text("${node.state.uppercase()} · G5h ${node.gemini5hPct?.toInt() ?: 0}% · ${node.activeAccount}", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                        isSending = true
+                        if (haConfigured) {
+                            wsClient.sendPrompt(haUrl, haToken, txt, activeNode?.entryId, activeSessionId)
+                                .onSuccess { messages = messages + AgyChatMessage("l_${System.currentTimeMillis()}", "user", txt) }
+                                .onFailure { status = it.message.orEmpty() }
+                        } else if (hubApi != null) {
+                            hubApi.postJson("/api/hmas/dispatch", JSONObject().put("prompt", txt))
+                            refreshAll()
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { scope.launch { serviceClient.wakeNode(haUrl, haToken, node.entryId) } }) { Text(tr("desk_agents_wake")) }
-                            OutlinedButton(onClick = { scope.launch { serviceClient.restartInstance(haUrl, haToken, node.entryId) } }) { Text(tr("desk_agents_restart")) }
-                        }
+                        isSending = false
                     }
-                }
-            }
+                },
+                onStopWorker = { id -> scope.launch { hubApi?.postJson("/api/paseo/agents/$id/stop"); refreshAll() } },
+            )
+            "fleet" -> DesktopAgentsFleetTab(
+                snapshot = snapshot,
+                bestSwitch = bestSwitch,
+                paseoWorkers = paseoWorkers,
+                onWakeNode = { eid -> scope.launch { if (haConfigured) serviceClient.wakeNode(haUrl, haToken, eid) else hubApi?.postJson("/api/agy/nodes/$eid/start"); refreshAll() } },
+                onRestartNode = { eid -> scope.launch { if (haConfigured) serviceClient.restartInstance(haUrl, haToken, eid) else hubApi?.postJson("/api/agy/nodes/$eid/restart"); refreshAll() } },
+                onSwitchAccount = { email -> scope.launch { if (haConfigured) wsClient.switchAccount(haUrl, haToken, email, activeNode?.entryId) else hubApi?.postJson("/api/agy/switch", JSONObject().put("account", email).put("email", email)); refreshAll() } },
+                onDispatchPaseo = { prompt -> scope.launch { hubApi?.postJson("/api/hmas/dispatch", JSONObject().put("prompt", prompt)); refreshAll() } },
+                onStopWorker = { id -> scope.launch { hubApi?.postJson("/api/paseo/agents/$id/stop"); refreshAll() } },
+            )
+            "node" -> DesktopAgentsNodeTab(
+                backendSource = backendSource,
+                haConfigured = haConfigured,
+                hubConfigured = hubConfigured,
+                instanceCount = snapshot.instances.size,
+                workerCount = paseoWorkers.size,
+            )
         }
-        if (status.isNotBlank()) Text(status, color = Color(0xFF56B6C2), fontSize = 12.sp)
+        if (status.isNotBlank()) Text(status, color = Color(0xFFA78BFA), fontSize = 12.sp)
     }
 }

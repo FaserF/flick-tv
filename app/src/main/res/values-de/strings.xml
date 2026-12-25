@@ -368,6 +368,33 @@
     <string name="notif_blocker_hidden_badge">%1$d ausgeblendet</string>
     <string name="notif_blocker_history_toggle">Zuletzt ausgeblendet (%1$d)</string>
     <string name="notif_blocker_clear_history">Leeren</string>
+    <!-- AI Notification Hub -->
+    <string name="ai_notif_hub_title">AI Notification Hub</string>
+    <string name="ai_notif_hub_subtitle">%1$d zusammengefasst · On-Device (%2$s)</string>
+    <string name="ai_notif_engine_gemini_nano">Gemini Nano</string>
+    <string name="ai_notif_engine_local">Lokal</string>
+    <string name="ai_notif_settings">Digest-Einstellungen</string>
+    <string name="ai_notif_master_toggle">AI Notification Hub aktivieren</string>
+    <string name="ai_notif_on_device_ai_toggle">On-Device Gemini Nano (falls verfügbar)</string>
+    <string name="ai_notif_privacy_note">100 % On-Device. Lokal verschlüsselt mit automatischer Löschung nach 24 Stunden. Keine Cloud-Uploads.</string>
+    <string name="ai_notif_snapchat_title">Snapchat Anti-Spam-Modus</string>
+    <string name="ai_notif_snapchat_stats">%1$d Snaps/Chats gebündelt · %2$d Stories/Streaks/Erinnerungen stumm</string>
+    <string name="ai_notif_snapchat_hint">Tipp-Hinweise werden sofort verworfen. Snaps &amp; Chats werden lautlos pro Kontakt gebündelt.</string>
+    <string name="ai_notif_clear_all">Alle leeren</string>
+    <string name="ai_notif_cleared_all">Digest geleert</string>
+    <string name="ai_notif_filter_all">Alle</string>
+    <string name="ai_notif_filter_vip">VIP</string>
+    <string name="ai_notif_filter_messaging">Messenger</string>
+    <string name="ai_notif_filter_social">Social</string>
+    <string name="ai_notif_filter_promo">Promo &amp; News</string>
+    <string name="ai_notif_empty">Keine zusammengefassten Benachrichtigungen in den letzten 24 Stunden.</string>
+    <string name="ai_notif_open_app">App öffnen</string>
+    <string name="ai_notif_open_hub">Hub öffnen</string>
+    <string name="ai_notif_blocker_link_stats">%1$d Benachrichtigungen On-Device gebündelt &amp; zusammengefasst</string>
+    <string name="ai_notif_mode_mirror">Spiegeln</string>
+    <string name="ai_notif_mode_replace">Ersetzen</string>
+    <string name="ai_notif_mode_hub_only">Nur Hub</string>
+    <string name="ai_notif_mode_updated">%1$s auf „%2$s“ gesetzt</string>
     <!-- Issue Reporter -->
     <string name="issue_reporter_title">Diagnose &amp; Issue-Reporter</string>
     <string name="issue_reporter_opt_in">Opt-In-Meldungen aktivieren</string>

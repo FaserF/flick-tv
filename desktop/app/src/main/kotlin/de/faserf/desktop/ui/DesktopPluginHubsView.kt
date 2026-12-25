@@ -120,6 +120,7 @@ fun DesktopPluginHubsView(
                 "agents" -> DesktopAgentsPanel(
                     haUrl = controller.state.value.preferences.haUrl,
                     haToken = controller.getSecret("ha_access_token"),
+                    hubApi = controller.hubApi,
                 )
             }
         }

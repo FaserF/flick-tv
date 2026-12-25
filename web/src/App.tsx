@@ -38,6 +38,7 @@ import { SmartHomeView } from "./components/SmartHomeView";
 import { HermesView } from "./components/HermesView";
 import { CommsView } from "./components/CommsView";
 import { SuiteAppsView } from "./components/miniapps/SuiteAppsView";
+import { AntigravityView } from "./components/AntigravityView";
 import { SettingsView } from "./components/SettingsView";
 import { MoreNavigationSheet } from "./components/MoreNavigationSheet";
 import { HandoffPickerModal } from "./components/handoff/HandoffPickerModal";
@@ -60,6 +61,7 @@ const VALID_ROUTES: ReadonlySet<string> = new Set([
   "home",
   "media",
   "apps",
+  "antigravity",
   "plugins",
   "smarthome",
   "hermes",
@@ -75,6 +77,7 @@ function resolveRouteFromPayload(payload: UniversalHandoffPayload): RouteId {
   }
   if (payload.kind === "camera_stream") return "smarthome";
   if (payload.kind === "voice_call") return "comms";
+  if (hint.includes("agy") || hint.includes("antigravity") || hint.includes("agent") || hint.includes("coding_fleet")) return "antigravity";
   if (hint.includes("hermes") || hint.includes("chat")) return "hermes";
   if (hint.includes("plugin")) return "plugins";
   if (hint.includes("home") || hint.includes("smart")) return "smarthome";
@@ -219,6 +222,7 @@ function AppShellInner() {
           { id: "home", label: t("nav.home"), icon: <Home className="h-4 w-4" />, active: route === "home", onClick: () => setRoute("home") },
           { id: "smarthome", label: t("nav.smarthome"), icon: <Tv className="h-4 w-4" />, active: route === "smarthome", onClick: () => setRoute("smarthome") },
           ...(hermesEnabled ? [{ id: "hermes", label: t("nav.hermes"), icon: <Bot className="h-4 w-4" />, active: route === "hermes", onClick: () => setRoute("hermes") }] : []),
+          ...(appsEnabled ? [{ id: "antigravity", label: "Antigravity", icon: <Bot className="h-4 w-4" />, active: route === "antigravity", onClick: () => setRoute("antigravity") }] : []),
           ...(appsEnabled ? [{ id: "apps", label: t("nav.apps"), icon: <LayoutGrid className="h-4 w-4" />, active: route === "apps", onClick: () => setRoute("apps") }] : []),
           ...(commsEnabled ? [{ id: "comms", label: t("nav.comms"), icon: <PhoneCall className="h-4 w-4" />, active: route === "comms", onClick: () => setRoute("comms") }] : []),
           { id: "plugins", label: t("nav.plugins"), icon: <Puzzle className="h-4 w-4" />, active: route === "plugins", onClick: () => setRoute("plugins") },
@@ -383,6 +387,7 @@ function AppShellInner() {
             />
           )}
           {route === "apps" && <SuiteAppsView onNavigate={setRoute} onHandoff={openHandoffPicker} />}
+          {route === "antigravity" && <AntigravityView onHandoff={openHandoffPicker} />}
           {route === "plugins" && <PluginsSyncView onHandoff={openHandoffPicker} />}
           {route === "smarthome" && <SmartHomeView onHandoff={openHandoffPicker} />}
           {route === "hermes" && <HermesView onHandoff={openHandoffPicker} />}

@@ -262,6 +262,11 @@ fun PhoneAtAGlanceHeader(
         }
 
         extraPill?.invoke()
+        app.flick.tv.notifications.AiDigestSummaryPill(
+            onClick = {
+                (context as? app.flick.tv.MainActivity)?.ecosystem?.openOverlay(app.flick.tv.EcosystemOverlay.AiNotificationHub())
+            },
+        )
         PhoneContinuityCard()
     }
 }

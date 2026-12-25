@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -19,23 +19,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import de.faserf.agy.model.AgyLocalAndroidStatus
 import de.faserf.antigravity.R
 import de.faserf.antigravity.android.AvfNodeController
 import de.faserf.antigravity.android.ShizukuShellRunner
 import kotlinx.coroutines.launch
-import de.faserf.common.M3ExpressiveTokens
-import de.faserf.designsystem.tokens.FaserfDarkColors
 
 /**
- * Native Android 17+ AVF Debian node card & 1-click onboarding panel for Pixel devices.
+ * M3 Expressive Android 17+ AVF Debian node card with a responsive 2-column action grid
+ * so button labels never wrap vertically on narrow phones.
  */
 @Composable
 fun AndroidAvfNodeCard(
@@ -46,6 +46,7 @@ fun AndroidAvfNodeCard(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var feedback by remember { mutableStateOf("") }
@@ -56,32 +57,55 @@ fun AndroidAvfNodeCard(
         status.bootstrapStaged -> stringResource(R.string.agy_avf_status_staged)
         else -> stringResource(R.string.agy_avf_status_unboarded)
     }
+    val statusColor = when {
+        status.reachable -> Color(0xFF10B981)
+        status.bootstrapStaged -> cs.primary
+        else -> cs.onSurfaceVariant
+    }
+    val appInstalled = remember(avfController) { avfController.isAntigravityAppInstalled() }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = Color(0xCC0E1422),
-        border = BorderStroke(1.dp, Color(0x5556B6C2)),
+        shape = RoundedCornerShape(22.dp),
+        color = cs.surfaceContainer,
+        border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.35f)),
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        stringResource(R.string.agy_avf_card_title),
-                        color = Color(0xFFEEF2F9),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
+                        text = stringResource(R.string.agy_avf_card_title),
+                        color = cs.onSurface,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
                     )
                     val meta = buildString {
-                        append(stateLabel)
-                        status.batteryPct?.let { append(" · $it%${if (status.charging == true) "⚡" else ""}") }
-                        status.tempC?.let { append(" · ${"%.1f".format(it)}°C") }
-                        if (status.version.isNotBlank()) append(" · v${status.version}")
+                        status.batteryPct?.let { append("$it%${if (status.charging == true) "⚡" else ""}") }
+                        status.tempC?.let { if (isNotEmpty()) append(" · "); append("${"%.1f".format(it)}°C") }
+                        if (status.version.isNotBlank()) { if (isNotEmpty()) append(" · "); append("v${status.version}") }
                     }
-                    Text(meta, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp)
+                    if (meta.isNotBlank()) {
+                        Text(meta, color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Surface(shape = RoundedCornerShape(999.dp), color = statusColor.copy(alpha = 0.16f)) {
+                    Text(
+                        text = stateLabel,
+                        color = statusColor,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+
+            // Row 1: Start / Wake + Setup / Update CLI
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = {
                         val ok = avfController.launchAvfTerminal()
@@ -89,9 +113,11 @@ fun AndroidAvfNodeCard(
                             if (ok) R.string.agy_avf_launched_terminal else R.string.agy_avf_terminal_missing,
                         )
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5), contentColor = Color.White),
-                ) { Text(stringResource(R.string.agy_avf_start_wake), fontSize = 12.sp, maxLines = 1) }
-
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text(stringResource(R.string.agy_avf_start_wake), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 if (status.reachable) {
                     OutlinedButton(
                         onClick = {
@@ -106,9 +132,11 @@ fun AndroidAvfNodeCard(
                             }
                         },
                         enabled = !busy,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
-                    ) { Text(stringResource(R.string.agy_avf_update_cli), fontSize = 12.sp, maxLines = 1) }
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        Text(stringResource(R.string.agy_avf_update_cli), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 } else {
                     OutlinedButton(
                         onClick = {
@@ -125,29 +153,40 @@ fun AndroidAvfNodeCard(
                             }
                         },
                         enabled = !busy,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
                     ) {
                         Text(
-                            stringResource(if (busy) R.string.agy_avf_staging else R.string.agy_avf_one_click_setup),
-                            fontSize = 12.sp,
+                            text = stringResource(if (busy) R.string.agy_avf_staging else R.string.agy_avf_one_click_setup),
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
+            }
 
-                if (avfController.isAntigravityAppInstalled()) {
+            // Row 2: Open AGY App (if installed) + Refresh
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (appInstalled) {
                     OutlinedButton(
                         onClick = { avfController.launchAntigravityApp() },
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
                     ) {
-                        Text(stringResource(R.string.agy_avf_open_app), fontSize = 12.sp, maxLines = 1)
+                        Text(stringResource(R.string.agy_avf_open_app), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
+                OutlinedButton(
+                    onClick = onRefresh,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text(stringResource(R.string.agy_refresh), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
+
             if (feedback.isNotBlank()) {
-                Text(feedback, color = FaserfDarkColors.Info, fontSize = 11.sp)
+                Text(feedback, color = cs.primary, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
