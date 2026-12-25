@@ -119,8 +119,24 @@ Filename: "{app}\{#ExeName}"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: 
 [Code]
 const
   UninstallSubkey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{$AppGuid}_is1';
+  LegacyHermesSubkey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8D4F51D2-9072-4E2A-9D2B-411F5B789A1C}_is1';
   ProtocolSubkey = 'Software\Classes\faserf-app';
   WriteProbeName = 'smarthomelauncher-write-probe.tmp';
+
+procedure UninstallLegacyHermesSuperApp;
+var
+  UninstallPath: String;
+  ResultCode: Integer;
+begin
+  if not RegQueryStringValue(HKCU, LegacyHermesSubkey, 'QuietUninstallString', UninstallPath) then
+    if not RegQueryStringValue(HKCU, LegacyHermesSubkey, 'UninstallString', UninstallPath) then
+      if not RegQueryStringValue(HKLM, LegacyHermesSubkey, 'QuietUninstallString', UninstallPath) then
+        if not RegQueryStringValue(HKLM, LegacyHermesSubkey, 'UninstallString', UninstallPath) then
+          Exit;
+  UninstallPath := RemoveQuotes(UninstallPath);
+  if FileExists(UninstallPath) then
+    Exec(UninstallPath, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
 
 function IsNoRun: Boolean;
 begin
@@ -210,6 +226,7 @@ var
 begin
   if CurStep = ssPostInstall then
   begin
+    UninstallLegacyHermesSuperApp;
     if IsAdminInstallMode then
     begin
       if RegQueryStringValue(HKCU, UninstallSubkey, 'Inno Setup: App Path', PreviousDir) and

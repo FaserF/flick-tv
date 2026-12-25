@@ -33,6 +33,63 @@ internal fun buildPwaManagerEntry(
     onClick = onOpenPwaManager,
 )
 
+/** Shared Lawnchair/Projectivy-style Default Launcher & Update Protection group (Phone & TV). */
+internal fun buildDefaultLauncherGuardGroup(
+    context: Context,
+    visibleOn: Set<SettingsFormFactor> = SettingsEntry.ALL_FORM_FACTORS,
+): SettingsCardGroup {
+    val isDefault = app.flick.tv.AliasIconManager.isDefaultHomeLauncher(context)
+    val a11yActive = de.faserf.hamqtt.LauncherAccessibilityService.instance != null
+    val overrideEnabled = de.faserf.hamqtt.LauncherAccessibilityService.isOverrideStockLauncherEnabled(context)
+    return SettingsCardGroup(
+        id = "default_launcher_guard",
+        title = "Default Launcher & Update Protection",
+        entries = listOf(
+            SettingsEntry.Action(
+                id = "set_default_home_launcher",
+                title = "Set as Default Home Launcher",
+                summary = if (isDefault) "Active — Smart Home Launcher handles the Home button" else "Tap to make Smart Home Launcher your default Home app",
+                iconKey = "home",
+                iconTint = if (isDefault) SettingsTone.SUCCESS else SettingsTone.AMBER,
+                visibleOn = visibleOn,
+                keywords = listOf("default", "home", "launcher", "role", "projectivy", "lawnchair"),
+                onClick = {
+                    val intent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                        context.getSystemService(android.app.role.RoleManager::class.java)
+                            ?.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME)
+                    } else {
+                        null
+                    } ?: android.content.Intent(android.provider.Settings.ACTION_HOME_SETTINGS)
+                    runCatching { context.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        .onFailure {
+                            runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_HOME_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        }
+                },
+            ),
+            SettingsEntry.Toggle(
+                id = "override_stock_launcher",
+                title = "Auto-Override Stock Launcher",
+                summary = "Redirect stock Pixel / Android TV launcher back automatically after updates (use System Launcher app to bypass)",
+                checked = overrideEnabled,
+                visibleOn = visibleOn,
+                onCheckedChange = { v -> de.faserf.hamqtt.LauncherAccessibilityService.setOverrideStockLauncherEnabled(context, v) },
+            ),
+            SettingsEntry.Action(
+                id = "default_home_accessibility_guard",
+                title = if (a11yActive) "Update Guard Service: Active" else "Enable Update Guard Service",
+                summary = if (a11yActive) "Accessibility Service keeps Smart Home Launcher as Home even after updates" else "Tap to enable Accessibility Service for automatic stock launcher override",
+                iconKey = "security",
+                iconTint = if (a11yActive) SettingsTone.SUCCESS else SettingsTone.AMBER,
+                visibleOn = visibleOn,
+                keywords = listOf("accessibility", "override", "guard", "update", "home"),
+                onClick = {
+                    runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                },
+            ),
+        ),
+    )
+}
+
 /** Shared action entry opening the HA Ingress & Integration App Builder on Phone & TV. */
 internal fun buildHaAppBuilderEntry(
     context: Context,

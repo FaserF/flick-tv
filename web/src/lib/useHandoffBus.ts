@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { apiUrl } from "./api";
+import { apiUrl, isPreviewMode } from "./api";
 import {
   approveHandoff,
   controlHandoff,
@@ -112,6 +112,7 @@ export function useHandoffBus(options: UseHandoffBusOptions) {
   }, []);
 
   const refreshContext = useCallback(async () => {
+    if (await isPreviewMode()) return;
     const [tRes, proxRes, actRes] = await Promise.all([
       fetchHandoffTargets(),
       fetchProximityState(),
@@ -278,7 +279,9 @@ export function useHandoffBus(options: UseHandoffBusOptions) {
       }
     };
 
-    connect();
+    void isPreviewMode().then((preview) => {
+      if (!preview && !closed) connect();
+    });
     return () => {
       closed = true;
       if (retryTimer !== undefined) window.clearTimeout(retryTimer);

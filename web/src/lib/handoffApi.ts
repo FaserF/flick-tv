@@ -1,4 +1,4 @@
-import { apiJson, apiUrl } from "./api";
+import { apiJson, apiUrl, isPreviewMode } from "./api";
 import {
   normalizeClipboardEntry,
   normalizeHandoffTarget,
@@ -218,6 +218,7 @@ export async function saveProximityRule(rule: RoomAutoHandoffRule): Promise<{ ok
 }
 
 export async function fetchClipboardHistory(): Promise<ClipboardEntry[]> {
+  if (await isPreviewMode()) return [];
   try {
     const res = await apiJson<{ entries?: unknown[]; items?: unknown[] }>(
       "/api/v1/handoff/clipboard",

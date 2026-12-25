@@ -25,6 +25,26 @@ export async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
   return (await resp.json()) as T;
 }
 
+let previewModePromise: Promise<boolean> | null = null;
+
+/**
+ * Returns true when running inside a static preview / `--ha-mock` bundle where
+ * live hub WebSocket & handoff endpoints are intentionally absent.
+ */
+export function isPreviewMode(): Promise<boolean> {
+  if (typeof window === "undefined") return Promise.resolve(true);
+  if (!previewModePromise) {
+    previewModePromise = fetch(apiUrl("/api/health"), { credentials: "same-origin" })
+      .then(async (resp) => {
+        if (!resp.ok) return false;
+        const data = (await resp.json()) as { service?: string };
+        return data?.service === "smarthome-launcher-web-preview";
+      })
+      .catch(() => false);
+  }
+  return previewModePromise;
+}
+
 export const fetchHealth = () => apiJson<HubHealth>("/api/health");
 export const fetchAgents = () => apiJson<unknown>("/api/agents");
 export const fetchUpdates = () => apiJson<unknown>("/api/updates/status");

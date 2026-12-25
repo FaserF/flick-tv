@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { apiUrl } from "../lib/api";
+import { apiUrl, isPreviewMode } from "../lib/api";
 
 export type SocketPhase = "idle" | "connecting" | "connected" | "reconnecting" | "offline";
 
@@ -33,6 +33,18 @@ export function usePlaybackSocketSync({
     let attempt = 0;
 
     const connect = () => {
+      if (cancelled) return;
+      void isPreviewMode().then((preview) => {
+        if (cancelled) return;
+        if (preview) {
+          setPhase("offline");
+          return;
+        }
+        startSocket();
+      });
+    };
+
+    const startSocket = () => {
       if (cancelled) return;
       setPhase(attempt === 0 ? "connecting" : "reconnecting");
       const proto = window.location.protocol === "https:" ? "wss:" : "ws:";

@@ -2,10 +2,45 @@ package de.faserf.hamqtt
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.content.Context
+import android.content.Intent
 import android.graphics.Path
 import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+
+/** Pure policy governing Projectivy-style stock launcher auto-override. */
+object DefaultHomeOverridePolicy {
+    const val DEBOUNCE_MS = 750L
+
+    val STOCK_LAUNCHER_PACKAGES = setOf(
+        "com.google.android.apps.nexuslauncher",
+        "com.google.android.tvlauncher",
+        "com.google.android.apps.tv.launcherx",
+        "com.google.android.leanbacklauncher",
+        "com.android.launcher3",
+        "com.sec.android.app.launcher",
+        "com.oneplus.launcher",
+        "com.miui.home",
+        "com.amazon.tv.launcher",
+    )
+
+    fun shouldRedirectToHome(
+        foregroundPkg: String,
+        selfPkg: String,
+        overrideEnabled: Boolean,
+        nowMs: Long,
+        bypassUntilMs: Long,
+        lastRedirectMs: Long,
+    ): Boolean {
+        if (!overrideEnabled) return false
+        if (foregroundPkg.isBlank() || foregroundPkg == selfPkg) return false
+        if (foregroundPkg !in STOCK_LAUNCHER_PACKAGES) return false
+        if (nowMs < bypassUntilMs) return false
+        if (nowMs - lastRedirectMs < DEBOUNCE_MS) return false
+        return true
+    }
+}
 
 /**
  * Opt-in AccessibilityService supporting global navigation, remote text input,
@@ -26,6 +61,7 @@ class LauncherAccessibilityService : AccessibilityService() {
                     foregroundPackage = pkg
                     onForegroundChanged?.invoke(pkg)
                     AutomationRuntimeBridge.dispatchForegroundApp(pkg)
+                    maybeOverrideStockLauncher(pkg)
                 }
                 checkInputFocusState()
             }
@@ -127,10 +163,58 @@ class LauncherAccessibilityService : AccessibilityService() {
         )
     }
 
+    private fun maybeOverrideStockLauncher(pkg: String) {
+        val now = System.currentTimeMillis()
+        if (!DefaultHomeOverridePolicy.shouldRedirectToHome(
+                foregroundPkg = pkg,
+                selfPkg = packageName,
+                overrideEnabled = isOverrideStockLauncherEnabled(this),
+                nowMs = now,
+                bypassUntilMs = temporaryBypassUntilMs,
+                lastRedirectMs = lastHomeRedirectMs,
+            )
+        ) {
+            return
+        }
+        lastHomeRedirectMs = now
+        val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_HOME)
+            setPackage(packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        }
+        runCatching { startActivity(homeIntent) }
+    }
+
     companion object {
+        private const val PREFS_NAME = "faserf_default_home_prefs"
+        private const val KEY_OVERRIDE_ENABLED = "override_stock_launcher_enabled"
+
         @Volatile
         var instance: LauncherAccessibilityService? = null
             private set
+
+        @Volatile
+        private var temporaryBypassUntilMs: Long = 0L
+
+        @Volatile
+        private var lastHomeRedirectMs: Long = 0L
+
+        fun isOverrideStockLauncherEnabled(context: Context): Boolean =
+            context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getBoolean(KEY_OVERRIDE_ENABLED, true)
+
+        fun setOverrideStockLauncherEnabled(context: Context, enabled: Boolean) {
+            context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_OVERRIDE_ENABLED, enabled)
+                .apply()
+        }
+
+        fun grantTemporaryBypass(durationMs: Long = 30_000L) {
+            temporaryBypassUntilMs = System.currentTimeMillis() + durationMs.coerceAtLeast(1_000L)
+        }
 
         @Volatile
         var foregroundPackage: String = ""

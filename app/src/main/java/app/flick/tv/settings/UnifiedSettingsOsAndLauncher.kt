@@ -153,6 +153,7 @@ internal fun buildOsAndLauncherSections(
         order = 0,
         keywords = listOf("wallpaper", "seerr", "theme", "material", "layout", "profiles", "pin", "backup", "clock", "pwa", "dns", "notification"),
         groups = listOf(
+            buildDefaultLauncherGuardGroup(context),
             SettingsCardGroup(
                 id = "launcher_appearance",
                 title = "Appearance & Layout",

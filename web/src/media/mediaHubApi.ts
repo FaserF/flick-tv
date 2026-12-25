@@ -1,4 +1,4 @@
-import { apiJson, apiUrl } from "../lib/api";
+import { apiJson, apiUrl, isPreviewMode } from "../lib/api";
 import type { LyricsPayload, MediaShelf, MediaTrack, RadioStation, SongMeaning, VaultEntryView } from "./mediaTypes";
 
 function safeQuery(params: Record<string, string | number | boolean | undefined>): string {
@@ -45,6 +45,7 @@ export function proxiedStreamUrl(rawUrl: string): string {
 }
 
 export async function fetchUserLikes(): Promise<{ items: MediaTrack[] }> {
+  if (await isPreviewMode()) return { items: [] };
   return apiJson("/api/v1/user/likes");
 }
 

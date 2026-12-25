@@ -59,6 +59,7 @@ internal fun buildPhoneHomeSection(
             "web apps", "notification blocker", "private dns", "language", "backup",
         ),
         groups = listOf(
+            buildDefaultLauncherGuardGroup(context, phoneOnly),
             SettingsCardGroup(
                 id = "launcher_personalize",
                 title = "Home & Appearance",
