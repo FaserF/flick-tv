@@ -70,7 +70,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: FaserF/repo-template
-          ref: v10
+          ref: main
           path: repo-template
 
       - uses: actions/setup-java@v6
@@ -118,7 +118,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: FaserF/repo-template
-          ref: v10
+          ref: main
           path: repo-template
 
       - uses: actions/setup-java@v6
