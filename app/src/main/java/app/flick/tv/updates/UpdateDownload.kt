@@ -48,13 +48,20 @@ internal class UpdateDownload(
     }
 
     suspend fun apk(release: UpdateRelease, file: File, progress: (Int) -> Unit): String =
+        apkWithBytes(release, file) { percent, _, _ -> progress(percent) }
+
+    suspend fun apkWithBytes(
+        release: UpdateRelease,
+        file: File,
+        progress: (percent: Int, downloadedBytes: Long, totalBytes: Long) -> Unit,
+    ): String =
         request(release.assetUrl, metadata = false) { response, active ->
             val body = response.body ?: throw UpdateException("The update download was empty.")
             if (body.contentLength() >= 0 && body.contentLength() != release.size)
                 throw UpdateException("The update download did not match this release.")
             file.outputStream().use { output ->
                 body.byteStream().use { input ->
-                    copyUpdate(input, output, release.size, active, progress)
+                    copyUpdateBytes(input, output, release.size, active, progress)
                 }
             }
         }
@@ -122,12 +129,22 @@ internal class UpdateDownload(
 
 /** Caller owns the streams; a partial result is never accepted as an update. */
 internal fun copyUpdate(input: InputStream, output: OutputStream, expectedSize: Long,
-    active: () -> Boolean, progress: (Int) -> Unit): String {
+    active: () -> Boolean, progress: (Int) -> Unit): String =
+    copyUpdateBytes(input, output, expectedSize, active) { percent, _, _ -> progress(percent) }
+
+internal fun copyUpdateBytes(
+    input: InputStream,
+    output: OutputStream,
+    expectedSize: Long,
+    active: () -> Boolean,
+    progress: (percent: Int, downloadedBytes: Long, totalBytes: Long) -> Unit,
+): String {
     val maxBytes = UpdatePolicy.maxApkBytes(app.flick.tv.BuildConfig.FULL_FLEET)
     if (expectedSize !in 1..maxBytes) throw UpdateException("The update size is not supported.")
     val digest = MessageDigest.getInstance("SHA-256")
     var received = 0L
     var reported = -1
+    var lastByteEmit = 0L
     val buffer = ByteArray(64 * 1024)
     while (true) {
         if (!active()) throw IOException("Cancelled")
@@ -138,7 +155,12 @@ internal fun copyUpdate(input: InputStream, output: OutputStream, expectedSize: 
         output.write(buffer, 0, count)
         digest.update(buffer, 0, count)
         val percent = (received * 100 / expectedSize).toInt()
-        if (percent > reported) { reported = percent; progress(percent) }
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (percent > reported || received == expectedSize || (now - lastByteEmit) >= 200L) {
+            reported = percent
+            lastByteEmit = now
+            progress(percent, received, expectedSize)
+        }
     }
     if (received != expectedSize) throw UpdateException("The update download was incomplete. Try again.")
     return digest.digest().joinToString("") { "%02x".format(it) }

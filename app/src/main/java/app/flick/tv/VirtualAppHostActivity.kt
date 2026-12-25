@@ -79,6 +79,7 @@ class VirtualAppHostActivity : ComponentActivity() {
                         onTriggerBackup = {},
                         onTriggerRestore = {},
                         onMessage = toastMsg,
+                        updateController = app.runtime.updates,
                     )
                 }
             }

@@ -380,65 +380,16 @@ internal fun FaserfOverlayHost(
                     onSendMedia = { payload -> de.faserf.hamqtt.HaMqttBridgeService.publishToPairedTv("media_player/command", payload.toString()) },
                     onBack = dismissOverlay,
                 )
-                EcosystemOverlay.Updates -> {
-                    val fleet = de.faserf.hamqtt.HaMqttBridgeService.fleetUpdaterOrNull()
-                    val items by (fleet?.allItems ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList()) }).collectAsState()
-                    val checking by (fleet?.isChecking ?: remember { kotlinx.coroutines.flow.MutableStateFlow(false) }).collectAsState()
-                    val morpheRun by (fleet?.morpheLastRun ?: remember { kotlinx.coroutines.flow.MutableStateFlow(null) }).collectAsState()
-                    val installedApps = remember(fleet) { fleet?.installedAppSummaries().orEmpty() }
-                    LaunchedEffect(updateController) {
-                        if (updateController != null && updateState.phase == app.flick.tv.updates.UpdatePhase.Idle) updateController.check()
-                    }
-                    LaunchedEffect(fleet) { if (fleet != null && items.isEmpty()) fleet.checkAll() }
-                    val sizeLabel = updateState.release?.let { android.text.format.Formatter.formatShortFileSize(context, it.size) }
-                    val permNeeded = updateState.phase == app.flick.tv.updates.UpdatePhase.Ready && !context.packageManager.canRequestPackageInstalls()
-                    val otaModel = app.flick.tv.updates.mapUpdateStateToOtaModel(
-                        state = updateState,
-                        buildLabel = "${BuildConfig.TARGET_ABI}${if (BuildConfig.FULL_FLEET) " · fullFleet" else ""}",
-                        downloadSizeLabel = sizeLabel,
-                        permissionNeeded = permNeeded,
-                    )
-                    val fleetContent: (@Composable () -> Unit)? = if (fleet != null) {
-                        {
-                            de.faserf.updater.ui.CentralizedUpdateScreen(
-                                items = items, localDeviceId = ecoCfg.deviceId, isChecking = checking,
-                                morpheConfigured = ecoCfg.morpheConfigured, morpheLastRun = morpheRun, installedApps = installedApps,
-                                onBack = dismissOverlay,
-                                onCheckAll = { scope.launch { fleet.checkAll() } },
-                                onUpdateItem = { item -> scope.launch { fleet.runUpdate(item) } },
-                                onCancelItem = { item ->
-                                    updateController?.cancel()
-                                    scope.launch {
-                                        runCatching { fleet.haClient.callUpdateService("cancel", item.id) }
-                                            .onFailure { FaserfLogger.w("OverlayHost", "Cancel update failed for ${item.id}", it) }
-                                    }
-                                    onMessage(context.getString(R.string.update_cancelled, item.title))
-                                },
-                                onSkipItem = { item -> scope.launch { fleet.haClient.callUpdateService("skip", item.id) } },
-                                onUpdateAll = { pending -> scope.launch { pending.forEach { fleet.runUpdate(it) } } },
-                                onTriggerMorpheRebuild = { scope.launch { fleet.triggerMorpheRebuild(); onMessage("Morphe rebuild triggered") } },
-                                onAddCustomSource = { src ->
-                                    fleet.addAndSyncCustomSource(src); scope.launch { fleet.checkAll() }
-                                    onMessage("Added ${src.name} and synced across fleet")
-                                },
-                                onOpenUrl = openDocsUrl,
-                            )
-                        }
-                    } else null
-                    de.faserf.updater.ui.FaserfOtaUpdateScreen(
-                        model = otaModel,
-                        onBack = dismissOverlay,
-                        onCheck = { updateController?.check() },
-                        onDownload = { updateController?.download() },
-                        onInstall = { updateController?.install(onPermissionRequired = openAndroid) },
-                        onCancel = { updateController?.cancel() },
-                        onRequestPermission = {
-                            openAndroid(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
-                        },
-                        onOpenReleasePage = { openDocsUrl("https://github.com/${ecoCfg.launcherRepo}/releases/latest") },
-                        fleetTabContent = fleetContent,
-                    )
-                }
+                EcosystemOverlay.Updates -> app.flick.tv.updates.UpdatesOverlayContent(
+                    ecoCfg = ecoCfg,
+                    updateController = updateController,
+                    updateState = updateState,
+                    scope = scope,
+                    dismissOverlay = dismissOverlay,
+                    openAndroid = openAndroid,
+                    openDocsUrl = openDocsUrl,
+                    onMessage = onMessage,
+                )
                 EcosystemOverlay.PrivateDns -> de.faserf.feature.privatedns.PrivateDnsScreen(defaultCustomHostname = ecoCfg.shieldDnsDotHost)
                 EcosystemOverlay.NotificationBlocker -> app.flick.tv.notifications.NotificationBlockerScreen(onBack = dismissOverlay, onMessage = onMessage)
                 EcosystemOverlay.RoutineStudio -> app.flick.tv.automation.RoutineStudioScreen(onClose = dismissOverlay)

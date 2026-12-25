@@ -104,6 +104,14 @@ internal object EcosystemDeepLinkRouter {
                 ecosystem.openSurfaceById("routines", standalone = standalone)
                 true
             }
+            "updates", "fleet_updates" -> {
+                app.flick.tv.updates.UpdatesDeepLinkState.set(
+                    tabParam = uri.getQueryParameter("tab"),
+                    changelogParam = uri.getQueryParameter("changelog"),
+                )
+                ecosystem.openOverlay(EcosystemOverlay.Updates, standalone)
+                true
+            }
             else -> if (host.isNotBlank()) ecosystem.openSurfaceById(host, standalone = standalone) else false
         }
     }

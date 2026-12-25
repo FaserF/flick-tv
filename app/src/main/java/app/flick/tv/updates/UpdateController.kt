@@ -3,14 +3,25 @@ package app.flick.tv.updates
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import app.flick.tv.BuildConfig
 import de.faserf.common.EcosystemConfigStore
+import de.faserf.notify.android.FaserfNotificationChannelRegistry
+import de.faserf.notify.android.RichNotificationDispatcher
+import de.faserf.notify.android.RichNotificationRequest
+import de.faserf.updater.ApkSafetyChecker
 import de.faserf.updater.AppUpdateCheck
+import de.faserf.updater.ChangelogEntry
+import de.faserf.updater.ChangelogParser
+import de.faserf.updater.DownloadSpeedEstimator
 import de.faserf.updater.UpdateCacheStore
 import de.faserf.updater.UpdateChannel
+import de.faserf.updater.UpdateNotifications
+import de.faserf.updater.UpdatePreferencesStore
 import de.faserf.updater.UpdateRepository
 import de.faserf.updater.VersionPrecedence
 import java.io.File
@@ -43,34 +54,87 @@ data class UpdateState(
     val changelog: String? = null,
     val source: String? = null,
     val stale: Boolean = false,
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long = 0L,
+    val speedBytesPerSec: Long = 0L,
+    val etaSeconds: Long? = null,
+    val waitingForNetwork: Boolean = false,
+    val includePrerelease: Boolean = false,
+    val isDevBuild: Boolean = UpdatePreferencesStore.isPrereleaseVersion(BuildConfig.VERSION_NAME),
+    val changelogEntries: List<ChangelogEntry> = emptyList(),
+    val abiWarningMessage: String? = null,
+    val ignoredVersion: String? = null,
 )
 
 /** User-initiated updates. The caller supplies the same foreground/adult guard used by Settings. */
 class UpdateController(context: Context, private val scope: CoroutineScope, private val canInstall: () -> Boolean) {
     private val app = context.applicationContext
+    private val prefs by lazy { UpdatePreferencesStore(app) }
     private val download by lazy { UpdateDownload() }
     private val installer by lazy { UpdateInstaller(app) }
+    private val speedEstimator = DownloadSpeedEstimator()
     private val repository by lazy { UpdateRepository(UpdateCacheStore(app), appName = app.packageName, appVersion = BuildConfig.VERSION_NAME) }
     private val folder = File(app.cacheDir, "updates")
     private val generation = AtomicLong()
-    private val mutableState = MutableStateFlow(UpdateState())
+    private val mutableState = MutableStateFlow(
+        UpdateState(
+            includePrerelease = prefs.includePrerelease || UpdatePreferencesStore.isPrereleaseVersion(BuildConfig.VERSION_NAME),
+            ignoredVersion = prefs.ignoredVersion,
+            abiWarningMessage = if (ApkSafetyChecker.isArm64OnlyOn32BitProcess(app)) {
+                "64-bit APK detected on a 32-bit process. Install the armeabi-v7a build for full compatibility."
+            } else null,
+        ),
+    )
     val state: StateFlow<UpdateState> = mutableState.asStateFlow()
     private var operation: Job? = null
     private var cleanup: Job? = null
     private var readyFile: File? = null
     private var activeSession: PendingUpdate? = null
 
+    fun needsMeteredConfirmation(): Boolean {
+        if (!prefs.wifiOnlyMeteredGuard) return false
+        val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        return cm.isActiveNetworkMetered
+    }
+
+    fun setIncludePrerelease(enabled: Boolean) {
+        if (UpdatePreferencesStore.isPrereleaseVersion(BuildConfig.VERSION_NAME)) return
+        prefs.includePrerelease = enabled
+        mutableState.update { it.copy(includePrerelease = enabled) }
+        check()
+    }
+
+    fun ignoreAvailableVersion() {
+        val ver = state.value.release?.version ?: return
+        prefs.ignoredVersion = ver
+        UpdateNotifications.dismiss(app)
+        mutableState.update { it.copy(ignoredVersion = ver) }
+    }
+
+    fun resetIgnoredVersion() {
+        prefs.ignoredVersion = null
+        mutableState.update { it.copy(ignoredVersion = null) }
+    }
+
     fun check() {
         if (!canInstall() || busy()) return
         val epoch = generation.incrementAndGet()
         start(epoch) {
             deleteReadyFile()
-            mutableState.value = UpdateState(phase = UpdatePhase.Checking)
+            val includePre = prefs.includePrerelease || UpdatePreferencesStore.isPrereleaseVersion(BuildConfig.VERSION_NAME)
+            mutableState.update {
+                it.copy(
+                    phase = UpdatePhase.Checking,
+                    message = null,
+                    includePrerelease = includePre,
+                    ignoredVersion = prefs.ignoredVersion,
+                )
+            }
             val deviceAbi = BuildConfig.TARGET_ABI.takeIf { it != "universal" }
-                ?: Build.SUPPORTED_ABIS.firstOrNull()
+                ?: ApkSafetyChecker.preferredDeviceAbi()
             val ecoCfg = EcosystemConfigStore.get(app).current
             val ownerRepo = ecoCfg.launcherRepo.trim().ifBlank { "FaserF/smarthome-launcher" }
-            val channel = UpdateChannel.fromWire(ecoCfg.updateChannel)
+            val channel = if (includePre) UpdateChannel.DEV else UpdateChannel.fromWire(ecoCfg.updateChannel)
             val checked = withTimeout(30_000) {
                 repository.check(
                     ownerRepo = ownerRepo,
@@ -88,12 +152,14 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
                 is AppUpdateCheck.Available -> {
                     val asset = checked.asset
                     val sha = checked.sha256
+                    val parsedEntries = ChangelogParser.fromReleases(checked.between)
                     val betweenMd = checked.between.joinToString("\n\n---\n\n") { rel ->
                         "## ${rel.tagName}\n\n${rel.body.trim()}"
                     }
                     when {
                         !VersionPrecedence.isNewer(checked.target.tagName, BuildConfig.VERSION_NAME) -> {
-                            mutableState.value = UpdateState(phase = UpdatePhase.Current, source = checked.source.wire, stale = checked.stale)
+                            prefs.rememberLatestSeen(BuildConfig.VERSION_NAME, includePre)
+                            mutableState.update { it.copy(phase = UpdatePhase.Current, source = checked.source.wire, stale = checked.stale) }
                         }
                         asset == null -> {
                             throw UpdateException("Found ${checked.target.tagName}, but no matching APK asset for this device (${if (BuildConfig.TV_ONLY) "tv" else "phone"}/${deviceAbi ?: "unknown"}).")
@@ -109,18 +175,23 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
                                 sha256 = sha,
                                 size = asset.size,
                             )
-                            mutableState.value = UpdateState(
-                                phase = UpdatePhase.Available,
-                                release = rel,
-                                changelog = betweenMd.ifBlank { null },
-                                source = checked.source.wire,
-                                stale = checked.stale,
-                            )
+                            prefs.rememberLatestSeen(rel.version, checked.target.prerelease)
+                            mutableState.update {
+                                it.copy(
+                                    phase = UpdatePhase.Available,
+                                    release = rel,
+                                    changelog = betweenMd.ifBlank { null },
+                                    changelogEntries = parsedEntries,
+                                    source = checked.source.wire,
+                                    stale = checked.stale,
+                                )
+                            }
                         }
                     }
                 }
                 is AppUpdateCheck.UpToDate -> {
-                    mutableState.value = UpdateState(phase = UpdatePhase.Current, source = checked.source.wire, stale = checked.stale)
+                    prefs.rememberLatestSeen(BuildConfig.VERSION_NAME, includePre)
+                    mutableState.update { it.copy(phase = UpdatePhase.Current, source = checked.source.wire, stale = checked.stale) }
                 }
                 is AppUpdateCheck.Failed -> {
                     val detail = if (checked.reason == "no_matching_asset") {
@@ -135,13 +206,26 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
         }
     }
 
-    fun download() {
+    fun download(ignoreMetered: Boolean = false) {
         if (!canInstall() || busy()) return
+        if (!ignoreMetered && needsMeteredConfirmation()) return
         val release = state.value.release ?: return
         val epoch = generation.incrementAndGet()
+        speedEstimator.reset()
         start(epoch) {
             deleteReadyFile()
-            mutableState.update { it.copy(phase = UpdatePhase.Downloading, progress = 0, message = null) }
+            mutableState.update {
+                it.copy(
+                    phase = UpdatePhase.Downloading,
+                    progress = 0,
+                    downloadedBytes = 0L,
+                    totalBytes = release.size,
+                    speedBytesPerSec = 0L,
+                    etaSeconds = null,
+                    waitingForNetwork = false,
+                    message = null,
+                )
+            }
             var created: File? = null
             var retained = false
             try {
@@ -151,24 +235,77 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
                 }
                 currentCoroutineContext().ensureActive()
                 withTimeout(180_000) {
-                    val digest = download.apk(release, file) { percent ->
-                        if (generation.get() == epoch) mutableState.update {
-                            if (it.phase == UpdatePhase.Downloading) it.copy(progress = percent) else it
+                    val digest = download.apkWithBytes(release, file) { percent, downloaded, total ->
+                        if (generation.get() == epoch) {
+                            val metrics = speedEstimator.update(downloaded, total, release.size, SystemClock.elapsedRealtime())
+                            if (metrics.shouldEmitUi || percent == 100) {
+                                mutableState.update {
+                                    if (it.phase == UpdatePhase.Downloading) {
+                                        it.copy(
+                                            progress = percent,
+                                            downloadedBytes = downloaded,
+                                            totalBytes = total,
+                                            speedBytesPerSec = metrics.bytesPerSecond,
+                                            etaSeconds = metrics.etaSeconds,
+                                            waitingForNetwork = false,
+                                        )
+                                    } else it
+                                }
+                                publishDownloadLiveUpdate(release.version, percent)
+                            }
                         }
                     }
                     if (digest != release.sha256) throw UpdateException("The update download could not be verified. Try again.")
                     mutableState.update { it.copy(phase = UpdatePhase.Verifying) }
+                    if (!ApkSafetyChecker.verifySignatureAgainstInstalled(app, file)) {
+                        throw UpdateException("The update signature does not match the installed app.")
+                    }
                     installer.verify(file, release)
                 }
                 currentCoroutineContext().ensureActive()
                 if (!canInstall()) throw UpdateException("Choose an adult profile and open Updates to continue.")
                 readyFile = file
                 retained = true
-                mutableState.update { it.copy(phase = UpdatePhase.Ready, progress = 100) }
+                mutableState.update { it.copy(phase = UpdatePhase.Ready, progress = 100, speedBytesPerSec = 0L, etaSeconds = null) }
             } finally {
+                endDownloadLiveUpdate()
                 if (!retained) withContext(NonCancellable + Dispatchers.IO) { created?.delete() }
             }
         }
+    }
+
+    private fun publishDownloadLiveUpdate(version: String, percent: Int) {
+        RichNotificationDispatcher.publish(
+            app,
+            RichNotificationRequest(
+                channelId = FaserfNotificationChannelRegistry.CH_LIVE_UPDATES,
+                notificationId = LIVE_DOWNLOAD_NOTIFICATION_ID,
+                title = "Downloading v$version",
+                body = "$percent% complete",
+                ongoing = true,
+                silent = true,
+                progress = percent.coerceIn(0, 100),
+                progressMax = 100,
+                promotedShortText = "$percent%",
+            ),
+        )
+    }
+
+    private fun endDownloadLiveUpdate() {
+        RichNotificationDispatcher.endLiveUpdate(
+            context = app,
+            notificationId = LIVE_DOWNLOAD_NOTIFICATION_ID,
+            finalRequest = RichNotificationRequest(
+                channelId = FaserfNotificationChannelRegistry.CH_LIVE_UPDATES,
+                notificationId = LIVE_DOWNLOAD_NOTIFICATION_ID,
+                title = "Update download finished",
+                body = "",
+            ),
+        )
+    }
+
+    private companion object {
+        const val LIVE_DOWNLOAD_NOTIFICATION_ID = 7110
     }
 
     /** Permission return never installs automatically; the viewer selects Install update again. */
@@ -177,7 +314,8 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
         val release = state.value.release ?: return
         val file = readyFile ?: return
         if (!installer.allowed()) {
-            mutableState.update { it.copy(message = "Allow Flick to install updates, then select Install update again.") }
+            UpdateForegroundCoordinator.runOrDeferInstall({ install(onPermissionRequired) })
+            mutableState.update { it.copy(message = "Allow Flick to install updates, installation will resume automatically.") }
             try { onPermissionRequired(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}"))) }
             catch (_: Exception) { mutableState.update {
                 it.copy(message = "Open Android Settings and allow Flick under Install unknown apps, then return to Updates.")
@@ -209,6 +347,7 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
     }
 
     fun cancel() {
+        UpdateForegroundCoordinator.clearPending()
         generation.incrementAndGet()
         activeSession = null
         val previous = state.value

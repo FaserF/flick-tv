@@ -8,10 +8,12 @@ import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.imageLoader
 import coil.memory.MemoryCache
+import app.flick.tv.updates.UpdateForegroundCoordinator
 import de.faserf.cinema.watchnext.CinemaWatchNextSyncWorker
 import de.faserf.ecosystem.http.FaserfHttpPool
 import de.faserf.updater.AutoUpdatePolicy
 import de.faserf.updater.UpdateChannel
+import de.faserf.updater.UpdatePreferencesStore
 import de.faserf.updater.UpdateWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +41,7 @@ class FlickApplication : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        UpdateForegroundCoordinator.install(this)
         app.flick.tv.diagnostics.LauncherIssueReporterBridge.install(this)
         // Defer non-critical background initialization past the first rendered frame.
         // Foreground services (HaMqttBridgeService) are started strictly from MainActivity.onStart()
@@ -67,14 +70,20 @@ class FlickApplication : Application(), ImageLoaderFactory {
                 de.faserf.notify.android.FaserfNotificationChannelRegistry.registerAll(this@FlickApplication, isGerman = isDe)
             }
             runCatching {
-                UpdateWorker.schedule(
-                    context = this@FlickApplication,
-                    ownerRepo = "FaserF/smarthome-launcher",
-                    channel = UpdateChannel.STABLE,
-                    policy = AutoUpdatePolicy.AUTO_INSTALL,
-                    wifiOnly = true,
-                    flavor = if (BuildConfig.FULL_FLEET) "fullfleet" else null,
-                )
+                val updatePrefs = UpdatePreferencesStore(this@FlickApplication)
+                updatePrefs.persistDevChannelIfNeeded(BuildConfig.VERSION_NAME)
+                val repo = ecosystem.configStore.current.launcherRepo.trim().ifBlank { "FaserF/smarthome-launcher" }
+                if (updatePrefs.backgroundNotificationsEnabled) {
+                    UpdateWorker.schedule(
+                        context = this@FlickApplication,
+                        ownerRepo = repo,
+                        channel = if (updatePrefs.includePrerelease) UpdateChannel.DEV else UpdateChannel.STABLE,
+                        policy = AutoUpdatePolicy.NOTIFY,
+                        wifiOnly = updatePrefs.wifiOnlyMeteredGuard,
+                        flavor = if (BuildConfig.FULL_FLEET) "fullfleet" else null,
+                        interval = updatePrefs.scheduleInterval,
+                    )
+                }
             }
         }
     }

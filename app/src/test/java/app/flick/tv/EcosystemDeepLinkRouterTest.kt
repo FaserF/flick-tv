@@ -22,4 +22,18 @@ class EcosystemDeepLinkRouterTest {
         assertEquals("music", EcosystemDeepLinkRouter.resolveHttpTarget("media.example.com", "example.com"))
         assertNull(EcosystemDeepLinkRouter.resolveHttpTarget("unrelated.org", "example.com"))
     }
+
+    @Test
+    fun parsesUpdatesDeepLinkQueryParams() {
+        app.flick.tv.updates.UpdatesDeepLinkState.set("fleet", "1")
+        assertEquals(1, app.flick.tv.updates.UpdatesDeepLinkState.pendingTabIndex)
+        assertEquals(true, app.flick.tv.updates.UpdatesDeepLinkState.pendingFocusChangelog)
+        app.flick.tv.updates.UpdatesDeepLinkState.consume()
+        assertEquals(0, app.flick.tv.updates.UpdatesDeepLinkState.pendingTabIndex)
+        assertEquals(false, app.flick.tv.updates.UpdatesDeepLinkState.pendingFocusChangelog)
+        app.flick.tv.updates.UpdatesDeepLinkState.set("sources", "0")
+        assertEquals(2, app.flick.tv.updates.UpdatesDeepLinkState.pendingTabIndex)
+        assertEquals(false, app.flick.tv.updates.UpdatesDeepLinkState.pendingFocusChangelog)
+        app.flick.tv.updates.UpdatesDeepLinkState.consume()
+    }
 }

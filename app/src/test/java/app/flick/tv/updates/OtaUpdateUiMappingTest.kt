@@ -46,8 +46,27 @@ class OtaUpdateUiMappingTest {
     fun mapsIdleCurrentAndDownloadingPhases() {
         assertEquals(OtaUiPhase.Idle, mapUpdateStateToOtaModel(UpdateState(phase = UpdatePhase.Idle), "abi").phase)
         assertEquals(OtaUiPhase.Current, mapUpdateStateToOtaModel(UpdateState(phase = UpdatePhase.Current), "abi").phase)
-        val dl = mapUpdateStateToOtaModel(UpdateState(phase = UpdatePhase.Downloading, progress = 42), "abi")
+        val dl = mapUpdateStateToOtaModel(
+            state = UpdateState(
+                phase = UpdatePhase.Downloading,
+                progress = 42,
+                downloadedBytes = 4_200_000L,
+                totalBytes = 10_000_000L,
+                speedBytesPerSec = 1_500_000L,
+                etaSeconds = 4L,
+                waitingForNetwork = false,
+                includePrerelease = true,
+            ),
+            buildLabel = "abi",
+            fleetPendingCount = 3,
+        )
         assertEquals(OtaUiPhase.Downloading, dl.phase)
         assertEquals(42, dl.progressPercent)
+        assertEquals(4_200_000L, dl.downloadedBytes)
+        assertEquals(10_000_000L, dl.totalBytes)
+        assertEquals(1_500_000L, dl.speedBytesPerSec)
+        assertEquals(4L, dl.etaSeconds)
+        assertTrue(dl.includePrerelease)
+        assertEquals(3, dl.fleetPendingCount)
     }
 }
