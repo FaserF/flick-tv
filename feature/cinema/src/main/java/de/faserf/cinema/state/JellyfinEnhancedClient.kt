@@ -118,7 +118,7 @@ class JellyfinEnhancedClient(
         val base = srv.primaryBaseUrl.trimEnd('/')
         val typesParam = includeTypes.joinToString(",")
         val filterParam = if (unplayedOnly) "&Filters=IsUnplayed" else ""
-        val url = "$base/Users/$uid/Items?IncludeItemTypes=$typesParam&Recursive=true&SortBy=Random&Limit=1&Fields=Overview,Genres,CommunityRating,MediaSources,ProductionYear$filterParam"
+        val url = "$base/Users/$uid/Items?IncludeItemTypes=$typesParam&Recursive=true&SortBy=Random&Limit=1&Fields=Overview,Genres,CommunityRating,CriticRating,MediaSources,ProductionYear,PremiereDate,ProviderIds$filterParam"
         runCatching {
             http.newCall(authRequest(url, srv).get().build()).execute().use { resp ->
                 if (!resp.isSuccessful) return@use null
@@ -132,7 +132,7 @@ class JellyfinEnhancedClient(
         val srv = serverProvider()?.takeIf { it.isAuthenticated } ?: return@withContext emptyList()
         val uid = srv.userId.orEmpty().ifBlank { return@withContext emptyList() }
         val base = srv.primaryBaseUrl.trimEnd('/')
-        val url = "$base/Users/$uid/Items?IncludeItemTypes=Movie,Series&Recursive=true&Filters=IsFavoriteOrLikes&Limit=$limit&Fields=Overview,Genres,CommunityRating,ProductionYear"
+        val url = "$base/Users/$uid/Items?IncludeItemTypes=Movie,Series&Recursive=true&Filters=IsFavoriteOrLikes&Limit=$limit&Fields=Overview,Genres,CommunityRating,CriticRating,ProductionYear,PremiereDate,ProviderIds"
         runCatching {
             http.newCall(authRequest(url, srv).get().build()).execute().use { resp ->
                 if (!resp.isSuccessful) return@use emptyList()
@@ -147,7 +147,7 @@ class JellyfinEnhancedClient(
         val srv = serverProvider()?.takeIf { it.isAuthenticated } ?: return@withContext emptyList()
         val uid = srv.userId.orEmpty().ifBlank { return@withContext emptyList() }
         val base = srv.primaryBaseUrl.trimEnd('/')
-        val url = "$base/Shows/Upcoming?UserId=$uid&Limit=$limit&Fields=Overview,SeriesName,ParentIndexNumber,IndexNumber"
+        val url = "$base/Shows/Upcoming?UserId=$uid&Limit=$limit&Fields=Overview,SeriesName,ParentIndexNumber,IndexNumber,CommunityRating,CriticRating,ProductionYear,PremiereDate,ProviderIds"
         runCatching {
             http.newCall(authRequest(url, srv).get().build()).execute().use { resp ->
                 if (!resp.isSuccessful) return@use emptyList()
@@ -176,7 +176,7 @@ class JellyfinEnhancedClient(
             }
         }.getOrDefault(emptyList())
         if (aiHits.isNotEmpty()) return@withContext aiHits
-        val stdUrl = "$base/Users/$uid/Items?SearchTerm=$enc&Recursive=true&IncludeItemTypes=Movie,Series,Episode,BoxSet&Limit=$limit&Fields=Overview,Genres,CommunityRating,ProductionYear"
+        val stdUrl = "$base/Users/$uid/Items?SearchTerm=$enc&Recursive=true&IncludeItemTypes=Movie,Series,Episode,BoxSet&Limit=$limit&Fields=Overview,Genres,CommunityRating,CriticRating,ProductionYear,PremiereDate,ProviderIds"
         runCatching {
             http.newCall(authRequest(stdUrl, srv).get().build()).execute().use { resp ->
                 if (!resp.isSuccessful) return@use emptyList()
@@ -323,7 +323,10 @@ class JellyfinEnhancedClient(
                     name = name,
                     type = o.optString("Type", "Movie"),
                     overview = o.optString("Overview").takeIf { it.isNotBlank() },
-                    productionYear = o.optInt("ProductionYear", 0).takeIf { it in 1900..2100 },
+                    productionYear = de.faserf.cinema.ui.resolveDisplayYear(
+                        o.optInt("ProductionYear", 0).takeIf { it in 1900..2100 },
+                        o.optString("PremiereDate").takeIf { it.isNotBlank() },
+                    ),
                     seriesName = o.optString("SeriesName").takeIf { it.isNotBlank() },
                     parentIndexNumber = o.optInt("ParentIndexNumber", -1).takeIf { it >= 0 },
                     indexNumber = o.optInt("IndexNumber", -1).takeIf { it >= 0 },
@@ -332,7 +335,8 @@ class JellyfinEnhancedClient(
                     played = ud?.optBoolean("Played", false) ?: false,
                     playedPercentage = ud?.optDouble("PlayedPercentage", Double.NaN)?.takeIf { !it.isNaN() },
                     isFavorite = ud?.optBoolean("IsFavorite", false) ?: false,
-                    communityRating = o.optDouble("CommunityRating", Double.NaN).takeIf { !it.isNaN() },
+                    communityRating = o.optDouble("CommunityRating", Double.NaN).takeIf { !it.isNaN() && it > 0.0 },
+                    criticRating = o.optDouble("CriticRating", Double.NaN).takeIf { !it.isNaN() && it > 0.0 },
                     genres = genres,
                     primaryImageUrl = "$base/Items/$id/Images/Primary$tokenQs",
                     backdropImageUrl = "$base/Items/$id/Images/Backdrop$tokenQs",

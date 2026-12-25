@@ -60,7 +60,9 @@ fun CinemaTvPosterCard(
         item.badges.hdrLabel != null -> item.badges.hdrLabel
         else -> item.badges.resolutionLabel
     }
-    val ratingText = item.communityRating?.let { String.format(java.util.Locale.US, "★ %.1f", it) }
+    val ratings = formatRatingBadges(item.communityRating, item.criticRating)
+    val ratingText = ratings.community
+    val criticText = ratings.critic
 
     Surface(
         onClick = onClick,
@@ -116,19 +118,38 @@ fun CinemaTvPosterCard(
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
-                if (ratingText != null) {
-                    Text(
-                        text = ratingText,
-                        color = Color(0xFFFDE047),
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
+                if (ratingText != null || criticText != null) {
+                    Row(
                         modifier = Modifier
                             .align(Alignment.TopStart)
-                            .padding(6.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xC20A0D14))
-                            .padding(horizontal = 5.dp, vertical = 2.dp),
-                    )
+                            .padding(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (ratingText != null) {
+                            Text(
+                                text = ratingText,
+                                color = Color(0xFFFDE047),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0xC20A0D14))
+                                    .padding(horizontal = 5.dp, vertical = 2.dp),
+                            )
+                        }
+                        if (criticText != null) {
+                            Text(
+                                text = criticText,
+                                color = Color(0xFFFCA5A5),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0xC20A0D14))
+                                    .padding(horizontal = 5.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
                 }
                 if (progress > 0.01f) {
                     Box(modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color(0x44FFFFFF))) {
