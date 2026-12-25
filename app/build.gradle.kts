@@ -68,6 +68,7 @@ android {
                 "META-INF/LICENSE*",
                 "META-INF/NOTICE*",
                 "META-INF/io.netty.versions.properties",
+                "log4j2.xml",
             )
         }
     }
