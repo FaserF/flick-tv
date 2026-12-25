@@ -49,7 +49,7 @@ export function OverviewView({
 
   const actions: Array<{ id: RouteId; label: string; subtitle: string; icon: ReactNode; tint: string }> = [
     { id: "media", label: t("home.open_media"), subtitle: "Music, Video & Radio", icon: <Disc3 className="h-6 w-6 text-white" />, tint: "from-rose-500 to-pink-600" },
-    { id: "hermes", label: t("home.open_hermes"), subtitle: "AI Assistant & RAG", icon: <Bot className="h-6 w-6 text-white" />, tint: "from-violet-500 to-indigo-600" },
+    { id: "hermes", label: t("home.open_hermes"), subtitle: "AI Assistant & RAG", icon: <Bot className="h-6 w-6 text-white" />, tint: "from-blue-500 to-blue-700" },
     { id: "smarthome", label: t("home.open_smarthome"), subtitle: "Devices & Scenes", icon: <Tv className="h-6 w-6 text-white" />, tint: "from-emerald-500 to-teal-600" },
     { id: "apps", label: t("nav.apps"), subtitle: "Suite Mini-Apps", icon: <LayoutGrid className="h-6 w-6 text-white" />, tint: "from-sky-500 to-blue-600" },
     { id: "comms", label: t("nav.comms"), subtitle: "Calls & Messages", icon: <PhoneCall className="h-6 w-6 text-white" />, tint: "from-amber-500 to-orange-600" },
