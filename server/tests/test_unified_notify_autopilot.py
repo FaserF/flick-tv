@@ -193,7 +193,7 @@ async def test_pg_pool_safe_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_on_demand_android_virtual_targets_oracle_vm() -> None:
     cfg = on_demand.ON_DEMAND_STACKS["android-virtual"]
     assert cfg["backend"] == "oracle_vm"
-    assert "Oracle-VM" in cfg["description"]
+    assert "Remote VM" in cfg["description"]
 
 
 @pytest.mark.asyncio

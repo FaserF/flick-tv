@@ -145,7 +145,7 @@ async def _dell_android_ctl(host: str, cmd: str, arg: str = "", timeout_sec: int
     return json.loads(raw) if raw.startswith("{") else {"ok": True, "raw": raw}
 
 
-# Managed On-Demand Stacks (Name -> Komodo Stack ID or Oracle-VM API backend)
+# Managed On-Demand Stacks (Name -> Komodo Stack ID or Remote VM API backend)
 ON_DEMAND_STACKS: dict[str, dict[str, Any]] = {
     "android-virtual": {
         "id": os.getenv("ANDROID_VIRTUAL_STACK_ID", "oracle-android-virtual"),
@@ -154,7 +154,7 @@ ON_DEMAND_STACKS: dict[str, dict[str, Any]] = {
         "adb_target": f"{ORACLE_HOST}:5555",
         "scrcpy_url": f"http://{ORACLE_HOST}:8008",
         "idle_timeout_minutes": 20,
-        "description": "Android 15 Virtual Testbed on Oracle-VM (Redroid & Web-Scrcpy)",
+        "description": "Android 15 Virtual Testbed on Remote VM (Redroid & Web-Scrcpy)",
         "service_ports": [5555, 8008],
     },
     "video-factory": {

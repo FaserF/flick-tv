@@ -59,29 +59,32 @@ def test_bridge_media_hub_extensions_strips_audio_prefix() -> None:
 async def test_integration_installer_blocks_zip_slip(tmp_path: Path) -> None:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
-        zf.writestr("repo-main/custom_components/mediahub/manifest.json", '{"version":"1.0.0"}')
-        zf.writestr("repo-main/custom_components/mediahub/../../escaped.txt", "evil")
+        zf.writestr("repo-main/custom_components/smarthome_launcher/manifest.json", '{"version":"1.0.0"}')
+        zf.writestr("repo-main/custom_components/smarthome_launcher/../../escaped.txt", "evil")
     zip_bytes = buf.getvalue()
 
-    rel_resp = MagicMock(status_code=200)
-    rel_resp.json.return_value = {"tag_name": "v1.0.0", "zipball_url": "https://example.test/a.zip"}
     dl_resp = MagicMock(status_code=200, content=zip_bytes)
     dl_resp.raise_for_status = MagicMock()
 
     mock_client = AsyncMock()
-    mock_client.get.side_effect = [rel_resp, dl_resp]
+    mock_client.get.return_value = dl_resp
     mock_client.__aenter__.return_value = mock_client
     mock_client.__aexit__.return_value = None
 
     ha_config = tmp_path / "ha_config"
     ha_config.mkdir()
+    rel_body = b'{"tag_name": "v1.0.0", "zipball_url": "https://example.test/a.zip"}'
     with (
         patch("server.media_hub.integration_installer._CANDIDATE_ROOTS", (ha_config,)),
         patch("server.media_hub.integration_installer.httpx.AsyncClient", return_value=mock_client),
+        patch(
+            "server.media_hub.integration_installer.async_httpx_addon_github_get",
+            new=AsyncMock(return_value=(200, rel_body, {}, "live")),
+        ),
     ):
         res = await integration_installer.ensure_ha_mediahub_integration()
 
     assert res["status"] == "installed"
-    assert (ha_config / "custom_components" / "mediahub" / "manifest.json").exists()
+    assert (ha_config / "custom_components" / "smarthome_launcher" / "manifest.json").exists()
     assert not (ha_config / "escaped.txt").exists()
     assert not (ha_config / "custom_components" / "escaped.txt").exists()
