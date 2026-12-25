@@ -1,5 +1,6 @@
 package de.faserf.common
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -192,7 +193,7 @@ object SmartFeedEngine {
         val base = cfg.haUrl.trimEnd('/')
         if (base.isBlank() || cfg.haToken.isBlank()) return@withContext emptyList()
         val qrBase = cfg.haPublicUrl.trimEnd('/').ifBlank { base }
-        runCatching {
+        try {
             val req = Request.Builder()
                 .url("$base/api/states")
                 .header("Authorization", "Bearer ${cfg.haToken}")
@@ -202,7 +203,12 @@ object SmartFeedEngine {
                 val arr = JSONArray(resp.body?.string().orEmpty())
                 SmartContextParser.parseHaStatesToCards(arr, qrBase, cfg.haDashboardPath, isPhone = isPhone)
             }
-        }.onFailure { FaserfLogger.d("SmartFeed", "HA briefing skipped: ${it.message}") }.getOrDefault(emptyList())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (err: Exception) {
+            FaserfLogger.d("SmartFeed", "HA briefing skipped: ${err.message}")
+            emptyList()
+        }
     }
 
     /** Optional secondary source: Hermes Hub summary when explicitly enabled. */
@@ -210,7 +216,7 @@ object SmartFeedEngine {
         if (!cfg.hermesHubEnabled) return@withContext null
         val base = cfg.hermesHubUrl.trimEnd('/').ifBlank { cfg.hermesUrl.trimEnd('/') }
         if (base.isBlank()) return@withContext null
-        runCatching {
+        try {
             val reqBuilder = Request.Builder().url("$base/api/summary?device=${if (isPhone) "phone" else "tv"}")
             if (cfg.hermesToken.isNotBlank()) reqBuilder.header("Authorization", "Bearer ${cfg.hermesToken}")
             http.newCall(reqBuilder.build()).execute().use { resp ->
@@ -231,7 +237,12 @@ object SmartFeedEngine {
                     iconKey = "hermes",
                 )
             }
-        }.onFailure { FaserfLogger.d("SmartFeed", "Hermes Hub skipped: ${it.message}") }.getOrNull()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (err: Exception) {
+            FaserfLogger.d("SmartFeed", "Hermes Hub skipped: ${err.message}")
+            null
+        }
     }
 
     suspend fun fetchOmniRouteTip(cfg: FaserfRuntimeConfig, isPhone: Boolean): String? = withContext(Dispatchers.IO) {
@@ -252,7 +263,7 @@ object SmartFeedEngine {
             )
             .toString()
             .toRequestBody("application/json".toMediaType())
-        runCatching {
+        try {
             val req = Request.Builder()
                 .url("$base/chat/completions")
                 .header("Authorization", "Bearer ${cfg.omniRouteApiKey}")
@@ -263,6 +274,11 @@ object SmartFeedEngine {
                 val choices = JSONObject(resp.body?.string().orEmpty()).optJSONArray("choices") ?: return@use null
                 choices.optJSONObject(0)?.optJSONObject("message")?.optString("content")?.trim()?.take(60)?.ifBlank { null }
             }
-        }.onFailure { FaserfLogger.d("SmartFeed", "OmniRoute tip skipped: ${it.message}") }.getOrNull()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (err: Exception) {
+            FaserfLogger.d("SmartFeed", "OmniRoute tip skipped: ${err.message}")
+            null
+        }
     }
 }

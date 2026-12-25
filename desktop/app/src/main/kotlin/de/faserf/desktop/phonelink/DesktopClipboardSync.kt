@@ -87,8 +87,12 @@ class DesktopClipboardSync(
     private val httpClient: OkHttpClient = OkHttpClient(),
 ) : Closeable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val pollLock = Any()
     private var pollJob: Job? = null
     @Volatile private var lastHash: String = ""
+    @Volatile private var lastImageKey: String? = null
+    @Volatile private var lastImageRef: java.lang.ref.WeakReference<Image>? = null
+    @Volatile private var lastImageDims: Pair<Int, Int> = 0 to 0
     @Volatile var enabled: Boolean = false
         private set
 
@@ -99,17 +103,19 @@ class DesktopClipboardSync(
     val lastBlockedReason: StateFlow<String?> = _lastBlockedReason.asStateFlow()
 
     fun setEnabled(enable: Boolean) {
-        enabled = enable
-        if (enable && pollJob == null) {
-            pollJob = scope.launch {
-                while (isActive) {
-                    if (enabled) checkLocalClipboard()
-                    delay(1_500L)
+        synchronized(pollLock) {
+            enabled = enable
+            if (enable && pollJob?.isActive != true) {
+                pollJob = scope.launch {
+                    while (isActive) {
+                        if (enabled) checkLocalClipboard()
+                        delay(1_500L)
+                    }
                 }
+            } else if (!enable) {
+                pollJob?.cancel()
+                pollJob = null
             }
-        } else if (!enable) {
-            pollJob?.cancel()
-            pollJob = null
         }
     }
 
@@ -294,8 +300,20 @@ class DesktopClipboardSync(
             if (cb.isDataFlavorAvailable(DataFlavor.imageFlavor)) {
                 val img = cb.getData(DataFlavor.imageFlavor) as? Image
                 if (img != null) {
+                    val w = img.getWidth(null)
+                    val h = img.getHeight(null)
+                    val fastKey = fastImageKey(img, w, h)
+                    val sameImage = if (fastKey != null) {
+                        fastKey == lastImageKey
+                    } else {
+                        w > 0 && h > 0 && lastImageRef?.get() === img && lastImageDims == (w to h)
+                    }
+                    if (sameImage) return
                     val png = encodeImageToPng(img)
                     if (png != null && png.isNotEmpty()) {
+                        lastImageKey = fastKey
+                        lastImageRef = java.lang.ref.WeakReference(img)
+                        lastImageDims = w to h
                         val hash = sha256Bytes(png)
                         if (hash != lastHash) {
                             lastHash = hash
@@ -316,11 +334,34 @@ class DesktopClipboardSync(
             }
             if (cb.isDataFlavorAvailable(DataFlavor.stringFlavor)) {
                 val txt = cb.getData(DataFlavor.stringFlavor) as? String ?: return
+                lastImageKey = null
+                lastImageRef = null
+                lastImageDims = 0 to 0
                 checkTextCandidate(txt)
             }
         }.onFailure { err ->
             DesktopLog.d(TAG) { "Clipboard read skipped: ${err.message}" }
         }
+    }
+
+    private fun fastImageKey(img: Image, w: Int, h: Int): String? {
+        if (w <= 0 || h <= 0) return null
+        if (img is java.awt.image.BufferedImage) {
+            var hash = w.toLong() * 31L + h.toLong()
+            val stepX = (w / 16).coerceAtLeast(1)
+            val stepY = (h / 16).coerceAtLeast(1)
+            var y = 0
+            while (y < h) {
+                var x = 0
+                while (x < w) {
+                    hash = hash * 31L + img.getRGB(x, y).toLong()
+                    x += stepX
+                }
+                y += stepY
+            }
+            return "bi:$w:$h:${img.type}:$hash"
+        }
+        return null
     }
 
     private fun encodeImageToPng(img: Image): ByteArray? = runCatching {
@@ -338,7 +379,11 @@ class DesktopClipboardSync(
     }.getOrNull()
 
     override fun close() {
-        pollJob?.cancel()
+        synchronized(pollLock) {
+            enabled = false
+            pollJob?.cancel()
+            pollJob = null
+        }
         scope.cancel()
     }
 

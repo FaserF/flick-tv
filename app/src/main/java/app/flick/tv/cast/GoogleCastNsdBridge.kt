@@ -16,10 +16,13 @@ import de.faserf.cast.handoff.HandoffTarget
 import de.faserf.common.FaserfLogger
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -38,6 +41,10 @@ class GoogleCastNsdBridge(
     private val nsd = appCtx.getSystemService(Context.NSD_SERVICE) as? NsdManager
     private val wifiManager = appCtx.getSystemService(Context.WIFI_SERVICE) as? WifiManager
     private val running = AtomicBoolean(false)
+    private val stopping = AtomicBoolean(false)
+    private val pendingRestart = AtomicBoolean(false)
+    private val sessionMutex = Mutex()
+    private val activeSessionRef = AtomicReference<GoogleCastSession?>(null)
     private val devices = ConcurrentHashMap<String, HandoffTarget>()
     private val _targets = MutableStateFlow<List<HandoffTarget>>(emptyList())
     val targets: StateFlow<List<HandoffTarget>> = _targets.asStateFlow()
@@ -48,9 +55,8 @@ class GoogleCastNsdBridge(
     @Volatile
     private var activeDiscoveryListener: NsdManager.DiscoveryListener? = null
 
-    @Volatile
-    var activeSession: GoogleCastSession? = null
-        private set
+    val activeSession: GoogleCastSession?
+        get() = activeSessionRef.get()
 
     private lateinit var resolveQueue: NsdResolveQueue<NsdServiceInfo>
 
@@ -105,13 +111,18 @@ class GoogleCastNsdBridge(
         }
 
         override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
+            stopping.set(false)
             if (activeDiscoveryListener === this) {
                 activeDiscoveryListener = null
                 running.set(false)
-                releaseMulticastLock()
             }
             resolveQueue.clearPending()
             FaserfLogger.w(TAG, "Google Cast discovery stop failed: $errorCode")
+            if (pendingRestart.compareAndSet(true, false)) {
+                start()
+            } else {
+                releaseMulticastLock()
+            }
         }
 
         override fun onDiscoveryStarted(serviceType: String) {
@@ -119,8 +130,14 @@ class GoogleCastNsdBridge(
         }
 
         override fun onDiscoveryStopped(serviceType: String) {
+            stopping.set(false)
             resolveQueue.clearPending()
             FaserfLogger.i(TAG, "Google Cast discovery stopped")
+            if (pendingRestart.compareAndSet(true, false)) {
+                start()
+            } else {
+                releaseMulticastLock()
+            }
         }
 
         override fun onServiceFound(serviceInfo: NsdServiceInfo) {
@@ -137,6 +154,10 @@ class GoogleCastNsdBridge(
 
     fun start() {
         val manager = nsd ?: return
+        if (stopping.get()) {
+            pendingRestart.set(true)
+            return
+        }
         if (!running.compareAndSet(false, true)) return
         acquireMulticastLock()
         val listener = newDiscoveryListener()
@@ -152,21 +173,43 @@ class GoogleCastNsdBridge(
     }
 
     fun stop() {
+        pendingRestart.set(false)
+        stopInternal()
+    }
+
+    private fun stopInternal() {
         val manager = nsd ?: return
-        if (!running.compareAndSet(true, false)) return
+        if (!running.compareAndSet(true, false)) {
+            releaseMulticastLock()
+            return
+        }
         val listener = activeDiscoveryListener
         activeDiscoveryListener = null
         resolveQueue.clearPending()
         if (listener != null) {
+            stopping.set(true)
             runCatching { manager.stopServiceDiscovery(listener) }
-                .onFailure { FaserfLogger.d(TAG, "Google Cast discovery stop ignored: ${it.message}") }
+                .onFailure {
+                    stopping.set(false)
+                    FaserfLogger.d(TAG, "Google Cast discovery stop ignored: ${it.message}")
+                    if (pendingRestart.compareAndSet(true, false)) {
+                        start()
+                    } else {
+                        releaseMulticastLock()
+                    }
+                }
+        } else {
+            releaseMulticastLock()
         }
-        releaseMulticastLock()
     }
 
     fun refreshNow() {
-        stop()
-        start()
+        if (running.get() || stopping.get()) {
+            pendingRestart.set(true)
+            if (running.get()) stopInternal()
+        } else {
+            start()
+        }
     }
 
     fun openSession(target: HandoffTarget): GoogleCastSession? {
@@ -206,11 +249,12 @@ class GoogleCastNsdBridge(
             positionMs = positionMs,
             streamType = streamType,
         )
-        if (mediaRes.ok) {
-            activeSession?.close()
-            activeSession = session
-        } else {
-            session.close()
+        sessionMutex.withLock {
+            if (mediaRes.ok) {
+                activeSessionRef.getAndSet(session)?.close()
+            } else {
+                session.close()
+            }
         }
         mediaRes
     }
@@ -248,18 +292,19 @@ class GoogleCastNsdBridge(
             return@withContext launched
         }
         val sent = session.sendCustomMessage(GoogleCastCodec.NS_HANDOFF, payloadJson)
-        if (sent.ok) {
-            activeSession?.close()
-            activeSession = session
-        } else {
-            session.close()
+        sessionMutex.withLock {
+            if (sent.ok) {
+                activeSessionRef.getAndSet(session)?.close()
+            } else {
+                session.close()
+            }
         }
         sent
     }
 
     fun closeActiveSession() {
-        runCatching { activeSession?.close() }
-        activeSession = null
+        val prev = activeSessionRef.getAndSet(null)
+        runCatching { prev?.close() }
     }
 
     private fun acquireMulticastLock() {

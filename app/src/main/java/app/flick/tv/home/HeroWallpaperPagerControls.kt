@@ -43,6 +43,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.tv.material3.Text
 import de.faserf.common.FaserfRuntimeConfig
 import de.faserf.common.SeerrWallpaperEngine
@@ -435,6 +438,7 @@ fun rememberHeroWallpaperController(
     controller.sourceActive = sourceMode == WallpaperSourceMode.Seerr && recAvailable
     var lastRecKey by remember { mutableStateOf<Any?>(null) }
 
+    val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(sourceMode, recAvailable, ecoCfg.seerrUserOverride, ecoCfg.recommendation) {
         if (sourceMode == WallpaperSourceMode.Seerr && recAvailable) {
             val nextKey = Triple(ecoCfg.seerrUrl, ecoCfg.seerrUserOverride, ecoCfg.recommendation)
@@ -444,15 +448,17 @@ fun rememberHeroWallpaperController(
             browse.clampTo(controller.items.size)
         }
     }
-    LaunchedEffect(intervalSeconds, sourceMode, controller.items.size, browse.manualBrowseUntilMs) {
-        while (true) {
-            val pauseMs = browse.remainingPauseMs()
-            if (pauseMs > 0L) delay(pauseMs)
-            delay(intervalSeconds.coerceIn(15, 900) * 1000L)
-            if (browse.remainingPauseMs() > 0L) continue
-            if (sourceMode == WallpaperSourceMode.Seerr && controller.items.isNotEmpty()) {
-                browse.step(1, controller.items.size, 0)
-            } else onFallbackAdvance()
+    LaunchedEffect(lifecycleOwner, intervalSeconds, sourceMode, controller.items.size, browse.manualBrowseUntilMs) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val pauseMs = browse.remainingPauseMs()
+                if (pauseMs > 0L) delay(pauseMs)
+                delay(intervalSeconds.coerceIn(15, 900) * 1000L)
+                if (browse.remainingPauseMs() > 0L) continue
+                if (sourceMode == WallpaperSourceMode.Seerr && controller.items.isNotEmpty()) {
+                    browse.step(1, controller.items.size, 0)
+                } else onFallbackAdvance()
+            }
         }
     }
     return controller

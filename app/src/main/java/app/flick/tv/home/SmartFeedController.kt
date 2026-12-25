@@ -21,6 +21,7 @@ import de.faserf.common.SmartMusicRecommendationEngine
 import de.faserf.common.TuningConfig
 import de.faserf.mediahub.controller.FaserfPlaybackController
 import de.faserf.mediahub.controller.NativePlayerUiState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
@@ -87,9 +88,14 @@ internal fun rememberSmartFeedCards(
                 }
                 val musicEnabled = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubTabEnabled
                 val freshMusic = if (musicEnabled) {
-                    runCatching { SmartMusicRecommendationEngine.fetchRecommendations(ecoCfg) }
-                        .getOrNull()
-                        ?.let { buildAiMusicPickCard(ecoCfg, it.hero) }
+                    try {
+                        SmartMusicRecommendationEngine.fetchRecommendations(ecoCfg)
+                            ?.let { buildAiMusicPickCard(ecoCfg, it.hero) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
                 } else {
                     null
                 }

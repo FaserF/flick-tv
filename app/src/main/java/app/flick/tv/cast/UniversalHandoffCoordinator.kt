@@ -23,6 +23,7 @@ import de.faserf.ecosystem.ha.HaLiveStateRepository
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -47,6 +48,7 @@ class UniversalHandoffCoordinator(
     private val onPauseLocalMedia: () -> Unit = {},
 ) : UniversalHandoffBridge {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var dlnaDiscoveryJob: Job? = null
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_ROOM_RULES, Context.MODE_PRIVATE)
     private val roomAutoSwitchCache = ConcurrentHashMap<String, Boolean>()
 
@@ -131,7 +133,8 @@ class UniversalHandoffCoordinator(
         googleCastBridge.start()
         serverClient.connectWebSocket()
         clipboardService.start()
-        scope.launch {
+        dlnaDiscoveryJob?.cancel()
+        dlnaDiscoveryJob = scope.launch {
             dlnaBridge.discover()
             serverClient.refreshTargets()
             val live = serverClient.fetchLiveActivities()
@@ -140,6 +143,8 @@ class UniversalHandoffCoordinator(
     }
 
     fun stopDiscovery() {
+        dlnaDiscoveryJob?.cancel()
+        dlnaDiscoveryJob = null
         googleCastBridge.stop()
         serverClient.disconnectWebSocket()
         clipboardService.stop()
@@ -148,7 +153,8 @@ class UniversalHandoffCoordinator(
     fun refreshAllTargets() {
         faserfDiscovery.refreshNow()
         googleCastBridge.refreshNow()
-        scope.launch {
+        dlnaDiscoveryJob?.cancel()
+        dlnaDiscoveryJob = scope.launch {
             dlnaBridge.discover()
             serverClient.refreshTargets()
         }

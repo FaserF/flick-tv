@@ -3,10 +3,18 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 import time
 from typing import Any
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+
+
+def _snapshot_digest(snapshot: dict[str, Any]) -> str:
+    payload = {k: v for k, v in snapshot.items() if k != "ts"}
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 def build_ha_bridge_snapshot(state: Any) -> dict[str, Any]:
@@ -43,9 +51,14 @@ def build_ha_bridge_router(state: Any) -> APIRouter:
     @router.websocket("/api/ws/ha-bridge")
     async def ha_bridge_ws(websocket: WebSocket) -> None:
         await websocket.accept()
+        last_digest: str | None = None
         try:
             while True:
-                await websocket.send_json(build_ha_bridge_snapshot(state))
+                snapshot = build_ha_bridge_snapshot(state)
+                digest = _snapshot_digest(snapshot)
+                if digest != last_digest:
+                    await websocket.send_json(snapshot)
+                    last_digest = digest
                 await asyncio.sleep(2.0)
         except WebSocketDisconnect:
             return

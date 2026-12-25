@@ -29,6 +29,7 @@ from .voice_oversight import (
 
 log = logging.getLogger("hub.voice_talker")
 talker_routes = web.RouteTableDef()
+_bg_tasks: set[asyncio.Task[object]] = set()
 
 HEAVY_WORK_RE = re.compile(
     r"\b(?:"
@@ -191,8 +192,8 @@ async def voice_talker(request: web.Request) -> web.Response:
         from .persona_card import render_persona_system_clause
 
         persona_prefix = render_persona_system_clause(persona_slug or None) + "\n"
-    except Exception:
-        pass
+    except Exception as exc:
+        log.debug("Persona card rendering skipped: %s", exc)
 
     target_model = SUMMARY_MODEL
     try:
@@ -201,12 +202,14 @@ async def voice_talker(request: web.Request) -> web.Response:
         rec = TraceDrivenPolicy().recommend(prompt, is_voice=True)
         if rec.get("recommended_combo"):
             target_model = str(rec["recommended_combo"])
-    except Exception:
-        pass
+    except Exception as exc:
+        log.debug("Trace learning router skipped: %s", exc)
 
     assistant_clause = build_assistant_system_clause(uid, origin_dev)
     if needs_worker:
-        asyncio.create_task(_dispatch_background_to_hermes(session_id, prompt))
+        task = asyncio.create_task(_dispatch_background_to_hermes(session_id, prompt))
+        _bg_tasks.add(task)
+        task.add_done_callback(_bg_tasks.discard)
         sys_prompt = (
             f"{persona_prefix}{assistant_clause}\nDu bist J.A.R.V.I.S. (Hermes Voice Talker) für Smart Home Launcher Contributors. "
             "Die Anfrage wurde gerade asynchron an deinen Hintergrund-Worker übergeben. "
@@ -241,8 +244,8 @@ async def voice_talker(request: web.Request) -> web.Response:
         from .persona_card import enforce_anti_sycophancy
 
         raw_reply = enforce_anti_sycophancy(raw_reply)
-    except Exception:
-        pass
+    except Exception as exc:
+        log.debug("Anti-sycophancy filter skipped: %s", exc)
 
     spoken = strip_markdown_for_speech(raw_reply)
     return web.json_response(

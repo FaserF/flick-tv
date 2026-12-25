@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Folder, Image as ImageIcon, Monitor, Phone, RefreshCw, Send, Smartphone } from "lucide-react";
+import { apiJson } from "../../lib/api";
 import {
   dialMobileCall,
   dismissMobileNotification,
   fetchMobileFiles,
   fetchMobilePhotos,
   fetchMobileStatus,
-  fetchWebRtcFrame,
   replyMobileNotification,
   sendMobileCommand,
   sendMobileSms,
@@ -62,16 +62,70 @@ export function WebPhoneLinkPanel() {
 
   useEffect(() => {
     if (!sessionId) return;
-    const id = window.setInterval(() => {
-      fetchWebRtcFrame(sessionId)
-        .then((res) => {
-          if (res.has_frame && res.frame_b64) {
-            setFrameSrc(`data:${res.mime || "image/webp"};base64,${res.frame_b64}`);
-          }
-        })
-        .catch(() => {});
-    }, 350);
-    return () => window.clearInterval(id);
+    let cancelled = false;
+    let timer: number | undefined;
+    let controller: AbortController | null = null;
+    let failures = 0;
+
+    const schedule = (delayMs: number) => {
+      if (cancelled) return;
+      if (timer !== undefined) window.clearTimeout(timer);
+      timer = window.setTimeout(() => void poll(), delayMs);
+    };
+
+    const poll = async () => {
+      if (cancelled) return;
+      if (typeof document !== "undefined" && document.hidden) {
+        schedule(1500);
+        return;
+      }
+      controller?.abort();
+      const ac = new AbortController();
+      controller = ac;
+      try {
+        const res = await apiJson<{
+          ok: boolean;
+          has_frame: boolean;
+          frame_b64?: string;
+          mime?: string;
+          protected?: boolean;
+        }>(`/api/v1/remote/webrtc/frame/${encodeURIComponent(sessionId)}`, {
+          signal: ac.signal,
+        });
+        if (cancelled || ac.signal.aborted) return;
+        failures = 0;
+        if (res.has_frame && res.frame_b64) {
+          setFrameSrc(`data:${res.mime || "image/webp"};base64,${res.frame_b64}`);
+        }
+        schedule(350);
+      } catch {
+        if (cancelled || ac.signal.aborted) return;
+        failures = Math.min(failures + 1, 6);
+        schedule(Math.min(10000, 350 * 2 ** failures));
+      } finally {
+        if (controller === ac) controller = null;
+      }
+    };
+
+    const onVisibility = () => {
+      if (!cancelled && !document.hidden && !controller) {
+        schedule(0);
+      }
+    };
+
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVisibility);
+    }
+    void poll();
+
+    return () => {
+      cancelled = true;
+      if (timer !== undefined) window.clearTimeout(timer);
+      controller?.abort();
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisibility);
+      }
+    };
   }, [sessionId]);
 
   const loadPhotos = async () => {
@@ -108,8 +162,12 @@ export function WebPhoneLinkPanel() {
     }
   };
 
-  const handleScreenClick = (e: React.MouseEvent<HTMLImageElement>) => {
+  const handleScreenClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (!deviceId) return;
+    if (e.detail === 0) {
+      void sendRemoteInput(deviceId, "ui_tap_pct", { x_pct: 0.5, y_pct: 0.5 });
+      return;
+    }
     const rect = e.currentTarget.getBoundingClientRect();
     const xPct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     const yPct = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
@@ -315,7 +373,14 @@ export function WebPhoneLinkPanel() {
           </div>
           <div className="flex min-h-[260px] items-center justify-center rounded-xl border border-border bg-bg p-2">
             {frameSrc ? (
-              <img src={frameSrc} alt="Live remote screen" onClick={handleScreenClick} className="max-h-[420px] cursor-crosshair rounded-lg" />
+              <button
+                type="button"
+                aria-label="Live remote screen (press Enter or Space to tap center, or click to tap coordinates)"
+                onClick={handleScreenClick}
+                className="cursor-crosshair rounded-lg p-0 border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+              >
+                <img src={frameSrc} alt="Live remote screen" className="block max-h-[420px] rounded-lg" />
+              </button>
             ) : (
               <span className="text-xs text-text-subtle">Click Start Screen Stream to view and control the selected device.</span>
             )}

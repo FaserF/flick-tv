@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import html as html_lib
 import json
+import logging
 import re
 import time
 from typing import Any
@@ -14,6 +15,8 @@ import aiohttp
 
 from .security import is_safe_url
 from .upstream import upstream
+
+log = logging.getLogger("hub.pwa_inspector")
 
 _LINK_MANIFEST_RE = re.compile(
     r'<link[^>]+rel=["\'][^"\']*\bmanifest\b[^"\']*["\'][^>]*>',
@@ -74,8 +77,8 @@ async def _probe_json(session: aiohttp.ClientSession, url: str) -> tuple[dict[st
                 data = await resp.json(content_type=None)
                 if isinstance(data, dict):
                     return data, str(resp.headers.get("ETag") or "")
-    except Exception:
-        pass
+    except Exception as exc:
+        log.debug("PWA JSON probe failed for %s: %s", url, exc)
     return None, ""
 
 
@@ -144,7 +147,8 @@ async def inspect_pwa_url(raw_url: str, *, client_session: aiohttp.ClientSession
             online = resp.status < 500
             etag = str(resp.headers.get("ETag") or "")
             html_text = await resp.text(errors="ignore")
-    except Exception:
+    except Exception as exc:
+        log.debug("PWA HTML fetch failed for %s: %s", url, exc)
         html_text = ""
 
     manifest_candidates: list[str] = []

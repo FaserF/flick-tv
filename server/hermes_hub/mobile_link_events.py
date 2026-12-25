@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import subprocess
+import threading
 import time
 import uuid
 from collections.abc import Callable
@@ -17,6 +18,31 @@ from .devices import normalize_device_id
 from .webhooks import TOPIC_OFFICE, _send_telegram
 
 log = logging.getLogger("hub.mobile_link.events")
+
+_DHL_EXTRACT_SCRIPT = (
+    "import sys; sys.path.insert(0, '/opt/data/scripts'); "
+    "import ha_ecosystem_autopilot; "
+    "ha_ecosystem_autopilot.extract_and_enroll_dhl_tracking(sys.argv[1], source=sys.argv[2])"
+)
+
+
+def _spawn_dhl_extract(content: str, source: str) -> None:
+    """Invoke DHL tracking extraction with argv arguments and reap child in a daemon thread."""
+    cmd = ["docker", "exec", "hermes", "python3", "-c", _DHL_EXTRACT_SCRIPT, content, source]
+
+    def _run() -> None:
+        try:
+            subprocess.run(
+                cmd,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=30,
+                check=False,
+            )
+        except Exception as exc:
+            log.debug("DHL extraction worker note: %s", exc)
+
+    threading.Thread(target=_run, daemon=True, name="dhl-extract").start()
 
 
 def classify_mobile_action(action: str, params: dict[str, Any]) -> tuple[bool, str]:
@@ -233,18 +259,7 @@ def handle_incoming_event(
             if any(
                 k in full_content.lower() for k in ("dhl", "paket", "sendung", "tracking", "lieferung", "zustellung")
             ):
-                subprocess.Popen(
-                    [
-                        "docker",
-                        "exec",
-                        "hermes",
-                        "python3",
-                        "-c",
-                        f"import sys; sys.path.insert(0, '/opt/data/scripts'); import ha_ecosystem_autopilot; ha_ecosystem_autopilot.extract_and_enroll_dhl_tracking({json.dumps(full_content)}, source='phone:{device_id}')",
-                    ],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                )
+                _spawn_dhl_extract(full_content, f"phone:{device_id}")
         except Exception as exc:
             log.debug("Realtime DHL extraction trigger note: %s", exc)
         if "windows" not in device_id.lower():
@@ -365,18 +380,7 @@ def handle_incoming_event(
         )
         try:
             if any(k in body_txt.lower() for k in ("dhl", "paket", "sendung", "tracking", "lieferung", "zustellung")):
-                subprocess.Popen(
-                    [
-                        "docker",
-                        "exec",
-                        "hermes",
-                        "python3",
-                        "-c",
-                        f"import sys; sys.path.insert(0, '/opt/data/scripts'); import ha_ecosystem_autopilot; ha_ecosystem_autopilot.extract_and_enroll_dhl_tracking({json.dumps(body_txt)}, source='sms:{sender_addr}')",
-                    ],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                )
+                _spawn_dhl_extract(body_txt, f"sms:{sender_addr}")
         except Exception as exc:
             log.debug("SMS DHL extraction note: %s", exc)
         return {"ok": True, "sms_id": msg_obj["id"]}

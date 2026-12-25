@@ -242,9 +242,12 @@ export function useHandoffBus(options: UseHandoffBusOptions) {
       } else if (type === "together_sync") {
         const state = (msg.room ?? msg.state ?? msg) as TogetherRoomState;
         if (state?.room_id) {
+          const now = Date.now();
+          const rttMs =
+            typeof state.client_ts_ms === "number" ? Math.max(0, now - state.client_ts_ms) : undefined;
           const drift =
-            typeof state.server_ts_ms === "number" && typeof state.client_ts_ms === "number"
-              ? Date.now() - state.client_ts_ms - (state.server_ts_ms - state.client_ts_ms)
+            typeof state.server_ts_ms === "number" && rttMs !== undefined
+              ? Math.round(now - rttMs / 2 - state.server_ts_ms)
               : undefined;
           setTogetherState({ ...state, drift_ms: drift });
         }
@@ -266,10 +269,12 @@ export function useHandoffBus(options: UseHandoffBusOptions) {
           ws.close();
         };
         ws.onclose = () => {
+          if (wsRef.current === ws) wsRef.current = null;
           setConnected(false);
-          if (!closed && attempts < 8) {
+          if (!closed && wsRef.current === null && attempts < 8) {
             const delay = Math.min(30000, 1500 * 2 ** attempts);
             attempts += 1;
+            if (retryTimer !== undefined) window.clearTimeout(retryTimer);
             retryTimer = window.setTimeout(connect, delay);
           }
         };
@@ -278,9 +283,27 @@ export function useHandoffBus(options: UseHandoffBusOptions) {
       }
     };
 
+    const triggerReconnect = () => {
+      if (closed) return;
+      const cur = wsRef.current;
+      if (cur && (cur.readyState === WebSocket.OPEN || cur.readyState === WebSocket.CONNECTING)) {
+        return;
+      }
+      if (retryTimer !== undefined) {
+        window.clearTimeout(retryTimer);
+        retryTimer = undefined;
+      }
+      attempts = 0;
+      connect();
+    };
+
+    window.addEventListener("online", triggerReconnect);
+    window.addEventListener("focus", triggerReconnect);
     connect();
     return () => {
       closed = true;
+      window.removeEventListener("online", triggerReconnect);
+      window.removeEventListener("focus", triggerReconnect);
       if (retryTimer !== undefined) window.clearTimeout(retryTimer);
       wsRef.current?.close();
       wsRef.current = null;
