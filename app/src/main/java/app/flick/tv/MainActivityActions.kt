@@ -7,7 +7,15 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import app.flick.tv.apps.AppActionUtils
+import app.flick.tv.apps.ForceStopOutcome
 import app.flick.tv.home.HomeActions
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import app.flick.tv.profiles.Profile
 import app.flick.tv.settings.ProjectLinks
 import app.flick.tv.themes.ThemeDefinition
@@ -44,6 +52,30 @@ internal fun createMainActivityActions(
     },
     uninstallApp = { app ->
         if (model.canUninstall(app)) launchers.openAndroid(Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}")))
+    },
+    forceStopApp = { app ->
+        if (model.canManage()) {
+            val scope = (context as? LifecycleOwner)?.lifecycleScope
+                ?: CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+            scope.launch {
+                val outcome = AppActionUtils.forceStopApp(context, app.packageName) {
+                    launchers.openAndroid(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.packageName}")))
+                }
+                when (outcome) {
+                    is ForceStopOutcome.StoppedSilently ->
+                        model.message(context.getString(R.string.app_action_force_stopped_toast, app.name))
+                    ForceStopOutcome.OpenedAppInfoFallback ->
+                        model.message(context.getString(R.string.app_action_force_stop_fallback_toast, app.name))
+                    ForceStopOutcome.Skipped -> Unit
+                }
+            }
+        }
+    },
+    openInStore = { app ->
+        if (model.canManage()) {
+            val opened = AppActionUtils.openInSmartStore(context, app.packageName)
+            if (!opened) model.message(context.getString(R.string.app_action_store_unavailable, app.name))
+        }
     },
     removeContinue = model::removeContinue,
     openProjectLink = { url ->

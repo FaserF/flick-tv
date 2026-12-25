@@ -47,7 +47,10 @@ import androidx.core.graphics.drawable.toBitmap
 import app.flick.tv.EcosystemOverlay
 import app.flick.tv.FlickApplication
 import app.flick.tv.R
+import app.flick.tv.apps.AppActionUtils
 import app.flick.tv.apps.AppEntry
+import app.flick.tv.apps.AppRunningState
+import app.flick.tv.apps.RunningDetectionSource
 import de.faserf.common.M3ExpressiveTokens
 import de.faserf.hamqtt.LauncherNotificationListenerService
 import de.faserf.hamqtt.PhoneNotificationBadge
@@ -79,6 +82,8 @@ fun PhoneAnchoredShortcutPopup(
     onUninstall: () -> Unit,
     onDismiss: () -> Unit,
     onMoveToPage: (() -> Unit)? = null,
+    onForceStop: (() -> Unit)? = null,
+    onOpenStore: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -86,11 +91,28 @@ fun PhoneAnchoredShortcutPopup(
     val config = LocalConfiguration.current
     val scope = rememberCoroutineScope()
     val ecosystem = remember(context) { (context.applicationContext as? FlickApplication)?.ecosystem }
+    val isExcludedSystem = remember(app.packageName, context.packageName) {
+        AppActionUtils.isExcludedFromSystemActions(app.packageName, context.packageName)
+    }
     val shortcuts = remember(app.packageName) { PhoneShortcuts.loadForPackage(context, app.packageName, limit = 4) }
     val suggestions = remember(app.packageName, app.name, badge?.count, isPinnedHome, isPinnedDock) {
         PhoneSmartPopupSuggestions.buildFor(context, app, badge, isPinnedHome, isPinnedDock, limit = 3)
     }
     var pwaBadge by remember(app.packageName) { mutableStateOf(PhoneSmartPopupSuggestions.resolvePwaVersionBadge(context, app.packageName)) }
+    val metadata = remember(app.packageName) { AppActionUtils.readAppMetadata(context, app.packageName) }
+    val versionLabel = remember(metadata.versionName) { AppActionUtils.formatVersionLabel(metadata.versionName) }
+    var runningState by remember(app.packageName) {
+        mutableStateOf(AppRunningState(isRunning = false, source = RunningDetectionSource.NONE))
+    }
+    LaunchedEffect(app.packageName, badge?.count, isExcludedSystem) {
+        if (!isExcludedSystem) {
+            runningState = AppActionUtils.detectBackgroundState(
+                context = context,
+                packageName = app.packageName,
+                hasActiveNotification = (badge?.count ?: 0) > 0,
+            )
+        }
+    }
     val popupScale = remember { Animatable(0.86f) }
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
     var popupSize by remember { mutableStateOf(IntSize.Zero) }
@@ -101,7 +123,8 @@ fun PhoneAnchoredShortcutPopup(
     val popupW = 304.dp
     val popupWPx = if (popupSize.width > 0) popupSize.width.toFloat() else with(density) { popupW.toPx() }
     val estHeightDp = 120 + (if (badge != null) 72 else 0) + (if (shortcuts.isNotEmpty()) 12 + shortcuts.size * 44 else 0) +
-        (if (suggestions.isNotEmpty()) 28 + suggestions.size * 46 else 0)
+        (if (suggestions.isNotEmpty()) 28 + suggestions.size * 46 else 0) +
+        (if (!isExcludedSystem) 44 else 0) + (if (!isExcludedSystem && runningState.isRunning && onForceStop != null) 48 else 0)
     val popupHPx = if (popupSize.height > 0) popupSize.height.toFloat() else with(density) { estHeightDp.dp.toPx() }
 
     val gapPx = with(density) { 10.dp.toPx() }
@@ -265,13 +288,22 @@ fun PhoneAnchoredShortcutPopup(
                 }
             }
 
+            if (!isExcludedSystem && runningState.isRunning && onForceStop != null) {
+                PopupForceStopPill(
+                    onClick = {
+                        PhoneHaptics.confirm(view)
+                        onDismiss()
+                        onForceStop()
+                    },
+                )
+            }
+
             ExpressiveSplitCard {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (!isVirtual) PopupActionCircle(Icons.Rounded.Info, "App info") { PhoneHaptics.tick(view); onAppInfo(); onDismiss() }
                     PopupActionCircle(Icons.Rounded.Widgets, "Widgets") { PhoneHaptics.tick(view); onOpenWidgetsForApp(); onDismiss() }
                     PopupActionCircle(Icons.Rounded.PushPin, if (isPinnedHome) "Unpin from Home" else "Pin to Home", active = isPinnedHome) { PhoneHaptics.tick(view); onToggleHome(); onDismiss() }
                     PopupActionCircle(Icons.Rounded.Dock, if (isPinnedDock) "Unpin from Dock" else "Pin to Dock", active = isPinnedDock) { PhoneHaptics.tick(view); onToggleDock(); onDismiss() }
@@ -290,6 +322,17 @@ fun PhoneAnchoredShortcutPopup(
                         PopupActionCircle(Icons.Rounded.Delete, "Uninstall", tint = M3ExpressiveTokens.AccentDanger) { PhoneHaptics.tick(view); onUninstall(); onDismiss() }
                     }
                 }
+            }
+
+            if (!isExcludedSystem) {
+                PopupUtilityFooter(
+                    versionLabel = versionLabel,
+                    showStore = onOpenStore != null,
+                    onAppInfo = { PhoneHaptics.tick(view); onAppInfo(); onDismiss() },
+                    onOpenStore = onOpenStore?.let { open ->
+                        { PhoneHaptics.tick(view); open(); onDismiss() }
+                    },
+                )
             }
         }
     }

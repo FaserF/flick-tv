@@ -67,6 +67,8 @@ data class HomeActions(
     val reorderApps: (String, List<String>) -> Unit,
     val appInfo: (AppEntry) -> Unit,
     val uninstallApp: (AppEntry) -> Unit,
+    val forceStopApp: (AppEntry) -> Unit = {},
+    val openInStore: (AppEntry) -> Unit = {},
     val removeContinue: (ContinueItem) -> Unit,
     val chooseProfile: (Profile, String, (Result<Unit>) -> Unit) -> Unit,
     val cancelProfileSelection: () -> Unit,

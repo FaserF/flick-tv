@@ -9,11 +9,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.dp
 import app.flick.tv.R
+import app.flick.tv.apps.AppActionUtils
 import app.flick.tv.apps.AppEntry
+import app.flick.tv.apps.ForceStopOutcome
+import kotlinx.coroutines.launch
 import app.flick.tv.home.PixelPhoneDefaults
 import de.faserf.designsystem.motion.SharedContainerMorphHost
 import de.faserf.hamqtt.PhoneNotificationBadge
@@ -71,6 +75,7 @@ fun PhoneShellOverlays(
     appsByRef: Map<PhoneAppRef, AppEntry> = emptyMap(),
     onRequestMoveToPage: ((itemId: String, currentPage: Int) -> Unit)? = null,
 ) {
+    val actionScope = rememberCoroutineScope()
     var retainedPopup by remember { mutableStateOf<PhonePopupTarget?>(popupTarget) }
     LaunchedEffect(popupTarget) { if (popupTarget != null) retainedPopup = popupTarget }
 
@@ -162,6 +167,40 @@ fun PhoneShellOverlays(
             onMoveToPage = if (homeTile != null && onRequestMoveToPage != null) {
                 { onRequestMoveToPage(homeTile.id, homeTile.page) }
             } else null,
+            onForceStop = {
+                val pkg = target.app.packageName
+                val name = target.app.name
+                actionScope.launch {
+                    when (AppActionUtils.forceStopApp(context, pkg) { PixelPhoneDefaults.openAppInfo(context, pkg) }) {
+                        is ForceStopOutcome.StoppedSilently -> {
+                            android.widget.Toast.makeText(
+                                context,
+                                context.getString(R.string.app_action_force_stopped_toast, name),
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                        ForceStopOutcome.OpenedAppInfoFallback -> {
+                            android.widget.Toast.makeText(
+                                context,
+                                context.getString(R.string.app_action_force_stop_fallback_toast, name),
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                        ForceStopOutcome.Skipped -> Unit
+                    }
+                }
+            },
+            onOpenStore = {
+                val pkg = target.app.packageName
+                val opened = AppActionUtils.openInSmartStore(context, pkg)
+                if (!opened) {
+                    android.widget.Toast.makeText(
+                        context,
+                        context.getString(R.string.app_action_store_unavailable, target.app.name),
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            },
         )
     }
 

@@ -498,4 +498,11 @@
     <string name="routine_cat_personal">Personal</string>
     <string name="routine_status_home">Home</string>
     <string name="routine_status_away">Away</string>
+    <string name="app_action_force_stop">Force stop</string>
+    <string name="app_action_app_info">App info</string>
+    <string name="app_action_open_store">Store</string>
+    <string name="app_action_open_store_tv">Open in Store</string>
+    <string name="app_action_force_stopped_toast">%1$s force stopped</string>
+    <string name="app_action_force_stop_fallback_toast">Opened App info — tap Force stop to close %1$s</string>
+    <string name="app_action_store_unavailable">No app store available for %1$s</string>
 </resources>

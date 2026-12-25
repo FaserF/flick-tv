@@ -5,6 +5,17 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import app.flick.tv.R
+import app.flick.tv.apps.AppActionUtils
+import app.flick.tv.apps.AppRunningState
+import app.flick.tv.apps.RunningDetectionSource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,9 +53,27 @@ internal fun HomeOverlays(panel: HomePanel, state: HomeState, actions: HomeActio
     }
     when (panel) {
         is HomePanel.AppOptions -> TvDialog(panel.app.name, onDismiss = onAppOptionsBack) {
+            val context = LocalContext.current
             val favorites = state.settings.favorites ?: state.apps.take(5).map { it.packageName }
             val child = HomePolicy.profile(state.settings).child
             val pinned = panel.app.packageName in HomePolicy.homeAppPackages(state.settings, state.apps)
+            val isExcluded = remember(panel.app.packageName, context.packageName) {
+                AppActionUtils.isExcludedFromSystemActions(panel.app.packageName, context.packageName)
+            }
+            val metadata = remember(panel.app.packageName, isExcluded) {
+                if (isExcluded) null else AppActionUtils.readAppMetadata(context, panel.app.packageName)
+            }
+            val versionLabel = remember(metadata?.versionName) {
+                AppActionUtils.formatVersionLabel(metadata?.versionName)
+            }
+            var runningState by remember(panel.app.packageName) {
+                mutableStateOf(AppRunningState(isRunning = false, source = RunningDetectionSource.NONE))
+            }
+            LaunchedEffect(panel.app.packageName, isExcluded, child) {
+                if (!child && !isExcluded) {
+                    runningState = AppActionUtils.detectBackgroundState(context, panel.app.packageName)
+                }
+            }
             if (pinned) TvSettingRow(if (panel.fromAllApps) "Move on Home" else "Move", icon = Icons.Default.SwapHoriz,
                 onClick = { runAppOptionsAction(isCurrent) { onMove(panel.app) } })
             if (!child) {
@@ -56,10 +85,26 @@ internal fun HomeOverlays(panel: HomePanel, state: HomeState, actions: HomeActio
                             else { actions.updateSettings(state.settings, state.settings.copy(favorites = updated)); onAppOptionsBack() }
                         }
                     })
-                TvSettingRow("App info", icon = Icons.Default.Info,
+                if (!isExcluded && runningState.isRunning) {
+                    TvSettingRow(stringResource(R.string.app_action_force_stop), icon = Icons.Default.StopCircle,
+                        onClick = { runAppOptionsAction(isCurrent) { onAppOptionsBack(); actions.forceStopApp(panel.app) } })
+                }
+                TvSettingRow(stringResource(R.string.app_action_app_info), icon = Icons.Default.Info,
                     onClick = { runAppOptionsAction(isCurrent) { onAppOptionsBack(); actions.appInfo(panel.app) } })
+                if (!isExcluded) {
+                    TvSettingRow(stringResource(R.string.app_action_open_store_tv), icon = Icons.Default.Shop,
+                        onClick = { runAppOptionsAction(isCurrent) { onAppOptionsBack(); actions.openInStore(panel.app) } })
+                }
                 if (panel.app.canUninstall) TvSettingRow("Uninstall", icon = Icons.Default.Delete,
                     onClick = { runAppOptionsAction(isCurrent) { onAppOptionsBack(); actions.uninstallApp(panel.app) } })
+                if (!versionLabel.isNullOrBlank()) {
+                    Text(
+                        text = versionLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.52f),
+                        modifier = Modifier.padding(start = 12.dp, top = 2.dp),
+                    )
+                }
             }
         }
         is HomePanel.ContinueOptions -> TvDialog("", onDismiss = onClose, width = 300.dp) {

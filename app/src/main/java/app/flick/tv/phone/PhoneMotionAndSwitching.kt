@@ -48,6 +48,10 @@ object PhoneRecentAppsTracker {
 
     fun recentList(): List<String> = synchronized(lock) { history.toList() }
 
+    fun remove(packageName: String) {
+        synchronized(lock) { history.remove(packageName) }
+    }
+
     /** Returns the previous app to switch back to (or most recent if only one recorded). */
     fun previousApp(currentPackage: String? = null): String? = synchronized(lock) {
         if (history.isEmpty()) return null
