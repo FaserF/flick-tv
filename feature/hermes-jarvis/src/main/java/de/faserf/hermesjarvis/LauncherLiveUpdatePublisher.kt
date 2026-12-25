@@ -118,9 +118,11 @@ object LauncherLiveUpdatePublisher {
         ) {
             return
         }
-        runCatching {
+        try {
             NotificationManagerCompat.from(context).notify(id, notification)
-        }.onFailure { err ->
+        } catch (err: SecurityException) {
+            FaserfLogger.d(TAG, "Notification permission denied for id=$id: ${err.message}")
+        } catch (err: RuntimeException) {
             FaserfLogger.d(TAG, "Failed to post live update id=$id: ${err.message}")
         }
     }
