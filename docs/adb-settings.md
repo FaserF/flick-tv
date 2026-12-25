@@ -31,7 +31,7 @@ Responses are returned inline in `data="..."` via `setResultData(json)` (`result
 | `ambilight_calibrate` | — | Cycle each configured segment red (3 s each) to verify physical placement |
 | `ambilight_restore` | — | Stop ambilight capture and restore saved pre-sync light states |
 | `eye_care_status` | — | Live eye-care stage, Kelvin, dim %, driver mode, session minutes, bias-light & snoozes |
-| `eye_care_test_break` | — | Display gentle break reminder overlay (`[OK]` + `11sp` `[Heute Ruhe] · [7 Tage Pause]`) |
+| `eye_care_test_break` | — | Display gentle break reminder overlay (`[OK]` + snooze actions for rest of day or 7 days) |
 | `eye_care_cinema_pause` | — | Toggle 2-hour HDR/cinema pause (restores original colors automatically) |
 | `snooze_list` | — | List active rest-of-day / 7-day alert topic snoozes |
 | `snooze_clear` | `--es topic <name>` | Clear one or all alert snoozes (empty = all) |
@@ -69,9 +69,9 @@ adb shell am broadcast -n de.fabiseitz.launcher/app.flick.tv.FaserfConfigReceive
 | Key | Type | Default | Range | Description |
 |---|---|---|---|---|
 | `ambilight_enabled` | bool | `false` | — | Opt-in screen-to-HA ambilight sync |
-| `ambilight_segment_entities` | string | 11 TV LED segments | — | Comma-separated HA segment entities |
-| `ambilight_parent_entity` | string | `light.fernseher_leds` | — | Whole-strip fallback entity when budget is low |
-| `ambilight_whole_entities` | string | `light.led_stehlampe` | — | Dominant-color HA lights |
+| `ambilight_segment_entities` | string | Configurable TV LED segments | — | Comma-separated HA segment entities |
+| `ambilight_parent_entity` | string | `light.tv_backlight` | — | Whole-strip fallback entity when budget is low |
+| `ambilight_whole_entities` | string | `light.floor_lamp` | — | Dominant-color HA lights |
 | `ambilight_layout` | string | `start=bottom_left,dir=cw,left=3,top=5,right=3,bottom=0` | — | Segment-to-edge mapping |
 | `ambilight_min_interval_ms` | int | `4000` | `1000..60000` | Min interval between segment sends |
 | `ambilight_whole_min_interval_ms` | int | `1500` | `500..60000` | Min interval between whole-light sends |

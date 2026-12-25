@@ -1,9 +1,10 @@
-# Home Assistant on the TV
+# Home Assistant on Smart Home Launcher
 
-Use Flick's side panel to control a few lights and scenes with the remote. Add the optional
-Flick integration when you also want notifications and launcher management from Home Assistant.
+Use the built-in **Home Assistant** drawer and **Routine Studio** to control lights, switches, scripts, sensors, and HLS cameras over REST and **MQTT Auto-Discovery**. Add the optional WebSocket TV integration (`flick_tv` compatible) when you also want rich TV notifications and remote launcher management from Home Assistant.
 
-![Sample Home Assistant controls in Flick](screenshots/home-assistant.png)
+![Sample Home Assistant controls in Smart Home Launcher](screenshots/home-assistant.png)
+
+> See [Integrations & Interfaces](integrations-and-interfaces.md) for all three Home Assistant transports (MQTT, REST, WebSocket) plus Google Home & Matter.
 
 ## Choose controls for the remote
 
@@ -236,7 +237,7 @@ check Launcher management and the current adult session. Use **Test notification
 separate a connection problem from an automation trigger problem.
 
 The integration's [README](https://github.com/alphasixtyfive/flick-tv-home-assistant),
-[Flick setup guide](../SETUP.md#home-assistant) and [protocol reference](home-assistant-protocol.md)
+[Setup guide](../SETUP.md#home-assistant-google-home--connectors) and [protocol reference](home-assistant-protocol.md)
 cover connection details. For YAML syntax, see Home Assistant's
 [notification action](https://www.home-assistant.io/actions/notify.send_message/) and
 [automation triggers](https://www.home-assistant.io/docs/automation/trigger/).

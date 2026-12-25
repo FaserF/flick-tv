@@ -56,7 +56,8 @@ import androidx.compose.ui.platform.LocalView
 import de.faserf.ecosystem.platform.PixelHapticsEngine
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import de.faserf.designsystem.components.ElasticThinScrubber
+import de.faserf.designsystem.audio.FaserfWaveformScrubber
+import de.faserf.designsystem.audio.WaveformSkipSegment
 import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.designsystem.lyrics.SweptKaraokeLyricsView
 import de.faserf.designsystem.motion.GlyphSwap
@@ -221,7 +222,19 @@ fun ImmersivePlayerOverlay(
                         }.padding(2.dp),
                     )
                 }
-                LiveElasticScrubber(controller = controller, durationMs = ui.durationMs, activeColor = Color.White)
+                LiveElasticScrubber(
+                    controller = controller,
+                    durationMs = ui.durationMs,
+                    activeColor = Color.White,
+                    seed = ui.track?.id ?: "phone-track",
+                    skipSegments = ui.sponsorSegments.map {
+                        WaveformSkipSegment(
+                            startMs = it.startMs,
+                            endMs = it.endMs,
+                            label = it.category,
+                        )
+                    },
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly,
@@ -295,14 +308,17 @@ private fun LiveElasticScrubber(
     controller: FaserfPlaybackController,
     durationMs: Long,
     activeColor: Color,
+    seed: String,
+    skipSegments: List<WaveformSkipSegment>,
 ) {
     val pos by controller.positionMsFlow.collectAsState()
-    val frac = if (durationMs > 0L) (pos.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else controller.progressClock.fraction()
-    ElasticThinScrubber(
-        fraction = frac,
+    FaserfWaveformScrubber(
+        positionMs = pos,
         durationMs = durationMs,
-        onSeekFraction = controller::seekToFraction,
-        activeColor = activeColor,
+        onSeek = controller::seekToMs,
+        seed = seed,
+        skipSegments = skipSegments,
+        accentColor = activeColor,
     )
 }
 

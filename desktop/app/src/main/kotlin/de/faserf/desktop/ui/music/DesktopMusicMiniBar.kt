@@ -21,8 +21,8 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
+import de.faserf.desktop.media.FaserfDesktopWaveformBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -60,11 +60,13 @@ fun DesktopMusicMiniBar(
             .clickable(onClick = onExpand),
     ) {
         if (st.durationSec > 0.0) {
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxWidth().height(2.dp),
-                color = DesktopColors.AccentSecondary,
-                trackColor = DesktopColors.Border,
+            FaserfDesktopWaveformBar(
+                positionSec = st.positionSec,
+                durationSec = st.durationSec,
+                onSeekSec = { target -> music.seekTo(target) },
+                seed = track.id.ifBlank { track.title },
+                showTimestamps = false,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
             )
         }
         Row(

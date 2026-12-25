@@ -41,3 +41,8 @@ In `FaserF/hassio-addons/nginx`:
   size, memory footprint, and upgrade risk.
 - Offloading keeps HA restarts fast while preserving smooth HTTP range seeking
   and hardware-accelerated transcoding in Docker / NGINX.
+
+## Related Documentation
+
+- [Web PWA & Unified Server Hub](web-and-server-hub.md) — Multi-arch Docker image, Gateway `:8198` & Node.js 24 sandbox
+- [Architecture Overview](../ARCHITECTURE.md) — Full system layout

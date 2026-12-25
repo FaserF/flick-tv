@@ -77,7 +77,7 @@ internal fun TvSubTabContent(
                 configStore = ecosystem.configStore,
                 initialAiMood = pendingMusicAiMood,
                 onAiMoodConsumed = { onMusicAiMoodChange("") },
-                topContentInset = subTabTopInset,
+                topContentInset = 0.dp,
             )
             LauncherTab.HomeAssistant -> HomeAssistantTabScreen(
                 configStore = ecosystem.configStore,

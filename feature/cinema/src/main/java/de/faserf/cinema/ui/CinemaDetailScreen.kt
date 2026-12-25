@@ -67,6 +67,8 @@ import de.faserf.cinema.state.CinemaOfflineStore
 import de.faserf.cinema.state.CinemaPluginsBridge
 import de.faserf.cinema.state.CinemaSessionCoordinator
 import de.faserf.cinema.state.NativeTrailerStream
+import de.faserf.designsystem.components.LocalBottomBarInsetDp
+import de.faserf.designsystem.stage.FaserfGlassAmbientStage
 import de.faserf.designsystem.tokens.FaserfDarkColors
 import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.cinemaproto.api.MediaItem
@@ -138,10 +140,15 @@ fun CinemaDetailScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(CinemaColors.Bg)) {
-        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 36.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    FaserfGlassAmbientStage(
+        modifier = Modifier.fillMaxSize(),
+        accentPrimary = CinemaColors.Accent,
+        accentSecondary = Color(0xFF6366F1),
+    ) {
+        val bottomInset = LocalBottomBarInsetDp.current
+        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset + 36.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item {
-                Box(modifier = Modifier.fillMaxWidth().height(260.dp)) {
+                Box(modifier = Modifier.fillMaxWidth().height(280.dp)) {
                     AsyncImage(
                         model = CinemaImageSizing.imageRequest(
                             context = context,
@@ -153,12 +160,27 @@ fun CinemaDetailScreen(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(FaserfDarkColors.Overlay.copy(alpha = 0.45f), FaserfDarkColors.Bg))))
+                    Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(FaserfDarkColors.Overlay.copy(alpha = 0.45f), Color(0xFF070B14)))))
                     IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(12.dp)) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = FaserfDarkColors.Text)
                     }
-                    Column(modifier = Modifier.align(Alignment.BottomStart).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(detail.name, color = FaserfDarkColors.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    Column(modifier = Modifier.align(Alignment.BottomStart).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!detail.logoImageUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = CinemaImageSizing.imageRequest(
+                                    context = context,
+                                    url = detail.logoImageUrl,
+                                    widthPx = 560,
+                                    heightPx = 160,
+                                ),
+                                contentDescription = detail.name,
+                                contentScale = ContentScale.Fit,
+                                alignment = Alignment.CenterStart,
+                                modifier = Modifier.height(68.dp).fillMaxWidth(0.75f),
+                            )
+                        } else {
+                            Text(detail.name, color = FaserfDarkColors.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                        }
                         CinemaBadgeRow(detail.badges)
                     }
                 }
@@ -313,6 +335,36 @@ fun CinemaDetailScreen(
             }
 
             item {
+                val activeSource = detail.mediaSources.firstOrNull { it.id == selectedSourceId } ?: detail.mediaSources.firstOrNull()
+                val audioSummary = activeSource?.streams
+                    ?.filter { it.type.equals("Audio", ignoreCase = true) }
+                    ?.mapNotNull { it.language?.uppercase() ?: it.displayTitle }
+                    ?.distinct()?.take(3)?.joinToString("/")
+                val subSummary = activeSource?.streams
+                    ?.filter { it.type.equals("Subtitle", ignoreCase = true) }
+                    ?.mapNotNull { it.language?.uppercase() ?: it.displayTitle }
+                    ?.distinct()?.take(4)?.joinToString("/")
+                if (!audioSummary.isNullOrBlank() || !subSummary.isNullOrBlank()) {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!audioSummary.isNullOrBlank()) {
+                            item {
+                                Surface(shape = RoundedCornerShape(999.dp), color = CinemaColors.SurfaceElevated) {
+                                    Text("Audio: $audioSummary", color = CinemaColors.TextPrimary, fontSize = 11.5.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                                }
+                            }
+                        }
+                        if (!subSummary.isNullOrBlank()) {
+                            item {
+                                Surface(shape = RoundedCornerShape(999.dp), color = CinemaColors.SurfaceElevated) {
+                                    Text("Sub: $subSummary", color = CinemaColors.TextMuted, fontSize = 11.5.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
                 MultiVersionPickerRow(
                     sources = detail.mediaSources,
                     selectedSourceId = selectedSourceId,
@@ -372,9 +424,22 @@ fun CinemaDetailScreen(
             FileInfoTechnicalSheet(detail = detail, selectedSourceId = selectedSourceId, onDismiss = { showFileInfo = false })
         }
         if (showShareDialog) {
+            val universalUri = buildString {
+                append("faserf-app://play?type=")
+                append(if (detail.type.equals("Series", ignoreCase = true)) "show" else "movie")
+                detail.externalIds.tmdbId?.takeIf { it.isNotBlank() }?.let { append("&tmdb=$it") }
+                detail.externalIds.imdbId?.takeIf { it.isNotBlank() }?.let { append("&imdb=$it") }
+                detail.externalIds.tvdbId?.takeIf { it.isNotBlank() }?.let { append("&tvdb=$it") }
+            }
+            val serverUri = CinemaDeepLinkDispatcher.buildSharePlayUri(detail.serverId, detail.id, detail.playbackPositionMs)
+            val shareText = if (universalUri.contains("tmdb=") || universalUri.contains("imdb=")) {
+                "$serverUri\n$universalUri"
+            } else {
+                serverUri
+            }
             CinemaShareLinkDialog(
                 title = detail.name,
-                deepLinkUri = CinemaDeepLinkDispatcher.buildSharePlayUri(detail.serverId, detail.id, detail.playbackPositionMs),
+                deepLinkUri = shareText,
                 onDismiss = { showShareDialog = false },
             )
         }

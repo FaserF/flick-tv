@@ -73,6 +73,8 @@ internal fun FaserfOverlayHost(
     onOpenUpdatesFromSheet: (() -> Unit)? = null,
     pendingMusicAiMood: String = "",
     onMusicAiMoodConsumed: () -> Unit = {},
+    allApps: List<app.flick.tv.apps.AppEntry> = emptyList(),
+    previewChannels: List<app.flick.tv.apps.PreviewChannel> = emptyList(),
     wallpaperSettings: app.flick.tv.wallpaper.WallpaperSettings = app.flick.tv.wallpaper.WallpaperSettings(),
     currentWallpaperUri: String? = null,
     onSaveWallpaperSettings: (app.flick.tv.wallpaper.WallpaperSettings, app.flick.tv.wallpaper.WallpaperSettings) -> Unit = { _, _ -> },
@@ -180,6 +182,13 @@ internal fun FaserfOverlayHost(
                     }
                 }
                 is EcosystemOverlay.LauncherSettings -> renderSettingsHost(target.initialSectionId, target.initialEntryId)
+                is EcosystemOverlay.HomeChannelsManager -> app.flick.tv.home.HomeChannelsManagerOverlay(
+                    configStore = ecosystem.configStore,
+                    allApps = allApps,
+                    previewChannels = previewChannels,
+                    initialChannelId = target.initialChannelId,
+                    onDismiss = dismissOverlay,
+                )
                 EcosystemOverlay.WallpaperAndStyle -> {
                     app.flick.tv.style.WallpaperAndStyleScreen(
                         isTv = isTv,
@@ -377,8 +386,13 @@ internal fun FaserfOverlayHost(
                     onSendMedia = { payload -> de.faserf.hamqtt.HaMqttBridgeService.publishToPairedTv("media_player/command", payload.toString()) },
                     onBack = dismissOverlay,
                 )
-                EcosystemOverlay.Updates -> app.flick.tv.updates.UpdatesOverlayContent(
+                EcosystemOverlay.None -> Unit
+                else -> FaserfUtilityOverlayRoute(
+                    context = context,
+                    target = target,
+                    ecosystem = ecosystem,
                     ecoCfg = ecoCfg,
+                    isTv = isTv,
                     updateController = updateController,
                     updateState = updateState,
                     scope = scope,
@@ -387,81 +401,6 @@ internal fun FaserfOverlayHost(
                     openDocsUrl = openDocsUrl,
                     onMessage = onMessage,
                 )
-                is EcosystemOverlay.AppUpdated -> app.flick.tv.updates.AppUpdatedOverlayContent(
-                    previousVersion = target.previousVersion,
-                    ecoCfg = ecoCfg,
-                    updateController = updateController,
-                    scope = scope,
-                    onMoreDetails = {
-                        app.flick.tv.updates.UpdatesDeepLinkState.set("device", "1")
-                        ecosystem.openOverlay(EcosystemOverlay.Updates)
-                    },
-                    onDismiss = dismissOverlay,
-                )
-                EcosystemOverlay.UpdateAvailable -> app.flick.tv.updates.UpdateAvailableOverlayContent(
-                    ecoCfg = ecoCfg,
-                    updateController = updateController,
-                    updateState = updateState,
-                    openAndroid = openAndroid,
-                    onMoreDetails = {
-                        app.flick.tv.updates.UpdatesDeepLinkState.set("device", "1")
-                        ecosystem.openOverlay(EcosystemOverlay.Updates)
-                    },
-                    onOpenFleetUpdates = {
-                        app.flick.tv.updates.UpdatesDeepLinkState.set("fleet", "0")
-                        ecosystem.openOverlay(EcosystemOverlay.Updates)
-                    },
-                    onDismiss = dismissOverlay,
-                )
-                EcosystemOverlay.PrivateDns -> de.faserf.feature.privatedns.PrivateDnsScreen(defaultCustomHostname = ecoCfg.shieldDnsDotHost)
-                EcosystemOverlay.NotificationBlocker -> app.flick.tv.notifications.NotificationBlockerScreen(
-                    onBack = dismissOverlay,
-                    onOpenAiHub = { ecosystem.openOverlay(EcosystemOverlay.AiNotificationHub()) },
-                    onMessage = onMessage,
-                )
-                is EcosystemOverlay.AiNotificationHub -> app.flick.tv.notifications.AiNotificationHubScreen(
-                    onBack = dismissOverlay,
-                    onOpenBlocker = { ecosystem.openOverlay(EcosystemOverlay.NotificationBlocker) },
-                    onMessage = onMessage,
-                    initialClusterKey = target.initialClusterKey,
-                )
-                EcosystemOverlay.RoutineStudio -> app.flick.tv.automation.RoutineStudioScreen(onClose = dismissOverlay)
-                EcosystemOverlay.IssueReporter -> app.flick.tv.diagnostics.IssueReporterSettingsScreen(onBack = dismissOverlay, onMessage = onMessage)
-                EcosystemOverlay.PwaManager -> de.faserf.pwaengine.PwaManagerScreen(
-                    onClose = dismissOverlay,
-                    onLaunchPwa = { pwa -> PwaLauncherBridge.tryLaunch(context, "${PwaLauncherBridge.PKG_PREFIX}${pwa.id}") },
-                )
-                is EcosystemOverlay.HaHybridApp -> app.flick.tv.phone.HaHybridAppScreen(
-                    appId = target.appId,
-                    onClose = dismissOverlay,
-                )
-                EcosystemOverlay.HaAppBuilder -> app.flick.tv.settings.HaAppBuilderSheet(
-                    onClose = dismissOverlay,
-                    onOpenApp = { id -> ecosystem.openOverlay(EcosystemOverlay.HaHybridApp(id)) },
-                )
-                EcosystemOverlay.IntegrationsHub -> de.faserf.integrations.IntegrationsHubScreen(
-                    configStore = ecosystem.configStore,
-                    onOpenVirtualAndroid = { ecosystem.openOverlay(EcosystemOverlay.VirtualAndroid()) },
-                )
-                is EcosystemOverlay.VirtualAndroid -> de.faserf.integrations.virtualandroid.VirtualAndroidScreen(
-                    configStore = ecosystem.configStore,
-                    initialPackage = target.initialPackage,
-                    initialTab = target.initialTab,
-                    onOpenMailHub = { ecosystem.openOverlay(EcosystemOverlay.HaHybridApp("mail_hub")) },
-                    onClose = dismissOverlay,
-                )
-                EcosystemOverlay.Tailscale -> de.faserf.integrations.tailscale.TailscaleScreen(apiBaseUrl = ecoCfg.tailscaleApiUrl, apiKey = ecoCfg.tailscaleApiKey)
-                EcosystemOverlay.DbfDepartures -> {
-                    val firstStation = ecoCfg.dbfFavoriteStations.split(",").map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
-                    de.faserf.integrations.dbf.DbfDeparturesScreen(
-                        baseUrl = ecoCfg.dbfBaseUrl,
-                        station = firstStation,
-                        favoriteStations = ecoCfg.dbfFavoriteStations,
-                        defaultWalkMinutes = ecoCfg.dbfWalkTimeMinutes,
-                        autoLocationEnabled = ecoCfg.dbfAutoLocationEnabled,
-                    )
-                }
-                EcosystemOverlay.None -> Unit
             }
         }
         val showFloatingMiniPlayer = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubMiniPlayerEnabled &&

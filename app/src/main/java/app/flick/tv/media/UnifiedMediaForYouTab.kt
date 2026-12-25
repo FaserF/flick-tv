@@ -16,14 +16,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,6 +34,10 @@ import coil.compose.AsyncImage
 import de.faserf.cinema.state.UnifiedContinueEntry
 import de.faserf.cinema.ui.DiscoverTab
 import de.faserf.cinemaproto.api.MediaItem
+import de.faserf.designsystem.media.FaserfLandscapeThumbCard
+import de.faserf.designsystem.media.FaserfMediaBarHero
+import de.faserf.designsystem.media.MediaHeroBadge
+import de.faserf.designsystem.media.MediaHeroModel
 import de.faserf.designsystem.tokens.FaserfDarkColors
 import de.faserf.recommendation.RecommendationCandidate
 import de.faserf.recommendation.TasteScorer
@@ -173,77 +176,88 @@ internal fun UnifiedMediaForYouTab(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        val heroCard = crossRanked.firstOrNull()
+        if (heroCard != null) {
+            FaserfMediaBarHero(
+                model = MediaHeroModel(
+                    title = heroCard.title,
+                    subtitle = heroCard.subtitle,
+                    badges = listOf(MediaHeroBadge(heroCard.providerTag, Color(0xFF38BDF8), filled = true)),
+                    primaryActionLabel = if (heroCard.progress > 0.01f) "Resume" else "Play",
+                    secondaryActionLabel = "Details",
+                ),
+                onPrimaryAction = {
+                    when (heroCard.kind) {
+                        "cinema" -> onOpenCinemaById(heroCard.payloadId, heroCard.serverId)
+                        "video" -> onOpenVideoId(heroCard.payloadId)
+                        "streaming" -> onOpenStreamingTab()
+                    }
+                },
+                onSecondaryAction = {
+                    when (heroCard.kind) {
+                        "cinema" -> onOpenCinemaById(heroCard.payloadId, heroCard.serverId)
+                        "video" -> onOpenVideoId(heroCard.payloadId)
+                        "streaming" -> onOpenStreamingTab()
+                    }
+                },
+                isTv = isTv,
+                accentColor = Color(0xFF38BDF8),
+                backdropContent = if (!heroCard.imageUrl.isNullOrBlank()) {
+                    {
+                        AsyncImage(
+                            model = heroCard.imageUrl,
+                            contentDescription = heroCard.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                } else null,
+                modifier = Modifier.padding(horizontal = if (isTv) 36.dp else 16.dp, vertical = 10.dp),
+            )
+        }
         if (crossRanked.isNotEmpty()) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    "For You · Cross-Provider Picks",
+                    "Continue Watching & For You",
                     color = FaserfDarkColors.Text,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    fontSize = if (isTv) 16.sp else 14.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = if (isTv) 36.dp else 16.dp),
                 )
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(horizontal = if (isTv) 36.dp else 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     items(crossRanked, key = { it.id }) { card ->
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = FaserfDarkColors.Surface2,
-                            modifier = Modifier
-                                .width(196.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable {
-                                    when (card.kind) {
-                                        "cinema" -> onOpenCinemaById(card.payloadId, card.serverId)
-                                        "video" -> onOpenVideoId(card.payloadId)
-                                        "streaming" -> onOpenStreamingTab()
-                                    }
-                                },
-                        ) {
-                            Column {
-                                Box(modifier = Modifier.fillMaxWidth().height(98.dp).background(FaserfDarkColors.Surface3)) {
-                                    if (!card.imageUrl.isNullOrBlank()) {
-                                        AsyncImage(model = card.imageUrl, contentDescription = card.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.TopStart)
-                                            .padding(5.dp)
-                                            .clip(RoundedCornerShape(999.dp))
-                                            .background(androidx.compose.ui.graphics.Color(0xB8020617))
-                                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                                    ) {
-                                        Text(card.providerTag, color = androidx.compose.ui.graphics.Color(0xFFF1F5F9), fontSize = 8.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                    }
-                                    if (card.progress > 0.01f) {
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.BottomStart)
-                                                .fillMaxWidth()
-                                                .height(3.dp)
-                                                .background(androidx.compose.ui.graphics.Color(0x66000000)),
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxWidth(card.progress.coerceIn(0f, 1f))
-                                                    .height(3.dp)
-                                                    .background(androidx.compose.ui.graphics.Color(0xFF818CF8)),
-                                            )
-                                        }
-                                    }
+                        FaserfLandscapeThumbCard(
+                            title = card.title,
+                            subtitle = card.subtitle,
+                            width = if (isTv) 248.dp else 208.dp,
+                            progressFraction = card.progress,
+                            topLeftBadge = card.providerTag,
+                            isTv = isTv,
+                            accentColor = Color(0xFF38BDF8),
+                            onClick = {
+                                when (card.kind) {
+                                    "cinema" -> onOpenCinemaById(card.payloadId, card.serverId)
+                                    "video" -> onOpenVideoId(card.payloadId)
+                                    "streaming" -> onOpenStreamingTab()
                                 }
-                                Row(modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp)) {
-                                    Column {
-                                        Text(card.title, color = FaserfDarkColors.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(card.subtitle, color = FaserfDarkColors.TextMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
+                            },
+                            imageContent = if (!card.imageUrl.isNullOrBlank()) {
+                                {
+                                    AsyncImage(
+                                        model = card.imageUrl,
+                                        contentDescription = card.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
                                 }
-                            }
-                        }
+                            } else null,
+                        )
                     }
                 }
             }

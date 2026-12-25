@@ -1,51 +1,71 @@
 # Architecture
 
-Smart Home Launcher (`de.fabiseitz.launcher`, `GPL-3.0-only`) is a multi-module Android + Compose Desktop + FastAPI + React Web application supporting **Android TV (10-ft D-Pad, `TV_TONAL_GLASS`)**, **Smartphones (M3 Expressive)**, **Windows Desktop (`SmartHomeLauncher.exe`)**, and **Web PWA**.
+**Smart Home Launcher** (`de.fabiseitz.launcher`, `GPL-3.0-only`) is a multi-surface **Home Control Center & Super-App Hub** — **not just a launcher** — uniting **Android TV (`TV_TONAL_GLASS`)**, **Smartphones (M3 Expressive)**, **Windows Desktop (`SmartHomeLauncher.exe`)**, **Web PWA / Telegram Mini App**, and a **supervised FastAPI + aiohttp Hub Backend (`:8198`)**.
 
-## Local Modules
+```mermaid
+flowchart LR
+  TV["Android TV"] --- GW["gateway.py (:8198)"]
+  Phone["Android Phone"] --- GW
+  Win["Windows Desktop"] --- GW
+  Web["React 19 Web PWA"] --- GW
+  GW --> MH["media_hub (:8199)"]
+  GW --> HH["hermes_hub (:8091)"]
+  TV <-->|"MQTT · REST · WS · Cast :48640 · :8765"| Home["Home Assistant · Jellyfin · Google Home · Network"]
+  Phone <-->|"MQTT · REST · WS · Cast :48640 · ADB :5555"| Home
+```
+
+## Local Modules (21 Gradle Modules + Server + Web)
 
 | Module | Responsibility |
 | --- | --- |
-| `:app` | Lifecycle, `MainActivity`, `EcosystemDeepLinkRouter`, `FaserfEcosystemHost`, `FaserfOverlayHost`, `PluginRuntimeBinder` (all 9 built-ins), `GoogleHomeHaFallback`, launcher aliases |
+| `:app` | Lifecycle, `MainActivity`, `EcosystemDeepLinkRouter`, `FaserfEcosystemHost`, `FaserfOverlayHost`, `PluginRuntimeBinder` (all 9 built-ins), `GoogleHomeHaFallback`, `FaserfConfigReceiver`, launcher aliases |
 | `:core:ambilight-core` | Pure-JVM spatial color math, dynamic brightness, neutral room presets & HA light client |
 | `:core:faserf-common` | Encrypted runtime config (`EcosystemConfigStore`), `TuningConfigStore`, `DeviceModeHelper`, redacted JSON logger |
-| `:core:cinema-engine` | V3 native `libmpv`/Media3 engine, GLSL shaders, AFR/HDR/DV output policy, ambient glow |
-| `:feature:cinema` | Multi-server Jellyfin/Emby vault, Live TV EPG, Seerr, offline downloads, network-aware bitrate presets |
-| `:feature:media-hub-ecosystem` | Native multi-provider `Music` app, SponsorBlock, synced lyrics, `LyricsLiveWallpaperService`, Cast Queue |
-| `:feature:video-hub` | 4-tier Video bridge (`SmartTube -> Morphe YT -> ReVanced YT -> Official YT`) |
+| `:core:cinema-engine` | V3 native `libmpv`/Media3 engine, 13 GLSL shaders, AFR/HDR/DV output policy, ambient glow |
+| `:core:video-engine` | Video bridge configuration, backend modes & state models |
+| `:feature:cinema` | Multi-server Jellyfin/Emby vault, Live TV 2D EPG, Seerr, offline `WorkManager` downloads, bitrate presets |
+| `:feature:media-hub-ecosystem` | Native multi-provider `Music` app, SponsorBlock, synced lyrics, `LyricsLiveWallpaperService`, Android Auto, Cast Queue |
+| `:feature:video-hub` | 4-tier Video bridge (`SmartTube → Morphe YT → ReVanced YT → Official YT`), Preview Channels, native player |
+| `:feature:shorts-hub` | Vertical Shorts/Reels/TikTok feed with focus/wellbeing limits |
+| `:feature:streaming-hub` | Regional TMDB/Seerr watch-provider hub, `TvContractCompat` Watch-Next & persisted `MediaSession` continuity |
 | `:feature:plugin-store` | Unified Store Hub (`Apps / Plugins / Audio Extensions / AI Studio`), Rhino JS persistence & `PluginFleetSyncEngine` |
 | `:feature:app-store` | F-Droid (`search.f-droid.org`), GitHub Releases, multi-APK/split-APK installer, `fullFleet` `gplayapi:3.4.0` |
-| `:feature:streaming-hub` | Regional TMDB/Seerr watch-provider hub, `TvContractCompat` Watch-Next & persisted `MediaSession` continuity |
-| `:feature:messaging-hub` | Unified WhatsApp/Telegram inbox, `READ_CONTACTS` enrichment, encrypted 50-message ring buffer, TV privacy blur |
+| `:feature:messaging-hub` | Unified WhatsApp/Telegram/Signal inbox, `READ_CONTACTS` enrichment, encrypted 50-message ring buffer, TV privacy blur |
 | `:feature:google-home` | `Merged / Google Home / Home Assistant` source switcher, Matter commissioning relay & Gemini for Home |
-| `:feature:antigravity` | Agent control center, Shizuku AVF onboarding, Zero-G companion |
-| `:feature:privatedns` | Private DNS switcher, SSID/VPN/metered auto-switch rule editor, `ConnectivityManager` monitor, QS `TileService` |
-| `:feature:pixel-ai` | Local/OmniRoute fallback AI engine, app predictions & suggestion bar |
-| `:feature:integrations` | Tailscale, DBF, FinanceHub, OpenWrt, ShieldDNS, AegisBot, Paperless connectors & `hassTokens` WebView bridge |
-| `:feature:ha-mqtt-bridge` | HA MQTT bridge, `TvCompanionServer` (`:8765`), `PluginRelayRouter`, `MessagingNotificationBridge`, `RemoteSettingsSyncBridge` |
-| `:feature:hermes-jarvis` | `HermesSuperAppScreen`, interactive Hermes virtual apps & TV DreamService |
+| `:feature:antigravity` | Agent control center, Shizuku AVF onboarding, Zero-G companion & Glance widgets |
+| `:feature:privatedns` | Private DNS switcher, SSID/VPN/metered auto-switch rule editor, `ConnectivityManager` monitor, QS `TileService` & widget |
+| `:feature:pixel-ai` | Local/OmniRoute fallback AI engine, app predictions, suggestion bar & Android AppFunctions |
+| `:feature:integrations` | All 9 connectors (`Tailscale`, `DBF`, `FinanceHub`, `MailHub`, `OpenWrt/WoL`, `ShieldDNS`, `AegisBot`, `Paperless-ngx`, `Cloud Phone`) + Share target & widgets |
+| `:feature:ha-mqtt-bridge` | HA MQTT bridge, `TvCompanionServer` (`:8765`), Phone Link, Device Controls, NotificationListener, Accessibility, 3 Routine QS tiles |
+| `:feature:hermes-jarvis` | `HermesSuperAppScreen`, 12 Hermes domain virtual apps, Voice Assistant, 2 DreamServices, 4 QS tiles, Glance widget |
 | `:feature:launcher-ux` | VirtualApps specs, managed-icon suppression, `TvRemoteScreen`, backup sync |
-| `:app-desktop` (`desktop/app`) | Compose Desktop super-app: MPV Cinema (Jellyfin/Emby/EPG/Seerr/Downloads/Search), Music, Unified Hubs, `DesktopRelayClient`, `winget`, Rhino sandbox, `PluginFleetSyncEngine` |
-| `server/` | FastAPI unified `hermes_hub` + `media_hub`, `/api/v1/launcher/plugins/sync`, Node 24 `sandbox_host.mjs` |
-| `web/` | Interactive React/TypeScript SPA (`Hermes`, `Comms`, `SmartHome`, `Media`, `PluginsSync`, `Settings`) |
+| `:app-desktop` (`desktop/app`) | Compose Desktop super-app: MPV Cinema, Music, Unified Hubs, `DesktopRelayClient`, `winget`, Rhino sandbox, `PluginFleetSyncEngine`, DPAPI |
+| `server/` | Supervised `gateway.py` (`:8198`), `media_hub` FastAPI (`:8199`), `hermes_hub` aiohttp (`:8091`), Node.js 24 `sandbox_host.mjs` |
+| `web/` | React 19 + TypeScript + Vite PWA & Telegram Mini App (`Overview`, `Media`, `SmartHome`, `RoutineStudio`, `Hermes`, `Comms`, `Antigravity`, `PluginsSync`, `Settings`) |
 
-## Shared Packages (`FaserF/repo-template/android-packages`, `10.0.0` / `10.1.0`)
+## Shared Packages (`FaserF/repo-template/android-packages`)
 
-`settings.gradle.kts` auto-substitutes `../repo-template/android-packages` via `includeBuild`; standalone builds pull `de.faserf:*:10.0.0` on Android (with `app-control-core:10.1.0`) and `de.faserf:*:10.1.0` on Desktop from GitHub Packages.
+`settings.gradle.kts` auto-substitutes `../repo-template/android-packages` via `includeBuild`; standalone builds pull `de.faserf:*:10.0.0` on Android (with `app-control-core:10.1.0`) and `de.faserf:*:10.1.0` on Desktop from GitHub Packages:
 
-- `plugin-core` (with embedded pure-JVM **Mozilla Rhino `1.7.15`**, `PluginFleetSyncEngine`, `PluginSecretCrypto`)
-- `streaming-hub-core`, `messaging-hub-core`, `app-store-core`, `google-home-core`
-- `cast-core`, `cinema-protocol-core`, `video-bridge-core`, `media-core`, `compose-designsystem`, `ecosystem-core`, `updater-core/-ui/-shizuku/-root`, `virtual-apps-core`, `settings-ui`, `tv-remote-core`, `hermes-virtual-apps`, `automation-core`, `agy-core`, `integration-core`, `privatedns-core`, `pixel-ai-core`
+- **Core & Plugins:** `plugin-core` (pure-JVM **Mozilla Rhino `1.7.15`**, `PluginFleetSyncEngine`, `PluginSecretCrypto`), `virtual-apps-core` (**25 Virtual Apps** registry), `ecosystem-core`, `network-core`, `ai-transport-core`, `integration-core`
+- **Hub Domains:** `streaming-hub-core`, `messaging-hub-core`, `app-store-core`, `google-home-core`, `agy-core`, `privatedns-core`, `pixel-ai-core`, `shorts-core`, `wellbeing-core`, `recommendation-core`, `universal-search-core`
+- **Media & Control:** `cast-core`, `cinema-protocol-core`, `video-bridge-core`, `media-core`, `tv-remote-core`, `app-control-core`, `automation-core`, `hermes-virtual-apps`, `pwa-engine-core`
+- **UI & Platform:** `compose-designsystem`, `design-tokens`, `settings-ui`, `wallpaper-style-core`, `notify-core`, `notify-android`, `issue-reporter-core`, `updater-core/-ui/-shizuku/-root`
+- **Desktop (`desktop-packages`):** `desktop-shell-core`, `desktop-windows-core`
 
 ## Security, Privacy & Energy Policy
 
-- Secrets live in `EncryptedSharedPreferences` (Android), DPAPI (Windows), and Infisical/env vars (Server). Synced plugin secrets use client-side **AES-256-GCM** wrapped with an `HKDF-SHA256` key derived from the Launcher Login token.
+- Secrets live in `EncryptedSharedPreferences`/Keystore (Android), DPAPI (Windows), and Infisical/env vars (Server). Synced plugin secrets use client-side **AES-256-GCM** with an `HKDF-SHA256` key derived from the Launcher Login token.
 - Server webhook/media endpoints enforce Bearer/HMAC auth and `TRUSTED_PROXY_CIDRS` for forwarded IPs; upstream failures return real `502`/`503` responses.
-- `scripts/check-privacy.py` blocks secrets, Tailscale CGNAT IPs (`100.64.*`), personal emails, and local user paths; `scripts/check-branding.py` enforces zero forbidden legacy tokens.
-- File size limit: all source/doc/config files `<= 500` lines.
+- `scripts/check-privacy.py` blocks secrets, Tailscale/RFC1918 IPs, personal emails, and local user paths; `scripts/check-branding.py` blocks forbidden legacy tokens.
+- File size limit: all source, doc, and config files `<= 500` lines.
 
 ## Detailed Guides
 
+- [Features & All 25 Virtual Apps](docs/features-and-virtual-apps.md)
+- [Integrations & Interfaces](docs/integrations-and-interfaces.md)
+- [Native Android Capabilities](docs/native-android-capabilities.md)
+- [Web PWA & Unified Server Hub](docs/web-and-server-hub.md)
 - [Cinema, Music, Video & Encrypted Cast](docs/cinema-music-video-cast.md)
 - [Windows Desktop (`:app-desktop`)](docs/windows-desktop.md)
 - [Plugins Standard, Rhino Sandbox & Fleet Sync](docs/plugins.md)

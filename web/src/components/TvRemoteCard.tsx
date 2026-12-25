@@ -1,16 +1,36 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronLeft, Home, Power, Tv, Volume2, VolumeX } from "lucide-react";
+import { useState } from "react";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Camera,
+  ChevronLeft,
+  Home,
+  Keyboard,
+  Moon,
+  Power,
+  Send,
+  Tv,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import { useI18n } from "../i18n";
 
 export function TvRemoteCard({
   remoteEntity,
   onChangeEntity,
   onCommand,
+  onSendText,
 }: {
   remoteEntity: string;
   onChangeEntity: (entityId: string) => void;
   onCommand: (cmd: string) => void;
+  onSendText?: (text: string) => void;
 }) {
   const { t } = useI18n();
+  const [showKeyboard, setShowKeyboard] = useState(false);
+  const [draft, setDraft] = useState("");
 
   return (
     <section className="rounded-2xl border border-border bg-surface/50 p-5 space-y-4">
@@ -129,6 +149,68 @@ export function TvRemoteCard({
           {t("smarthome.remote_vol_up")}
         </button>
       </div>
+
+      <div className="grid grid-cols-3 gap-2">
+        <button
+          type="button"
+          onClick={() => setShowKeyboard((v) => !v)}
+          aria-label="Keyboard input"
+          className={`inline-flex items-center justify-center gap-1 rounded-xl border px-3 py-2 text-xs transition ${
+            showKeyboard
+              ? "border-sky-500/60 bg-sky-500/20 text-sky-200"
+              : "border-border bg-bg/70 text-text hover:bg-surface-2"
+          }`}
+        >
+          <Keyboard className="h-3.5 w-3.5" aria-hidden="true" />
+          Text
+        </button>
+        <button
+          type="button"
+          onClick={() => onCommand("SCREEN_OFF_AUDIO")}
+          aria-label="Screen off keep audio"
+          className="inline-flex items-center justify-center gap-1 rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text hover:bg-surface-2"
+        >
+          <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+          Dim
+        </button>
+        <button
+          type="button"
+          onClick={() => onCommand("SCREENSHOT")}
+          aria-label="Capture TV screenshot"
+          className="inline-flex items-center justify-center gap-1 rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text hover:bg-surface-2"
+        >
+          <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+          Shot
+        </button>
+      </div>
+
+      {showKeyboard && (
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const txt = draft.trim();
+            if (!txt) return;
+            if (onSendText) onSendText(txt);
+            else onCommand(`INPUT_TEXT:${txt}`);
+            setDraft("");
+          }}
+        >
+          <input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="Send text to TV..."
+            className="flex-1 rounded-xl border border-border bg-bg/80 px-3 py-2 text-xs text-text outline-none focus:border-sky-400"
+          />
+          <button
+            type="submit"
+            aria-label="Send text"
+            className="inline-flex items-center gap-1 rounded-xl bg-sky-500 px-3 py-2 text-xs font-semibold text-on-accent hover:bg-sky-400"
+          >
+            <Send className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </form>
+      )}
     </section>
   );
 }

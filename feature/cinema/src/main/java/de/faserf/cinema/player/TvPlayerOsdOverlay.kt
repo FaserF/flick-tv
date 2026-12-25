@@ -25,7 +25,18 @@ import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.ViewCarousel
+import de.faserf.designsystem.player.ProContentStripDrawer
+import de.faserf.designsystem.player.ProContentStripItem
+import de.faserf.designsystem.player.ProOsdTopHeader
+import de.faserf.designsystem.player.ProSkipSegmentButton
+import de.faserf.designsystem.player.ProSplitTrackSheet
+import de.faserf.designsystem.player.ProTrackOption
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -45,6 +56,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,15 +78,40 @@ fun TvPlayerOsdOverlay(
     callbacks: CinemaPlayerCallbacks,
 ) {
     var showDrawer by remember { mutableStateOf(false) }
+    var showSplitTracks by remember { mutableStateOf(false) }
+    var showContentStrip by remember { mutableStateOf(false) }
+    var boostActive by remember { mutableStateOf(false) }
+    var savedSpeed by remember { mutableStateOf(state.speed) }
     val playFocusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(state.isOsdVisible, showDrawer) {
-        if (state.isOsdVisible && !showDrawer && !state.isInPip) {
+    LaunchedEffect(state.isOsdVisible, showDrawer, showSplitTracks) {
+        if (state.isOsdVisible && !showDrawer && !showSplitTracks && !state.isInPip) {
             runCatching { playFocusRequester.requestFocus() }
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().clickable { callbacks.onToggleOsd() }) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onPreviewKeyEvent { ev ->
+                val isCenter = ev.key == Key.DirectionCenter || ev.key == Key.Enter
+                if (isCenter && !state.isLive && !showDrawer && !showSplitTracks) {
+                    if (ev.type == KeyEventType.KeyDown && ev.nativeKeyEvent.repeatCount >= 2 && !boostActive) {
+                        savedSpeed = state.speed
+                        boostActive = true
+                        callbacks.onSelectSpeed(2.0)
+                        return@onPreviewKeyEvent true
+                    }
+                    if (ev.type == KeyEventType.KeyUp && boostActive) {
+                        boostActive = false
+                        callbacks.onSelectSpeed(savedSpeed)
+                        return@onPreviewKeyEvent true
+                    }
+                }
+                false
+            }
+            .clickable { callbacks.onToggleOsd() },
+    ) {
         if (state.isLoading || state.isBuffering || state.isDisplaySwitching) {
             CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = Color.White)
         }
@@ -94,21 +135,13 @@ fun TvPlayerOsdOverlay(
         }
 
         state.activeSkip?.let { prompt ->
-            Row(
+            ProSkipSegmentButton(
+                label = prompt.label,
+                autoSkipSeconds = prompt.autoSkipRemainingSeconds,
+                onSkip = callbacks.onExecuteSkip,
+                onDismiss = callbacks.onDismissSkip,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 36.dp, bottom = 152.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Button(
-                    onClick = callbacks.onExecuteSkip,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xEEFFFFFF), contentColor = Color.Black),
-                ) {
-                    val suffix = prompt.autoSkipRemainingSeconds?.let { " (${it}s)" }.orEmpty()
-                    Text("${prompt.label}$suffix", fontWeight = FontWeight.SemiBold)
-                }
-                Button(onClick = callbacks.onDismissSkip, colors = ButtonDefaults.buttonColors(containerColor = Color(0xAA222222))) {
-                    Text(stringResource(R.string.cinema_dismiss), color = Color.White)
-                }
-            }
+            )
         }
 
         state.nextEpisodePrompt?.takeIf { !state.isInPip }?.let { nextPrompt ->
@@ -126,21 +159,43 @@ fun TvPlayerOsdOverlay(
                     Brush.verticalGradient(listOf(Color(0xBB000000), Color.Transparent, Color(0xDD000000))),
                 ),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 22.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(state.title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (state.fileInfoSummary.isNotBlank()) {
-                            Text(state.fileInfoSummary, color = Color(0xCCFFFFFF), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    IconButton(onClick = callbacks.onStartTogether) { Icon(Icons.Rounded.Groups, "Together Mode", tint = Color(0xFF7DD3FC)) }
-                    IconButton(onClick = callbacks.onCastCurrent) { Icon(Icons.Rounded.Cast, "Cast / Handoff", tint = Color.White) }
-                    IconButton(onClick = { showDrawer = !showDrawer }) { Icon(Icons.Rounded.Tune, "Settings", tint = Color.White) }
-                    IconButton(onClick = callbacks.onClose) { Icon(Icons.Rounded.Close, "Close", tint = Color.White) }
+                val liveClock = remember(state.positionMs / 30_000L) {
+                    SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
                 }
+                val liveEndsAt = CinemaTrackAndSyncHelper.formatEndsAtTime(
+                    System.currentTimeMillis(),
+                    state.positionMs,
+                    state.durationMs,
+                    state.speed,
+                )
+                val sleepBadge = when {
+                    state.sleepAtEndOfMedia -> stringResource(R.string.cinema_sleep_end_of_media)
+                    state.sleepTimerRemainingMin != null -> "Sleep ${state.sleepTimerRemainingMin}m"
+                    else -> null
+                }
+                ProOsdTopHeader(
+                    title = state.title,
+                    subtitle = state.fileInfoSummary,
+                    endsAtLabel = if (!state.isLive && state.durationMs > 0L) liveEndsAt else null,
+                    clockLabel = liveClock,
+                    sleepTimerLabel = sleepBadge,
+                    speedBoostActive = state.speed >= 1.99,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 22.dp),
+                    trailingActions = {
+                        IconButton(onClick = { showSplitTracks = !showSplitTracks; showDrawer = false }) {
+                            Icon(Icons.Rounded.Subtitles, "Audio & Subtitles", tint = if (showSplitTracks) Color(0xFF38BDF8) else Color.White)
+                        }
+                        if (state.chapters.isNotEmpty()) {
+                            IconButton(onClick = { showContentStrip = !showContentStrip }) {
+                                Icon(Icons.Rounded.ViewCarousel, "Chapters", tint = if (showContentStrip) Color(0xFF38BDF8) else Color.White)
+                            }
+                        }
+                        IconButton(onClick = callbacks.onStartTogether) { Icon(Icons.Rounded.Groups, "Together Mode", tint = Color(0xFF7DD3FC)) }
+                        IconButton(onClick = callbacks.onCastCurrent) { Icon(Icons.Rounded.Cast, "Cast / Handoff", tint = Color.White) }
+                        IconButton(onClick = { showDrawer = !showDrawer; showSplitTracks = false }) { Icon(Icons.Rounded.Tune, "Settings", tint = Color.White) }
+                        IconButton(onClick = callbacks.onClose) { Icon(Icons.Rounded.Close, "Close", tint = Color.White) }
+                    },
+                )
 
                 Column(
                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp),
@@ -173,6 +228,27 @@ fun TvPlayerOsdOverlay(
                         }
                     }
 
+                    if (showContentStrip && state.chapters.isNotEmpty()) {
+                        ProContentStripDrawer(
+                            title = "Chapters",
+                            items = state.chapters.mapIndexed { idx, ch ->
+                                ProContentStripItem(
+                                    id = "ch_${idx}_${ch.startPositionMs}",
+                                    title = ch.name.ifBlank { "Chapter ${idx + 1}" },
+                                    badge = CinemaPlayerStateLogic.formatTimeMs(ch.startPositionMs),
+                                    active = state.positionMs >= ch.startPositionMs &&
+                                        (idx == state.chapters.lastIndex || state.positionMs < state.chapters[idx + 1].startPositionMs),
+                                )
+                            },
+                            onSelect = { item ->
+                                val idx = item.id.substringAfter("ch_").substringBefore("_").toIntOrNull()
+                                if (idx != null && idx in state.chapters.indices) {
+                                    callbacks.onJumpToChapter(state.chapters[idx].startPositionMs)
+                                }
+                            },
+                            modifier = Modifier.padding(bottom = 12.dp),
+                        )
+                    }
                     Spacer(Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -200,6 +276,44 @@ fun TvPlayerOsdOverlay(
                         }
                     }
                 }
+            }
+        }
+
+        if (showSplitTracks && !state.isInPip) {
+            Box(
+                modifier = Modifier.fillMaxSize().background(Color(0x88000000)).padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                ProSplitTrackSheet(
+                    audioTracks = state.audioTracks.map { tr ->
+                        ProTrackOption(
+                            id = tr.id.toString(),
+                            label = tr.title.orEmpty().ifBlank { tr.language.orEmpty().ifBlank { "Track ${tr.id}" } },
+                            detail = listOfNotNull(tr.language?.takeIf { it.isNotBlank() }, tr.codec?.takeIf { it.isNotBlank() }).joinToString(" · "),
+                            selected = tr.selected,
+                        )
+                    },
+                    subtitleTracks = buildList {
+                        add(ProTrackOption("off", "Off", selected = state.subtitleTracks.none { it.selected }))
+                        state.subtitleTracks.forEach { tr ->
+                            add(
+                                ProTrackOption(
+                                    id = tr.id.toString(),
+                                    label = tr.title.orEmpty().ifBlank { tr.language.orEmpty().ifBlank { "Sub ${tr.id}" } },
+                                    detail = listOfNotNull(tr.language?.takeIf { it.isNotBlank() }, tr.codec?.takeIf { it.isNotBlank() }).joinToString(" · "),
+                                    selected = tr.selected,
+                                ),
+                            )
+                        }
+                    },
+                    audioOffsetMs = state.audioOffsetMs,
+                    subtitleOffsetMs = state.subtitleOffsetMs,
+                    onSelectAudio = { id -> id.toLongOrNull()?.let(callbacks.onSelectAudio) },
+                    onSelectSubtitle = { id -> callbacks.onSelectSubtitle(if (id == "off") null else id.toLongOrNull()) },
+                    onAudioOffsetChange = callbacks.onSetAudioOffsetMs,
+                    onSubtitleOffsetChange = callbacks.onSetSubtitleOffsetMs,
+                    onDismiss = { showSplitTracks = false },
+                )
             }
         }
 

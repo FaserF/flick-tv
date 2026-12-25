@@ -71,3 +71,9 @@ Third-party GitHub and AI-generated plugins execute real JavaScript on **every**
 python3 scripts/validate-plugins.py --self-test
 python3 scripts/validate-plugins.py
 ```
+
+## Related Documentation
+
+- [Built-In Plugins Catalog](reference/plugins-catalog.md) — Auto-generated listing of all 9 built-in plugins
+- [Integrations & Interfaces](integrations-and-interfaces.md) — All 9 ecosystem connectors & E2EE sync security
+- [Web PWA & Unified Server Hub](web-and-server-hub.md) — Server-side Node.js 24 sandbox & sync endpoints

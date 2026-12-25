@@ -36,7 +36,7 @@ object VirtualApps {
             add(Spec(LAUNCHER_PKG, launcherLabel, deletable = true))
         }
         if (mediaHubNativeEnabled && cinemaIconEnabled) {
-            add(Spec(CINEMA_PKG, "Cinema"))
+            add(Spec(CINEMA_PKG, "Media"))
         }
         if (mediaHubNativeEnabled && mediaHubIconEnabled) {
             add(Spec(MUSIC_PKG, "Music"))

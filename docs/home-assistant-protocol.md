@@ -1,11 +1,10 @@
-# Home Assistant TV connection
+# Home Assistant TV Connection (WebSocket Protocol 1)
 
-Protocol 1 uses Home Assistant's authenticated WebSocket API. The Android connection is optional
-and separate from the direct light-control client.
+Protocol 1 uses Home Assistant's authenticated WebSocket API (`flick_tv/*` compatible from upstream `alphasixtyfive/flick-tv`). The Android connection is optional and runs separately from MQTT Auto-Discovery (`HaMqttBridgeService`) and the direct REST entity drawer.
 
 ## Pairing
 
-Flick generates a stable device ID, a random 32-byte device secret and a six-digit code. The secret
+Smart Home Launcher generates a stable device ID, a random 32-byte device secret and a six-digit code. The secret
 is encrypted in Android Keystore storage and bound to the canonical Home Assistant origin. It is
 never shown in the UI. The code lasts five minutes and is not saved as a launcher preference.
 

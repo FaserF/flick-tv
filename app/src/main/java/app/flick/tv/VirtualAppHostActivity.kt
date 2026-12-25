@@ -62,7 +62,7 @@ class VirtualAppHostActivity : ComponentActivity() {
             val tuning by ecosystem.tuning.state.collectAsState()
             val djScope = rememberCoroutineScope()
             val djHandler = androidx.compose.runtime.remember(djScope) {
-                HermesDjHandler(djScope, ecosystem.configStore, ecosystem.tuning, ecosystem.playbackController, {}, toastMsg)
+                HermesDjHandler(djScope, ecosystem.configStore, ecosystem.tuning, { ecosystem.playbackController }, {}, toastMsg)
             }
             val baseDensity = androidx.compose.ui.platform.LocalDensity.current
             val scaledDensity = androidx.compose.runtime.remember(baseDensity, tuning.uiTextScale) {

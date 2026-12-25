@@ -63,8 +63,10 @@ import de.faserf.cinema.ui.SeerrHubScreen
 import de.faserf.cinema.ui.ServerVaultWizard
 import de.faserf.cinemaproto.api.MediaItem
 import de.faserf.designsystem.shell.FaserfMediaShell
+import de.faserf.designsystem.shell.FaserfPillActionOrb
 import de.faserf.designsystem.shell.FaserfVirtualTab
 import de.faserf.designsystem.shell.MediaSourceOption
+import de.faserf.designsystem.stage.FaserfGlassAmbientStage
 import de.faserf.streaminghub.StreamingHubScreen
 import de.faserf.videohub.ui.NativeVideoHubScreen
 import kotlinx.coroutines.launch
@@ -222,9 +224,10 @@ fun UnifiedMediaVirtualAppScreen(
     )
     val castConnected = castState is CastSessionState.Connected
 
+    FaserfGlassAmbientStage(modifier = Modifier.fillMaxSize()) {
     FaserfMediaShell(
         title = "Media",
-        accentColor = Color(0xFF818CF8),
+        accentColor = Color(0xFF38BDF8),
         isTv = isTv,
         onBack = { if (showSearch) showSearch = false else onBack() },
         tabs = tabs,
@@ -240,10 +243,13 @@ fun UnifiedMediaVirtualAppScreen(
             else coordinator.vaultManager.selectActiveServer(sid)
         },
         sourceSheetTitle = "Media server",
+        trailingActionOrb = FaserfPillActionOrb(
+            icon = Icons.Rounded.Search,
+            contentDescription = "Global Search",
+            selected = showSearch,
+            onClick = { showSearch = !showSearch },
+        ),
         actions = {
-            IconButton(onClick = { showSearch = !showSearch }) {
-                Icon(Icons.Rounded.Search, contentDescription = "Global Search", tint = MaterialTheme.colorScheme.onSurface)
-            }
             if (isTv) {
                 IconButton(onClick = { ecosystem.openOverlay(EcosystemOverlay.Music) }) {
                     Icon(Icons.Rounded.LibraryMusic, contentDescription = "Open Music", tint = MaterialTheme.colorScheme.onSurface)
@@ -351,6 +357,7 @@ fun UnifiedMediaVirtualAppScreen(
                 }
             }
         }
+    }
     }
 
     if (showVaultWizard) {

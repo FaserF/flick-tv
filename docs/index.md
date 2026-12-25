@@ -1,54 +1,66 @@
 # Smart Home Launcher Documentation
 
-> **Project Notice (Personal & Vibe-Coded):** This project is **vibe-coded** and built for Fabian's own private Smart Home at home. You are welcome to freely use it, fork it, and let your own AI customize or extend it — **no support and no feature requests are offered**; only clean, universal Pull Requests are accepted.
+> **Not just a launcher — a unified Home Control Center & Super-App Hub.**
 
-Welcome to **Smart Home Launcher** (`de.fabiseitz.launcher`, `GPL-3.0-only`) — a universal All-in-One launcher for **Android TV / Google TV**, **Android Smartphones**, and **Windows Desktop** integrating Home Assistant MQTT Auto-Discovery, Hermes Agent, Cinema (`libmpv`), Native Multi-Provider Music Hub, and a 4-tier Video Bridge.
+**Smart Home Launcher** (`de.fabiseitz.launcher`, `GPL-3.0-only`) consolidates **smart home control, media playback, music, video, messaging, AI agents, network/cloud connectors, cross-device casting, TV remote, Phone Link, and native Android OS services** into one ecosystem spanning **Android TV**, **Android Phones & Tablets**, **Windows Desktop (`.exe`)**, **React Web PWA / Telegram Mini App**, and a **Docker / Home Assistant Hub**.
 
-## Core-6 Virtual Apps
+> **Project Notice (Personal & Vibe-Coded):** Built for Fabian's own private smart home. Fork and customize it freely with your own AI under **GPL-3.0-only**. **No support and no feature requests** are offered — clean, universal Pull Requests are accepted.
 
-- **Settings (`faserf-app://settings`):** Unified adaptive settings covering OS, Launcher, ~49 V3 Cinema settings, Subtitles, Video Bridge priority, Servers & Cast paired devices, **Store & Plugins** (`faserf-app://store`), Music Hub, Hermes, and GPL-3.0 Credits.
-- **Remote Control (`faserf-app://tv_remote`):** Dual-transport TV companion (`:8765` WebSocket + Wireless ADB / loopback `127.0.0.1:5555`), Safety Rule 1 debloat, files, and tweaks.
-- **Cinema (`faserf-app://cinema`):** Native `libmpv` playback (`:player` process), multi-server Jellyfin & Emby vault, Live TV 2D EPG, Seerr 4K/per-season requests, Trickplay, Skip Intro/Credits, and offline downloads.
-- **Music (`faserf-app://music`):** 100% native multi-provider audio across Spotify, YouTube Music, Jellyfin/Emby, SoundCloud, and Radio with gapless dual-deck playback, synced lyrics, SponsorBlock auto-skip, and Cast Queue.
-- **Video (`faserf-app://video`):** 4-tier priority bridge (`SmartTube → Morphe YouTube → ReVanced YouTube → Official YouTube`) with Preview Channels, signed-in instant search, and `finish_on_ended=true` trailers.
-- **Hermes (`faserf-app://hermes`):** Command Center and 13 interactive adaptive virtual apps.
+---
 
-## TV Navigation Tabs
+## Documentation Map
 
-- **For you:** Smart Feed, dynamic home dock, `Continue watching`, and `For You` recommendations.
-- **Movies & TV:** Hero Spotlight with Jellyfin/Emby Continue Watching, Seerr trending & requests, and native Cinema playback.
-- **Home Assistant:** Live REST entity grid with room/domain filters, optimistic toggles, and HA Kiosk Dashboard launcher.
-- **Screensaver & Dynamic Wallpapers:** [Dynamic Media Wallpapers, Auto-Dimming & Rich Widgets](screensaver-and-dynamic-wallpaper.md) (`DreamService`, `FLAG_LOCK`, native `WallpaperService`, Quick Settings Tile, and configurable power-saving dimming).
-- **Hermes AI:** Command Center with quick chips and compact device vitals strip.
-- **Apps:** Installed + virtual app grid (raw managed YouTube/SmartTube/Spotify/YouTube Music icons auto-hidden when native hubs are active).
+### Start Here
+- [Setup Guide (`SETUP.md`)](../SETUP.md) — Install on Android TV, Phone, Windows Desktop, or Docker; runtime ADB config, profiles, wallpapers, Home Assistant, themes & backups
+- [Architecture Overview (`ARCHITECTURE.md`)](../ARCHITECTURE.md) — All 21 local modules, shared packages, Mermaid diagram & security policy
+- [Unified Super-App Architecture](super-app-architecture.md) — Surface layout, `HUB_ENABLE_*` flags, i18n & cutover checklist
 
-## Dynamic Default App Layout (TV)
+### Complete Feature & Interface Catalogs
+- [Features & All 25 Virtual Apps](features-and-virtual-apps.md) — 13 Core + 12 Hermes domain apps, navigation tabs, TV dock, overlays, deep links & verified App Links
+- [Integrations & Interfaces](integrations-and-interfaces.md) — All 9 ecosystem connectors (`Tailscale`, `OpenWrt/WoL`, `ShieldDNS`, `Paperless-ngx`, `DBF`, `FinanceHub`, `MailHub`, `AegisBot`, `Cloud Phone`), Home Assistant MQTT/REST/WS, Google Home & Matter, Cast, Phone Link, Messaging & AI APIs
+- [Native Android Capabilities](native-android-capabilities.md) — 8 Quick Settings Tiles, 6 Glance Widgets, 2 DreamServices, Live Wallpaper, Digital Assistant, Device Controls, Android Auto, AppFunctions, Share Sheet, Shizuku & Per-ABI packaging
 
-| Slot | Default App (Fallback Order) |
-|---|---|
-| 1 | Settings Virtual App |
-| 2 | Cinema Virtual App → Jellyfin → Emby → Netflix |
-| 3 | Music Virtual App |
-| 4 | Video Virtual App |
-| 5 | Disney+ |
-| 6 | Prime Video |
-| 7 | Google Play Store Virtual App |
-| 8 | ZDF |
-| 9 | ARD |
-| 10 | Twitch |
-| 11 | SoundCloud |
-| 12 | Hermes Virtual App |
+### Media, Plugins & Platforms
+- [Cinema, Music, Video & Encrypted Cast](cinema-music-video-cast.md) — Native `libmpv` (`:player` process), HDR/DV, AFR, 13 GLSL shaders, multi-provider Music, 4-tier Video Bridge & AES-256-GCM Cast
+- [Plugins Standard & Store Hub](plugins.md) — Unified Store, 9 built-in plugins, Mozilla Rhino `1.7.15` & Node.js 24 sandboxes, E2EE Fleet Sync
+- [Built-In Plugins Catalog](reference/plugins-catalog.md) — Auto-generated reference of all 9 built-in plugins
+- [Windows Desktop (`:app-desktop`)](windows-desktop.md) — Compose Desktop, `libmpv-2.dll`, HDR/display matching, `XInput`, DPAPI & installers
+- [Web PWA & Unified Server Hub](web-and-server-hub.md) — React 19 PWA, Telegram Mini App, HA Ingress, `gateway.py` (`:8198`), `media_hub` (`:8199`), `hermes_hub` (`:8091`), Docker & flags
+- [Streaming & FFmpeg Offload Guide](STREAMING_OFFLOAD.md) — Offloading remux/transcoding outside Home Assistant Core
 
-## Downloads
+### Smart Home, Customization & Operations
+- [Home Assistant Examples](home-assistant-examples.md) — Quick start, TV notifications, camera streams & dashboard examples
+- [Home Assistant Protocol](home-assistant-protocol.md) — Authenticated WebSocket Protocol 1 specification
+- [Screensaver & Dynamic Wallpapers](screensaver-and-dynamic-wallpaper.md) — `DreamService`, `FLAG_LOCK`, native `WallpaperService`, auto-dimming & rich widgets
+- [ADB Settings Reference](adb-settings.md) — `FaserfConfigReceiver` commands & tuning keys
+- [Kids Profiles & Streaming Accounts](kids-profiles.md) — PIN lockouts, allowlists & practical household setup
+- [Themes](themes.md) — Built-in & custom JSON theme palettes (`graphite.theme.json`)
+- [Backup & Restore](backup.md) — Archive format, privacy exclusions & migration
+- [Renaming Guide](RENAMING.md) — Single source of truth (`app-identity.json`)
+- [Screenshots Guide](screenshots/README.md) — Privacy-safe ADB `virtual` & TV screenshot workflow
 
-- `SmartHomeLauncher-<version>-arm64.apk` — **Recommended**: Phones, Tablets & modern Android TV (64-bit `arm64-v8a`).
-- `SmartHomeLauncher-<version>-arm64-fullfleet.apk` — **Optional**: Same as above plus SMS/Call fleet automation permissions.
-- `SmartHomeLauncher-<version>-tv-armv7.apk` — **Legacy TV**: 32-bit `armeabi-v7a` Android TV-only build (`leanback required="true"`).
-- `SmartHomeLauncher-windows-x64.exe` / `-portable.zip` — Windows Desktop build with bundled `libmpv-2.dll`.
+---
 
-## Setup
+## Ecosystem Snapshot
 
-Install the signed APK from [GitHub Actions](https://github.com/FaserF/smarthome-launcher/actions/workflows/build.yml) or Releases, then configure runtime credentials dynamically:
+| Dimension | Count / Scope |
+| :--- | :--- |
+| **Client & Server Surfaces** | 5 (Android TV, Android Phone, Windows Desktop, Web PWA / Telegram Mini App, Docker / HA Add-on) |
+| **Virtual Apps** | **25** (`13 Core` + `12 Hermes Domain`) |
+| **Official Built-In Plugins** | **9** (non-removable, configurable, E2EE fleet-synced) |
+| **Home / Network Connectors** | **9** (Tailscale, DBF, FinanceHub, MailHub, OpenWrt/WoL, ShieldDNS, AegisBot, Paperless-ngx, Cloud Phone) |
+| **Native Android QS Tiles / Widgets** | **8** Quick Settings Tiles · **6** Glance Widget Providers · **2** DreamServices · **1** Live Wallpaper |
+| **Sandboxed Plugin Runtimes** | Pure-JVM Mozilla Rhino `1.7.15` (Android/Desktop) + Node.js 24 `node:vm` (Server) |
+
+---
+
+## Quick Downloads & Setup
+
+- `SmartHomeLauncher-v*-arm64.apk` — **Recommended** dual Android TV + Phone build (`arm64-v8a`)
+- `SmartHomeLauncher-v*-arm64-fullfleet.apk` — Optional SMS/Call automation & `gplayapi` Store build
+- `SmartHomeLauncher-v*-tv-armv7.apk` — Legacy 32-bit Android TV (`leanback required="true"`)
+- `SmartHomeLauncher-windows-x64.exe` / `-portable.zip` — Windows Desktop with bundled `libmpv-2.dll`
+- `ghcr.io/faserf/smarthome-launcher-hub:latest` — Multi-arch Docker image (`:8198`)
 
 ```bash
 adb shell am broadcast -a de.fabiseitz.launcher.CONFIG_CMD \
@@ -59,4 +71,4 @@ adb shell am broadcast -a de.fabiseitz.launcher.CONFIG_CMD \
 
 ## License & Credits
 
-Licensed under **GPL-3.0-only** (see [LICENSE](../LICENSE) and [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)). Built on upstream [alphasixtyfive/flick-tv](https://github.com/alphasixtyfive/flick-tv) and maintained by [@FaserF](https://github.com/FaserF).
+Licensed under **GPL-3.0-only** ([LICENSE](../LICENSE), [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)). Built on upstream [alphasixtyfive/flick-tv](https://github.com/alphasixtyfive/flick-tv) and maintained by [@FaserF](https://github.com/FaserF).

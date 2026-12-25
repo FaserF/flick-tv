@@ -17,3 +17,5 @@ server/tests/test_ha_oidc_and_account_sync.py:generic-api-key:103
 # False positive: KDoc comment describing OAuth Device-Code vault and OPML/NewPipe/Takeout import
 f3fe11e12bacebb41bc82171c8e8ddc260006597:feature/video-hub/src/main/java/de/faserf/videohub/NativeVideoHubGateway.kt:generic-api-key:37
 feature/video-hub/src/main/java/de/faserf/videohub/NativeVideoHubGateway.kt:generic-api-key:37
+# False positive: prose mentioning Infisical/env vars/Keystore/HKDF-SHA256 in ARCHITECTURE.md
+ARCHITECTURE.md:generic-api-key:60

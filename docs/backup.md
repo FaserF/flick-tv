@@ -1,6 +1,6 @@
-# Backup and restore
+# Backup and Restore
 
-Open **Settings → Device → Backup & restore**. Save a backup ZIP file using Android's file picker. Choose that file on another TV, review the contents, then restore.
+Open **Settings → Device → Backup & restore** in Smart Home Launcher. Save a backup ZIP file using Android's file picker. Choose that file on another device, review the contents, then restore.
 
 The backup includes launcher preferences, themes, profiles, app choices, weather location, individual wallpapers and profile pictures. Local images are copied into the file; restoring does not depend on the original file picker permission. Built-in wallpapers stay built-in. Online images remain links and are not downloaded during backup.
 
@@ -12,7 +12,9 @@ Backups contain names, portraits and personal preferences. Keep them somewhere p
 
 ## File format
 
-Version 1 uses a ZIP archive with `manifest.json` and `media/<sha256>` entries. The manifest has `format: "flick.backup"`, `version: 1`, native `settings`, optional `wallpaper`, a list of image hashes in `assets`, and short `notices`. Image references use `flick-asset:<sha256>` within the archive. They become app-owned content URIs on restore.
+Version 1 uses a ZIP archive with `manifest.json` and `media/<sha256>` entries. The manifest keeps the legacy-compatible `format: "flick.backup"` identifier (`version: 1`) with native `settings`, optional `wallpaper`, a list of image hashes in `assets`, and short `notices`. Image references use `flick-asset:<sha256>` within the archive and become app-owned content URIs on restore.
+
+> **Plugin & Hub Backups:** Plugin configurations, installed third-party plugins, and audio extensions sync separately via Launcher Login (`GET/POST /api/v1/launcher/plugins/sync`). See [Plugins & Fleet Sync](plugins.md).
 
 The reader rejects unknown archive versions, unexpected paths, missing or unreferenced images, mismatched checksums and ambiguous profile roles. Limits are 512 KiB of manifest JSON, 600 images, 16 MiB per image and 128 MiB for both the input archive and its uncompressed contents. Image headers and a sampled decode are checked before they become launcher sources. No archive filename becomes a filesystem path.
 

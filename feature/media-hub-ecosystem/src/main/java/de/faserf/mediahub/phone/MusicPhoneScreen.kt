@@ -76,6 +76,9 @@ import de.faserf.designsystem.shell.FaserfServiceSetupCard
 import de.faserf.designsystem.shell.FaserfVirtualLoadingSkeleton
 import de.faserf.designsystem.shell.FaserfVirtualTab
 import de.faserf.designsystem.shell.MediaArtworkPlaceholder
+import de.faserf.designsystem.stage.FaserfGlassAmbientStage
+import de.faserf.designsystem.stage.FaserfMediaVisualLook
+import de.faserf.mediahub.controller.MediaLookMode
 import de.faserf.designsystem.shell.MediaSourceOption
 import de.faserf.designsystem.shell.VirtualSkeletonStyle
 import de.faserf.mediacore.sync.PlaybackTrack
@@ -88,7 +91,10 @@ import de.faserf.mediahub.controller.providerBadgeLabel
 import de.faserf.mediahub.controller.refreshHomeAndLibrary
 import de.faserf.mediahub.controller.refreshServerMusic
 import de.faserf.mediahub.controller.searchCatalog
+import de.faserf.mediahub.controller.setAmoledBlack
 import de.faserf.mediahub.controller.toPlaybackTrack
+import de.faserf.mediahub.ui.MusicArtistDetail
+import de.faserf.mediahub.ui.MusicArtistDetailView
 import kotlinx.coroutines.launch
 
 private enum class MusicPhoneTab(val id: String, val label: String) {
@@ -125,6 +131,7 @@ fun MusicPhoneScreen(
     var showPluginsSheet by remember { mutableStateOf(false) }
     var expandedPlayer by remember { mutableStateOf(false) }
     var activeCollection by remember { mutableStateOf<de.faserf.mediahub.ui.MusicCollectionDetail?>(null) }
+    var activeArtist by remember { mutableStateOf<MusicArtistDetail?>(null) }
     var activeMood by remember { mutableStateOf("") }
     var moodTracks by remember { mutableStateOf<List<PlaybackTrack>>(emptyList()) }
 
@@ -140,6 +147,30 @@ fun MusicPhoneScreen(
             tier = tier,
             onCollapse = { expandedPlayer = false },
             onCastClick = { expandedPlayer = false; showCastPicker = true },
+        )
+        return
+    }
+    activeArtist?.let { artist ->
+        MusicArtistDetailView(
+            artist = artist,
+            activeTrackId = ui.track?.id,
+            onPlayTrack = { t, list -> controller.playTrack(t, list) },
+            onStartRadio = {
+                controller.searchCatalog(artist.name, ui.activeProviderFilter)
+                activeArtist = null
+                activeTab = MusicPhoneTab.SEARCH
+            },
+            onOpenAlbum = { album ->
+                activeArtist = null
+                activeCollection = album
+            },
+            onOpenSimilarArtist = { name ->
+                controller.searchCatalog(name, ui.activeProviderFilter)
+                activeArtist = null
+                activeTab = MusicPhoneTab.SEARCH
+            },
+            onBack = { activeArtist = null },
+            isTv = isTv,
         )
         return
     }
@@ -187,7 +218,16 @@ fun MusicPhoneScreen(
         FaserfVirtualTab(MusicPhoneTab.SEARCH.id, MusicPhoneTab.SEARCH.label, Icons.Rounded.Search),
     )
 
-    Box(modifier = modifier.fillMaxSize()) {
+    val visualLook = if (ui.amoledBlack) {
+        FaserfMediaVisualLook.CLASSIC_DARK
+    } else {
+        FaserfMediaVisualLook.IMMERSIVE
+    }
+    FaserfGlassAmbientStage(
+        modifier = modifier.fillMaxSize(),
+        accentPrimary = ui.palette.vibrant,
+        look = visualLook,
+    ) {
         FaserfMediaShell(
             title = stringResource(R.string.media_music_title),
             accentColor = musicAccent,
@@ -216,6 +256,12 @@ fun MusicPhoneScreen(
             },
             sourceSheetTitle = "Music source",
             isSyncing = ui.isLoadingCatalog,
+            trailingActionOrb = de.faserf.designsystem.shell.FaserfPillActionOrb(
+                icon = Icons.Rounded.Search,
+                contentDescription = "Search music",
+                selected = activeTab == MusicPhoneTab.SEARCH,
+                onClick = { showQueueSheet = false; showPluginsSheet = false; activeTab = MusicPhoneTab.SEARCH },
+            ),
             actions = {
                 IconButton(onClick = { showQueueSheet = !showQueueSheet; showPluginsSheet = false }) {
                     Icon(Icons.Rounded.QueueMusic, contentDescription = "Queue", tint = if (showQueueSheet) musicAccent else MaterialTheme.colorScheme.onSurface)
@@ -234,6 +280,11 @@ fun MusicPhoneScreen(
                     leadingIcon = { Icon(if (ui.repeatMode == "one") Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, null) },
                     text = { Text("Repeat: ${ui.repeatMode}") },
                     onClick = { dismiss(); controller.cycleRepeatMode() },
+                )
+                DropdownMenuItem(
+                    leadingIcon = { Icon(Icons.Rounded.AutoAwesome, null) },
+                    text = { Text(if (ui.amoledBlack) "Look: Classic Dark" else "Look: Immersive") },
+                    onClick = { dismiss(); controller.setAmoledBlack(!ui.amoledBlack) },
                 )
                 if (configStore != null) {
                     DropdownMenuItem(

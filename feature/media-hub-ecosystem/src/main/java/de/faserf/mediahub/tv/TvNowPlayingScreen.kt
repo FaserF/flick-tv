@@ -67,7 +67,8 @@ import androidx.tv.material3.Text
 import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import de.faserf.designsystem.components.ElasticThinScrubber
+import de.faserf.designsystem.audio.FaserfWaveformScrubber
+import de.faserf.designsystem.audio.WaveformSkipSegment
 import de.faserf.designsystem.dpad.ProvideFaserfTvPivotScroll
 import de.faserf.designsystem.glass.TvAntiBandingBackdrop
 import de.faserf.designsystem.lyrics.SweptKaraokeLyricsView
@@ -194,7 +195,18 @@ fun TvNowPlayingScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                TvLiveElasticScrubber(controller = controller, durationMs = ui.durationMs)
+                TvLiveElasticScrubber(
+                    controller = controller,
+                    durationMs = ui.durationMs,
+                    seed = ui.track?.id ?: "tv-track",
+                    skipSegments = ui.sponsorSegments.map {
+                        WaveformSkipSegment(
+                            startMs = it.startMs,
+                            endMs = it.endMs,
+                            label = it.category,
+                        )
+                    },
+                )
                 // Keep focusable transport controls mounted during idle fade so D-Pad focus is never lost.
                 Row(
                     modifier = Modifier.graphicsLayer { alpha = chromeAlpha },
@@ -357,14 +369,20 @@ fun TvNowPlayingScreen(
 }
 
 @Composable
-private fun TvLiveElasticScrubber(controller: FaserfPlaybackController, durationMs: Long) {
+private fun TvLiveElasticScrubber(
+    controller: FaserfPlaybackController,
+    durationMs: Long,
+    seed: String,
+    skipSegments: List<WaveformSkipSegment>,
+) {
     val pos by controller.positionMsFlow.collectAsState()
-    val frac = if (durationMs > 0L) (pos.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else controller.progressClock.fraction()
-    ElasticThinScrubber(
-        fraction = frac,
+    FaserfWaveformScrubber(
+        positionMs = pos,
         durationMs = durationMs,
-        onSeekFraction = controller::seekToFraction,
-        activeColor = M3ExpressiveTokens.AccentPrimary,
+        onSeek = controller::seekToMs,
+        seed = seed,
+        skipSegments = skipSegments,
+        accentColor = M3ExpressiveTokens.AccentPrimary,
     )
 }
 

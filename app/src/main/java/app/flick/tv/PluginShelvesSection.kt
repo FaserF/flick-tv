@@ -297,7 +297,7 @@ internal fun PluginOverlayScreenRouter(
         EcosystemOverlay.StreamingHub -> PluginFeatureOverlayHost(stringResource(R.string.vapp_streaming_hub_long), ecosystem, ecoCfg, isTv, onBack) {
             StreamingHubScreen(controller = runtime.streamingHubController, isTv = isTv)
         }
-        is EcosystemOverlay.MessagingHub -> PluginFeatureOverlayHost(stringResource(R.string.vapp_messaging_hub_long), ecosystem, ecoCfg, isTv, onBack) {
+        is EcosystemOverlay.MessagingHub -> {
             val osThreads by runtime.messagingOsDriver.threadsFlow.collectAsState()
             val relayThreads by runtime.messagingRelayDriver.threadsFlow.collectAsState()
             val revealedIds by runtime.messagingHubPlugin.revealedThreadIds.collectAsState()
@@ -323,9 +323,10 @@ internal fun PluginOverlayScreenRouter(
                 onOpenConversation = { id ->
                     scope.launch { runtime.messagingHubPlugin.executeAction("open", mapOf("thread_id" to id)) }
                 },
+                onBack = onBack,
             )
         }
-        is EcosystemOverlay.GoogleHome -> PluginFeatureOverlayHost(stringResource(R.string.vapp_google_home_long), ecosystem, ecoCfg, isTv, onBack) {
+        is EcosystemOverlay.GoogleHome -> {
             val locale = ecoCfg.appLanguage.takeIf { it != "system" } ?: "en"
             GoogleHomeScreen(
                 driver = runtime.googleHomeRelayDriver,
@@ -334,6 +335,7 @@ internal fun PluginOverlayScreenRouter(
                 locale = locale,
                 initialFocusId = target.initialFocusId,
                 initialKind = target.initialKind,
+                onBack = onBack,
             )
         }
         else -> Unit

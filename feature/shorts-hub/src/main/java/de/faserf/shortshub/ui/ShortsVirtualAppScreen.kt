@@ -21,10 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +40,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.faserf.designsystem.shell.FaserfVirtualAppShell
+import de.faserf.designsystem.shell.FaserfVirtualTab
+import de.faserf.designsystem.stage.FaserfGlassAmbientStage
 import de.faserf.shorts.ShortProvider
 import de.faserf.shortshub.R
 import de.faserf.shortshub.ShortsHubController
@@ -102,28 +102,31 @@ fun ShortsVirtualAppScreen(
         }
     }
 
-    Scaffold(
-        containerColor = Color(0xFF0A0C12),
-        bottomBar = {
-            NavigationBar(containerColor = Color(0xFF10131C)) {
-                val items = listOf(
-                    Triple(ShortsTab.FEED, R.string.shorts_tab_feed, Icons.Rounded.Home),
-                    Triple(ShortsTab.DISCOVER, R.string.shorts_tab_discover, Icons.Rounded.Explore),
-                    Triple(ShortsTab.SAVED, R.string.shorts_tab_saved, Icons.Rounded.Bookmark),
-                    Triple(ShortsTab.WELLBEING, R.string.shorts_tab_wellbeing, Icons.Rounded.Tune),
-                )
-                items.forEach { (tab, labelRes, icon) ->
-                    NavigationBarItem(
-                        selected = activeTab == tab,
-                        onClick = { activeTab = tab },
-                        icon = { Icon(icon, contentDescription = null) },
-                        label = { Text(stringResource(labelRes)) },
-                    )
-                }
-            }
-        },
-    ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+    val shortsTabs = listOf(
+        FaserfVirtualTab(ShortsTab.FEED.id, stringResource(R.string.shorts_tab_feed), Icons.Rounded.Home),
+        FaserfVirtualTab(ShortsTab.DISCOVER.id, stringResource(R.string.shorts_tab_discover), Icons.Rounded.Explore),
+        FaserfVirtualTab(ShortsTab.SAVED.id, stringResource(R.string.shorts_tab_saved), Icons.Rounded.Bookmark),
+        FaserfVirtualTab(ShortsTab.WELLBEING.id, stringResource(R.string.shorts_tab_wellbeing), Icons.Rounded.Tune),
+    )
+
+    FaserfGlassAmbientStage(
+        modifier = Modifier.fillMaxSize(),
+        accentPrimary = Color(0xFFF43F5E),
+        accentSecondary = Color(0xFF8B5CF6),
+    ) {
+        FaserfVirtualAppShell(
+            title = "Shorts",
+            accentColor = Color(0xFFF43F5E),
+            isTv = false,
+            onBack = {
+                if (activeTab != ShortsTab.FEED) activeTab = ShortsTab.FEED else onBack()
+            },
+            tabs = shortsTabs,
+            selectedTabId = activeTab.id,
+            onSelectTab = { id -> activeTab = ShortsTab.fromRaw(id) },
+            transparentBackground = true,
+        ) {
+            Box(modifier = Modifier.weight(1f).fillMaxSize()) {
             when (activeTab) {
                 ShortsTab.FEED -> ShortsVerticalFeedScreen(
                     controller = controller,
@@ -149,6 +152,7 @@ fun ShortsVirtualAppScreen(
                     onExtensionGranted = { controller.grantWellbeingExtension() },
                     onCloseApp = onBack,
                 )
+            }
             }
         }
     }

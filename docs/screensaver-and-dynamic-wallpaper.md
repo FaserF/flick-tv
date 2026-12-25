@@ -76,3 +76,8 @@ All settings are exposed in **Settings → Media & Screensaver**, **Phone Settin
 - **Weather Warnings (`RichWeatherWarningParser`)**: Parses full DWD/MetAlarm/NWS attributes (`warning_1_level`, `warning_1_headline`, `warning_1_description`, `warning_1_instruction`, `warning_1_start`/`end`, `region_name`) and renders readable multi-line banners and cards instead of single-word labels.
 - **Multi-Calendar**: Aggregates all non-utility `calendar.*` entities (filtering out workday/holiday sensors) with time range, location, description, and upcoming events.
 - **Integrations**: Displays real contextual metrics (e.g., `WAN: Online`, `Clients: 14`) instead of generic `"X/Y active"` counters.
+
+## Related Documentation
+
+- [Native Android Capabilities](native-android-capabilities.md) — All DreamServices, Live Wallpaper, QS Tiles & Glance Widgets
+- [Setup Guide](../SETUP.md#wallpapers--screensaver) — Configuring photos, folders, slideshow & dimming

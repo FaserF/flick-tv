@@ -185,19 +185,23 @@ fun RoutineStudioScreen(
         FaserfVirtualTab(TAB_HEALTH, "Activity", Icons.Rounded.HealthAndSafety),
     )
 
+    de.faserf.designsystem.stage.FaserfGlassAmbientStage(
+        modifier = modifier.fillMaxSize(),
+        accentPrimary = FaserfEcoAccents.Ha.accent,
+    ) {
     FaserfVirtualAppShell(
         title = stringResource(R.string.routine_studio_title),
         subtitle = "${rules.count { it.enabled }}/${rules.size} active",
         accentColor = FaserfEcoAccents.Ha.accent,
         isTv = isTv,
         onBack = onClose,
-        modifier = modifier,
         tabs = tabs,
         selectedTabId = selectedTab,
         onSelectTab = { selectedTab = it },
         isSyncing = syncStatus.phase == FleetSyncPhase.SYNCING,
         preferScrollableTabs = false,
         useTvTopPillBar = false,
+        transparentBackground = true,
         statusChip = {
             FaserfRoutineHeaderPill(
                 label = "${stringResource(if (isAtHome) R.string.routine_status_home else R.string.routine_status_away)} · ${syncStatus.compactLabel()}",
@@ -316,6 +320,7 @@ fun RoutineStudioScreen(
             }
             }
         }
+    }
     }
 }
 

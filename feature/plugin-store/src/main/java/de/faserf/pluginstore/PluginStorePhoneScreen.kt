@@ -16,9 +16,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -53,6 +57,9 @@ import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.designsystem.components.FaserfEmptyStateCard
 import de.faserf.designsystem.components.FaserfGlassChip
 import de.faserf.designsystem.components.FaserfGlassChipRow
+import de.faserf.designsystem.shell.FaserfVirtualAppShell
+import de.faserf.designsystem.shell.FaserfVirtualTab
+import de.faserf.designsystem.stage.FaserfGlassAmbientStage
 import de.faserf.plugin.RemotePluginPackage
 import org.json.JSONObject
 
@@ -89,29 +96,36 @@ fun PluginStorePhoneScreen(
     var aiPromptDraft by remember { mutableStateOf(state.aiStudio.prompt) }
     val unifiedMode = appsTabContent != null
     val visibleTabs = if (unifiedMode) PluginStoreTab.UNIFIED_TABS else PluginStoreTab.PLUGIN_ONLY_TABS
+    val shellTabs = visibleTabs.map { tab ->
+        val (icon, label) = when (tab) {
+            PluginStoreTab.APPS -> Icons.Default.Apps to stringResource(R.string.plugin_store_tab_apps)
+            PluginStoreTab.OFFICIAL -> Icons.Default.Extension to stringResource(
+                if (unifiedMode) R.string.plugin_store_tab_launcher_plugins else R.string.plugin_store_tab_official,
+            )
+            PluginStoreTab.AUDIO_EXTENSIONS -> Icons.Default.MusicNote to stringResource(R.string.plugin_store_tab_audio)
+            PluginStoreTab.GITHUB_PLUGINS -> Icons.Default.Code to stringResource(R.string.plugin_store_tab_github)
+            PluginStoreTab.AI_STUDIO -> Icons.Default.AutoAwesome to stringResource(R.string.plugin_store_tab_ai)
+        }
+        FaserfVirtualTab(tab.name, label, icon)
+    }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(M3ExpressiveTokens.SurfaceContainerLow, M3ExpressiveTokens.SurfaceBase)))
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+    FaserfGlassAmbientStage(
+        modifier = modifier.fillMaxSize(),
+        accentPrimary = M3ExpressiveTokens.AccentPrimary,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                IconButton(onClick = onBackHome) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.plugin_store_back), tint = M3ExpressiveTokens.OnSurface)
-                }
-                Column {
-                    Text(stringResource(R.string.plugin_store_title), color = M3ExpressiveTokens.OnSurface, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(stringResource(R.string.plugin_store_subtitle), color = M3ExpressiveTokens.AccentPrimary, style = MaterialTheme.typography.labelSmall)
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        FaserfVirtualAppShell(
+            title = stringResource(R.string.plugin_store_title),
+            accentColor = M3ExpressiveTokens.AccentPrimary,
+            isTv = false,
+            isSyncing = state.isSyncing,
+            onBack = onBackHome,
+            tabs = shellTabs,
+            selectedTabId = state.activeTab.name,
+            onSelectTab = { id ->
+                PluginStoreTab.entries.firstOrNull { it.name == id }?.let(onSelectTab)
+            },
+            transparentBackground = true,
+            actions = {
                 IconButton(onClick = {
                     val stateJson = JSONObject()
                         .put("initialTab", state.activeTab.name.lowercase())
@@ -130,35 +144,15 @@ fun PluginStorePhoneScreen(
                 }) {
                     Icon(Icons.Default.Cast, contentDescription = "Handoff Store", tint = M3ExpressiveTokens.AccentPrimary)
                 }
-                AssistChip(
-                    onClick = onSyncNow,
-                    enabled = !state.isSyncing,
-                    colors = pluginGlassChipColors(),
-                    border = pluginGlassChipBorder(),
-                    leadingIcon = { Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    label = { Text(stringResource(if (state.isSyncing) R.string.plugin_store_syncing else R.string.plugin_store_sync_now)) },
-                )
-            }
-        }
-
-        FaserfGlassChipRow(modifier = Modifier.fillMaxWidth()) {
-            visibleTabs.forEach { tab ->
-                val label = when {
-                    tab == PluginStoreTab.APPS -> stringResource(R.string.plugin_store_tab_apps)
-                    tab == PluginStoreTab.OFFICIAL && unifiedMode -> stringResource(R.string.plugin_store_tab_launcher_plugins)
-                    tab == PluginStoreTab.OFFICIAL -> stringResource(R.string.plugin_store_tab_official)
-                    tab == PluginStoreTab.AUDIO_EXTENSIONS -> stringResource(R.string.plugin_store_tab_audio)
-                    tab == PluginStoreTab.GITHUB_PLUGINS -> stringResource(R.string.plugin_store_tab_github)
-                    else -> stringResource(R.string.plugin_store_tab_ai)
+                IconButton(onClick = onSyncNow, enabled = !state.isSyncing) {
+                    Icon(Icons.Default.Sync, contentDescription = stringResource(R.string.plugin_store_sync_now), tint = Color.White)
                 }
-                FaserfGlassChip(
-                    label = label,
-                    selected = state.activeTab == tab,
-                    onClick = { onSelectTab(tab) },
-                    accentColor = M3ExpressiveTokens.AccentPrimary,
-                )
-            }
-        }
+            },
+        ) {
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
 
         state.errorMessage?.let { Text(it, color = M3ExpressiveTokens.AccentDanger, style = MaterialTheme.typography.bodySmall) }
         state.statusMessage?.let { Text(it, color = M3ExpressiveTokens.AccentPositive, style = MaterialTheme.typography.bodySmall) }
@@ -361,6 +355,8 @@ fun PluginStorePhoneScreen(
                     }
                 }
             }
+        }
+        }
         }
     }
 }

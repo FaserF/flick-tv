@@ -29,7 +29,11 @@ import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Tune
+import de.faserf.designsystem.player.ProSkipSegmentButton
+import de.faserf.designsystem.player.ProSplitTrackSheet
+import de.faserf.designsystem.player.ProTrackOption
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,6 +75,9 @@ fun PhonePlayerGestureOverlay(
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     var gestureBanner by remember { mutableStateOf<String?>(null) }
     var showSheet by remember { mutableStateOf(false) }
+    var showSplitTracks by remember { mutableStateOf(false) }
+    var speedBoostActive by remember { mutableStateOf(false) }
+    var priorSpeed by remember { mutableStateOf(state.speed) }
     var brightness by remember { mutableFloatStateOf(window.attributes.screenBrightness.takeIf { it >= 0f } ?: 0.5f) }
 
     Box(
@@ -84,6 +91,21 @@ fun PhonePlayerGestureOverlay(
                         val forward = offset.x > size.width / 2f
                         callbacks.onSeekByMs(if (forward) 10_000L else -10_000L)
                         gestureBanner = if (forward) "+10s" else "-10s"
+                    },
+                    onLongPress = {
+                        if (state.screenLocked || state.isLive) return@detectTapGestures
+                        priorSpeed = state.speed
+                        speedBoostActive = true
+                        callbacks.onSelectSpeed(2.0)
+                        gestureBanner = "2.0x Speed"
+                    },
+                    onPress = {
+                        tryAwaitRelease()
+                        if (speedBoostActive) {
+                            speedBoostActive = false
+                            callbacks.onSelectSpeed(priorSpeed)
+                            gestureBanner = null
+                        }
                     },
                 )
             }
@@ -189,13 +211,13 @@ fun PhonePlayerGestureOverlay(
         }
 
         state.activeSkip?.let { prompt ->
-            Row(
+            ProSkipSegmentButton(
+                label = prompt.label,
+                autoSkipSeconds = prompt.autoSkipRemainingSeconds,
+                onSkip = callbacks.onExecuteSkip,
+                onDismiss = callbacks.onDismissSkip,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 104.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Button(onClick = callbacks.onExecuteSkip) { Text(prompt.label) }
-                Button(onClick = callbacks.onDismissSkip) { Text(stringResource(R.string.cinema_dismiss)) }
-            }
+            )
         }
 
         state.nextEpisodePrompt?.takeIf { !state.isInPip }?.let { nextPrompt ->
@@ -243,6 +265,9 @@ fun PhonePlayerGestureOverlay(
                 IconButton(onClick = { callbacks.onToggleScreenLock(true) }) { Icon(Icons.Rounded.Lock, stringResource(R.string.cinema_lock_screen), tint = Color.White) }
                 IconButton(onClick = callbacks.onStartTogether) { Icon(Icons.Rounded.Groups, "Together Mode", tint = Color(0xFF7DD3FC)) }
                 IconButton(onClick = callbacks.onCastCurrent) { Icon(Icons.Rounded.Cast, "Cast / Handoff", tint = Color.White) }
+                IconButton(onClick = { showSplitTracks = !showSplitTracks }) {
+                    Icon(Icons.Rounded.Subtitles, "Audio & Subtitles", tint = if (showSplitTracks) Color(0xFF38BDF8) else Color.White)
+                }
                 IconButton(onClick = { showSheet = true }) { Icon(Icons.Rounded.Tune, "Controls", tint = Color.White) }
                 IconButton(onClick = callbacks.onEnterPip) { Icon(Icons.Rounded.PictureInPictureAlt, "PiP", tint = Color.White) }
             }
@@ -306,6 +331,44 @@ fun PhonePlayerGestureOverlay(
                         )
                     }
                 }
+            }
+        }
+
+        if (showSplitTracks && !state.isInPip) {
+            Box(
+                modifier = Modifier.fillMaxSize().background(Color(0x99000000)).padding(16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                ProSplitTrackSheet(
+                    audioTracks = state.audioTracks.map { tr ->
+                        ProTrackOption(
+                            id = tr.id.toString(),
+                            label = tr.title.orEmpty().ifBlank { tr.language.orEmpty().ifBlank { "Track ${tr.id}" } },
+                            detail = listOfNotNull(tr.language?.takeIf { it.isNotBlank() }, tr.codec?.takeIf { it.isNotBlank() }).joinToString(" · "),
+                            selected = tr.selected,
+                        )
+                    },
+                    subtitleTracks = buildList {
+                        add(ProTrackOption("off", "Off", selected = state.subtitleTracks.none { it.selected }))
+                        state.subtitleTracks.forEach { tr ->
+                            add(
+                                ProTrackOption(
+                                    id = tr.id.toString(),
+                                    label = tr.title.orEmpty().ifBlank { tr.language.orEmpty().ifBlank { "Sub ${tr.id}" } },
+                                    detail = listOfNotNull(tr.language?.takeIf { it.isNotBlank() }, tr.codec?.takeIf { it.isNotBlank() }).joinToString(" · "),
+                                    selected = tr.selected,
+                                ),
+                            )
+                        }
+                    },
+                    audioOffsetMs = state.audioOffsetMs,
+                    subtitleOffsetMs = state.subtitleOffsetMs,
+                    onSelectAudio = { id -> id.toLongOrNull()?.let(callbacks.onSelectAudio) },
+                    onSelectSubtitle = { id -> callbacks.onSelectSubtitle(if (id == "off") null else id.toLongOrNull()) },
+                    onAudioOffsetChange = callbacks.onSetAudioOffsetMs,
+                    onSubtitleOffsetChange = callbacks.onSetSubtitleOffsetMs,
+                    onDismiss = { showSplitTracks = false },
+                )
             }
         }
 

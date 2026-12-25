@@ -58,6 +58,9 @@ import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.designsystem.glass.GlassSurface
+import de.faserf.designsystem.shell.FaserfVirtualAppShell
+import de.faserf.designsystem.shell.FaserfVirtualTab
+import de.faserf.designsystem.stage.FaserfGlassAmbientStage
 import de.faserf.designsystem.tokens.FaserfTvTokens
 import de.faserf.plugin.RemotePluginPackage
 import org.json.JSONObject
@@ -95,72 +98,64 @@ fun PluginStoreTvScreen(
     var aiPromptDraft by remember { mutableStateOf(state.aiStudio.prompt) }
     val unifiedMode = appsTabContent != null
     val visibleTabs = if (unifiedMode) PluginStoreTab.UNIFIED_TABS else PluginStoreTab.PLUGIN_ONLY_TABS
+    val shellTabs = visibleTabs.map { tab ->
+        val (icon, label) = when (tab) {
+            PluginStoreTab.APPS -> Icons.Default.Apps to stringResource(R.string.plugin_store_tab_apps)
+            PluginStoreTab.OFFICIAL -> Icons.Default.Extension to stringResource(
+                if (unifiedMode) R.string.plugin_store_tab_launcher_plugins else R.string.plugin_store_tab_official,
+            )
+            PluginStoreTab.AUDIO_EXTENSIONS -> Icons.Default.MusicNote to stringResource(R.string.plugin_store_tab_audio)
+            PluginStoreTab.GITHUB_PLUGINS -> Icons.Default.Code to stringResource(R.string.plugin_store_tab_github)
+            PluginStoreTab.AI_STUDIO -> Icons.Default.AutoAwesome to stringResource(R.string.plugin_store_tab_ai)
+        }
+        FaserfVirtualTab(tab.name, label, icon)
+    }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Brush.linearGradient(listOf(Color(0xFF060E1F), PluginStoreDesign.SurfaceBase, Color(0xFF0A1429)))),
+    FaserfGlassAmbientStage(
+        modifier = modifier.fillMaxSize(),
+        accentPrimary = PluginStoreDesign.AccentPrimary,
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(top = topContentInset + 22.dp, bottom = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = FaserfTvTokens.ShelfStartDp.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TvPillButton(stringResource(R.string.plugin_store_back), Icons.AutoMirrored.Filled.ArrowBack, false, onBackHome)
-                    Icon(Icons.Default.Storefront, null, tint = PluginStoreDesign.AccentPrimary, modifier = Modifier.size(28.dp))
-                    Column {
-                        Text(stringResource(R.string.plugin_store_title), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                        Text(stringResource(R.string.plugin_store_subtitle), color = PluginStoreDesign.AccentSecondary, fontSize = 11.sp)
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TvPillButton("Handoff", Icons.Default.Cast, false) {
-                        val stateJson = JSONObject()
-                            .put("initialTab", state.activeTab.name.lowercase())
-                            .put("initialAppId", state.selectedPlugin?.slug.orEmpty())
-                            .toString()
-                        UniversalHandoffBridgeHost.instance?.requestHandoff(
-                            UniversalHandoffPayload(
-                                kind = HandoffContentKind.VIRTUAL_APP,
-                                title = state.selectedPlugin?.manifest?.name ?: "Plugin Store",
-                                virtualAppId = "store",
-                                virtualAppRoute = "faserf-app://store",
-                                virtualAppStateJson = stateJson,
-                            ),
-                            state.selectedPlugin?.manifest?.name ?: "Plugin Store",
-                        )
-                    }
-                    TvPillButton(
-                        label = stringResource(if (state.isSyncing) R.string.plugin_store_syncing else R.string.plugin_store_sync_now),
-                        icon = Icons.Default.Sync,
-                        selected = state.isSyncing,
-                        onClick = onSyncNow,
+        FaserfVirtualAppShell(
+            title = stringResource(R.string.plugin_store_title),
+            accentColor = PluginStoreDesign.AccentPrimary,
+            isTv = true,
+            isSyncing = state.isSyncing,
+            onBack = onBackHome,
+            tabs = shellTabs,
+            selectedTabId = state.activeTab.name,
+            onSelectTab = { id ->
+                PluginStoreTab.entries.firstOrNull { it.name == id }?.let(onSelectTab)
+            },
+            transparentBackground = true,
+            actions = {
+                TvPillButton("Handoff", Icons.Default.Cast, false) {
+                    val stateJson = JSONObject()
+                        .put("initialTab", state.activeTab.name.lowercase())
+                        .put("initialAppId", state.selectedPlugin?.slug.orEmpty())
+                        .toString()
+                    UniversalHandoffBridgeHost.instance?.requestHandoff(
+                        UniversalHandoffPayload(
+                            kind = HandoffContentKind.VIRTUAL_APP,
+                            title = state.selectedPlugin?.manifest?.name ?: "Plugin Store",
+                            virtualAppId = "store",
+                            virtualAppRoute = "faserf-app://store",
+                            virtualAppStateJson = stateJson,
+                        ),
+                        state.selectedPlugin?.manifest?.name ?: "Plugin Store",
                     )
                 }
-            }
-
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = FaserfTvTokens.ShelfStartDp.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                TvPillButton(
+                    label = stringResource(if (state.isSyncing) R.string.plugin_store_syncing else R.string.plugin_store_sync_now),
+                    icon = Icons.Default.Sync,
+                    selected = state.isSyncing,
+                    onClick = onSyncNow,
+                )
+            },
+        ) {
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                items(visibleTabs) { tab ->
-                    val (icon, label) = when (tab) {
-                        PluginStoreTab.APPS -> Icons.Default.Apps to stringResource(R.string.plugin_store_tab_apps)
-                        PluginStoreTab.OFFICIAL -> Icons.Default.Extension to stringResource(
-                            if (unifiedMode) R.string.plugin_store_tab_launcher_plugins else R.string.plugin_store_tab_official,
-                        )
-                        PluginStoreTab.AUDIO_EXTENSIONS -> Icons.Default.MusicNote to stringResource(R.string.plugin_store_tab_audio)
-                        PluginStoreTab.GITHUB_PLUGINS -> Icons.Default.Code to stringResource(R.string.plugin_store_tab_github)
-                        PluginStoreTab.AI_STUDIO -> Icons.Default.AutoAwesome to stringResource(R.string.plugin_store_tab_ai)
-                    }
-                    TvPillButton(label, icon, state.activeTab == tab) { onSelectTab(tab) }
-                }
-            }
 
             state.errorMessage?.let { msg ->
                 Text(msg, color = PluginStoreDesign.AccentDanger, fontSize = 12.sp, modifier = Modifier.padding(horizontal = FaserfTvTokens.ShelfStartDp.dp))
@@ -306,6 +301,7 @@ fun PluginStoreTvScreen(
                     }
                 }
             }
+        }
         }
     }
 }

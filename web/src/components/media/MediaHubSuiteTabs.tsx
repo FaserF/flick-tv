@@ -72,7 +72,25 @@ export function MediaHubSuiteTabs({
   if (!mp) return null;
 
   return (
-    <section className="space-y-6">
+    <section
+      style={
+        {
+          backgroundImage:
+            "radial-gradient(ellipse 85% 55% at 12% 8%, rgba(56,189,248,0.11) 0%, transparent 62%), radial-gradient(ellipse 75% 60% at 88% 18%, rgba(139,92,246,0.11) 0%, transparent 64%), linear-gradient(165deg, #070b14 0%, #0b1220 52%, #090e1a 100%)",
+          "--faserf-bg": "#070b14",
+          "--faserf-surface": "#0f172a",
+          "--faserf-surface-2": "#1e293b",
+          "--faserf-border": "rgba(255,255,255,0.12)",
+          "--faserf-glass-surface-1": "rgba(15,23,42,0.78)",
+          "--faserf-glass-surface-2": "rgba(30,41,59,0.78)",
+          "--faserf-glass-surface-3": "rgba(51,65,85,0.88)",
+          "--faserf-glass-border": "rgba(255,255,255,0.14)",
+          "--faserf-text": "#f1f5f9",
+          "--faserf-text-muted": "#94a3b8",
+        } as React.CSSProperties
+      }
+      className="space-y-6 rounded-3xl border border-white/10 p-4 text-[#f1f5f9] shadow-[0_24px_60px_rgba(0,0,0,0.42)] sm:p-5"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div
           role="tablist"

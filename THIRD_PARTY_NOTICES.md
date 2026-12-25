@@ -69,6 +69,16 @@ open-source device lists (Universal Android Debloater / community TV remote proj
 `tellyscope` community lists) solely as runtime metadata references and remain subject to their
 respective upstream licenses. No trademarked branding is used in the application UI or code.
 
+## Clean-Room UI/UX Design Inspiration
+
+The unified floating glass navigation, waveform scrubber, media showcase, and TV companion layouts
+are original clean-room implementations inspired by the following open-source projects:
+
+- **Revera** (`caruno-git/Revera`): floating pill navigation bar, immersive/dark toggle, and sound-wave progress scrubber patterns.
+- **Jellyfin Android TV** (`jellyfin/jellyfin-androidtv`): ClearLogo hero spotlight, media-row hierarchy, and 10-ft D-Pad browsing ergonomics.
+- **Plezy V3** (`edde746/plezy`): pro video OSD header (`Ends at` time), split Audio/Subtitle selector, content strip drawer, and hold-to-2x speed UX.
+- **Tellyscope** (`man15h/tellyscope`): 4-tab TV companion structure (Control, Apps, Cast & Files, Toolkit & Care) with protected-package debloat and restore history.
+
 ## Existing Application Components
 
 ### WebRTC

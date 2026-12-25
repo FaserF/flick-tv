@@ -79,3 +79,9 @@ Windows CI (`windows-latest`) builds and packages release artifacts using `deskt
 ## License
 
 Licensed under **GNU General Public License v3.0 only (`GPL-3.0-only`)**. Third-party attributions and license texts ship in `THIRD_PARTY_NOTICES.md` and `desktop/app/licenses/`.
+
+## Related Documentation
+
+- [Features & All 25 Virtual Apps](features-and-virtual-apps.md)
+- [Integrations & Interfaces](integrations-and-interfaces.md)
+- [Setup Guide](../SETUP.md)

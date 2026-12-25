@@ -23,6 +23,8 @@ import de.faserf.common.DeviceModeHelper
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
 import de.faserf.designsystem.glass.FaserfGlassTier
+import de.faserf.designsystem.stage.FaserfGlassAmbientStage
+import de.faserf.designsystem.tokens.FaserfEcoAccents
 import de.faserf.ecosystem.hermes.HermesCapabilities
 import de.faserf.ecosystem.hermes.HermesDomainClient
 import de.faserf.ecosystem.hermes.HermesHubClient
@@ -113,7 +115,12 @@ fun HermesSuperAppScreen(
             onSurfaceVariant = M3ExpressiveTokens.OnSurfaceSubtle,
         ),
     ) {
-        Surface(color = Color(0xFF0B101D), modifier = Modifier.fillMaxSize()) {
+        Surface(color = Color.Transparent, modifier = Modifier.fillMaxSize()) {
+            FaserfGlassAmbientStage(
+                modifier = Modifier.fillMaxSize(),
+                accentPrimary = FaserfEcoAccents.App.accent,
+                accentSecondary = Color(0xFF38BDF8),
+            ) {
             val currentApp = activeAppId
             if (currentApp != null) {
                 PredictiveBackHandler(enabled = true) { progressFlow ->
@@ -205,6 +212,7 @@ fun HermesSuperAppScreen(
                     onToggleAlias = { manifest, enabled -> shortcutBridge.setAliasEnabled(manifest, enabled) },
                     modifier = Modifier.fillMaxSize(),
                 )
+            }
             }
         }
     }

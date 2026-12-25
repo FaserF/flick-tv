@@ -11,11 +11,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import coil.compose.AsyncImage
+import de.faserf.designsystem.media.FaserfLandscapeThumbCard
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -77,11 +82,12 @@ fun SeasonEpisodeBrowser(
     episodes: List<MediaItem>,
     onPlayEpisode: (MediaItem) -> Unit,
 ) {
+    val context = LocalContext.current
     var selectedSeasonId by remember(seasons) { mutableStateOf(seasons.firstOrNull()?.id) }
     val visibleEpisodes = remember(selectedSeasonId, episodes) {
         if (selectedSeasonId == null) episodes else episodes.filter { it.seasonId == selectedSeasonId }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (seasons.isNotEmpty()) {
             LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(seasons, key = { it.id }) { season ->
@@ -89,20 +95,40 @@ fun SeasonEpisodeBrowser(
                 }
             }
         }
-        visibleEpisodes.forEach { ep ->
-            Surface(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).clickable { onPlayEpisode(ep) },
-                shape = RoundedCornerShape(12.dp),
-                color = CinemaColors.SurfaceGlass,
-            ) {
-                Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("E${ep.indexNumber ?: "?"}", color = CinemaColors.Accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(ep.name, color = CinemaColors.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        ep.overview?.let { Text(it, color = CinemaColors.TextMuted, fontSize = 12.sp, maxLines = 2) }
-                    }
-                    if (ep.played) Text(stringResource(R.string.cinema_watched), color = CinemaColors.Accent, fontSize = 11.sp)
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(visibleEpisodes, key = { it.id }) { ep ->
+                val epLabel = buildString {
+                    ep.parentIndexNumber?.let { append("S$it · ") }
+                    append("E${ep.indexNumber ?: "?"}")
                 }
+                val durMs = ep.runTimeMs ?: 0L
+                val progress = if (durMs > 0L && ep.playbackPositionMs > 0L) {
+                    (ep.playbackPositionMs.toFloat() / durMs.toFloat()).coerceIn(0f, 1f)
+                } else 0f
+                val thumbUrl = ep.primaryImageUrl ?: ep.backdropImageUrl
+                FaserfLandscapeThumbCard(
+                    title = ep.name,
+                    subtitle = ep.overview.orEmpty(),
+                    width = 246.dp,
+                    progressFraction = progress,
+                    topLeftBadge = epLabel,
+                    watched = ep.played,
+                    accentColor = CinemaColors.Accent,
+                    onClick = { onPlayEpisode(ep) },
+                    imageContent = if (!thumbUrl.isNullOrBlank()) {
+                        {
+                            AsyncImage(
+                                model = CinemaImageSizing.imageRequest(context, thumbUrl, widthPx = 492, heightPx = 276),
+                                contentDescription = ep.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    } else null,
+                )
             }
         }
     }

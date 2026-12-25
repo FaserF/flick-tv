@@ -20,6 +20,7 @@ sealed interface EcosystemOverlay {
         val initialEntryId: String? = null,
     ) : EcosystemOverlay
     data object WallpaperAndStyle : EcosystemOverlay
+    data class HomeChannelsManager(val initialChannelId: String? = null) : EcosystemOverlay
     data object QrSsoLogin : EcosystemOverlay
     data object SetupWizard : EcosystemOverlay
     data class AppUpdated(val previousVersion: String) : EcosystemOverlay

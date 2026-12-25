@@ -23,12 +23,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -54,6 +59,7 @@ import de.faserf.common.FaserfLogger
 import de.faserf.designsystem.components.FaserfEmptyStateCard
 import de.faserf.designsystem.components.FaserfGlassChip
 import de.faserf.designsystem.components.FaserfGlassChipRow
+import de.faserf.designsystem.components.LocalBottomBarInsetDp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -151,31 +157,61 @@ fun LibraryBrowseTab(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(libraries, key = { it.id }) { lib ->
-                FaserfGlassChip(
-                    label = lib.name,
-                    selected = selectedLibrary?.id == lib.id && mode == LibraryMode.LIBRARY,
-                    onClick = { mode = LibraryMode.LIBRARY; selectedLibrary = lib; letterFilter = null },
-                    accentColor = CinemaColors.Accent,
-                )
-            }
-            items(LibraryMode.entries.filter { it != LibraryMode.LIBRARY }) { m ->
-                FaserfGlassChip(
-                    label = m.label,
-                    selected = mode == m,
-                    onClick = { mode = m },
-                    accentColor = CinemaColors.Accent,
-                )
-            }
-        }
+    var showLibraryMenu by remember { mutableStateOf(false) }
+    val activeSourceLabel = if (mode == LibraryMode.LIBRARY) {
+        selectedLibrary?.name ?: "Library"
+    } else {
+        mode.label
+    }
+    val bottomInset = LocalBottomBarInsetDp.current
 
+    Column(modifier = Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Box {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = CinemaColors.SurfaceElevated,
+                    modifier = Modifier.clickable { showLibraryMenu = true },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(activeSourceLabel, color = CinemaColors.TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Icon(Icons.Rounded.ArrowDropDown, contentDescription = "Select library", tint = CinemaColors.Accent)
+                    }
+                }
+                DropdownMenu(
+                    expanded = showLibraryMenu,
+                    onDismissRequest = { showLibraryMenu = false },
+                ) {
+                    libraries.forEach { lib ->
+                        DropdownMenuItem(
+                            text = { Text(lib.name) },
+                            onClick = {
+                                mode = LibraryMode.LIBRARY
+                                selectedLibrary = lib
+                                letterFilter = null
+                                showLibraryMenu = false
+                            },
+                        )
+                    }
+                    LibraryMode.entries.filter { it != LibraryMode.LIBRARY }.forEach { m ->
+                        DropdownMenuItem(
+                            text = { Text(m.label) },
+                            onClick = {
+                                mode = m
+                                showLibraryMenu = false
+                            },
+                        )
+                    }
+                }
+            }
             FaserfGlassChipRow(modifier = Modifier.weight(1f)) {
                 FaserfGlassChip(
                     label = "A–Z",
@@ -247,7 +283,7 @@ fun LibraryBrowseTab(
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 148.dp),
                     modifier = Modifier.weight(1f).fillMaxHeight(),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = bottomInset + 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -287,7 +323,7 @@ fun LibraryBrowseTab(
                 }
                 if (mode == LibraryMode.LIBRARY && alphaIndex.isNotEmpty()) {
                     LazyColumn(
-                        modifier = Modifier.width(28.dp).fillMaxHeight().padding(vertical = 8.dp),
+                        modifier = Modifier.width(28.dp).fillMaxHeight().padding(top = 8.dp, bottom = bottomInset + 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         item {

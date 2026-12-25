@@ -6,7 +6,7 @@ Imported themes appear beside the built-in choices. You can keep up to eight imp
 remove a selected import to return to Midnight.
 
 Use **Export theme** to save a JSON file, or **Import theme** to choose one edited on another
-device. The palette is copied into Flick, so the original file is not needed afterward.
+device. The palette is copied into Smart Home Launcher, so the original file is not needed afterward.
 Theme files contain a name and colours, without account information or launcher settings.
 Importing an identical theme selects the existing one. To import a changed palette under the
 same name, remove the old import first or give the edited file a different theme name.
@@ -37,3 +37,5 @@ The format does not load scripts, fonts, images or external stylesheets.
 
 An unsupported or damaged saved appearance falls back to Midnight without changing profiles
 or their protection. Home Assistant notification overlays retain their neutral colours.
+
+> **Design Tokens:** Cross-platform Liquid-Glass UI surfaces consume `@faserf/tokens@11` (Web) and `de.faserf:design-tokens` (Android/Desktop). The JSON palette format keeps `format: "flick-theme"` for backwards compatibility.

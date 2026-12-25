@@ -1,23 +1,36 @@
-# Public screenshots
+# Public Screenshots & Capture Policy
 
-[About](about.png) and [Settings focus](settings-focus.png) were captured from the
-Flick TV 0.2.36 app running on Android at 1920 × 1080 with a fresh profile and its
-built-in wallpaper. The home row shows the original artwork of installed apps.
+All screenshots committed to this repository are **sanitized and contain zero personal data** (no private names, emails, IP addresses, Tailscale hosts, account avatars, notifications, or live household telemetry).
 
-The earlier screenshots render Flick 0.2.18's production Compose screens with fictional profiles,
-illustrated avatars and sample app and Home Assistant data. The UI source is
-[`c0c99c1`](https://github.com/alphasixtyfive/flick-tv/commit/c0c99c1e5c41e8f3d382ee4e84389948b9cc115d).
+## Current Screenshot Sets
 
-The isolated Paparazzi test setup uses a 1920 × 1080 TV layout at density 320. Captures
-come from the settled final render frame, saved losslessly as PNG at that resolution.
-They use Flick's included wallpapers and its regular theme, controls and typography.
-Names, avatars, weather and entity readings are sample content. App artwork identifies
-the apps shown; those apps remain separate projects and are not bundled with Flick.
+### 1. Android Phone — Real MCPHub ADB Captures (`docs/assets/screenshots/phone-*.png`)
 
-Screenshot-only test dependencies and fixtures are kept outside the published app.
-Real household configuration, portraits, account data and diagnostic screens are excluded.
+Captured directly from the unconfigured virtual Android 15 testbed (`Pixel`, `1080×2400`) running `de.fabiseitz.launcher`:
 
-When replacing these images, use an isolated test environment, keep the set at the
-same size and theme, wait for images and animations to settle, and review both the
-original PNG and GitHub's gallery size. Preserve sharp text and use the same files
-in the README and feature guides.
+| File | Screen |
+| :--- | :--- |
+| `phone-home.png` | Main phone home screen (`Connect Smart Home & Hermes →`) |
+| `phone-settings.png` | Material 3 Expressive Unified Settings |
+| `phone-store-plugins.png` | Store Hub & Official Built-in Plugins |
+| `phone-hermes-apps.png` | Hermes Apps grid (part of the 25 Virtual Apps catalog) |
+| `phone-integrations.png` | Integrations Hub (Tailscale, DBF, FinanceHub, MailHub, OpenWrt, ShieldDNS) |
+| `phone-tv-remote.png` | Dual-transport TV Remote (`TV Hub / Remote / Apps / Files / Tweaks`) |
+| `phone-media.png` | Unified Media Hub (`For You / Cinema / Video / Stream / Live`) |
+| `phone-music.png` | Native Multi-Provider Music Hub (`Discover / Library / Radio / Search`) |
+
+### 2. Android TV — Legacy Sanitized Captures (`docs/assets/screenshots/tv-*.webp`, `docs/screenshots/*.png`)
+
+1920×1080 TV captures rendered with fictional profiles, illustrated avatars, and sample Home Assistant / app data (upstream base `alphasixtyfive/flick-tv`, commit `c0c99c1`).
+
+### 3. React Web Hub (`docs/assets/screenshots/web-*-dark.webp`)
+
+2× DPR dark-mode captures rendered from synthetic demo fixture data (`web-overview-dark`, `web-media-dark`, `web-smarthome-dark`, `web-hermes-dark`, `web-settings-dark`).
+
+## Replacing or Adding Screenshots
+
+1. Always use an **isolated, unconfigured test device or virtual Android testbed** (never interrupt a live TV or capture personal accounts).
+2. Capture via MCPHub ADB (`android-adb-adb_screenshot`) or Playwright (for Web Hub demo mode).
+3. Wait for images and animations to settle before capturing.
+4. **Visually inspect every image** before committing to verify crisp layout and zero private data.
+5. Run `python3 scripts/check-privacy.py` and keep images referenced consistently across `README.md`, `.website.yml`, and `docs/`.

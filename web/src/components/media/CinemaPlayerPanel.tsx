@@ -213,6 +213,15 @@ export function CinemaPlayerPanel({
           )}
         </div>
         <div className="flex items-center gap-1.5">
+          {durationSec > currentSec && (
+            <span className="hidden rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-2.5 py-1 font-mono text-[11px] text-[var(--faserf-text-muted)] sm:inline-flex">
+              Ends{" "}
+              {new Date(Date.now() + (durationSec - currentSec) * 1000).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </span>
+          )}
           <HandoffActionButton
             onOpen={onHandoff}
             payload={{

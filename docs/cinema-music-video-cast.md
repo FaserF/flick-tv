@@ -9,18 +9,38 @@ Windows Desktop.
 
 ---
 
-## Core-6 Virtual App Entrypoints
+## Core Media & Control Entrypoints
+
+> Part of the full **25 Virtual Apps** catalog — see [Features & Virtual Apps](features-and-virtual-apps.md) for all 13 Core + 12 Hermes domain apps (including `Shorts`, `Store`, `Messages`, `Google Home`, `Cloud Phone`, and `Agents`).
 
 | Virtual App | Deep Link | Activity Alias | Primary Module |
 |---|---|---|---|
-| **Cinema** | `faserf-app://cinema` | `.CinemaLauncherAlias` | `:feature:cinema` + `:core:cinema-engine` |
+| **Media** (`Cinema` + `Video` + `Streaming`) | `faserf-app://cinema`, `faserf-app://media_hub`, `faserf-app://play?...` | `.CinemaLauncherAlias` | `:feature:cinema` + `:core:cinema-engine` |
 | **Music** | `faserf-app://music` | `.MusicLauncherAlias` | `:feature:media-hub-ecosystem` |
 | **Video** | `faserf-app://video` | `.VideoLauncherAlias` | `:feature:video-hub` |
 | **TV Remote** | `faserf-app://tv_remote` | `.RemoteControlLauncherAlias` | `tv-remote-core` |
 | **Hermes** | `faserf-app://hermes` | `.HermesLauncherAlias` | `:feature:hermes-jarvis` |
 | **Settings** | `faserf-app://settings` | `.LauncherSettingsAlias` | `settings-ui` |
 
-Legacy `faserf-app://media_hub` deep links redirect seamlessly to **Cinema**.
+## Unified Floating Glass Pill UI vNext
+
+All Android TV, Android Mobile, Compose Desktop, and Web clients share the unified `repo-template`
+Glass Ambient Stage (`#070B14 -> #0B1220 -> #090E1A`) and Floating Liquid-Glass Pill navigation:
+
+- **Launcher Top Bar:** Consolidated to `Start · Media · Music · Home · Hermes · Widgets` with direct
+  full-screen overlays and `0.dp` dead-zone inset.
+- **Music Hub:** `Home`, `Library`, `Radio`, `Studio` pill tabs + detached `Search` orb, `Immersive` /
+  `Classic Dark` look toggle, Artist & Collection detail screens, sound-wave scrubber with inline
+  SponsorBlock highlights, word-by-word karaoke lyrics, and OLED `#000000` blackout.
+- **Unified Media Hub & Pro Video OSD:** ClearLogo hero spotlight, merged `Continue Watching / Next Up`,
+  DE streaming badges, inline Seerr 4K/season requests, single-row Library toolbar with A–Z jump rail,
+  16:9 episode cards, live clock & `Ends at` OSD header, split Audio/Subtitle selector (`±50ms` offset),
+  in-player chapter strip drawer, hold-to-2x speed boost (touch & D-Pad), and universal
+  `faserf-app://play?type=movie|show&tmdb=...|imdb=...|tvdb=...` / `faserf-app://live?channel=...` links.
+- **TV Remote (4 Tabs):** `Control` (D-Pad/Touchpad/Pointer/Gamepad, Keyboard, Screen-Off audio),
+  `Apps` (installed apps + home launcher switcher), `Cast` (screen/audio cast, TV screenshot, file browser,
+  `.apk`/`.apks`/`.xapk`/`.apkm` sideload), and `Care` (vitals, DNS, cache trim, animation scale, guarded
+  ADB shell, protected-package debloat with undo/restore).
 
 ---
 
@@ -141,3 +161,9 @@ Windows Desktop:
 
 All built APKs are verified in CI with `zipalign -c -P 16 -v 4` for **16 KB page-size alignment**,
 scanned with `python3 scripts/check-branding.py`, and published with `SHA256SUMS.txt`.
+
+## Related Documentation
+
+- [Features & All 25 Virtual Apps](features-and-virtual-apps.md)
+- [Integrations & Interfaces](integrations-and-interfaces.md)
+- [Native Android Capabilities](native-android-capabilities.md)

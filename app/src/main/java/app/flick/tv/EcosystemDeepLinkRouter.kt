@@ -122,6 +122,11 @@ internal object EcosystemDeepLinkRouter {
                 true
             }
             "cinema" -> dispatchCinema(context, uri, firstSeg, ecosystem, standalone)
+            "play" -> dispatchUniversalPlay(uri, ecosystem, standalone)
+            "live" -> {
+                ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "live_offline"), standalone)
+                true
+            }
             "video" -> dispatchVideo(context, uri, firstSeg, ecosystem, standalone)
             "music", "media_hub" -> {
                 val trackId = uri.getQueryParameter("trackId")?.takeIf { it.isNotBlank() }
@@ -306,6 +311,27 @@ internal object EcosystemDeepLinkRouter {
             }
             else -> ecosystem.openSurfaceById(parsed.target, standalone = standalone)
         }
+    }
+
+    private fun dispatchUniversalPlay(
+        uri: Uri,
+        ecosystem: FaserfEcosystemHost,
+        standalone: Boolean,
+    ): Boolean {
+        val itemId = uri.getQueryParameter("id")?.takeIf { it.isNotBlank() }
+        val serverId = uri.getQueryParameter("server")?.takeIf { it.isNotBlank() }
+        val externalId = uri.getQueryParameter("tmdb")?.takeIf { it.isNotBlank() }
+            ?: uri.getQueryParameter("imdb")?.takeIf { it.isNotBlank() }
+            ?: uri.getQueryParameter("tvdb")?.takeIf { it.isNotBlank() }
+        ecosystem.openOverlay(
+            EcosystemOverlay.Media(
+                initialTab = if (itemId != null || externalId != null) "cinema" else "for_you",
+                initialItemId = itemId ?: externalId,
+                serverId = serverId,
+            ),
+            standalone,
+        )
+        return true
     }
 
     private fun dispatchCinema(

@@ -3,6 +3,7 @@ package de.faserf.desktop.ui
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +19,12 @@ import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,7 +43,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import de.faserf.desktop.i18n.tr
+import de.faserf.desktop.media.FaserfDesktopGlassAmbientStage
+import de.faserf.desktop.shell.FaserfDesktopDockOrb
+import de.faserf.desktop.shell.FaserfFloatingDesktopDock
 import de.faserf.desktop.shell.FaserfHeroBanner
+import de.faserf.desktop.shell.FaserfNavItem
 import de.faserf.desktop.shell.LocalFaserfPalette
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopMusicProvider
@@ -73,8 +84,19 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
     var query by remember(state.searchQuery) { mutableStateOf(state.searchQuery) }
     val positionMs = (musicState.positionSec * 1000.0).toLong()
 
+    val dockItems = remember {
+        listOf(
+            FaserfNavItem(MusicMainTab.DISCOVER.name, MusicMainTab.DISCOVER.label, Icons.Rounded.Explore),
+            FaserfNavItem(MusicMainTab.LIBRARY.name, MusicMainTab.LIBRARY.label, Icons.Rounded.LibraryMusic),
+            FaserfNavItem(MusicMainTab.RADIO.name, MusicMainTab.RADIO.label, Icons.Rounded.Radio),
+            FaserfNavItem(MusicMainTab.TOGETHER.name, MusicMainTab.TOGETHER.label, Icons.Rounded.Groups),
+            FaserfNavItem(MusicMainTab.VAULT.name, MusicMainTab.VAULT.label, Icons.Rounded.Key),
+        )
+    }
+
+    FaserfDesktopGlassAmbientStage(modifier = Modifier.fillMaxSize().testTag("route/music")) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp).testTag("route/music"),
+        modifier = Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         FaserfHeroBanner(
@@ -149,12 +171,6 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
             },
         )
 
-        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MusicMainTab.entries.forEach { tab ->
-                ProviderPill(tab.label, activeTab == tab) { activeTab = tab }
-            }
-        }
-
         if (activeTab == MusicMainTab.DISCOVER) {
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (provider in DesktopMusicProvider.entries) {
@@ -198,6 +214,19 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
                 modifier = Modifier.weight(0.42f).fillMaxSize(),
             )
         }
+
+        FaserfFloatingDesktopDock(
+            items = dockItems,
+            selectedId = activeTab.name,
+            onSelect = { nav -> activeTab = MusicMainTab.entries.firstOrNull { it.name == nav.id } ?: MusicMainTab.DISCOVER },
+            trailingOrb = FaserfDesktopDockOrb(
+                icon = Icons.Rounded.Search,
+                contentDescription = tr("desk_search"),
+                selected = activeTab == MusicMainTab.DISCOVER && query.isNotBlank(),
+                onClick = { activeTab = MusicMainTab.DISCOVER },
+            ),
+        )
+    }
     }
 
     if (musicState.statsModalOpen) {
