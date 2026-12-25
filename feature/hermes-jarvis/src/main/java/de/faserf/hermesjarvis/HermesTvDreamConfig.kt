@@ -193,7 +193,7 @@ object HermesTvDreamConfig {
         if (!HermesTvDreamLiveHelper.isCacheFresh(file)) return null
         return runCatching {
             val json = JSONObject(file.readText())
-            if (json.has("ambient_snapshot") || json.optString("source") == "ha_ssot") {
+            if (json.has("is_auto") || json.has("energy") || json.has("ambient_snapshot")) {
                 HermesTvDreamSnapshotParser.parseAmbientSnapshot(json, settings)
             } else if (json.optBoolean("ok", false)) parseHubJson(json, settings) else null
         }.getOrNull()

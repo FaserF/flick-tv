@@ -109,7 +109,7 @@ internal object HermesTvDreamSnapshotParser {
         val energyObj = json.optJSONObject("energy")
         val powerWatts = energyObj?.optInt("watts", -1)?.takeIf { it >= 0 }
         val activeLights = buildList {
-            json.optJSONArray("active_lights")?.let { arr ->
+            (energyObj?.optJSONArray("active_lights") ?: json.optJSONArray("active_lights"))?.let { arr ->
                 for (i in 0 until arr.length()) {
                     val v = arr.optString(i).trim()
                     if (v.isNotEmpty()) add(v)
@@ -117,12 +117,22 @@ internal object HermesTvDreamSnapshotParser {
             }
         }
 
+        val mediaObj = json.optJSONObject("media")
+        val parsedMediaTitles = buildList {
+            addAll(media)
+            val mTitle = mediaObj?.optString("title")?.trim().orEmpty()
+            if (mTitle.isNotEmpty() && mTitle !in media) add(mTitle)
+        }
+
         val warning = json.optString("warning")
+            .ifBlank { weather.optString("warning") }
             .ifBlank { weather.optString("dwd_warning_headline") }
             .ifBlank { weather.optString("dwd_warning") }
             .trim()
-        val commute = json.optString("commute_status")
-            .ifBlank { json.optString("commute") }
+        val commuteObj = json.optJSONObject("commute")
+        val commute = commuteObj?.optString("formatted")?.trim().orEmpty()
+            .ifBlank { json.optString("commute_status") }
+            .ifBlank { if (commuteObj == null) json.optString("commute") else "" }
             .trim()
         val briefing = json.optJSONObject("ai_briefing") ?: JSONObject()
         val (liveCards, liveKpis) = HermesTvDreamLiveHelper.extractLiveCardsAndKpis(json)
@@ -134,7 +144,7 @@ internal object HermesTvDreamSnapshotParser {
             warning = warning,
             hourlyForecast = hourly,
             commuteStatus = commute,
-            mediaPlaying = media,
+            mediaPlaying = parsedMediaTitles,
             aiGreeting = briefing.optString("greeting").trim(),
             aiNarrative = briefing.optString("narrative").trim(),
             activeAgents = json.optJSONObject("fleet")?.optInt("paseo_running", 0)

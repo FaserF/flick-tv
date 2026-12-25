@@ -23,16 +23,26 @@ class HermesTvDreamParityTest {
 
     @Test fun parseAmbientSnapshotReadsHaSsotPayload() {
         val json = JSONObject()
+            .put("ok", true)
+            .put("is_auto", true)
             .put("scenario", "energy")
-            .put("commute_status", "S1 in 4 min")
-            .put("warning", "Sturmwarnung Stufe 2")
+            .put(
+                "commute",
+                JSONObject()
+                    .put("value", "4")
+                    .put("unit", "min")
+                    .put("formatted", "S1 in 4 min")
+                    .put("delayed", false)
+                    .put("cancelled", false),
+            )
             .put(
                 "weather",
                 JSONObject()
-                    .put("temp", 18)
-                    .put("icon", "⛅")
-                    .put("label", "Partly cloudy")
-                    .put("location_label", "Berlin")
+                    .put("formatted", "5.3°C")
+                    .put("subtitle", "Partly cloudy")
+                    .put("condition", "partlycloudy")
+                    .put("location", "Berlin")
+                    .put("warning", "Sturmwarnung Stufe 2")
                     .put(
                         "hourly_forecast",
                         JSONArray().put(
@@ -40,8 +50,26 @@ class HermesTvDreamParityTest {
                         ),
                     ),
             )
-            .put("energy", JSONObject().put("watts", 2150))
-            .put("active_lights", JSONArray().put("Living Room").put("Kitchen"))
+            .put(
+                "energy",
+                JSONObject()
+                    .put("value", "2150")
+                    .put("unit", "W")
+                    .put("watts", 2150)
+                    .put("lights_count", 2)
+                    .put("active_lights", JSONArray().put("Living Room").put("Kitchen")),
+            )
+            .put(
+                "media",
+                JSONObject()
+                    .put("entity_id", "media_player.tv")
+                    .put("title", "Interstellar")
+                    .put("artist", "Hans Zimmer")
+                    .put("source", "Plezy")
+                    .put("state", "paused")
+                    .put("position_sec", 60)
+                    .put("duration_sec", 600),
+            )
             .put(
                 "insights",
                 JSONArray().put(
@@ -56,7 +84,7 @@ class HermesTvDreamParityTest {
             .put("kpis", JSONArray().put("⚡ 2150 W").put("💡 2 Lights"))
 
         val parsed = HermesTvDreamSnapshotParser.parseAmbientSnapshot(json, TvDreamSettings())
-        assertEquals("⛅ 18°C", parsed.weatherFormatted)
+        assertEquals("5.3°C", parsed.weatherFormatted)
         assertEquals("Partly cloudy", parsed.weatherSubtitle)
         assertEquals("Berlin", parsed.location)
         assertEquals(1, parsed.hourlyForecast.size)
@@ -64,6 +92,7 @@ class HermesTvDreamParityTest {
         assertEquals("Sturmwarnung Stufe 2", parsed.warning)
         assertEquals(2150, parsed.powerWatts)
         assertEquals(listOf("Living Room", "Kitchen"), parsed.activeLights)
+        assertEquals(listOf("Interstellar"), parsed.mediaPlaying)
         assertEquals("energy", parsed.scenarioOverride)
         assertEquals(1, parsed.insights.size)
         assertEquals(2, parsed.kpis.size)
