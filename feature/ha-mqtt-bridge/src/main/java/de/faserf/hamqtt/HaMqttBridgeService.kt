@@ -42,6 +42,7 @@ class HaMqttBridgeService : Service() {
     private lateinit var dualNotify: DualNotificationEngine
     private lateinit var synergyBus: CrossDeviceSynergyBus
     private lateinit var updater: MultiTargetUpdateOrchestrator
+    private lateinit var mediaTelemetry: HaMqttMediaTelemetryHelper
     lateinit var fleetUpdater: FleetUpdateOrchestrator
         private set
     lateinit var remoteSettings: RemoteSettingsSyncBridge
@@ -129,6 +130,23 @@ class HaMqttBridgeService : Service() {
         GoogleClockAlarmMonitor.register(this)
         DistinctChimePlayer.ensureDoorbellChannel(this)
         registerSystemEventObservers()
+        mediaTelemetry = HaMqttMediaTelemetryHelper(
+            context = this,
+            configStore = configStore,
+            mqtt = mqtt,
+            audio = audio,
+            scope = scope,
+            foregroundPackageProvider = ::currentForegroundPackage,
+            appPackagesProvider = ::getInstalledAppPackages,
+            adbConnectedProvider = { adb.connected },
+            launchPackage = ::launchPackage,
+            openDeepLink = { uri ->
+                runCatching {
+                    startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(uri)).setPackage(packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            },
+        )
+        mediaTelemetry.startReactiveObserver()
         HomePresenceMonitor.evaluateCurrentState(this, configStore.current, scope)
         startTelemetryLoop()
     }
@@ -249,23 +267,8 @@ class HaMqttBridgeService : Service() {
         HaMqttDiscoveryPublisher.publish(this, configStore.current, mqtt)
     }
 
-    private suspend fun handleMediaCommand(raw: String) {
-        val obj = runCatching { JSONObject(raw) }.getOrNull() ?: JSONObject().put("action", raw)
-        when (val action = obj.optString("action").lowercase()) {
-            "play", "pause", "stop", "next", "previous", "play_pause", "seek" ->
-                LauncherNotificationListenerService.sendTransportCommand(this, action, obj.optLong("position_ms", 0L))
-            "volume_up" -> audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0)
-            "volume_down" -> audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0)
-            "mute" -> audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
-            "unmute" -> audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
-            "volume_set" -> {
-                val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                val target = (obj.optDouble("volume", 0.5).coerceIn(0.0, 1.0) * max).toInt()
-                audio.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
-            }
-            "select_source" -> launchPackage(obj.optString("source"))
-        }
-        publishTelemetry()
+    private fun handleMediaCommand(raw: String) {
+        if (::mediaTelemetry.isInitialized) mediaTelemetry.handleMediaCommand(raw)
     }
 
     private suspend fun handleRemoteCommand(raw: String) {
@@ -334,23 +337,7 @@ class HaMqttBridgeService : Service() {
     }
 
     private fun publishTelemetry() {
-        val cfg = configStore.current
-        if (!cfg.mqttConfigured) return
-        val base = HaMqttDiscovery.baseTopic(cfg.topicPrefix, cfg.deviceId)
-        val snap = LauncherNotificationListenerService.media.value
-        val fg = currentForegroundPackage()
-        val powerOn = (getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
-        val maxVol = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-        val vol = audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / maxVol
-        mqtt.publish("$base/media_player/state", if (!powerOn) "standby" else snap.state, retained = true)
-        mqtt.publish("$base/remote/state", if (powerOn) "ON" else "OFF", retained = true)
-        mqtt.publish("$base/sensor/foreground_app/state", fg.ifBlank { packageName }, retained = true)
-        mqtt.publish("$base/binary_sensor/local_adb/state", if (adb.connected) "ON" else "OFF", retained = true)
-        mqtt.publish("$base/binary_sensor/accessibility/state", if (LauncherAccessibilityService.instance != null) "ON" else "OFF", retained = true)
-        val attrs = JSONObject().put("media_title", snap.title).put("media_artist", snap.artist)
-            .put("source", fg).put("volume_level", vol).put("wol_mac", cfg.wolMac)
-            .put("source_list", JSONArray(getInstalledAppPackages()))
-        mqtt.publish("$base/media_player/attributes", attrs.toString(), retained = true)
+        if (::mediaTelemetry.isInitialized) mediaTelemetry.publishTelemetry()
         if (::synergyBus.isInitialized) synergyBus.publishLocalPeerState()
     }
 

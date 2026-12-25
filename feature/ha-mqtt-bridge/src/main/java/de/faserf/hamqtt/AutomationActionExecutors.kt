@@ -96,6 +96,12 @@ internal object AutomationActionExecutors {
             ActionStepResult("sound:${action.soundPreset}", res.isSuccess, res.getOrDefault(res.exceptionOrNull()?.message.orEmpty()))
         }
         is ActionSpec.SimDataSwitch -> AutomationPowerSimExecutor.executeSimDataSwitch(ctx, action, configStore, adbClient)
+        is ActionSpec.PlayMediaTarget,
+        is ActionSpec.SwitchAudioVideoMode,
+        is ActionSpec.SetAudioEqProfile,
+        is ActionSpec.SwitchAmbilightPreset,
+        is ActionSpec.TransferCastPlayback,
+        -> AutomationMediaExecutor.execute(ctx, action, vars, configStore, mqttClient)
         else -> ActionStepResult(action::class.java.simpleName, false, "Unhandled action type")
     }
 

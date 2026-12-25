@@ -19,6 +19,7 @@ import de.faserf.automation.AutomationRuleStore
 import de.faserf.automation.AutomationVariableStore
 import de.faserf.automation.IntentTargetKind
 import de.faserf.automation.MediaActionKind
+import de.faserf.automation.MediaLifecycleKind
 import de.faserf.automation.PermissionsHealthInspector
 import de.faserf.automation.SensorGestureKind
 import de.faserf.automation.SmartAutomationPresets
@@ -244,6 +245,43 @@ object AutomationRuntimeBridge {
                 wifiSsid = HomePresenceMonitor.lastSsid,
                 dayOfWeek = AutomationSystemMonitors.currentDayOfWeekToken(),
                 hourOfDay = currentHour(),
+            ),
+        )
+    }
+
+    fun dispatchMediaPlaybackLifecycle(kind: MediaLifecycleKind, source: String = "") {
+        evaluateAsync(
+            AutomationMediaExecutor.buildMediaLifecycleEvent(
+                kind, source, HomePresenceMonitor.lastAtHome, HomePresenceMonitor.lastSsid,
+                AutomationSystemMonitors.currentDayOfWeekToken(), currentHour(),
+            ),
+        )
+    }
+
+    fun dispatchSponsorBlockTriggered(category: String) {
+        if (category.isBlank()) return
+        evaluateAsync(
+            AutomationMediaExecutor.buildSponsorBlockEvent(
+                category, HomePresenceMonitor.lastAtHome, HomePresenceMonitor.lastSsid,
+                AutomationSystemMonitors.currentDayOfWeekToken(), currentHour(),
+            ),
+        )
+    }
+
+    fun dispatchSleepTimerFinished() {
+        evaluateAsync(
+            AutomationMediaExecutor.buildSleepTimerFinishedEvent(
+                HomePresenceMonitor.lastAtHome, HomePresenceMonitor.lastSsid,
+                AutomationSystemMonitors.currentDayOfWeekToken(), currentHour(),
+            ),
+        )
+    }
+
+    fun dispatchCastSessionChanged(connected: Boolean, targetName: String = "") {
+        evaluateAsync(
+            AutomationMediaExecutor.buildCastSessionChangedEvent(
+                connected, targetName, HomePresenceMonitor.lastAtHome, HomePresenceMonitor.lastSsid,
+                AutomationSystemMonitors.currentDayOfWeekToken(), currentHour(),
             ),
         )
     }
