@@ -171,4 +171,38 @@ class EcosystemConfigTest {
         assertEquals(45, EcosystemConfigKeys.getValue(updated, "screensaver_auto_dim_min_percent"))
         assertEquals(false, EcosystemConfigKeys.getValue(updated, "dynamic_media_wallpaper_enabled"))
     }
+
+    @Test
+    fun launcherSoundscapeDefaultsAreStrictOptInAndRoundtrip() {
+        val defaults = FaserfRuntimeConfig()
+        assertFalse(defaults.launcherSoundscapesEnabled)
+        assertEquals("warm_felt_marimba", defaults.launcherSoundscapeProfile)
+        assertEquals(65, defaults.launcherSoundscapeVolumePct)
+
+        for (profile in listOf("warm_felt_marimba", "pentatonic_raindrop_glass", "velvet_air_zen_chime")) {
+            val spec = EcosystemConfigKeys.specFor(LauncherSoundscapeConfig.KEY_PROFILE)!!
+            val parsed = SettingParser.parse(spec, profile).getOrThrow()
+            val updated = FaserfRuntimeConfig.applyJsonPatch(defaults, EcosystemConfigKeys.toPatchJson(spec, parsed))
+            assertEquals(profile, updated.launcherSoundscapeProfile)
+        }
+
+        val patched = FaserfRuntimeConfig.applyJsonPatch(
+            defaults,
+            JSONObject()
+                .put("launcher_soundscapes_enabled", true)
+                .put("launcher_soundscape_profile", "velvet_air_zen_chime")
+                .put("launcher_soundscape_volume_pct", 140),
+        )
+        assertTrue(patched.launcherSoundscapesEnabled)
+        assertEquals("velvet_air_zen_chime", patched.launcherSoundscapeProfile)
+        assertEquals(100, patched.launcherSoundscapeVolumePct)
+        assertEquals(true, EcosystemConfigKeys.getValue(patched, "launcher_soundscapes_enabled"))
+        assertEquals("velvet_air_zen_chime", patched.toRedactedSummaryJson().optString("launcher_soundscape_profile"))
+
+        val invalid = FaserfRuntimeConfig.applyJsonPatch(
+            patched,
+            JSONObject().put("launcher_soundscape_profile", "unknown_bell"),
+        )
+        assertEquals("warm_felt_marimba", invalid.launcherSoundscapeProfile)
+    }
 }

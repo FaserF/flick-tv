@@ -14,10 +14,10 @@ class SmartSpaceEnhancementsTest {
     @Test
     fun summarizeUnread_aggregatesCountsAndReturnsTopTwoApps() {
         val badges = listOf(
-            PhoneNotificationBadge(packageName = "com.whatsapp", count = 2, title = "Alex", text = "Hey"),
-            PhoneNotificationBadge(packageName = "org.telegram.messenger", count = 1, title = "Dev", text = "Build ok"),
-            PhoneNotificationBadge(packageName = "com.reddit.frontpage", count = 4, title = "r/android", text = "Post"),
-            PhoneNotificationBadge(packageName = "", count = 5, title = "Ignored", text = ""),
+            PhoneNotificationBadge(packageName = "com.whatsapp", count = 2, title = "Alex", text = "Hey", key = "k1", contentIntent = null),
+            PhoneNotificationBadge(packageName = "org.telegram.messenger", count = 1, title = "Dev", text = "Build ok", key = "k2", contentIntent = null),
+            PhoneNotificationBadge(packageName = "com.reddit.frontpage", count = 4, title = "r/android", text = "Post", key = "k3", contentIntent = null),
+            PhoneNotificationBadge(packageName = "", count = 5, title = "Ignored", text = "", key = "k4", contentIntent = null),
         )
         val summary = SmartSpaceSignalsBridge.summarizeUnread(badges) { pkg ->
             when (pkg) {

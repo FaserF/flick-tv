@@ -12,6 +12,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -71,11 +72,18 @@ fun UnifiedFaserfSettingsHost(
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
     initialSectionId: String? = null,
+    soundscapeEngine: de.faserf.settingsui.sound.LauncherSoundscapeEngine? = null,
     onOpenWallpaperAndStyle: () -> Unit = {},
     onOpenPwaManager: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val cfg by configStore.state.collectAsState()
+    val activeSoundscape = remember(context, soundscapeEngine) {
+        soundscapeEngine ?: app.flick.tv.ui.components.LauncherSoundscapeHost.engine(context)
+    }
+    androidx.compose.runtime.LaunchedEffect(cfg.launcherSoundscapesEnabled, cfg.launcherSoundscapeProfile, cfg.launcherSoundscapeVolumePct, activeSoundscape) {
+        activeSoundscape.updateConfig(app.flick.tv.ui.components.LauncherSoundscapeHost.toSoundConfig(cfg))
+    }
     val tuning by tuningStore.state.collectAsState()
     val phonePrefsStore = remember(context) { app.flick.tv.phone.PhoneLauncherPrefsStore.get(context) }
     val phoneCfg by phonePrefsStore.state.collectAsState()
@@ -84,8 +92,17 @@ fun UnifiedFaserfSettingsHost(
     var editingMpvConf by remember { mutableStateOf(false) }
     var editingRecFilter by remember { mutableStateOf<RecFilterField?>(null) }
     var editingVideoFilter by remember { mutableStateOf<VideoFilterField?>(null) }
+    var editingNewsletterEmail by remember { mutableStateOf(false) }
+    var newsletterPrefs by remember { mutableStateOf(de.faserf.common.NewsletterPreferencesHelper.defaultPreferences()) }
+    var newsletterStatus by remember { mutableStateOf("Ready") }
     val videoSettingsScope = rememberCoroutineScope()
     var activeDeepLinkId by remember(initialSectionId) { mutableStateOf(initialSectionId) }
+    androidx.compose.runtime.LaunchedEffect(cfg.jellyfinUrl, cfg.jellyfinApiKey) {
+        if (cfg.jellyfinUrl.isNotBlank() && cfg.jellyfinApiKey.isNotBlank()) {
+            de.faserf.common.NewsletterPreferencesHelper.getPreferences(cfg)
+                .onSuccess { newsletterPrefs = it; newsletterStatus = "Synced with StreamHub" }
+        }
+    }
 
     val clipboard = remember(context) { context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager }
     val exportCinemaJson: () -> Unit = {
@@ -118,14 +135,14 @@ fun UnifiedFaserfSettingsHost(
     }
     val liveOsStatus = remember(context, osStatusTick) { PixelOsLiveStatusProvider.read(context) }
     val eco = remember(context) { (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem }
-    val schema = remember(context, cfg, phoneCfg, tuning, ambilightStatusText, isTv, cinemaSettings, castBoundPort, pairedCastPeers, updateState, liveOsStatus) {
+    val schema = remember(context, cfg, phoneCfg, tuning, ambilightStatusText, isTv, cinemaSettings, castBoundPort, pairedCastPeers, updateState, liveOsStatus, newsletterPrefs, newsletterStatus, activeSoundscape) {
         val osAndLauncher = buildOsAndLauncherSections(
             context = context, configStore = configStore, tuningStore = tuningStore,
             phoneCfg = phoneCfg,
             openIntent = openIntent, onOpenCoreSettings = onOpenCoreSettings,
             onOpenScreensaverSettings = onOpenScreensaverSettings, onResetDefaultLayout = onResetDefaultLayout,
             onTriggerBackup = onTriggerBackup, onTriggerRestore = onTriggerRestore,
-            onEditRecFilterField = { editingRecFilter = it }, onOpenPwaManager = onOpenPwaManager,
+            onEditRecFilterField = { editingRecFilter = it }, soundscapeEngine = activeSoundscape, onOpenPwaManager = onOpenPwaManager,
             liveStatus = liveOsStatus,
             onOpenPrivateDns = { eco?.openOverlay(app.flick.tv.EcosystemOverlay.PrivateDns) },
             onOpenNotificationBlocker = { eco?.openOverlay(app.flick.tv.EcosystemOverlay.NotificationBlocker) },
@@ -145,7 +162,14 @@ fun UnifiedFaserfSettingsHost(
             onMessage = onMessage,
         )
         val serversSection = buildServersAndCastSection(configStore, castBoundPort, pairedCastPeers, onUnpairCastPeer, onOpenCinema, onOpenQrLogin)
-        val remoteAndMedia = buildRemoteAndMediaSections(
+        val newsletterSubPage = buildNewsletterSettingsSubPage(
+            configStore = configStore, prefs = newsletterPrefs, statusLabel = newsletterStatus,
+            coroutineScope = videoSettingsScope,
+            onPrefsChanged = { newsletterPrefs = it }, onStatusChanged = { newsletterStatus = it },
+            onEditEmail = { editingNewsletterEmail = true }, onMessage = onMessage,
+        )
+        val newsletterGroup = SettingsCardGroup(id = "media_newsletter_group", title = "Media & Cinema · Newsletter", entries = listOf(newsletterSubPage))
+        val remoteAndMediaRaw = buildRemoteAndMediaSections(
             configStore = configStore,
             tuningStore = tuningStore,
             ambilightStatusText = ambilightStatusText,
@@ -154,6 +178,7 @@ fun UnifiedFaserfSettingsHost(
             onAmbilightCalibrate = onAmbilightCalibrate,
             onAmbilightRestore = onAmbilightRestore,
         )
+        val remoteAndMedia = remoteAndMediaRaw.dropLast(1) + remoteAndMediaRaw.last().copy(groups = remoteAndMediaRaw.last().groups + newsletterGroup)
         val hermesAndAbout = buildHermesAndAboutSections(
             context = context,
             configStore = configStore,
@@ -357,15 +382,36 @@ fun UnifiedFaserfSettingsHost(
             onExit = onExit,
             modifier = modifier,
         )
+    } else if (isTv) {
+        de.faserf.settingsui.GoogleTvStreamerSettingsShell(
+            schema = schema, title = "Settings", soundscapeEngine = activeSoundscape,
+            onDismissOverlay = onExit, modifier = modifier,
+        )
     } else {
         AdaptiveFaserfSettingsHost(
             schema = schema,
             title = "Settings",
-            isTv = isTv,
-            isDark = isTv || isSystemInDarkTheme(),
-            followSystemTheme = !isTv,
+            isTv = false,
+            isDark = isSystemInDarkTheme(),
+            followSystemTheme = true,
             onExit = onExit,
             modifier = modifier,
+        )
+    }
+
+    if (editingNewsletterEmail) {
+        NewsletterEmailOverrideDialog(
+            initialEmail = newsletterPrefs.emailOverride.orEmpty(),
+            onSave = { email ->
+                val next = newsletterPrefs.copy(emailOverride = email)
+                newsletterPrefs = next
+                videoSettingsScope.launch {
+                    de.faserf.common.NewsletterPreferencesHelper.updatePreferences(configStore.current, next)
+                        .onSuccess { newsletterPrefs = it; newsletterStatus = "Synced with StreamHub"; onMessage("E-Mail gespeichert") }
+                        .onFailure { err -> newsletterStatus = "Offline"; onMessage("Newsletter sync failed: ${err.message}") }
+                }
+            },
+            onDismiss = { editingNewsletterEmail = false },
         )
     }
 

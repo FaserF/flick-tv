@@ -52,7 +52,6 @@ class AndroidCatalogue(context: Context) {
         })
         observe(IntentFilter().apply {
             addAction(Intent.ACTION_LOCALE_CHANGED)
-            addAction(Intent.ACTION_CONFIGURATION_CHANGED)
             addAction(Intent.ACTION_EXTERNAL_APPLICATIONS_AVAILABLE)
             addAction(Intent.ACTION_EXTERNAL_APPLICATIONS_UNAVAILABLE)
             addAction(Intent.ACTION_MANAGED_PROFILE_AVAILABLE)
@@ -84,15 +83,28 @@ class AndroidCatalogue(context: Context) {
                 val o = arr.optJSONObject(i) ?: continue
                 val pkg = o.optString("p")
                 if (pkg.isBlank() || shouldExcludeLauncherPackage(pkg, ownPkg, homes)) continue
+                val isBanner = o.optBoolean("b", false)
+                val vc = o.optLong("vc", -1L)
+                val lut = o.optLong("lut", 0L)
+                val cachedArtwork = if (vc >= 0L) {
+                    TvAndPhoneDiskArtworkCache.getCachedDrawable(context, pkg, vc, lut, isBanner)
+                } else {
+                    null
+                }
+                val cachedIcon = if (isBanner && vc >= 0L) {
+                    TvAndPhoneDiskArtworkCache.getCachedDrawable(context, pkg, vc, lut, isBanner = false) ?: cachedArtwork
+                } else {
+                    cachedArtwork
+                }
                 list.add(
                     AppEntry(
                         packageName = pkg,
                         name = o.optString("n", pkg),
-                        artwork = null,
+                        artwork = cachedArtwork,
                         system = o.optBoolean("s", false),
-                        artworkIsBanner = o.optBoolean("b", false),
+                        artworkIsBanner = isBanner,
                         canUninstall = o.optBoolean("u", false),
-                        icon = null,
+                        icon = cachedIcon,
                         category = o.optInt("c", -1),
                         userSerial = o.optLong("us", 0L),
                         componentName = o.optString("cn", ""),
@@ -202,8 +214,31 @@ class AndroidCatalogue(context: Context) {
             }
         }.sortedBy { it.name.lowercase() }
 
-        // Persist lightweight metadata snapshot for instant next cold-start layout.
-        persistCatalogueMetadata(context, entries)
+        // Persist lightweight metadata snapshot + pre-scaled WebP artwork asynchronously.
+        val versionMeta = HashMap<String, Pair<Long, Long>>(entries.size)
+        for (entry in entries) {
+            val meta = TvAndPhoneDiskArtworkCache.readPackageVersionMeta(context, entry.packageName)
+            versionMeta[entry.packageName] = meta
+            TvAndPhoneDiskArtworkCache.putAsync(
+                context = context,
+                packageName = entry.packageName,
+                versionCode = meta.first,
+                lastUpdateTime = meta.second,
+                drawable = entry.artwork,
+                isBanner = entry.artworkIsBanner,
+            )
+            if (entry.artworkIsBanner && entry.icon != null && entry.icon !== entry.artwork) {
+                TvAndPhoneDiskArtworkCache.putAsync(
+                    context = context,
+                    packageName = entry.packageName,
+                    versionCode = meta.first,
+                    lastUpdateTime = meta.second,
+                    drawable = entry.icon,
+                    isBanner = false,
+                )
+            }
+        }
+        persistCatalogueMetadata(context, entries, versionMeta)
         runCatching { app.flick.tv.phone.PhoneAppCategorizer.refreshCapabilities(context) }
         entries
     }

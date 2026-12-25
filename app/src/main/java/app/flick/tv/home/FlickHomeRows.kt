@@ -20,6 +20,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -176,7 +181,11 @@ internal fun LazyListScope.renderFlickHomeRows(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         contentPadding = PaddingValues(start = ctx.rowStartPad, end = TvLayout.SafeHorizontal, top = 8.dp, bottom = 10.dp),
                     ) {
-                        itemsIndexed(ctx.displayedApps, key = { _, app -> app.packageName }) { index, app ->
+                        itemsIndexed(
+                            ctx.displayedApps,
+                            key = { _, app -> app.packageName },
+                            contentType = { _, _ -> "app_card" },
+                        ) { index, app ->
                             AppCard(
                                 app,
                                 enabled = ctx.backgroundEnabled,
@@ -247,23 +256,41 @@ internal fun LazyListScope.renderFlickHomeRows(
             }
             "jellyfin_recs" -> if (!ctx.child && ctx.jellyfinRecs.isNotEmpty()) {
                 item(key = "jellyfin-recs") {
+                    var selectedPreset by remember { mutableStateOf("all") }
+                    val filteredRecs = remember(ctx.jellyfinRecs, selectedPreset) {
+                        EveningQuickPresets.filterItems(ctx.jellyfinRecs, selectedPreset)
+                    }
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.graphicsLayer { alpha = rowAlpha }.padding(vertical = rowVPad)
                             .onFocusChanged { if (it.hasFocus) ctx.onActiveRowChange("jellyfin_recs") },
                     ) {
                         Text(stringResource(R.string.tv_row_for_you_jellyfin), fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
-                        JellyfinRecsRow(
-                            items = ctx.jellyfinRecs, scrollState = ctx.jellyfinRecsScroll, startPad = ctx.rowStartPad,
-                            enabled = ctx.backgroundEnabled, cardWidth = mediaWidth, focusedScale = rowStyle.cardFocusedScale,
-                            itemModifier = { idx, rec -> ctx.homeFocus("jfrec:${rec.id}", idx == 0, idx == ctx.jellyfinRecs.lastIndex, "jellyfin_recs", idx) },
-                            onFocused = ctx.onContinueFocus, onClick = ctx.onJellyfinRecClick,
+                        EveningQuickPickerRow(
+                            selectedPresetId = selectedPreset, startPad = ctx.rowStartPad, enabled = ctx.backgroundEnabled,
+                            onSelectPreset = { selectedPreset = if (it == EveningQuickPresets.SURPRISE_ID) it else if (selectedPreset == it) "all" else it },
+                            onOpenDigestItem = ctx.onJellyfinRecClick,
                         )
+                        if (filteredRecs.isNotEmpty()) {
+                            JellyfinRecsRow(
+                                items = filteredRecs, scrollState = ctx.jellyfinRecsScroll, startPad = ctx.rowStartPad,
+                                enabled = ctx.backgroundEnabled, cardWidth = mediaWidth, focusedScale = rowStyle.cardFocusedScale,
+                                itemModifier = { idx, rec -> ctx.homeFocus("jfrec:${rec.id}", idx == 0, idx == filteredRecs.lastIndex, "jellyfin_recs", idx) },
+                                onFocused = ctx.onContinueFocus, onClick = ctx.onJellyfinRecClick,
+                            )
+                        } else {
+                            Text(stringResource(R.string.evening_empty_filter), fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
+                        }
                     }
                 }
             }
             "seerr_trending" -> if (!ctx.child && ctx.seerrTrending.isNotEmpty()) {
                 item(key = "seerr-trending") {
+                    val seerrCtx = androidx.compose.ui.platform.LocalContext.current
+                    val seerrScope = rememberCoroutineScope()
+                    val seerrStore = remember(seerrCtx) { de.faserf.common.EcosystemConfigStore.get(seerrCtx) }
+                    var dismissedIds by remember { mutableStateOf(emptySet<String>()) }
+                    val visibleSeerr = remember(ctx.seerrTrending, dismissedIds) { ctx.seerrTrending.filterNot { "${it.mediaType}:${it.id}" in dismissedIds } }
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.graphicsLayer { alpha = rowAlpha }.padding(vertical = rowVPad)
@@ -271,10 +298,14 @@ internal fun LazyListScope.renderFlickHomeRows(
                     ) {
                         Text(stringResource(R.string.tv_row_trending_seerr), fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
                         SeerrHomeRow(
-                            items = ctx.seerrTrending, scrollState = ctx.seerrHomeScroll, startPad = ctx.rowStartPad,
+                            items = visibleSeerr, scrollState = ctx.seerrHomeScroll, startPad = ctx.rowStartPad,
                             enabled = ctx.backgroundEnabled, cardWidth = mediaWidth, focusedScale = rowStyle.cardFocusedScale,
-                            itemModifier = { idx, s -> ctx.homeFocus("seerr:${s.mediaType}:${s.id}", idx == 0, idx == ctx.seerrTrending.lastIndex, "seerr_trending", idx) },
+                            itemModifier = { idx, s -> ctx.homeFocus("seerr:${s.mediaType}:${s.id}", idx == 0, idx == visibleSeerr.lastIndex, "seerr_trending", idx) },
                             onFocused = ctx.onContinueFocus, onClick = ctx.onSeerrItemClick,
+                            onDismiss = { item ->
+                                dismissedIds = dismissedIds + "${item.mediaType}:${item.id}"
+                                seerrScope.launch { EveningQuickPresets.dismissItem(seerrStore, "seerr:${item.mediaType}:${item.id}") }
+                            },
                         )
                     }
                 }

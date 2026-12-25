@@ -25,6 +25,7 @@ import de.faserf.hamqtt.HaMqttBridgeService
 import de.faserf.notify.android.NotificationPermissionStep
 import de.faserf.notify.android.UpdateNotificationPermissionHelper
 import de.faserf.updater.AutoUpdatePolicy
+import de.faserf.updater.FaserfGithubLinks
 import de.faserf.updater.LocalNetworkGuard
 import de.faserf.updater.UpdateChannel
 import de.faserf.updater.UpdatePreferencesStore
@@ -186,7 +187,7 @@ internal fun UpdatesOverlayContent(
         onRequestPermission = {
             openAndroid(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
         },
-        onOpenReleasePage = { openDocsUrl("https://github.com/${ecoCfg.launcherRepo}/releases/latest") },
+        onOpenReleasePage = { openDocsUrl("${FaserfGithubLinks.releasesUrl(ecoCfg.launcherRepo)}/latest") },
         fleetTabContent = fleetContent,
         onIgnoreVersion = {
             updateController?.ignoreAvailableVersion()

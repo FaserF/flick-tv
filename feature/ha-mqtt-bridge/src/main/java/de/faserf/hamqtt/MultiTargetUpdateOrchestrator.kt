@@ -5,12 +5,14 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import de.faserf.common.EcosystemConfigStore
+import de.faserf.updater.FaserfGithubGateway
+import de.faserf.updater.FaserfGithubLinks
+import de.faserf.updater.UpdateCacheStore
+import de.faserf.updater.UpdateRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -56,6 +58,22 @@ class MultiTargetUpdateOrchestrator(
         .readTimeout(60, TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
+
+    private val githubGateway by lazy {
+        val repoCache = UpdateRepository(
+            cache = UpdateCacheStore(File(context.cacheDir, "faserf_orchestrator_update_cache.json")),
+            client = http,
+            appName = "smarthome-launcher",
+            appVersion = currentLauncherVersion(),
+        )
+        FaserfGithubGateway(
+            updateRepository = repoCache,
+            cacheFile = File(context.cacheDir, "faserf_orchestrator_gh_gateway.json"),
+            client = http,
+            appName = "smarthome-launcher",
+            appVersion = currentLauncherVersion(),
+        )
+    }
 
     private fun currentLauncherVersion(): String = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.0.0"
@@ -214,29 +232,21 @@ class MultiTargetUpdateOrchestrator(
         assetHint: String,
     ): UpdateEntityState = withContext(Dispatchers.IO) {
         runCatching {
-            val req = Request.Builder()
-                .url("https://api.github.com/repos/$repo/releases/latest")
-                .header("Accept", "application/vnd.github+json")
-                .header("User-Agent", "faserf-tv-launcher")
-                .build()
-            http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) error("HTTP ${resp.code}")
-                val obj = JSONObject(resp.body?.string().orEmpty())
-                val tag = obj.optString("tag_name").removePrefix("v").ifBlank { installedVersion }
-                val assets = obj.optJSONArray("assets") ?: JSONArray()
-                val hasApk = (0 until assets.length()).any { i ->
-                    val name = assets.optJSONObject(i)?.optString("name").orEmpty().lowercase()
-                    name.endsWith(".apk") && (assetHint == ".apk" || name.contains(assetHint.lowercase()))
-                }
-                UpdateEntityState(
-                    target = target,
-                    title = title,
-                    installedVersion = installedVersion,
-                    latestVersion = if (hasApk) tag else installedVersion,
-                    releaseSummary = obj.optString("body").take(200),
-                    releaseUrl = obj.optString("html_url"),
-                )
+            val release = githubGateway.fetchLatestRelease(repo)
+                ?: error("No release found for $repo")
+            val tag = release.tagName.removePrefix("v").ifBlank { installedVersion }
+            val hasApk = release.assets.any { asset ->
+                val name = asset.name.lowercase()
+                name.endsWith(".apk") && (assetHint == ".apk" || name.contains(assetHint.lowercase()))
             }
+            UpdateEntityState(
+                target = target,
+                title = title,
+                installedVersion = installedVersion,
+                latestVersion = if (hasApk) tag else installedVersion,
+                releaseSummary = release.body.take(200),
+                releaseUrl = release.htmlUrl.ifBlank { FaserfGithubLinks.releaseTagUrl(repo, release.tagName) },
+            )
         }.getOrElse { err ->
             UpdateEntityState(target, title, installedVersion, installedVersion, error = err.message ?: "check failed")
         }
@@ -244,25 +254,17 @@ class MultiTargetUpdateOrchestrator(
 
     private suspend fun fetchLatestApkUrl(repo: String): String? = withContext(Dispatchers.IO) {
         runCatching {
-            val req = Request.Builder()
-                .url("https://api.github.com/repos/$repo/releases/latest")
-                .header("Accept", "application/vnd.github+json")
-                .header("User-Agent", "faserf-tv-launcher")
-                .build()
-            http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@use null
-                val assets = JSONObject(resp.body?.string().orEmpty()).optJSONArray("assets") ?: return@use null
-                var fallback: String? = null
-                for (i in 0 until assets.length()) {
-                    val a = assets.optJSONObject(i) ?: continue
-                    val name = a.optString("name").lowercase()
-                    val url = a.optString("browser_download_url")
-                    if (!name.endsWith(".apk")) continue
-                    if (name.contains("universal") || name.contains("arm64") || name.contains("release")) return@use url
-                    if (fallback == null) fallback = url
+            val release = githubGateway.fetchLatestRelease(repo) ?: return@runCatching null
+            var fallback: String? = null
+            for (asset in release.assets) {
+                val name = asset.name.lowercase()
+                if (!name.endsWith(".apk")) continue
+                if (name.contains("universal") || name.contains("arm64") || name.contains("release")) {
+                    return@runCatching asset.browserDownloadUrl
                 }
-                fallback
+                if (fallback == null) fallback = asset.browserDownloadUrl
             }
+            fallback
         }.getOrNull()
     }
 

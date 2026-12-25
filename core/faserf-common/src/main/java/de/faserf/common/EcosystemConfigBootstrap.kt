@@ -223,6 +223,7 @@ internal object EcosystemConfigBootstrap {
             b("agy_proactive_alerts_enabled", prev.agyProactiveAlertsEnabled, next.agyProactiveAlertsEnabled)
             b("agy_local_android_node_enabled", prev.agyLocalAndroidNodeEnabled, next.agyLocalAndroidNodeEnabled)
             b("always_on_fleet_bridge", prev.alwaysOnFleetBridge, next.alwaysOnFleetBridge)
+            LauncherSoundscapeConfig.writeDelta(prev, next, ::b, ::i, ::s)
             DynamicWallpaperConfig.writeDelta(prev.dynamicWallpaper, next.dynamicWallpaper, ::b, ::i, ::s)
             if (dirty) ed.apply()
         }

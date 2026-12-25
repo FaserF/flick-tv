@@ -147,6 +147,15 @@ internal object EcosystemConfigPatch {
             googleHomeGeminiVoiceEnabled = obj.optBoolean("google_home_gemini_voice_enabled", cur.googleHomeGeminiVoiceEnabled),
             googleHomeSourceMode = obj.optString("google_home_source_mode", cur.googleHomeSourceMode).ifBlank { "merged" },
             pluginAutoSyncEnabled = obj.optBoolean("plugin_auto_sync_enabled", cur.pluginAutoSyncEnabled),
+            launcherSoundscapesEnabled = obj.optBoolean(LauncherSoundscapeConfig.KEY_ENABLED, cur.launcherSoundscapesEnabled),
+            launcherSoundscapeProfile = if (obj.has(LauncherSoundscapeConfig.KEY_PROFILE)) {
+                LauncherSoundscapeConfig.normalizeProfile(obj.optString(LauncherSoundscapeConfig.KEY_PROFILE, cur.launcherSoundscapeProfile))
+            } else {
+                cur.launcherSoundscapeProfile
+            },
+            launcherSoundscapeVolumePct = LauncherSoundscapeConfig.normalizeVolumePct(
+                obj.optInt(LauncherSoundscapeConfig.KEY_VOLUME_PCT, cur.launcherSoundscapeVolumePct),
+            ),
             recommendation = RecommendationConfig.applyPatch(cur.recommendation, obj),
             alwaysOnFleetBridge = obj.optBoolean("always_on_fleet_bridge", cur.alwaysOnFleetBridge),
             modularNav = ModularMediaNavConfig.applyPatch(cur.modularNav, obj),

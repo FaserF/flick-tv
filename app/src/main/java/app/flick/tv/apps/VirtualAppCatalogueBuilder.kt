@@ -6,6 +6,8 @@ import de.faserf.common.FaserfRuntimeConfig
 import de.faserf.virtualapps.VirtualAppAdaptiveDrawableFactory
 import de.faserf.virtualapps.VirtualAppLocalization
 import de.faserf.virtualapps.VirtualAppRegistry
+import java.text.Collator
+import java.util.Locale
 
 /**
  * Single Source of Truth generating all 23 Virtual App drawer entries directly
@@ -39,4 +41,23 @@ object VirtualAppCatalogueBuilder {
 
     fun isVirtualPackage(packageName: String): Boolean =
         packageName.startsWith("virtual.") || packageName.startsWith("de.faserf.virtual.")
+
+    /**
+     * Locale-aware A–Z comparator mixing regular and integrated virtual apps naturally,
+     * tie-broken by lowercase display label and then [AppEntry.packageName].
+     */
+    fun sortCatalogueAlpha(
+        apps: List<AppEntry>,
+        locale: Locale = Locale.getDefault(),
+    ): List<AppEntry> {
+        if (apps.size <= 1) return apps
+        val collator = Collator.getInstance(locale).apply { strength = Collator.PRIMARY }
+        return apps.sortedWith { a, b ->
+            val primary = collator.compare(a.name.trim(), b.name.trim())
+            if (primary != 0) return@sortedWith primary
+            val lower = a.name.lowercase(locale).compareTo(b.name.lowercase(locale))
+            if (lower != 0) return@sortedWith lower
+            a.packageName.compareTo(b.packageName)
+        }
+    }
 }

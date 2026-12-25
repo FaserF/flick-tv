@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import app.flick.tv.apps.AppEntry
 import app.flick.tv.apps.ContinueItem
 import app.flick.tv.apps.PreviewChannel
+import app.flick.tv.apps.TvAndPhoneDiskArtworkCache
+import app.flick.tv.apps.VirtualAppCatalogueBuilder
 import app.flick.tv.home.HomePolicy
 import app.flick.tv.home.HomeState
 import app.flick.tv.homeassistant.HaControl
@@ -72,7 +74,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             val cachedMeta = catalogue.readCachedMetadata()
             if (cachedMeta.isNotEmpty() && allApps.isEmpty()) {
-                allApps = cachedMeta + ecosystem.virtualEntries(cachedMeta)
+                allApps = VirtualAppCatalogueBuilder.sortCatalogueAlpha(cachedMeta + ecosystem.virtualEntries(cachedMeta))
                 updateCatalogue()
             }
             combine(catalogue.revision, catalogueActive) { rev, visible -> rev to visible }.collectLatest { (rev, visible) ->
@@ -83,7 +85,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 }
                 try {
                     val rawApps = catalogue.apps()
-                    allApps = rawApps + ecosystem.virtualEntries(rawApps)
+                    allApps = VirtualAppCatalogueBuilder.sortCatalogueAlpha(rawApps + ecosystem.virtualEntries(rawApps))
                     loadedCatalogueRevision = rev
                     updateCatalogue()
                     mutable.update { it.copy(loading = false) }
@@ -160,6 +162,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private fun updateCatalogue() {
         val settings = store.state.value
+        val pinned = HomePolicy.homeAppPackages(settings, allApps).toSet()
+        TvAndPhoneDiskArtworkCache.setPinnedPackages(pinned)
         mutable.update {
             it.copy(
                 apps = if (runtime.profileSession.profile(settings) == null) emptyList() else HomePolicy.visibleApps(settings, allApps),

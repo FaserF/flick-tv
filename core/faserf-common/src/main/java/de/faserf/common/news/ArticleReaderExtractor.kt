@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.common.news
 
+import de.faserf.aitransport.DiskCoalescingAiCache
+import de.faserf.aitransport.OmniRouteCascadeRole
+import de.faserf.aitransport.OmniRouteChatRequest
+import de.faserf.aitransport.OmniRouteClient
 import de.faserf.common.FaserfLogger
 import de.faserf.common.FaserfRuntimeConfig
 import de.faserf.ecosystem.http.FaserfHttpPool
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONArray
-import org.json.JSONObject
 import java.nio.charset.StandardCharsets
 
 /**
@@ -20,11 +20,14 @@ import java.nio.charset.StandardCharsets
  */
 object ArticleReaderExtractor {
     private const val MAX_HTML_BYTES = 1_500_000
-    private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
     private val httpClient = FaserfHttpPool.client(
         connectTimeoutMs = 6_000,
         readTimeoutMs = 12_000,
         followRedirects = true,
+    )
+    private val omniClient = OmniRouteClient(
+        httpClient = httpClient,
+        cache = DiskCoalescingAiCache(defaultTtlSeconds = 86_400L, maxEntries = 32),
     )
 
     private val BOILERPLATE_HINTS = listOf(
@@ -208,27 +211,20 @@ object ArticleReaderExtractor {
         val omniBase = cfg.omniRouteUrl.trimEnd('/')
         if (omniBase.startsWith("http") && cfg.omniRouteApiKey.isNotBlank()) {
             try {
-                val payload = JSONObject()
-                    .put("model", cfg.omniRouteModel.ifBlank { "auto/fast" })
-                    .put("max_tokens", 220)
-                    .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
-                val req = Request.Builder()
-                    .url("$omniBase/chat/completions")
-                    .header("Authorization", "Bearer ${cfg.omniRouteApiKey}")
-                    .post(payload.toString().toRequestBody(jsonMediaType))
-                    .build()
-                httpClient.newCall(req).execute().use { resp ->
-                    if (resp.isSuccessful) {
-                        val content = JSONObject(resp.body?.string().orEmpty())
-                            .optJSONArray("choices")
-                            ?.optJSONObject(0)
-                            ?.optJSONObject("message")
-                            ?.optString("content")
-                            ?.trim()
-                            .orEmpty()
-                        if (content.isNotBlank()) return@withContext content
-                    }
-                }
+                val model = cfg.omniRouteModel.trim().ifBlank { "auto/fast" }
+                val request = OmniRouteChatRequest(
+                    endpointUrl = omniBase,
+                    apiKey = cfg.omniRouteApiKey.trim(),
+                    role = OmniRouteCascadeRole.FAST,
+                    modelOverride = listOf(model),
+                    userPrompt = prompt,
+                    maxTokens = 220,
+                    sessionSource = "article_reader",
+                    stripThinkTags = true,
+                    cacheTtlSeconds = 86_400L,
+                )
+                val content = omniClient.complete(request).getOrNull()?.content?.trim().orEmpty()
+                if (content.isNotBlank()) return@withContext content
             } catch (e: CancellationException) {
                 throw e
             } catch (err: Exception) {

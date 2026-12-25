@@ -11,6 +11,7 @@ import android.provider.Settings
 import androidx.annotation.StringRes
 import app.flick.tv.R
 import app.flick.tv.apps.AppEntry
+import app.flick.tv.apps.VirtualAppCatalogueBuilder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,6 +29,7 @@ enum class PhoneAppCategory(
     @StringRes val labelRes: Int,
 ) {
     ALL("All", R.string.phone_cat_all),
+    INTEGRATED("Integrated", R.string.phone_cat_integrated),
     COMMUNICATION("Social & Chat", R.string.phone_cat_communication),
     MEDIA("Media", R.string.phone_cat_media),
     PHOTO_VIDEO("Camera & Photos", R.string.phone_cat_photo_video),
@@ -125,7 +127,12 @@ object PhoneAppCategorizer {
         capabilities: CapabilitySnapshot = _capabilities.value,
         overrides: Map<String, PhoneAppCategory> = emptyMap(),
     ): PhoneAppCategory {
-        overrides[app.packageName]?.takeIf { it != PhoneAppCategory.ALL }?.let { return it }
+        if (VirtualAppCatalogueBuilder.isVirtualPackage(app.packageName)) {
+            return PhoneAppCategory.INTEGRATED
+        }
+        overrides[app.packageName]?.takeIf {
+            it != PhoneAppCategory.ALL && it != PhoneAppCategory.INTEGRATED
+        }?.let { return it }
 
         fromAndroidCategory(app.category)?.let { return it }
 
@@ -192,11 +199,18 @@ object PhoneAppCategorizer {
         }
         if (counts.size < 2) return emptyList()
         val ordered = counts.entries
-            .filter { it.key != PhoneAppCategory.OTHER && it.value > 0 }
+            .filter {
+                it.key != PhoneAppCategory.OTHER &&
+                    it.key != PhoneAppCategory.INTEGRATED &&
+                    it.value > 0
+            }
             .sortedWith(compareByDescending<Map.Entry<PhoneAppCategory, Int>> { it.value }.thenBy { it.key.ordinal })
             .map { it.key }
         val result = ArrayList<PhoneAppCategory>(counts.size + 1)
         result.add(PhoneAppCategory.ALL)
+        if ((counts[PhoneAppCategory.INTEGRATED] ?: 0) > 0) {
+            result.add(PhoneAppCategory.INTEGRATED)
+        }
         result.addAll(ordered)
         if ((counts[PhoneAppCategory.OTHER] ?: 0) > 0) {
             result.add(PhoneAppCategory.OTHER)

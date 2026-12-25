@@ -48,6 +48,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.flick.tv.apps.AppEntry
+import app.flick.tv.apps.VirtualAppCatalogueBuilder
 import app.flick.tv.ui.theme.FlickColors
 import app.flick.tv.ui.theme.TvOverlayTheme
 import coil.compose.AsyncImage
@@ -59,7 +60,7 @@ import de.faserf.designsystem.tokens.FaserfDarkColors
 internal enum class AllAppsFilter(val label: String) {
     All("All"),
     Pinned("Pinned on Home"),
-    Virtual("Virtual Apps"),
+    Virtual("Integrated Apps"),
     Other("Not on Home"),
 }
 
@@ -88,7 +89,7 @@ internal fun AllAppsDrawer(
         when (filter) {
             AllAppsFilter.All -> state.apps
             AllAppsFilter.Pinned -> state.apps.filter { it.packageName in pinnedPackages }
-            AllAppsFilter.Virtual -> state.apps.filter { it.packageName.startsWith("virtual.") }
+            AllAppsFilter.Virtual -> state.apps.filter { VirtualAppCatalogueBuilder.isVirtualPackage(it.packageName) }
             AllAppsFilter.Other -> state.apps.filter { it.packageName !in pinnedPackages }
         }
     }
@@ -159,7 +160,7 @@ internal fun AllAppsDrawer(
                     val count = when (f) {
                         AllAppsFilter.All -> state.apps.size
                         AllAppsFilter.Pinned -> state.apps.count { it.packageName in pinnedPackages }
-                        AllAppsFilter.Virtual -> state.apps.count { it.packageName.startsWith("virtual.") }
+                        AllAppsFilter.Virtual -> state.apps.count { VirtualAppCatalogueBuilder.isVirtualPackage(it.packageName) }
                         AllAppsFilter.Other -> state.apps.count { it.packageName !in pinnedPackages }
                     }
                     if (!shouldShowAllAppsChip(f, count)) return@forEach
@@ -181,8 +182,13 @@ internal fun AllAppsDrawer(
                             border = Border(BorderStroke(1.dp, M3ExpressiveTokens.GlassHairline), shape = RoundedCornerShape(999.dp)),
                         ),
                     ) {
+                        val chipLabel = if (f == AllAppsFilter.Virtual) {
+                            stringResource(R.string.all_apps_filter_integrated)
+                        } else {
+                            f.label
+                        }
                         Text(
-                            "${f.label} ($count)",
+                            "$chipLabel ($count)",
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),

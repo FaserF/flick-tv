@@ -4,6 +4,10 @@ package app.flick.tv.phone
 import android.content.Context
 import android.os.Build
 import app.flick.tv.apps.AppEntry
+import de.faserf.aitransport.LlmJsonExtractor
+import de.faserf.aitransport.OmniRouteCascadeRole
+import de.faserf.aitransport.OmniRouteChatRequest
+import de.faserf.aitransport.OmniRouteClient
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
 import de.faserf.ecosystem.http.FaserfHttpPool
@@ -18,9 +22,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -40,13 +41,12 @@ data class CachedAppCategory(
 object PhoneAppAiCategorizer {
     private const val CACHE_FILE = "app_categories_ai_v1.json"
     private const val MAX_BATCH_SIZE = 40
-    private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
-    private val FENCE_REGEX = Regex("""(?s)```(?:json)?\s*(.*?)\s*```""")
-    private val THINK_CLOSED_REGEX = Regex("""(?s)<think>.*?</think>""")
-    private val THINK_LEADING_REGEX = Regex("""(?s)<think>.*?(?=\{)""")
 
-    private val httpClient by lazy {
-        FaserfHttpPool.client(connectTimeoutMs = 5_000, readTimeoutMs = 8_000, callTimeoutMs = 8_000)
+    private val omniRouteClient by lazy {
+        OmniRouteClient(
+            httpClient = FaserfHttpPool.client(connectTimeoutMs = 5_000, readTimeoutMs = 8_000, callTimeoutMs = 8_000),
+            maxRetriesPerModel = 1,
+        )
     }
     private val refreshMutex = Mutex()
     private val _overrides = MutableStateFlow<Map<String, PhoneAppCategory>>(emptyMap())
@@ -56,7 +56,9 @@ object PhoneAppAiCategorizer {
     @Volatile private var cacheEntries: Map<String, CachedAppCategory> = emptyMap()
 
     private val ALLOWED_CATEGORY_NAMES: List<String> =
-        PhoneAppCategory.entries.filter { it != PhoneAppCategory.ALL }.map { it.name }
+        PhoneAppCategory.entries
+            .filter { it != PhoneAppCategory.ALL && it != PhoneAppCategory.INTEGRATED }
+            .map { it.name }
 
     /** Loads cached AI categories into [overrides] on IO without making any network call. */
     suspend fun loadCache(context: Context): Map<String, PhoneAppCategory> = withContext(Dispatchers.IO) {
@@ -149,7 +151,9 @@ object PhoneAppAiCategorizer {
         val valid = HashMap<String, PhoneAppCategory>()
         for ((pkg, entry) in cache) {
             val installed = currentVersions[pkg] ?: continue
-            if (installed >= 0L && entry.versionCode == installed && entry.category != PhoneAppCategory.ALL) {
+            if (installed >= 0L && entry.versionCode == installed &&
+                entry.category != PhoneAppCategory.ALL && entry.category != PhoneAppCategory.INTEGRATED
+            ) {
                 valid[pkg] = entry.category
             }
         }
@@ -168,7 +172,7 @@ object PhoneAppAiCategorizer {
     ): Map<String, PhoneAppCategory> {
         if (rawJson.isBlank() || allowedPackages.isEmpty()) return emptyMap()
         val unwrapped = unwrapChatCompletionContent(rawJson)
-        val cleaned = extractJsonObject(stripThinkingAndFences(unwrapped)) ?: return emptyMap()
+        val cleaned = LlmJsonExtractor.extractBalancedJson(unwrapped) ?: return emptyMap()
         return runCatching {
             val obj = JSONObject(cleaned)
             val result = LinkedHashMap<String, PhoneAppCategory>()
@@ -178,7 +182,7 @@ object PhoneAppAiCategorizer {
                 if (pkg !in allowedPackages) continue
                 val catRaw = obj.optString(pkg, "").trim().uppercase(Locale.US)
                 val cat = PhoneAppCategory.entries.firstOrNull {
-                    it != PhoneAppCategory.ALL && it.name == catRaw
+                    it != PhoneAppCategory.ALL && it != PhoneAppCategory.INTEGRATED && it.name == catRaw
                 } ?: continue
                 result[pkg] = cat
             }
@@ -197,7 +201,7 @@ object PhoneAppAiCategorizer {
                 val obj = root.optJSONObject(pkg) ?: continue
                 val catName = obj.optString("c", "").trim().uppercase(Locale.US)
                 val cat = PhoneAppCategory.entries.firstOrNull {
-                    it != PhoneAppCategory.ALL && it.name == catName
+                    it != PhoneAppCategory.ALL && it != PhoneAppCategory.INTEGRATED && it.name == catName
                 } ?: continue
                 val ver = obj.optLong("v", -1L)
                 map[pkg] = CachedAppCategory(category = cat, versionCode = ver)
@@ -241,30 +245,22 @@ object PhoneAppAiCategorizer {
                 "Return ONLY a flat JSON object mapping package name to category name. No markdown, no explanations."
         val userPrompt = appsArray.toString()
 
-        val payload = JSONObject()
-            .put("model", "auto/fast")
-            .put("temperature", 0.1)
-            .put("max_tokens", 450)
-            .put(
-                "messages",
-                JSONArray()
-                    .put(JSONObject().put("role", "system").put("content", systemPrompt))
-                    .put(JSONObject().put("role", "user").put("content", userPrompt)),
-            )
-            .toString()
-            .toRequestBody(JSON_MEDIA)
-
-        val reqBuilder = Request.Builder().url("$baseUrl/chat/completions").post(payload)
-        if (apiKey.isNotBlank()) reqBuilder.header("Authorization", "Bearer $apiKey")
         return runCatching {
-            httpClient.newCall(reqBuilder.build()).execute().use { resp ->
-                if (!resp.isSuccessful) {
-                    FaserfLogger.w("PhoneAppAiCategorizer", "OmniRoute returned HTTP ${resp.code}")
-                    null
-                } else {
-                    resp.body?.string()
-                }
-            }
+            omniRouteClient.completeBlocking(
+                OmniRouteChatRequest(
+                    endpointUrl = baseUrl,
+                    apiKey = apiKey.takeIf { it.isNotBlank() },
+                    role = OmniRouteCascadeRole.FAST,
+                    systemPrompt = systemPrompt,
+                    userPrompt = userPrompt,
+                    temperature = 0.1,
+                    maxTokens = 450,
+                    sessionSource = "phone-app-categorizer",
+                    stripThinkTags = true,
+                    stripMarkdownFences = true,
+                    useCache = false,
+                ),
+            ).content
         }.onFailure { err ->
             FaserfLogger.w("PhoneAppAiCategorizer", "OmniRoute classification request failed: ${err.message}")
         }.getOrNull()
@@ -273,25 +269,9 @@ object PhoneAppAiCategorizer {
     private fun unwrapChatCompletionContent(raw: String): String = runCatching {
         val trimmed = raw.trim()
         if (!trimmed.startsWith("{")) return@runCatching trimmed
-        val root = JSONObject(trimmed)
-        val choices = root.optJSONArray("choices") ?: return@runCatching trimmed
-        val first = choices.optJSONObject(0) ?: return@runCatching trimmed
-        first.optJSONObject("message")?.optString("content", trimmed) ?: trimmed
+        if (!trimmed.contains("\"choices\"")) return@runCatching trimmed
+        LlmJsonExtractor.extractContentFromResponseJson(trimmed, stripThinking = true).ifBlank { trimmed }
     }.getOrDefault(raw)
-
-    private fun stripThinkingAndFences(raw: String): String {
-        val noThink = THINK_CLOSED_REGEX.replace(raw, "")
-            .let { THINK_LEADING_REGEX.replace(it, "") }
-            .trim()
-        return FENCE_REGEX.find(noThink)?.groupValues?.getOrNull(1)?.trim() ?: noThink
-    }
-
-    private fun extractJsonObject(text: String): String? {
-        val start = text.indexOf('{')
-        val end = text.lastIndexOf('}')
-        if (start < 0 || end <= start) return null
-        return text.substring(start, end + 1)
-    }
 
     private fun readVersionCode(context: Context, packageName: String): Long = runCatching {
         val info = context.packageManager.getPackageInfo(packageName, 0)

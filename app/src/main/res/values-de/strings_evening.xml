@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="evening_preset_all">Alle</string>
+    <string name="evening_preset_new_episodes">Neue Folgen (30d)</string>
+    <string name="evening_preset_quick_anime">20m Anime</string>
+    <string name="evening_preset_binge">Binge-Serie</string>
+    <string name="evening_preset_movie_night">Filmabend</string>
+    <string name="evening_preset_hidden_gems">Hidden Gems</string>
+    <string name="evening_preset_surprise">Überrasch mich</string>
+    <string name="evening_weekly_digest">Weekly Digest</string>
+    <string name="evening_weekly_digest_title">Dein Wochen-Digest</string>
+    <string name="evening_weekly_digest_empty">Noch kein Digest verfügbar. Verbinde Jellyfin StreamHub für wöchentliche Highlights.</string>
+    <string name="evening_badge_new_ep">+%1$d NEU</string>
+    <string name="evening_badge_new_single">NEUE FOLGE</string>
+    <string name="evening_seerr_hint">Anfragen · StreamHub · Ausblenden</string>
+    <string name="evening_dismiss_done">Empfehlung ausgeblendet</string>
+    <string name="evening_close">Schließen</string>
+    <string name="evening_empty_filter">Aktuell keine Treffer für diesen Filter.</string>
+</resources>

@@ -1,16 +1,16 @@
 package de.faserf.common
 
+import de.faserf.aitransport.DiskCoalescingAiCache
+import de.faserf.aitransport.OmniRouteCascadeRole
+import de.faserf.aitransport.OmniRouteChatRequest
+import de.faserf.aitransport.OmniRouteClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
-import java.util.concurrent.TimeUnit
 
 data class SmartFeedAction(
     val id: String,
@@ -40,7 +40,15 @@ data class SmartFeedCard(
  * Cards attach artwork/icons, quick actions, and scannable QR payloads for interactive TV hero display.
  */
 object SmartFeedEngine {
+    /** Closed-loop evening preset learned from PG18 `semantic_preferences`. */
+    @Volatile
+    var preferredEveningPreset: String = ""
+
     private val http = de.faserf.ecosystem.http.FaserfHttpPool.client(connectTimeoutMs = 4_000, readTimeoutMs = 6_000)
+    private val omniClient = OmniRouteClient(
+        httpClient = http,
+        cache = DiskCoalescingAiCache(defaultTtlSeconds = 1800L, maxEntries = 24),
+    )
 
     fun buildLocalFeed(
         cfg: FaserfRuntimeConfig,
@@ -61,7 +69,12 @@ object SmartFeedEngine {
         val heroTitle = when (period) {
             "MORNING" -> if (isPhone) "Morning briefing & commute" else "Good morning — TV briefing"
             "AFTERNOON" -> if (isPhone) "Quick controls & media" else "Afternoon mix & live TV"
-            "EVENING" -> "Cinema & relaxing mood"
+            "EVENING" -> when (preferredEveningPreset) {
+                "quick_anime" -> "Evening anime picks ready"
+                "binge_series" -> "Continue your evening series"
+                "movie_night" -> "Cinema & movie night mood"
+                else -> "Cinema & relaxing mood"
+            }
             else -> "Night mode — quiet ambient"
         }
         val haQr = cfg.haUrl.trimEnd('/').takeIf { it.isNotBlank() }?.let { "$it${cfg.haDashboardPath}" }.orEmpty()
@@ -250,30 +263,19 @@ object SmartFeedEngine {
         if (base.isBlank() || cfg.omniRouteApiKey.isBlank()) return@withContext null
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val device = if (isPhone) "Android smartphone" else "Android TV"
-        val body = JSONObject()
-            .put("model", "auto/fast")
-            .put("max_tokens", 32)
-            .put(
-                "messages",
-                JSONArray().put(
-                    JSONObject()
-                        .put("role", "user")
-                        .put("content", "One short 5-word smart home or media suggestion for $device at ${hour}:00. Plain text only."),
-                ),
-            )
-            .toString()
-            .toRequestBody("application/json".toMediaType())
+        val request = OmniRouteChatRequest(
+            endpointUrl = base,
+            apiKey = cfg.omniRouteApiKey.trim(),
+            role = OmniRouteCascadeRole.FAST,
+            modelOverride = listOf("auto/fast"),
+            userPrompt = "One short 5-word smart home or media suggestion for $device at ${hour}:00. Plain text only.",
+            maxTokens = 32,
+            sessionSource = "smart_feed",
+            stripThinkTags = true,
+            cacheTtlSeconds = 1800L,
+        )
         try {
-            val req = Request.Builder()
-                .url("$base/chat/completions")
-                .header("Authorization", "Bearer ${cfg.omniRouteApiKey}")
-                .post(body)
-                .build()
-            http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@use null
-                val choices = JSONObject(resp.body?.string().orEmpty()).optJSONArray("choices") ?: return@use null
-                choices.optJSONObject(0)?.optJSONObject("message")?.optString("content")?.trim()?.take(60)?.ifBlank { null }
-            }
+            omniClient.complete(request).getOrNull()?.content?.trim()?.take(60)?.ifBlank { null }
         } catch (e: CancellationException) {
             throw e
         } catch (err: Exception) {

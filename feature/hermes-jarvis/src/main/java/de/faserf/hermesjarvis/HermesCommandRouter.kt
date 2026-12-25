@@ -1,16 +1,12 @@
 package de.faserf.hermesjarvis
 
+import de.faserf.aitransport.OmniRouteCascadeRole
+import de.faserf.aitransport.OmniRouteChatRequest
+import de.faserf.aitransport.OmniRouteClient
 import de.faserf.common.FaserfRuntimeConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONArray
-import org.json.JSONObject
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 data class HermesActionChip(
     val label: String,
@@ -33,8 +29,11 @@ data class HermesCommandResult(
  * in < 50ms locally without waiting on any remote LLM round-trip.
  */
 object HermesCommandRouter {
-    private val http by lazy {
-        de.faserf.ecosystem.http.FaserfHttpPool.client(connectTimeoutMs = 4_000, readTimeoutMs = 6_000)
+    private val omniRouteClient by lazy {
+        OmniRouteClient(
+            httpClient = de.faserf.ecosystem.http.FaserfHttpPool.client(connectTimeoutMs = 4_000, readTimeoutMs = 6_000),
+            maxRetriesPerModel = 1,
+        )
     }
 
     private val openPrefixes = listOf("öffne ", "oeffne ", "offne ", "open ", "starte ", "start ", "launch ", "zeig ", "show ")
@@ -323,35 +322,19 @@ object HermesCommandRouter {
         val base = cfg.omniRouteUrl.trimEnd('/')
         val apiKey = cfg.omniRouteApiKey.trim()
         if (base.isNotBlank()) {
-            val reply = runCatching {
-                val payload = JSONObject()
-                    .put("model", "auto/fast")
-                    .put("max_tokens", 160)
-                    .put(
-                        "messages",
-                        JSONArray()
-                            .put(
-                                JSONObject()
-                                    .put("role", "system")
-                                    .put("content", "You are Hermes TV Assistant. Reply concisely in <= 3 short bullet lines matching the user's language (DE/EN). Context: $contextSummary"),
-                            )
-                            .put(JSONObject().put("role", "user").put("content", query)),
-                    )
-                val req = Request.Builder()
-                    .url("$base/chat/completions")
-                    .apply { if (apiKey.isNotBlank()) header("Authorization", "Bearer $apiKey") }
-                    .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
-                    .build()
-                http.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) return@use null
-                    JSONObject(resp.body?.string().orEmpty())
-                        .optJSONArray("choices")
-                        ?.optJSONObject(0)
-                        ?.optJSONObject("message")
-                        ?.optString("content")
-                        ?.trim()
-                }
-            }.getOrNull()
+            val reply = omniRouteClient.complete(
+                OmniRouteChatRequest(
+                    endpointUrl = base,
+                    apiKey = apiKey.takeIf { it.isNotBlank() },
+                    role = OmniRouteCascadeRole.FAST,
+                    systemPrompt = "You are Hermes TV Assistant. Reply concisely in <= 3 short bullet lines matching the user's language (DE/EN). Context: $contextSummary",
+                    userPrompt = query,
+                    maxTokens = 160,
+                    sessionSource = "hermes-tv-router",
+                    stripThinkTags = true,
+                    useCache = false,
+                ),
+            ).getOrNull()?.content?.trim()
             if (!reply.isNullOrBlank()) return@withContext reply
         }
         null

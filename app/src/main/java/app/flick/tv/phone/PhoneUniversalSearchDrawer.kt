@@ -57,6 +57,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.flick.tv.R
 import app.flick.tv.apps.AppEntry
+import app.flick.tv.apps.VirtualAppCatalogueBuilder
 import app.flick.tv.homeassistant.HaControl
 import de.faserf.designsystem.motion.FaserfMotion
 import de.faserf.hamqtt.PhoneNotificationBadge
@@ -128,9 +129,13 @@ fun PhoneUniversalSearchDrawer(
     val aiOverrides by PhoneAppAiCategorizer.overrides.collectAsState()
 
     val personalApps = remember(apps) {
-        DuplicateMediaAppLabeler.disambiguateOriginalMediaApps(apps.filter { !it.isWorkProfile && !it.isPrivateSpace })
+        VirtualAppCatalogueBuilder.sortCatalogueAlpha(
+            DuplicateMediaAppLabeler.disambiguateOriginalMediaApps(apps.filter { !it.isWorkProfile && !it.isPrivateSpace }),
+        )
     }
-    val workApps = remember(apps) { apps.filter { it.isWorkProfile } }
+    val workApps = remember(apps) {
+        VirtualAppCatalogueBuilder.sortCatalogueAlpha(apps.filter { it.isWorkProfile })
+    }
     val privateApps = remember(apps) { apps.filter { it.isPrivateSpace } }
     val workProfile = remember(profiles) { profiles.firstOrNull { it.kind == UserProfileKind.WORK } }
     val privateProfile = remember(profiles) { profiles.firstOrNull { it.kind == UserProfileKind.PRIVATE_SPACE } }

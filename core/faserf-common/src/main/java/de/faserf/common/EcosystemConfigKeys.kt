@@ -117,7 +117,7 @@ object EcosystemConfigKeys {
         SettingSpec("google_home_gemini_voice_enabled", SettingType.Bool, "true", description = "Enable Gemini for Home voice and natural-language control", store = "ecosystem"),
         SettingSpec("google_home_source_mode", SettingType.String, "merged", description = "Smart home source filter: merged, google_home, or home_assistant", store = "ecosystem"),
         SettingSpec("plugin_auto_sync_enabled", SettingType.Bool, "true", description = "Keep plugins and audio extensions synced via Launcher Login", store = "ecosystem"),
-    ) + ModularMediaNavConfig.SPECS + RecommendationConfig.SPECS + DynamicWallpaperConfig.SPECS
+    ) + ModularMediaNavConfig.SPECS + RecommendationConfig.SPECS + DynamicWallpaperConfig.SPECS + LauncherSoundscapeConfig.SPECS
 
     private val byKey: Map<String, SettingSpec> = SPECS.associateBy { it.key }
     fun specFor(key: String): SettingSpec? = byKey[key]
@@ -231,6 +231,7 @@ object EcosystemConfigKeys {
         else -> ModularMediaNavConfig.getValue(c.modularNav, key)
             ?: RecommendationConfig.getValue(c.recommendation, key)
             ?: DynamicWallpaperConfig.getValue(c.dynamicWallpaper, key)
+            ?: LauncherSoundscapeConfig.getValue(c, key)
     }
 
     fun getRedacted(c: FaserfRuntimeConfig, key: String): Any? {

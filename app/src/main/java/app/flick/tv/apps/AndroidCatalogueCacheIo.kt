@@ -7,10 +7,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-internal fun persistCatalogueMetadata(context: Context, entries: List<AppEntry>) {
+internal fun persistCatalogueMetadata(
+    context: Context,
+    entries: List<AppEntry>,
+    versionMeta: Map<String, Pair<Long, Long>> = emptyMap(),
+) {
     runCatching {
         val arr = JSONArray()
         entries.forEach { e ->
+            val meta = versionMeta[e.packageName]
             arr.put(
                 JSONObject()
                     .put("p", e.packageName)
@@ -23,7 +28,13 @@ internal fun persistCatalogueMetadata(context: Context, entries: List<AppEntry>)
                     .put("cn", e.componentName)
                     .put("wk", e.isWorkProfile)
                     .put("pr", e.isPrivateSpace)
-                    .put("ar", e.isArchived),
+                    .put("ar", e.isArchived)
+                    .apply {
+                        if (meta != null) {
+                            put("vc", meta.first)
+                            put("lut", meta.second)
+                        }
+                    },
             )
         }
         val metaFile = File(context.filesDir, "app_catalogue_meta_v1.json")

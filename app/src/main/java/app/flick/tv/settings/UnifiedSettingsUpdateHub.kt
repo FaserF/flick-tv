@@ -134,6 +134,22 @@ internal fun buildUnifiedUpdateHubGroups(
                 badge = if (hasLauncherUpdate) SettingsBadge("v${updateState.release?.version.orEmpty()}", SettingsTone.PRIMARY) else SettingsBadge("OTA", SettingsTone.INFO),
                 onClick = onOpenUpdates,
             ),
+            SettingsEntry.Action(
+                id = "open_whats_new",
+                title = "What's New (v${BuildConfig.VERSION_NAME})",
+                summary = "View release date, changelog & permission delta check",
+                iconKey = "notifications",
+                iconTint = SettingsTone.TEAL,
+                onClick = { app?.ecosystem?.openOverlay(EcosystemOverlay.AppUpdated(BuildConfig.VERSION_NAME)) },
+            ),
+            SettingsEntry.Action(
+                id = "open_setup_wizard",
+                title = "Setup Wizard & Permission Matrix",
+                summary = "Review all categorized permissions, Why/How guides & 1-Tap Auto-Grant",
+                iconKey = "shield",
+                iconTint = SettingsTone.PRIMARY,
+                onClick = { app?.ecosystem?.openOverlay(EcosystemOverlay.SetupWizard) },
+            ),
         ),
     )
 

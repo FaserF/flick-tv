@@ -82,9 +82,27 @@ class DesktopScreensTest {
 
         composeRule.onAllNodesWithTag("route/settings").onFirst().assertExists()
         composeRule.onNodeWithTag("route/active/settings").assertExists()
+
+        // Verify all 5 canonical SettingsTopPillarSpec pillars are rendered.
+        for (pillarId in listOf("os_settings", "launcher_settings", "in_app_settings", "updates", "about")) {
+            composeRule.onNodeWithTag("pillar/$pillarId").assertExists()
+        }
+        composeRule.onNodeWithTag("settings/windows_deeplinks").assertExists()
+
+        composeRule.onNodeWithTag("pillar/launcher_settings").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("setting/forceTvMode").assertExists()
         composeRule.onNodeWithTag("setting/cinema.autoFrameRate").assertExists()
+
+        composeRule.onNodeWithTag("pillar/updates").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("action/update.check").assertExists()
+
+        composeRule.onNodeWithTag("pillar/about").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings/about_card").assertExists()
+        composeRule.onNodeWithTag("about/repo").assertExists()
+        composeRule.onNodeWithTag("about/docs").assertExists()
     }
 
     private fun maybeCaptureGolden(name: String) {

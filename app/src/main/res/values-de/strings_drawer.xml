@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="all_apps_filter_integrated">Integrierte Apps</string>
+    <string name="phone_cat_integrated">Integriert</string>
+</resources>

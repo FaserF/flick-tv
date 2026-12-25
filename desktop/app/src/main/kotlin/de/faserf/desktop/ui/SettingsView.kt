@@ -3,6 +3,8 @@ package de.faserf.desktop.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,7 +39,9 @@ import de.faserf.desktop.DesktopCache
 import de.faserf.desktop.i18n.DesktopI18n
 import de.faserf.desktop.i18n.LocalDesktopI18n
 import de.faserf.desktop.i18n.tr
+import de.faserf.desktop.shell.DesktopSettingsPillarId
 import de.faserf.desktop.shell.FaserfHeroBanner
+import de.faserf.desktop.shell.SettingsTopPillarSpec
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopHotkeyConfig
 import de.faserf.desktop.state.DesktopPreferences
@@ -49,13 +53,22 @@ import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
 
-/** Unified Desktop Settings: Cinema, shaders, HDR/WASAPI, interactive hotkeys, relay/account, JSON file dialog, and updater. */
+/**
+ * Unified Desktop Settings organized by the canonical 5 pillars from [SettingsTopPillarSpec]:
+ * 1. Windows Settings (`ms-settings:` deep links, permissions, autostart)
+ * 2. Launcher Settings (wallpaper style, language, TV/display/HDR/audio/mpv, hotkeys, backup)
+ * 3. In-App Settings (Media Hub, Seerr, Account Sync, MQTT, Cast peers, Plugin Store)
+ * 4. Updates (Appcast updater & GitHub releases link)
+ * 5. About (Version, Release Date, Repo & Docs links via `FaserfGithubLinks`)
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsView(state: DesktopUiState, controller: DesktopAppController) {
     val cinema = state.preferences.cinema
     val pairedPeers by controller.cast.pairedPeers.collectAsState()
     val i18nBundle = LocalDesktopI18n.current
     val scope = rememberCoroutineScope()
+    var activePillar by remember { mutableStateOf(DesktopSettingsPillarId.OS_SETTINGS) }
     var mediaHubUrl by remember(state.preferences.mediaHubBaseUrl) { mutableStateOf(state.preferences.mediaHubBaseUrl) }
     var accountUrl by remember(state.preferences.launcherAccountBaseUrl) { mutableStateOf(state.preferences.launcherAccountBaseUrl) }
     var accountToken by remember { mutableStateOf(controller.getSecret("launcher_bearer_token")) }
@@ -98,217 +111,257 @@ fun SettingsView(state: DesktopUiState, controller: DesktopAppController) {
             leadingIcon = Icons.Default.Settings,
         )
 
-        de.faserf.desktop.style.DesktopWallpaperStylePanel()
-
-        if (de.faserf.desktop.windows.WindowsAutostart.isWindows()) {
-            var autostartEnabled by remember { mutableStateOf(de.faserf.desktop.windows.WindowsAutostart.isEnabled()) }
-            var autostartCmd by remember { mutableStateOf(de.faserf.desktop.windows.WindowsAutostart.currentCommand().orEmpty()) }
-            GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(tr("desk_autostart_title"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
-                        Text(
-                            if (autostartEnabled && autostartCmd.isNotBlank()) "Autostart: $autostartCmd"
-                            else tr("desk_autostart_subtitle"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = DesktopColors.TextMuted,
-                        )
-                    }
-                    Switch(
-                        checked = autostartEnabled,
-                        onCheckedChange = { enabled ->
-                            if (de.faserf.desktop.windows.WindowsAutostart.setEnabled(enabled)) {
-                                autostartEnabled = enabled
-                                autostartCmd = de.faserf.desktop.windows.WindowsAutostart.currentCommand().orEmpty()
-                            }
-                        },
-                    )
-                }
-            }
-        }
-
-        GlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(tr("desk_language_title"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((mode, labelKey) in listOf(
-                        DesktopI18n.MODE_SYSTEM to "desk_language_system",
-                        DesktopI18n.MODE_EN to "desk_language_en",
-                        DesktopI18n.MODE_DE to "desk_language_de",
-                    )) {
-                        ProviderPill(tr(labelKey), selected = DesktopI18n.normalizeMode(state.preferences.language) == mode) {
-                            controller.updatePreferences { it.copy(language = mode) }
-                        }
-                    }
-                }
-            }
-        }
-
-        GlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(tr("desk_display_engine_audio"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
-                ToggleRow(tr("desk_toggle_tv_mode"), state.preferences.forceTvMode, tag = "setting/forceTvMode") { controller.toggleForceTvMode() }
-                ToggleRow(tr("desk_toggle_afr"), cinema.autoFrameRate, tag = "setting/cinema.autoFrameRate") { v -> controller.updateCinemaSettings { it.copy(autoFrameRate = v) } }
-                ToggleRow(tr("desk_toggle_res"), cinema.matchDisplayResolution, tag = "setting/cinema.matchDisplayResolution") { v -> controller.updateCinemaSettings { it.copy(matchDisplayResolution = v) } }
-                ToggleRow(tr("desk_toggle_dv"), cinema.dolbyVisionEnabled, tag = "setting/cinema.dolbyVisionEnabled") { v -> controller.updateCinemaSettings { it.copy(dolbyVisionEnabled = v) } }
-                ToggleRow(tr("desk_toggle_tonemap"), cinema.hdrToSdrToneMapping, tag = "setting/cinema.hdrToSdrToneMapping") { v -> controller.updateCinemaSettings { it.copy(hdrToSdrToneMapping = v) } }
-                ToggleRow(tr("desk_toggle_passthrough"), cinema.audioPassthroughEnabled, tag = "setting/cinema.audioPassthroughEnabled") { v -> controller.updateCinemaSettings { it.copy(audioPassthroughEnabled = v) } }
-                ToggleRow(tr("desk_toggle_downmix"), cinema.downmixNormalize, tag = "setting/cinema.downmixNormalize") { v -> controller.updateCinemaSettings { it.copy(downmixNormalize = v) } }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (preset in ShaderPreset.entries) {
-                        ProviderPill(preset.label, selected = cinema.shaderPreset == preset) {
-                            controller.updateCinemaSettings { it.copy(shaderPreset = preset) }
-                        }
-                    }
-                }
-                OutlinedTextField(value = mpvConf, onValueChange = { mpvConf = it }, label = { Text(tr("desk_custom_mpv_conf")) }, modifier = Modifier.fillMaxWidth(), maxLines = 4)
-                Button(onClick = { controller.updateCinemaSettings { it.copy(mpvCustomConfig = mpvConf) } }) { Text(tr("desk_save_mpv")) }
-            }
-        }
-
-        GlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(tr("desk_media_hub_music"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
-                OutlinedTextField(value = mediaHubUrl, onValueChange = { mediaHubUrl = it }, label = { Text(tr("desk_media_hub_url")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = seerrUrl, onValueChange = { seerrUrl = it }, label = { Text(tr("desk_seerr_url")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = accountUrl, onValueChange = { accountUrl = it }, label = { Text(tr("desk_account_sync_url")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = accountToken, onValueChange = { accountToken = it }, label = { Text(tr("desk_account_bearer_token")) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = mqttHost, onValueChange = { mqttHost = it }, label = { Text(tr("desk_mqtt_host")) }, singleLine = true, modifier = Modifier.weight(0.5f))
-                    OutlinedTextField(value = mqttPort, onValueChange = { mqttPort = it }, label = { Text(tr("desk_mqtt_port")) }, singleLine = true, modifier = Modifier.weight(0.2f))
-                    OutlinedTextField(value = mqttUser, onValueChange = { mqttUser = it }, label = { Text(tr("desk_username")) }, singleLine = true, modifier = Modifier.weight(0.3f))
-                }
-                OutlinedTextField(value = mqttPass, onValueChange = { mqttPass = it }, label = { Text(tr("desk_mqtt_password")) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
-                Button(onClick = {
-                    controller.updatePreferences {
-                        it.copy(
-                            mediaHubBaseUrl = mediaHubUrl.trim(),
-                            seerrBaseUrl = seerrUrl.trim(),
-                            launcherAccountBaseUrl = accountUrl.trim(),
-                            mqttHost = mqttHost.trim(),
-                            mqttPort = mqttPort.toIntOrNull()?.coerceIn(1, 65535) ?: 1883,
-                            mqttUsername = mqttUser.trim(),
-                        )
-                    }
-                    controller.saveSecret("launcher_bearer_token", accountToken)
-                    controller.saveSecret("mqtt_password", mqttPass)
-                    scope.launch { controller.reconnectRelay() }
-                }) { Text(tr("desk_save_url")) }
-            }
-        }
-
-        GlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(tr("desk_hotkeys_presets"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
-                val hk = state.preferences.hotkeys
-                val currentBindings = mapOf(
-                    "playPause" to hk.playPause, "toggleFullscreen" to hk.toggleFullscreen,
-                    "seekBackward" to hk.seekBackward, "seekForward" to hk.seekForward,
-                    "volumeUp" to hk.volumeUp, "volumeDown" to hk.volumeDown,
-                    "toggleMute" to hk.toggleMute, "back" to hk.back,
-                    "openSearch" to hk.openSearch, "openSettings" to hk.openSettings,
-                    "toggleTvMode" to hk.toggleTvMode, "toggleCast" to hk.toggleCast,
-                )
-                for ((actionId, label) in DesktopHotkeyConfig.ACTION_IDS) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(label, color = DesktopColors.TextPrimary, style = MaterialTheme.typography.bodySmall)
-                        OutlinedButton(onClick = { capturingAction = if (capturingAction == actionId) null else actionId }) {
-                            Text(if (capturingAction == actionId) tr("desk_hotkey_press") else currentBindings[actionId].orEmpty())
-                        }
-                    }
-                }
-                OutlinedButton(onClick = { controller.updatePreferences { it.copy(hotkeys = DesktopHotkeyConfig()) } }) { Text(tr("desk_reset_hotkeys")) }
-            }
-        }
-
-        GlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(tr("desk_updates_title"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(value = updateFeedUrl, onValueChange = { updateFeedUrl = it }, label = { Text(tr("desk_update_feed_url")) }, singleLine = true, modifier = Modifier.weight(1f))
-                    Button(modifier = Modifier.testTag("action/update.check"), enabled = updateFeedUrl.isNotBlank(), onClick = {
-                        controller.updatePreferences { it.copy(updateFeedUrl = updateFeedUrl.trim()) }
-                        scope.launch {
-                            runCatching {
-                                val updater = WindowsUpdater(
-                                    currentBuild = 1L,
-                                    feedUrl = updateFeedUrl.trim(),
-                                    publicKey = "",
-                                    directory = DesktopCache.dataDirectory().resolve("updates"),
-                                    installerName = de.faserf.desktop.windows.LauncherWindowsSupport.INSTALLER_NAME,
-                                )
-                                updater.check()
-                            }.onSuccess { item ->
-                                availableUpdate = item
-                                updateStatus = item?.let { i18nBundle.get("desk_update_found", it.version) } ?: i18nBundle.get("desk_update_up_to_date")
-                            }.onFailure { err -> updateStatus = err.message.orEmpty() }
-                        }
-                    }) { Text(tr("desk_check_updates")) }
-                }
-                availableUpdate?.let { upd ->
-                    Button(onClick = {
-                        scope.launch {
-                            runCatching {
-                                val updater = WindowsUpdater(
-                                    currentBuild = 1L,
-                                    feedUrl = updateFeedUrl.trim(),
-                                    publicKey = "",
-                                    directory = DesktopCache.dataDirectory().resolve("updates"),
-                                    installerName = de.faserf.desktop.windows.LauncherWindowsSupport.INSTALLER_NAME,
-                                )
-                                updater.install(upd) { p -> updateProgress = p }
-                            }.onFailure { err -> updateStatus = err.message.orEmpty() }
-                        }
-                    }) { Text(tr("desk_install_update", upd.version)) }
-                }
-                updateProgress?.let { p -> LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth()) }
-                if (updateStatus.isNotBlank()) Text(updateStatus, color = DesktopColors.AccentSecondary, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-
-        GlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("${tr("desk_paired_cast")} (${pairedPeers.size})", fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
-                if (pairedPeers.isEmpty()) {
-                    Text(tr("desk_no_paired"), color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
+        // Canonical 5-pillar top navigation from SettingsTopPillarSpec.
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().testTag("settings/pillars"),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            for (pillar in SettingsTopPillarSpec.desktopPillars.sortedBy { it.id.order }) {
+                val selected = activePillar == pillar.id
+                if (selected) {
+                    Button(
+                        modifier = Modifier.testTag("pillar/${pillar.id.wireId}"),
+                        onClick = { activePillar = pillar.id },
+                    ) { Text(pillar.label) }
                 } else {
-                    for (peer in pairedPeers) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(peer.peerName, color = DesktopColors.TextPrimary)
-                            OutlinedButton(onClick = { controller.cast.unpair(peer.peerId) }) { Text(tr("desk_unpair")) }
-                        }
-                    }
+                    OutlinedButton(
+                        modifier = Modifier.testTag("pillar/${pillar.id.wireId}"),
+                        onClick = { activePillar = pillar.id },
+                    ) { Text(pillar.label) }
                 }
             }
         }
 
-        PluginStoreView(controller = controller)
-
-        WindowsPermissionsPanel(preferences = state.preferences, controller = controller)
-
-        GlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(tr("desk_backup_credits"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = {
-                        backupStatus = exportSettingsWithDialog(state.preferences.exportJson())
-                    }) { Text(tr("desk_export_json")) }
-                    OutlinedButton(onClick = {
-                        val imported = importSettingsWithDialog()
-                        if (imported != null) {
-                            controller.updatePreferences { imported }
-                            backupStatus = i18nBundle.get("desk_import_ok")
-                        } else {
-                            backupStatus = i18nBundle.get("desk_import_cancelled")
+        when (activePillar) {
+            DesktopSettingsPillarId.OS_SETTINGS -> {
+                WindowsSettingsDeepLinksCard()
+                if (de.faserf.desktop.windows.WindowsAutostart.isWindows()) {
+                    var autostartEnabled by remember { mutableStateOf(de.faserf.desktop.windows.WindowsAutostart.isEnabled()) }
+                    var autostartCmd by remember { mutableStateOf(de.faserf.desktop.windows.WindowsAutostart.currentCommand().orEmpty()) }
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(tr("desk_autostart_title"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
+                                Text(
+                                    if (autostartEnabled && autostartCmd.isNotBlank()) "Autostart: $autostartCmd"
+                                    else tr("desk_autostart_subtitle"),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = DesktopColors.TextMuted,
+                                )
+                            }
+                            Switch(
+                                checked = autostartEnabled,
+                                onCheckedChange = { enabled ->
+                                    if (de.faserf.desktop.windows.WindowsAutostart.setEnabled(enabled)) {
+                                        autostartEnabled = enabled
+                                        autostartCmd = de.faserf.desktop.windows.WindowsAutostart.currentCommand().orEmpty()
+                                    }
+                                },
+                            )
                         }
-                    }) { Text(tr("desk_import_json")) }
+                    }
                 }
-                if (backupStatus.isNotBlank()) Text(backupStatus, color = DesktopColors.AccentSecondary, style = MaterialTheme.typography.bodySmall)
-                Text(tr("desk_credits_line"), color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
+                WindowsPermissionsPanel(preferences = state.preferences, controller = controller)
+            }
+
+            DesktopSettingsPillarId.LAUNCHER_SETTINGS -> {
+                de.faserf.desktop.style.DesktopWallpaperStylePanel()
+
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(tr("desk_language_title"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for ((mode, labelKey) in listOf(
+                                DesktopI18n.MODE_SYSTEM to "desk_language_system",
+                                DesktopI18n.MODE_EN to "desk_language_en",
+                                DesktopI18n.MODE_DE to "desk_language_de",
+                            )) {
+                                ProviderPill(tr(labelKey), selected = DesktopI18n.normalizeMode(state.preferences.language) == mode) {
+                                    controller.updatePreferences { it.copy(language = mode) }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(tr("desk_display_engine_audio"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
+                        ToggleRow(tr("desk_toggle_tv_mode"), state.preferences.forceTvMode, tag = "setting/forceTvMode") { controller.toggleForceTvMode() }
+                        ToggleRow(tr("desk_toggle_afr"), cinema.autoFrameRate, tag = "setting/cinema.autoFrameRate") { v -> controller.updateCinemaSettings { it.copy(autoFrameRate = v) } }
+                        ToggleRow(tr("desk_toggle_res"), cinema.matchDisplayResolution, tag = "setting/cinema.matchDisplayResolution") { v -> controller.updateCinemaSettings { it.copy(matchDisplayResolution = v) } }
+                        ToggleRow(tr("desk_toggle_dv"), cinema.dolbyVisionEnabled, tag = "setting/cinema.dolbyVisionEnabled") { v -> controller.updateCinemaSettings { it.copy(dolbyVisionEnabled = v) } }
+                        ToggleRow(tr("desk_toggle_tonemap"), cinema.hdrToSdrToneMapping, tag = "setting/cinema.hdrToSdrToneMapping") { v -> controller.updateCinemaSettings { it.copy(hdrToSdrToneMapping = v) } }
+                        ToggleRow(tr("desk_toggle_passthrough"), cinema.audioPassthroughEnabled, tag = "setting/cinema.audioPassthroughEnabled") { v -> controller.updateCinemaSettings { it.copy(audioPassthroughEnabled = v) } }
+                        ToggleRow(tr("desk_toggle_downmix"), cinema.downmixNormalize, tag = "setting/cinema.downmixNormalize") { v -> controller.updateCinemaSettings { it.copy(downmixNormalize = v) } }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (preset in ShaderPreset.entries) {
+                                ProviderPill(preset.label, selected = cinema.shaderPreset == preset) {
+                                    controller.updateCinemaSettings { it.copy(shaderPreset = preset) }
+                                }
+                            }
+                        }
+                        OutlinedTextField(value = mpvConf, onValueChange = { mpvConf = it }, label = { Text(tr("desk_custom_mpv_conf")) }, modifier = Modifier.fillMaxWidth(), maxLines = 4)
+                        Button(onClick = { controller.updateCinemaSettings { it.copy(mpvCustomConfig = mpvConf) } }) { Text(tr("desk_save_mpv")) }
+                    }
+                }
+
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(tr("desk_hotkeys_presets"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
+                        val hk = state.preferences.hotkeys
+                        val currentBindings = mapOf(
+                            "playPause" to hk.playPause, "toggleFullscreen" to hk.toggleFullscreen,
+                            "seekBackward" to hk.seekBackward, "seekForward" to hk.seekForward,
+                            "volumeUp" to hk.volumeUp, "volumeDown" to hk.volumeDown,
+                            "toggleMute" to hk.toggleMute, "back" to hk.back,
+                            "openSearch" to hk.openSearch, "openSettings" to hk.openSettings,
+                            "toggleTvMode" to hk.toggleTvMode, "toggleCast" to hk.toggleCast,
+                        )
+                        for ((actionId, label) in DesktopHotkeyConfig.ACTION_IDS) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(label, color = DesktopColors.TextPrimary, style = MaterialTheme.typography.bodySmall)
+                                OutlinedButton(onClick = { capturingAction = if (capturingAction == actionId) null else actionId }) {
+                                    Text(if (capturingAction == actionId) tr("desk_hotkey_press") else currentBindings[actionId].orEmpty())
+                                }
+                            }
+                        }
+                        OutlinedButton(onClick = { controller.updatePreferences { it.copy(hotkeys = DesktopHotkeyConfig()) } }) { Text(tr("desk_reset_hotkeys")) }
+                    }
+                }
+
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(tr("desk_backup_credits"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(onClick = {
+                                backupStatus = exportSettingsWithDialog(state.preferences.exportJson())
+                            }) { Text(tr("desk_export_json")) }
+                            OutlinedButton(onClick = {
+                                val imported = importSettingsWithDialog()
+                                if (imported != null) {
+                                    controller.updatePreferences { imported }
+                                    backupStatus = i18nBundle.get("desk_import_ok")
+                                } else {
+                                    backupStatus = i18nBundle.get("desk_import_cancelled")
+                                }
+                            }) { Text(tr("desk_import_json")) }
+                        }
+                        if (backupStatus.isNotBlank()) Text(backupStatus, color = DesktopColors.AccentSecondary, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+
+            DesktopSettingsPillarId.IN_APP_SETTINGS -> {
+                InAppModulesSummaryCard()
+
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(tr("desk_media_hub_music"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
+                        OutlinedTextField(value = mediaHubUrl, onValueChange = { mediaHubUrl = it }, label = { Text(tr("desk_media_hub_url")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = seerrUrl, onValueChange = { seerrUrl = it }, label = { Text(tr("desk_seerr_url")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = accountUrl, onValueChange = { accountUrl = it }, label = { Text(tr("desk_account_sync_url")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = accountToken, onValueChange = { accountToken = it }, label = { Text(tr("desk_account_bearer_token")) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(value = mqttHost, onValueChange = { mqttHost = it }, label = { Text(tr("desk_mqtt_host")) }, singleLine = true, modifier = Modifier.weight(0.5f))
+                            OutlinedTextField(value = mqttPort, onValueChange = { mqttPort = it }, label = { Text(tr("desk_mqtt_port")) }, singleLine = true, modifier = Modifier.weight(0.2f))
+                            OutlinedTextField(value = mqttUser, onValueChange = { mqttUser = it }, label = { Text(tr("desk_username")) }, singleLine = true, modifier = Modifier.weight(0.3f))
+                        }
+                        OutlinedTextField(value = mqttPass, onValueChange = { mqttPass = it }, label = { Text(tr("desk_mqtt_password")) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Button(onClick = {
+                            controller.updatePreferences {
+                                it.copy(
+                                    mediaHubBaseUrl = mediaHubUrl.trim(),
+                                    seerrBaseUrl = seerrUrl.trim(),
+                                    launcherAccountBaseUrl = accountUrl.trim(),
+                                    mqttHost = mqttHost.trim(),
+                                    mqttPort = mqttPort.toIntOrNull()?.coerceIn(1, 65535) ?: 1883,
+                                    mqttUsername = mqttUser.trim(),
+                                )
+                            }
+                            controller.saveSecret("launcher_bearer_token", accountToken)
+                            controller.saveSecret("mqtt_password", mqttPass)
+                            scope.launch { controller.reconnectRelay() }
+                        }) { Text(tr("desk_save_url")) }
+                    }
+                }
+
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("${tr("desk_paired_cast")} (${pairedPeers.size})", fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
+                        if (pairedPeers.isEmpty()) {
+                            Text(tr("desk_no_paired"), color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            for (peer in pairedPeers) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(peer.peerName, color = DesktopColors.TextPrimary)
+                                    OutlinedButton(onClick = { controller.cast.unpair(peer.peerId) }) { Text(tr("desk_unpair")) }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                PluginStoreView(controller = controller)
+            }
+
+            DesktopSettingsPillarId.UPDATES -> {
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(tr("desk_updates_title"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(value = updateFeedUrl, onValueChange = { updateFeedUrl = it }, label = { Text(tr("desk_update_feed_url")) }, singleLine = true, modifier = Modifier.weight(1f))
+                            Button(modifier = Modifier.testTag("action/update.check"), enabled = updateFeedUrl.isNotBlank(), onClick = {
+                                controller.updatePreferences { it.copy(updateFeedUrl = updateFeedUrl.trim()) }
+                                scope.launch {
+                                    runCatching {
+                                        val updater = WindowsUpdater(
+                                            currentBuild = 1L,
+                                            feedUrl = updateFeedUrl.trim(),
+                                            publicKey = "",
+                                            directory = DesktopCache.dataDirectory().resolve("updates"),
+                                            installerName = de.faserf.desktop.windows.LauncherWindowsSupport.INSTALLER_NAME,
+                                        )
+                                        updater.check()
+                                    }.onSuccess { item ->
+                                        availableUpdate = item
+                                        updateStatus = item?.let { i18nBundle.get("desk_update_found", it.version) } ?: i18nBundle.get("desk_update_up_to_date")
+                                    }.onFailure { err -> updateStatus = err.message.orEmpty() }
+                                }
+                            }) { Text(tr("desk_check_updates")) }
+                        }
+                        availableUpdate?.let { upd ->
+                            Button(onClick = {
+                                scope.launch {
+                                    runCatching {
+                                        val updater = WindowsUpdater(
+                                            currentBuild = 1L,
+                                            feedUrl = updateFeedUrl.trim(),
+                                            publicKey = "",
+                                            directory = DesktopCache.dataDirectory().resolve("updates"),
+                                            installerName = de.faserf.desktop.windows.LauncherWindowsSupport.INSTALLER_NAME,
+                                        )
+                                        updater.install(upd) { p -> updateProgress = p }
+                                    }.onFailure { err -> updateStatus = err.message.orEmpty() }
+                                }
+                            }) { Text(tr("desk_install_update", upd.version)) }
+                        }
+                        updateProgress?.let { p -> LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth()) }
+                        OutlinedButton(onClick = { updateStatus = openSettingsUri(DesktopAboutMetadata.releasesUrl()) }) {
+                            Text("Open GitHub Releases")
+                        }
+                        if (updateStatus.isNotBlank()) Text(updateStatus, color = DesktopColors.AccentSecondary, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+
+            DesktopSettingsPillarId.ABOUT -> {
+                AboutPillarCard()
             }
         }
     }

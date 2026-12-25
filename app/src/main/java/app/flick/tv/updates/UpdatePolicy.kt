@@ -1,5 +1,6 @@
 package app.flick.tv.updates
 
+import de.faserf.updater.FaserfGithubLinks
 import java.net.URI
 import org.json.JSONObject
 
@@ -10,6 +11,8 @@ data class UpdateRelease internal constructor(
     val assetUrl: String,
     val sha256: String,
     val size: Long,
+    val publishedAt: String = "",
+    val channel: String = "stable",
 )
 
 internal object UpdatePolicy {
@@ -20,7 +23,7 @@ internal object UpdatePolicy {
     const val MAX_METADATA_BYTES = 256 * 1024
     private val versionPattern = Regex("(?:v)?(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})")
     private val repositoryPattern = Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
-    private val metadataPattern = Regex("https://api\\.github\\.com/repositories/[1-9][0-9]*/releases/latest")
+    private val metadataPattern = Regex("${Regex.escape(FaserfGithubLinks.DEFAULT_API_BASE_URL)}/repositories/[1-9][0-9]*/releases/latest")
     private val digestPattern = Regex("sha256:([0-9a-fA-F]{64})")
     private val downloadHosts = setOf("github.com", "release-assets.githubusercontent.com",
         "objects.githubusercontent.com", "github-releases.githubusercontent.com")
@@ -33,10 +36,8 @@ internal object UpdatePolicy {
         return left.zip(right).firstOrNull { (a, b) -> a != b }?.let { (a, b) -> a > b } ?: false
     }
 
-    fun metadataUrl(repositoryId: Long): String {
-        require(repositoryId > 0)
-        return "https://api.github.com/repositories/$repositoryId/releases/latest"
-    }
+    fun metadataUrl(repositoryId: Long): String =
+        FaserfGithubLinks.repoIdLatestReleaseApiUrl(repositoryId)
 
     fun trustedMetadataUrl(url: String): Boolean = metadataPattern.matches(url)
 
@@ -68,7 +69,10 @@ internal object UpdatePolicy {
         val digest = digestPattern.matchEntire(asset.getString("digest"))?.groupValues?.get(1)?.lowercase()
         require(digest != null)
         val url = asset.getString("browser_download_url")
-        require(repositories.any { url == "https://github.com/$it/releases/download/$tag/$expectedName" })
+        require(repositories.any {
+            url == "${FaserfGithubLinks.releasesUrl(it)}/download/$tag/$expectedName" &&
+                FaserfGithubLinks.verifyTrustedAssetUrl(url, it)
+        })
         return UpdateRelease(version, tag, url, digest, size)
     }
 

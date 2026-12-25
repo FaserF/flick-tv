@@ -29,6 +29,7 @@ internal fun buildOsAndLauncherSections(
     onTriggerBackup: () -> Unit,
     onTriggerRestore: () -> Unit,
     onEditRecFilterField: (RecFilterField) -> Unit = {},
+    soundscapeEngine: de.faserf.settingsui.sound.LauncherSoundscapeEngine = app.flick.tv.ui.components.LauncherSoundscapeHost.engine(context),
     onOpenPwaManager: () -> Unit = {},
     liveStatus: PixelOsLiveStatus = PixelOsLiveStatus(),
     onOpenPrivateDns: () -> Unit = {
@@ -57,7 +58,17 @@ internal fun buildOsAndLauncherSections(
     val tuning = tuningStore.current
     @Suppress("UNUSED_EXPRESSION") phoneCfg
 
-    val osChips = listOf(
+    val isTv = app.flick.tv.BuildConfig.TV_ONLY ||
+        !de.faserf.common.DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride)
+
+    val osChips = if (isTv) {
+        TvOsSettingsIndex.buildTvQuickChips(
+            context = context,
+            openIntent = openIntent,
+            onOpenScreensaverSettings = onOpenScreensaverSettings,
+            onMessage = onMessage,
+        )
+    } else listOf(
         SettingsEntry.OsSystemEntry(
             id = "os_wifi",
             title = "Wi-Fi",
@@ -78,12 +89,14 @@ internal fun buildOsAndLauncherSections(
         ),
         SettingsEntry.OsSystemEntry(
             id = "os_bluetooth",
-            title = "Remotes & Accessories",
+            title = "Connected Devices",
             iconKey = "bluetooth",
             iconTint = SettingsTone.PRIMARY,
             osAction = SettingsOsAction.BLUETOOTH_AND_REMOTES,
             keywords = listOf("bluetooth", "pairing", "controller"),
-            onOpen = { openIntent(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
+            onOpen = {
+                openPixelOsAction(context, "android.settings.CONNECTED_DEVICES", openIntent, listOf(Settings.ACTION_BLUETOOTH_SETTINGS))
+            },
         ),
         SettingsEntry.OsSystemEntry(
             id = "os_dream",
@@ -96,18 +109,31 @@ internal fun buildOsAndLauncherSections(
         ),
     )
 
-    val pixelOsGroups = buildPixelOsSections(
-        context = context,
-        liveStatus = liveStatus,
-        openIntent = openIntent,
-        onOpenPrivateDns = onOpenPrivateDns,
-        onOpenNotificationBlocker = onOpenNotificationBlocker,
-        onOpenPwaManager = onOpenPwaManager,
-        onOpenTailscale = onOpenTailscale,
-        onOpenDbf = onOpenDbf,
-        onOpenIssueReporter = onOpenIssueReporter,
-        onMessage = onMessage,
-    ).flatMap { it.groups }
+    val osDetailGroups = if (isTv) {
+        TvOsSettingsIndex.buildTvOsSettingGroups(
+            context = context,
+            openIntent = openIntent,
+            onOpenPrivateDns = onOpenPrivateDns,
+            onOpenNotificationBlocker = onOpenNotificationBlocker,
+            onOpenPwaManager = onOpenPwaManager,
+            onOpenTailscale = onOpenTailscale,
+            onOpenDbf = onOpenDbf,
+            onMessage = onMessage,
+        )
+    } else {
+        buildPixelOsSections(
+            context = context,
+            liveStatus = liveStatus,
+            openIntent = openIntent,
+            onOpenPrivateDns = onOpenPrivateDns,
+            onOpenNotificationBlocker = onOpenNotificationBlocker,
+            onOpenPwaManager = onOpenPwaManager,
+            onOpenTailscale = onOpenTailscale,
+            onOpenDbf = onOpenDbf,
+            onOpenIssueReporter = onOpenIssueReporter,
+            onMessage = onMessage,
+        ).flatMap { it.groups }
+    }
 
     val osSection = SettingsSection(
         id = SettingsSchema.SECTION_ANDROID_OS,
@@ -117,8 +143,10 @@ internal fun buildOsAndLauncherSections(
         iconTint = SettingsTone.INFO,
         order = 1,
         osQuickChips = osChips,
-        keywords = (listOf("android", "system", "wifi", "display", "sound", "bluetooth", "apps") +
-            PixelOsSettingsIndex.entries.flatMap { it.keywords }).distinct(),
+        keywords = (listOf("android", "system", "wifi", "display", "sound", "bluetooth", "apps", "tcl", "pixel") +
+            PixelOsSettingsIndex.entries.flatMap { it.keywords } +
+            TvOsSettingsIndex.tclAndroidTvEntries.flatMap { it.keywords } +
+            TvOsSettingsIndex.tclTvEntries.flatMap { it.keywords }).distinct(),
         groups = listOf(
             SettingsCardGroup(
                 id = "os_primary",
@@ -126,7 +154,7 @@ internal fun buildOsAndLauncherSections(
                 entries = listOf(
                     SettingsEntry.OsSystemEntry(
                         id = "os_all",
-                        title = "Open Android Settings",
+                        title = if (isTv) "Open Android TV Settings" else "Open Android Settings",
                         summary = "Full device settings, accounts, storage & accessibility",
                         iconKey = "android_settings",
                         iconTint = SettingsTone.INFO,
@@ -142,7 +170,7 @@ internal fun buildOsAndLauncherSections(
                     ),
                 ),
             ),
-        ) + pixelOsGroups,
+        ) + osDetailGroups,
     )
 
     val launcherSection = SettingsSection(
@@ -259,6 +287,7 @@ internal fun buildOsAndLauncherSections(
                     ),
                 ),
             ),
+            app.flick.tv.ui.components.LauncherSoundscapeHost.buildSettingsGroup(configStore, soundscapeEngine),
             SettingsCardGroup(
                 id = "tv_header_tabs",
                 title = "TV Header Tabs",
@@ -333,6 +362,7 @@ internal fun buildOsAndLauncherSections(
                         onClick = onOpenCoreSettings,
                     ),
                     buildRecommendationSettingsEntry(configStore, onEditRecFilterField),
+                    buildEyeCareSettingsEntry(context, tuningStore, onMessage),
                     SettingsEntry.Toggle(
                         id = "auto_backup",
                         title = "Auto Backup to Media Hub",

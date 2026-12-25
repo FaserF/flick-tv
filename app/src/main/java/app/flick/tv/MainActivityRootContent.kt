@@ -107,6 +107,15 @@ internal fun MainActivityRootContent(
         }
         PlaybackSideEffects(ecosystem = ecosystem, ecoCfg = ecoCfg)
         OmniRouteSyncEffect(ecoCfg = ecoCfg)
+        val playerUiForLifecycle by ecosystem.playbackController.uiState.collectAsStateWithLifecycle()
+        app.flick.tv.updates.LauncherStartupLifecycleEffect(
+            activity = activity,
+            ecosystem = ecosystem,
+            ecoCfg = ecoCfg,
+            ecoOverlay = ecoOverlay,
+            updateController = runtime.updates,
+            isPlayingMediaOnTv = playerUiForLifecycle.isPlaying,
+        )
         val actions = remember(model, sounds) { createMainActivityActions(activity, model, runtime, launchers) }
         val feedback = remember(model, sounds) { { sounds.play(model.state.value.settings.navigationSound) } }
         var previousSound by remember { mutableStateOf(state.settings.navigationSound) }
@@ -118,8 +127,10 @@ internal fun MainActivityRootContent(
             }
         }
         val baseDensity = LocalDensity.current
-        val scaledDensity = remember(baseDensity, tuning.uiTextScale) {
-            Density(baseDensity.density, baseDensity.fontScale * tuning.uiTextScale.coerceIn(0.8f, 1.6f))
+        val eyeCareTarget by ecosystem.eyeCare.targetState.collectAsStateWithLifecycle()
+        val effectiveTextScale = (tuning.uiTextScale * eyeCareTarget.readingScaleMultiplier).coerceIn(0.8f, 1.75f)
+        val scaledDensity = remember(baseDensity, effectiveTextScale) {
+            Density(baseDensity.density, baseDensity.fontScale * effectiveTextScale)
         }
         val localizedContext = remember(activity, ecoCfg.appLanguage) { activity.withAppLocale(ecoCfg.appLanguage) }
         val detectedGlassTier = rememberAdaptiveGlassTier()
@@ -165,8 +176,12 @@ internal fun MainActivityRootContent(
                 overlayBackProgress.floatValue = 0f
             }
         }
+        LaunchedEffect(ecoCfg.launcherSoundscapesEnabled, ecoCfg.launcherSoundscapeProfile, ecoCfg.launcherSoundscapeVolumePct) {
+            app.flick.tv.ui.components.LauncherSoundscapeHost.syncFromConfig(activity, ecoCfg)
+        }
         CompositionLocalProvider(
             LocalNavigationFeedback provides feedback,
+            app.flick.tv.ui.components.LocalLauncherSoundSurface provides de.faserf.settingsui.sound.LauncherSoundSurface.LAUNCHER_HOME,
             LocalDensity provides scaledDensity,
             LocalContext provides localizedContext,
             LocalConfiguration provides localizedContext.resources.configuration,

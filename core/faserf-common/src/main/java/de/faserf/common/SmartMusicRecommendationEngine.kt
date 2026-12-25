@@ -1,18 +1,22 @@
 package de.faserf.common
 
+import de.faserf.aitransport.DiskCoalescingAiCache
+import de.faserf.aitransport.LlmJsonExtractor
+import de.faserf.aitransport.OmniRouteCascadeRole
+import de.faserf.aitransport.OmniRouteChatRequest
+import de.faserf.aitransport.OmniRouteClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.net.URLEncoder
 import java.util.Calendar
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 
 data class MusicRecItem(
     val id: String,
@@ -43,7 +47,7 @@ data class SmartMusicDiscovery(
 /**
  * 3-tier Smart Music Recommendation Engine:
  * 1) Media Hub `/api/v1/ecosystem/music/recommendations`
- * 2) Direct OmniRoute AI `{omniRouteUrl}/chat/completions` (strict JSON)
+ * 2) Direct OmniRoute AI via [OmniRouteClient] (strict JSON, coalescing cache)
  * 3) Deterministic time-of-day mood shelves fallback
  *
  * Missing artwork is enriched via the cached iTunes Search API (600x600bb).
@@ -51,9 +55,7 @@ data class SmartMusicDiscovery(
 object SmartMusicRecommendationEngine {
     val MODEL_PRESETS: List<String> = listOf("auto/fast", "auto/smart", "auto/coding")
     private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
-    private val FENCE_REGEX = Regex("""(?s)```(?:json)?\s*(.*?)\s*```""")
-    private val THINK_CLOSED_REGEX = Regex("""(?s)<think>.*?</think>""")
-    private val THINK_UNCLOSED_REGEX = Regex("""(?s)<think>.*?(?=\{\s*"shelves"|\{\s*"title"|\{\s*"items")""")
+    private val THINK_UNCLOSED_REGEX = Regex("""(?s)<think>.*?(?=\{\s*"(?:shelves|title|items)")""")
     private val ARTWORK_SIZE_REGEX = Regex("""/\d+x\d+(bb|sr)\.""")
     private const val MAX_ARTWORK_CACHE = 200
     private val artworkCache = ConcurrentHashMap<String, String>()
@@ -61,6 +63,25 @@ object SmartMusicRecommendationEngine {
     private val aiHttp = de.faserf.ecosystem.http.FaserfHttpPool.client(connectTimeoutMs = 5_000, readTimeoutMs = 18_000)
 
     private val artworkHttp = de.faserf.ecosystem.http.FaserfHttpPool.client(connectTimeoutMs = 2_500, readTimeoutMs = 3_500)
+
+    @Volatile
+    private var aiCache: DiskCoalescingAiCache = DiskCoalescingAiCache(
+        defaultTtlSeconds = 6 * 3600L,
+        maxEntries = 64,
+    )
+
+    @Volatile
+    private var omniClient: OmniRouteClient = OmniRouteClient(httpClient = aiHttp, cache = aiCache)
+
+    fun configureAiCache(filesDir: File) {
+        val disk = DiskCoalescingAiCache(
+            cacheFile = File(filesDir, "smart_music_ai_cache_v1.json"),
+            defaultTtlSeconds = 6 * 3600L,
+            maxEntries = 64,
+        )
+        aiCache = disk
+        omniClient = OmniRouteClient(httpClient = aiHttp, cache = disk)
+    }
 
     suspend fun fetchRecommendations(
         cfg: FaserfRuntimeConfig,
@@ -218,25 +239,25 @@ object SmartMusicRecommendationEngine {
     private fun callOmniRoute(cfg: FaserfRuntimeConfig, systemPrompt: String, userPrompt: String): String? {
         val base = cfg.omniRouteUrl.trimEnd('/')
         if (base.isBlank()) return null
-        val payload = JSONObject()
-            .put("model", cfg.omniRouteModel.trim().ifBlank { "auto/fast" })
-            .put("temperature", 0.7)
-            .put("max_tokens", 2048)
-            .put("messages", JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt)).put(JSONObject().put("role", "user").put("content", userPrompt)))
-            .toString()
-            .toRequestBody(JSON_MEDIA)
-        val req = Request.Builder().url("$base/chat/completions").post(payload).apply {
-            val key = cfg.omniRouteApiKey.trim()
-            if (key.isNotBlank()) header("Authorization", "Bearer $key")
-        }.build()
+        val model = cfg.omniRouteModel.trim().ifBlank { "auto/fast" }
+        val request = OmniRouteChatRequest(
+            endpointUrl = base,
+            apiKey = cfg.omniRouteApiKey.trim().ifBlank { null },
+            role = OmniRouteCascadeRole.FAST,
+            modelOverride = listOf(model),
+            systemPrompt = systemPrompt,
+            userPrompt = userPrompt,
+            temperature = 0.7,
+            maxTokens = 2048,
+            sessionSource = "smart_music",
+            stripThinkTags = true,
+            cacheTtlSeconds = 6 * 3600L,
+        )
         return runCatching {
-            aiHttp.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) {
-                    FaserfLogger.w("SmartMusic", "OmniRoute HTTP ${resp.code} for model ${cfg.omniRouteModel}")
-                    null
-                } else resp.body?.string()
-            }
-        }.onFailure { err -> FaserfLogger.w("SmartMusic", "OmniRoute request failed: ${err.message}", err) }.getOrNull()
+            omniClient.completeBlocking(request).content
+        }.onFailure { err ->
+            FaserfLogger.w("SmartMusic", "OmniRoute request failed for $model: ${err.message}", err)
+        }.getOrNull()
     }
 
     private fun enrichDiscovery(discovery: SmartMusicDiscovery): SmartMusicDiscovery {
@@ -325,15 +346,16 @@ object SmartMusicRecommendationEngine {
     }
 
     private fun unwrapOpenAiContent(raw: String): String = runCatching {
-        JSONObject(raw).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content")?.takeIf { it.isNotBlank() } ?: raw
+        LlmJsonExtractor.extractContentFromResponseJson(raw, stripThinking = true).ifBlank { raw }
     }.getOrDefault(raw)
 
     private fun extractJsonPayload(text: String): String? {
-        val withoutThink = THINK_UNCLOSED_REGEX.replace(THINK_CLOSED_REGEX.replace(text, ""), "").trim()
-        val trimmed = (FENCE_REGEX.find(withoutThink)?.groupValues?.getOrNull(1) ?: withoutThink).trim()
-        val start = listOf(trimmed.indexOf('{'), trimmed.indexOf('[')).filter { it >= 0 }.minOrNull() ?: return null
-        val end = if (trimmed[start] == '[') trimmed.lastIndexOf(']') else trimmed.lastIndexOf('}')
-        return if (end > start) trimmed.substring(start, end + 1) else null
+        val candidate = if (text.contains("<think>", ignoreCase = true) && !text.contains("</think>", ignoreCase = true)) {
+            THINK_UNCLOSED_REGEX.replace(text, "")
+        } else {
+            text
+        }
+        return LlmJsonExtractor.extractBalancedJson(candidate)
     }
 
     private fun slug(raw: String): String = raw.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_").trim('_').ifBlank { "mix" }

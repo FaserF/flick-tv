@@ -25,11 +25,14 @@ import androidx.compose.material.icons.rounded.OndemandVideo
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.res.stringResource
+import app.flick.tv.home.EveningQuickPresets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -134,9 +137,24 @@ internal fun DiscoverMediaContinuitySection(
         }
 
         if (videoItems.isNotEmpty() || jellyfinRecs.isNotEmpty()) {
+            var selectedPreset by remember { mutableStateOf("all") }
+            val filteredRecs = remember(jellyfinRecs, selectedPreset) {
+                EveningQuickPresets.filterItems(jellyfinRecs, selectedPreset)
+            }
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Rounded.OndemandVideo, null, tint = cs.error, modifier = Modifier.size(16.dp))
                 Text(if (german) "Weiterschauen & Mehr" else "Watch & Continue", color = cs.onSurface, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            }
+            if (jellyfinRecs.isNotEmpty()) {
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    EveningQuickPresets.options.forEach { opt ->
+                        FilterChip(
+                            selected = selectedPreset == opt.id,
+                            onClick = { selectedPreset = if (opt.id == EveningQuickPresets.SURPRISE_ID) opt.id else if (selectedPreset == opt.id) "all" else opt.id },
+                            label = { Text(stringResource(opt.labelRes), maxLines = 1) },
+                        )
+                    }
+                }
             }
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 videoItems.take(8).forEach { vid ->
@@ -144,8 +162,9 @@ internal fun DiscoverMediaContinuitySection(
                         onRequestHandoff(UniversalHandoffPayload(HandoffContentKind.VIDEO_YOUTUBE, vid.title, vid.channelName.orEmpty(), vid.thumbnailUrl.orEmpty(), videoId = vid.videoId, itemId = vid.id))
                     }
                 }
-                jellyfinRecs.take(8).forEach { rec ->
-                    val sub = listOfNotNull(rec.year.ifBlank { null }, rec.reasonTag.ifBlank { null }).joinToString(" · ").ifBlank { "Cinema" }
+                filteredRecs.take(8).forEach { rec ->
+                    val newEpTag = if (rec.newRegularEpisodeCount > 0) "+${rec.newRegularEpisodeCount} ${if (german) "NEU" else "NEW"}" else if (rec.hasNewEpisodesWithin30d) (if (german) "Neue Folge" else "New Ep") else null
+                    val sub = listOfNotNull(newEpTag, rec.year.ifBlank { null }, rec.reasonTag.ifBlank { null }).joinToString(" · ").ifBlank { "Cinema" }
                     DiscoverMediaCard(rec.title, sub, rec.backdropUrl, null, { onOpenJellyfinItem(rec) }) {
                         onRequestHandoff(UniversalHandoffPayload(HandoffContentKind.CINEMA_VIDEO, rec.title, rec.subtitle, rec.backdropUrl, itemId = rec.id))
                     }

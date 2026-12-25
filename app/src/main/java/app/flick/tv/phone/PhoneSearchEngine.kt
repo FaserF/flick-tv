@@ -2,6 +2,7 @@
 package app.flick.tv.phone
 
 import app.flick.tv.apps.AppEntry
+import app.flick.tv.apps.VirtualAppCatalogueBuilder
 import app.flick.tv.homeassistant.HaControl
 import kotlin.math.pow
 
@@ -139,9 +140,12 @@ object PhoneSearchEngine {
         resolvedCategories: Map<String, PhoneAppCategory>? = null,
     ): List<AppEntry> {
         val visible = apps.filter { it.packageName !in hiddenPackages }
-        if (category == PhoneAppCategory.ALL) return visible
-        return visible.filter { app ->
-            (resolvedCategories?.get(app.packageName) ?: classify(app)) == category
+        return when (category) {
+            PhoneAppCategory.ALL -> visible
+            PhoneAppCategory.INTEGRATED -> visible.filter { VirtualAppCatalogueBuilder.isVirtualPackage(it.packageName) }
+            else -> visible.filter { app ->
+                (resolvedCategories?.get(app.packageName) ?: classify(app)) == category
+            }
         }
     }
 

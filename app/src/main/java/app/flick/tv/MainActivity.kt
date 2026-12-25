@@ -217,22 +217,31 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var resumeRefreshJob: kotlinx.coroutines.Job? = null
     override fun onStart() {
         super.onStart()
         if (::model.isInitialized) {
-            model.setContinueAccess(checkSelfPermission(READ_TV_LISTINGS_PERMISSION) == PackageManager.PERMISSION_GRANTED)
             model.setActive(true)
-            runtime.resume()
-            runtime.homeAssistant.resume()
-            runtime.bridge.resume()
             ecosystem.onForegroundChanged(true)
-            lifecycleScope.launch { delay(600L); runCatching { ecosystem.startBridge() }; runCatching { runtime.updates.refresh() } }
+            resumeRefreshJob?.cancel()
+            resumeRefreshJob = lifecycleScope.launch {
+                // Allow Frame 1 of cached Home to paint with zero binder/IPC stall.
+                kotlinx.coroutines.delay(90L)
+                model.setContinueAccess(checkSelfPermission(READ_TV_LISTINGS_PERMISSION) == PackageManager.PERMISSION_GRANTED)
+                runtime.resume()
+                runtime.homeAssistant.resume()
+                runtime.bridge.resume()
+                kotlinx.coroutines.delay(510L)
+                runCatching { ecosystem.startBridge() }
+                runCatching { runtime.updates.refresh() }
+            }
         }
     }
 
     override fun onResume() { super.onResume(); scheduleAliasSync() }
     override fun onPause() { if (::model.isInitialized) runtime.notifications.closeLauncherCamera(); super.onPause() }
     override fun onStop() {
+        resumeRefreshJob?.cancel()
         if (::model.isInitialized) { model.setActive(false); runtime.pause(); runtime.homeAssistant.pause(); runtime.bridge.pause() }
         ecosystem.onForegroundChanged(false)
         scheduleAliasSync()

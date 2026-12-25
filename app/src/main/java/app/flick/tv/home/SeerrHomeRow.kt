@@ -60,6 +60,7 @@ internal fun SeerrHomeRow(
     itemModifier: (Int, SeerrDiscoverItem) -> Modifier,
     onFocused: (SeerrWallpaperItem) -> Unit,
     onClick: (SeerrDiscoverItem) -> Unit,
+    onDismiss: ((SeerrDiscoverItem) -> Unit)? = null,
 ) {
     LazyRow(
         state = scrollState,
@@ -93,6 +94,7 @@ internal fun SeerrHomeRow(
                     }
                 },
                 onClick = { onClick(item) },
+                onDismiss = onDismiss?.let { cb -> { cb(item) } },
             )
         }
     }
@@ -107,6 +109,7 @@ private fun SeerrHomeCard(
     modifier: Modifier = Modifier,
     onFocused: () -> Unit,
     onClick: () -> Unit,
+    onDismiss: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val imageUrl = item.backdropUrl.ifBlank { item.posterUrl }
@@ -190,7 +193,36 @@ private fun SeerrHomeCard(
             verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-            Text(if (item.mediaType.equals("tv", true)) "Series" else "Movie", maxLines = 1, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 9.5.sp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(if (item.mediaType.equals("tv", true)) "Series" else "Movie", maxLines = 1, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 9.5.sp)
+                Text(
+                    androidx.compose.ui.res.stringResource(app.flick.tv.R.string.evening_seerr_hint),
+                    maxLines = 1,
+                    color = Color(0x99FDE68A),
+                    fontSize = 7.2.sp,
+                )
+            }
+        }
+        if (onDismiss != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(bottom = 26.dp, end = 6.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0x990F172A))
+                    .border(0.5.dp, Color(0x40FFFFFF), RoundedCornerShape(999.dp)),
+            ) {
+                Text(
+                    "✕",
+                    color = Color(0xFFE2E8F0),
+                    fontSize = 8.sp,
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                )
+            }
         }
     }
 }

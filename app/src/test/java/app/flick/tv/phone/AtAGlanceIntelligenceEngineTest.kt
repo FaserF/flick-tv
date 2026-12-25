@@ -82,4 +82,17 @@ class AtAGlanceIntelligenceEngineTest {
         assertTrue(cards.any { it.headline == "Taschenlampe an" })
         assertTrue(cards.any { it.headline == "Wecker 07:00" })
     }
+
+    @Test
+    fun surfacesCatchUpNewEpisodeCardWhenAvailable() {
+        val cards = AtAGlanceIntelligenceEngine.buildCards(
+            AtAGlanceInput(
+                dateLabel = "Fr., 25.12.2026",
+                catchUpNewEpisodesCount = 2,
+                catchUpNewEpisodeTitle = "Severance",
+                german = true,
+            ),
+        )
+        assertTrue(cards.any { it.id == "catch_up_new_ep" && it.headline.contains("Neue Folge") && it.headline.contains("Severance") })
+    }
 }

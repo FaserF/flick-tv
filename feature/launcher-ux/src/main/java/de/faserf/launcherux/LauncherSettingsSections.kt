@@ -55,6 +55,7 @@ import de.faserf.common.TuningConfigStore
 import de.faserf.common.UnifiedWallpaperState
 import de.faserf.common.UnifiedWallpaperStore
 import de.faserf.common.WallpaperSourceMode
+import de.faserf.updater.FaserfGithubLinks
 
 internal enum class SettingsCategory(val label: String, val icon: ImageVector) {
     System("System & OS", Icons.Default.Tv),
@@ -242,7 +243,11 @@ internal fun LazyListScope.renderSettingsCategoryItems(
         SettingsCategory.About -> {
             item { OsStatusPill("App", "Smart Home Launcher", true) }
             item { OsStatusPill("Maintainer", "@FaserF", true) }
-            item { OsStatusPill("Repository", "github.com/FaserF/smarthome-launcher", true) }
+            item {
+                val repoLabel = FaserfGithubLinks.repoUrl(cfg.launcherRepo.ifBlank { "FaserF/smarthome-launcher" })
+                    .removePrefix("https://")
+                OsStatusPill("Repository", repoLabel, true)
+            }
             item { OsStatusPill("Documentation", "faserf.github.io/smarthome-launcher", true) }
             item { OsStatusPill("Credits", "MIT · Upstream Flick TV foundation", true) }
         }

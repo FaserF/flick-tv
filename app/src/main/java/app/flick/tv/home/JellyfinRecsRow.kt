@@ -150,16 +150,38 @@ private fun JellyfinRecCard(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (item.newRegularEpisodeCount > 0 || item.hasNewEpisodesWithin30d) {
+                val badgeText = if (item.newRegularEpisodeCount > 0) {
+                    androidx.compose.ui.res.stringResource(app.flick.tv.R.string.evening_badge_new_ep, item.newRegularEpisodeCount)
+                } else {
+                    androidx.compose.ui.res.stringResource(app.flick.tv.R.string.evening_badge_new_single)
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color(0xEE10B981))
+                        .border(0.5.dp, Color(0x66FFFFFF), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(badgeText, color = Color(0xFF022C22), fontSize = 7.2.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                }
+            }
+            val matchLabel = when {
+                item.reasonTag.isNotBlank() -> item.reasonTag
+                item.score >= 0.5 -> "${(item.score * 100).toInt().coerceIn(50, 99)}% MATCH"
+                item.isNew -> "NEW"
+                else -> "FOR YOU"
+            }
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(if (item.isNew) Color(0xDD10B981) else Color(0xB8020617))
+                    .background(if (item.isNew && item.newRegularEpisodeCount <= 0) Color(0xDD10B981) else Color(0xB8020617))
                     .border(0.5.dp, Color(0x40FFFFFF), RoundedCornerShape(999.dp))
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             ) {
                 Text(
-                    item.reasonTag.ifBlank { if (item.isNew) "NEW" else "FOR YOU" },
-                    color = if (item.isNew) Color(0xFF022C22) else FaserfDarkColors.Text,
+                    matchLabel,
+                    color = if (item.isNew && item.newRegularEpisodeCount <= 0) Color(0xFF022C22) else FaserfDarkColors.Text,
                     fontSize = 7.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,

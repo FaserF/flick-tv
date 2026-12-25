@@ -29,8 +29,9 @@ kotlin {
 
 dependencies {
     api(project(":core:faserf-common"))
-    implementation("de.faserf:tv-remote-core:11.0.0")
-    implementation("de.faserf:compose-designsystem:11.0.0")
+    implementation("de.faserf:tv-remote-core:11.1.0")
+    implementation("de.faserf:updater-core:11.1.0")
+    implementation("de.faserf:compose-designsystem:11.1.0")
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.ui:ui")
