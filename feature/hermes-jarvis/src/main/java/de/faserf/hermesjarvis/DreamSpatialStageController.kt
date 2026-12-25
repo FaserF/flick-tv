@@ -114,25 +114,19 @@ internal fun applyDreamTextDepthShadow(tv: TextView, enabled: Boolean) {
 }
 
 /**
- * View-layer 4-layer 3D spatial depth stage controller for [HermesTvDreamService].
- * Drives Layer 0 opposing background drift, Layer 1 typography shadow, Layer 2 slow 24s
- * insight-card sway, and Layer 3 Media-Hero sway + angled 3D poster.
- * Automatically flattens completely on `off`, `night-clock`, `dimFactor <= 0.55f`,
- * `deepPowerSave`, `animatorScale <= 0f`, or OLED mode.
+ * View-layer ambient depth stage controller for [HermesTvDreamService].
+ * Keeps UI widgets, insight cards, and the media hero crisp, level, and free of
+ * distracting 3D rotation/wobble animations.
+ * Drives subtle opposing background drift (within Ken-Burns overscan) and soft
+ * typography/elevation depth shadows. Automatically flattens completely on `off`,
+ * `night-clock`, `dimFactor <= 0.55f`, `deepPowerSave`, `animatorScale <= 0f`, or OLED mode.
  */
 internal class DreamSpatialStageController(
     private val ui: TvDreamViews,
     private val mediaHero: HermesTvDreamMediaHeroView?,
 ) {
     private var bgDriftAnim: AnimatorSet? = null
-    private var cardSwayAnim: AnimatorSet? = null
-    private var heroSwayAnim: AnimatorSet? = null
     private var lastState: DreamSpatialFrameState? = null
-
-    private fun applyPerspective(view: View) {
-        val density = view.resources.displayMetrics.density
-        view.cameraDistance = (FaserfSpatialTokens.PerspectivePx / 90f).coerceAtLeast(12f) * density
-    }
 
     fun applyEffectiveState(
         modeRaw: String?,
@@ -152,6 +146,15 @@ internal class DreamSpatialStageController(
         applyDreamTextDepthShadow(ui.clockTv, !frame.isFlat)
         applyDreamTextDepthShadow(ui.weatherMainTv, !frame.isFlat)
 
+        // Keep all foreground widgets level and readable (no 3D card/hero sway or tilt).
+        resetRowChildren(ui.insightsRow)
+        mediaHero?.view?.let { v ->
+            v.rotationX = 0f
+            v.rotationY = 0f
+            v.translationX = 0f
+            v.translationY = 0f
+        }
+
         if (frame.isFlat) {
             flattenAll()
             return frame
@@ -159,23 +162,14 @@ internal class DreamSpatialStageController(
 
         mediaHero?.applySpatialTilt(frame.coverTiltDeg)
         if (changed) {
-            restartBgDrift(frame.bgDriftPx)
-            restartCardSway(frame.swayDeg)
-            restartHeroSway(frame.swayDeg)
+            restartBgDrift(frame.bgDriftPx.coerceAtMost(MAX_BG_DRIFT_PX))
         }
         return frame
     }
 
-    /** Re-attaches slow sway animators after [ui.insightsRow] children are re-rendered. */
+    /** Ensures newly rendered [ui.insightsRow] children remain flat and aligned. */
     fun refreshInsightCards() {
-        val frame = lastState ?: return
-        if (frame.isFlat) {
-            cardSwayAnim?.cancel()
-            cardSwayAnim = null
-            resetRowChildren(ui.insightsRow)
-        } else {
-            restartCardSway(frame.swayDeg)
-        }
+        resetRowChildren(ui.insightsRow)
     }
 
     private fun restartBgDrift(driftPx: Float) {
@@ -200,48 +194,6 @@ internal class DreamSpatialStageController(
         bgDriftAnim = AnimatorSet().apply { playTogether(animators); start() }
     }
 
-    private fun restartCardSway(swayDeg: Float) {
-        cardSwayAnim?.cancel()
-        val count = ui.insightsRow.childCount
-        if (count == 0 || swayDeg <= 0.05f) return
-        val interp = AccelerateDecelerateInterpolator()
-        val dur = FaserfSpatialTokens.SwayDurationMs
-        val animators = (0 until count).flatMap { idx ->
-            val card = ui.insightsRow.getChildAt(idx)
-            applyPerspective(card)
-            val sign = if (idx % 2 == 0) 1f else -1f
-            listOf(
-                ObjectAnimator.ofFloat(card, View.ROTATION_X, swayDeg * 0.45f * sign, -swayDeg * 0.45f * sign).apply {
-                    duration = dur; repeatCount = ObjectAnimator.INFINITE; repeatMode = ObjectAnimator.REVERSE; interpolator = interp
-                },
-                ObjectAnimator.ofFloat(card, View.ROTATION_Y, -swayDeg * 0.75f * sign, swayDeg * 0.75f * sign).apply {
-                    duration = dur; repeatCount = ObjectAnimator.INFINITE; repeatMode = ObjectAnimator.REVERSE; interpolator = interp
-                },
-            )
-        }
-        cardSwayAnim = AnimatorSet().apply { playTogether(animators); start() }
-    }
-
-    private fun restartHeroSway(swayDeg: Float) {
-        heroSwayAnim?.cancel()
-        val heroView = mediaHero?.view ?: return
-        if (swayDeg <= 0.05f) return
-        applyPerspective(heroView)
-        val interp = AccelerateDecelerateInterpolator()
-        val dur = FaserfSpatialTokens.SwayDurationMs
-        heroSwayAnim = AnimatorSet().apply {
-            playTogether(
-                ObjectAnimator.ofFloat(heroView, View.ROTATION_X, swayDeg * 0.5f, -swayDeg * 0.4f).apply {
-                    duration = dur; repeatCount = ObjectAnimator.INFINITE; repeatMode = ObjectAnimator.REVERSE; interpolator = interp
-                },
-                ObjectAnimator.ofFloat(heroView, View.ROTATION_Y, -swayDeg * 0.85f, swayDeg * 0.85f).apply {
-                    duration = dur; repeatCount = ObjectAnimator.INFINITE; repeatMode = ObjectAnimator.REVERSE; interpolator = interp
-                },
-            )
-            start()
-        }
-    }
-
     private fun resetRowChildren(row: LinearLayout) {
         for (i in 0 until row.childCount) {
             val child = row.getChildAt(i)
@@ -252,17 +204,23 @@ internal class DreamSpatialStageController(
 
     private fun flattenAll() {
         bgDriftAnim?.cancel(); bgDriftAnim = null
-        cardSwayAnim?.cancel(); cardSwayAnim = null
-        heroSwayAnim?.cancel(); heroSwayAnim = null
         ui.bgImageA.translationX = 0f; ui.bgImageA.translationY = 0f
         ui.bgImageB.translationX = 0f; ui.bgImageB.translationY = 0f
         resetRowChildren(ui.insightsRow)
-        mediaHero?.view?.let { v -> v.rotationX = 0f; v.rotationY = 0f }
+        mediaHero?.view?.let { v ->
+            v.rotationX = 0f; v.rotationY = 0f
+            v.translationX = 0f; v.translationY = 0f
+        }
         mediaHero?.applySpatialTilt(0f)
     }
 
     fun release() {
         flattenAll()
         lastState = null
+    }
+
+    private companion object {
+        // Bounded to stay well inside the Ken-Burns overscan (1.03x -> 1.09x) with zero black edges.
+        const val MAX_BG_DRIFT_PX = 10f
     }
 }

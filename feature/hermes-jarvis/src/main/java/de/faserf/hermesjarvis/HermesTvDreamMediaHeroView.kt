@@ -327,8 +327,10 @@ internal class HermesTvDreamMediaHeroView(context: Context) {
 
     fun applySpatialTilt(coverTiltDeg: Float) {
         val density = ctx.resources.displayMetrics.density
-        artIv.cameraDistance = (de.faserf.tokens.FaserfSpatialTokens.PerspectivePx / 90f).coerceAtLeast(12f) * density
-        artIv.rotationY = coverTiltDeg
-        artIv.translationZ = if (coverTiltDeg > 0.05f) ctx.dreamDp(10).toFloat() else 0f
+        // Android View.cameraDistance is in pixels (unlike Compose GraphicsLayerScope), so keep a neutral distance.
+        artIv.cameraDistance = 8000f * density
+        artIv.rotationX = 0f
+        artIv.rotationY = 0f
+        artIv.translationZ = if (coverTiltDeg > 0.05f) ctx.dreamDp(8).toFloat() else 0f
     }
 }

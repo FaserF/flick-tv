@@ -262,10 +262,10 @@ class HermesTvDreamService : DreamService() {
         kenBurnsAnim?.cancel()
         val deepSave = mediaCoordinator?.computeDimming((System.currentTimeMillis() - sessionStartMs).coerceAtLeast(0L), settings)?.second == true
         if (settings.kenBurnsEnabled && animatorScale() > 0f && !deepSave) {
-            incoming.scaleX = 1.0f; incoming.scaleY = 1.0f
+            incoming.scaleX = 1.03f; incoming.scaleY = 1.03f
             kenBurnsAnim = AnimatorSet().apply {
-                val sx = ObjectAnimator.ofFloat(incoming, View.SCALE_X, 1f, 1.07f).apply { duration = 32_000L; repeatCount = ObjectAnimator.INFINITE; repeatMode = ObjectAnimator.REVERSE; interpolator = LinearInterpolator() }
-                val sy = ObjectAnimator.ofFloat(incoming, View.SCALE_Y, 1f, 1.07f).apply { duration = 32_000L; repeatCount = ObjectAnimator.INFINITE; repeatMode = ObjectAnimator.REVERSE; interpolator = LinearInterpolator() }
+                val sx = ObjectAnimator.ofFloat(incoming, View.SCALE_X, 1.03f, 1.09f).apply { duration = 32_000L; repeatCount = ObjectAnimator.INFINITE; repeatMode = ObjectAnimator.REVERSE; interpolator = LinearInterpolator() }
+                val sy = ObjectAnimator.ofFloat(incoming, View.SCALE_Y, 1.03f, 1.09f).apply { duration = 32_000L; repeatCount = ObjectAnimator.INFINITE; repeatMode = ObjectAnimator.REVERSE; interpolator = LinearInterpolator() }
                 playTogether(sx, sy); start()
             }
         }
