@@ -1,6 +1,5 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
@@ -30,14 +29,18 @@ val appLinkPrivateHost = providers.gradleProperty("flick.appLinkPrivateHost")
 
 android {
     namespace = "app.flick.tv"
-    compileSdk = 35
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
     defaultConfig {
         applicationId = "de.fabiseitz.launcher"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 37
         versionCode = overrideVersionCode ?: 277
         versionName = overrideVersionName ?: "0.5.7"
-        resourceConfigurations += listOf("en", "de")
+        androidResources {
+            localeFilters += listOf("en", "de")
+        }
         buildConfigField("Boolean", "TV_ONLY", tvOnly.toString())
         buildConfigField("String", "TARGET_ABI", "\"${targetAbi ?: "universal"}\"")
         buildConfigField("String", "APP_LINK_PRIVATE_HOST", "\"$appLinkPrivateHost\"")
@@ -81,9 +84,6 @@ android {
         }
     }
     buildFeatures { compose = true; buildConfig = true }
-    composeCompiler {
-        stabilityConfigurationFile = rootProject.layout.projectDirectory.file("compose_stability.conf")
-    }
     signingConfigs {
         if (signingConfigured) create("release") {
             storeFile = file(releaseStore!!)
@@ -104,7 +104,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
 }
 
 val bundledPluginsRoot = layout.buildDirectory.dir("generated/bundled-plugins")
@@ -131,6 +130,17 @@ tasks.register<Test>("exportAndroidControlManifest") {
 
 configurations.all {
     exclude(group = "com.google.protobuf", module = "protobuf-javalite")
+}
+
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+composeCompiler {
+    stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("compose_stability.conf"))
 }
 
 dependencies {
@@ -175,17 +185,17 @@ dependencies {
     implementation("de.faserf:pwa-engine-core:10.0.0")
     implementation("de.faserf:app-control-core:10.1.0")
     implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.32.0")
-    implementation(platform("androidx.compose:compose-bom:2024.10.01"))
-    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
+    implementation("androidx.activity:activity-compose:1.13.1")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.tv:tv-material:1.0.1")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.media3:media3-exoplayer:1.6.1")
@@ -198,6 +208,6 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     testImplementation("org.json:json:20240303")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

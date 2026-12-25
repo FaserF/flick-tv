@@ -71,8 +71,8 @@ jobs:
         with:
           cache-read-only: false
 
-      - name: Install Android SDK 35
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Install Android SDK 37.1
+        run: sdkmanager 'platforms;android-37.1' 'build-tools;37.0.0'
 
       - name: Ensure Gitleaks CLI on PATH
         run: |
@@ -167,8 +167,8 @@ jobs:
         with:
           cache-read-only: false
 
-      - name: Install Android SDK 35
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Install Android SDK 37.1
+        run: sdkmanager 'platforms;android-37.1' 'build-tools;37.0.0'
 
       - name: Decode Release Keystore (if configured)
         working-directory: smarthome-launcher
@@ -212,7 +212,7 @@ jobs:
             APK_SUFFIX="-unsigned"
           fi
           mkdir -p out-apks
-          BT="$ANDROID_HOME/build-tools/35.0.0"
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -n 1)"
 
           APP_VER="$(grep -oE 'versionName\s*=.*"[0-9][^"]*"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)"/\1/' || true)"
           if [ -z "$APP_VER" ]; then APP_VER="0.5.7"; fi

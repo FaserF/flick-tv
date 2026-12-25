@@ -138,7 +138,7 @@ jobs:
       - name: Build ARM64 Debug APK for E2E
         working-directory: smarthome-launcher
         run: |
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          sdkmanager 'platforms;android-37.1' 'build-tools;37.0.0'
           sh ./gradlew --parallel --build-cache -PtvOnly=false -PtargetAbi=arm64-v8a assembleStandardDebug
           mkdir -p out-apks
           cp app/build/outputs/apk/standard/debug/*.apk out-apks/SmartHomeLauncher-e2e-arm64.apk
