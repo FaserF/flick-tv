@@ -77,6 +77,8 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
                     installedVersion = BuildConfig.VERSION_NAME,
                     channel = channel,
                     force = true,
+                    bypassCooldown = true,
+                    isTv = BuildConfig.TV_ONLY,
                     flavor = if (BuildConfig.FULL_FLEET) "fullfleet" else null,
                     abi = deviceAbi,
                     requireAsset = true,
@@ -89,30 +91,45 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
                     val betweenMd = checked.between.joinToString("\n\n---\n\n") { rel ->
                         "## ${rel.tagName}\n\n${rel.body.trim()}"
                     }
-                    if (asset != null && sha != null && VersionPrecedence.isNewer(checked.target.tagName, BuildConfig.VERSION_NAME)) {
-                        val rel = UpdateRelease(
-                            version = checked.target.tagName.removePrefix("v"),
-                            tag = checked.target.tagName,
-                            assetUrl = asset.browserDownloadUrl,
-                            sha256 = sha,
-                            size = asset.size,
-                        )
-                        mutableState.value = UpdateState(
-                            phase = UpdatePhase.Available,
-                            release = rel,
-                            changelog = betweenMd.ifBlank { null },
-                            source = checked.source.wire,
-                            stale = checked.stale,
-                        )
-                    } else {
-                        mutableState.value = UpdateState(phase = UpdatePhase.Current, source = checked.source.wire, stale = checked.stale)
+                    when {
+                        !VersionPrecedence.isNewer(checked.target.tagName, BuildConfig.VERSION_NAME) -> {
+                            mutableState.value = UpdateState(phase = UpdatePhase.Current, source = checked.source.wire, stale = checked.stale)
+                        }
+                        asset == null -> {
+                            throw UpdateException("Found ${checked.target.tagName}, but no matching APK asset for this device (${if (BuildConfig.TV_ONLY) "tv" else "phone"}/${deviceAbi ?: "unknown"}).")
+                        }
+                        sha == null -> {
+                            throw UpdateException("Found ${checked.target.tagName} (${asset.name}), but its SHA-256 checksum is missing.")
+                        }
+                        else -> {
+                            val rel = UpdateRelease(
+                                version = checked.target.tagName.removePrefix("v"),
+                                tag = checked.target.tagName,
+                                assetUrl = asset.browserDownloadUrl,
+                                sha256 = sha,
+                                size = asset.size,
+                            )
+                            mutableState.value = UpdateState(
+                                phase = UpdatePhase.Available,
+                                release = rel,
+                                changelog = betweenMd.ifBlank { null },
+                                source = checked.source.wire,
+                                stale = checked.stale,
+                            )
+                        }
                     }
                 }
                 is AppUpdateCheck.UpToDate -> {
                     mutableState.value = UpdateState(phase = UpdatePhase.Current, source = checked.source.wire, stale = checked.stale)
                 }
                 is AppUpdateCheck.Failed -> {
-                    throw UpdateException("Update check failed (${checked.reason}). Check your connection and try again.")
+                    val detail = if (checked.reason == "no_matching_asset") {
+                        val tag = checked.lastKnown?.tagName ?: "new release"
+                        "Found $tag, but no matching APK asset for this device (${if (BuildConfig.TV_ONLY) "tv" else "phone"}/${deviceAbi ?: "unknown"})."
+                    } else {
+                        "Update check failed (${checked.reason}). Check your connection and try again."
+                    }
+                    throw UpdateException(detail)
                 }
             }
         }

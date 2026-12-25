@@ -13,8 +13,8 @@ data class UpdateRelease internal constructor(
 )
 
 internal object UpdatePolicy {
-    const val MAX_APK_BYTES = 64L * 1024 * 1024
-    const val MAX_FULL_FLEET_APK_BYTES = 128L * 1024 * 1024
+    const val MAX_APK_BYTES = 96L * 1024 * 1024
+    const val MAX_FULL_FLEET_APK_BYTES = 160L * 1024 * 1024
     fun maxApkBytes(fullFleet: Boolean = false): Long =
         if (fullFleet) MAX_FULL_FLEET_APK_BYTES else MAX_APK_BYTES
     const val MAX_METADATA_BYTES = 256 * 1024

@@ -213,18 +213,29 @@ jobs:
           BT="$ANDROID_HOME/build-tools/35.0.0"
 
           APP_VER="$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)"/\1/')"
-          if [ -z "$APP_VER" ]; then APP_VER="0.5.0"; fi
+          if [ -z "$APP_VER" ]; then APP_VER="0.5.7"; fi
+          APP_CODE="$(grep -oE 'versionCode\s*=\s*[0-9]+' app/build.gradle.kts | head -n1 | grep -oE '[0-9]+')"
+          if [ -z "$APP_CODE" ]; then APP_CODE="277"; fi
+          VERSION_PROPS=()
+          if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
+            TAG_VER="${GITHUB_REF_NAME#v}"
+            APP_VER="$TAG_VER"
+            if [[ "$TAG_VER" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+) ]]; then
+              SEMVER_CODE=$(( ${BASH_REMATCH[1]} * 1000000 + ${BASH_REMATCH[2]} * 1000 + ${BASH_REMATCH[3]} ))
+              if [ "$SEMVER_CODE" -gt "$APP_CODE" ]; then APP_CODE="$SEMVER_CODE"; fi
+            fi
+            VERSION_PROPS=("-PoverrideVersionName=${APP_VER}" "-PoverrideVersionCode=${APP_CODE}")
+          fi
 
           if [ "$SHARD" = "arm64" ]; then
             env "${SIGN_ENV[@]}" sh ./gradlew --parallel --build-cache \
-              -PtvOnly=false -PtargetAbi=arm64-v8a assembleStandardRelease assembleFullFleetRelease
-            cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" "out-apks/SmartHomeLauncher-${APP_VER}-arm64.apk"
+              "${VERSION_PROPS[@]}" -PtvOnly=false -PtargetAbi=arm64-v8a assembleFullFleetRelease
             cp "app/build/outputs/apk/fullFleet/release/app-fullFleet-release${APK_SUFFIX}.apk" "out-apks/SmartHomeLauncher-${APP_VER}-arm64-fullfleet.apk"
-            ARM64_BADGING="$("$BT/aapt2" dump badging "out-apks/SmartHomeLauncher-${APP_VER}-arm64.apk")"
+            ARM64_BADGING="$("$BT/aapt2" dump badging "out-apks/SmartHomeLauncher-${APP_VER}-arm64-fullfleet.apk")"
             printf '%s\n' "$ARM64_BADGING" | grep -E "uses-feature-not-required:( name=)?'android\.software\.leanback'"
           else
             env "${SIGN_ENV[@]}" sh ./gradlew --parallel --build-cache \
-              -PtvOnly=true -PtargetAbi=armeabi-v7a assembleStandardRelease
+              "${VERSION_PROPS[@]}" -PtvOnly=true -PtargetAbi=armeabi-v7a assembleStandardRelease
             cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" "out-apks/SmartHomeLauncher-${APP_VER}-tv-armv7.apk"
             TV_BADGING="$("$BT/aapt2" dump badging "out-apks/SmartHomeLauncher-${APP_VER}-tv-armv7.apk")"
             printf '%s\n' "$TV_BADGING" | grep -E "uses-feature:( name=)?'android\.software\.leanback'"

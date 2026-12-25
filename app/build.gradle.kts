@@ -21,6 +21,8 @@ require(!signingConfigured || releaseSigning.all { !it.isNullOrBlank() }) {
 
 val tvOnly = providers.gradleProperty("tvOnly").orNull?.toBooleanStrictOrNull() ?: false
 val targetAbi = providers.gradleProperty("targetAbi").orNull?.trim()?.takeIf { it.isNotBlank() }
+val overrideVersionName = providers.gradleProperty("overrideVersionName").orNull?.trim()?.takeIf { it.isNotBlank() }
+val overrideVersionCode = providers.gradleProperty("overrideVersionCode").orNull?.trim()?.toIntOrNull()
 
 android {
     namespace = "app.flick.tv"
@@ -29,8 +31,8 @@ android {
         applicationId = "de.fabiseitz.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 277
-        versionName = "0.5.7"
+        versionCode = overrideVersionCode ?: 277
+        versionName = overrideVersionName ?: "0.5.7"
         resourceConfigurations += listOf("en", "de")
         buildConfigField("Boolean", "TV_ONLY", tvOnly.toString())
         buildConfigField("String", "TARGET_ABI", "\"${targetAbi ?: "universal"}\"")
