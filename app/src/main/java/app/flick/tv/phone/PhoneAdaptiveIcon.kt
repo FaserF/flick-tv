@@ -252,19 +252,10 @@ fun PhoneAdaptiveIconTile(
                     )
                 }
             }
-            if (DuplicateMediaAppLabeler.isOriginalDisambiguatedLabel(entry.name)) {
-                Text(
-                    text = "ORIG",
-                    color = Color(0xFFE2E8F0),
-                    fontSize = 7.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .clip(CircleShape)
-                        .background(Color(0xD90F172A))
-                        .border(0.75.dp, Color(0x55FFFFFF), CircleShape)
-                        .padding(horizontal = 4.dp, vertical = 1.dp),
+            if (entry.isWorkProfile) {
+                de.faserf.designsystem.launcher.WorkProfileBadge(
+                    ringColor = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.align(Alignment.BottomEnd),
                 )
             }
             if (entry.isArchived) {

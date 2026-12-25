@@ -151,7 +151,7 @@ fun PhoneBottomDockAndQsb(
     val suggestionCap = targetSuggestions.coerceAtLeast(0)
     val fallbackQueue = if (suggestionCap > 0) {
         predictedApps
-            .filter { it.packageName !in pinnedPkgs && it.packageName !in config.hiddenPackages }
+            .filter { it.packageName !in pinnedPkgs && it.packageName !in config.excludedPackages }
             .take(suggestionCap)
             .iterator()
     } else {
@@ -373,18 +373,18 @@ fun PhoneBottomDockAndQsb(
                 if (config.qsbShowAi) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(34.dp)
                             .pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.88f)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary)
+                            .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.88f))
                             .combinedClickable(onClick = launchConfiguredAi, onLongClick = launchLongPressAi),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.AutoAwesome,
                             contentDescription = resolvedAiContentDesc,
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(16.dp),
                         )
                     }
                 }

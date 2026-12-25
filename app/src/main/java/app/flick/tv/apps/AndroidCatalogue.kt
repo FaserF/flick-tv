@@ -177,8 +177,9 @@ class AndroidCatalogue(context: Context) {
                             currentCoroutineContext().ensureActive()
                             val info = act.applicationInfo
                             val system = info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
-                            val appIcon = runCatching { act.getBadgedIcon(densityDpi) }.getOrNull()
-                                ?: runCatching { act.getIcon(densityDpi) }.getOrNull()
+                            // Prefer unbadged getIcon() so Work Profile apps preserve AdaptiveIconDrawable.
+                            val appIcon = runCatching { act.getIcon(densityDpi) }.getOrNull()
+                                ?: runCatching { act.getBadgedIcon(densityDpi) }.getOrNull()
                             val appCategory = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) info.category else -1
                             AppEntry(
                                 packageName = info.packageName,

@@ -219,18 +219,20 @@ internal fun FaserfOverlayHost(
                         onBack = dismissOverlay,
                     )
                 }
-                is EcosystemOverlay.Cinema -> CinemaHubScreen(
-                    coordinator = ecosystem.cinemaCoordinator,
-                    offlineStore = ecosystem.cinemaOfflineStore,
-                    initialItemId = target.initialItemId,
-                    initialServerId = target.serverId,
-                    onBackToLauncher = dismissOverlay,
-                )
-                EcosystemOverlay.MediaHub -> CinemaHubScreen(
-                    coordinator = ecosystem.cinemaCoordinator,
-                    offlineStore = ecosystem.cinemaOfflineStore,
-                    onBackToLauncher = dismissOverlay,
-                )
+                is EcosystemOverlay.Media, is EcosystemOverlay.Cinema, EcosystemOverlay.MediaHub -> {
+                    val initTab = when (target) {
+                        is EcosystemOverlay.Media -> target.initialTab
+                        is EcosystemOverlay.Cinema -> "cinema"
+                        else -> "discover"
+                    }
+                    val itemId = (target as? EcosystemOverlay.Media)?.initialItemId ?: (target as? EcosystemOverlay.Cinema)?.initialItemId
+                    val srvId = (target as? EcosystemOverlay.Media)?.serverId ?: (target as? EcosystemOverlay.Cinema)?.serverId
+                    app.flick.tv.media.UnifiedMediaVirtualAppScreen(
+                        ecosystem = ecosystem, isTv = isTv, initialTab = initTab, initialItemId = itemId,
+                        initialServerId = srvId, initialVideoId = (target as? EcosystemOverlay.Media)?.initialVideoId,
+                        onBack = dismissOverlay, onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
+                    )
+                }
                 EcosystemOverlay.Music -> {
                     if (isTv || BuildConfig.TV_ONLY) {
                         de.faserf.mediahub.tv.MusicAudioTvScreen(
@@ -284,7 +286,7 @@ internal fun FaserfOverlayHost(
                         controller = ecosystem.pluginStoreController,
                         isTv = isTv,
                         tvOnly = BuildConfig.TV_ONLY,
-                        onBackHome = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
+                        onBackHome = dismissOverlay,
                         onSyncNow = { scope.launch { ecosystem.pluginStoreController.syncWithMediaHub() } },
                         onExportedJson = { slug, jsonPayload ->
                             val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
@@ -401,7 +403,7 @@ internal fun FaserfOverlayHost(
                             de.faserf.updater.ui.CentralizedUpdateScreen(
                                 items = items, localDeviceId = ecoCfg.deviceId, isChecking = checking,
                                 morpheConfigured = ecoCfg.morpheConfigured, morpheLastRun = morpheRun, installedApps = installedApps,
-                                onBack = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
+                                onBack = dismissOverlay,
                                 onCheckAll = { scope.launch { fleet.checkAll() } },
                                 onUpdateItem = { item -> scope.launch { fleet.runUpdate(item) } },
                                 onCancelItem = { item ->
@@ -425,7 +427,7 @@ internal fun FaserfOverlayHost(
                     } else null
                     de.faserf.updater.ui.FaserfOtaUpdateScreen(
                         model = otaModel,
-                        onBack = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
+                        onBack = dismissOverlay,
                         onCheck = { updateController?.check() },
                         onDownload = { updateController?.download() },
                         onInstall = { updateController?.install(onPermissionRequired = openAndroid) },

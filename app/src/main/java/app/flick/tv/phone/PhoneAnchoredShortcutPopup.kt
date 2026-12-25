@@ -74,6 +74,7 @@ fun PhoneAnchoredShortcutPopup(
     onToggleDock: () -> Unit,
     onOpenWidgetsForApp: () -> Unit,
     onHideApp: () -> Unit,
+    onLockApp: (() -> Unit)? = null,
     onAppInfo: () -> Unit,
     onUninstall: () -> Unit,
     onDismiss: () -> Unit,
@@ -161,7 +162,7 @@ fun PhoneAnchoredShortcutPopup(
     }
 
     var notifDragX by remember { mutableFloatStateOf(0f) }
-    val isVirtual = app.packageName.startsWith("virtual.")
+    val isVirtual = app.packageName.startsWith("virtual.") || app.packageName.startsWith("de.faserf.virtual.")
 
     Box(
         modifier = Modifier
@@ -274,7 +275,10 @@ fun PhoneAnchoredShortcutPopup(
                     PopupActionCircle(Icons.Rounded.PushPin, if (isPinnedHome) "Unpin from Home" else "Pin to Home", active = isPinnedHome) { PhoneHaptics.tick(view); onToggleHome(); onDismiss() }
                     PopupActionCircle(Icons.Rounded.Dock, if (isPinnedDock) "Unpin from Dock" else "Pin to Dock", active = isPinnedDock) { PhoneHaptics.tick(view); onToggleDock(); onDismiss() }
                     PopupActionCircle(Icons.Rounded.VisibilityOff, "Hide app") { PhoneHaptics.tick(view); onHideApp(); onDismiss() }
-                    if (app.canUninstall && !isVirtual) {
+                    if (onLockApp != null) {
+                        PopupActionCircle(Icons.Rounded.Lock, "Lock app") { PhoneHaptics.tick(view); onLockApp(); onDismiss() }
+                    }
+                    if (app.canUninstall || isVirtual) {
                         PopupActionCircle(Icons.Rounded.Delete, "Uninstall", tint = M3ExpressiveTokens.AccentDanger) { PhoneHaptics.tick(view); onUninstall(); onDismiss() }
                     }
                 }

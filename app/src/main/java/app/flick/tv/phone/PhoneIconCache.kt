@@ -263,42 +263,10 @@ object PhoneIconCache {
             PhoneIconPackManager.resolveIconDrawable(context, iconPackPackage, pkg, entry.componentName.ifBlank { null })
                 ?.let { return it }
         }
-        val virtualSpec: Triple<Int, Int, Int>? = when {
-            pkg == "de.faserf.virtual.agents" || pkg == "de.faserf.virtual.hermes.agy" ->
-                Triple(R.drawable.ic_virtual_agents, 0xFF2E1065.toInt(), 0xFF7C3AED.toInt())
-            pkg == "de.faserf.virtual.integrations" ->
-                Triple(R.drawable.ic_virtual_integrations, 0xFF172554.toInt(), 0xFF2563EB.toInt())
-            pkg == "de.faserf.virtual.updates" ->
-                Triple(R.drawable.ic_virtual_updates, 0xFF14532D.toInt(), 0xFF16A34A.toInt())
-            pkg == VirtualApps.PLAY_STORE_PKG ->
-                Triple(R.drawable.ic_virtual_store, 0xFF0F172A.toInt(), 0xFF3B82F6.toInt())
-            pkg == VirtualApps.LAUNCHER_PKG || pkg == VirtualApps.SETTINGS_PKG || pkg == "de.faserf.virtual.settings" ->
-                Triple(R.drawable.ic_virtual_settings_fg, 0xFF0F172A.toInt(), 0xFF475569.toInt())
-            pkg == VirtualApps.CINEMA_PKG || pkg == "de.faserf.virtual.cinema" ->
-                Triple(R.drawable.ic_virtual_cinema_fg, 0xFF1E1B4B.toInt(), 0xFF4338CA.toInt())
-            pkg == VirtualApps.MUSIC_PKG || pkg == "de.faserf.virtual.music" ->
-                Triple(R.drawable.ic_virtual_music_fg, 0xFF064E3B.toInt(), 0xFF059669.toInt())
-            pkg == VirtualApps.MEDIA_HUB_PKG ->
-                Triple(R.drawable.ic_virtual_mediahub_fg, 0xFF064E3B.toInt(), 0xFF059669.toInt())
-            pkg == VirtualApps.VIDEO_PKG || pkg == "de.faserf.virtual.video" ->
-                Triple(R.drawable.ic_virtual_video_fg, 0xFF4C0519.toInt(), 0xFFE11D48.toInt())
-            pkg == VirtualApps.HERMES_PKG || pkg == "de.faserf.virtual.hermes" || pkg.startsWith("de.faserf.virtual.hermes.") ->
-                Triple(R.drawable.ic_virtual_hermes_fg, 0xFF0F172A.toInt(), 0xFF0284C7.toInt())
-            pkg == VirtualApps.AUTOMATIONS_PKG || pkg == "de.faserf.virtual.automations" ->
-                Triple(R.drawable.ic_virtual_automations_fg, 0xFF78350F.toInt(), 0xFFF59E0B.toInt())
-            pkg == VirtualApps.TV_REMOTE_PKG || pkg == "de.faserf.virtual.tvremote" ->
-                Triple(R.drawable.ic_virtual_remote_fg, 0xFF083344.toInt(), 0xFF0891B2.toInt())
-            else -> null
-        }
-        if (virtualSpec != null) {
-            val (fgRes, startColor, endColor) = virtualSpec
-            val fg = ContextCompat.getDrawable(context, fgRes)?.mutate() ?: return null
-            val bg = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(startColor, endColor))
-            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                AdaptiveIconDrawable(bg, InsetDrawable(fg, 0.16f))
-            } else {
-                fg
-            }
+        if (resolveVirtualDrawableHint(pkg)) {
+            return de.faserf.virtualapps.VirtualAppAdaptiveDrawableFactory.createForPackage(context, pkg)
+                ?: entry.icon
+                ?: entry.artwork
         }
         return entry.icon ?: entry.artwork
     }

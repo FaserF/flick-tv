@@ -191,24 +191,30 @@ object AtAGlanceIntelligenceEngine {
             )
         }
 
-        val shParts = buildList {
+        // Smart Home status stays a quiet inline secondary row on the Date/Weather anchor
+        // instead of hijacking the resting Pixel Smartspace primary headline.
+        val smartHomeChip = buildList {
             if (input.lightsOnCount > 0) add(if (input.lightsOnCount == 1) "1 light on" else "${input.lightsOnCount} lights on")
             if (input.climateTempLabel.isNotBlank()) add(input.climateTempLabel)
             input.powerWatts?.takeIf { it > 0 }?.let { add("$it W") }
-        }
-        if (input.haConfigured && shParts.isNotEmpty()) {
-            addUnique(
-                AtAGlanceCard(
-                    id = "smart_home_summary",
-                    kind = AtAGlanceCardKind.SMART_HOME,
-                    headline = shParts.joinToString(" · "),
-                    subtitle = listOf(input.weatherTempLabel, input.dateLabel).filter { it.isNotBlank() }.joinToString(" · "),
-                    priority = PRIORITY_CONTEXT,
-                    iconKey = "home",
-                    actionKind = AtAGlanceActionKind.OPEN_SMART_HOME,
-                ),
-            )
-        }
+        }.takeIf { input.haConfigured && it.isNotEmpty() }?.joinToString(" · ").orEmpty()
+
+        val anchorSub = buildList {
+            if (input.weatherTempLabel.isNotBlank()) add(input.weatherTempLabel)
+            if (input.weatherConditionLabel.isNotBlank()) add(input.weatherConditionLabel)
+            if (smartHomeChip.isNotBlank()) add(smartHomeChip)
+        }.joinToString(" · ")
+        addUnique(
+            AtAGlanceCard(
+                id = "anchor_date",
+                kind = AtAGlanceCardKind.DATE_WEATHER,
+                headline = input.dateLabel.ifBlank { input.timeLabel },
+                subtitle = anchorSub,
+                priority = PRIORITY_CONTEXT + 1,
+                iconKey = if (input.weatherTempLabel.isNotBlank()) "weather" else "date",
+                actionKind = AtAGlanceActionKind.OPEN_AT_A_GLANCE,
+            ),
+        )
 
         if (input.hermesActiveTasks > 0) {
             val n = input.hermesActiveTasks
@@ -224,21 +230,6 @@ object AtAGlanceIntelligenceEngine {
                 ),
             )
         }
-
-        val anchorSub = listOf(input.weatherTempLabel, input.weatherConditionLabel)
-            .filter { it.isNotBlank() }
-            .joinToString(" · ")
-        addUnique(
-            AtAGlanceCard(
-                id = "anchor_date",
-                kind = AtAGlanceCardKind.DATE_WEATHER,
-                headline = input.dateLabel.ifBlank { input.timeLabel },
-                subtitle = anchorSub,
-                priority = PRIORITY_ANCHOR,
-                iconKey = if (input.weatherTempLabel.isNotBlank()) "weather" else "date",
-                actionKind = AtAGlanceActionKind.OPEN_AT_A_GLANCE,
-            ),
-        )
 
         return candidates.sortedByDescending { it.priority }.take(MAX_CARDS)
     }

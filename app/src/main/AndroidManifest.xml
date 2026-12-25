@@ -372,7 +372,7 @@
             android:name=".StoreLauncherAlias"
             android:targetActivity=".MainActivity"
             android:label="@string/vapp_store_long"
-            android:icon="@drawable/ic_virtual_settings"
+            android:icon="@drawable/ic_virtual_store"
             android:banner="@drawable/banner_virtual_settings"
             android:enabled="true"
             android:exported="true">
@@ -387,9 +387,9 @@
             android:name=".StreamingLauncherAlias"
             android:targetActivity=".MainActivity"
             android:label="@string/vapp_streaming_hub_long"
-            android:icon="@drawable/ic_virtual_video"
+            android:icon="@drawable/ic_virtual_cinema"
             android:banner="@drawable/banner_virtual_video"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true">
             <meta-data android:name="faserf.start_surface" android:value="streaming_hub" />
             <intent-filter>
@@ -402,7 +402,7 @@
             android:name=".MessagingLauncherAlias"
             android:targetActivity=".MainActivity"
             android:label="@string/vapp_messaging_hub_long"
-            android:icon="@drawable/ic_virtual_hermes"
+            android:icon="@drawable/ic_virtual_messaging"
             android:banner="@drawable/banner_virtual_hermes"
             android:enabled="true"
             android:exported="true">
@@ -417,7 +417,7 @@
             android:name=".GoogleHomeLauncherAlias"
             android:targetActivity=".MainActivity"
             android:label="@string/vapp_google_home_long"
-            android:icon="@drawable/ic_virtual_remote"
+            android:icon="@drawable/ic_virtual_google_home"
             android:banner="@drawable/banner_virtual_remote"
             android:enabled="true"
             android:exported="true">

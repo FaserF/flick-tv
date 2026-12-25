@@ -214,7 +214,7 @@ internal fun PhoneDrawerSearchPill(
     }
 }
 
-/** Sliding Personal / Work segment bar synced 1:1 with [HorizontalPager] swipe offset. */
+/** Compact, discreet centered Personal / Work micro-pill synced 1:1 with [HorizontalPager] swipe offset. */
 @Composable
 internal fun PhoneDrawerProfileSegmentBar(
     pagerState: PagerState,
@@ -226,37 +226,43 @@ internal fun PhoneDrawerProfileSegmentBar(
     val fraction = (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
     val workDominant = fraction >= 0.5f
 
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(38.dp)
-            .clip(RoundedCornerShape(999.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f))
-            .padding(3.dp),
+    Box(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
     ) {
-        val tabWidth = maxWidth / 2f
-        val tabWidthPx = constraints.maxWidth / 2f
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
-                .offset { IntOffset(x = (fraction * tabWidthPx).roundToInt(), y = 0) }
-                .width(tabWidth)
-                .height(32.dp)
+                .width(168.dp)
+                .height(28.dp)
                 .clip(RoundedCornerShape(999.dp))
-                .background(MaterialTheme.colorScheme.secondaryContainer),
-        )
-        Row(modifier = Modifier.fillMaxWidth()) {
-            SegmentTabLabel(
-                label = personalLabel,
-                selected = !workDominant,
-                modifier = Modifier.weight(1f).height(32.dp),
-                onClick = { onSelectPage(0) },
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.42f))
+                .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f), RoundedCornerShape(999.dp))
+                .padding(2.dp),
+        ) {
+            val tabWidth = maxWidth / 2f
+            val tabWidthPx = constraints.maxWidth / 2f
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(x = (fraction * tabWidthPx).roundToInt(), y = 0) }
+                    .width(tabWidth)
+                    .height(24.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.78f)),
             )
-            SegmentTabLabel(
-                label = workLabel,
-                selected = workDominant,
-                modifier = Modifier.weight(1f).height(32.dp),
-                onClick = { onSelectPage(1) },
-            )
+            Row(modifier = Modifier.fillMaxWidth()) {
+                SegmentTabLabel(
+                    label = personalLabel,
+                    selected = !workDominant,
+                    modifier = Modifier.weight(1f).height(24.dp),
+                    onClick = { onSelectPage(0) },
+                )
+                SegmentTabLabel(
+                    label = workLabel,
+                    selected = workDominant,
+                    modifier = Modifier.weight(1f).height(24.dp),
+                    onClick = { onSelectPage(1) },
+                )
+            }
         }
     }
 }
@@ -270,7 +276,7 @@ private fun SegmentTabLabel(
 ) {
     val textColor by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-        else MaterialTheme.colorScheme.onSurfaceVariant,
+        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f),
         animationSpec = tween(durationMillis = 150),
         label = "segmentTextColor",
     )
@@ -281,7 +287,7 @@ private fun SegmentTabLabel(
         Text(
             text = label,
             color = textColor,
-            fontSize = 12.5.sp,
+            fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
         )

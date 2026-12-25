@@ -60,6 +60,7 @@ sealed interface EcosystemOverlay {
     data object None : EcosystemOverlay
     data object LauncherThreeWay : EcosystemOverlay
     data object HermesAgent : EcosystemOverlay
+    data class Media(val initialTab: String? = null, val initialItemId: String? = null, val serverId: String? = null, val initialVideoId: String? = null) : EcosystemOverlay
     data class Cinema(val initialItemId: String? = null, val serverId: String? = null) : EcosystemOverlay
     data object Music : EcosystemOverlay
     data class Video(val initialVideoId: String? = null, val finishOnEnded: Boolean = false) : EcosystemOverlay
@@ -381,7 +382,8 @@ class FaserfEcosystemHost(private val context: Context) {
         val target = when (id) {
             VirtualAppRegistry.CORE_SETTINGS, "central_settings", "launcher_settings" -> EcosystemOverlay.LauncherSettings()
             VirtualAppRegistry.CORE_TV_REMOTE, "remote" -> EcosystemOverlay.TvRemote
-            VirtualAppRegistry.CORE_CINEMA, "media_hub", "mediahub" -> EcosystemOverlay.Cinema()
+            VirtualAppRegistry.CORE_MEDIA -> EcosystemOverlay.Media()
+            VirtualAppRegistry.CORE_CINEMA, "media_hub", "mediahub" -> EcosystemOverlay.Media(initialTab = "cinema")
             VirtualAppRegistry.CORE_MUSIC -> EcosystemOverlay.Music
             VirtualAppRegistry.CORE_HERMES -> EcosystemOverlay.HermesAgent
             "updates", "fleet_updates" -> EcosystemOverlay.Updates
@@ -395,7 +397,7 @@ class FaserfEcosystemHost(private val context: Context) {
             "pwa", "pwa_manager", "web_apps" -> EcosystemOverlay.PwaManager
             "store", "plugins", "plugin_store" -> EcosystemOverlay.StoreAndPlugins()
             "app_store", "app-store", "appstore" -> EcosystemOverlay.StoreAndPlugins(initialTab = "apps")
-            "streaming_hub", "streaming-hub", "streaming" -> EcosystemOverlay.StreamingHub
+            "streaming_hub", "streaming-hub", "streaming" -> EcosystemOverlay.Media(initialTab = "discover")
             "messaging_hub", "messaging-hub", "messaging", "messages" -> EcosystemOverlay.MessagingHub()
             "google_home", "google-home", "googlehome" -> EcosystemOverlay.GoogleHome()
             "agents", "agy", "antigravity" -> EcosystemOverlay.Agents()
@@ -433,49 +435,25 @@ class FaserfEcosystemHost(private val context: Context) {
     }
 
     fun virtualEntries(installed: List<AppEntry>): List<AppEntry> {
-        val pkgSet = installed.map { it.packageName }.toSet()
         val cfg = configStore.current
         val isPhone = !BuildConfig.TV_ONLY && de.faserf.common.DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride)
-        val baseEntries = VirtualApps.buildVisibleSpecs(
-            launcherTileHidden = cfg.launcherTileHidden,
-            installedPackages = pkgSet,
-            includeTvRemote = isPhone,
-            mediaHubNativeEnabled = cfg.mediaHubNativeEnabled,
-            mediaHubIconEnabled = cfg.mediaHubIconEnabled,
-            hermesIconEnabled = cfg.hermesIconEnabled,
-            cinemaIconEnabled = cfg.cinemaIconEnabled,
-            videoIconEnabled = cfg.videoIconEnabled,
-        ).map { spec ->
-            val iconRes = when (spec.packageName) {
-                VirtualApps.LAUNCHER_PKG, VirtualApps.SETTINGS_PKG -> R.drawable.banner_virtual_settings
-                VirtualApps.CINEMA_PKG -> R.drawable.banner_virtual_cinema
-                VirtualApps.MUSIC_PKG, VirtualApps.MEDIA_HUB_PKG -> R.drawable.banner_virtual_music
-                VirtualApps.VIDEO_PKG -> R.drawable.banner_virtual_video
-                VirtualApps.HERMES_PKG -> R.drawable.banner_virtual_hermes
-                VirtualApps.AUTOMATIONS_PKG -> R.drawable.banner_virtual_automations
-                VirtualApps.TV_REMOTE_PKG -> R.drawable.banner_virtual_remote
-                else -> R.drawable.banner_play_store
-            }
-            AppEntry(
-                packageName = spec.packageName,
-                name = spec.label,
-                artwork = ContextCompat.getDrawable(context, iconRes),
-                system = false,
-                artworkIsBanner = true,
-                canUninstall = false,
-            )
-        }
-        return baseEntries + EcosystemGlueHelpers.buildExtraVirtualEntries(context, cfg) + SystemLauncherBridge.buildVirtualEntry(context) + PwaLauncherBridge.buildAppEntries(context)
+        val registryEntries = app.flick.tv.apps.VirtualAppCatalogueBuilder.buildAll(context, cfg, isTv = !isPhone)
+        val all = registryEntries + SystemLauncherBridge.buildVirtualEntry(context) + PwaLauncherBridge.buildAppEntries(context)
+        return all.distinctBy { it.packageName }
     }
 
     fun interceptLaunch(packageName: String): Boolean {
         if (packageName == SystemLauncherBridge.PKG_SYSTEM_LAUNCHER) return SystemLauncherBridge.launchOriginalOsLauncherOnce(context)
         if (PwaLauncherBridge.tryLaunch(context, packageName)) return true
+        VirtualAppRegistry.allApps.firstOrNull { it.virtualPackage.equals(packageName, ignoreCase = true) }?.let { app ->
+            return openSurfaceById(app.id, standalone = false)
+        }
         val surface = when (packageName) {
             VirtualApps.LAUNCHER_PKG, VirtualApps.SETTINGS_PKG -> "settings"
             VirtualApps.CINEMA_PKG -> "cinema"
+            "de.faserf.virtual.media" -> "media"
             "de.faserf.virtual.integrations" -> "integrations"
-            "de.faserf.virtual.updates" -> { openOverlay(EcosystemOverlay.LauncherSettings(initialSectionId = de.faserf.settingsui.SettingsSchema.SECTION_UPDATES_ABOUT), standalone = false); return true }
+            "de.faserf.virtual.updates" -> "updates"
             VirtualApps.MUSIC_PKG, VirtualApps.MEDIA_HUB_PKG -> "music"
             VirtualApps.VIDEO_PKG -> return openVideoOrBridge()
             VirtualApps.HERMES_PKG -> "hermes"

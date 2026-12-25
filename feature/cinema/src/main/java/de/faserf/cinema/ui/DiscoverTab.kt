@@ -17,12 +17,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import de.faserf.designsystem.shell.FaserfServiceSetupCard
+import de.faserf.designsystem.shell.FaserfVirtualLoadingSkeleton
+import de.faserf.designsystem.shell.VirtualSkeletonStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -60,6 +64,9 @@ fun DiscoverTab(
     coordinator: CinemaSessionCoordinator,
     onOpenItem: (MediaItem) -> Unit,
     onPlayItem: (MediaItem, String?) -> Unit,
+    isTv: Boolean = false,
+    onConnectServer: (() -> Unit)? = null,
+    onOpenDownloads: (() -> Unit)? = null,
 ) {
     val vault by coordinator.vaultManager.vault.collectAsState()
     var continueWatching by remember { mutableStateOf<List<DeduplicatedItem<MediaItem>>>(emptyList()) }
@@ -69,6 +76,10 @@ fun DiscoverTab(
     var multiCopyDialog by remember { mutableStateOf<DeduplicatedItem<MediaItem>?>(null) }
 
     LaunchedEffect(vault.activeServerId, vault.servers.size) {
+        if (vault.servers.isEmpty()) {
+            isLoading = false
+            return@LaunchedEffect
+        }
         isLoading = true
         try {
             coordinator.vaultManager.ensureAllUserIdsResolved()
@@ -93,9 +104,7 @@ fun DiscoverTab(
     }
 
     if (isLoading) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = CinemaColors.Accent)
-        }
+        FaserfVirtualLoadingSkeleton(isTv = isTv, style = VirtualSkeletonStyle.POSTER_GRID)
         return
     }
 
@@ -158,9 +167,16 @@ fun DiscoverTab(
 
         if (hero == null) {
             item {
-                Box(modifier = Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.cinema_connect_server_discover), color = CinemaColors.TextMuted)
-                }
+                FaserfServiceSetupCard(
+                    icon = Icons.Rounded.Movie,
+                    title = if (vault.servers.isEmpty()) "Connect media server" else "Nothing loaded yet",
+                    body = stringResource(R.string.cinema_connect_server_discover),
+                    primaryActionLabel = if (onConnectServer != null) "Connect server" else "Refresh",
+                    onPrimaryAction = { onConnectServer?.invoke() },
+                    secondaryActionLabel = if (onOpenDownloads != null) "Downloads" else null,
+                    onSecondaryAction = onOpenDownloads,
+                    accentColor = CinemaColors.Accent,
+                )
             }
         }
     }

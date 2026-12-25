@@ -146,7 +146,7 @@ fun PixelPhoneShell(
         usageSuggested = PhoneUsageScorer.rankSuggested(context, displayApps, limit = 8)
     }
     val predictedApps = remember(predictedRaw, usageSuggested, appsByPkg, displayApps, badges, phoneCfg.pixelOnDeviceAiEnabled, cfg.haConfigured) {
-        val ctx = if (phoneCfg.pixelOnDeviceAiEnabled) ContextualAppPredictor.rankApps(displayApps, predictedRaw.map { it.packageName }, badges, ContextualAppPredictor.readSignals(context, cfg.haConfigured), ContextualAppPredictor.loadHistory(context), phoneCfg.hiddenPackages, 8) else emptyList()
+        val ctx = if (phoneCfg.pixelOnDeviceAiEnabled) ContextualAppPredictor.rankApps(displayApps, predictedRaw.map { it.packageName }, badges, ContextualAppPredictor.readSignals(context, cfg.haConfigured), ContextualAppPredictor.loadHistory(context), phoneCfg.excludedPackages, 8) else emptyList()
         val merged = (ctx + predictedRaw.mapNotNull { appsByPkg[it.packageName] } + usageSuggested).distinctBy { it.packageName }
         if (merged.size >= 6) merged else (merged + PixelPhoneDefaults.resolveSuggested(displayApps, emptyList())).distinctBy { it.packageName } }
     val totalPagerPages = workspace.pageCount + 1
@@ -368,7 +368,6 @@ fun PixelPhoneShell(
                                                 onExpandPlayer = { oneHandPulledDown = false; playerExpanded = true },
                                                 onOpenAtAGlance = { oneHandPulledDown = false; showSmartHomeSheet = true },
                                                 onOpenSetup = { oneHandPulledDown = false; onOpenQrLogin() },
-                                                extraPill = ecosystem?.let { eco -> { AgyConditionalAlertPill(eco, cfg) { eco.openOverlay(EcosystemOverlay.Agents()) } } },
                                                 clockStyle = phoneCfg.clockStyle,
                                             )
                                         }

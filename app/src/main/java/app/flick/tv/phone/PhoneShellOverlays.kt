@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.dp
+import app.flick.tv.R
 import app.flick.tv.apps.AppEntry
 import app.flick.tv.home.PixelPhoneDefaults
 import de.faserf.designsystem.motion.SharedContainerMorphHost
@@ -113,8 +114,35 @@ fun PhoneShellOverlays(
             onToggleDock = { workspaceStore.update { PhoneWorkspaceOps.toggleDockPin(it, target.app.packageName) } },
             onOpenWidgetsForApp = { onOpenWidgetsForApp(target.app.packageName) },
             onHideApp = { prefsStore.update { it.copy(hiddenPackages = it.hiddenPackages + target.app.packageName) } },
+            onLockApp = {
+                prefsStore.update { it.copy(lockedPackages = it.lockedPackages + target.app.packageName) }
+                workspaceStore.update { st ->
+                    val existing = st.items.firstOrNull { it is PhoneGridItem.AppTile && it.packageName == target.app.packageName }
+                    val trimmed = if (existing != null) PhoneWorkspaceOps.removeItem(st, existing.id) else st
+                    trimmed.copy(dock = trimmed.dock.map { slot -> if (slot is PhoneDockItem.App && slot.packageName == target.app.packageName) PhoneDockItem.Empty else slot })
+                }
+            },
             onAppInfo = { PixelPhoneDefaults.openAppInfo(context, target.app.packageName) },
-            onUninstall = { PixelPhoneDefaults.uninstallApp(context, target.app.packageName) },
+            onUninstall = {
+                val pkg = target.app.packageName
+                val isVirtual = app.flick.tv.apps.VirtualAppCatalogueBuilder.isVirtualPackage(pkg)
+                if (isVirtual) {
+                    // Virtual Apps uninstall cleanly by hiding them from Home, Dock & Drawer.
+                    prefsStore.update { it.copy(hiddenPackages = it.hiddenPackages + pkg) }
+                    workspaceStore.update { st ->
+                        val existing = st.items.firstOrNull { it is PhoneGridItem.AppTile && it.packageName == pkg }
+                        val trimmed = if (existing != null) PhoneWorkspaceOps.removeItem(st, existing.id) else st
+                        trimmed.copy(dock = trimmed.dock.map { slot -> if (slot is PhoneDockItem.App && slot.packageName == pkg) PhoneDockItem.Empty else slot })
+                    }
+                    android.widget.Toast.makeText(
+                        context,
+                        context.getString(R.string.vault_virtual_removed_msg, target.app.name),
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                } else {
+                    PixelPhoneDefaults.uninstallApp(context, pkg)
+                }
+            },
             onDismiss = { onSetPopup(null) },
         )
     }
@@ -139,6 +167,14 @@ fun PhoneShellOverlays(
                 badges = badges,
                 config = phoneCfg,
                 folderColumns = folderColumns,
+                isLocked = folder.tile.id in phoneCfg.lockedFolderIds,
+                onToggleLock = {
+                    val fid = folder.tile.id
+                    prefsStore.update {
+                        val next = if (fid in it.lockedFolderIds) it.lockedFolderIds - fid else it.lockedFolderIds + fid
+                        it.copy(lockedFolderIds = next)
+                    }
+                },
                 onRename = { t ->
                     workspaceStore.update { st -> st.copy(items = st.items.map { if (it.id == folder.tile.id && it is PhoneGridItem.FolderTile) it.copy(title = t) else it }) }
                     onSetFolder(PhoneOpenFolderTarget.Grid(folder.tile.copy(title = t), folder.anchorRect))
@@ -170,6 +206,14 @@ fun PhoneShellOverlays(
                 badges = badges,
                 config = phoneCfg,
                 folderColumns = folderColumns,
+                isLocked = "dock_folder_${folder.index}" in phoneCfg.lockedFolderIds,
+                onToggleLock = {
+                    val fid = "dock_folder_${folder.index}"
+                    prefsStore.update {
+                        val next = if (fid in it.lockedFolderIds) it.lockedFolderIds - fid else it.lockedFolderIds + fid
+                        it.copy(lockedFolderIds = next)
+                    }
+                },
                 onRename = { t ->
                     workspaceStore.update { st ->
                         val d = st.dock.toMutableList()

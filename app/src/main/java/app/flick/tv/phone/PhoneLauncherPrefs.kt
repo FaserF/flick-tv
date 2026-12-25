@@ -96,6 +96,9 @@ data class PhoneLauncherConfig(
     val liveSearchMedia: Boolean = true,
     val liveSearchStore: Boolean = true,
     val hiddenPackages: Set<String> = emptySet(),
+    val hiddenAppsAuthRequired: Boolean = false,
+    val lockedPackages: Set<String> = emptySet(),
+    val lockedFolderIds: Set<String> = emptySet(),
     val swipeDownAction: PhoneSwipeDownAction = PhoneSwipeDownAction.NOTIFICATIONS,
     val doubleTapAction: PhoneDoubleTapAction = PhoneDoubleTapAction.LOCK_SCREEN,
     val swipeOnIconEnabled: Boolean = true,
@@ -117,7 +120,10 @@ data class PhoneLauncherConfig(
     val drawerColumns: Int = 4,
     val lockLayout: Boolean = false,
     val iconPackPackage: String = "",
-)
+) {
+    /** Packages hidden or locked out of normal App Drawer, Search, and Suggestions. */
+    val excludedPackages: Set<String> get() = hiddenPackages + lockedPackages
+}
 
 class PhoneLauncherPrefsStore(context: Context) {
     private val prefs: SharedPreferences =
@@ -152,6 +158,9 @@ class PhoneLauncherPrefsStore(context: Context) {
         liveSearchMedia = prefs.getBoolean(K_LIVE_MEDIA, true),
         liveSearchStore = prefs.getBoolean(K_LIVE_STORE, true),
         hiddenPackages = prefs.getStringSet(K_HIDDEN, emptySet()).orEmpty().toSet(),
+        hiddenAppsAuthRequired = prefs.getBoolean(K_HIDDEN_AUTH, false),
+        lockedPackages = prefs.getStringSet(K_LOCKED_PKGS, emptySet()).orEmpty().toSet(),
+        lockedFolderIds = prefs.getStringSet(K_LOCKED_FOLDERS, emptySet()).orEmpty().toSet(),
         swipeDownAction = parseEnum(prefs.getString(K_SWIPE_DOWN, null), PhoneSwipeDownAction.NOTIFICATIONS),
         doubleTapAction = parseEnum(prefs.getString(K_DOUBLE_TAP, null), PhoneDoubleTapAction.LOCK_SCREEN),
         swipeOnIconEnabled = prefs.getBoolean(K_SWIPE_ICON, true),
@@ -210,6 +219,9 @@ class PhoneLauncherPrefsStore(context: Context) {
             .putBoolean(K_LIVE_MEDIA, next.liveSearchMedia)
             .putBoolean(K_LIVE_STORE, next.liveSearchStore)
             .putStringSet(K_HIDDEN, next.hiddenPackages)
+            .putBoolean(K_HIDDEN_AUTH, next.hiddenAppsAuthRequired)
+            .putStringSet(K_LOCKED_PKGS, next.lockedPackages)
+            .putStringSet(K_LOCKED_FOLDERS, next.lockedFolderIds)
             .putString(K_SWIPE_DOWN, next.swipeDownAction.name)
             .putString(K_DOUBLE_TAP, next.doubleTapAction.name)
             .putBoolean(K_SWIPE_ICON, next.swipeOnIconEnabled)
@@ -350,6 +362,9 @@ class PhoneLauncherPrefsStore(context: Context) {
         private const val K_CAT_CHIPS = "drawer_cat_chips"
         private const val K_AI_CAT = "drawer_ai_categorization"
         private const val K_HIDDEN = "hidden_pkgs"
+        private const val K_HIDDEN_AUTH = "hidden_apps_auth_required"
+        private const val K_LOCKED_PKGS = "locked_pkgs"
+        private const val K_LOCKED_FOLDERS = "locked_folder_ids"
         private const val K_SWIPE_DOWN = "swipe_down"
         private const val K_DOUBLE_TAP = "double_tap"
         private const val K_SWIPE_ICON = "swipe_icon"

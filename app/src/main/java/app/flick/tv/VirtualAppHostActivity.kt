@@ -161,37 +161,39 @@ private data class VirtualAppMeta(
 ) {
     companion object {
         fun forSurface(context: Context, rawId: String): VirtualAppMeta = when (rawId.lowercase()) {
-            VirtualAppRegistry.CORE_MUSIC -> VirtualAppMeta("Music Hub", R.drawable.ic_virtual_music, 0xFF1E1B4B.toInt())
-            VirtualAppRegistry.CORE_CINEMA, "media_hub", "mediahub" -> VirtualAppMeta("Cinema", R.drawable.ic_virtual_cinema, 0xFF0F172A.toInt())
-            VirtualAppRegistry.CORE_VIDEO, "video" -> VirtualAppMeta("Video Hub", R.drawable.ic_virtual_video, 0xFF111827.toInt())
-            VirtualAppRegistry.CORE_TV_REMOTE, "remote" -> VirtualAppMeta("TV Remote", R.drawable.ic_virtual_remote, 0xFF0B1120.toInt())
-            VirtualAppRegistry.CORE_HERMES -> VirtualAppMeta("Hermes AI", R.drawable.ic_virtual_hermes, 0xFF172554.toInt())
-            "store", "plugins", "plugin_store" -> VirtualAppMeta("Store & Plugins", R.drawable.ic_virtual_settings, 0xFF0F172A.toInt())
-            "streaming_hub", "streaming" -> VirtualAppMeta("Streaming Hub", R.drawable.ic_virtual_video, 0xFF1E293B.toInt())
-            "messaging_hub", "messaging", "messages" -> VirtualAppMeta("Messages", R.drawable.ic_virtual_hermes, 0xFF0F172A.toInt())
-            "google_home", "googlehome" -> VirtualAppMeta("Google Home", R.drawable.ic_virtual_remote, 0xFF0F172A.toInt())
-            "agents", "agy", "antigravity" -> VirtualAppMeta("Antigravity", R.drawable.ic_virtual_hermes, 0xFF1E1B4B.toInt())
+            VirtualAppRegistry.CORE_MUSIC -> VirtualAppMeta("Music", R.drawable.ic_virtual_music, 0xFF064E3B.toInt())
+            VirtualAppRegistry.CORE_MEDIA, VirtualAppRegistry.CORE_CINEMA, "media_hub", "mediahub" -> VirtualAppMeta("Media", R.drawable.ic_virtual_cinema, 0xFF1E1B4B.toInt())
+            VirtualAppRegistry.CORE_VIDEO, "video" -> VirtualAppMeta("Media", R.drawable.ic_virtual_cinema, 0xFF1E1B4B.toInt())
+            VirtualAppRegistry.CORE_TV_REMOTE, "remote" -> VirtualAppMeta("Remote", R.drawable.ic_virtual_remote, 0xFF083344.toInt())
+            VirtualAppRegistry.CORE_HERMES -> VirtualAppMeta("Hermes", R.drawable.ic_virtual_hermes, 0xFF1E3A8A.toInt())
+            "store", "plugin_store" -> VirtualAppMeta("Store", R.drawable.ic_virtual_store, 0xFF172554.toInt())
+            "plugins", "integrations" -> VirtualAppMeta("Plugins", R.drawable.ic_virtual_integrations, 0xFF115E59.toInt())
+            "streaming_hub", "streaming" -> VirtualAppMeta("Media", R.drawable.ic_virtual_cinema, 0xFF1E1B4B.toInt())
+            "messaging_hub", "messaging", "messages" -> VirtualAppMeta("Messages", R.drawable.ic_virtual_messaging, 0xFF0C4A6E.toInt())
+            "google_home", "googlehome" -> VirtualAppMeta("Google Home", R.drawable.ic_virtual_google_home, 0xFF1E3A8A.toInt())
+            "agents", "agy", "antigravity" -> VirtualAppMeta("Agents", R.drawable.ic_virtual_agents, 0xFF3B0764.toInt())
             "notification_blocker", "notif_blocker" -> VirtualAppMeta("Notification Blocker", R.drawable.ic_virtual_settings, 0xFF0F172A.toInt())
             "private_dns", "privatedns", "dns" -> VirtualAppMeta("Private DNS", R.drawable.ic_virtual_settings, 0xFF0F172A.toInt())
             "issue_reporter", "diagnostics" -> VirtualAppMeta("Issue Reporter", R.drawable.ic_virtual_settings, 0xFF0F172A.toInt())
-            "updates", "fleet_updates" -> VirtualAppMeta("System Updates", R.drawable.ic_virtual_settings, 0xFF0F172A.toInt())
+            "updates", "fleet_updates" -> VirtualAppMeta("Updates", R.drawable.ic_virtual_updates, 0xFF14532D.toInt())
             else -> VirtualAppMeta(
                 VirtualAppRegistry.findById(rawId)?.title ?: context.getString(R.string.app_name),
-                R.drawable.ic_virtual_settings,
+                R.drawable.ic_virtual_hermes,
                 0xFF0F172A.toInt(),
             )
         }
 
         fun overlayForSurface(rawId: String, intent: Intent?): EcosystemOverlay = when (rawId.lowercase()) {
             VirtualAppRegistry.CORE_MUSIC -> EcosystemOverlay.Music
-            VirtualAppRegistry.CORE_CINEMA, "media_hub", "mediahub" -> EcosystemOverlay.Cinema()
-            VirtualAppRegistry.CORE_VIDEO, "video" -> EcosystemOverlay.Video()
+            VirtualAppRegistry.CORE_MEDIA -> EcosystemOverlay.Media()
+            VirtualAppRegistry.CORE_CINEMA, "media_hub", "mediahub" -> EcosystemOverlay.Media(initialTab = "cinema")
+            VirtualAppRegistry.CORE_VIDEO, "video" -> EcosystemOverlay.Media(initialTab = "videos")
             VirtualAppRegistry.CORE_TV_REMOTE, "remote" -> EcosystemOverlay.TvRemote
             VirtualAppRegistry.CORE_HERMES -> EcosystemOverlay.HermesAgent
             VirtualAppRegistry.CORE_SETTINGS, "central_settings", "launcher_settings" ->
                 EcosystemOverlay.LauncherSettings(intent?.getStringExtra(VirtualAppHostActivity.EXTRA_SECTION))
             "store", "plugins", "plugin_store" -> EcosystemOverlay.StoreAndPlugins()
-            "streaming_hub", "streaming" -> EcosystemOverlay.StreamingHub
+            "streaming_hub", "streaming" -> EcosystemOverlay.Media(initialTab = "discover")
             "messaging_hub", "messaging", "messages" -> EcosystemOverlay.MessagingHub()
             "google_home", "googlehome" -> EcosystemOverlay.GoogleHome()
             "agents", "agy", "antigravity" -> EcosystemOverlay.Agents()

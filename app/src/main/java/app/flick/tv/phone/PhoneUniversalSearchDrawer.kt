@@ -229,32 +229,33 @@ fun PhoneUniversalSearchDrawer(
     }
 
     val effectiveOverrides = if (config.drawerAiCategorization) aiOverrides else emptyMap()
+    val excludedPkgs = config.excludedPackages
     val resolvedPersonal = remember(personalApps, capabilities, effectiveOverrides) { PhoneAppCategorizer.resolveAll(personalApps, capabilities, effectiveOverrides) }
     val resolvedWork = remember(workApps, capabilities, effectiveOverrides) { PhoneAppCategorizer.resolveAll(workApps, capabilities, effectiveOverrides) }
-    val personalCategories = remember(personalApps, resolvedPersonal, config.hiddenPackages) { PhoneAppCategorizer.availableCategories(personalApps.filter { it.packageName !in config.hiddenPackages }, resolvedPersonal) }
-    val workCategories = remember(workApps, resolvedWork, config.hiddenPackages) { PhoneAppCategorizer.availableCategories(workApps.filter { it.packageName !in config.hiddenPackages }, resolvedWork) }
+    val personalCategories = remember(personalApps, resolvedPersonal, excludedPkgs) { PhoneAppCategorizer.availableCategories(personalApps.filter { it.packageName !in excludedPkgs }, resolvedPersonal) }
+    val workCategories = remember(workApps, resolvedWork, excludedPkgs) { PhoneAppCategorizer.availableCategories(workApps.filter { it.packageName !in excludedPkgs }, resolvedWork) }
     val activeCategories = if (onWorkPage) workCategories else personalCategories
     LaunchedEffect(activeCategories) {
         if (selectedCategory != PhoneAppCategory.ALL && selectedCategory !in activeCategories) selectedCategory = PhoneAppCategory.ALL
     }
 
-    val personalFiltered = remember(personalApps, selectedCategory, config.hiddenPackages, resolvedPersonal) { PhoneSearchEngine.filterByCategory(personalApps, selectedCategory, config.hiddenPackages, resolvedPersonal) }
-    val workFiltered = remember(workApps, selectedCategory, config.hiddenPackages, resolvedWork) { PhoneSearchEngine.filterByCategory(workApps, selectedCategory, config.hiddenPackages, resolvedWork) }
+    val personalFiltered = remember(personalApps, selectedCategory, excludedPkgs, resolvedPersonal) { PhoneSearchEngine.filterByCategory(personalApps, selectedCategory, excludedPkgs, resolvedPersonal) }
+    val workFiltered = remember(workApps, selectedCategory, excludedPkgs, resolvedWork) { PhoneSearchEngine.filterByCategory(workApps, selectedCategory, excludedPkgs, resolvedWork) }
     val searchPool = if (onWorkPage) workApps else personalApps
     val searchIndex = remember(searchPool) { PhoneSearchIndex(searchPool) }
     val recentPackages = remember(focusSearchTrigger, searchQuery) { PhoneRecentAppsTracker.recentList() }
-    val searchResults = remember(searchQuery, searchIndex, config.hiddenPackages, homeControls, appSearchHits, recentPackages) {
+    val searchResults = remember(searchQuery, searchIndex, excludedPkgs, homeControls, appSearchHits, recentPackages) {
         val base = PhoneSearchEngine.search(
             query = searchQuery,
             apps = searchPool,
-            hiddenPackages = config.hiddenPackages,
+            hiddenPackages = excludedPkgs,
             homeControls = homeControls,
             precomputed = searchIndex,
             recentPackages = recentPackages,
         )
         if (appSearchHits.isEmpty()) base else {
             val hitPkgs = appSearchHits.mapTo(HashSet()) { it.packageName }
-            base.copy(apps = (base.apps + searchPool.filter { it.packageName in hitPkgs && it.packageName !in config.hiddenPackages }).distinctBy { "${it.userSerial}_${it.packageName}" })
+            base.copy(apps = (base.apps + searchPool.filter { it.packageName in hitPkgs && it.packageName !in excludedPkgs }).distinctBy { "${it.userSerial}_${it.packageName}" })
         }
     }
 
@@ -276,6 +277,13 @@ fun PhoneUniversalSearchDrawer(
     val togglePrivateVault: () -> Unit = {
         handleTogglePrivateVault(context, privateProfile, privateUnlocked, { unlockLauncher.launch(it) }) { privateUnlocked = it }
     }
+    val vaultAuth = rememberVaultAuthRequester()
+    val prefsStore = remember(context) { PhoneLauncherPrefsStore.get(context) }
+    var openVaultKind by remember { mutableStateOf<de.faserf.designsystem.launcher.AppVaultKind?>(null) }
+    val hiddenAuthTitle = stringResource(R.string.vault_hidden_title)
+    val lockedAuthTitle = stringResource(R.string.vault_locked_title)
+    val vaultAuthDesc = stringResource(R.string.vault_auth_prompt_desc)
+
     val toggleWorkPause: (() -> Unit)? = workProfile?.let { wp ->
         {
             PhoneProfileSupport.setProfileQuietMode(context, wp.userHandle, !wp.isQuietModeEnabled)
@@ -373,6 +381,22 @@ fun PhoneUniversalSearchDrawer(
                             onTogglePrivateVault = togglePrivateVault,
                             onToggleWorkPause = if (pageIsWork) toggleWorkPause else null,
                             onHideKeyboard = { keyboard?.hide() },
+                            hiddenCount = config.hiddenPackages.size,
+                            lockedCount = config.lockedPackages.size,
+                            onOpenHiddenVault = {
+                                if (config.hiddenAppsAuthRequired) {
+                                    vaultAuth.verify(hiddenAuthTitle, vaultAuthDesc) { ok ->
+                                        if (ok) openVaultKind = de.faserf.designsystem.launcher.AppVaultKind.HIDDEN
+                                    }
+                                } else {
+                                    openVaultKind = de.faserf.designsystem.launcher.AppVaultKind.HIDDEN
+                                }
+                            },
+                            onOpenLockedVault = {
+                                vaultAuth.verify(lockedAuthTitle, vaultAuthDesc) { ok ->
+                                    if (ok) openVaultKind = de.faserf.designsystem.launcher.AppVaultKind.LOCKED
+                                }
+                            },
                         )
                     }
                 }
@@ -414,6 +438,25 @@ fun PhoneUniversalSearchDrawer(
                 isLiveSearching = isLiveSearching,
                 reducedMotion = reducedMotion,
                 modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
+
+        openVaultKind?.let { kind ->
+            PhoneAppVaultModal(
+                kind = kind,
+                allApps = personalApps + workApps,
+                config = config,
+                onLaunchApp = onLaunchApp,
+                onUpdatePackages = { next ->
+                    prefsStore.update { cur ->
+                        if (kind == de.faserf.designsystem.launcher.AppVaultKind.HIDDEN) cur.copy(hiddenPackages = next)
+                        else cur.copy(lockedPackages = next)
+                    }
+                },
+                onToggleHiddenAuth = { req ->
+                    prefsStore.update { it.copy(hiddenAppsAuthRequired = req) }
+                },
+                onDismiss = { openVaultKind = null },
             )
         }
     }

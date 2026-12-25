@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -159,6 +161,10 @@ internal fun PhoneDrawerGridPage(
     modifier: Modifier = Modifier,
     reducedMotion: Boolean = false,
     onDragAppToHome: ((AppEntry) -> Unit)? = null,
+    hiddenCount: Int = 0,
+    lockedCount: Int = 0,
+    onOpenHiddenVault: (() -> Unit)? = null,
+    onOpenLockedVault: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val cols = config.drawerColumns.coerceIn(3, 6)
@@ -333,6 +339,20 @@ internal fun PhoneDrawerGridPage(
                         isPaused = workProfile.isQuietModeEnabled,
                         onToggle = onToggleWorkPause,
                         reducedMotion = reducedMotion,
+                    )
+                }
+            }
+
+            if (!isSearchMode && !isWorkPage && onOpenHiddenVault != null && onOpenLockedVault != null) {
+                item(key = "drawer_vault_footer", span = { GridItemSpan(cols) }) {
+                    de.faserf.designsystem.launcher.DrawerVaultFooterRow(
+                        hiddenCount = hiddenCount,
+                        lockedCount = lockedCount,
+                        hiddenLabel = stringResource(R.string.vault_hidden_title),
+                        lockedLabel = stringResource(R.string.vault_locked_title),
+                        hiddenIcon = Icons.Rounded.VisibilityOff,
+                        onOpenHidden = onOpenHiddenVault,
+                        onOpenLocked = onOpenLockedVault,
                     )
                 }
             }

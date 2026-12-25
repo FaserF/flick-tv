@@ -18,14 +18,18 @@ import de.faserf.common.FaserfLogger
 object SystemLauncherBridge {
     const val PKG_SYSTEM_LAUNCHER = "de.faserf.virtual.system_launcher"
 
-    fun buildVirtualEntry(context: Context): AppEntry = AppEntry(
-        packageName = PKG_SYSTEM_LAUNCHER,
-        name = "System Launcher",
-        artwork = ContextCompat.getDrawable(context, R.drawable.ic_virtual_settings),
-        icon = ContextCompat.getDrawable(context, R.drawable.ic_virtual_settings),
-        system = false,
-        canUninstall = false,
-    )
+    fun buildVirtualEntry(context: Context): AppEntry {
+        val adaptiveIcon = de.faserf.virtualapps.VirtualAppAdaptiveDrawableFactory.createForId(context, "system_launcher")
+            ?: ContextCompat.getDrawable(context, R.drawable.ic_virtual_settings)
+        return AppEntry(
+            packageName = PKG_SYSTEM_LAUNCHER,
+            name = "System",
+            artwork = adaptiveIcon,
+            icon = adaptiveIcon,
+            system = false,
+            canUninstall = true,
+        )
+    }
 
     fun launchOriginalOsLauncherOnce(context: Context): Boolean {
         de.faserf.hamqtt.LauncherAccessibilityService.grantTemporaryBypass(30_000L)

@@ -89,45 +89,60 @@ fun AndroidAvfNodeCard(
                             if (ok) R.string.agy_avf_launched_terminal else R.string.agy_avf_terminal_missing,
                         )
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B5BDB)),
-                ) { Text(stringResource(R.string.agy_avf_start_wake), fontSize = 12.sp) }
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5), contentColor = Color.White),
+                ) { Text(stringResource(R.string.agy_avf_start_wake), fontSize = 12.sp, maxLines = 1) }
 
                 if (status.reachable) {
-                    OutlinedButton(onClick = {
-                        scope.launch {
-                            busy = true
-                            val ok = avfController.triggerCliUpdate().getOrDefault(false)
-                            busy = false
-                            feedback = context.getString(
-                                if (ok) R.string.agy_avf_cli_update_triggered else R.string.agy_avf_update_failed,
-                            )
-                            onRefresh()
-                        }
-                    }, enabled = !busy) { Text(stringResource(R.string.agy_avf_update_cli), fontSize = 12.sp) }
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                busy = true
+                                val ok = avfController.triggerCliUpdate().getOrDefault(false)
+                                busy = false
+                                feedback = context.getString(
+                                    if (ok) R.string.agy_avf_cli_update_triggered else R.string.agy_avf_update_failed,
+                                )
+                                onRefresh()
+                            }
+                        },
+                        enabled = !busy,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                    ) { Text(stringResource(R.string.agy_avf_update_cli), fontSize = 12.sp, maxLines = 1) }
                 } else {
-                    OutlinedButton(onClick = {
-                        scope.launch {
-                            busy = true
-                            val outcome = avfController.runOneClickOnboarding(
-                                haUrl = haUrl,
-                                clusterToken = haToken,
-                                shizukuRunner = { cmds -> ShizukuShellRunner.runCommands(cmds) },
-                            )
-                            busy = false
-                            feedback = outcome.message
-                            onRefresh()
-                        }
-                    }, enabled = !busy) {
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                busy = true
+                                val outcome = avfController.runOneClickOnboarding(
+                                    haUrl = haUrl,
+                                    clusterToken = haToken,
+                                    shizukuRunner = { cmds -> ShizukuShellRunner.runCommands(cmds) },
+                                )
+                                busy = false
+                                feedback = outcome.message
+                                onRefresh()
+                            }
+                        },
+                        enabled = !busy,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                    ) {
                         Text(
                             stringResource(if (busy) R.string.agy_avf_staging else R.string.agy_avf_one_click_setup),
                             fontSize = 12.sp,
+                            maxLines = 1,
                         )
                     }
                 }
 
                 if (avfController.isAntigravityAppInstalled()) {
-                    OutlinedButton(onClick = { avfController.launchAntigravityApp() }) {
-                        Text(stringResource(R.string.agy_avf_open_app), fontSize = 12.sp)
+                    OutlinedButton(
+                        onClick = { avfController.launchAntigravityApp() },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                    ) {
+                        Text(stringResource(R.string.agy_avf_open_app), fontSize = 12.sp, maxLines = 1)
                     }
                 }
             }

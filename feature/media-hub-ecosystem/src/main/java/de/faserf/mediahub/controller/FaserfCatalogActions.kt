@@ -13,17 +13,12 @@ import org.json.JSONObject
  */
 fun FaserfPlaybackController.refreshHomeAndLibrary() {
     if (!configStore.current.mediaHubConfigured) {
-        _uiState.value = _uiState.value.copy(isLoadingCatalog = true, catalogError = "")
-        scope.launch {
-            val fallbackShelves = loadSmartFallbackShelves(this@refreshHomeAndLibrary)
-            _uiState.value = _uiState.value.copy(
-                homeShelves = fallbackShelves,
-                isLoadingCatalog = false,
-                catalogError = if (fallbackShelves.isEmpty()) "Media Hub URL not configured." else "",
-                statusMessage = if (fallbackShelves.isNotEmpty()) "Media Hub not configured — showing AI picks." else _uiState.value.statusMessage,
-            )
-            if (serverMusicRepo.isConfigured) refreshServerMusic()
-        }
+        _uiState.value = _uiState.value.copy(
+            homeShelves = emptyList(),
+            isLoadingCatalog = false,
+            catalogError = if (serverMusicRepo.isConfigured) "" else "Media Hub URL not configured.",
+        )
+        if (serverMusicRepo.isConfigured) refreshServerMusic()
         return
     }
     _uiState.value = _uiState.value.copy(isLoadingCatalog = true, catalogError = "")
@@ -35,30 +30,15 @@ fun FaserfPlaybackController.refreshHomeAndLibrary() {
             .getOrDefault(emptyList())
         val shelves = if (homeRes.ok) MediaHubCatalogParser.parseHomeShelves(homeRes.body) else emptyList()
         val lib = if (libRes.ok) MediaHubCatalogParser.parseLibraryTracks(libRes.body) else emptyList()
-        // Auto-populate AI/time-of-day fallback shelves whenever primary shelves are empty (HTTP error, 401, or empty 200).
-        val needsFallback = shelves.isEmpty() && multiShelves.isEmpty()
-        val fallbackShelves = if (needsFallback) loadSmartFallbackShelves(this@refreshHomeAndLibrary) else emptyList()
-        val finalShelves = shelves.ifEmpty { fallbackShelves }
-        val hasFallback = fallbackShelves.isNotEmpty()
-        val err = if (!homeRes.ok && !libRes.ok && multiShelves.isEmpty() && !hasFallback) {
+        val err = if (!homeRes.ok && !libRes.ok && multiShelves.isEmpty() && lib.isEmpty()) {
             "Could not reach Media Hub (HTTP ${homeRes.code})."
         } else ""
-        val notice = if (needsFallback && hasFallback) {
-            when {
-                homeRes.ok -> "Showing AI picks while Media Hub library is empty."
-                homeRes.code == 401 -> "Media Hub auth needed — showing AI picks."
-                else -> "Media Hub offline (HTTP ${homeRes.code}) — showing AI picks."
-            }
-        } else {
-            _uiState.value.statusMessage
-        }
         _uiState.value = _uiState.value.copy(
-            homeShelves = finalShelves,
+            homeShelves = shelves,
             providerShelves = multiShelves,
             libraryTracks = lib,
             isLoadingCatalog = false,
             catalogError = err,
-            statusMessage = notice,
         )
         if (serverMusicRepo.isConfigured) refreshServerMusic()
     }

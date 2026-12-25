@@ -150,7 +150,11 @@ fun PhoneAtAGlanceHeader(
         ?: haWeather?.currentTemp?.ifBlank { haWeather.state.replaceFirstChar { c -> c.uppercase() } }.orEmpty()
     val condLabel = weather?.condition?.label.orEmpty()
 
-    val cards = remember(dateLabel, timeLabel, tempLabel, condLabel, haConfigured, lightsOnCount, climateEntity, aiLabel, calendarSummary, liveUpdates) {
+    val eco = remember(context) { (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem }
+    val agyStateFlow = remember(eco) { eco?.agyController?.state }
+    val agyAlerts = agyStateFlow?.collectAsStateWithLifecycle()?.value?.snapshot?.attentionCount ?: 0
+
+    val cards = remember(dateLabel, timeLabel, tempLabel, condLabel, haConfigured, lightsOnCount, climateEntity, aiLabel, calendarSummary, liveUpdates, agyAlerts) {
         AtAGlanceIntelligenceEngine.buildCards(
             AtAGlanceInput(
                 dateLabel = dateLabel,
@@ -158,6 +162,7 @@ fun PhoneAtAGlanceHeader(
                 weatherTempLabel = tempLabel,
                 weatherConditionLabel = condLabel,
                 haConfigured = haConfigured,
+                agyPendingApprovals = agyAlerts,
                 lightsOnCount = lightsOnCount,
                 climateTempLabel = climateEntity?.let { "${it.currentTemp}°" }.orEmpty(),
                 aiStatusLabel = aiLabel,
