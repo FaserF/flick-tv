@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.common.news
 
-import de.faserf.aitransport.DiskCoalescingAiCache
-import de.faserf.aitransport.OmniRouteCascadeRole
-import de.faserf.aitransport.OmniRouteChatRequest
-import de.faserf.aitransport.OmniRouteClient
 import de.faserf.common.FaserfLogger
 import de.faserf.common.FaserfRuntimeConfig
 import de.faserf.ecosystem.http.FaserfHttpPool
@@ -12,11 +8,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
 import java.nio.charset.StandardCharsets
 
 /**
  * Resolves article URLs (including Google News redirects) and extracts clean reader text
- * with a pure-Kotlin Readability-style heuristic plus optional on-demand AI TL;DR summary.
+ * with a pure-Kotlin Readability-style heuristic plus JSON-LD fallback and 3-tier AI TL;DR.
  */
 object ArticleReaderExtractor {
     private const val MAX_HTML_BYTES = 1_500_000
@@ -25,9 +23,8 @@ object ArticleReaderExtractor {
         readTimeoutMs = 12_000,
         followRedirects = true,
     )
-    private val omniClient = OmniRouteClient(
-        httpClient = httpClient,
-        cache = DiskCoalescingAiCache(defaultTtlSeconds = 86_400L, maxEntries = 32),
+    private val JSON_LD_REGEX = Regex(
+        """(?is)<script[^>]+type=["']application/ld\+json["'][^>]*>(.*?)</script>""",
     )
 
     private val BOILERPLATE_HINTS = listOf(
@@ -47,10 +44,11 @@ object ArticleReaderExtractor {
             return@withContext fallbackContent(articleUrl, fallbackTitle, fallbackSummary, fallbackImage, fallbackSource)
         }
         try {
-            val (finalUrl, html) = fetchHtmlFollowingMeta(articleUrl, hopsLeft = 2)
+            val resolvedUrl = GoogleNewsUrlResolver.resolvePublisherUrl(articleUrl, httpClient)
+            val (finalUrl, html) = fetchHtmlFollowingMeta(resolvedUrl, hopsLeft = 2)
             val extracted = extractFromHtml(
                 html = html,
-                url = finalUrl.ifBlank { articleUrl },
+                url = finalUrl.ifBlank { resolvedUrl },
                 fallbackTitle = fallbackTitle,
                 fallbackImage = fallbackImage,
                 fallbackSource = fallbackSource,
@@ -102,21 +100,24 @@ object ArticleReaderExtractor {
         if (html.isBlank()) {
             return fallbackContent(url, fallbackTitle, "", fallbackImage, fallbackSource)
         }
-        val title = extractMetaContent(html, "og:title")
+        val rawTitle = extractMetaContent(html, "og:title")
             .ifBlank { extractMetaContent(html, "twitter:title") }
             .ifBlank { Regex("(?is)<title[^>]*>(.*?)</title>").find(html)?.groupValues?.getOrNull(1).orEmpty() }
             .let { cleanText(it) }
-            .ifBlank { fallbackTitle }
-        val heroImage = extractMetaContent(html, "og:image")
+        val title = if (GoogleNewsUrlResolver.isPlaceholderTitle(rawTitle)) fallbackTitle else rawTitle
+        val rawHero = extractMetaContent(html, "og:image")
             .ifBlank { extractMetaContent(html, "twitter:image") }
             .trim()
-            .takeIf { it.startsWith("http") }
+        val heroImage = rawHero
+            .takeIf { it.startsWith("http") && !GoogleNewsUrlResolver.isPlaceholderImage(it) }
             ?: fallbackImage
         val byline = extractMetaContent(html, "author")
             .ifBlank { extractMetaContent(html, "article:author") }
             .let { cleanText(it) }
         val siteName = extractMetaContent(html, "og:site_name")
             .let { cleanText(it) }
+            .takeUnless { GoogleNewsUrlResolver.isPlaceholderTitle(it) }
+            .orEmpty()
             .ifBlank { fallbackSource }
 
         val scrubbed = html
@@ -127,8 +128,14 @@ object ArticleReaderExtractor {
             ?: Regex("(?is)<main[^>]*>(.*?)</main>").find(scrubbed)?.groupValues?.getOrNull(1)
             ?: scrubbed
 
-        val paragraphs = extractParagraphs(scopedHtml).ifEmpty {
+        var paragraphs = extractParagraphs(scopedHtml).ifEmpty {
             if (scopedHtml !== scrubbed) extractParagraphs(scrubbed) else emptyList()
+        }
+        if (paragraphs.size < 2) {
+            val jsonLdParagraphs = extractJsonLdArticleBody(html)
+            if (jsonLdParagraphs.size > paragraphs.size) {
+                paragraphs = jsonLdParagraphs
+            }
         }
         val wordCount = paragraphs.sumOf { it.split(Regex("\\s+")).size }
         val readingMin = (wordCount / 200).coerceAtLeast(1)
@@ -191,46 +198,64 @@ object ArticleReaderExtractor {
         isFallbackOnly = true,
     )
 
+    /** Extracts `articleBody` paragraphs from JSON-LD `<script type="application/ld+json">` blocks. */
+    internal fun extractJsonLdArticleBody(html: String): List<String> {
+        for (match in JSON_LD_REGEX.findAll(html)) {
+            val rawJson = match.groupValues.getOrNull(1)?.trim().orEmpty()
+            if (rawJson.isBlank() || !rawJson.contains("articleBody")) continue
+            val bodyText = findArticleBodyInJson(rawJson) ?: continue
+            val cleaned = bodyText
+                .split(Regex("""\n+"""))
+                .map { cleanText(it) }
+                .filter { it.length >= 40 }
+            if (cleaned.isNotEmpty()) return cleaned.take(40)
+            val fallbackSingle = cleanText(bodyText)
+            if (fallbackSingle.length >= 40) return listOf(fallbackSingle)
+        }
+        return emptyList()
+    }
+
+    private fun findArticleBodyInJson(rawJson: String): String? = runCatching {
+        val trimmed = rawJson.trim()
+        when {
+            trimmed.startsWith("{") -> extractArticleBodyFromObject(JSONObject(trimmed))
+            trimmed.startsWith("[") -> {
+                val arr = JSONArray(trimmed)
+                (0 until arr.length()).firstNotNullOfOrNull { idx ->
+                    arr.optJSONObject(idx)?.let(::extractArticleBodyFromObject)
+                }
+            }
+            else -> null
+        }
+    }.getOrNull()
+
+    private fun extractArticleBodyFromObject(obj: JSONObject): String? {
+        obj.optString("articleBody").takeIf { it.isNotBlank() }?.let { return it }
+        obj.optJSONArray("@graph")?.let { graph ->
+            for (i in 0 until graph.length()) {
+                graph.optJSONObject(i)?.let(::extractArticleBodyFromObject)?.let { return it }
+            }
+        }
+        return null
+    }
+
     /**
-     * On-demand 3-bullet AI summary via configured OmniRoute or Hermes Hub.
-     * Never called automatically in the background.
+     * On-demand 3-bullet AI summary delegating to the 3-tier [ArticleSummaryEngine].
      */
     suspend fun summarizeWithAi(
         cfg: FaserfRuntimeConfig,
         title: String,
         text: String,
         german: Boolean,
-    ): String? = withContext(Dispatchers.IO) {
-        val body = text.trim().take(3_500)
-        if (title.isBlank() || body.length < 60) return@withContext null
-        val prompt = if (german) {
-            "Fasse diesen Nachrichtenartikel in exakt 3 sehr kurzen, sachlichen Stichpunkten auf Deutsch zusammen:\n\nTitel: $title\n\n$body"
-        } else {
-            "Summarize this news article in exactly 3 concise factual bullet points:\n\nTitle: $title\n\n$body"
-        }
-        val omniBase = cfg.omniRouteUrl.trimEnd('/')
-        if (omniBase.startsWith("http") && cfg.omniRouteApiKey.isNotBlank()) {
-            try {
-                val model = cfg.omniRouteModel.trim().ifBlank { "auto/fast" }
-                val request = OmniRouteChatRequest(
-                    endpointUrl = omniBase,
-                    apiKey = cfg.omniRouteApiKey.trim(),
-                    role = OmniRouteCascadeRole.FAST,
-                    modelOverride = listOf(model),
-                    userPrompt = prompt,
-                    maxTokens = 220,
-                    sessionSource = "article_reader",
-                    stripThinkTags = true,
-                    cacheTtlSeconds = 86_400L,
-                )
-                val content = omniClient.complete(request).getOrNull()?.content?.trim().orEmpty()
-                if (content.isNotBlank()) return@withContext content
-            } catch (e: CancellationException) {
-                throw e
-            } catch (err: Exception) {
-                FaserfLogger.d("ArticleReader", "OmniRoute TL;DR skipped: ${err.message}")
-            }
-        }
-        null
+    ): String? {
+        val paragraphs = text.split(Regex("""\n+""")).map(String::trim).filter(String::isNotBlank)
+        val result = ArticleSummaryEngine.summarize(
+            cfg = cfg,
+            title = title,
+            paragraphs = paragraphs,
+            fallbackSummary = text,
+            german = german,
+        )
+        return result.text.takeIf { it.isNotBlank() }
     }
 }

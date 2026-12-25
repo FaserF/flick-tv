@@ -3,6 +3,7 @@ package app.flick.tv.phone.discover
 
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -57,8 +58,11 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import de.faserf.common.FaserfRuntimeConfig
 import de.faserf.common.news.ArticleReaderExtractor
+import de.faserf.common.news.ArticleSummaryEngine
+import de.faserf.common.news.ArticleSummaryResult
 import de.faserf.common.news.ExtractedArticleContent
 import de.faserf.common.news.NewsArticle
+import de.faserf.common.news.SummarySource
 import kotlinx.coroutines.launch
 
 /**
@@ -86,8 +90,29 @@ fun NewsArticleReaderSheet(
     var content by remember(article.url) { mutableStateOf<ExtractedArticleContent?>(null) }
     var loading by remember(article.url) { mutableStateOf(true) }
     var fontScale by remember { mutableFloatStateOf(1.0f) }
-    var aiTldr by remember(article.url) { mutableStateOf(article.aiTldr) }
+    var aiResult by remember(article.url) {
+        mutableStateOf(
+            article.aiTldr.takeIf { it.isNotBlank() }?.let {
+                ArticleSummaryResult(it, SummarySource.OMNIROUTE_AI)
+            },
+        )
+    }
     var aiLoading by remember(article.url) { mutableStateOf(false) }
+
+    val runSummary: () -> Unit = {
+        scope.launch {
+            aiLoading = true
+            val paragraphs = content?.paragraphs.orEmpty()
+            aiResult = ArticleSummaryEngine.summarize(
+                cfg = ecoConfig,
+                title = content?.title?.ifBlank { article.title } ?: article.title,
+                paragraphs = paragraphs,
+                fallbackSummary = article.summary,
+                german = german,
+            )
+            aiLoading = false
+        }
+    }
 
     LaunchedEffect(article.url) {
         loading = true
@@ -104,6 +129,13 @@ fun NewsArticleReaderSheet(
     val openInBrowser = {
         val target = content?.sourceUrl?.takeIf { it.startsWith("http") } ?: article.url
         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure {
+                Toast.makeText(
+                    ctx,
+                    if (german) "Kein Browser verfügbar" else "No browser available",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
     }
 
     ModalBottomSheet(
@@ -141,7 +173,21 @@ fun NewsArticleReaderSheet(
                     IconButton(onClick = { fontScale = (fontScale + 0.1f).coerceAtMost(1.45f) }, modifier = Modifier.size(36.dp)) {
                         Icon(Icons.Rounded.TextIncrease, "Larger text", modifier = Modifier.size(18.dp))
                     }
-                    IconButton(onClick = onToggleBookmark, modifier = Modifier.size(36.dp)) {
+                    IconButton(
+                        onClick = {
+                            onToggleBookmark()
+                            Toast.makeText(
+                                ctx,
+                                if (!isBookmarked) {
+                                    if (german) "Artikel gespeichert" else "Article saved"
+                                } else {
+                                    if (german) "Aus Gespeichert entfernt" else "Removed from saved"
+                                },
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        },
+                        modifier = Modifier.size(36.dp),
+                    ) {
                         Icon(if (isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, "Bookmark", tint = if (isBookmarked) cs.primary else cs.onSurfaceVariant, modifier = Modifier.size(19.dp))
                     }
                     IconButton(
@@ -184,34 +230,58 @@ fun NewsArticleReaderSheet(
                 )
             }
 
-            // Optional AI TL;DR (only invoked on explicit user tap)
-            if (ecoConfig != null && ecoConfig.omniRouteUrl.startsWith("http") && ecoConfig.omniRouteApiKey.isNotBlank()) {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = cs.primaryContainer.copy(alpha = 0.42f),
-                    border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.28f)),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Always-available 3-tier TL;DR summary (OmniRoute -> Hermes -> Quick extract)
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = cs.primaryContainer.copy(alpha = 0.42f),
+                border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.28f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Rounded.AutoAwesome, null, tint = cs.primary, modifier = Modifier.size(16.dp))
                             Text(if (german) "KI-Kurzfassung (TL;DR)" else "AI Summary (TL;DR)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = cs.primary)
                         }
-                        when {
-                            aiTldr.isNotBlank() -> Text(aiTldr, style = MaterialTheme.typography.bodyMedium, color = cs.onSurface)
-                            aiLoading -> CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                            else -> OutlinedButton(
-                                onClick = {
-                                    scope.launch {
-                                        aiLoading = true
-                                        val bodyText = content?.paragraphs?.joinToString("\n").orEmpty().ifBlank { article.summary }
-                                        aiTldr = ArticleReaderExtractor.summarizeWithAi(ecoConfig, article.title, bodyText, german).orEmpty()
-                                        aiLoading = false
-                                    }
-                                },
-                            ) {
-                                Text(if (german) "In 3 Punkten zusammenfassen" else "Summarize in 3 bullets")
+                        val badgeLabel = when (aiResult?.source) {
+                            SummarySource.OMNIROUTE_AI -> "AI · OmniRoute"
+                            SummarySource.HERMES_AI -> "AI · Hermes"
+                            SummarySource.EXTRACTIVE_LOCAL -> if (german) "Kurz-Extrakt" else "Quick extract"
+                            else -> null
+                        }
+                        if (badgeLabel != null) {
+                            Surface(shape = RoundedCornerShape(999.dp), color = cs.primary.copy(alpha = 0.14f)) {
+                                Text(
+                                    text = badgeLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = cs.primary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                )
                             }
+                        }
+                    }
+                    when {
+                        aiLoading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text(if (german) "Zusammenfassung wird erstellt…" else "Generating summary…", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                        }
+                        aiResult?.source == SummarySource.FAILED -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = aiResult?.errorMessage ?: if (german) "Zusammenfassung fehlgeschlagen." else "Summary failed.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.error,
+                            )
+                            OutlinedButton(onClick = runSummary) {
+                                Text(if (german) "Erneut versuchen" else "Retry")
+                            }
+                        }
+                        !aiResult?.text.isNullOrBlank() -> Text(aiResult?.text.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = cs.onSurface)
+                        else -> OutlinedButton(onClick = runSummary) {
+                            Text(if (german) "In 3 Punkten zusammenfassen" else "Summarize in 3 bullets")
                         }
                     }
                 }
@@ -260,7 +330,17 @@ fun NewsArticleReaderSheet(
                     Icon(Icons.Rounded.OpenInBrowser, null, modifier = Modifier.size(18.dp))
                     Text(if (german) "  Im Browser öffnen" else "  Open in browser")
                 }
-                OutlinedButton(onClick = { onMuteSource(article.sourceName); onDismiss() }) {
+                OutlinedButton(
+                    onClick = {
+                        onMuteSource(article.sourceName)
+                        Toast.makeText(
+                            ctx,
+                            if (german) "${article.sourceName} stummgeschaltet" else "Muted ${article.sourceName}",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                        onDismiss()
+                    },
+                ) {
                     Icon(Icons.Rounded.VolumeOff, null, modifier = Modifier.size(18.dp))
                 }
             }

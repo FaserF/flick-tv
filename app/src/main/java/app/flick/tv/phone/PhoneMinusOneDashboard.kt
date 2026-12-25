@@ -3,12 +3,21 @@ package app.flick.tv.phone
 
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,15 +36,21 @@ import app.flick.tv.phone.discover.DiscoverCalendarAlarmCard
 import app.flick.tv.phone.discover.DiscoverCustomApiCard
 import app.flick.tv.phone.discover.DiscoverDeviceMonitorCard
 import app.flick.tv.phone.discover.DiscoverFinanceTransitPackagesCard
+import app.flick.tv.phone.discover.DiscoverHubTab
+import app.flick.tv.phone.discover.DiscoverHubTabBar
 import app.flick.tv.phone.discover.DiscoverMediaContinuitySection
 import app.flick.tv.phone.discover.DiscoverMiniDeckSlice
 import app.flick.tv.phone.discover.DiscoverNewsFeedSection
+import app.flick.tv.phone.discover.DiscoverQuickInterestsSheet
 import app.flick.tv.phone.discover.DiscoverSmartHomeProSection
 import app.flick.tv.phone.discover.DiscoverStudioSheet
 import app.flick.tv.phone.discover.DiscoverTopCommandBar
 import app.flick.tv.phone.discover.DiscoverWeatherBentoCard
-import app.flick.tv.phone.discover.NEWS_FILTER_ALL
+import app.flick.tv.phone.discover.NEWS_FILTER_FOR_YOU
 import app.flick.tv.phone.discover.NewsArticleReaderSheet
+import app.flick.tv.phone.discover.NewsPersonalizationEngine
+import app.flick.tv.phone.discover.NewsPersonalizationStore
+import app.flick.tv.phone.discover.modulesForDiscoverTab
 import app.flick.tv.phone.smartspace.SystemSignalsCollector
 import app.flick.tv.weather.WeatherReading
 import de.faserf.cast.handoff.UniversalHandoffPayload
@@ -101,13 +116,17 @@ fun PhoneMinusOneDashboard(
     val german = remember { Locale.getDefault().language == "de" }
     val bentoCols = metrics.bentoColumns.coerceIn(1, 3)
     val store = remember(context) { DiscoverAndSmartSpaceStore.get(context) }
+    val personalizationStore = remember(context) { NewsPersonalizationStore.get(context) }
+    val affinityProfile by personalizationStore.profile.collectAsStateWithLifecycle()
     val discoverCfg by store.discover.collectAsStateWithLifecycle()
     val phonePrefs by PhoneLauncherPrefsStore.get(context).state.collectAsStateWithLifecycle()
     val liveUpdates by LauncherNotificationListenerService.liveUpdates.collectAsStateWithLifecycle()
 
     var showStudio by remember { mutableStateOf(false) }
+    var showQuickInterests by remember { mutableStateOf(false) }
+    var selectedTab by remember { mutableStateOf(DiscoverHubTab.FOR_YOU) }
     var readerArticle by remember { mutableStateOf<NewsArticle?>(null) }
-    var selectedNewsFilter by remember { mutableStateOf(NEWS_FILTER_ALL) }
+    var selectedNewsFilter by remember { mutableStateOf(NEWS_FILTER_FOR_YOU) }
     var refreshNonce by remember { mutableIntStateOf(0) }
     var isRefreshing by remember { mutableStateOf(false) }
     var flashlightOn by remember { mutableStateOf(false) }
@@ -220,6 +239,13 @@ fun PhoneMinusOneDashboard(
     val orderedModules = remember(discoverCfg.moduleOrder, discoverCfg.enabledModules) {
         discoverCfg.orderedEnabledModules()
     }
+    val tabModules = remember(selectedTab, orderedModules) {
+        modulesForDiscoverTab(selectedTab, orderedModules)
+    }
+    val forYouArticles = remember(newsArticles, affinityProfile) {
+        NewsPersonalizationEngine.rankForYou(newsArticles, affinityProfile)
+    }
+    val displayedArticles = if (selectedNewsFilter == NEWS_FILTER_FOR_YOU) forYouArticles else newsArticles
 
     PullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -240,13 +266,45 @@ fun PhoneMinusOneDashboard(
                     german = german,
                     onSearch = { launchGoogleSearch(context) },
                     onVoice = { launchGoogleVoiceSearch(context) },
-                    onLens = { launchGoogleLens(context) },
-                    onAiPrompt = { onOpenHermes?.invoke() ?: launchGoogleSearch(context) },
+                    onLens = { PhoneSystemActions.openGoogleLens(context) },
+                    onAiPrompt = { onOpenHermes?.invoke() ?: PhoneSystemActions.openGoogleAiSearch(context) },
                     onOpenStudio = { showStudio = true },
                 )
             }
 
-            items(orderedModules, key = { it.name }) { mod ->
+            item(key = "discover_hub_tabs") {
+                DiscoverHubTabBar(
+                    selected = selectedTab,
+                    german = german,
+                    onSelect = { selectedTab = it },
+                )
+            }
+
+            if (tabModules.isEmpty()) {
+                item(key = "discover_empty_tab") {
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = if (german) "Keine Module in diesem Tab aktiviert." else "No modules enabled in this tab.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            OutlinedButton(onClick = { showStudio = true }) {
+                                Text(if (german) "Studio öffnen" else "Open Studio")
+                            }
+                        }
+                    }
+                }
+            }
+
+            items(tabModules, key = { it.name }) { mod ->
                 when (mod) {
                     DiscoverModuleId.LIVE_UPDATES -> if (phonePrefs.liveUpdatesEnabled && liveUpdates.isNotEmpty()) {
                         PhoneLiveUpdatesStrip(liveUpdates = liveUpdates)
@@ -257,7 +315,7 @@ fun PhoneMinusOneDashboard(
                         german = german,
                         compact = compact,
                         haWeatherFallback = haWeather,
-                        onClick = { launchGoogleSearch(context) },
+                        onClick = { PhoneSystemActions.openWebSearch(context, if (german) "Wetter" else "Weather") },
                     )
                     DiscoverModuleId.SMART_HOME_PRO -> DiscoverSmartHomeProSection(
                         entities = haEntities,
@@ -280,7 +338,7 @@ fun PhoneMinusOneDashboard(
                         onOpenHermes = { onOpenHermes?.invoke() ?: onOpenHomeAssistant() },
                     )
                     DiscoverModuleId.GOOGLE_NEWS -> DiscoverNewsFeedSection(
-                        articles = newsArticles,
+                        articles = displayedArticles,
                         bookmarkedArticles = discoverCfg.bookmarkedArticles,
                         topics = discoverCfg.newsTopics,
                         customQueries = discoverCfg.newsCustomQueries,
@@ -289,8 +347,14 @@ fun PhoneMinusOneDashboard(
                         german = german,
                         compact = compact,
                         onSelectFilter = { selectedNewsFilter = it },
-                        onOpenArticle = { readerArticle = it },
-                        onToggleBookmark = { store.toggleBookmark(it) },
+                        onOpenArticle = { art ->
+                            personalizationStore.recordRead(art)
+                            readerArticle = art
+                        },
+                        onToggleBookmark = { art ->
+                            store.toggleBookmark(art)
+                            personalizationStore.recordBookmark(art)
+                        },
                         onShareArticle = { art ->
                             val send = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
@@ -298,8 +362,24 @@ fun PhoneMinusOneDashboard(
                                 putExtra(Intent.EXTRA_TEXT, "${art.title}\n${art.url}")
                             }
                             runCatching { context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                .onFailure { Toast.makeText(context, if (german) "Teilen nicht verfügbar" else "Share unavailable", Toast.LENGTH_SHORT).show() }
                         },
-                        onMuteSource = { src -> store.muteNewsSource(src); newsArticles = GoogleNewsRssEngine.filterAndDedupe(newsArticles, discoverCfg.mutedNewsSources + src) },
+                        onMuteSource = { src ->
+                            store.muteNewsSource(src)
+                            personalizationStore.recordMute(src)
+                            newsArticles = GoogleNewsRssEngine.filterAndDedupe(newsArticles, discoverCfg.mutedNewsSources + src)
+                        },
+                        likedUrls = affinityProfile.likedUrls,
+                        onToggleLike = { art ->
+                            val liked = personalizationStore.toggleLike(art)
+                            Toast.makeText(
+                                context,
+                                if (liked) (if (german) "Mehr davon in Für dich" else "More like this in For You")
+                                else (if (german) "Bewertung entfernt" else "Feedback removed"),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        },
+                        onOpenInterests = { showQuickInterests = true },
                     )
                     DiscoverModuleId.MEDIA_CONTINUITY -> DiscoverMediaContinuitySection(
                         deck = deck,
@@ -334,6 +414,9 @@ fun PhoneMinusOneDashboard(
     if (showStudio) {
         DiscoverStudioSheet(store = store, haEntities = haEntities, german = german, onDismiss = { showStudio = false })
     }
+    if (showQuickInterests) {
+        DiscoverQuickInterestsSheet(store = store, german = german, onDismiss = { showQuickInterests = false })
+    }
     readerArticle?.let { art ->
         val isBookmarked = discoverCfg.bookmarkedArticles.any { it.url == art.url }
         NewsArticleReaderSheet(
@@ -341,8 +424,15 @@ fun PhoneMinusOneDashboard(
             isBookmarked = isBookmarked,
             german = german,
             ecoConfig = ecoConfig,
-            onToggleBookmark = { store.toggleBookmark(art) },
-            onMuteSource = { src -> store.muteNewsSource(src); newsArticles = GoogleNewsRssEngine.filterAndDedupe(newsArticles, discoverCfg.mutedNewsSources + src) },
+            onToggleBookmark = {
+                store.toggleBookmark(art)
+                personalizationStore.recordBookmark(art)
+            },
+            onMuteSource = { src ->
+                store.muteNewsSource(src)
+                personalizationStore.recordMute(src)
+                newsArticles = GoogleNewsRssEngine.filterAndDedupe(newsArticles, discoverCfg.mutedNewsSources + src)
+            },
             onDismiss = { readerArticle = null },
         )
     }

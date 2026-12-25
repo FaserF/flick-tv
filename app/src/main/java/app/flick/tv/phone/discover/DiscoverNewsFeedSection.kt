@@ -19,7 +19,11 @@ import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.ThumbUp
+import androidx.compose.material.icons.rounded.ThumbUpOffAlt
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,12 +46,14 @@ import de.faserf.common.news.GoogleNewsRssEngine
 import de.faserf.common.news.NewsArticle
 import de.faserf.common.news.NewsTopic
 
+internal const val NEWS_FILTER_FOR_YOU = "FOR_YOU"
 internal const val NEWS_FILTER_ALL = "ALL"
 internal const val NEWS_FILTER_SAVED = "SAVED"
 
 /**
- * Multi-source Google News & Custom RSS section with horizontal topic chips,
- * Editorial Hero story card, compact list cards, bookmark, share, and mute actions.
+ * Multi-source Google News & Custom RSS section with personalized `For You` feed,
+ * horizontal topic chips, inline `Interests` quick-tuner, Editorial Hero story card,
+ * compact list cards, like, bookmark, share, and mute actions.
  */
 @Composable
 internal fun DiscoverNewsFeedSection(
@@ -65,12 +71,15 @@ internal fun DiscoverNewsFeedSection(
     onShareArticle: (NewsArticle) -> Unit,
     onMuteSource: (String) -> Unit,
     modifier: Modifier = Modifier,
+    likedUrls: Set<String> = emptySet(),
+    onToggleLike: ((NewsArticle) -> Unit)? = null,
+    onOpenInterests: (() -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     val bookmarkedUrls = remember(bookmarkedArticles) { bookmarkedArticles.map { it.url }.toSet() }
     val filtered = remember(articles, bookmarkedArticles, selectedFilter) {
         when (selectedFilter) {
-            NEWS_FILTER_ALL -> articles
+            NEWS_FILTER_FOR_YOU, NEWS_FILTER_ALL -> articles
             NEWS_FILTER_SAVED -> bookmarkedArticles
             else -> articles.filter { it.topicId.equals(selectedFilter, ignoreCase = true) }
         }
@@ -101,7 +110,13 @@ internal fun DiscoverNewsFeedSection(
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            FilterChip(
+                selected = selectedFilter == NEWS_FILTER_FOR_YOU,
+                onClick = { onSelectFilter(NEWS_FILTER_FOR_YOU) },
+                label = { Text(if (german) "Für dich" else "For You") },
+            )
             FilterChip(
                 selected = selectedFilter == NEWS_FILTER_ALL,
                 onClick = { onSelectFilter(NEWS_FILTER_ALL) },
@@ -129,6 +144,13 @@ internal fun DiscoverNewsFeedSection(
                     label = { Text(if (german) "Gespeichert (${bookmarkedArticles.size})" else "Saved (${bookmarkedArticles.size})") },
                 )
             }
+            if (onOpenInterests != null) {
+                AssistChip(
+                    onClick = onOpenInterests,
+                    leadingIcon = { Icon(Icons.Rounded.Tune, null, modifier = Modifier.size(16.dp)) },
+                    label = { Text(if (german) "Interessen" else "Interests") },
+                )
+            }
         }
 
         if (filtered.isEmpty()) {
@@ -153,8 +175,10 @@ internal fun DiscoverNewsFeedSection(
         NewsHeroCard(
             article = hero,
             isBookmarked = hero.url in bookmarkedUrls,
+            isLiked = hero.url in likedUrls,
             german = german,
             onOpen = { onOpenArticle(hero) },
+            onToggleLike = onToggleLike?.let { cb -> { cb(hero) } },
             onToggleBookmark = { onToggleBookmark(hero) },
             onShare = { onShareArticle(hero) },
             onMute = { onMuteSource(hero.sourceName) },
@@ -164,8 +188,10 @@ internal fun DiscoverNewsFeedSection(
             NewsCompactCard(
                 article = art,
                 isBookmarked = art.url in bookmarkedUrls,
+                isLiked = art.url in likedUrls,
                 german = german,
                 onOpen = { onOpenArticle(art) },
+                onToggleLike = onToggleLike?.let { cb -> { cb(art) } },
                 onToggleBookmark = { onToggleBookmark(art) },
                 onShare = { onShareArticle(art) },
                 onMute = { onMuteSource(art.sourceName) },
@@ -178,8 +204,10 @@ internal fun DiscoverNewsFeedSection(
 private fun NewsHeroCard(
     article: NewsArticle,
     isBookmarked: Boolean,
+    isLiked: Boolean,
     german: Boolean,
     onOpen: () -> Unit,
+    onToggleLike: (() -> Unit)?,
     onToggleBookmark: () -> Unit,
     onShare: () -> Unit,
     onMute: () -> Unit,
@@ -231,7 +259,7 @@ private fun NewsHeroCard(
                 if (article.summary.isNotBlank()) {
                     Text(article.summary, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                NewsActionRow(isBookmarked, onToggleBookmark, onShare, onMute)
+                NewsActionRow(isBookmarked, isLiked, onToggleLike, onToggleBookmark, onShare, onMute)
             }
         }
     }
@@ -241,8 +269,10 @@ private fun NewsHeroCard(
 private fun NewsCompactCard(
     article: NewsArticle,
     isBookmarked: Boolean,
+    isLiked: Boolean,
     german: Boolean,
     onOpen: () -> Unit,
+    onToggleLike: (() -> Unit)?,
     onToggleBookmark: () -> Unit,
     onShare: () -> Unit,
     onMute: () -> Unit,
@@ -276,7 +306,7 @@ private fun NewsCompactCard(
                     }
                 }
             }
-            NewsActionRow(isBookmarked, onToggleBookmark, onShare, onMute)
+            NewsActionRow(isBookmarked, isLiked, onToggleLike, onToggleBookmark, onShare, onMute)
         }
     }
 }
@@ -284,12 +314,24 @@ private fun NewsCompactCard(
 @Composable
 private fun NewsActionRow(
     isBookmarked: Boolean,
+    isLiked: Boolean,
+    onToggleLike: (() -> Unit)?,
     onToggleBookmark: () -> Unit,
     onShare: () -> Unit,
     onMute: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        if (onToggleLike != null) {
+            IconButton(onClick = onToggleLike, modifier = Modifier.size(34.dp)) {
+                Icon(
+                    if (isLiked) Icons.Rounded.ThumbUp else Icons.Rounded.ThumbUpOffAlt,
+                    contentDescription = "More like this",
+                    tint = if (isLiked) cs.primary else cs.onSurfaceVariant,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+        }
         IconButton(onClick = onToggleBookmark, modifier = Modifier.size(34.dp)) {
             Icon(
                 if (isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,

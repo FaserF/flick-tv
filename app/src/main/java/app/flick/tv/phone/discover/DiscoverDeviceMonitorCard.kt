@@ -3,6 +3,7 @@ package app.flick.tv.phone.discover
 
 import android.content.Intent
 import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -108,13 +109,19 @@ internal fun DiscoverDeviceMonitorCard(
                 )
                 FilterChip(
                     selected = signals.dndActive,
-                    onClick = { runCatching { ctx.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+                    onClick = {
+                        runCatching { ctx.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            .onFailure { Toast.makeText(ctx, if (german) "Toneinstellungen nicht verfügbar" else "Sound settings unavailable", Toast.LENGTH_SHORT).show() }
+                    },
                     leadingIcon = { Icon(Icons.Rounded.DoNotDisturbOn, null, modifier = Modifier.size(16.dp)) },
                     label = { Text(if (german) "Nicht stören" else "DND") },
                 )
                 FilterChip(
                     selected = false,
-                    onClick = { runCatching { ctx.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+                    onClick = {
+                        runCatching { ctx.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            .onFailure { Toast.makeText(ctx, if (german) "Systemeinstellungen nicht verfügbar" else "System settings unavailable", Toast.LENGTH_SHORT).show() }
+                    },
                     leadingIcon = { Icon(Icons.Rounded.Settings, null, modifier = Modifier.size(16.dp)) },
                     label = { Text(if (german) "System" else "System") },
                 )

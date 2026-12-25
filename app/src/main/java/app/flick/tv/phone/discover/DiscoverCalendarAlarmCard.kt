@@ -4,6 +4,7 @@ package app.flick.tv.phone.discover
 import android.content.Intent
 import android.provider.AlarmClock
 import android.provider.CalendarContract
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -65,7 +66,7 @@ internal fun DiscoverCalendarAlarmCard(
                     modifier = Modifier.clickable {
                         runCatching {
                             ctx.startActivity(Intent(Intent.ACTION_VIEW, CalendarContract.CONTENT_URI.buildUpon().appendPath("time").build()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }
+                        }.onFailure { Toast.makeText(ctx, if (german) "Keine Kalender-App verfügbar" else "No calendar app available", Toast.LENGTH_SHORT).show() }
                     },
                 ) {
                     Icon(Icons.Rounded.CalendarMonth, null, tint = cs.primary, modifier = Modifier.size(18.dp))
@@ -74,7 +75,10 @@ internal fun DiscoverCalendarAlarmCard(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (nextAlarmLabel.isNotBlank()) {
                         Surface(
-                            onClick = { runCatching { ctx.startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+                            onClick = {
+                                runCatching { ctx.startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                    .onFailure { Toast.makeText(ctx, if (german) "Keine Uhr-App verfügbar" else "No clock app available", Toast.LENGTH_SHORT).show() }
+                            },
                             shape = RoundedCornerShape(999.dp),
                             color = cs.primaryContainer.copy(alpha = 0.7f),
                         ) {
@@ -92,7 +96,7 @@ internal fun DiscoverCalendarAlarmCard(
                         onClick = {
                             runCatching {
                                 ctx.startActivity(Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                            }
+                            }.onFailure { Toast.makeText(ctx, if (german) "Terminerstellung nicht verfügbar" else "Calendar insert unavailable", Toast.LENGTH_SHORT).show() }
                         },
                         modifier = Modifier.size(32.dp),
                     ) {
@@ -107,7 +111,7 @@ internal fun DiscoverCalendarAlarmCard(
                     modifier = Modifier.fillMaxWidth().clickable {
                         runCatching {
                             ctx.startActivity(Intent(Intent.ACTION_VIEW, CalendarContract.CONTENT_URI.buildUpon().appendPath("time").build()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }
+                        }.onFailure { Toast.makeText(ctx, if (german) "Keine Kalender-App verfügbar" else "No calendar app available", Toast.LENGTH_SHORT).show() }
                     },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
