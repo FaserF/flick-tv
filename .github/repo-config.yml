@@ -1,9 +1,11 @@
-# FaserF Fleet Repository Configuration
-# Schema version: 1.3
-
+# Repository Configuration
 readme:
   managed: true
   mode: auto
+  owner: FaserF
+  repo_name: smarthome-launcher
+  banner:
+    mode: github
 keep_local_workflows:
 - build.yml
 - docker.yml
@@ -77,3 +79,4 @@ line_limit:
     reason: Integrated OmniDesk ISO keymap table (pre-existing >500 lines)
   - path: desktop/omnidesk/crates/gamakay-protocol/src/transport.rs
     reason: Integrated OmniDesk Rust protocol module (pre-existing >500 lines)
+releases: {}

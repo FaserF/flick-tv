@@ -3,57 +3,6 @@
   "extends": [
     "github>FaserF/repo-template//renovate/default"
   ],
-  "docker-compose": {
-    "managerFilePatterns": [
-      "/(^|/)docker-compose[^/]*\\.ya?ml$/",
-      "/^e2e/fixtures/docker-compose\\.ya?ml$/"
-    ]
-  },
-  "gradle": {
-    "managerFilePatterns": [
-      "/^gradle/libs\\.versions\\.toml$/",
-      "/^app/build\\.gradle\\.kts$/",
-      "/^desktop/app/build\\.gradle\\.kts$/",
-      "/^(core|feature)/[^/]+/build\\.gradle\\.kts$/"
-    ]
-  },
-  "packageRules": [
-    {
-      "description": "Group Virtual Android and E2E fixture Docker images",
-      "matchDatasources": [
-        "docker"
-      ],
-      "matchPackageNames": [
-        "redroid/redroid",
-        "ghcr.io/faserf/virtual-android",
-        "shmayro/scrcpy-web",
-        "jellyfin/jellyfin"
-      ],
-      "groupName": "e2e-and-virtual-android-images",
-      "pinDigests": false,
-      "addLabels": [
-        "e2e",
-        "dependencies"
-      ]
-    },
-    {
-      "description": "Group SmartHome Launcher Desktop Compose and Kotlin dependencies",
-      "matchManagers": [
-        "gradle"
-      ],
-      "matchFileNames": [
-        "desktop/app/build.gradle.kts"
-      ],
-      "matchPackageNames": [
-        "!/^de\\.faserf:/"
-      ],
-      "groupName": "desktop-gradle-dependencies",
-      "addLabels": [
-        "desktop",
-        "dependencies"
-      ]
-    }
-  ],
   "customManagers": [
     {
       "customType": "regex",
@@ -65,19 +14,6 @@
         "virtual_android_image:\\s*\"(?<depName>[^:\"]+):(?<currentValue>[^\"]+)\""
       ],
       "datasourceTemplate": "docker"
-    },
-    {
-      "customType": "regex",
-      "description": "Track faserf-ai-core wheel release in server/requirements.txt",
-      "managerFilePatterns": [
-        "/^server/requirements\\.txt$/"
-      ],
-      "matchStrings": [
-        "faserf-ai-core\\s*@\\s*https://github\\.com/FaserF/repo-template/releases/download/v(?<currentValue>[^/]+)/"
-      ],
-      "depNameTemplate": "FaserF/repo-template",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.*)$"
     }
   ]
 }
