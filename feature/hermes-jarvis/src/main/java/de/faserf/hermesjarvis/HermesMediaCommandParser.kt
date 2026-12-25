@@ -84,7 +84,9 @@ internal object HermesMediaCommandParser {
                 autoExecuted = true,
             )
         }
-        cinemaSearchRegex.find(q)?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() }?.let { cinemaQuery ->
+        cinemaSearchRegex.find(q)?.groupValues?.getOrNull(1)?.trim()
+            ?.takeIf { it.isNotBlank() && !it.startsWith("mode", ignoreCase = true) && !it.startsWith("modus", ignoreCase = true) }
+            ?.let { cinemaQuery ->
             return HermesCommandResult(
                 badge = "CINEMA SEARCH",
                 title = "Cinema: \"$cinemaQuery\"",

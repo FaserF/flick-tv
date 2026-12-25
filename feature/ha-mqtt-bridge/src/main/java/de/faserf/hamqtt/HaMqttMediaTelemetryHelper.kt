@@ -18,7 +18,7 @@ import org.json.JSONObject
  * [HaMqttBridgeService] to keep the service strictly under 450 lines while pushing
  * live attributes immediately on playback changes (matching `ha-smarthome-launcher`).
  */
-internal class HaMqttMediaTelemetryHelper(
+class HaMqttMediaTelemetryHelper(
     private val context: Context,
     private val configStore: EcosystemConfigStore,
     private val mqtt: MqttClientManager,
