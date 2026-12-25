@@ -32,7 +32,7 @@ object EcosystemConfigKeys {
         SettingSpec("hermes_token", SettingType.String, "", secret = true, store = "ecosystem"),
         SettingSpec("hermes_hub_url", SettingType.String, "", store = "ecosystem"),
         SettingSpec("hermes_hub_enabled", SettingType.Bool, "false", store = "ecosystem"),
-        SettingSpec("idle_fade_seconds", SettingType.Int, "12", 0.0, 120.0, store = "ecosystem"),
+        SettingSpec("idle_fade_seconds", SettingType.Int, "60", 0.0, 300.0, description = "Soft chrome fade after Xs, power-saving dim after 2×s", store = "ecosystem"),
         SettingSpec("jellyfin_url", SettingType.String, "", store = "ecosystem"),
         SettingSpec("jellyfin_api_key", SettingType.String, "", secret = true, store = "ecosystem"),
         SettingSpec("seerr_url", SettingType.String, "", store = "ecosystem"),
@@ -63,9 +63,12 @@ object EcosystemConfigKeys {
         SettingSpec("omniroute_url", SettingType.String, "", store = "ecosystem"),
         SettingSpec("omniroute_api_key", SettingType.String, "", secret = true, store = "ecosystem"),
         SettingSpec("omniroute_model", SettingType.String, "auto/fast", description = "OmniRoute AI model for smart music & recommendations", store = "ecosystem"),
-        SettingSpec("home_row_order", SettingType.String, "your_apps,continue_watching,jellyfin_recs,smart_feed,channels", store = "ecosystem"),
+        SettingSpec("home_row_order", SettingType.String, TvHomeChannelsCodec.DEFAULT_LEGACY_ROW_ORDER, store = "ecosystem"),
         SettingSpec("hidden_home_rows", SettingType.String, "", store = "ecosystem"),
-        SettingSpec("home_top_spacer_dp", SettingType.Int, "220", 48.0, 340.0, store = "ecosystem"),
+        SettingSpec("tv_home_channels_json", SettingType.String, "", description = "JSON array of Projectivy-style TV Home channels & custom app categories", store = "ecosystem"),
+        SettingSpec("home_top_spacer_dp", SettingType.Int, "84", 48.0, 340.0, store = "ecosystem"),
+        SettingSpec("custom_tv_input_names_enabled", SettingType.Bool, "false", description = "Display custom names for HDMI/TV inputs", store = "ecosystem"),
+        SettingSpec("custom_tv_input_names_json", SettingType.String, "{}", description = "JSON map of input keys/IDs to custom labels", store = "ecosystem"),
         SettingSpec("jellyfin_client_package", SettingType.String, "", description = "Optional override Jellyfin client app package", store = "ecosystem"),
         SettingSpec("jellyfin_library_badge_mappings", SettingType.String, JellyfinLibraryBadgeMapper.DEFAULT_MAPPING_SPEC, description = "Custom Jellyfin library name to display badge mappings (Library=Badge per line)", store = "ecosystem"),
         SettingSpec("tv_media_tab_enabled", SettingType.Bool, "true", description = "Show Media tab in TV header bar (opt-out)", store = "ecosystem"),
@@ -188,7 +191,10 @@ object EcosystemConfigKeys {
         "omniroute_model" -> c.omniRouteModel
         "home_row_order" -> c.homeRowOrder
         "hidden_home_rows" -> c.hiddenHomeRows
+        "tv_home_channels_json" -> c.tvHomeChannelsJson
         "home_top_spacer_dp" -> c.homeTopSpacerDp
+        "custom_tv_input_names_enabled" -> c.customTvInputNamesEnabled
+        "custom_tv_input_names_json" -> c.customTvInputNamesJson
         "jellyfin_client_package" -> c.jellyfinClientPackage
         "jellyfin_library_badge_mappings" -> c.jellyfinLibraryBadgeMappings
         "tv_widgets_tab_enabled" -> c.tvWidgetsTabEnabled

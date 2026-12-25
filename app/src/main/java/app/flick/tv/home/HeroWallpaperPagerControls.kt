@@ -323,13 +323,18 @@ fun Modifier.heroWallpaperHorizontalSwipe(
 
 /** Maps a [SeerrWallpaperItem] into [MediaDetailItem] so OK opens the shared detail/play/request overlay. */
 fun seerrWallpaperToMediaDetail(item: SeerrWallpaperItem): MediaDetailItem {
-    val isLocal = item.source.equals("local", ignoreCase = true) || item.source.equals("jellyfin", ignoreCase = true)
+    val isLocal = item.jellyfinItemId.isNotBlank() ||
+        item.source.equals("local", ignoreCase = true) ||
+        item.source.equals("jellyfin", ignoreCase = true)
     val providers = buildList {
         if (isLocal) add(MediaProvider.JELLYFIN)
         if (item.source.equals("seerr", ignoreCase = true) || item.tmdbId != null) add(MediaProvider.SEERR)
     }.ifEmpty { listOf(MediaProvider.SEERR) }
+    val resolvedJfId = item.jellyfinItemId.ifBlank {
+        if (isLocal) item.id.removePrefix("jf_") else ""
+    }
     return MediaDetailItem(
-        id = item.id,
+        id = resolvedJfId.ifBlank { item.id },
         title = item.title,
         overview = item.overview,
         mediaType = item.mediaType.ifBlank { "movie" },
@@ -343,7 +348,7 @@ fun seerrWallpaperToMediaDetail(item: SeerrWallpaperItem): MediaDetailItem {
         providers = providers,
         source = if (isLocal) "jellyfin" else "seerr",
         subtitle = item.reason,
-        jellyfinItemId = if (isLocal) item.id else "",
+        jellyfinItemId = resolvedJfId,
     )
 }
 

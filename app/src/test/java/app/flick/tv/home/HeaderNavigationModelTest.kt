@@ -9,19 +9,27 @@ class HeaderNavigationModelTest {
     private val allTabs = LauncherTab.entries.toList()
 
     @Test
-    fun `smart grouping compresses all 11 tabs into 6 primary slots`() {
-        val slots = computeHeaderSlots(allTabs, selected = LauncherTab.ForYou, groupingEnabled = true)
-        assertEquals(6, slots.size)
+    fun `smart grouping compresses all 11 tabs into 6 focused slots and 4 resting slots`() {
+        val focusedSlots = computeHeaderSlots(allTabs, selected = LauncherTab.ForYou, groupingEnabled = true, headerFocused = true)
+        assertEquals(6, focusedSlots.size)
         assertEquals(
             listOf("Start", "Media", "Music", "Home", "Hermes", "More"),
-            slots.map { it.label },
+            focusedSlots.map { it.label },
         )
-        val media = slots.first { it.kind == HeaderSlotKind.MEDIA_HUB }
+        val restingSlots = computeHeaderSlots(allTabs, selected = LauncherTab.ForYou, groupingEnabled = true, headerFocused = false)
+        assertEquals(
+            listOf("Start", "Media", "Music", "Home"),
+            restingSlots.map { it.label },
+        )
+        val hermesSelectedResting = computeHeaderSlots(allTabs, selected = LauncherTab.Hermes, groupingEnabled = true, headerFocused = false)
+        assertTrue(hermesSelectedResting.any { it.primaryTab == LauncherTab.Hermes })
+
+        val media = focusedSlots.first { it.kind == HeaderSlotKind.MEDIA_HUB }
         assertEquals(
             listOf(LauncherTab.Movies, LauncherTab.Series, LauncherTab.Collections, LauncherTab.Seerr, LauncherTab.LiveTv),
             media.subTabs,
         )
-        val more = slots.first { it.kind == HeaderSlotKind.OVERFLOW }
+        val more = focusedSlots.first { it.kind == HeaderSlotKind.OVERFLOW }
         assertEquals(listOf(LauncherTab.Agents, LauncherTab.Widgets), more.subTabs)
     }
 

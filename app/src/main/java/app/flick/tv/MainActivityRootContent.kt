@@ -432,7 +432,7 @@ private fun TvInWindowFilterAndIdleDimOverlay(
     val eyeCareArgb by eyeCareArgbFlow.collectAsStateWithLifecycle()
     val idleDimAlpha by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (isIdle) 0.34f else 0f,
-        animationSpec = androidx.compose.animation.core.tween(durationMillis = if (isIdle) 900 else 150),
+        animationSpec = androidx.compose.animation.core.tween(durationMillis = if (isIdle) 1200 else 150),
         label = "tvSmartIdleDim",
     )
     if (eyeCareArgb == 0 && idleDimAlpha <= 0.002f) return

@@ -113,8 +113,10 @@ internal fun TvShellCoordinator(
             activityChannel.trySend(Unit)
         }
     }
-    var isIdle by remember { mutableStateOf(false) }
-    LaunchedEffect(isIdle) { app.flick.tv.platform.TvIdlePowerController.setIdle(isIdle) }
+    var isSoftIdle by remember { mutableStateOf(false) }
+    var isDeepIdle by remember { mutableStateOf(false) }
+    var showGoogleTvSearch by remember { mutableStateOf(false) }
+    LaunchedEffect(isDeepIdle) { app.flick.tv.platform.TvIdlePowerController.setIdle(isDeepIdle) }
     var headerFocusTrigger by remember { mutableIntStateOf(0) }
     var focusTabAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val widgetsFocusRequester = remember { FocusRequester() }
@@ -139,17 +141,30 @@ internal fun TvShellCoordinator(
         }
     }
     LaunchedEffect(ecoCfg.idleFadeSeconds, activityChannel) {
-        isIdle = false
-        val effectiveSec = if (ecoCfg.idleFadeSeconds > 0) ecoCfg.idleFadeSeconds else 45
-        val timeoutMs = effectiveSec * 1000L
+        isSoftIdle = false
+        isDeepIdle = false
+        val thresholds = app.flick.tv.platform.TvIdlePowerController.resolveThresholds(ecoCfg.idleFadeSeconds)
+        val softMs = thresholds.softChromeFadeSec * 1000L
+        val remainingDeepMs = ((thresholds.deepPowerDimSec - thresholds.softChromeFadeSec).coerceAtLeast(0)) * 1000L
         while (true) {
-            val event = withTimeoutOrNull(timeoutMs) { activityChannel.receive() }
-            if (event == null) {
-                isIdle = true
-                activityChannel.receive()
-                isIdle = false
+            val softEvent = withTimeoutOrNull(softMs) { activityChannel.receive() }
+            if (softEvent == null) {
+                isSoftIdle = true
+                if (remainingDeepMs > 0L) {
+                    val deepEvent = withTimeoutOrNull(remainingDeepMs) { activityChannel.receive() }
+                    if (deepEvent == null) {
+                        isDeepIdle = true
+                        activityChannel.receive()
+                    }
+                } else {
+                    isDeepIdle = true
+                    activityChannel.receive()
+                }
+                isSoftIdle = false
+                isDeepIdle = false
             } else {
-                isIdle = false
+                isSoftIdle = false
+                isDeepIdle = false
             }
         }
     }
@@ -287,7 +302,13 @@ internal fun TvShellCoordinator(
     ProvideFaserfTvPivotScroll(anchorFraction = if (selectedTab == LauncherTab.ForYou) 0.28f else 0.35f) {
     Box(
         modifier = app.flick.tv.home.applyHeroWallpaperGlobalKeys(Modifier.fillMaxSize(), selectedTab == LauncherTab.ForYou && (heroBrowse?.count ?: 0) > 1 && selectedMediaDetail == null) { heroBrowse?.step(it) }.onPreviewKeyEvent { ev ->
-            if (ev.type == KeyEventType.KeyDown) markUserActivity()
+            if (ev.type == KeyEventType.KeyDown) {
+                markUserActivity()
+                if (ev.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_SEARCH && ev.nativeKeyEvent.repeatCount == 0 && !showGoogleTvSearch) {
+                    showGoogleTvSearch = true
+                    return@onPreviewKeyEvent true
+                }
+            }
             false
         },
     ) {
@@ -309,7 +330,7 @@ internal fun TvShellCoordinator(
                     rowOrder = if (ecoCfg.appsOnlyMode) listOf("your_apps") else rowOrder,
                     hiddenRows = hiddenRows,
                     topSpacerDp = ecoCfg.homeTopSpacerDp,
-                    isIdle = isIdle,
+                    isIdle = isDeepIdle,
                     tvInputs = connectedTvInputs,
                     smartFeedRotateSeconds = tuning.smartFeedRotateSeconds,
                     smartFeedInlineQr = tuning.smartFeedInlineQr,
@@ -389,14 +410,25 @@ internal fun TvShellCoordinator(
             }
         }
         val miniPlayer by miniPlayerFlow.collectAsStateWithLifecycle(initialValue = Triple(false, "", false))
+        val navigateLauncherTab: (LauncherTab) -> Unit = { target ->
+            when (target) {
+                LauncherTab.Movies -> ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "cinema"))
+                LauncherTab.Series -> ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "cinema"))
+                LauncherTab.Collections -> ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "cinema"))
+                LauncherTab.Seerr -> ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "discover"))
+                LauncherTab.LiveTv -> ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "live_offline"))
+                LauncherTab.Music -> ecosystem.openOverlay(EcosystemOverlay.Music)
+                else -> onSelectTab(target)
+            }
+        }
         GoogleTvTopTabs(
-            selected = selectedTab, onSelect = onSelectTab,
+            selected = selectedTab, onSelect = navigateLauncherTab,
             onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
-            onOpenMediaHub = { onSelectTab(LauncherTab.Movies) },
+            onOpenMediaHub = { ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "for_you")) },
             onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
             onOpenAiAssistant = { DeviceModeHelper.launchAiAssistant(context, ecoCfg) { onSelectTab(LauncherTab.Hermes) } },
             activeProfile = activeProfile, onOpenProfiles = { onSelectTab(LauncherTab.ForYou) },
-            isIdle = isIdle, isScrolled = selectedTab == LauncherTab.ForYou && !heroMetaVisible,
+            isIdle = isSoftIdle, isScrolled = selectedTab == LauncherTab.ForYou && !heroMetaVisible,
             showMoviesTab = ecoCfg.modularNav.moviesTabEnabled,
             showSeriesTab = ecoCfg.modularNav.seriesTabEnabled,
             showCollectionsTab = ecoCfg.modularNav.collectionsTabEnabled,
@@ -415,7 +447,10 @@ internal fun TvShellCoordinator(
                 focusTabAction?.invoke()
             },
             onOpenTvInputs = if (connectedTvInputs.isNotEmpty()) ({ showTvInputsDialog = true }) else null,
-            onOpenSearch = { ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "search")) },
+            onOpenSearch = {
+                markUserActivity()
+                showGoogleTvSearch = true
+            },
             playbackController = if (playbackReady) ecosystem.playbackController else null,
             videoHubController = null,
             smartGroupingEnabled = !ecoCfg.pinMediaTabsToTvHome,
@@ -445,6 +480,16 @@ internal fun TvShellCoordinator(
             onUpdateRequestStatus = { mediaRequestStatus = it },
             onMessage = onMessage,
         )
+
+        if (showGoogleTvSearch) {
+            app.flick.tv.search.TvGoogleSearchScreen(
+                ecosystem = ecosystem,
+                ecoCfg = ecoCfg,
+                installedApps = state.apps,
+                onLaunchApp = actions.launchApp,
+                onDismiss = { showGoogleTvSearch = false; markUserActivity() },
+            )
+        }
 
         app.flick.tv.cast.HandoffOverlayCluster(ecosystem.universalHandoff, { b -> ecosystem.openSurfaceById(b.appId) }, onMessage)
 

@@ -75,6 +75,25 @@ class TvPerformancePriorityTest {
     }
 
     @Test
+    fun resolveThresholdsComputesTwoStageIdleTimings() {
+        val def = TvIdlePowerController.resolveThresholds(60)
+        assertEquals(60, def.softChromeFadeSec)
+        assertEquals(120, def.deepPowerDimSec)
+
+        val disabledFallback = TvIdlePowerController.resolveThresholds(0)
+        assertEquals(60, disabledFallback.softChromeFadeSec)
+        assertEquals(120, disabledFallback.deepPowerDimSec)
+
+        val customShort = TvIdlePowerController.resolveThresholds(30)
+        assertEquals(30, customShort.softChromeFadeSec)
+        assertEquals(90, customShort.deepPowerDimSec)
+
+        val clampedMax = TvIdlePowerController.resolveThresholds(240)
+        assertEquals(240, clampedMax.softChromeFadeSec)
+        assertEquals(300, clampedMax.deepPowerDimSec)
+    }
+
+    @Test
     fun awaitIdleWindowReturnsImmediatelyWhenNotConstrained() = runTest {
         TvLowRamInteractionGuard.markUserInteraction(nowMs = 1_000L)
         TvLowRamInteractionGuard.awaitIdleWindow(

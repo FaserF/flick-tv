@@ -20,6 +20,7 @@ import de.faserf.common.EcosystemConfigStore
 import de.faserf.ecosystem.platform.PixelHapticsEngine
 import de.faserf.common.FaserfLogger
 import de.faserf.common.handoff.UniversalHandoffBridgeHost
+import de.faserf.tvremote.apps.ApkBundleInstaller
 import de.faserf.tvremote.apps.HomeLauncherSwitcher
 import de.faserf.tvremote.apps.TvAppsManager
 import de.faserf.tvremote.cast.PhoneAudioMuter
@@ -89,6 +90,7 @@ fun TvRemoteScreen(
     val guard = remember { ProtectedPackagesGuard() }
     val debloat = remember(guard, history, store) { DebloatEngine(guard, history, store) }
     val appsMgr = remember(guard) { TvAppsManager(guard) }
+    val apkInstaller = remember { ApkBundleInstaller() }
     val launcherSwitcher = remember { HomeLauncherSwitcher() }
     val fileMgr = remember { TvFileManager() }
     val monitor = remember { TvAdvancedMonitor() }
@@ -295,6 +297,40 @@ fun TvRemoteScreen(
                     updateState { it.copy(currentDir = dir, files = entries) }
                 }
             },
+            onFileClick = { entry ->
+                scope.launch {
+                    val tr = activeTransport ?: return@launch
+                    val lower = entry.name.lowercase()
+                    val isApk = lower.endsWith(".apk") || lower.endsWith(".apks") ||
+                        lower.endsWith(".apkm") || lower.endsWith(".xapk")
+                    val localFile = File(context.cacheDir, "tv_dl_${entry.name}")
+                    updateState { it.copy(statusMessage = "Downloading ${entry.name}…") }
+                    val dlRes = fileMgr.downloadFromTv(tr, entry.path, localFile)
+                    if (dlRes.isFailure) {
+                        updateState { it.copy(statusMessage = dlRes.exceptionOrNull()?.message ?: "Download failed") }
+                        return@launch
+                    }
+                    if (!isApk) {
+                        updateState { it.copy(statusMessage = "Saved ${localFile.name}") }
+                        return@launch
+                    }
+                    val inspection = apkInstaller.inspectBundle(localFile).getOrElse { err ->
+                        updateState { it.copy(statusMessage = err.message ?: "Invalid APK bundle") }
+                        return@launch
+                    }
+                    updateState { it.copy(statusMessage = "Installing ${inspection.fileName}…") }
+                    val installRes = apkInstaller.installFile(tr, localFile, inspection, allowDowngrade = false)
+                    updateState {
+                        it.copy(
+                            statusMessage = if (installRes.isSuccess) {
+                                "Installed ${inspection.fileName}"
+                            } else {
+                                installRes.exceptionOrNull()?.message ?: "Install failed"
+                            },
+                        )
+                    }
+                }
+            },
             onCancelTransfer = { fileMgr.cancelActiveTransfer() },
             onUndoTransfer = { scope.launch { activeTransport?.let { fileMgr.undoLastTransfer(it) } } },
             onApplyDns = { name ->
@@ -367,5 +403,6 @@ fun TvRemoteScreen(
         ),
         callbacks = callbacks,
         isTv = isTv,
+        onBack = onBack,
     )
 }

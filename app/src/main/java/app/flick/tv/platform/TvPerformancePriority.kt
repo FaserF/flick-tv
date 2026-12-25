@@ -70,6 +70,22 @@ object TvBackgroundDispatcher {
  * - Root draws a gentle dim scrim (instant wake on any D-Pad input)
  */
 object TvIdlePowerController {
+    data class IdleThresholds(
+        val softChromeFadeSec: Int,
+        val deepPowerDimSec: Int,
+    )
+
+    /**
+     * Two-stage Pre-Screensaver Smart Idle timing:
+     * - Stage 1 ([IdleThresholds.softChromeFadeSec], default 60s): soft chrome fade only
+     * - Stage 2 ([IdleThresholds.deepPowerDimSec], default 120s): gentle screen dim + pause polling
+     */
+    fun resolveThresholds(configuredFadeSeconds: Int): IdleThresholds {
+        val soft = if (configuredFadeSeconds > 0) configuredFadeSeconds.coerceIn(15, 300) else 60
+        val deep = (soft * 2).coerceIn(maxOf(90, soft), 300)
+        return IdleThresholds(softChromeFadeSec = soft, deepPowerDimSec = deep)
+    }
+
     private val _isIdle = MutableStateFlow(false)
     val isIdle: StateFlow<Boolean> = _isIdle.asStateFlow()
 

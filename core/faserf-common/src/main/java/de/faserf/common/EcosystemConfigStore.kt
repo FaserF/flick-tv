@@ -38,6 +38,19 @@ class EcosystemConfigStore(context: Context) {
         return model.ifBlank { "Android Phone" }
     }
 
+    private fun resolveMigratedIdleFadeSeconds(): Int {
+        val raw = prefs.getInt("idle_fade_seconds", 60)
+        if (!prefs.getBoolean("idle_fade_v2_migrated", false)) {
+            val migrated = if (raw == 12) 60 else raw.coerceIn(0, 300)
+            prefs.edit()
+                .putInt("idle_fade_seconds", migrated)
+                .putBoolean("idle_fade_v2_migrated", true)
+                .apply()
+            return migrated
+        }
+        return raw.coerceIn(0, 300)
+    }
+
     private fun load(): FaserfRuntimeConfig = FaserfRuntimeConfig(
         deviceId = prefs.getString("device_id", null)?.takeIf { it.isNotBlank() } ?: defaultDeviceId(),
         deviceName = prefs.getString("device_name", null)?.takeIf { it.isNotBlank() } ?: defaultDeviceName(),
@@ -62,7 +75,7 @@ class EcosystemConfigStore(context: Context) {
         hermesToken = prefs.getString("hermes_token", "") ?: "",
         hermesHubUrl = prefs.getString("hermes_hub_url", "") ?: "",
         hermesHubEnabled = prefs.getBoolean("hermes_hub_enabled", false),
-        idleFadeSeconds = prefs.getInt("idle_fade_seconds", 12).coerceIn(0, 120),
+        idleFadeSeconds = resolveMigratedIdleFadeSeconds(),
         jellyfinUrl = prefs.getString("jellyfin_url", "") ?: "",
         jellyfinApiKey = prefs.getString("jellyfin_api_key", "") ?: "",
         seerrUrl = prefs.getString("seerr_url", "") ?: "",
@@ -95,9 +108,12 @@ class EcosystemConfigStore(context: Context) {
         omniRouteUrl = prefs.getString("omniroute_url", "").orEmpty(),
         omniRouteApiKey = prefs.getString("omniroute_api_key", "").orEmpty(),
         omniRouteModel = prefs.getString("omniroute_model", "auto/fast").orEmpty().trim().ifBlank { "auto/fast" },
-        homeRowOrder = prefs.getString("home_row_order", "your_apps,continue_watching,jellyfin_recs,smart_feed,channels").orEmpty().ifBlank { "your_apps,continue_watching,jellyfin_recs,smart_feed,channels" },
+        homeRowOrder = prefs.getString("home_row_order", TvHomeChannelsCodec.DEFAULT_LEGACY_ROW_ORDER).orEmpty().ifBlank { TvHomeChannelsCodec.DEFAULT_LEGACY_ROW_ORDER },
         hiddenHomeRows = prefs.getString("hidden_home_rows", "").orEmpty(),
-        homeTopSpacerDp = prefs.getInt("home_top_spacer_dp", 220).coerceIn(48, 340),
+        tvHomeChannelsJson = prefs.getString("tv_home_channels_json", "").orEmpty(),
+        homeTopSpacerDp = prefs.getInt("home_top_spacer_dp", 84).coerceIn(48, 340),
+        customTvInputNamesEnabled = prefs.getBoolean("custom_tv_input_names_enabled", false),
+        customTvInputNamesJson = prefs.getString("custom_tv_input_names_json", "{}").orEmpty().ifBlank { "{}" },
         jellyfinClientPackage = prefs.getString("jellyfin_client_package", "").orEmpty(),
         jellyfinLibraryBadgeMappings = prefs.getString("jellyfin_library_badge_mappings", JellyfinLibraryBadgeMapper.DEFAULT_MAPPING_SPEC) ?: JellyfinLibraryBadgeMapper.DEFAULT_MAPPING_SPEC,
         tvMediaTabEnabled = prefs.getBoolean("tv_media_tab_enabled", true),
@@ -220,7 +236,7 @@ class EcosystemConfigStore(context: Context) {
             .putString("hermes_token", next.hermesToken)
             .putString("hermes_hub_url", next.hermesHubUrl.trimEnd('/'))
             .putBoolean("hermes_hub_enabled", next.hermesHubEnabled)
-            .putInt("idle_fade_seconds", next.idleFadeSeconds.coerceIn(0, 120))
+            .putInt("idle_fade_seconds", next.idleFadeSeconds.coerceIn(0, 300))
             .putString("jellyfin_url", next.jellyfinUrl.trimEnd('/'))
             .putString("jellyfin_api_key", next.jellyfinApiKey)
             .putString("seerr_url", next.seerrUrl.trimEnd('/'))
@@ -255,7 +271,10 @@ class EcosystemConfigStore(context: Context) {
             .putString("omniroute_model", next.omniRouteModel.trim().ifBlank { "auto/fast" })
             .putString("home_row_order", next.homeRowOrder)
             .putString("hidden_home_rows", next.hiddenHomeRows)
+            .putString("tv_home_channels_json", next.tvHomeChannelsJson)
             .putInt("home_top_spacer_dp", next.homeTopSpacerDp.coerceIn(48, 340))
+            .putBoolean("custom_tv_input_names_enabled", next.customTvInputNamesEnabled)
+            .putString("custom_tv_input_names_json", next.customTvInputNamesJson.ifBlank { "{}" })
             .putString("jellyfin_client_package", next.jellyfinClientPackage)
             .putString("jellyfin_library_badge_mappings", next.jellyfinLibraryBadgeMappings)
             .putBoolean("tv_media_tab_enabled", next.tvMediaTabEnabled)

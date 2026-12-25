@@ -47,6 +47,9 @@ import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
 import de.faserf.common.handoff.UniversalHandoffBridgeHost
+import de.faserf.designsystem.shell.FaserfVirtualAppShell
+import de.faserf.designsystem.stage.FaserfGlassAmbientStage
+import de.faserf.designsystem.tokens.FaserfEcoAccents
 import de.faserf.feature.integrations.R
 import de.faserf.integration.IntegrationConnector
 import de.faserf.integration.IntegrationId
@@ -67,6 +70,8 @@ import org.json.JSONObject
 fun IntegrationsHubScreen(
     configStore: EcosystemConfigStore,
     onOpenVirtualAndroid: (() -> Unit)? = null,
+    isTv: Boolean = false,
+    onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -128,22 +133,17 @@ fun IntegrationsHubScreen(
         return
     }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize().background(Color(0xFF0B1221)).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    FaserfGlassAmbientStage(
+        modifier = modifier.fillMaxSize(),
+        accentPrimary = FaserfEcoAccents.Infra.accent,
     ) {
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Integrations",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                )
+        FaserfVirtualAppShell(
+            title = "Integrations",
+            accentColor = FaserfEcoAccents.Infra.accent,
+            isTv = isTv,
+            onBack = { onBack?.invoke() },
+            transparentBackground = true,
+            actions = {
                 IconButton(onClick = {
                     val stateJson = JSONObject()
                         .put("activePwa", activePwa?.title.orEmpty())
@@ -162,9 +162,13 @@ fun IntegrationsHubScreen(
                 }) {
                     Icon(Icons.Rounded.Cast, contentDescription = "Handoff Integrations", tint = Color(0xFF7DD3FC))
                 }
-            }
-        }
-        items(connectors, key = { it.id.slug }) { conn: IntegrationConnector ->
+            },
+        ) {
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(connectors, key = { it.id.slug }) { conn: IntegrationConnector ->
             val snap = snapshots[conn.id]
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF151F33)),
@@ -247,6 +251,8 @@ fun IntegrationsHubScreen(
                         }
                     }
                 }
+            }
+        }
             }
         }
     }

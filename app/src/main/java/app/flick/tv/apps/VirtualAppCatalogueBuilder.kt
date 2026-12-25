@@ -6,13 +6,14 @@ import de.faserf.common.FaserfRuntimeConfig
 import de.faserf.virtualapps.VirtualAppAdaptiveDrawableFactory
 import de.faserf.virtualapps.VirtualAppLocalization
 import de.faserf.virtualapps.VirtualAppRegistry
+import de.faserf.virtualapps.VirtualAppTvBannerFactory
 import java.text.Collator
 import java.util.Locale
 
 /**
  * Single Source of Truth generating all 23 Virtual App drawer entries directly
- * from [VirtualAppRegistry.allApps] with bespoke multi-layer Adaptive Icons
- * and short localized titles that never truncate in a 4-column App Drawer.
+ * from [VirtualAppRegistry.allApps] with bespoke multi-layer Adaptive Icons,
+ * 16:9 dark-glass Android TV banners on TV, and short localized titles.
  */
 object VirtualAppCatalogueBuilder {
     fun buildAll(
@@ -26,14 +27,20 @@ object VirtualAppCatalogueBuilder {
             true
         }
         .map { app ->
+            val title = VirtualAppLocalization.localizedTitle(context, app)
             val iconDrawable = VirtualAppAdaptiveDrawableFactory.createForId(context, app.id)
+            val bannerDrawable = if (isTv) {
+                VirtualAppTvBannerFactory.createBanner(context, app, title)
+            } else {
+                null
+            }
             AppEntry(
                 packageName = app.virtualPackage,
-                name = VirtualAppLocalization.localizedTitle(context, app),
-                artwork = iconDrawable,
+                name = title,
+                artwork = bannerDrawable ?: iconDrawable,
                 icon = iconDrawable,
                 system = false,
-                artworkIsBanner = false,
+                artworkIsBanner = bannerDrawable != null,
                 canUninstall = true,
                 category = android.content.pm.ApplicationInfo.CATEGORY_UNDEFINED,
             )

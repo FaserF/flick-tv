@@ -63,7 +63,10 @@ import de.faserf.designsystem.components.FaserfEmptyStateCard
 import de.faserf.designsystem.components.FaserfGlassChip
 import de.faserf.designsystem.components.FaserfGlassChipRow
 import de.faserf.designsystem.dpad.faserfFocus
+import de.faserf.designsystem.shell.FaserfVirtualAppShell
+import de.faserf.designsystem.stage.FaserfGlassAmbientStage
 import de.faserf.designsystem.tokens.FaserfDarkColors
+import de.faserf.designsystem.tokens.FaserfEcoAccents
 
 /**
  * Adaptive Messaging Hub Inbox supporting:
@@ -83,6 +86,7 @@ fun MessagingInboxScreen(
     onOpenConversation: (threadId: String) -> Unit,
     initialThreadId: String? = null,
     onContactsPermissionGranted: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -122,46 +126,47 @@ fun MessagingInboxScreen(
     val outlinedButtonColors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
     val outlinedButtonBorder = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(M3ExpressiveTokens.SurfaceBase)
-            .padding(if (isTvMode) 28.dp else 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    FaserfGlassAmbientStage(
+        modifier = modifier.fillMaxSize(),
+        accentPrimary = FaserfEcoAccents.App.accent,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(if (isTvMode) R.string.messaging_hub_title_tv else R.string.messaging_hub_title),
-                color = Color(0xFFEEF2F9),
-                fontSize = if (isTvMode) 24.sp else 20.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            if (!isKidsBlocked) {
-                IconButton(onClick = {
-                    val stateJson = JSONObject()
-                        .put("threadId", selectedThreadId.orEmpty())
-                        .put("draft", replyDraft)
-                        .put("targetScope", "faserf_peers_only")
-                        .toString()
-                    UniversalHandoffBridgeHost.instance?.requestHandoff(
-                        UniversalHandoffPayload(
-                            kind = HandoffContentKind.VIRTUAL_APP,
-                            title = "Messages",
-                            virtualAppId = "messaging_hub",
-                            virtualAppRoute = "faserf-app://messaging",
-                            virtualAppStateJson = stateJson,
-                        ),
-                        "Messages",
-                    )
-                }) {
-                    Icon(Icons.Rounded.Cast, contentDescription = "Handoff to FaserF Peer", tint = FaserfDarkColors.Info)
+        FaserfVirtualAppShell(
+            title = stringResource(if (isTvMode) R.string.messaging_hub_title_tv else R.string.messaging_hub_title),
+            accentColor = FaserfEcoAccents.App.accent,
+            isTv = isTvMode,
+            onBack = { onBack?.invoke() },
+            transparentBackground = true,
+            actions = {
+                if (!isKidsBlocked) {
+                    IconButton(onClick = {
+                        val stateJson = JSONObject()
+                            .put("threadId", selectedThreadId.orEmpty())
+                            .put("draft", replyDraft)
+                            .put("targetScope", "faserf_peers_only")
+                            .toString()
+                        UniversalHandoffBridgeHost.instance?.requestHandoff(
+                            UniversalHandoffPayload(
+                                kind = HandoffContentKind.VIRTUAL_APP,
+                                title = "Messages",
+                                virtualAppId = "messaging_hub",
+                                virtualAppRoute = "faserf-app://messaging",
+                                virtualAppStateJson = stateJson,
+                            ),
+                            "Messages",
+                        )
+                    }) {
+                        Icon(Icons.Rounded.Cast, contentDescription = "Handoff to FaserF Peer", tint = FaserfDarkColors.Info)
+                    }
                 }
-            }
-        }
+            },
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = if (isTvMode) 28.dp else 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
         if (isKidsBlocked) {
             Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF1F2937), border = BorderStroke(1.dp, M3ExpressiveTokens.AccentWarning)) {
                 Text(stringResource(R.string.messaging_hub_kids_blocked), color = Color(0xFFFDE68A), modifier = Modifier.fillMaxWidth().padding(16.dp))
@@ -322,6 +327,8 @@ fun MessagingInboxScreen(
                         },
                     ) { Text(stringResource(R.string.messaging_hub_send)) }
                 }
+            }
+        }
             }
         }
     }

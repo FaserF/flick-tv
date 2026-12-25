@@ -189,6 +189,33 @@ class PhoneStoreSearchProvider(
             },
         )
 
+        // Inline matching apps from the centralized Fleet / GitHub BuiltInUpdateCatalog.
+        val ql = q.lowercase(Locale.ROOT)
+        de.faserf.updater.BuiltInUpdateCatalog.specs
+            .filter { spec ->
+                spec.title.lowercase(Locale.ROOT).contains(ql) ||
+                    spec.subtitle.lowercase(Locale.ROOT).contains(ql) ||
+                    spec.id.lowercase(Locale.ROOT).contains(ql)
+            }
+            .take(4)
+            .forEachIndexed { idx, spec ->
+                out += UniversalSearchItem(
+                    id = "store:fleet:${spec.id}",
+                    kind = SearchResultKind.STORE_APP,
+                    scope = SearchScope.STORE,
+                    title = spec.title,
+                    subtitle = spec.subtitle,
+                    badge = spec.sourceLabel,
+                    iconKey = "store",
+                    baseScore = (if (query.isExplicitCommand) 90.0 else 58.0) - idx * 2.0,
+                    onPrimaryAction = {
+                        onCloseDrawer()
+                        val pkg = spec.packageCandidates.firstOrNull().orEmpty()
+                        PhoneLiveSearchEngine.openInStoreOrAurora(context, pkg, spec.title)
+                    },
+                )
+            }
+
         // Live F-Droid results (open-source apps installable via F-Droid / Aurora / Play)
         runCatching {
             val enc = URLEncoder.encode(q, Charsets.UTF_8.name())

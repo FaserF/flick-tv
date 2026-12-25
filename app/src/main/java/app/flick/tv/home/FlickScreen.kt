@@ -30,6 +30,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -350,8 +351,7 @@ fun FlickScreen(
     }) {
         val rowStartPad = TvLayout.SafeHorizontal + TvLayout.HomeRowPadding
         val headerHeightDp = if (nowPlayingBarVisible) 130.dp else 82.dp
-        val headerBottomPx = with(LocalDensity.current) { headerHeightDp.roundToPx() }
-        // Constant contentPadding eliminates per-frame LazyColumn re-measure/re-layout thrashing.
+        // Clip strictly below the header so no row (even row 0 under pivot scroll) can overlap Start or Clock.
         val rowCtx = FlickHomeRowContext(
             state = state, actions = actions, child = child, appsEmpty = apps.isEmpty(), displayedApps = displayedApps,
             moving = moving, moveOrder = moveOrder, lastTopAction = lastTopAction, focusState = focusState, isIdle = isIdle,
@@ -359,7 +359,7 @@ fun FlickScreen(
             smartFeedRotateSeconds = smartFeedRotateSeconds, smartFeedInlineQr = smartFeedInlineQr,
             jellyfinRecs = jellyfinRecs, seerrTrending = seerrTrending, videoSubscriptions = videoSubscriptions, videoRecommended = videoRecommended,
             tvInputs = resolvedTvInputs, appsScroll = appsScroll, tvInputsScroll = tvInputsScroll, continueScroll = continueScroll, jellyfinRecsScroll = jellyfinRecsScroll, seerrHomeScroll = seerrHomeScroll, channelScroll = channelScroll,
-            homeListState = homeListState, headerBottomPx = headerBottomPx, channels = effectiveChannels,
+            homeListState = homeListState, headerBottomPx = 0, channels = effectiveChannels,
             reorderingChannelId = reorderingChannelId, heroBrowse = heroBrowse, customAppsByChannel = customAppsByChannel,
             homeFocus = homeFocus, onActiveRowChange = { focusState.activeRowKey = it }, onOpenPanel = ::openPanel,
             onSaveMove = { actions.reorderApps(profile.id, moveOrder); moving = null },
@@ -376,8 +376,14 @@ fun FlickScreen(
         )
         LazyColumn(
             state = homeListState,
-            modifier = Modifier.fillMaxSize().focusGroup().onPlaced { homePlaced = true }.then(homeSemantics),
-            contentPadding = PaddingValues(top = headerHeightDp, bottom = 24.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = headerHeightDp)
+                .clipToBounds()
+                .focusGroup()
+                .onPlaced { homePlaced = true }
+                .then(homeSemantics),
+            contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (!homeText.isNullOrBlank()) item(key = "home-banner-text", contentType = "banner_text") { Text(homeText, style = messageStyle, color = FaserfDarkColors.Text, modifier = Modifier.padding(horizontal = rowStartPad)) }

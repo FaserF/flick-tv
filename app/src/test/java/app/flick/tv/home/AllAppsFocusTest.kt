@@ -47,4 +47,17 @@ class AllAppsFocusTest {
         assertEquals(0.28f, allAppsBackdropAlpha(hasArtwork = true, isBanner = true), 0.001f)
         assertEquals(0.20f, allAppsBackdropAlpha(hasArtwork = true, isBanner = false), 0.001f)
     }
+
+    @Test fun categorizeTvAllAppsGroupsFavoritesMediaVirtualAndSystem() {
+        val apps = listOf(
+            AppEntry(packageName = "com.netflix.ninja", name = "Netflix", artwork = null),
+            AppEntry(packageName = "de.faserf.virtual.hermes", name = "Hermes", artwork = null),
+            AppEntry(packageName = "com.android.settings", name = "Settings", artwork = null),
+            AppEntry(packageName = "com.example.game", name = "Racing", artwork = null, category = android.content.pm.ApplicationInfo.CATEGORY_GAME),
+        )
+        val sections = categorizeTvAllApps(apps, pinnedPackages = setOf("com.netflix.ninja"))
+        assertEquals(listOf("favorites", "media", "integrated", "games", "system"), sections.map { it.id })
+        assertEquals(listOf("com.netflix.ninja"), sections.first { it.id == "favorites" }.apps.map { it.packageName })
+        assertEquals(listOf("de.faserf.virtual.hermes"), sections.first { it.id == "integrated" }.apps.map { it.packageName })
+    }
 }

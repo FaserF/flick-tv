@@ -28,15 +28,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
-import app.flick.tv.home.QrBitmap
 import de.faserf.common.SmartFeedCard
 import de.faserf.common.M3ExpressiveTokens
 
 /**
  * Clean TV modal displaying a scannable QR code for Smart Feed cards
- * (Home Assistant dashboard, Seerr item, Media Hub, Hermes Hub).
+ * (direct HA entity/calendar/lights, Jellyfin item, Seerr title, Media Hub, Hermes chat).
  */
 @Composable
 fun SmartFeedQrDialog(
@@ -45,6 +45,17 @@ fun SmartFeedQrDialog(
     onDismiss: () -> Unit,
 ) {
     val qrBitmap = remember(card.qrUrl) { QrBitmap.generate(card.qrUrl) }
+    val destinationLabel = remember(card.qrUrl) {
+        runCatching {
+            val u = android.net.Uri.parse(card.qrUrl)
+            val path = buildString {
+                if (!u.encodedPath.isNullOrBlank()) append(u.encodedPath)
+                if (!u.encodedQuery.isNullOrBlank()) append("?${u.encodedQuery}")
+                if (!u.encodedFragment.isNullOrBlank()) append("#${u.encodedFragment}")
+            }
+            path.take(54).ifBlank { u.host.orEmpty() }
+        }.getOrDefault("")
+    }
     Box(
         modifier = Modifier.fillMaxSize().background(Color(0xC8020617)),
         contentAlignment = Alignment.Center,
@@ -59,8 +70,8 @@ fun SmartFeedQrDialog(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(card.badge, color = M3ExpressiveTokens.AccentPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text(card.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            Text(card.badge, style = MaterialTheme.typography.labelSmall, color = M3ExpressiveTokens.AccentPrimary, fontWeight = FontWeight.Bold)
+            Text(card.title, style = MaterialTheme.typography.titleLarge, color = Color.White, textAlign = TextAlign.Center)
             if (qrBitmap != null) {
                 Image(
                     bitmap = qrBitmap.asImageBitmap(),
@@ -75,10 +86,19 @@ fun SmartFeedQrDialog(
             }
             Text(
                 card.qrCaption.ifBlank { card.subtitle },
+                style = MaterialTheme.typography.bodySmall,
                 color = M3ExpressiveTokens.OnSurfaceMuted,
-                fontSize = 13.sp,
                 textAlign = TextAlign.Center,
             )
+            if (destinationLabel.isNotBlank()) {
+                Text(
+                    destinationLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = M3ExpressiveTokens.OnSurfaceSubtle,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Surface(
                     onClick = onOpenPrimary,
@@ -89,7 +109,7 @@ fun SmartFeedQrDialog(
                         focusedContainerColor = Color.White,
                     ),
                 ) {
-                    Text(stringResource(R.string.ui_open_on_tv), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
+                    Text(stringResource(R.string.ui_open_on_tv), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
                 }
                 Surface(
                     onClick = onDismiss,
@@ -101,7 +121,7 @@ fun SmartFeedQrDialog(
                         focusedContentColor = M3ExpressiveTokens.SurfaceBase,
                     ),
                 ) {
-                    Text(stringResource(R.string.ui_close), fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
+                    Text(stringResource(R.string.ui_close), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
                 }
             }
         }

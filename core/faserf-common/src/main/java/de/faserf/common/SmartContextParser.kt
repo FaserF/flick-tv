@@ -29,8 +29,9 @@ object SmartContextParser {
         isPhone: Boolean = false,
     ): List<SmartFeedCard> {
         val base = haBaseUrl.trimEnd('/')
-        val dashUrl = if (base.isNotBlank()) "$base$haDashboardPath" else ""
+        val dummyCfg = FaserfRuntimeConfig(haUrl = base, haDashboardPath = haDashboardPath)
         val activeLightNames = mutableListOf<String>()
+        val activeLightIds = mutableListOf<String>()
         var weatherCard: SmartFeedCard? = null
         var alertCard: SmartFeedCard? = null
         val calendarEvents = mutableListOf<CalendarEventItem>()
@@ -61,6 +62,7 @@ object SmartContextParser {
                     noisyKeywords.none { it in lowerEid } -> {
                     val clean = friendly.removePrefix("Fernseher ").let { friendly }
                     activeLightNames.add(clean)
+                    activeLightIds.add(eid)
                 }
 
                 // 3. Weather with extra details
@@ -82,8 +84,8 @@ object SmartContextParser {
                         subtitle = details.ifBlank { "Home Assistant Weather" },
                         actionType = "tab_ha",
                         accentHex = "#38BDF8",
-                        qrUrl = dashUrl,
-                        qrCaption = DeviceCopy.openTarget(isPhone, "weather & dashboard"),
+                        qrUrl = SmartFeedQrLinkBuilder.haEntityDirectUrl(dummyCfg, eid),
+                        qrCaption = DeviceCopy.openTarget(isPhone, "weather & forecast"),
                         iconKey = "weather:$state",
                     )
                 }
@@ -106,8 +108,8 @@ object SmartContextParser {
                         actionType = interpreted.quickActionType,
                         target = eid,
                         accentHex = interpreted.accentHex,
-                        qrUrl = dashUrl,
-                        qrCaption = DeviceCopy.inspectTarget(isPhone, "in Home Assistant"),
+                        qrUrl = SmartFeedQrLinkBuilder.haEntityDirectUrl(dummyCfg, eid),
+                        qrCaption = DeviceCopy.inspectTarget(isPhone, "alert in Home Assistant"),
                         iconKey = interpreted.iconKey,
                         quickActions = listOf(
                             SmartFeedAction("ha_open_alert", "In HA", "tab_ha", eid),
@@ -160,8 +162,8 @@ object SmartContextParser {
                         subtitle = detail,
                         actionType = "tab_ha",
                         accentHex = calSummary.accentHex,
-                        qrUrl = dashUrl,
-                        qrCaption = DeviceCopy.openTarget(isPhone, "calendar & dashboard"),
+                        qrUrl = SmartFeedQrLinkBuilder.haCalendarDirectUrl(dummyCfg),
+                        qrCaption = DeviceCopy.openTarget(isPhone, "calendar events"),
                         iconKey = "calendar",
                     ),
                 )
@@ -179,7 +181,7 @@ object SmartContextParser {
                         subtitle = summary,
                         actionType = "tab_ha",
                         accentHex = "#FBBF24",
-                        qrUrl = dashUrl,
+                        qrUrl = SmartFeedQrLinkBuilder.haLightsDirectUrl(dummyCfg, activeLightIds),
                         qrCaption = DeviceCopy.openTarget(isPhone, "light controls"),
                         iconKey = "lights",
                         quickActions = listOf(

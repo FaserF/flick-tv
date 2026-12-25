@@ -77,7 +77,7 @@ object SmartFeedEngine {
             }
             else -> "Night mode — quiet ambient"
         }
-        val haQr = cfg.haUrl.trimEnd('/').takeIf { it.isNotBlank() }?.let { "$it${cfg.haDashboardPath}" }.orEmpty()
+        val haQr = SmartFeedQrLinkBuilder.haLightsDirectUrl(cfg, emptyList())
         list.add(
             SmartFeedCard(
                 id = "context_now",
@@ -105,6 +105,8 @@ object SmartFeedEngine {
                     subtitle = if (ambilightEnabled) "Syncing screen colors to your active lights" else DeviceCopy.action(isPhone, "start screen-color light sync"),
                     actionType = "ambilight_toggle",
                     accentHex = if (ambilightEnabled) "#34D399" else "#94A3B8",
+                    qrUrl = SmartFeedQrLinkBuilder.ambilightDirectUrl(cfg),
+                    qrCaption = "Open Ambilight controls",
                     iconKey = "ambilight",
                     quickActions = listOf(
                         SmartFeedAction("toggle_ambi", if (ambilightEnabled) "Turn Off" else "Turn On", "ambilight_toggle"),
@@ -117,7 +119,8 @@ object SmartFeedEngine {
         val recommendedSeerr = SeerrWallpaperEngine.peekCached().firstOrNull()
         if (recommendedSeerr != null) {
             val ratingTag = if (recommendedSeerr.rating.isNotBlank()) "★ ${recommendedSeerr.rating}" else recommendedSeerr.year
-            val seerrBase = cfg.seerrUrl.trimEnd('/')
+            val directMediaUrl = SmartFeedQrLinkBuilder.mediaPickDirectUrl(cfg, recommendedSeerr)
+            val isInJf = recommendedSeerr.jellyfinItemId.isNotBlank() || recommendedSeerr.source.equals("jellyfin", true)
             list.add(
                 SmartFeedCard(
                     id = "seerr_pick",
@@ -126,22 +129,22 @@ object SmartFeedEngine {
                     subtitle = listOf(ratingTag, recommendedSeerr.genres.joinToString(" · "))
                         .filter { it.isNotBlank() }
                         .joinToString("  •  ")
-                        .ifBlank { "Recommended via Seerr" },
-                    actionType = if (seerrBase.isNotBlank()) "qr_card" else "tab_media",
+                        .ifBlank { if (isInJf) "Available on Jellyfin" else "Recommended via Seerr" },
+                    actionType = if (directMediaUrl.isNotBlank()) "qr_card" else "tab_media",
                     accentHex = "#FBBF24",
-                    qrUrl = seerrBase,
-                    qrCaption = "Open ${recommendedSeerr.title} in Seerr",
+                    qrUrl = directMediaUrl,
+                    qrCaption = if (isInJf) "Open ${recommendedSeerr.title} in Jellyfin" else "Open ${recommendedSeerr.title} in Seerr",
                     imageUrl = recommendedSeerr.backdropUrl,
                     iconKey = "media",
                     quickActions = buildList {
                         add(SmartFeedAction("open_media", "Media Hub", "tab_media"))
-                        if (seerrBase.isNotBlank()) add(SmartFeedAction("open_qr", "Request QR", "qr_card"))
+                        if (directMediaUrl.isNotBlank()) add(SmartFeedAction("open_qr", if (isInJf) "Play QR" else "Request QR", "qr_card"))
                     },
                 ),
             )
         }
 
-        val hubUrl = cfg.mediaHubUrl.trimEnd('/')
+        val hubUrl = SmartFeedQrLinkBuilder.mediaHubDirectUrl(cfg, period)
         list.add(
             SmartFeedCard(
                 id = "media_hub_smart",
@@ -160,7 +163,7 @@ object SmartFeedEngine {
             ),
         )
 
-        val hermesQr = cfg.hermesHubUrl.trimEnd('/').ifBlank { cfg.hermesUrl.trimEnd('/') }
+        val hermesQr = SmartFeedQrLinkBuilder.hermesDirectUrl(cfg)
         list.add(
             SmartFeedCard(
                 id = "hermes_brief",
@@ -245,8 +248,8 @@ object SmartFeedEngine {
                     subtitle = detail,
                     actionType = "tab_hermes",
                     accentHex = "#2DD4BF",
-                    qrUrl = base,
-                    qrCaption = "Open Hermes Hub on your phone",
+                    qrUrl = SmartFeedQrLinkBuilder.hermesDirectUrl(cfg),
+                    qrCaption = "Open Hermes chat on your phone",
                     iconKey = "hermes",
                 )
             }

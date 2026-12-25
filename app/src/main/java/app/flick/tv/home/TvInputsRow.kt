@@ -23,13 +23,17 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cable
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Input
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.res.stringResource
 import app.flick.tv.R
 import androidx.compose.runtime.DisposableEffect
@@ -45,15 +49,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import androidx.tv.material3.Icon
+import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.flick.tv.ui.components.TvFocusSurface
 import app.flick.tv.ui.components.horizontalFadingEdges
 import app.flick.tv.ui.theme.TvLayout
+import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
 import de.faserf.common.M3ExpressiveTokens
+import de.faserf.common.TvInputCustomNameResolver
 import de.faserf.designsystem.tokens.FaserfDarkColors
 
 data class TvInputItem(
@@ -111,43 +117,97 @@ internal fun TvInputsQuickDialog(
     onMessage: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val configStore = remember(context) { EcosystemConfigStore.get(context) }
+    val ecoCfg by configStore.state.collectAsState()
+    var renamingInput by remember { mutableStateOf<TvInputItem?>(null) }
+    var renameDraft by remember { mutableStateOf("") }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = M3ExpressiveTokens.SurfaceContainer,
         titleContentColor = Color.White,
         textContentColor = FaserfDarkColors.Text,
-        title = { Text(stringResource(R.string.tv_inputs_title)) },
+        title = { Text(stringResource(R.string.tv_inputs_title), style = MaterialTheme.typography.titleLarge) },
         text = {
-            if (inputs.isEmpty()) {
-                Text(stringResource(R.string.tv_inputs_empty), fontSize = 13.sp, color = M3ExpressiveTokens.OnSurfaceSubtle)
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    inputs.forEach { input ->
-                        val isStandby = input.state == TvInputManager.INPUT_STATE_CONNECTED_STANDBY
-                        TvFocusSurface(
-                            onClick = { launchTvInput(context, input, onMessage); onDismiss() },
-                            modifier = Modifier.fillMaxWidth().height(54.dp),
-                            focusedScale = 1.02f,
-                        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Custom input names",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = M3ExpressiveTokens.OnSurfaceMuted,
+                    )
+                    Switch(
+                        checked = ecoCfg.customTvInputNamesEnabled,
+                        onCheckedChange = { enabled ->
+                            configStore.update { it.copy(customTvInputNamesEnabled = enabled) }
+                        },
+                    )
+                }
+                if (inputs.isEmpty()) {
+                    Text(stringResource(R.string.tv_inputs_empty), style = MaterialTheme.typography.bodySmall, color = M3ExpressiveTokens.OnSurfaceSubtle)
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        inputs.forEach { input ->
+                            val isStandby = input.state == TvInputManager.INPUT_STATE_CONNECTED_STANDBY
+                            val display = TvInputCustomNameResolver.resolve(
+                                inputId = input.id,
+                                rawLabel = input.label,
+                                enabled = ecoCfg.customTvInputNamesEnabled,
+                                json = ecoCfg.customTvInputNamesJson,
+                            )
                             Row(
-                                modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = 14.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Box(
-                                    Modifier.size(8.dp).clip(CircleShape)
-                                        .background(if (isStandby) FaserfDarkColors.Warn else FaserfDarkColors.Ok),
-                                )
-                                Text(input.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    when {
-                                        input.isTuner -> "Tuner"
-                                        isStandby -> "Standby (CEC)"
-                                        else -> "Connected"
+                                TvFocusSurface(
+                                    onClick = { launchTvInput(context, input, onMessage); onDismiss() },
+                                    modifier = Modifier.weight(1f).height(54.dp),
+                                    focusedScale = 1.02f,
+                                ) {
+                                    Row(
+                                        modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        Box(
+                                            Modifier.size(8.dp).clip(CircleShape)
+                                                .background(if (isStandby) FaserfDarkColors.Warn else FaserfDarkColors.Ok),
+                                        )
+                                        Text(display.primaryLabel, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        display.portSubLabel?.let { port ->
+                                            Text(port, style = MaterialTheme.typography.labelSmall, color = M3ExpressiveTokens.OnSurfaceSubtle, maxLines = 1)
+                                        }
+                                        Text(
+                                            when {
+                                                input.isTuner -> "Tuner"
+                                                isStandby -> "Standby"
+                                                else -> "Connected"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = M3ExpressiveTokens.OnSurfaceSubtle,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                                TvFocusSurface(
+                                    onClick = {
+                                        renamingInput = input
+                                        renameDraft = display.primaryLabel.takeIf { display.portSubLabel != null }.orEmpty()
                                     },
-                                    fontSize = 11.sp,
-                                    color = M3ExpressiveTokens.OnSurfaceSubtle,
-                                )
+                                    modifier = Modifier.size(44.dp),
+                                    focusedScale = 1.06f,
+                                ) {
+                                    Icon(
+                                        Icons.Default.Edit,
+                                        contentDescription = "Rename ${input.label}",
+                                        modifier = Modifier.align(Alignment.Center).size(18.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -156,6 +216,46 @@ internal fun TvInputsQuickDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.tv_inputs_close)) } },
     )
+
+    renamingInput?.let { target ->
+        AlertDialog(
+            onDismissRequest = { renamingInput = null },
+            containerColor = M3ExpressiveTokens.SurfaceContainer,
+            titleContentColor = Color.White,
+            textContentColor = FaserfDarkColors.Text,
+            title = { Text("Rename ${target.label}", style = MaterialTheme.typography.titleMedium) },
+            text = {
+                OutlinedTextField(
+                    value = renameDraft,
+                    onValueChange = { renameDraft = it },
+                    label = { Text("Custom name (blank resets)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val updatedJson = TvInputCustomNameResolver.withRename(
+                            ecoCfg.customTvInputNamesJson,
+                            target.label,
+                            renameDraft,
+                        )
+                        configStore.update { cur ->
+                            cur.copy(
+                                customTvInputNamesEnabled = if (renameDraft.isNotBlank()) true else cur.customTvInputNamesEnabled,
+                                customTvInputNamesJson = updatedJson,
+                            )
+                        }
+                        renamingInput = null
+                    },
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { renamingInput = null }) { Text("Cancel") }
+            },
+        )
+    }
 }
 
 internal fun buildTvInputLaunchUri(inputId: String): Uri =
@@ -245,6 +345,10 @@ internal fun TvInputsRow(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val configStore = remember(context) { EcosystemConfigStore.get(context) }
+    val ecoCfg by configStore.state.collectAsState()
+    var renamingInput by remember { mutableStateOf<TvInputItem?>(null) }
+    var renameDraft by remember { mutableStateOf("") }
     LazyRow(
         state = scrollState,
         modifier = modifier
@@ -258,6 +362,12 @@ internal fun TvInputsRow(
             key = { _, input -> input.id },
             contentType = { _, _ -> "tv_input_card" },
         ) { index, input ->
+            val display = TvInputCustomNameResolver.resolve(
+                inputId = input.id,
+                rawLabel = input.label,
+                enabled = ecoCfg.customTvInputNamesEnabled,
+                json = ecoCfg.customTvInputNamesJson,
+            )
             val icon = when {
                 input.isTuner -> Icons.Default.LiveTv
                 input.label.contains("HDMI", ignoreCase = true) -> Icons.Default.Cable
@@ -266,6 +376,10 @@ internal fun TvInputsRow(
             val isStandby = input.state == TvInputManager.INPUT_STATE_CONNECTED_STANDBY
             TvFocusSurface(
                 onClick = { launchTvInput(context, input) },
+                onLongClick = {
+                    renamingInput = input
+                    renameDraft = display.primaryLabel.takeIf { display.portSubLabel != null }.orEmpty()
+                },
                 enabled = enabled,
                 focusedScale = focusedScale,
                 focusedBorderColor = Color.White,
@@ -291,8 +405,8 @@ internal fun TvInputsRow(
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
-                            text = input.label,
-                            fontSize = 12.5.sp,
+                            text = display.primaryLabel,
+                            style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -303,19 +417,62 @@ internal fun TvInputsRow(
                                     .background(if (isStandby) FaserfDarkColors.Warn else FaserfDarkColors.Ok),
                             )
                             Text(
-                                text = when {
-                                    input.isTuner -> "Tuner"
-                                    isStandby -> "Standby"
-                                    else -> "Connected"
-                                },
-                                fontSize = 9.5.sp,
+                                text = listOfNotNull(
+                                    display.portSubLabel,
+                                    when {
+                                        input.isTuner -> "Tuner"
+                                        isStandby -> "Standby"
+                                        else -> "Connected"
+                                    },
+                                ).joinToString(" · "),
+                                style = MaterialTheme.typography.labelSmall,
                                 color = M3ExpressiveTokens.OnSurfaceSubtle,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
                 }
             }
         }
+    }
+    renamingInput?.let { target ->
+        AlertDialog(
+            onDismissRequest = { renamingInput = null },
+            containerColor = M3ExpressiveTokens.SurfaceContainer,
+            titleContentColor = Color.White,
+            textContentColor = FaserfDarkColors.Text,
+            title = { Text("Rename ${target.label}", style = MaterialTheme.typography.titleMedium) },
+            text = {
+                OutlinedTextField(
+                    value = renameDraft,
+                    onValueChange = { renameDraft = it },
+                    label = { Text("Custom name (blank resets)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val updatedJson = TvInputCustomNameResolver.withRename(
+                            ecoCfg.customTvInputNamesJson,
+                            target.label,
+                            renameDraft,
+                        )
+                        configStore.update { cur ->
+                            cur.copy(
+                                customTvInputNamesEnabled = if (renameDraft.isNotBlank()) true else cur.customTvInputNamesEnabled,
+                                customTvInputNamesJson = updatedJson,
+                            )
+                        }
+                        renamingInput = null
+                    },
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { renamingInput = null }) { Text("Cancel") }
+            },
+        )
     }
 }

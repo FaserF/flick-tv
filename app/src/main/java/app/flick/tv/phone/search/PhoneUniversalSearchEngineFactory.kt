@@ -139,96 +139,25 @@ internal fun buildPhoneUniversalSearchEngine(
     onOpenPluginHit: ((PluginSearchHit) -> Unit)?,
     onCloseDrawer: () -> Unit,
 ): UniversalSearchEngine {
-    val german = Locale.getDefault().language.startsWith("de")
-    val haRepo = ecosystem?.haLiveRepo ?: HaLiveStateRepository()
-    val providers = listOfNotNull(
-        PhoneAppsSearchProvider(
-            appsProvider = appsProvider,
-            excludedProvider = excludedProvider,
-            indexProvider = indexProvider,
-            appSearchHitsProvider = appSearchHitsProvider,
-            onLaunchApp = onLaunchApp,
-        ),
-        PhoneSmartHomeSearchProvider(
-            haLiveRepo = haRepo,
-            coroutineScope = scope,
-            entitiesSnapshot = haEntitiesProvider,
-        ),
-        ecosystem?.let { eco ->
-            PhoneLauncherSettingsSearchProvider(
-                context = context,
-                prefsStore = prefsStore,
-                configStore = eco.configStore,
-                ecosystem = eco,
-                onCloseDrawer = onCloseDrawer,
-            )
-        },
-        PhoneSystemAndCalcSearchProvider(
-            context = context,
-            onCloseDrawer = onCloseDrawer,
-            onCopyText = { value ->
-                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                cm?.setPrimaryClip(ClipData.newPlainText("SearchResult", value))
-                Toast.makeText(context, "Kopiert: $value", Toast.LENGTH_SHORT).show()
-            },
-        ),
-        PhonePeopleAndShortcutsProvider(
-            context = context,
-            contactsProvider = contactsProvider,
-            shortcutsProvider = shortcutsProvider,
-            pluginHitsProvider = pluginHitsProvider,
-            onCloseDrawer = onCloseDrawer,
-            onOpenPluginHit = onOpenPluginHit,
-        ),
-        PhoneFinanceSearchProvider(
-            cfgProvider = ecoCfgProvider,
-            enabledProvider = { prefsStore.state.value.liveSearchFinance },
-            ecosystem = ecosystem,
-            onCloseDrawer = onCloseDrawer,
-        ),
-        PhoneVirtualAndroidSearchProvider(
-            cfgProvider = ecoCfgProvider,
-            ecosystem = ecosystem,
-            onCloseDrawer = onCloseDrawer,
-        ),
-        PhonePaperlessSearchProvider(
-            context = context,
-            cfgProvider = ecoCfgProvider,
-            enabledProvider = { prefsStore.state.value.liveSearchPaperless },
-            onCloseDrawer = onCloseDrawer,
-        ),
-        PhoneMusicSearchProvider(
-            context = context,
-            ecosystem = ecosystem,
-            enabledProvider = { prefsStore.state.value.liveSearchMedia },
-            onCloseDrawer = onCloseDrawer,
-            onOpenMusicHub = onOpenMusicHub,
-        ),
-        PhoneMediaSearchProvider(
-            ecosystem = ecosystem,
-            enabledProvider = { prefsStore.state.value.liveSearchMedia },
-            onCloseDrawer = onCloseDrawer,
-            onOpenCinemaItem = onOpenCinemaItem,
-        ),
-        PhoneStoreSearchProvider(
-            context = context,
-            enabledProvider = { prefsStore.state.value.liveSearchStore },
-            onCloseDrawer = onCloseDrawer,
-        ),
-        PhoneGoogleSearchProvider(
-            context = context,
-            enabledProvider = { prefsStore.state.value.liveSearchGoogle },
-            onCloseDrawer = onCloseDrawer,
-        ),
-        PhoneInlineAiSearchProvider(
-            context = context,
-            cfgProvider = ecoCfgProvider,
-            enabledProvider = { prefsStore.state.value.liveSearchInlineAi },
-        ),
-    )
-    return UniversalSearchEngine(
-        providers = providers,
+    return app.flick.tv.search.LauncherUniversalSearchFactory.build(
+        context = context,
+        scope = scope,
+        ecosystem = ecosystem,
+        prefsStore = prefsStore,
+        ecoCfgProvider = ecoCfgProvider,
         personalizer = personalizer,
-        germanLabels = german,
+        appsProvider = appsProvider,
+        excludedProvider = excludedProvider,
+        indexProvider = indexProvider,
+        appSearchHitsProvider = appSearchHitsProvider,
+        contactsProvider = contactsProvider,
+        shortcutsProvider = shortcutsProvider,
+        pluginHitsProvider = pluginHitsProvider,
+        haEntitiesProvider = haEntitiesProvider,
+        onLaunchApp = onLaunchApp,
+        onOpenCinemaItem = onOpenCinemaItem,
+        onOpenMusicHub = onOpenMusicHub,
+        onOpenPluginHit = onOpenPluginHit,
+        onClose = onCloseDrawer,
     )
 }

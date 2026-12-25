@@ -48,6 +48,7 @@ internal fun computeHeaderSlots(
     selected: LauncherTab,
     groupingEnabled: Boolean = true,
     lastMediaTab: LauncherTab? = null,
+    headerFocused: Boolean = true,
 ): List<HeaderSlot> {
     if (!groupingEnabled) {
         return visibleTabs.map { tab ->
@@ -91,6 +92,7 @@ internal fun computeHeaderSlots(
                 }
             }
             tab in OVERFLOW_GROUP_TABS -> Unit
+            tab == LauncherTab.Hermes && !headerFocused && selected != LauncherTab.Hermes -> Unit
             else -> {
                 slots.add(
                     HeaderSlot(
@@ -105,7 +107,7 @@ internal fun computeHeaderSlots(
             }
         }
     }
-    if (overflowTabs.isNotEmpty()) {
+    if (overflowTabs.isNotEmpty() && (headerFocused || selected in OVERFLOW_GROUP_TABS)) {
         slots.add(
             HeaderSlot(
                 id = "hub_more",

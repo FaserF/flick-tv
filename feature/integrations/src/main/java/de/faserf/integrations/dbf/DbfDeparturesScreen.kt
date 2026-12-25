@@ -4,8 +4,8 @@ package de.faserf.integrations.dbf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -30,6 +30,8 @@ import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.designsystem.components.FaserfEmptyStateCard
 import de.faserf.designsystem.components.FaserfGlassChip
 import de.faserf.designsystem.components.FaserfGlassChipRow
+import de.faserf.designsystem.shell.FaserfVirtualAppShell
+import de.faserf.designsystem.stage.FaserfGlassAmbientStage
 import de.faserf.feature.integrations.R
 import de.faserf.integration.transit.NearbyTransitStation
 import de.faserf.integration.transit.TransitDeparture
@@ -47,6 +49,8 @@ fun DbfDeparturesScreen(
     defaultWalkMinutes: Int = 5,
     autoLocationEnabled: Boolean = true,
     modifier: Modifier = Modifier,
+    isTv: Boolean = false,
+    onBack: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -145,14 +149,24 @@ fun DbfDeparturesScreen(
         }
     }
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .background(BoardBgBrush)
-            .safeDrawingPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+    FaserfGlassAmbientStage(
+        modifier = modifier.fillMaxSize(),
+        accentPrimary = ColorCyan,
     ) {
+        FaserfVirtualAppShell(
+            title = activeStation.ifBlank { stringResource(R.string.int_dbf_title) },
+            accentColor = ColorCyan,
+            isTv = isTv,
+            onBack = { onBack?.invoke() },
+            transparentBackground = true,
+        ) {
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
         item {
             BoardHeader(
                 station = activeStation.ifBlank { stringResource(R.string.int_dbf_title) },
@@ -290,6 +304,8 @@ fun DbfDeparturesScreen(
                 ) { _, dep ->
                     DepartureGlassCard(dep = dep, walkMinutes = activeWalkMinutes, german = german)
                 }
+            }
+        }
             }
         }
     }

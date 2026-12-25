@@ -120,18 +120,22 @@ fun AgentsControlCenterScreen(
         FaserfVirtualTab(AgentsTab.NODE.id, AgentsTab.NODE.label, Icons.Rounded.PhoneAndroid),
     )
 
+    de.faserf.designsystem.stage.FaserfGlassAmbientStage(
+        modifier = modifier.fillMaxSize(),
+        accentPrimary = ANTIGRAVITY_ACCENT,
+    ) {
     FaserfVirtualAppShell(
         title = stringResource(R.string.agy_card_title),
         subtitle = "$activeTotal active · ${state.snapshot.instances.size} node(s) · ${state.backendSource.uppercase()}",
         accentColor = ANTIGRAVITY_ACCENT,
         isTv = isTv,
         onBack = { onBack?.invoke() },
-        modifier = modifier,
         tabs = if (configured) tabs else emptyList(),
         selectedTabId = activeTab.id,
         onSelectTab = { id -> activeTab = AgentsTab.entries.firstOrNull { it.id == id } ?: AgentsTab.SESSIONS },
         isSyncing = state.isSending || state.isLoading,
         applySafeInsets = false,
+        transparentBackground = true,
         actions = {
             if (configured) {
                 IconButton(
@@ -268,6 +272,7 @@ fun AgentsControlCenterScreen(
                 onRefresh = { controller.refreshAll() },
             )
         }
+    }
     }
 
     if (state.wardrobeOpen) {

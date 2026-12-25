@@ -13,7 +13,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,21 +33,25 @@ import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
@@ -56,12 +60,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
 import coil.request.ImageRequest
+import de.faserf.common.EcosystemConfigStore
+import de.faserf.common.JellyfinLibraryBadgeMapper
 import de.faserf.common.M3ExpressiveTokens
 import de.faserf.common.SeerrWallpaperItem
 
@@ -69,10 +77,12 @@ import de.faserf.common.SeerrWallpaperItem
  * First-class focusable TV Hero Carousel row displaying AI / Jellyfin / Seerr
  * recommendations (with ambient wallpapers as fallback).
  *
- * - D-Pad Left / Right immediately steps items with wrap-around (no focus delay).
- * - OK / Center opens detail / play / request (or advances ambient slides).
- * - D-Pad Up / Down propagates naturally to adjacent rows / header / gutter.
+ * Reachable 3-control bottom bar (`◀` | `▶ Play/Details` | `▶`):
+ * - Entering the row focuses the primary Play/Details button first (`OK` opens directly).
+ * - D-Pad Left/Right navigates smoothly between Prev (`◀`), Primary (`Play/Details`), and Next (`▶`).
+ * - Hardware Media Next/Prev & Channel Up/Down keys step slides from any control.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun HeroCarouselRow(
     items: List<SeerrWallpaperItem>,
@@ -89,7 +99,12 @@ fun HeroCarouselRow(
     val safeIndex = ((activeIndex % items.size) + items.size) % items.size
     val activeItem = items[safeIndex]
     val context = LocalContext.current
+    val ecoCfg by remember(context) { EcosystemConfigStore.get(context).state }.collectAsState()
+    val badgeSpec = ecoCfg.jellyfinLibraryBadgeMappings
     var isFocused by remember { mutableStateOf(false) }
+    val primaryDetailRequester = remember { FocusRequester() }
+    val prevRequester = remember { FocusRequester() }
+    val nextRequester = remember { FocusRequester() }
 
     val scale by animateFloatAsState(
         targetValue = if (isFocused) 1.015f else 1.0f,
@@ -127,45 +142,23 @@ fun HeroCarouselRow(
             .background(Color(0xFF0A101E))
             .border(BorderStroke(borderWidth, borderColor), shape)
             .onFocusChanged { fs ->
-                isFocused = fs.isFocused
-                onHeroFocusChanged(fs.isFocused)
+                isFocused = fs.hasFocus
+                onHeroFocusChanged(fs.hasFocus)
             }
             .onPreviewKeyEvent { ev ->
-                if (!enabled || !isFocused || ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when (ev.key) {
-                    Key.DirectionLeft -> {
-                        if (items.size > 1) {
-                            onStep(-1)
-                            true
-                        } else {
-                            false
-                        }
-                    }
-                    Key.DirectionRight -> {
-                        if (items.size > 1) {
-                            onStep(1)
-                            true
-                        } else {
-                            false
-                        }
-                    }
-                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
-                        onOpenDetail(activeItem)
-                        true
-                    }
-                    else -> when (ev.nativeKeyEvent.keyCode) {
-                        android.view.KeyEvent.KEYCODE_BUTTON_A,
-                        android.view.KeyEvent.KEYCODE_BUTTON_SELECT,
-                        -> {
-                            onOpenDetail(activeItem)
-                            true
-                        }
-                        else -> false
-                    }
+                if (!enabled || !isFocused || ev.type != KeyEventType.KeyDown || items.size <= 1) return@onPreviewKeyEvent false
+                when (ev.nativeKeyEvent.keyCode) {
+                    android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS,
+                    android.view.KeyEvent.KEYCODE_CHANNEL_DOWN,
+                    -> { onStep(-1); true }
+                    android.view.KeyEvent.KEYCODE_MEDIA_NEXT,
+                    android.view.KeyEvent.KEYCODE_CHANNEL_UP,
+                    -> { onStep(1); true }
+                    else -> false
                 }
             }
-            .clickable(enabled = enabled) { onOpenDetail(activeItem) }
-            .focusable(enabled = enabled),
+            .focusRestorer { primaryDetailRequester }
+            .focusGroup(),
     ) {
         AnimatedContent(
             targetState = activeItem,
@@ -216,7 +209,7 @@ fun HeroCarouselRow(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             HeroSourcePill(
-                                label = heroSourceBadgeLabel(current),
+                                label = heroSourceBadgeLabel(current, badgeSpec),
                                 accent = heroSourceAccent(current.source),
                                 isAi = current.source.equals("streamhub", true) || current.source.equals("ai", true),
                             )
@@ -232,9 +225,8 @@ fun HeroCarouselRow(
                         }
                         Text(
                             text = current.title,
+                            style = MaterialTheme.typography.headlineMedium,
                             color = Color.White,
-                            fontSize = 24.sp,
-                            lineHeight = 28.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -243,9 +235,8 @@ fun HeroCarouselRow(
                         if (bodyText.isNotBlank()) {
                             Text(
                                 text = bodyText,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = Color(0xD8CBD5E1),
-                                fontSize = 12.5.sp,
-                                lineHeight = 16.sp,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -262,11 +253,6 @@ fun HeroCarouselRow(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (items.size > 1) {
-                                HeroChevronButton(
-                                    left = true,
-                                    highlighted = isFocused,
-                                    onClick = { onStep(-1) },
-                                )
                                 CarouselDotsAndProgress(
                                     count = items.size,
                                     activeIndex = safeIndex,
@@ -274,43 +260,79 @@ fun HeroCarouselRow(
                                     visible = true,
                                     accentColor = accent,
                                 )
-                                HeroChevronButton(
-                                    left = false,
-                                    highlighted = isFocused,
-                                    onClick = { onStep(1) },
-                                )
                             }
                         }
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(
-                                    if (isFocused) accent else Color(0x700F172A),
-                                )
-                                .border(
-                                    width = 1.dp,
-                                    color = if (isFocused) accent else Color.White.copy(alpha = 0.22f),
-                                    shape = RoundedCornerShape(999.dp),
-                                )
-                                .padding(horizontal = 12.dp, vertical = 5.dp),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
-                                contentDescription = null,
-                                tint = if (isFocused) Color(0xFF070C18) else Color.White,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = if (current.source.equals("ambient", true)) "OK · Next" else "OK · Details",
-                                color = if (isFocused) Color(0xFF070C18) else Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
+                        // Controls stay outside AnimatedContent below for stable D-Pad focus.
+                        Spacer(Modifier.height(34.dp))
                     }
                 }
+            }
+        }
+        // Stable, focus-preserving control bar (D-Pad Left/Right moves between Prev, Play/Details, Next).
+        val isLocal = activeItem.jellyfinItemId.isNotBlank() ||
+            activeItem.source.equals("jellyfin", true) ||
+            activeItem.source.equals("local", true)
+        val primaryLabel = when {
+            activeItem.source.equals("ambient", true) -> "Next"
+            isLocal -> "Play · Details"
+            else -> "Details"
+        }
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (items.size > 1) {
+                HeroChevronButton(
+                    left = true,
+                    enabled = enabled,
+                    modifier = Modifier.focusRequester(prevRequester),
+                    onClick = { onStep(-1) },
+                )
+            }
+            Surface(
+                onClick = {
+                    if (activeItem.source.equals("ambient", true)) onStep(1)
+                    else onOpenDetail(activeItem)
+                },
+                enabled = enabled,
+                modifier = Modifier.focusRequester(primaryDetailRequester),
+                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                colors = ClickableSurfaceDefaults.colors(
+                    containerColor = Color(0x880F172A),
+                    contentColor = Color.White,
+                    focusedContainerColor = accent,
+                    focusedContentColor = Color(0xFF070C18),
+                ),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = primaryLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
+            }
+            if (items.size > 1) {
+                HeroChevronButton(
+                    left = false,
+                    enabled = enabled,
+                    modifier = Modifier.focusRequester(nextRequester),
+                    onClick = { onStep(1) },
+                )
             }
         }
         if (isFocused) {
@@ -339,7 +361,7 @@ private fun HeroSourcePill(label: String, accent: Color, isAi: Boolean) {
         if (isAi) {
             Icon(Icons.Rounded.AutoAwesome, null, tint = accent, modifier = Modifier.size(11.dp))
         }
-        Text(label, color = accent, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = accent, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -347,8 +369,8 @@ private fun HeroSourcePill(label: String, accent: Color, isAi: Boolean) {
 private fun HeroChip(label: String, bg: Color, fg: Color) {
     Text(
         text = label,
+        style = MaterialTheme.typography.labelSmall,
         color = fg,
-        fontSize = 9.5.sp,
         fontWeight = FontWeight.SemiBold,
         maxLines = 1,
         modifier = Modifier
@@ -359,30 +381,44 @@ private fun HeroChip(label: String, bg: Color, fg: Color) {
 }
 
 @Composable
-private fun HeroChevronButton(left: Boolean, highlighted: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(26.dp)
-            .clip(CircleShape)
-            .background(if (highlighted) Color(0xCCFFFFFF) else Color(0x550F172A))
-            .border(0.8.dp, if (highlighted) Color.White else Color.White.copy(alpha = 0.2f), CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+private fun HeroChevronButton(
+    left: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.size(32.dp),
+        shape = ClickableSurfaceDefaults.shape(CircleShape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color(0x660F172A),
+            contentColor = Color.White,
+            focusedContainerColor = Color.White,
+            focusedContentColor = Color(0xFF070C18),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
     ) {
-        Icon(
-            imageVector = if (left) Icons.Rounded.ChevronLeft else Icons.Rounded.ChevronRight,
-            contentDescription = if (left) "Previous" else "Next",
-            tint = if (highlighted) Color(0xFF070C18) else Color.White,
-            modifier = Modifier.size(17.dp),
-        )
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = if (left) Icons.Rounded.ChevronLeft else Icons.Rounded.ChevronRight,
+                contentDescription = if (left) "Previous" else "Next",
+                modifier = Modifier.size(19.dp),
+            )
+        }
     }
 }
 
-internal fun heroSourceBadgeLabel(item: SeerrWallpaperItem): String = when (item.source.lowercase()) {
-    "streamhub", "ai" -> "AI PICK"
-    "jellyfin", "local" -> "JELLYFIN"
-    "seerr" -> "SEERR"
-    "ambient" -> "4K AMBIENT"
+internal fun heroSourceBadgeLabel(
+    item: SeerrWallpaperItem,
+    badgeMappingSpec: String = JellyfinLibraryBadgeMapper.DEFAULT_MAPPING_SPEC,
+): String = when {
+    item.source.equals("streamhub", true) || item.source.equals("ai", true) -> "AI PICK"
+    item.source.equals("jellyfin", true) || item.source.equals("local", true) || item.jellyfinItemId.isNotBlank() ->
+        JellyfinLibraryBadgeMapper.resolveJellyfinBadge(item.libraryName, badgeMappingSpec).uppercase()
+    item.source.equals("seerr", true) -> "SEERR"
+    item.source.equals("ambient", true) -> "4K AMBIENT"
     else -> "FOR ${item.recommendedFor.uppercase().ifBlank { "YOU" }}"
 }
 

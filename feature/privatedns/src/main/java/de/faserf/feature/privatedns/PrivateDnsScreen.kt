@@ -52,6 +52,8 @@ import de.faserf.cast.handoff.HandoffContentKind
 import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.designsystem.components.FaserfEmptyStateCard
+import de.faserf.designsystem.shell.FaserfVirtualAppShell
+import de.faserf.designsystem.stage.FaserfGlassAmbientStage
 import de.faserf.privatedns.AndroidPrivateDnsBackend
 import de.faserf.privatedns.DnsAutoRule
 import de.faserf.privatedns.DnsProviderProfile
@@ -67,6 +69,8 @@ import org.json.JSONObject
 fun PrivateDnsScreen(
     modifier: Modifier = Modifier,
     defaultCustomHostname: String = "",
+    isTv: Boolean = false,
+    onBack: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val backend = remember { AndroidPrivateDnsBackend(context) }
@@ -130,59 +134,43 @@ fun PrivateDnsScreen(
         )
     }
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color(0xFF0B1221))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    FaserfGlassAmbientStage(
+        modifier = modifier.fillMaxSize(),
+        accentPrimary = Color(0xFF38BDF8),
     ) {
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF151F33)),
-                border = dnsCardBorder(),
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Rounded.Dns, contentDescription = null, tint = Color(0xFF38BDF8))
-                            Text(
-                                text = stringResource(R.string.pdns_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                            )
-                        }
-                        IconButton(onClick = {
-                            val stateJson = JSONObject()
-                                .put("mode", state.mode.settingValue)
-                                .put("hostname", state.hostname)
-                                .toString()
-                            UniversalHandoffBridgeHost.instance?.requestHandoff(
-                                UniversalHandoffPayload(
-                                    kind = HandoffContentKind.VIRTUAL_APP,
-                                    title = "Private DNS",
-                                    virtualAppId = "privatedns",
-                                    virtualAppRoute = "faserf-app://privatedns",
-                                    virtualAppStateJson = stateJson,
-                                ),
-                                "Private DNS",
-                            )
-                        }) {
-                            Icon(Icons.Rounded.Cast, contentDescription = "Handoff Private DNS", tint = Color(0xFF7DD3FC))
-                        }
-                    }
-                    Text(
-                        text = "${state.displayLabel()} • ${state.elevationTier.name}",
-                        color = Color(0xFFCBD5E1),
-                        style = MaterialTheme.typography.bodyMedium,
+        FaserfVirtualAppShell(
+            title = stringResource(R.string.pdns_title),
+            accentColor = Color(0xFF38BDF8),
+            isTv = isTv,
+            onBack = { onBack?.invoke() },
+            transparentBackground = true,
+            actions = {
+                IconButton(onClick = {
+                    val stateJson = JSONObject().put("mode", state.mode.settingValue).put("hostname", state.hostname).toString()
+                    UniversalHandoffBridgeHost.instance?.requestHandoff(
+                        UniversalHandoffPayload(kind = HandoffContentKind.VIRTUAL_APP, title = "Private DNS", virtualAppId = "privatedns", virtualAppRoute = "faserf-app://privatedns", virtualAppStateJson = stateJson),
+                        "Private DNS",
                     )
+                }) { Icon(Icons.Rounded.Cast, contentDescription = "Handoff Private DNS", tint = Color(0xFF7DD3FC)) }
+            },
+        ) {
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF151F33)),
+                        border = dnsCardBorder(),
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "${state.displayLabel()} • ${state.elevationTier.name}",
+                                color = Color(0xFFCBD5E1),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
                     if (statusMsg.isNotBlank()) {
                         Text(text = statusMsg, color = Color(0xFF38BDF8), style = MaterialTheme.typography.bodySmall)
                     }
@@ -441,6 +429,8 @@ fun PrivateDnsScreen(
                         )
                     }
                 }
+            }
+        }
             }
         }
     }

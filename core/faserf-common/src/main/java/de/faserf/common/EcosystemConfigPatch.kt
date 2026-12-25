@@ -37,7 +37,7 @@ internal object EcosystemConfigPatch {
             hermesToken = obj.optString("hermes_token", cur.hermesToken),
             hermesHubUrl = obj.optString("hermes_hub_url", cur.hermesHubUrl),
             hermesHubEnabled = obj.optBoolean("hermes_hub_enabled", cur.hermesHubEnabled),
-            idleFadeSeconds = obj.optInt("idle_fade_seconds", cur.idleFadeSeconds).coerceIn(0, 120),
+            idleFadeSeconds = obj.optInt("idle_fade_seconds", cur.idleFadeSeconds).coerceIn(0, 300),
             jellyfinUrl = obj.optString("jellyfin_url", cur.jellyfinUrl),
             jellyfinApiKey = obj.optString("jellyfin_api_key", cur.jellyfinApiKey),
             seerrUrl = obj.optString("seerr_url", cur.seerrUrl),
@@ -70,7 +70,10 @@ internal object EcosystemConfigPatch {
             omniRouteModel = obj.optString("omniroute_model", cur.omniRouteModel).trim().ifBlank { cur.omniRouteModel.ifBlank { "auto/fast" } },
             homeRowOrder = obj.optString("home_row_order", cur.homeRowOrder).ifBlank { cur.homeRowOrder },
             hiddenHomeRows = obj.optString("hidden_home_rows", cur.hiddenHomeRows),
+            tvHomeChannelsJson = obj.optString("tv_home_channels_json", cur.tvHomeChannelsJson),
             homeTopSpacerDp = obj.optInt("home_top_spacer_dp", cur.homeTopSpacerDp).coerceIn(48, 340),
+            customTvInputNamesEnabled = obj.optBoolean("custom_tv_input_names_enabled", cur.customTvInputNamesEnabled),
+            customTvInputNamesJson = obj.optString("custom_tv_input_names_json", cur.customTvInputNamesJson).ifBlank { "{}" },
             jellyfinClientPackage = obj.optString("jellyfin_client_package", cur.jellyfinClientPackage),
             jellyfinLibraryBadgeMappings = if (obj.has("jellyfin_library_badge_mappings")) {
                 obj.optString("jellyfin_library_badge_mappings", cur.jellyfinLibraryBadgeMappings)

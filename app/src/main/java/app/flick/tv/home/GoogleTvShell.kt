@@ -76,6 +76,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
+import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.flick.tv.profiles.Profile
@@ -207,16 +208,29 @@ fun GoogleTvTopTabs(
     val activeRequester = activeSlot?.let { requesterFor(it.id) } ?: FocusRequester.Default
     val stripState = rememberLazyListState()
     var focusedSlotId by remember { mutableStateOf<String?>(null) }
+    var headerHasFocus by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
+    val effectiveHeaderFocused = headerHasFocus || showOverflowMenu
+    val displayedSlots = remember(visibleTabs, selected, effectiveGrouping, lastMediaTab, effectiveHeaderFocused) {
+        computeHeaderSlots(
+            visibleTabs = visibleTabs,
+            selected = selected,
+            groupingEnabled = effectiveGrouping,
+            lastMediaTab = lastMediaTab,
+            headerFocused = effectiveHeaderFocused,
+        )
+    }
+    val displayedActiveSlot = displayedSlots.firstOrNull { it.isActive } ?: displayedSlots.firstOrNull()
+    val displayedActiveRequester = displayedActiveSlot?.let { requesterFor(it.id) } ?: activeRequester
 
     LaunchedEffect(focusActiveTabTrigger) {
         if (focusActiveTabTrigger > 0) {
-            runCatching { activeRequester.requestFocus() }
+            runCatching { displayedActiveRequester.requestFocus() }
         }
     }
     // Keep the active/focused tab scrolled cleanly inside the weighted LazyRow.
-    LaunchedEffect(activeSlot?.id, headerSlots.size) {
-        val idx = headerSlots.indexOfFirst { it.id == activeSlot?.id }
+    LaunchedEffect(displayedActiveSlot?.id, displayedSlots.size) {
+        val idx = displayedSlots.indexOfFirst { it.id == displayedActiveSlot?.id }
         if (idx >= 0) runCatching { stripState.animateScrollToItem(idx) }
     }
     // Switch tabs explicitly on OK/Click so D-Pad navigation across the header stays instant and never mounts heavy tabs accidentally.
@@ -230,6 +244,7 @@ fun GoogleTvTopTabs(
                 .fillMaxWidth()
                 .heightIn(min = 72.dp)
                 .padding(horizontal = 36.dp, vertical = 10.dp)
+                .onFocusChanged { headerHasFocus = it.hasFocus }
                 .onPreviewKeyEvent { event ->
                     if (
                         !showOverflowMenu &&
@@ -242,10 +257,22 @@ fun GoogleTvTopTabs(
                         true
                     } else false
                 }
-                .focusRestorer { activeRequester },
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                .focusRestorer { displayedActiveRequester },
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Far-left Search button (Google TV placement next to Start / Media).
+            if (onOpenSearch != null) {
+                Box(
+                    modifier = if (navAlpha < 0.99f) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.ModulateAlpha; alpha = navAlpha } else Modifier,
+                ) {
+                    MinimalIconButton(
+                        icon = Icons.Default.Search,
+                        desc = "Global Search",
+                        onClick = onOpenSearch,
+                    )
+                }
+            }
             // Left tab strip strictly weighted so right utility cluster (Settings + Clock) is NEVER clipped.
             LazyRow(
                 state = stripState,
@@ -261,7 +288,7 @@ fun GoogleTvTopTabs(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 itemsIndexed(
-                    headerSlots,
+                    displayedSlots,
                     key = { _, slot -> slot.id },
                     contentType = { _, _ -> "header_tab_slot" },
                 ) { _, slot ->
@@ -323,7 +350,7 @@ fun GoogleTvTopTabs(
                                 )
                                 Text(
                                     text = slot.label,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.labelLarge,
                                     fontWeight = if (isSlotActive || isSlotFocused) FontWeight.SemiBold else FontWeight.Medium,
                                     maxLines = 1,
                                     softWrap = false,
@@ -354,20 +381,13 @@ fun GoogleTvTopTabs(
                     }
                 }
             }
-            // Pinned right utility cluster: NEVER pushed off-screen.
+            // Pinned right utility cluster: reveal HDMI only when Header is focused.
             Row(
                 modifier = if (navAlpha < 0.99f) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.ModulateAlpha; alpha = navAlpha } else Modifier,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (onOpenSearch != null) {
-                    MinimalIconButton(
-                        icon = Icons.Default.Search,
-                        desc = "Global Search",
-                        onClick = onOpenSearch,
-                    )
-                }
-                if (onOpenTvInputs != null) {
+                if (onOpenTvInputs != null && effectiveHeaderFocused) {
                     MinimalIconButton(
                         icon = Icons.AutoMirrored.Filled.Input,
                         desc = "HDMI / TV Inputs",
@@ -444,7 +464,7 @@ fun GoogleTvTopTabs(
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             Icon(sub.icon, contentDescription = null, modifier = Modifier.size(13.dp))
-                            Text(sub.label, fontSize = 11.5.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+                            Text(sub.label, style = MaterialTheme.typography.labelMedium, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
                         }
                     }
                 }

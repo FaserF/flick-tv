@@ -94,7 +94,11 @@ internal fun LauncherStartupLifecycleEffect(
                     ecosystem.openOverlay(EcosystemOverlay.AppUpdated(ev.previousVersion))
                 }
             }
-            AppLaunchEvent.NormalLaunch -> Unit
+            AppLaunchEvent.NormalLaunch -> {
+                if (prefs.lastSeenVersionName != BuildConfig.VERSION_NAME) {
+                    prefs.recordInstalledVersion(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toLong(), BuildConfig.BUILD_DATE)
+                }
+            }
         }
     }
 

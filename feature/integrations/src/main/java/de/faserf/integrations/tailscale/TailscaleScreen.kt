@@ -35,6 +35,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import de.faserf.designsystem.shell.FaserfVirtualAppShell
+import de.faserf.designsystem.stage.FaserfGlassAmbientStage
+import de.faserf.designsystem.tokens.FaserfEcoAccents
 import de.faserf.feature.integrations.R
 
 @Composable
@@ -42,6 +45,8 @@ fun TailscaleScreen(
     apiBaseUrl: String,
     apiKey: String,
     modifier: Modifier = Modifier,
+    isTv: Boolean = false,
+    onBack: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val monitor = remember { TailscaleMonitor(context) }
@@ -59,10 +64,22 @@ fun TailscaleScreen(
         }
     }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize().background(Color(0xFF0B1221)).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    FaserfGlassAmbientStage(
+        modifier = modifier.fillMaxSize(),
+        accentPrimary = Color(0xFF34D399),
+        accentSecondary = FaserfEcoAccents.Infra.accent,
     ) {
+        FaserfVirtualAppShell(
+            title = stringResource(R.string.int_tailscale_title),
+            accentColor = Color(0xFF34D399),
+            isTv = isTv,
+            onBack = { onBack?.invoke() },
+            transparentBackground = true,
+        ) {
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF151F33)),
@@ -130,6 +147,8 @@ fun TailscaleScreen(
                         )
                     }
                 }
+            }
+        }
             }
         }
     }
