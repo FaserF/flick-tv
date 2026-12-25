@@ -54,6 +54,7 @@ class FlickApplication : Application(), ImageLoaderFactory {
             }
             runCatching { CinemaWatchNextSyncWorker.schedulePeriodic(this@FlickApplication) }
             runCatching { app.flick.tv.diagnostics.LauncherIssueReporterBridge.processPendingAsync(this@FlickApplication) }
+            runCatching { PwaLauncherBridge.startMediaBridge(appScope) }
             runCatching {
                 val isTv = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
                 if (!isTv) app.flick.tv.style.DynamicLockscreenWallpaperController.start(this@FlickApplication)

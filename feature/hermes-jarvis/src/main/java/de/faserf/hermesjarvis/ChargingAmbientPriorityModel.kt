@@ -26,6 +26,9 @@ data class ChargingAmbientInput(
     val weatherSummary: String = "",
     val mediaTitle: String = "",
     val mediaArtist: String = "",
+    val activeLiveUpdateTitle: String = "",
+    val activeLiveUpdateDetail: String = "",
+    val activeLiveUpdateChip: String = "",
 )
 
 data class ChargingAmbientDisplay(
@@ -41,9 +44,10 @@ data class ChargingAmbientDisplay(
  *
  * Ordering (capped at 4 pills):
  * 1. Critical HA / alerts
- * 2. AGY pending approvals / quota warnings / active sessions
- * 3. Hermes alerts / active tasks
- * 4. Energy / weather telemetry
+ * 2. AGY pending approvals
+ * 3. Active promoted Live Update
+ * 4. AGY quota warnings / active sessions & Hermes alerts / active tasks
+ * 5. Energy / weather telemetry
  */
 object ChargingAmbientPriorityBuilder {
     private const val MAX_PILLS = 4
@@ -73,7 +77,7 @@ object ChargingAmbientPriorityBuilder {
             )
         }
 
-        // 2. AGY approvals / quota / active sessions
+        // 2. AGY approvals
         if (input.agyPendingApprovals > 0) {
             val plural = if (input.agyPendingApprovals == 1) "approval" else "approvals"
             pills += AmbientPriorityPill(
@@ -85,6 +89,24 @@ object ChargingAmbientPriorityBuilder {
                 accentHex = "#F97316",
             )
         }
+
+        // 3. Active promoted Live Update
+        val liveTitle = input.activeLiveUpdateTitle.trim()
+        if (liveTitle.isNotBlank()) {
+            val chip = input.activeLiveUpdateChip.trim().take(16)
+            val detail = input.activeLiveUpdateDetail.trim().take(48)
+            val combinedDetail = listOf(chip, detail).filter { it.isNotBlank() }.joinToString(" · ")
+            pills += AmbientPriorityPill(
+                id = "live_update",
+                icon = "◉",
+                label = liveTitle.take(36),
+                detail = combinedDetail,
+                level = AmbientPriorityLevel.ACTIVE,
+                accentHex = "#38BDF8",
+            )
+        }
+
+        // 4. AGY quota / active sessions
         if (input.agyQuotaWarning.isNotBlank()) {
             pills += AmbientPriorityPill(
                 id = "agy_quota",

@@ -5,15 +5,18 @@ import android.annotation.SuppressLint
 import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.ui.geometry.Rect
 import app.flick.tv.R
 import de.faserf.common.FaserfLogger
 import de.faserf.hamqtt.LauncherAccessibilityService
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -111,25 +114,132 @@ object PhoneSystemActions {
         return runCatching {
             if (opts != null) context.startActivity(intent, opts) else context.startActivity(intent)
             PhoneRecentAppsTracker.recordLaunch(packageName)
+            ContextualAppPredictor.recordLaunch(context, packageName)
             true
         }.onFailure {
             FaserfLogger.w("PhoneSystemActions", "Launch failed for $packageName", it)
         }.getOrDefault(false)
     }
 
-    fun openWebSearch(context: Context, query: String) {
+    fun openWebSearch(context: Context, query: String): Boolean {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return openGoogleAiSearch(context, "")
         val searchIntent = Intent(Intent.ACTION_WEB_SEARCH).apply {
-            putExtra(android.app.SearchManager.QUERY, query)
+            putExtra(android.app.SearchManager.QUERY, trimmed)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        val launched = runCatching { context.startActivity(searchIntent); true }.getOrDefault(false)
-        if (!launched) {
-            val url = "https://www.google.com/search?q=" + android.net.Uri.encode(query)
-            val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            runCatching { context.startActivity(intent) }
-                .onFailure { FaserfLogger.w("PhoneSystemActions", "Web search failed", it) }
+        val launched = runCatching {
+            context.startActivity(searchIntent)
+            true
+        }.onFailure {
+            FaserfLogger.d("PhoneSystemActions", "ACTION_WEB_SEARCH unavailable: ${it.message}")
+        }.getOrDefault(false)
+        if (launched) return true
+        val url = "https://www.google.com/search?q=" + Uri.encode(trimmed)
+        return openViewUrl(context, url, "Web search failed")
+    }
+
+    /** Opens Google AI Search mode (`udm=50`), optionally prefilled with [query]. */
+    fun openGoogleAiSearch(context: Context, query: String = ""): Boolean {
+        val trimmed = query.trim()
+        val url = if (trimmed.isEmpty()) {
+            "https://www.google.com/search?udm=50"
+        } else {
+            "https://www.google.com/search?udm=50&q=" + Uri.encode(trimmed)
         }
+        return openViewUrl(context, url, "Google AI Search failed")
+    }
+
+    /**
+     * Opens Google Lens via dedicated package, Google app Lens activity, `googleapp://lens`,
+     * web fallback, and finally [onFallbackQr] if nothing could be launched.
+     */
+    fun openGoogleLens(context: Context, onFallbackQr: (() -> Unit)? = null): Boolean {
+        val pm = context.packageManager
+        val candidates = listOfNotNull(
+            pm.getLaunchIntentForPackage("com.google.ar.lens"),
+            Intent(Intent.ACTION_MAIN).setClassName(
+                "com.google.android.googlequicksearchbox",
+                "com.google.android.apps.search.lens.LensExportedActivity",
+            ),
+            Intent("com.google.android.gms.lens.ACTION_LENS")
+                .setPackage("com.google.android.googlequicksearchbox"),
+            Intent(Intent.ACTION_VIEW, Uri.parse("googleapp://lens")),
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://lens.google.com/")),
+        )
+        for (intent in candidates) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val started = runCatching {
+                context.startActivity(intent)
+                true
+            }.onFailure {
+                FaserfLogger.d("PhoneSystemActions", "Lens candidate unavailable: ${it.message}")
+            }.getOrDefault(false)
+            if (started) return true
+        }
+        onFallbackQr?.invoke()
+        return false
+    }
+
+    /** Launches the configured QSB AI shortcut target with graceful fallbacks. */
+    fun openAiShortcut(
+        context: Context,
+        target: PhoneQsbAiTarget,
+        query: String = "",
+        onOpenHermes: (String) -> Unit,
+    ): Boolean = when (target) {
+        PhoneQsbAiTarget.GOOGLE_AI_SEARCH -> openGoogleAiSearch(context, query)
+        PhoneQsbAiTarget.HERMES_AI -> {
+            onOpenHermes(query)
+            true
+        }
+        PhoneQsbAiTarget.GEMINI_APP -> {
+            val geminiIntent = context.packageManager.getLaunchIntentForPackage("com.google.android.apps.bard")
+            val openedGemini = geminiIntent != null && runCatching {
+                geminiIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(geminiIntent)
+                true
+            }.onFailure {
+                FaserfLogger.d("PhoneSystemActions", "Gemini launch failed: ${it.message}")
+            }.getOrDefault(false)
+            if (openedGemini) {
+                true
+            } else {
+                val voiceCmd = Intent(Intent.ACTION_VOICE_COMMAND).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                val openedVoice = runCatching {
+                    context.startActivity(voiceCmd)
+                    true
+                }.onFailure {
+                    FaserfLogger.d("PhoneSystemActions", "Voice command fallback failed: ${it.message}")
+                }.getOrDefault(false)
+                if (openedVoice) true else openGoogleAiSearch(context, query)
+            }
+        }
+    }
+
+    /** Builds a standard Android speech-recognition intent for Voice Search. */
+    fun buildVoiceSearchIntent(prompt: String = "Speak to search"): Intent =
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+        }
+
+    /** Extracts the highest-confidence recognized phrase from a speech activity result. */
+    fun extractTopVoiceResult(data: Intent?): String? =
+        data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            ?.firstOrNull { !it.isNullOrBlank() }
+            ?.trim()
+
+    private fun openViewUrl(context: Context, url: String, failureLog: String): Boolean {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching {
+            context.startActivity(intent)
+            true
+        }.onFailure {
+            FaserfLogger.w("PhoneSystemActions", failureLog, it)
+        }.getOrDefault(false)
     }
 }
 

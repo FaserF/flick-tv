@@ -84,4 +84,41 @@ class ChargingAmbientPriorityModelTest {
         )
         assertNull(blank.mediaLine)
     }
+
+    @Test fun liveUpdateSurfacesAsHighPriorityPillWithChipAndDetail() {
+        val display = ChargingAmbientPriorityBuilder.build(
+            ChargingAmbientInput(
+                batteryPct = 90,
+                isCharging = true,
+                activeLiveUpdateTitle = "Kitchen Timer",
+                activeLiveUpdateDetail = "Pasta",
+                activeLiveUpdateChip = "04:12",
+                powerWatts = 120,
+            ),
+        )
+        assertFalse(display.isMinimalIdle)
+        assertEquals(listOf("live_update", "energy"), display.priorityItems.map { it.id })
+        assertEquals("Kitchen Timer", display.priorityItems[0].label)
+        assertEquals("04:12 · Pasta", display.priorityItems[0].detail)
+        assertEquals(AmbientPriorityLevel.ACTIVE, display.priorityItems[0].level)
+    }
+
+    @Test fun liveUpdateRespectsFourPillCapBehindCriticalAndApprovals() {
+        val display = ChargingAmbientPriorityBuilder.build(
+            ChargingAmbientInput(
+                haCriticalCount = 1,
+                haWarningText = "Door open",
+                agyPendingApprovals = 2,
+                activeLiveUpdateTitle = "OTA Download",
+                activeLiveUpdateChip = "68%",
+                agyQuotaWarning = "10% left",
+                hermesActiveTasks = 1,
+            ),
+        )
+        assertEquals(4, display.priorityItems.size)
+        assertEquals(
+            listOf("ha_critical", "agy_approvals", "live_update", "agy_quota"),
+            display.priorityItems.map { it.id },
+        )
+    }
 }

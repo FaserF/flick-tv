@@ -89,6 +89,7 @@ if (localPackagesDir.resolve("settings.gradle.kts").exists()) {
             substitute(module("de.faserf:notify-core")).using(project(":notify-core"))
             substitute(module("de.faserf:notify-android")).using(project(":notify-android"))
             substitute(module("de.faserf:issue-reporter-core")).using(project(":issue-reporter-core"))
+            substitute(module("de.faserf:pwa-engine-core")).using(project(":pwa-engine-core"))
         }
     }
 }

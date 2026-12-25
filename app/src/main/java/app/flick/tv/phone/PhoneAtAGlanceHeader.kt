@@ -120,7 +120,7 @@ fun PhoneAtAGlanceHeader(
     }
 
     LaunchedEffect(haEntities.size) {
-        calendarSummary = LocalCalendarAndContactsProvider.summarizeCombinedCalendar(context, Locale.getDefault())
+        calendarSummary = LocalCalendarAndContactsProvider.summarizeCombinedCalendar(context = context, locale = Locale.getDefault())
         if (calendarSummary == null) {
             val calEntity = haEntities.firstOrNull { it.domain == "calendar" && it.state.equals("on", true) }
             if (calEntity != null) {
@@ -134,7 +134,9 @@ fun PhoneAtAGlanceHeader(
         }
     }
 
-    val liveUpdates by LauncherNotificationListenerService.liveUpdates.collectAsStateWithLifecycle()
+    val phonePrefs by PhoneLauncherPrefsStore.get(context).state.collectAsStateWithLifecycle()
+    val rawLiveUpdates by LauncherNotificationListenerService.liveUpdates.collectAsStateWithLifecycle()
+    val liveUpdates = if (phonePrefs.liveUpdatesEnabled) rawLiveUpdates else emptyList()
     val haWeather = remember(haEntities) {
         haEntities.firstOrNull { it.domain == "weather" && it.state.isNotBlank() && it.state != "unavailable" }
     }
@@ -163,7 +165,20 @@ fun PhoneAtAGlanceHeader(
                 calendarDetail = calendarSummary?.primaryDetail.orEmpty(),
                 calendarIsUrgent = calendarSummary?.isUrgent == true,
                 liveUpdates = liveUpdates.map {
-                    AtAGlanceLiveInput(it.key, it.title, it.text, it.progress, it.contentIntent)
+                    val primaryAct = it.actions.firstOrNull()
+                    AtAGlanceLiveInput(
+                        key = it.key,
+                        title = it.title,
+                        text = it.text,
+                        progress = it.progress,
+                        pendingIntent = it.contentIntent,
+                        shortCriticalText = it.shortCriticalText,
+                        appLabel = it.appLabel,
+                        isPromoted = it.isPromoted,
+                        progressIndeterminate = it.progressIndeterminate,
+                        primaryActionTitle = primaryAct?.title.orEmpty(),
+                        primaryActionIntent = primaryAct?.pendingIntent,
+                    )
                 },
             ),
         )
@@ -291,10 +306,23 @@ private fun SmartSpaceCardRow(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        if (card.subtitle.isNotBlank() || iconVec != null) {
+        if (card.subtitle.isNotBlank() || iconVec != null || card.chipLabel.isNotBlank() || card.actionLabel.isNotBlank()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (iconVec != null) {
                     Icon(iconVec, contentDescription = null, tint = iconTint, modifier = Modifier.size(15.dp))
+                }
+                if (card.chipLabel.isNotBlank()) {
+                    Text(
+                        text = card.chipLabel,
+                        color = Color(0xFF0F172A),
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clip(LauncherShapeTokens.Pill)
+                            .background(MaterialTheme.colorScheme.primary)
+                            .padding(horizontal = 7.dp, vertical = 1.dp),
+                    )
                 }
                 if (card.subtitle.isNotBlank()) {
                     Text(
@@ -307,17 +335,42 @@ private fun SmartSpaceCardRow(
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
+                if (card.actionLabel.isNotBlank() && card.secondaryPendingIntent != null) {
+                    Text(
+                        text = card.actionLabel,
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clip(LauncherShapeTokens.Pill)
+                            .background(Color(0x660F172A))
+                            .border(1.dp, Color(0x55FFFFFF), LauncherShapeTokens.Pill)
+                            .clickable { runCatching { card.secondaryPendingIntent.send() } }
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
                     )
                 }
             }
         }
-        card.progress?.let { prog ->
-            LinearProgressIndicator(
-                progress = { prog.coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth(0.55f).height(3.dp).clip(LauncherShapeTokens.Pill),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = Color(0x33FFFFFF),
-            )
+        when {
+            card.progress != null -> {
+                LinearProgressIndicator(
+                    progress = { card.progress.coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth(0.60f).height(3.dp).clip(LauncherShapeTokens.Pill),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = Color(0x33FFFFFF),
+                )
+            }
+            card.progressIndeterminate -> {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth(0.60f).height(3.dp).clip(LauncherShapeTokens.Pill),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = Color(0x33FFFFFF),
+                )
+            }
         }
     }
 }

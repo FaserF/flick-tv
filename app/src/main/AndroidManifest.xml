@@ -91,6 +91,24 @@
         <package android:name="com.android.vending" />
         <package android:name="com.google.android.apps.chromecast.app" />
         <package android:name="com.tailscale.ipn" />
+        <package android:name="com.hermesagent.hermes_android" />
+        <!-- Companion App Registry packages -->
+        <package android:name="com.google.antigravity" />
+        <package android:name="com.x8bit.bitwarden" />
+        <package android:name="com.google.android.calendar" />
+        <package android:name="com.google.android.deskclock" />
+        <package android:name="com.android.deskclock" />
+        <package android:name="com.google.android.apps.nbu.files" />
+        <package android:name="com.google.android.apps.magazines" />
+        <package android:name="com.google.android.apps.maps" />
+        <package android:name="com.tippingcanoe.mydealz" />
+        <package android:name="app.revanced.android.reddit" />
+        <package android:name="com.reddit.frontpage" />
+        <package android:name="ml.docilealligator.infinityforreddit" />
+        <package android:name="app.revanced.android.apps.youtube.music" />
+        <package android:name="app.rvx.android.apps.youtube.music" />
+        <package android:name="app.morphe.android.apps.youtube.music" />
+        <package android:name="io.homeassistant.companion.android" />
     </queries>
     <application android:name=".FlickApplication" android:label="@string/app_name" android:icon="@mipmap/flick_launcher" android:banner="@drawable/flick_banner" android:theme="@style/Theme.Flick"
         android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules"
@@ -146,6 +164,24 @@
         <activity android:name=".ambilight.CapturePermissionActivity" android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" android:noHistory="true"
             android:excludeFromRecents="true" android:launchMode="singleInstance" />
+        <activity
+            android:name=".VirtualAppHostActivity"
+            android:exported="true"
+            android:documentLaunchMode="intoExisting"
+            android:autoRemoveFromRecents="false"
+            android:maxRecents="12"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize"
+            android:enableOnBackInvokedCallback="true"
+            android:supportsPictureInPicture="true"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="faserf-vapp" />
+            </intent-filter>
+        </activity>
         <service android:name=".notifications.NotificationService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-enabled Home Assistant connection for TV notifications over other apps." />

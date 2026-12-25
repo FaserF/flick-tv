@@ -289,7 +289,7 @@ class MainActivity : ComponentActivity() {
                                         weather = state.weather, homeControls = phoneHaControls,
                                         onToggleHomeControl = { ctrl -> model.setHomePower(ctrl, ctrl.state != "on") },
                                         onOpenWallpaperPicker = { ecosystem.openOverlay(EcosystemOverlay.WallpaperAndStyle) },
-                                        onOpenHomeSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings(initialSectionId = "phone_home_gestures")) },
+                                        onOpenHomeSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings(initialSectionId = de.faserf.settingsui.SettingsSchema.SECTION_LAUNCHER)) },
                                         onBindBackdropProgressProvider = { phoneBackdropProvider = it },
                                         onBindParallaxProvider = { phoneParallaxProvider = it },
                                         onLaunchApp = actions.launchApp,

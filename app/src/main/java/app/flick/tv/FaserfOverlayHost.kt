@@ -95,6 +95,10 @@ internal fun FaserfOverlayHost(
         }
     }
 
+    app.flick.tv.ui.PredictiveBackScrubContainer(
+        enabled = ecoOverlay != EcosystemOverlay.None,
+        onBack = dismissOverlay,
+    ) {
     FaserfOverlayContainer(
         applySafeInsets = !isTv,
         applyImePadding = true,
@@ -195,6 +199,7 @@ internal fun FaserfOverlayHost(
                         onExit = dismissOverlay,
                         initialSectionId = target.initialSectionId,
                         onOpenWallpaperAndStyle = { ecosystem.openOverlay(EcosystemOverlay.WallpaperAndStyle) },
+                        onOpenPwaManager = { ecosystem.openOverlay(EcosystemOverlay.PwaManager) },
                     )
                 }
                 EcosystemOverlay.WallpaperAndStyle -> {
@@ -208,11 +213,7 @@ internal fun FaserfOverlayHost(
                         onChoosePhotos = onChooseWallpaperPhotos,
                         onChooseFolder = onChooseWallpaperFolder,
                         onOpenHomeSettings = {
-                            ecosystem.openOverlay(
-                                EcosystemOverlay.LauncherSettings(
-                                    initialSectionId = if (isTv) de.faserf.settingsui.SettingsSchema.SECTION_LAUNCHER else "phone_home_gestures",
-                                ),
-                            )
+                            ecosystem.openOverlay(EcosystemOverlay.LauncherSettings(initialSectionId = de.faserf.settingsui.SettingsSchema.SECTION_LAUNCHER))
                         },
                         onMessage = onMessage,
                         onBack = dismissOverlay,
@@ -439,6 +440,18 @@ internal fun FaserfOverlayHost(
                 EcosystemOverlay.PrivateDns -> de.faserf.feature.privatedns.PrivateDnsScreen(defaultCustomHostname = ecoCfg.shieldDnsDotHost)
                 EcosystemOverlay.NotificationBlocker -> app.flick.tv.notifications.NotificationBlockerScreen(onBack = dismissOverlay, onMessage = onMessage)
                 EcosystemOverlay.IssueReporter -> app.flick.tv.diagnostics.IssueReporterSettingsScreen(onBack = dismissOverlay, onMessage = onMessage)
+                EcosystemOverlay.PwaManager -> de.faserf.pwaengine.PwaManagerScreen(
+                    onClose = dismissOverlay,
+                    onLaunchPwa = { pwa -> PwaLauncherBridge.tryLaunch(context, "${PwaLauncherBridge.PKG_PREFIX}${pwa.id}") },
+                )
+                is EcosystemOverlay.HaHybridApp -> app.flick.tv.phone.HaHybridAppScreen(
+                    appId = target.appId,
+                    onClose = dismissOverlay,
+                )
+                EcosystemOverlay.HaAppBuilder -> app.flick.tv.settings.HaAppBuilderSheet(
+                    onClose = dismissOverlay,
+                    onOpenApp = { id -> ecosystem.openOverlay(EcosystemOverlay.HaHybridApp(id)) },
+                )
                 EcosystemOverlay.IntegrationsHub -> de.faserf.integrations.IntegrationsHubScreen(configStore = ecosystem.configStore)
                 EcosystemOverlay.Tailscale -> de.faserf.integrations.tailscale.TailscaleScreen(apiBaseUrl = ecoCfg.tailscaleApiUrl, apiKey = ecoCfg.tailscaleApiKey)
                 EcosystemOverlay.DbfDepartures -> {
@@ -454,6 +467,7 @@ internal fun FaserfOverlayHost(
                 EcosystemOverlay.None -> Unit
             }
         }
+    }
     }
 
     pendingPairing?.let { req ->

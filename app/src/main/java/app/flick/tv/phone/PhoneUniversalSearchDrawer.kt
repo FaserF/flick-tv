@@ -98,6 +98,7 @@ fun PhoneUniversalSearchDrawer(
     ecoCfg: de.faserf.common.FaserfRuntimeConfig = de.faserf.common.FaserfRuntimeConfig(),
     onOpenCinemaItem: ((String) -> Unit)? = null,
     onOpenMusicHub: (() -> Unit)? = null,
+    onDragAppToHome: ((AppEntry) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -122,7 +123,9 @@ fun PhoneUniversalSearchDrawer(
     val capabilities by PhoneAppCategorizer.capabilities.collectAsState()
     val aiOverrides by PhoneAppAiCategorizer.overrides.collectAsState()
 
-    val personalApps = remember(apps) { apps.filter { !it.isWorkProfile && !it.isPrivateSpace } }
+    val personalApps = remember(apps) {
+        DuplicateMediaAppLabeler.disambiguateOriginalMediaApps(apps.filter { !it.isWorkProfile && !it.isPrivateSpace })
+    }
     val workApps = remember(apps) { apps.filter { it.isWorkProfile } }
     val privateApps = remember(apps) { apps.filter { it.isPrivateSpace } }
     val workProfile = remember(profiles) { profiles.firstOrNull { it.kind == UserProfileKind.WORK } }
@@ -202,6 +205,28 @@ fun PhoneUniversalSearchDrawer(
             privateProfile?.let { PhoneProfileSupport.setProfileQuietMode(context, it.userHandle, false) }
         }
     }
+    val voiceSearchLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            val spoken = PhoneSystemActions.extractTopVoiceResult(res.data)
+            if (!spoken.isNullOrBlank()) {
+                onSearchChange(spoken)
+            }
+        }
+    }
+    val startDrawerVoiceSearch: () -> Unit = {
+        val intent = PhoneSystemActions.buildVoiceSearchIntent()
+        val ok = runCatching {
+            if (intent.resolveActivity(context.packageManager) != null) {
+                voiceSearchLauncher.launch(intent)
+                true
+            } else {
+                false
+            }
+        }.getOrDefault(false)
+        if (!ok) {
+            onAskAi(searchQuery)
+        }
+    }
 
     val effectiveOverrides = if (config.drawerAiCategorization) aiOverrides else emptyMap()
     val resolvedPersonal = remember(personalApps, capabilities, effectiveOverrides) { PhoneAppCategorizer.resolveAll(personalApps, capabilities, effectiveOverrides) }
@@ -217,8 +242,16 @@ fun PhoneUniversalSearchDrawer(
     val workFiltered = remember(workApps, selectedCategory, config.hiddenPackages, resolvedWork) { PhoneSearchEngine.filterByCategory(workApps, selectedCategory, config.hiddenPackages, resolvedWork) }
     val searchPool = if (onWorkPage) workApps else personalApps
     val searchIndex = remember(searchPool) { PhoneSearchIndex(searchPool) }
-    val searchResults = remember(searchQuery, searchIndex, config.hiddenPackages, homeControls, appSearchHits) {
-        val base = PhoneSearchEngine.search(searchQuery, searchPool, config.hiddenPackages, homeControls, precomputed = searchIndex)
+    val recentPackages = remember(focusSearchTrigger, searchQuery) { PhoneRecentAppsTracker.recentList() }
+    val searchResults = remember(searchQuery, searchIndex, config.hiddenPackages, homeControls, appSearchHits, recentPackages) {
+        val base = PhoneSearchEngine.search(
+            query = searchQuery,
+            apps = searchPool,
+            hiddenPackages = config.hiddenPackages,
+            homeControls = homeControls,
+            precomputed = searchIndex,
+            recentPackages = recentPackages,
+        )
         if (appSearchHits.isEmpty()) base else {
             val hitPkgs = appSearchHits.mapTo(HashSet()) { it.packageName }
             base.copy(apps = (base.apps + searchPool.filter { it.packageName in hitPkgs && it.packageName !in config.hiddenPackages }).distinctBy { "${it.userSerial}_${it.packageName}" })
@@ -308,6 +341,8 @@ fun PhoneUniversalSearchDrawer(
                         onOpenCinemaItem = { id -> onSearchChange(""); onClose(); onOpenCinemaItem?.invoke(id) },
                         onOpenMusicHub = { onSearchChange(""); onClose(); onOpenMusicHub?.invoke() },
                         onHideKeyboard = { keyboard?.hide() },
+                        onAskGoogleAi = { q -> PhoneSystemActions.openGoogleAiSearch(context, q) },
+                        onWebSearch = { q -> PhoneSystemActions.openWebSearch(context, q) },
                     )
                 } else {
                     HorizontalPager(
@@ -334,6 +369,7 @@ fun PhoneUniversalSearchDrawer(
                             onSelectCategory = { selectedCategory = it },
                             onLaunchApp = onLaunchApp,
                             onLongPressApp = onLongPressApp,
+                            onDragAppToHome = onDragAppToHome,
                             onTogglePrivateVault = togglePrivateVault,
                             onToggleWorkPause = if (pageIsWork) toggleWorkPause else null,
                             onHideKeyboard = { keyboard?.hide() },
@@ -345,7 +381,7 @@ fun PhoneUniversalSearchDrawer(
             PhoneDrawerSearchDispatchBar(
                 searchQuery = searchQuery,
                 reducedMotion = reducedMotion,
-                onAskAi = { keyboard?.hide(); onAskAi(searchQuery) },
+                onAskAi = { keyboard?.hide(); PhoneSystemActions.openGoogleAiSearch(context, searchQuery) },
                 onWebSearch = { keyboard?.hide(); PhoneSystemActions.openWebSearch(context, searchQuery) },
             )
 
@@ -359,15 +395,21 @@ fun PhoneUniversalSearchDrawer(
                 )
             }
 
-            PhoneDrawerSearchPill(
+            PhoneDrawerUniversalSearchBar(
                 query = searchQuery,
                 focusRequester = focusRequester,
                 onQueryChange = onSearchChange,
                 onSubmit = {
                     val top = searchResults.apps.firstOrNull()
-                    if (top != null) { keyboard?.hide(); onLaunchApp(top, null) }
-                    else if (searchQuery.isNotBlank()) { keyboard?.hide(); PhoneSystemActions.openWebSearch(context, searchQuery) }
+                    if (top != null && PhoneSearchEngine.isStrongAppMatch(searchQuery, top)) {
+                        keyboard?.hide()
+                        onLaunchApp(top, null)
+                    } else if (searchQuery.isNotBlank()) {
+                        keyboard?.hide()
+                        PhoneSystemActions.openGoogleAiSearch(context, searchQuery)
+                    }
                 },
+                onVoiceClick = startDrawerVoiceSearch,
                 onClose = { keyboard?.hide(); focusManager.clearFocus(); onClose() },
                 isLiveSearching = isLiveSearching,
                 reducedMotion = reducedMotion,

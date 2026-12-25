@@ -31,14 +31,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.flick.tv.R
@@ -46,7 +50,41 @@ import app.flick.tv.apps.AppEntry
 import de.faserf.designsystem.motion.FaserfMotion
 import de.faserf.feature.pixelai.PixelAppSuggestionsRow
 import de.faserf.hamqtt.PhoneNotificationBadge
+import kotlin.math.abs
 import kotlinx.coroutines.launch
+
+private const val DRAG_TO_HOME_UP_PX = 72f
+private const val DRAG_TO_HOME_HORIZONTAL_PX = 85f
+
+private class DrawerDragToHomeTracker(
+    private val onTriggered: () -> Unit,
+) {
+    private var accumX = 0f
+    private var accumY = 0f
+    private var triggered = false
+
+    fun start() {
+        accumX = 0f
+        accumY = 0f
+        triggered = false
+    }
+
+    fun move(delta: Offset) {
+        if (triggered) return
+        accumX += delta.x
+        accumY += delta.y
+        if (accumY < -DRAG_TO_HOME_UP_PX || abs(accumX) > DRAG_TO_HOME_HORIZONTAL_PX) {
+            triggered = true
+            onTriggered()
+        }
+    }
+
+    fun end() {
+        accumX = 0f
+        accumY = 0f
+        triggered = false
+    }
+}
 
 internal data class DrawerLetterSection(
     val letter: Char,
@@ -120,6 +158,7 @@ internal fun PhoneDrawerGridPage(
     onHideKeyboard: () -> Unit,
     modifier: Modifier = Modifier,
     reducedMotion: Boolean = false,
+    onDragAppToHome: ((AppEntry) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val cols = config.drawerColumns.coerceIn(3, 6)
@@ -171,6 +210,7 @@ internal fun PhoneDrawerGridPage(
                         reducedMotion = reducedMotion,
                         onLaunchApp = { entry, rect -> onHideKeyboard(); onLaunchApp(entry, rect) },
                         onLongPressApp = onLongPressApp,
+                        onDragAppToHome = onDragAppToHome,
                     )
                 }
             }
@@ -217,15 +257,13 @@ internal fun PhoneDrawerGridPage(
                             placementSpec = FaserfMotion.spatialSnappy(),
                             fadeOutSpec = FaserfMotion.fastTween(),
                         )
-                        PhoneAdaptiveIconTile(
+                        DrawerAppTile(
                             entry = entry,
                             config = config,
-                            showLabel = config.showDrawerLabels,
                             badgeCount = badges[entry.packageName]?.count ?: 0,
-                            fillCellWidth = true,
-                            labelColor = MaterialTheme.colorScheme.onSurface,
                             onClick = { rect -> onHideKeyboard(); onLaunchApp(entry, rect) },
                             onLongClick = { rect -> onLongPressApp(entry, rect) },
+                            onDragAppToHome = onDragAppToHome,
                             modifier = animMod,
                         )
                     }
@@ -237,15 +275,13 @@ internal fun PhoneDrawerGridPage(
                         placementSpec = FaserfMotion.spatialSnappy(),
                         fadeOutSpec = FaserfMotion.fastTween(),
                     )
-                    PhoneAdaptiveIconTile(
+                    DrawerAppTile(
                         entry = entry,
                         config = config,
-                        showLabel = config.showDrawerLabels,
                         badgeCount = badges[entry.packageName]?.count ?: 0,
-                        fillCellWidth = true,
-                        labelColor = MaterialTheme.colorScheme.onSurface,
                         onClick = { rect -> onHideKeyboard(); onLaunchApp(entry, rect) },
                         onLongClick = { rect -> onLongPressApp(entry, rect) },
+                        onDragAppToHome = onDragAppToHome,
                         modifier = animMod,
                     )
                 }
@@ -323,6 +359,7 @@ private fun DrawerSuggestedSection(
     reducedMotion: Boolean,
     onLaunchApp: (AppEntry, Rect?) -> Unit,
     onLongPressApp: (AppEntry, Rect?) -> Unit,
+    onDragAppToHome: ((AppEntry) -> Unit)? = null,
 ) {
     if (suggestedApps.isNotEmpty()) {
         Column(
@@ -347,17 +384,15 @@ private fun DrawerSuggestedSection(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 suggestedApps.take(4).forEach { entry ->
-                    PhoneAdaptiveIconTile(
+                    DrawerAppTile(
                         entry = entry,
                         config = config,
-                        showLabel = config.showDrawerLabels,
                         iconSize = (60f * config.iconScale).dp,
                         badgeCount = badges[entry.packageName]?.count ?: 0,
                         isAiSuggestion = true,
-                        fillCellWidth = true,
-                        labelColor = MaterialTheme.colorScheme.onSurface,
                         onClick = { rect -> onLaunchApp(entry, rect) },
                         onLongClick = { rect -> onLongPressApp(entry, rect) },
+                        onDragAppToHome = onDragAppToHome,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -372,4 +407,44 @@ private fun DrawerSuggestedSection(
             },
         )
     }
+}
+
+@Composable
+private fun DrawerAppTile(
+    entry: AppEntry,
+    config: PhoneLauncherConfig,
+    badgeCount: Int,
+    onClick: (Rect?) -> Unit,
+    onLongClick: (Rect?) -> Unit,
+    onDragAppToHome: ((AppEntry) -> Unit)?,
+    modifier: Modifier = Modifier,
+    iconSize: Dp = (60f * config.iconScale).dp,
+    isAiSuggestion: Boolean = false,
+) {
+    val view = LocalView.current
+    val currentEntry by rememberUpdatedState(entry)
+    val currentOnDragToHome by rememberUpdatedState(onDragAppToHome)
+    val tracker = remember(entry.packageName, entry.userSerial) {
+        DrawerDragToHomeTracker {
+            PhoneHaptics.confirm(view)
+            currentOnDragToHome?.invoke(currentEntry)
+        }
+    }
+    val dragEnabled = onDragAppToHome != null
+    PhoneAdaptiveIconTile(
+        entry = entry,
+        config = config,
+        showLabel = config.showDrawerLabels,
+        iconSize = iconSize,
+        badgeCount = badgeCount,
+        isAiSuggestion = isAiSuggestion,
+        fillCellWidth = true,
+        labelColor = MaterialTheme.colorScheme.onSurface,
+        onClick = onClick,
+        onLongClick = onLongClick,
+        onDragStart = if (dragEnabled) { _ -> tracker.start() } else null,
+        onDragMove = if (dragEnabled) { delta -> tracker.move(delta) } else null,
+        onDragEnd = if (dragEnabled) { { tracker.end() } } else null,
+        modifier = modifier,
+    )
 }

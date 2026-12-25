@@ -28,6 +28,29 @@ internal fun buildOsAndLauncherSections(
     onTriggerBackup: () -> Unit,
     onTriggerRestore: () -> Unit,
     onEditRecFilterField: (RecFilterField) -> Unit = {},
+    onOpenPwaManager: () -> Unit = {},
+    liveStatus: PixelOsLiveStatus = PixelOsLiveStatus(),
+    onOpenPrivateDns: () -> Unit = {
+        (context.applicationContext as? app.flick.tv.FlickApplication)
+            ?.ecosystem?.openOverlay(app.flick.tv.EcosystemOverlay.PrivateDns)
+    },
+    onOpenNotificationBlocker: () -> Unit = {
+        (context.applicationContext as? app.flick.tv.FlickApplication)
+            ?.ecosystem?.openOverlay(app.flick.tv.EcosystemOverlay.NotificationBlocker)
+    },
+    onOpenTailscale: () -> Unit = {
+        (context.applicationContext as? app.flick.tv.FlickApplication)
+            ?.ecosystem?.openOverlay(app.flick.tv.EcosystemOverlay.Tailscale)
+    },
+    onOpenDbf: () -> Unit = {
+        (context.applicationContext as? app.flick.tv.FlickApplication)
+            ?.ecosystem?.openOverlay(app.flick.tv.EcosystemOverlay.DbfDepartures)
+    },
+    onOpenIssueReporter: () -> Unit = {
+        (context.applicationContext as? app.flick.tv.FlickApplication)
+            ?.ecosystem?.openOverlay(app.flick.tv.EcosystemOverlay.IssueReporter)
+    },
+    onMessage: (String) -> Unit = {},
 ): List<SettingsSection> {
     val cfg = configStore.current
     val tuning = tuningStore.current
@@ -71,19 +94,33 @@ internal fun buildOsAndLauncherSections(
         ),
     )
 
+    val pixelOsGroups = buildPixelOsSections(
+        context = context,
+        liveStatus = liveStatus,
+        openIntent = openIntent,
+        onOpenPrivateDns = onOpenPrivateDns,
+        onOpenNotificationBlocker = onOpenNotificationBlocker,
+        onOpenPwaManager = onOpenPwaManager,
+        onOpenTailscale = onOpenTailscale,
+        onOpenDbf = onOpenDbf,
+        onOpenIssueReporter = onOpenIssueReporter,
+        onMessage = onMessage,
+    ).flatMap { it.groups }
+
     val osSection = SettingsSection(
         id = SettingsSchema.SECTION_ANDROID_OS,
         title = "Android OS Settings",
-        subtitle = "System, Wi-Fi, Display & Sound, Bluetooth, Apps",
+        subtitle = "${liveStatus.networkSummary} · ${liveStatus.storageSummary} · ${liveStatus.batterySummary}",
         iconKey = "android_settings",
         iconTint = SettingsTone.INFO,
-        order = 0,
+        order = 1,
         osQuickChips = osChips,
-        keywords = listOf("android", "system", "wifi", "display", "sound", "bluetooth", "apps"),
+        keywords = (listOf("android", "system", "wifi", "display", "sound", "bluetooth", "apps") +
+            PixelOsSettingsIndex.entries.flatMap { it.keywords }).distinct(),
         groups = listOf(
             SettingsCardGroup(
                 id = "os_primary",
-                title = "System",
+                title = "Quick System Access",
                 entries = listOf(
                     SettingsEntry.OsSystemEntry(
                         id = "os_all",
@@ -94,94 +131,17 @@ internal fun buildOsAndLauncherSections(
                         onOpen = { openIntent(Intent(Settings.ACTION_SETTINGS)) },
                     ),
                     *osChips.toTypedArray(),
-                    SettingsEntry.OsSystemEntry(
-                        id = "os_apps",
-                        title = "Apps & Permissions",
-                        summary = "Installed packages, default HOME & special access",
-                        iconKey = "apps",
-                        iconTint = SettingsTone.AMBER,
-                        osAction = SettingsOsAction.APPS,
-                        onOpen = { openIntent(Intent(Settings.ACTION_APPLICATION_SETTINGS)) },
-                    ),
-                    SettingsEntry.OsSystemEntry(
-                        id = "os_system_update",
-                        title = "System Update (OS OTA)",
-                        summary = "Open Android system updater",
-                        iconKey = "update",
-                        iconTint = SettingsTone.INFO,
-                        osAction = SettingsOsAction.SYSTEM,
-                        keywords = listOf("ota", "os", "update", "firmware"),
-                        onOpen = { openIntent(Intent("android.settings.SYSTEM_UPDATE_SETTINGS")) },
-                    ),
-                    SettingsEntry.OsSystemEntry(
-                        id = "os_play_system_update",
-                        title = "Google Play System Update",
-                        summary = "Project Mainline security modules",
-                        iconKey = "shield",
-                        iconTint = SettingsTone.SUCCESS,
-                        osAction = SettingsOsAction.SYSTEM,
-                        keywords = listOf("mainline", "play system", "module"),
-                        onOpen = { openIntent(Intent("android.settings.MODULE_UPDATE_SETTINGS")) },
-                    ),
-                    SettingsEntry.OsSystemEntry(
-                        id = "os_accessibility",
-                        title = "Accessibility Services",
-                        summary = "Needed for OS / Play Store auto-update tapping",
-                        iconKey = "shield",
-                        iconTint = SettingsTone.TEAL,
-                        keywords = listOf("accessibility", "automation"),
-                        onOpen = { openIntent(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
-                    ),
-                    SettingsEntry.Action(
-                        id = "open_notification_blocker",
-                        title = "Notification Blocker",
-                        summary = "Permanently hide ongoing or locked notifications (Tasker/AutoNotification style)",
-                        iconKey = "shield",
-                        iconTint = SettingsTone.PRIMARY,
-                        onClick = {
-                            (context.applicationContext as? app.flick.tv.FlickApplication)
-                                ?.ecosystem?.openOverlay(app.flick.tv.EcosystemOverlay.NotificationBlocker)
-                        },
-                    ),
-                    SettingsEntry.Action(
-                        id = "open_private_dns_settings",
-                        title = "Private DNS & Quick Toggles",
-                        summary = "Configure Off/On/Auto quick tile behavior and DoT providers",
-                        iconKey = "shield",
-                        iconTint = SettingsTone.TEAL,
-                        onClick = {
-                            (context.applicationContext as? app.flick.tv.FlickApplication)
-                                ?.ecosystem?.openOverlay(app.flick.tv.EcosystemOverlay.PrivateDns)
-                        },
-                    ),
                     SettingsEntry.Action(
                         id = "open_issue_reporter",
                         title = "Diagnostics & Issue Reporter",
                         summary = "Opt-in crash, ANR & UI bug reporter (redacted preview & GitHub App/Relay)",
                         iconKey = "code",
                         iconTint = SettingsTone.AMBER,
-                        onClick = {
-                            (context.applicationContext as? app.flick.tv.FlickApplication)
-                                ?.ecosystem?.openOverlay(app.flick.tv.EcosystemOverlay.IssueReporter)
-                        },
-                    ),
-                    SettingsEntry.OsSystemEntry(
-                        id = "os_storage",
-                        title = "Storage",
-                        summary = "Available space for APKs and media cache",
-                        iconKey = "storage",
-                        onOpen = { openIntent(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)) },
-                    ),
-                    SettingsEntry.OsSystemEntry(
-                        id = "os_dev",
-                        title = "Developer Options & Wireless ADB",
-                        summary = "Configure loopback / wireless debugging",
-                        iconKey = "code",
-                        onOpen = { openIntent(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) },
+                        onClick = onOpenIssueReporter,
                     ),
                 ),
             ),
-        ),
+        ) + pixelOsGroups,
     )
 
     val launcherSection = SettingsSection(
@@ -190,8 +150,8 @@ internal fun buildOsAndLauncherSections(
         subtitle = "Wallpapers, themes, layout, profiles, sounds & backups",
         iconKey = "home",
         iconTint = SettingsTone.PRIMARY,
-        order = 1,
-        keywords = listOf("wallpaper", "seerr", "theme", "material", "layout", "profiles", "pin", "backup", "clock"),
+        order = 0,
+        keywords = listOf("wallpaper", "seerr", "theme", "material", "layout", "profiles", "pin", "backup", "clock", "pwa", "dns", "notification"),
         groups = listOf(
             SettingsCardGroup(
                 id = "launcher_appearance",
@@ -336,6 +296,17 @@ internal fun buildOsAndLauncherSections(
                         checked = cfg.agyPluginEnabled,
                         onCheckedChange = { v -> configStore.update { it.copy(agyPluginEnabled = v) } },
                     ),
+                ),
+            ),
+            SettingsCardGroup(
+                id = "launcher_tools",
+                title = "Web Apps, Notifications & Private DNS",
+                entries = listOf(
+                    buildPwaManagerEntry(onOpenPwaManager),
+                    buildHaAppBuilderEntry(context),
+                    buildCompanionIntegrationsSubPage(context),
+                    buildNotificationBlockerEntry(context),
+                    buildPrivateDnsEntry(context),
                 ),
             ),
             SettingsCardGroup(

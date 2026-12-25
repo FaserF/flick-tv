@@ -44,20 +44,9 @@ data class PhoneNotificationBadge(
     val contentIntent: android.app.PendingIntent?,
 )
 
-data class LiveUpdateNotification(
-    val key: String,
-    val packageName: String,
-    val title: String,
-    val text: String,
-    val category: String,
-    val progress: Float? = null,
-    val contentIntent: android.app.PendingIntent? = null,
-    val postTimeMs: Long = 0L,
-)
-
 /**
  * Tracks active MediaSession playback state, Play Store update notifications,
- * Android 16/18 Promoted Ongoing Live Updates, and live per-package notification
+ * Android 16/17 Promoted Ongoing Live Updates, and live per-package notification
  * badges/previews for the smartphone launcher.
  */
 class LauncherNotificationListenerService : NotificationListenerService() {
@@ -226,6 +215,7 @@ class LauncherNotificationListenerService : NotificationListenerService() {
             val hiderStore = NotificationHiderStore.get(service)
             val grouped = LinkedHashMap<String, MutableList<StatusBarNotification>>()
             val ongoingChips = mutableListOf<LiveUpdateNotification>()
+            val appLabels = HashMap<String, String>()
             for (sbn in active) {
                 val pkg = sbn.packageName ?: continue
                 if (pkg == ownPkg || pkg == "android" || pkg == "com.android.systemui") continue
@@ -236,27 +226,15 @@ class LauncherNotificationListenerService : NotificationListenerService() {
                 val extras = n.extras
                 val title = extras?.getCharSequence("android.title")?.toString().orEmpty().trim()
                 val text = extras?.getCharSequence("android.text")?.toString().orEmpty().trim()
-                if (isOngoing && title.isNotBlank() && n.category != android.app.Notification.CATEGORY_TRANSPORT) {
-                    val isPromoted = extras?.getBoolean("android.requestPromotedOngoing", false) == true
-                    val maxP = extras?.getInt("android.progressMax", 0) ?: 0
-                    val curP = extras?.getInt("android.progress", 0) ?: 0
-                    val prog = if (maxP > 0) (curP.toFloat() / maxP.toFloat()).coerceIn(0f, 1f) else null
-                    val cat = n.category.orEmpty()
-                    val relevant = isPromoted || prog != null || cat in PROMOTED_CATEGORIES
-                    if (relevant) {
-                        ongoingChips.add(
-                            LiveUpdateNotification(
-                                key = sbn.key,
-                                packageName = pkg,
-                                title = title,
-                                text = text,
-                                category = cat.ifBlank { "ongoing" },
-                                progress = prog,
-                                contentIntent = n.contentIntent,
-                                postTimeMs = sbn.postTime,
-                            ),
-                        )
+                if (isOngoing && n.category != android.app.Notification.CATEGORY_TRANSPORT) {
+                    val label = appLabels.getOrPut(pkg) {
+                        runCatching {
+                            service.packageManager.getApplicationLabel(
+                                service.packageManager.getApplicationInfo(pkg, 0),
+                            ).toString()
+                        }.getOrDefault(pkg.substringAfterLast('.'))
                     }
+                    LiveUpdateParser.parseStatusBarNotification(sbn, label)?.let(ongoingChips::add)
                 }
                 if (isOngoing && title.isBlank() && text.isBlank()) continue
                 if (isOngoing && (n.category == android.app.Notification.CATEGORY_SERVICE || n.category == android.app.Notification.CATEGORY_TRANSPORT)) continue
@@ -276,21 +254,8 @@ class LauncherNotificationListenerService : NotificationListenerService() {
                 )
             }
             _badges.value = next
-            _liveUpdates.value = ongoingChips
-                .sortedByDescending { it.postTimeMs }
-                .distinctBy { "${it.packageName}:${it.title}" }
-                .take(4)
+            _liveUpdates.value = LiveUpdateParser.rankAndDedupe(ongoingChips, limit = LiveUpdateParser.DEFAULT_LIMIT)
         }
-
-        private val PROMOTED_CATEGORIES = setOf(
-            android.app.Notification.CATEGORY_CALL,
-            android.app.Notification.CATEGORY_NAVIGATION,
-            android.app.Notification.CATEGORY_PROGRESS,
-            android.app.Notification.CATEGORY_STATUS,
-            android.app.Notification.CATEGORY_STOPWATCH,
-            android.app.Notification.CATEGORY_ALARM,
-            android.app.Notification.CATEGORY_WORKOUT,
-        )
 
         fun dismissBadgeNotification(key: String): Boolean {
             val svc = instance ?: return false

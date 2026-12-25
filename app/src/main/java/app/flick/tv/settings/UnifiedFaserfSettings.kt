@@ -72,6 +72,7 @@ fun UnifiedFaserfSettingsHost(
     modifier: Modifier = Modifier,
     initialSectionId: String? = null,
     onOpenWallpaperAndStyle: () -> Unit = {},
+    onOpenPwaManager: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val cfg by configStore.state.collectAsState()
@@ -104,18 +105,22 @@ fun UnifiedFaserfSettingsHost(
         }
     }
 
-    val schema = remember(context, cfg, tuning, ambilightStatusText, isTv, cinemaSettings, castBoundPort, pairedCastPeers, updateState) {
+    val liveOsStatus = remember(context) { PixelOsLiveStatusProvider.read(context) }
+    val eco = remember(context) { (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem }
+    val schema = remember(context, cfg, tuning, ambilightStatusText, isTv, cinemaSettings, castBoundPort, pairedCastPeers, updateState, liveOsStatus) {
         val osAndLauncher = buildOsAndLauncherSections(
-            context = context,
-            configStore = configStore,
-            tuningStore = tuningStore,
-            openIntent = openIntent,
-            onOpenCoreSettings = onOpenCoreSettings,
-            onOpenScreensaverSettings = onOpenScreensaverSettings,
-            onResetDefaultLayout = onResetDefaultLayout,
-            onTriggerBackup = onTriggerBackup,
-            onTriggerRestore = onTriggerRestore,
-            onEditRecFilterField = { editingRecFilter = it },
+            context = context, configStore = configStore, tuningStore = tuningStore,
+            openIntent = openIntent, onOpenCoreSettings = onOpenCoreSettings,
+            onOpenScreensaverSettings = onOpenScreensaverSettings, onResetDefaultLayout = onResetDefaultLayout,
+            onTriggerBackup = onTriggerBackup, onTriggerRestore = onTriggerRestore,
+            onEditRecFilterField = { editingRecFilter = it }, onOpenPwaManager = onOpenPwaManager,
+            liveStatus = liveOsStatus,
+            onOpenPrivateDns = { eco?.openOverlay(app.flick.tv.EcosystemOverlay.PrivateDns) },
+            onOpenNotificationBlocker = { eco?.openOverlay(app.flick.tv.EcosystemOverlay.NotificationBlocker) },
+            onOpenTailscale = { eco?.openOverlay(app.flick.tv.EcosystemOverlay.Tailscale) },
+            onOpenDbf = { eco?.openOverlay(app.flick.tv.EcosystemOverlay.DbfDepartures) },
+            onOpenIssueReporter = { eco?.openOverlay(app.flick.tv.EcosystemOverlay.IssueReporter) },
+            onMessage = onMessage,
         )
         val cinemaSection = buildCinemaSection(cinemaSettings, onUpdateCinemaSettings, onOpenCinema, exportCinemaJson, importCinemaJson, onEditMpvConf = { editingMpvConf = true })
         val subtitlesSection = buildCinemaSubtitlesSection(cinemaSettings, onUpdateCinemaSettings)
@@ -213,25 +218,37 @@ fun UnifiedFaserfSettingsHost(
             ),
         )
         val sections = if (isTv) {
-            (listOf(wallpaperStyleSection) + osAndLauncher + cinemaSection + subtitlesSection + videoSection + serversSection + storeSection + remoteAndMedia + hermesAndAbout)
+            (listOf(wallpaperStyleSection.copy(order = 1)) + osAndLauncher + cinemaSection + subtitlesSection + videoSection + serversSection + storeSection + remoteAndMedia + hermesAndAbout)
                 .sortedBy { it.order }
         } else {
             val hasUpdate = updateState.phase == UpdatePhase.Available || updateState.phase == UpdatePhase.Ready
-            val phoneHome = buildPhoneHomeSection(context, onMessage, onOpenWallpaperAndStyle)
             val osSec = osAndLauncher.first()
             val launcherSec = osAndLauncher.getOrNull(1)
+            val phoneLauncher = buildPhoneHomeSection(
+                context, onMessage, onOpenWallpaperAndStyle, configStore,
+                onOpenScreensaverSettings, onOpenPwaManager, launcherSec?.groups.orEmpty(),
+            )
             val remoteSec = remoteAndMedia.first()
             val mediaHubSec = remoteAndMedia.last()
             val hermesSec = hermesAndAbout.first()
             val aboutSec = hermesAndAbout.last()
+            val movedToLauncherIds = setOf(
+                "dynamic_media_wallpaper", "dynamic_media_ha_players", "screensaver_auto_dim",
+                "screensaver_auto_dim_start", "screensaver_auto_dim_ramp", "screensaver_auto_dim_floor",
+                "time_format_mode", "date_format_mode",
+            )
+            val phoneMediaGroups = mediaHubSec.groups.mapNotNull { group ->
+                val filtered = group.entries.filterNot { it.id in movedToLauncherIds }
+                if (filtered.isEmpty()) null else group.copy(entries = filtered)
+            }
             val systemUpdates = SettingsSection(
                 id = SettingsSchema.SECTION_ANDROID_OS,
                 title = "System & Updates",
-                subtitle = if (hasUpdate) "Update v${updateState.release?.version.orEmpty()} ready to install" else "OTA v${BuildConfig.VERSION_NAME}, Android OS & Backup",
+                subtitle = if (hasUpdate) "Update v${updateState.release?.version.orEmpty()} ready to install" else "OTA v${BuildConfig.VERSION_NAME}, Android OS & Diagnostics",
                 iconKey = "update",
                 iconTint = if (hasUpdate) SettingsTone.PRIMARY else SettingsTone.INFO,
                 badge = if (hasUpdate) SettingsBadge("Update", SettingsTone.PRIMARY) else SettingsBadge("v${BuildConfig.VERSION_NAME}", SettingsTone.SUCCESS),
-                order = 1,
+                order = 5,
                 groups = listOf(
                     SettingsCardGroup(
                         id = "phone_ota_top",
@@ -248,7 +265,7 @@ fun UnifiedFaserfSettingsHost(
                             ),
                         ),
                     ),
-                ) + osSec.groups + (launcherSec?.groups.orEmpty()),
+                ) + osSec.groups,
             )
             val smartHome = SettingsSection(
                 id = "phone_smarthome",
@@ -259,10 +276,14 @@ fun UnifiedFaserfSettingsHost(
                 order = 2,
                 groups = serversSection.groups + listOf(
                     SettingsCardGroup(
-                        id = "phone_tv_bridge",
-                        title = "TV Bridge & Continuity",
-                        entries = remoteSec.groups.firstOrNull()?.entries.orEmpty(),
+                        id = "phone_integrations_group", title = "Integrations & Services",
+                        entries = listOf(
+                            SettingsEntry.Action(id = "sh_open_tailscale", title = "Tailscale VPN", summary = "Mesh VPN status, exit node & quick controls", iconKey = "shield", iconTint = SettingsTone.PRIMARY, keywords = listOf("tailscale", "vpn", "mesh"), onClick = { eco?.openOverlay(app.flick.tv.EcosystemOverlay.Tailscale) }),
+                            SettingsEntry.Action(id = "sh_open_dbf", title = "DBF Departures", summary = "Live train & transit departure board", iconKey = "devices", iconTint = SettingsTone.TEAL, keywords = listOf("dbf", "bahn", "train", "departures"), onClick = { eco?.openOverlay(app.flick.tv.EcosystemOverlay.DbfDepartures) }),
+                            SettingsEntry.Action(id = "sh_open_pwa", title = "Web Apps (PWA)", summary = "Install any URL as a native launcher app", iconKey = "apps", iconTint = SettingsTone.TEAL, keywords = listOf("pwa", "web app", "url"), onClick = onOpenPwaManager),
+                        ),
                     ),
+                    SettingsCardGroup(id = "phone_tv_bridge", title = "TV Bridge & Continuity", entries = remoteSec.groups.firstOrNull()?.entries.orEmpty()),
                 ),
             )
             val mediaAndApps = SettingsSection(
@@ -272,7 +293,7 @@ fun UnifiedFaserfSettingsHost(
                 iconKey = "music",
                 iconTint = SettingsTone.PURPLE,
                 order = 4,
-                groups = mediaHubSec.groups + storeSection.groups + listOf(
+                groups = phoneMediaGroups + storeSection.groups + listOf(
                     SettingsCardGroup(
                         id = "phone_advanced_tv_media",
                         title = "Advanced",
@@ -289,10 +310,16 @@ fun UnifiedFaserfSettingsHost(
                     ),
                 ),
             )
-            listOf(wallpaperStyleSection, phoneHome, systemUpdates, smartHome, hermesSec.copy(order = 3), mediaAndApps, aboutSec.copy(order = 5))
+            listOf(phoneLauncher, wallpaperStyleSection.copy(order = 1), smartHome, hermesSec.copy(order = 3), mediaAndApps, systemUpdates, aboutSec.copy(order = 6))
         }
+        val tvOrder = listOf(
+            SettingsSchema.SECTION_LAUNCHER, "wallpaper_and_style", SettingsSchema.SECTION_ANDROID_OS,
+            SettingsSchema.SECTION_TV_REMOTE, SettingsSchema.SECTION_MEDIA_HUB,
+            SettingsSchema.SECTION_HERMES_VIRTUAL_APPS, SettingsSchema.SECTION_UPDATES_ABOUT,
+        )
         SettingsSchema(
             sections = sections,
+            tvTopLevelOrder = tvOrder,
             accountHeader = SettingsAccountHeader(
                 displayName = displayDevice,
                 subtitle = if (cfg.hermesConfigured) "Connected to Hermes Hub" else "Offline / Local Mode",
@@ -304,7 +331,10 @@ fun UnifiedFaserfSettingsHost(
         )
     }
 
-    val deepLinkedSection = activeDeepLinkId?.let { id -> schema.sections.firstOrNull { it.id == id } }
+    val deepLinkedSection = activeDeepLinkId?.let { rawId ->
+        val targetId = if (!isTv && rawId == "phone_home_gestures") SettingsSchema.SECTION_LAUNCHER else rawId
+        schema.sections.firstOrNull { it.id == targetId }
+    }
     if (deepLinkedSection != null) {
         DeepLinkedSettingsSectionHost(
             section = deepLinkedSection,

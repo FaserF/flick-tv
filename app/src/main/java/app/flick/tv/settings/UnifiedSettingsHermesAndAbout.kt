@@ -87,6 +87,23 @@ internal fun buildHermesAndAboutSections(
                 title = "Assistant & Pairing",
                 entries = listOf(
                     SettingsEntry.Action(
+                        id = "open_ares_companion",
+                        title = "Ares (Official Hermes App)",
+                        summary = if (app.flick.tv.AresCompanionBridge.isInstalled(context)) {
+                            "Installed · Hermes Chat opens natively in Ares"
+                        } else {
+                            "Not installed · Tap to download from GitHub (MIT)"
+                        },
+                        iconKey = "hermes",
+                        iconTint = SettingsTone.PRIMARY,
+                        keywords = listOf("ares", "hermes", "companion", "chat", "official"),
+                        onClick = {
+                            if (!app.flick.tv.AresCompanionBridge.openQuickChatOrFallback(context)) {
+                                app.flick.tv.AresCompanionBridge.openInstallPage(context)
+                            }
+                        },
+                    ),
+                    SettingsEntry.Action(
                         id = "open_hermes_hub",
                         title = "Open Hermes & Virtual Apps Hub",
                         summary = "Access all 13 interactive Hermes domain apps",

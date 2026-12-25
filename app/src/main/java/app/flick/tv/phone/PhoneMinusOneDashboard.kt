@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Cast
+import de.faserf.hamqtt.LauncherNotificationListenerService
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Lightbulb
@@ -123,6 +124,9 @@ fun PhoneMinusOneDashboard(
     val context = LocalContext.current
     var mode by remember { mutableStateOf(MinusOneMode.BENTO) }
     val bentoCols = metrics.bentoColumns.coerceIn(1, 3)
+    val phonePrefs = remember(context) { PhoneLauncherPrefsStore.get(context) }
+    val prefsCfg by phonePrefs.state.collectAsStateWithLifecycle()
+    val liveUpdates by LauncherNotificationListenerService.liveUpdates.collectAsStateWithLifecycle()
 
     // Slice playback flow without positionMs to prevent 250ms full-grid recomposition!
     val deckFlow = remember(playbackController) {
@@ -233,6 +237,16 @@ fun PhoneMinusOneDashboard(
         }
 
         // Smart Bento Mode
+        if (prefsCfg.liveUpdatesEnabled && liveUpdates.isNotEmpty()) {
+            item(key = "live_updates_strip", span = { GridItemSpan(bentoCols) }) {
+                PhoneLiveUpdatesStrip(liveUpdates = liveUpdates)
+            }
+        }
+        item(key = "companion_quick_rail", span = { GridItemSpan(bentoCols) }) {
+            PhoneCompanionQuickRail(
+                haLightsOnCount = haEntities.count { it.domain == "light" && it.state.equals("on", ignoreCase = true) },
+            )
+        }
         if (agentsCard != null) {
             item(key = "antigravity_agents", span = { GridItemSpan(bentoCols) }) { agentsCard() }
         }

@@ -23,6 +23,7 @@ import android.widget.TextView
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.NowPlayingDreamBus
 import de.faserf.common.OsDateTimeFormat
+import de.faserf.hamqtt.LauncherNotificationListenerService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -40,6 +41,7 @@ class HermesChargingAmbientDreamService : DreamService() {
     private val handler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var nowPlayingJob: Job? = null
+    private var liveUpdatesJob: Job? = null
 
     private lateinit var root: FrameLayout
     private lateinit var content: LinearLayout
@@ -100,6 +102,10 @@ class HermesChargingAmbientDreamService : DreamService() {
         nowPlayingJob = scope.launch {
             NowPlayingDreamBus.state.collect { renderState() }
         }
+        liveUpdatesJob?.cancel()
+        liveUpdatesJob = scope.launch {
+            LauncherNotificationListenerService.liveUpdates.collect { renderState() }
+        }
         handler.removeCallbacks(clockAndShiftTick)
         handler.post(clockAndShiftTick)
     }
@@ -108,6 +114,8 @@ class HermesChargingAmbientDreamService : DreamService() {
         handler.removeCallbacks(clockAndShiftTick)
         nowPlayingJob?.cancel()
         nowPlayingJob = null
+        liveUpdatesJob?.cancel()
+        liveUpdatesJob = null
         if (receiverRegistered) {
             runCatching { unregisterReceiver(batteryReceiver) }; receiverRegistered = false
         }
@@ -166,6 +174,7 @@ class HermesChargingAmbientDreamService : DreamService() {
         val snap = NowPlayingDreamBus.state.value
         val cfg = EcosystemConfigStore.get(this).current
         val cached = runCatching { HermesTvDreamConfig.loadCachedDreamState(this) }.getOrNull()
+        val topLive = LauncherNotificationListenerService.liveUpdates.value.firstOrNull()
         val display = ChargingAmbientPriorityBuilder.build(
             ChargingAmbientInput(
                 batteryPct = batteryPct,
@@ -179,6 +188,9 @@ class HermesChargingAmbientDreamService : DreamService() {
                 weatherSummary = cached?.weatherFormatted.orEmpty(),
                 mediaTitle = snap?.title.orEmpty(),
                 mediaArtist = snap?.artist.orEmpty(),
+                activeLiveUpdateTitle = topLive?.title.orEmpty(),
+                activeLiveUpdateDetail = topLive?.text.orEmpty(),
+                activeLiveUpdateChip = topLive?.shortCriticalText.orEmpty(),
             ),
         )
 

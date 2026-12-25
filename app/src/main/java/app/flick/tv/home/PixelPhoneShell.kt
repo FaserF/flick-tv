@@ -145,10 +145,10 @@ fun PixelPhoneShell(
         predBridge.fetchSuggestions("hotseat", 8, emptySet()) { predictedRaw = it }
         usageSuggested = PhoneUsageScorer.rankSuggested(context, displayApps, limit = 8)
     }
-    val predictedApps = remember(predictedRaw, usageSuggested, appsByPkg, displayApps) {
-        val merged = (predictedRaw.mapNotNull { appsByPkg[it.packageName] } + usageSuggested).distinctBy { it.packageName }
-        if (merged.size >= 4) merged else (merged + PixelPhoneDefaults.resolveSuggested(displayApps, emptyList())).distinctBy { it.packageName }
-    }
+    val predictedApps = remember(predictedRaw, usageSuggested, appsByPkg, displayApps, badges, phoneCfg.pixelOnDeviceAiEnabled, cfg.haConfigured) {
+        val ctx = if (phoneCfg.pixelOnDeviceAiEnabled) ContextualAppPredictor.rankApps(displayApps, predictedRaw.map { it.packageName }, badges, ContextualAppPredictor.readSignals(context, cfg.haConfigured), ContextualAppPredictor.loadHistory(context), phoneCfg.hiddenPackages, 8) else emptyList()
+        val merged = (ctx + predictedRaw.mapNotNull { appsByPkg[it.packageName] } + usageSuggested).distinctBy { it.packageName }
+        if (merged.size >= 6) merged else (merged + PixelPhoneDefaults.resolveSuggested(displayApps, emptyList())).distinctBy { it.packageName } }
     val totalPagerPages = workspace.pageCount + 1
     val pagerState = rememberPagerState(initialPage = 1, pageCount = { totalPagerPages })
     val (widgetHost, placeWidget) = rememberPhoneWidgetBinder(
@@ -466,6 +466,7 @@ fun PixelPhoneShell(
                         ecoCfg = cfg,
                         onOpenCinemaItem = onOpenCinemaItem,
                         onOpenMusicHub = onOpenMediaHub,
+                        onDragAppToHome = { entry -> drawerMotion.close(); workspaceStore.update { s -> PhoneWorkspaceOps.addAppToHome(s, entry.packageName, effectiveCols, effectiveRows, (pagerState.currentPage - 1).coerceAtLeast(0)) }; android.widget.Toast.makeText(context, "${entry.name} added to Home", android.widget.Toast.LENGTH_SHORT).show() },
                         modifier = Modifier.pixelDrawerSheet(drawerMotion, screenHeightPx, { backTarget == PhoneBackTarget.DRAWER_OR_SEARCH }, { backProgress }),
                     )
                     PhoneShellOverlays(

@@ -206,7 +206,20 @@ fun PhoneAdaptiveIconTile(
             .padding(vertical = 1.dp),
     ) {
         Box(modifier = Modifier.size(resolvedIconSize), contentAlignment = Alignment.Center) {
-            Box(
+            val useLiveClock = config.liveClockIconEnabled &&
+                config.iconPackPackage.isBlank() &&
+                isDynamicClockApp(entry)
+            if (useLiveClock) {
+                DynamicClockIcon(
+                    shape = shape,
+                    themed = config.themedIcons,
+                    size = resolvedIconSize,
+                    contentDesc = entry.name,
+                    modifier = if (isAiSuggestion) {
+                        Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.85f), shape)
+                    } else Modifier,
+                )
+            } else Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(shape)
@@ -238,6 +251,21 @@ fun PhoneAdaptiveIconTile(
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
+            }
+            if (DuplicateMediaAppLabeler.isOriginalDisambiguatedLabel(entry.name)) {
+                Text(
+                    text = "ORIG",
+                    color = Color(0xFFE2E8F0),
+                    fontSize = 7.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .clip(CircleShape)
+                        .background(Color(0xD90F172A))
+                        .border(0.75.dp, Color(0x55FFFFFF), CircleShape)
+                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                )
             }
             if (entry.isArchived) {
                 Box(

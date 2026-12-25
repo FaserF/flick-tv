@@ -1,407 +1,321 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package app.flick.tv.settings
 
+import android.app.WallpaperManager
+import android.content.ComponentName
 import android.content.Context
-import app.flick.tv.phone.PhoneBadgeStyle
+import android.content.Intent
 import app.flick.tv.phone.PhoneClockStyle
-import app.flick.tv.phone.PhoneDockStyle
 import app.flick.tv.phone.PhoneDoubleTapAction
-import app.flick.tv.phone.PhoneIconShape
-import app.flick.tv.phone.PhoneIconSpacing
+import app.flick.tv.phone.PhoneLauncherConfig
 import app.flick.tv.phone.PhoneLauncherPrefsStore
 import app.flick.tv.phone.PhoneSwipeDownAction
+import app.flick.tv.style.MediaAdaptiveLiveWallpaperService
+import de.faserf.common.EcosystemConfigStore
 import de.faserf.settingsui.SettingsCardGroup
 import de.faserf.settingsui.SettingsChoiceOption
 import de.faserf.settingsui.SettingsEntry
 import de.faserf.settingsui.SettingsFormFactor
+import de.faserf.settingsui.SettingsSchema
 import de.faserf.settingsui.SettingsSection
 import de.faserf.settingsui.SettingsTone
 
 /**
- * Phone-only Pixel 11 Pro / Android 18 Beta "Home Screen & Gestures" settings category.
+ * Unified top-level Phone **Launcher** settings section combining Home, Grid,
+ * Drawer, Universal Search, At a Glance, Live Updates, Gestures, Dynamic Media,
+ * Screensaver, PWA Web Apps, Notifications, Private DNS, Language & Backup.
  */
 internal fun buildPhoneHomeSection(
     context: Context,
     onMessage: (String) -> Unit,
     onOpenWallpaperAndStyle: () -> Unit = {},
+    configStore: EcosystemConfigStore = EcosystemConfigStore.get(context),
+    onOpenScreensaverSettings: () -> Unit = {},
+    onOpenPwaManager: () -> Unit = {},
+    generalBackupGroups: List<SettingsCardGroup> = emptyList(),
 ): SettingsSection {
     val store = PhoneLauncherPrefsStore.get(context)
     val cfg = store.current
     val phoneOnly = setOf(SettingsFormFactor.PHONE)
+    @Suppress("UNUSED_EXPRESSION") onOpenWallpaperAndStyle
 
-    val hiddenEntries = if (cfg.hiddenPackages.isEmpty()) {
-        listOf(
-            SettingsEntry.StatusPill(
-                id = "phone_hidden_empty",
-                title = "Hidden Apps",
-                summary = "No apps hidden from drawer",
-                statusLabel = "0",
-                tone = SettingsTone.SUCCESS,
-                visibleOn = phoneOnly,
-            ),
-        )
-    } else {
-        cfg.hiddenPackages.sorted().map { pkg ->
-            SettingsEntry.Action(
-                id = "phone_unhide_$pkg",
-                title = pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() },
-                summary = "Tap to restore $pkg in app drawer",
-                iconKey = "apps",
-                iconTint = SettingsTone.AMBER,
-                visibleOn = phoneOnly,
-                onClick = {
-                    store.update { it.copy(hiddenPackages = it.hiddenPackages - pkg) }
-                    onMessage("Restored $pkg")
-                },
-            )
-        }
+    val dedupedGeneralGroups = generalBackupGroups.mapNotNull { group ->
+        if (group.id == "tv_header_tabs" || group.id == "launcher_tools") return@mapNotNull null
+        val filtered = group.entries.filterNot { it.id == "phone_themed_icons" }
+        if (filtered.isEmpty()) null else group.copy(entries = filtered)
     }
 
     return SettingsSection(
-        id = "phone_home_gestures",
-        title = "Home & Gestures",
-        subtitle = "${cfg.gridColumns}×${cfg.gridRows} · ${cfg.iconShape.label} icons · ${if (cfg.themedIcons) "Themed" else "Color"}",
+        id = SettingsSchema.SECTION_LAUNCHER,
+        title = "Launcher",
+        subtitle = "${cfg.gridColumns}×${cfg.gridRows} · ${cfg.iconShape.label} icons · Search, Live Updates & Backup",
         iconKey = "home",
         iconTint = SettingsTone.PRIMARY,
         order = 0,
-        keywords = listOf("home", "grid", "icons", "themed", "monochrome", "gesture", "swipe", "double tap", "qsb", "drawer", "hidden"),
+        keywords = listOf(
+            "launcher", "home", "grid", "icons", "themed", "monochrome", "clock",
+            "gesture", "swipe", "double tap", "qsb", "drawer", "search", "hidden",
+            "live updates", "at a glance", "screensaver", "media wallpaper", "pwa",
+            "web apps", "notification blocker", "private dns", "language", "backup",
+        ),
         groups = listOf(
             SettingsCardGroup(
-                id = "phone_grid_icons",
-                title = "Grid & Adaptive Icons",
+                id = "launcher_personalize",
+                title = "Home & Appearance",
                 entries = listOf(
-                    SettingsEntry.Action(
-                        id = "phone_open_wallpaper_style",
-                        title = "Wallpaper & style",
-                        summary = "Material You colors, collections, clock style & live preview",
-                        iconKey = "palette",
-                        iconTint = SettingsTone.PURPLE,
-                        visibleOn = phoneOnly,
-                        onClick = onOpenWallpaperAndStyle,
+                    SettingsEntry.SubPage(
+                        id = "sub_launcher_home_grid", title = "Home Screen & Grid",
+                        summary = "${cfg.gridColumns}×${cfg.gridRows} · ${cfg.iconShape.label} · ${if (cfg.themedIcons) "Themed" else "Color"} · Live Clock",
+                        iconKey = "home", iconTint = SettingsTone.PRIMARY, visibleOn = phoneOnly,
+                        keywords = listOf("grid", "dock", "icon", "shape", "scale", "spacing", "themed", "live clock", "badge", "labels", "lock"),
+                        groups = buildLauncherHomeGridGroups(store, cfg, phoneOnly),
                     ),
-                    SettingsEntry.SingleChoice(
-                        id = "phone_clock_style",
-                        title = "Home Clock Style",
-                        iconKey = "tune",
-                        iconTint = SettingsTone.PRIMARY,
-                        selectedId = cfg.clockStyle.name,
-                        visibleOn = phoneOnly,
-                        options = PhoneClockStyle.entries.map { SettingsChoiceOption(it.name, it.label) },
-                        onSelect = { id ->
-                            val st = PhoneClockStyle.entries.firstOrNull { it.name == id } ?: return@SingleChoice
-                            store.update { it.copy(clockStyle = st) }
-                        },
+                    SettingsEntry.SubPage(
+                        id = "sub_launcher_drawer_search", title = "App Drawer & Universal Search",
+                        summary = "Opacity, categories, A–Z headers, QSB AI target & hidden apps",
+                        iconKey = "apps", iconTint = SettingsTone.INFO, visibleOn = phoneOnly,
+                        keywords = listOf("drawer", "opacity", "category", "alphabet", "keyboard", "search", "google", "media", "store", "qsb", "ai", "voice", "lens", "hidden"),
+                        groups = buildLauncherDrawerSearchGroups(store, cfg, phoneOnly, onMessage),
                     ),
-                    SettingsEntry.Toggle(
-                        id = "phone_auto_dpi_grid",
-                        title = "Auto-Scale Grid to Display DPI",
-                        summary = "Automatically adjusts rows & columns for phones and foldables",
-                        checked = cfg.autoDpiGrid,
-                        visibleOn = phoneOnly,
-                        onCheckedChange = { v -> store.update { it.copy(autoDpiGrid = v) } },
+                    SettingsEntry.SubPage(
+                        id = "sub_launcher_glance_live", title = "At a Glance & Live Updates",
+                        summary = "${cfg.clockStyle.label} · Android 17 Live Updates · Time & date",
+                        iconKey = "notifications", iconTint = SettingsTone.TEAL, visibleOn = phoneOnly,
+                        keywords = listOf("clock", "at a glance", "live updates", "android 17", "time", "date", "24h", "12h"),
+                        groups = buildLauncherGlanceAndLiveGroups(store, cfg, configStore, phoneOnly),
                     ),
-                    SettingsEntry.SingleChoice(
-                        id = "phone_grid_size",
-                        title = "Home Screen Grid",
-                        iconKey = "apps",
-                        iconTint = SettingsTone.PRIMARY,
-                        selectedId = "${cfg.gridColumns}x${cfg.gridRows}",
-                        visibleOn = phoneOnly,
-                        options = listOf(
-                            SettingsChoiceOption("4x4", "4 × 4", "Spacious Pixel layout"),
-                            SettingsChoiceOption("4x5", "4 × 5", "Balanced default"),
-                            SettingsChoiceOption("5x5", "5 × 5", "High density"),
-                            SettingsChoiceOption("5x6", "5 × 6", "Compact flagship"),
-                            SettingsChoiceOption("6x7", "6 × 7", "Tablet / high-DPI"),
-                            SettingsChoiceOption("7x8", "7 × 8", "Foldable dense"),
-                            SettingsChoiceOption("8x10", "8 × 10", "Maximum density"),
-                        ),
-                        onSelect = { id ->
-                            val parts = id.split('x')
-                            val c = parts.getOrNull(0)?.toIntOrNull() ?: 4
-                            val r = parts.getOrNull(1)?.toIntOrNull() ?: 5
-                            store.update { it.copy(autoDpiGrid = false, gridColumns = c, gridRows = r) }
-                        },
-                    ),
-                    SettingsEntry.SingleChoice(
-                        id = "phone_dock_slots",
-                        title = "Dock Slots",
-                        selectedId = cfg.dockSlots.toString(),
-                        visibleOn = phoneOnly,
-                        options = (4..7).map { SettingsChoiceOption(it.toString(), "$it icons") },
-                        onSelect = { id ->
-                            val slots = id.toIntOrNull() ?: 5
-                            store.update { it.copy(dockSlots = slots) }
-                        },
-                    ),
-                    SettingsEntry.SingleChoice(
-                        id = "phone_icon_scale",
-                        title = "Icon Scale",
-                        selectedId = ((cfg.iconScale * 100).toInt()).toString(),
-                        visibleOn = phoneOnly,
-                        options = listOf(
-                            SettingsChoiceOption("80", "80%", "Compact"),
-                            SettingsChoiceOption("90", "90%", "Small"),
-                            SettingsChoiceOption("100", "100%", "Default"),
-                            SettingsChoiceOption("110", "110%", "Large"),
-                            SettingsChoiceOption("120", "120%", "Extra Large"),
-                        ),
-                        onSelect = { id ->
-                            val pct = (id.toIntOrNull() ?: 100).coerceIn(75, 125)
-                            store.update { it.copy(iconScale = pct / 100f) }
-                        },
-                    ),
-                    SettingsEntry.SingleChoice(
-                        id = "phone_icon_spacing",
-                        title = "Icon Spacing",
-                        selectedId = cfg.iconSpacing.name,
-                        visibleOn = phoneOnly,
-                        options = PhoneIconSpacing.entries.map {
-                            SettingsChoiceOption(it.name, it.label)
-                        },
-                        onSelect = { id ->
-                            val spacing = PhoneIconSpacing.entries.firstOrNull { it.name == id } ?: return@SingleChoice
-                            store.update { it.copy(iconSpacing = spacing) }
-                        },
-                    ),
-                    SettingsEntry.Toggle(
-                        id = "phone_compact_margins",
-                        title = "Compact Edge Margins",
-                        checked = cfg.compactMargins,
-                        visibleOn = phoneOnly,
-                        onCheckedChange = { v -> store.update { it.copy(compactMargins = v) } },
-                    ),
-                    SettingsEntry.Toggle(
-                        id = "phone_one_hand_reachability",
-                        title = "One-Hand Pull-Down",
-                        summary = "Swipe down on dock to bring top icons within thumb reach",
-                        checked = cfg.oneHandReachability,
-                        visibleOn = phoneOnly,
-                        onCheckedChange = { v -> store.update { it.copy(oneHandReachability = v) } },
-                    ),
-                    SettingsEntry.SingleChoice(
-                        id = "phone_icon_shape",
-                        title = "Icon Shape",
-                        iconKey = "palette",
-                        iconTint = SettingsTone.PURPLE,
-                        selectedId = cfg.iconShape.name,
-                        visibleOn = phoneOnly,
-                        options = PhoneIconShape.entries.map {
-                            SettingsChoiceOption(it.name, it.label)
-                        },
-                        onSelect = { id ->
-                            val shape = PhoneIconShape.entries.firstOrNull { it.name == id } ?: return@SingleChoice
-                            store.update { it.copy(iconShape = shape) }
-                        },
-                    ),
-                    SettingsEntry.Toggle(
-                        id = "phone_themed_monochrome",
-                        title = "Themed Monochrome Icons",
-                        summary = "Tint icons with Dynamic Color palette",
-                        iconKey = "palette",
-                        iconTint = SettingsTone.TEAL,
-                        checked = cfg.themedIcons,
-                        visibleOn = phoneOnly,
-                        onCheckedChange = { v -> store.update { it.copy(themedIcons = v) } },
-                    ),
-                    SettingsEntry.Toggle(
-                        id = "phone_home_labels",
-                        title = "Home App Labels",
-                        summary = "Show app names underneath icons",
-                        checked = cfg.showHomeLabels,
-                        visibleOn = phoneOnly,
-                        onCheckedChange = { v -> store.update { it.copy(showHomeLabels = v) } },
-                    ),
-                    SettingsEntry.Toggle(
-                        id = "phone_drawer_labels",
-                        title = "Drawer App Labels",
-                        summary = "Show app names inside the App Drawer",
-                        checked = cfg.showDrawerLabels,
-                        visibleOn = phoneOnly,
-                        onCheckedChange = { v -> store.update { it.copy(showDrawerLabels = v) } },
-                    ),
-                    SettingsEntry.Toggle(
-                        id = "phone_notif_dots",
-                        title = "Notification Dots",
-                        summary = "Show live unread badges on icons",
-                        checked = cfg.showNotificationDots,
-                        visibleOn = phoneOnly,
-                        onCheckedChange = { v -> store.update { it.copy(showNotificationDots = v) } },
-                    ),
-                    SettingsEntry.SingleChoice(
-                        id = "phone_dock_style",
-                        title = "Dock Style",
-                        selectedId = cfg.dockStyle.name,
-                        visibleOn = phoneOnly,
-                        options = PhoneDockStyle.entries.map { SettingsChoiceOption(it.name, it.label) },
-                        onSelect = { id ->
-                            val st = PhoneDockStyle.entries.firstOrNull { it.name == id } ?: return@SingleChoice
-                            store.update { it.copy(dockStyle = st) }
-                        },
-                    ),
-                    SettingsEntry.SingleChoice(
-                        id = "phone_badge_style",
-                        title = "Notification Badge Style",
-                        selectedId = cfg.badgeStyle.name,
-                        visibleOn = phoneOnly,
-                        options = PhoneBadgeStyle.entries.map { SettingsChoiceOption(it.name, it.label) },
-                        onSelect = { id ->
-                            val st = PhoneBadgeStyle.entries.firstOrNull { it.name == id } ?: return@SingleChoice
-                            store.update { it.copy(badgeStyle = st) }
-                        },
-                    ),
-                    SettingsEntry.Toggle(
-                        id = "phone_lock_layout",
-                        title = "Lock Home Layout",
-                        summary = "Prevent accidental icon drags and removals",
-                        checked = cfg.lockLayout,
-                        visibleOn = phoneOnly,
-                        onCheckedChange = { v -> store.update { it.copy(lockLayout = v) } },
-                    ),
-                    SettingsEntry.Toggle(
-                        id = "phone_hybrid_hotseat",
-                        title = "Hybrid AI Hotseat Dock",
-                        summary = "Fill open dock slots with smart suggestions",
-                        checked = cfg.hybridHotseatEnabled,
-                        visibleOn = phoneOnly,
-                        onCheckedChange = { v -> store.update { it.copy(hybridHotseatEnabled = v) } },
+                    SettingsEntry.SubPage(
+                        id = "sub_launcher_gestures", title = "Gestures & Shortcuts",
+                        summary = "Swipe down: ${cfg.swipeDownAction.label} · Double tap: ${cfg.doubleTapAction.label}",
+                        iconKey = "tune", iconTint = SettingsTone.PURPLE, visibleOn = phoneOnly,
+                        keywords = listOf("gesture", "swipe", "double tap", "shortcut", "folder"),
+                        groups = buildLauncherGesturesGroup(store, cfg, phoneOnly),
                     ),
                 ),
             ),
             SettingsCardGroup(
-                id = "phone_gestures_group",
-                title = "Gestures & Drawer",
+                id = "launcher_media_apps",
+                title = "Media, Web Apps & Privacy",
                 entries = listOf(
-                    SettingsEntry.SingleChoice(
-                        id = "phone_swipe_down",
-                        title = "Swipe Down on Home",
-                        selectedId = cfg.swipeDownAction.name,
-                        visibleOn = phoneOnly,
-                        options = PhoneSwipeDownAction.entries.map { SettingsChoiceOption(it.name, it.label) },
-                        onSelect = { id ->
-                            val act = PhoneSwipeDownAction.entries.firstOrNull { it.name == id } ?: return@SingleChoice
-                            store.update { it.copy(swipeDownAction = act) }
-                        },
+                    SettingsEntry.SubPage(
+                        id = "sub_launcher_dynamic_media", title = "Dynamic Media & Screensaver",
+                        summary = "Media-adaptive wallpaper, lockscreen, Monet sync & auto-dim",
+                        iconKey = "screensaver", iconTint = SettingsTone.PURPLE, visibleOn = phoneOnly,
+                        keywords = listOf("dynamic", "media", "wallpaper", "lockscreen", "monet", "ha", "screensaver", "dim", "live wallpaper"),
+                        groups = buildLauncherDynamicMediaGroups(context, configStore, onOpenScreensaverSettings, phoneOnly),
                     ),
-                    SettingsEntry.SingleChoice(
-                        id = "phone_double_tap",
-                        title = "Double Tap on Home",
-                        selectedId = cfg.doubleTapAction.name,
-                        visibleOn = phoneOnly,
-                        options = PhoneDoubleTapAction.entries.map { SettingsChoiceOption(it.name, it.label) },
-                        onSelect = { id ->
-                            val act = PhoneDoubleTapAction.entries.firstOrNull { it.name == id } ?: return@SingleChoice
-                            store.update { it.copy(doubleTapAction = act) }
-                        },
-                    ),
-                    SettingsEntry.Toggle(
-                        id = "phone_swipe_icon",
-                        title = "Swipe Up on Icon / Folder",
-                        checked = cfg.swipeOnIconEnabled,
-                        visibleOn = phoneOnly,
-                        onCheckedChange = { v -> store.update { it.copy(swipeOnIconEnabled = v) } },
-                    ),
-                    SettingsEntry.Toggle(
-                        id = "phone_drawer_chips",
-                        title = "Drawer Category Chips",
-                        checked = cfg.drawerCategoryChips,
-                        visibleOn = phoneOnly,
-                        onCheckedChange = { v -> store.update { it.copy(drawerCategoryChips = v) } },
-                    ),
-                    SettingsEntry.SingleChoice(
-                        id = "phone_drawer_opacity",
-                        title = "App Drawer Transparency",
-                        summary = "Adjust frosted glass opacity for the All Apps drawer",
-                        iconKey = "palette",
-                        iconTint = SettingsTone.PRIMARY,
-                        selectedId = ((cfg.drawerOpacity * 100).toInt()).toString(),
-                        visibleOn = phoneOnly,
-                        options = listOf(
-                            SettingsChoiceOption("50", "50%", "Ultra-transparent glass"),
-                            SettingsChoiceOption("65", "65%", "Light frost"),
-                            SettingsChoiceOption("78", "78%", "Pixel frosted default"),
-                            SettingsChoiceOption("88", "88%", "Rich tint"),
-                            SettingsChoiceOption("100", "100%", "Solid"),
+                    buildPwaManagerEntry(onOpenPwaManager, phoneOnly),
+                    buildHaAppBuilderEntry(context, phoneOnly),
+                    buildCompanionIntegrationsSubPage(context, phoneOnly),
+                    SettingsEntry.SubPage(
+                        id = "sub_launcher_notif_dns", title = "Notifications & Private DNS",
+                        summary = "Notification Blocker & DoT Private DNS quick toggles",
+                        iconKey = "security", iconTint = SettingsTone.AMBER, visibleOn = phoneOnly,
+                        keywords = listOf("notification blocker", "ongoing", "private dns", "dot", "quick tile"),
+                        groups = listOf(
+                            SettingsCardGroup(
+                                id = "launcher_notif_dns_group", title = "Notifications & DNS",
+                                entries = listOf(buildNotificationBlockerEntry(context, phoneOnly), buildPrivateDnsEntry(context, phoneOnly)),
+                            ),
                         ),
-                        onSelect = { id ->
-                            val pct = (id.toIntOrNull() ?: 78).coerceIn(45, 100)
-                            store.update { it.copy(drawerOpacity = pct / 100f) }
-                        },
-                    ),
-                    SettingsEntry.Toggle(
-                        id = "phone_drawer_alphabet_headers",
-                        title = "A–Z Section Headers in Drawer",
-                        summary = "Show letter dividers inside the app drawer grid (off by default like Pixel Launcher)",
-                        checked = cfg.drawerAlphabetHeaders,
-                        visibleOn = phoneOnly,
-                        onCheckedChange = { v -> store.update { it.copy(drawerAlphabetHeaders = v) } },
-                    ),
-                    SettingsEntry.Toggle(
-                        id = "phone_drawer_keyboard",
-                        title = "Auto-Open Keyboard in Drawer",
-                        summary = "Start with keyboard & top search; hides to bottom thumb zone when dismissed",
-                        checked = cfg.drawerAutoKeyboard,
-                        visibleOn = phoneOnly,
-                        onCheckedChange = { v -> store.update { it.copy(drawerAutoKeyboard = v) } },
-                    ),
-                    SettingsEntry.Toggle(
-                        id = "phone_live_search_google",
-                        title = "Live Google Suggestions",
-                        summary = "Show real-time Google autocomplete chips in Universal Search",
-                        checked = cfg.liveSearchGoogle,
-                        visibleOn = phoneOnly,
-                        onCheckedChange = { v -> store.update { it.copy(liveSearchGoogle = v) } },
-                    ),
-                    SettingsEntry.Toggle(
-                        id = "phone_live_search_media",
-                        title = "Live Jellyfin, Spotify & Music Search",
-                        summary = "Search configured Jellyfin/Seerr library & jump straight to Spotify/Music",
-                        checked = cfg.liveSearchMedia,
-                        visibleOn = phoneOnly,
-                        onCheckedChange = { v -> store.update { it.copy(liveSearchMedia = v) } },
-                    ),
-                    SettingsEntry.Toggle(
-                        id = "phone_live_search_store",
-                        title = "Live Aurora / App Store Search",
-                        summary = "Show installable F-Droid & Aurora/Play Store matches inside Universal Search",
-                        checked = cfg.liveSearchStore,
-                        visibleOn = phoneOnly,
-                        onCheckedChange = { v -> store.update { it.copy(liveSearchStore = v) } },
                     ),
                 ),
             ),
             SettingsCardGroup(
-                id = "phone_qsb_group",
-                title = "Search Bar (QSB)",
+                id = "launcher_general_backup_group",
+                title = "General & Backup",
                 entries = listOf(
-                    SettingsEntry.Action(
-                        id = "phone_open_wallpaper_style",
-                        title = "Wallpaper & style",
-                        summary = "Material You colors, collections, clock style & live preview",
-                        iconKey = "palette",
-                        iconTint = SettingsTone.PURPLE,
-                        visibleOn = phoneOnly,
-                        onClick = onOpenWallpaperAndStyle,
+                    SettingsEntry.SubPage(
+                        id = "sub_launcher_general_backup", title = "General, Language & Backup",
+                        summary = "Language, layout mode, text scale, reset & backups",
+                        iconKey = "settings", iconTint = SettingsTone.DEFAULT, visibleOn = phoneOnly,
+                        keywords = listOf("language", "locale", "apps only", "text scale", "compact", "backup", "restore", "reset", "recommendations"),
+                        groups = dedupedGeneralGroups,
                     ),
-                    SettingsEntry.SingleChoice(
-                        id = "phone_clock_style",
-                        title = "Home Clock Style",
-                        iconKey = "tune",
-                        iconTint = SettingsTone.PRIMARY,
-                        selectedId = cfg.clockStyle.name,
-                        visibleOn = phoneOnly,
-                        options = PhoneClockStyle.entries.map { SettingsChoiceOption(it.name, it.label) },
-                        onSelect = { id ->
-                            val st = PhoneClockStyle.entries.firstOrNull { it.name == id } ?: return@SingleChoice
-                            store.update { it.copy(clockStyle = st) }
-                        },
-                    ),
-                    SettingsEntry.Toggle("phone_qsb_voice", "Voice Button", checked = cfg.qsbShowVoice, visibleOn = phoneOnly) { v -> store.update { it.copy(qsbShowVoice = v) } },
-                    SettingsEntry.Toggle("phone_qsb_lens", "QR / Lens Button", checked = cfg.qsbShowLensQr, visibleOn = phoneOnly) { v -> store.update { it.copy(qsbShowLensQr = v) } },
-                    SettingsEntry.Toggle("phone_qsb_ai", "AI Assistant Button", checked = cfg.qsbShowAi, visibleOn = phoneOnly) { v -> store.update { it.copy(qsbShowAi = v) } },
                 ),
             ),
-            SettingsCardGroup(id = "phone_hidden_apps", title = "Hidden Apps", entries = hiddenEntries),
+        ),
+    )
+}
+
+private fun buildLauncherGlanceAndLiveGroups(
+    store: PhoneLauncherPrefsStore,
+    cfg: PhoneLauncherConfig,
+    configStore: EcosystemConfigStore,
+    phoneOnly: Set<SettingsFormFactor>,
+): List<SettingsCardGroup> {
+    val dw = configStore.current.dynamicWallpaper
+    return listOf(
+        SettingsCardGroup(
+            id = "phone_glance_clock_group",
+            title = "At a Glance & Time",
+            entries = listOf(
+                SettingsEntry.SingleChoice(
+                    id = "phone_clock_style", title = "Home Clock Style", iconKey = "tune",
+                    iconTint = SettingsTone.PRIMARY, selectedId = cfg.clockStyle.name, visibleOn = phoneOnly,
+                    options = PhoneClockStyle.entries.map { SettingsChoiceOption(it.name, it.label) },
+                    onSelect = { id -> PhoneClockStyle.entries.firstOrNull { it.name == id }?.let { st -> store.update { it.copy(clockStyle = st) } } },
+                ),
+                SettingsEntry.SingleChoice(
+                    id = "time_format_mode", title = "Clock Time Format",
+                    selectedId = dw.timeFormatMode, visibleOn = phoneOnly,
+                    options = listOf(
+                        SettingsChoiceOption("24h", "24-hour (Default: 18:30)"),
+                        SettingsChoiceOption("12h", "12-hour (6:30 PM)"),
+                        SettingsChoiceOption("system", "Follow Android System"),
+                    ),
+                    onSelect = { v -> configStore.update { it.copy(dynamicWallpaper = it.dynamicWallpaper.copy(timeFormatMode = v)) } },
+                ),
+                SettingsEntry.SingleChoice(
+                    id = "date_format_mode", title = "Date Format",
+                    selectedId = dw.dateFormatMode, visibleOn = phoneOnly,
+                    options = listOf(
+                        SettingsChoiceOption("dd.MM.yyyy", "DD.MM.YYYY (Default)"),
+                        SettingsChoiceOption("yyyy-MM-dd", "YYYY-MM-DD (ISO)"),
+                        SettingsChoiceOption("MM/dd/yyyy", "MM/DD/YYYY (US)"),
+                        SettingsChoiceOption("locale_long", "System Locale Long"),
+                    ),
+                    onSelect = { v -> configStore.update { it.copy(dynamicWallpaper = it.dynamicWallpaper.copy(dateFormatMode = v)) } },
+                ),
+            ),
+        ),
+        SettingsCardGroup(
+            id = "phone_live_updates_group",
+            title = "Android 17 Live Updates",
+            entries = listOf(
+                SettingsEntry.Toggle(
+                    id = "phone_live_updates", title = "Android 17 Live Updates",
+                    summary = "Show ongoing promoted notifications in At a Glance",
+                    iconKey = "notifications", iconTint = SettingsTone.TEAL,
+                    checked = cfg.liveUpdatesEnabled, visibleOn = phoneOnly,
+                    onCheckedChange = { v -> store.update { it.copy(liveUpdatesEnabled = v) } },
+                ),
+                SettingsEntry.Toggle(
+                    id = "phone_publish_live_updates", title = "Publish Hermes / HA / OTA Live Updates",
+                    summary = "Emit live progress pills for Hermes tasks, Home Assistant & OTA updates",
+                    iconKey = "bolt", iconTint = SettingsTone.PRIMARY,
+                    checked = cfg.publishLauncherLiveUpdates, visibleOn = phoneOnly,
+                    onCheckedChange = { v -> store.update { it.copy(publishLauncherLiveUpdates = v) } },
+                ),
+            ),
+        ),
+    )
+}
+
+private fun buildLauncherGesturesGroup(
+    store: PhoneLauncherPrefsStore,
+    cfg: PhoneLauncherConfig,
+    phoneOnly: Set<SettingsFormFactor>,
+): List<SettingsCardGroup> = listOf(
+    SettingsCardGroup(
+        id = "phone_gestures_group",
+        title = "Home Gestures & Shortcuts",
+        entries = listOf(
+            SettingsEntry.SingleChoice(
+                id = "phone_swipe_down", title = "Swipe Down on Home",
+                selectedId = cfg.swipeDownAction.name, visibleOn = phoneOnly,
+                options = PhoneSwipeDownAction.entries.map { SettingsChoiceOption(it.name, it.label) },
+                onSelect = { id -> PhoneSwipeDownAction.entries.firstOrNull { it.name == id }?.let { a -> store.update { it.copy(swipeDownAction = a) } } },
+            ),
+            SettingsEntry.SingleChoice(
+                id = "phone_double_tap", title = "Double Tap on Home",
+                selectedId = cfg.doubleTapAction.name, visibleOn = phoneOnly,
+                options = PhoneDoubleTapAction.entries.map { SettingsChoiceOption(it.name, it.label) },
+                onSelect = { id -> PhoneDoubleTapAction.entries.firstOrNull { it.name == id }?.let { a -> store.update { it.copy(doubleTapAction = a) } } },
+            ),
+            SettingsEntry.Toggle(
+                id = "phone_swipe_icon", title = "Swipe Up on Icon / Folder",
+                checked = cfg.swipeOnIconEnabled, visibleOn = phoneOnly,
+                onCheckedChange = { v -> store.update { it.copy(swipeOnIconEnabled = v) } },
+            ),
+        ),
+    ),
+)
+
+private fun buildLauncherDynamicMediaGroups(
+    context: Context,
+    configStore: EcosystemConfigStore,
+    onOpenScreensaverSettings: () -> Unit,
+    phoneOnly: Set<SettingsFormFactor>,
+): List<SettingsCardGroup> {
+    val dw = configStore.current.dynamicWallpaper
+    return listOf(
+        SettingsCardGroup(
+            id = "launcher_dynamic_media_group",
+            title = "Media-Adaptive Wallpaper",
+            entries = listOf(
+                SettingsEntry.Toggle(
+                    id = "dynamic_media_wallpaper", title = "Media-Adaptive Wallpaper",
+                    summary = "Adapt backdrop to active Music, Jellyfin, YouTube, MediaSessions & HA media players",
+                    checked = dw.dynamicMediaWallpaperEnabled, visibleOn = phoneOnly,
+                    onCheckedChange = { v -> configStore.update { it.copy(dynamicWallpaper = it.dynamicWallpaper.copy(dynamicMediaWallpaperEnabled = v)) } },
+                ),
+                SettingsEntry.Toggle(
+                    id = "dynamic_media_lockscreen", title = "Auto-Update Lockscreen",
+                    summary = "Mirror active media artwork to the lockscreen (FLAG_LOCK)",
+                    checked = dw.dynamicMediaLockscreenEnabled, visibleOn = phoneOnly,
+                    onCheckedChange = { v -> configStore.update { it.copy(dynamicWallpaper = it.dynamicWallpaper.copy(dynamicMediaLockscreenEnabled = v)) } },
+                ),
+                SettingsEntry.Toggle(
+                    id = "dynamic_media_monet_sync", title = "Sync Monet Colors",
+                    summary = "Update Material You palette from playing artwork",
+                    checked = dw.dynamicMediaMonetSyncEnabled, visibleOn = phoneOnly,
+                    onCheckedChange = { v -> configStore.update { it.copy(dynamicWallpaper = it.dynamicWallpaper.copy(dynamicMediaMonetSyncEnabled = v)) } },
+                ),
+                SettingsEntry.Toggle(
+                    id = "dynamic_media_ha_players", title = "Include HA Media Players",
+                    summary = "Use room/remote media_player.* playback when no local media is active",
+                    checked = dw.dynamicMediaIncludeHaPlayers, visibleOn = phoneOnly,
+                    onCheckedChange = { v -> configStore.update { it.copy(dynamicWallpaper = it.dynamicWallpaper.copy(dynamicMediaIncludeHaPlayers = v)) } },
+                ),
+                SettingsEntry.Action(
+                    id = "open_live_wallpaper_picker", title = "Open Live Wallpaper Picker",
+                    summary = "Set the Media-Adaptive Live Wallpaper service",
+                    iconKey = "screensaver", iconTint = SettingsTone.PURPLE, visibleOn = phoneOnly,
+                    onClick = {
+                        val intent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
+                            putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(context, MediaAdaptiveLiveWallpaperService::class.java))
+                        }
+                        runCatching { context.startActivity(intent) }
+                    },
+                ),
+            ),
+        ),
+        SettingsCardGroup(
+            id = "launcher_screensaver_group",
+            title = "Screensaver",
+            entries = listOf(
+                SettingsEntry.Action(
+                    id = "open_screensaver_settings", title = "Screensaver Settings",
+                    summary = "Configure idle ambient dream, widgets & lyrics",
+                    iconKey = "screensaver", iconTint = SettingsTone.INFO, visibleOn = phoneOnly,
+                    onClick = onOpenScreensaverSettings,
+                ),
+                SettingsEntry.Toggle(
+                    id = "screensaver_auto_dim", title = "Progressive Screensaver Auto-Dimming",
+                    summary = "Gradually dim screensaver down to minimum brightness to save power",
+                    checked = dw.screensaverAutoDimEnabled, visibleOn = phoneOnly,
+                    onCheckedChange = { v -> configStore.update { it.copy(dynamicWallpaper = it.dynamicWallpaper.copy(screensaverAutoDimEnabled = v)) } },
+                ),
+                SettingsEntry.SingleChoice(
+                    id = "screensaver_auto_dim_start", title = "Auto-Dimming Start Delay",
+                    selectedId = dw.screensaverAutoDimStartMinutes.toString(), visibleOn = phoneOnly,
+                    options = listOf("5", "10", "15", "30").map { SettingsChoiceOption(it, "$it min") },
+                    onSelect = { v -> v.toIntOrNull()?.let { m -> configStore.update { it.copy(dynamicWallpaper = it.dynamicWallpaper.copy(screensaverAutoDimStartMinutes = m)) } } },
+                ),
+                SettingsEntry.SingleChoice(
+                    id = "screensaver_auto_dim_ramp", title = "Auto-Dimming Fade Duration",
+                    selectedId = dw.screensaverAutoDimRampMinutes.toString(), visibleOn = phoneOnly,
+                    options = listOf("10", "20", "30", "45").map { SettingsChoiceOption(it, "$it min") },
+                    onSelect = { v -> v.toIntOrNull()?.let { m -> configStore.update { it.copy(dynamicWallpaper = it.dynamicWallpaper.copy(screensaverAutoDimRampMinutes = m)) } } },
+                ),
+                SettingsEntry.SingleChoice(
+                    id = "screensaver_auto_dim_floor", title = "Minimum Screensaver Brightness",
+                    selectedId = dw.screensaverAutoDimMinPercent.toString(), visibleOn = phoneOnly,
+                    options = listOf("20", "30", "40", "50", "60").map { SettingsChoiceOption(it, "$it%") },
+                    onSelect = { v -> v.toIntOrNull()?.let { p -> configStore.update { it.copy(dynamicWallpaper = it.dynamicWallpaper.copy(screensaverAutoDimMinPercent = p)) } } },
+                ),
+            ),
         ),
     )
 }

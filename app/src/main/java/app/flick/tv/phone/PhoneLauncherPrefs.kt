@@ -41,6 +41,12 @@ enum class PhoneDockStyle(val label: String) {
     PILL_OUTLINE("Pill Outline"),
 }
 
+enum class PhoneFolderStyle(val label: String) {
+    FROSTED_GLASS("Frosted Glass"),
+    MONET_TINTED("Monet Tinted"),
+    MINIMAL_CLEAR("Minimal Clear"),
+}
+
 enum class PhoneBadgeStyle(val label: String) {
     COUNT("Number"),
     DOT("Dot"),
@@ -55,6 +61,12 @@ enum class PhoneIconSpacing(
     COMPACT("Compact", 4f, 12f),
     PIXEL("Pixel Default", 8f, 18f),
     SPACIOUS("Spacious", 12f, 24f),
+}
+
+enum class PhoneQsbAiTarget(val label: String) {
+    GOOGLE_AI_SEARCH("Google AI Search"),
+    HERMES_AI("Hermes AI"),
+    GEMINI_APP("Gemini App"),
 }
 
 @Immutable
@@ -74,6 +86,9 @@ data class PhoneLauncherConfig(
     val drawerAlphabetHeaders: Boolean = false,
     val showNotificationDots: Boolean = true,
     val hybridHotseatEnabled: Boolean = true,
+    /** Number of rightmost dock slots reserved for AI suggestions (0=off, 1..7=count, -1=all). */
+    val dockSuggestedCount: Int = 2,
+    val pixelOnDeviceAiEnabled: Boolean = true,
     val drawerAutoKeyboard: Boolean = true,
     val drawerCategoryChips: Boolean = true,
     val drawerAiCategorization: Boolean = true,
@@ -87,9 +102,16 @@ data class PhoneLauncherConfig(
     val qsbShowVoice: Boolean = true,
     val qsbShowLensQr: Boolean = true,
     val qsbShowAi: Boolean = true,
+    val qsbAiTarget: PhoneQsbAiTarget = PhoneQsbAiTarget.GOOGLE_AI_SEARCH,
+    val liveClockIconEnabled: Boolean = true,
+    val liveUpdatesEnabled: Boolean = true,
+    val publishLauncherLiveUpdates: Boolean = true,
     val lockPromptShown: Boolean = false,
     val clockStyle: PhoneClockStyle = PhoneClockStyle.AT_A_GLANCE,
     val dockStyle: PhoneDockStyle = PhoneDockStyle.PIXEL_TRANSPARENT,
+    val folderStyle: PhoneFolderStyle = PhoneFolderStyle.FROSTED_GLASS,
+    val folderColumns: Int = 3,
+    val folderAutoClose: Boolean = true,
     val badgeStyle: PhoneBadgeStyle = PhoneBadgeStyle.COUNT,
     val drawerOpacity: Float = 0.78f,
     val drawerColumns: Int = 4,
@@ -121,6 +143,8 @@ class PhoneLauncherPrefsStore(context: Context) {
         drawerAlphabetHeaders = prefs.getBoolean(K_DRAWER_ALPHA_HEADERS, false),
         showNotificationDots = prefs.getBoolean(K_DOTS, true),
         hybridHotseatEnabled = prefs.getBoolean(K_HYBRID_DOCK, true),
+        dockSuggestedCount = prefs.getInt(K_DOCK_SUGGESTED, 2).coerceIn(-1, 7),
+        pixelOnDeviceAiEnabled = prefs.getBoolean(K_PIXEL_ON_DEVICE_AI, true),
         drawerAutoKeyboard = prefs.getBoolean(K_AUTO_KB, true),
         drawerCategoryChips = prefs.getBoolean(K_CAT_CHIPS, true),
         drawerAiCategorization = prefs.getBoolean(K_AI_CAT, true),
@@ -134,9 +158,16 @@ class PhoneLauncherPrefsStore(context: Context) {
         qsbShowVoice = prefs.getBoolean(K_QSB_VOICE, true),
         qsbShowLensQr = prefs.getBoolean(K_QSB_QR, true),
         qsbShowAi = prefs.getBoolean(K_QSB_AI, true),
+        qsbAiTarget = parseEnum(prefs.getString(K_QSB_AI_TARGET, null), PhoneQsbAiTarget.GOOGLE_AI_SEARCH),
+        liveClockIconEnabled = prefs.getBoolean(K_LIVE_CLOCK_ICON, true),
+        liveUpdatesEnabled = prefs.getBoolean(K_LIVE_UPDATES, true),
+        publishLauncherLiveUpdates = prefs.getBoolean(K_PUBLISH_LIVE_UPDATES, true),
         lockPromptShown = prefs.getBoolean(K_LOCK_PROMPT, false),
         clockStyle = parseEnum(prefs.getString(K_CLOCK_STYLE, null), PhoneClockStyle.AT_A_GLANCE),
         dockStyle = parseEnum(prefs.getString(K_DOCK_STYLE, null), PhoneDockStyle.PIXEL_TRANSPARENT),
+        folderStyle = parseEnum(prefs.getString(K_FOLDER_STYLE, null), PhoneFolderStyle.FROSTED_GLASS),
+        folderColumns = prefs.getInt(K_FOLDER_COLS, 3).coerceIn(3, 4),
+        folderAutoClose = prefs.getBoolean(K_FOLDER_AUTO_CLOSE, true),
         badgeStyle = parseEnum(prefs.getString(K_BADGE_STYLE, null), PhoneBadgeStyle.COUNT),
         drawerOpacity = prefs.getFloat(K_DRAWER_OPACITY, 0.78f).coerceIn(0.45f, 1.0f),
         drawerColumns = prefs.getInt(K_DRAWER_COLS, 4).coerceIn(3, 6),
@@ -150,6 +181,7 @@ class PhoneLauncherPrefsStore(context: Context) {
                 gridColumns = cfg.gridColumns.coerceIn(4, 8),
                 gridRows = cfg.gridRows.coerceIn(4, 10),
                 dockSlots = cfg.dockSlots.coerceIn(4, 7),
+                folderColumns = cfg.folderColumns.coerceIn(3, 4),
                 iconScale = cfg.iconScale.coerceIn(0.75f, 1.25f),
             )
         }
@@ -169,6 +201,8 @@ class PhoneLauncherPrefsStore(context: Context) {
             .putBoolean(K_DRAWER_ALPHA_HEADERS, next.drawerAlphabetHeaders)
             .putBoolean(K_DOTS, next.showNotificationDots)
             .putBoolean(K_HYBRID_DOCK, next.hybridHotseatEnabled)
+            .putInt(K_DOCK_SUGGESTED, next.dockSuggestedCount.coerceIn(-1, 7))
+            .putBoolean(K_PIXEL_ON_DEVICE_AI, next.pixelOnDeviceAiEnabled)
             .putBoolean(K_AUTO_KB, next.drawerAutoKeyboard)
             .putBoolean(K_CAT_CHIPS, next.drawerCategoryChips)
             .putBoolean(K_AI_CAT, next.drawerAiCategorization)
@@ -182,9 +216,16 @@ class PhoneLauncherPrefsStore(context: Context) {
             .putBoolean(K_QSB_VOICE, next.qsbShowVoice)
             .putBoolean(K_QSB_QR, next.qsbShowLensQr)
             .putBoolean(K_QSB_AI, next.qsbShowAi)
+            .putString(K_QSB_AI_TARGET, next.qsbAiTarget.name)
+            .putBoolean(K_LIVE_CLOCK_ICON, next.liveClockIconEnabled)
+            .putBoolean(K_LIVE_UPDATES, next.liveUpdatesEnabled)
+            .putBoolean(K_PUBLISH_LIVE_UPDATES, next.publishLauncherLiveUpdates)
             .putBoolean(K_LOCK_PROMPT, next.lockPromptShown)
             .putString(K_CLOCK_STYLE, next.clockStyle.name)
             .putString(K_DOCK_STYLE, next.dockStyle.name)
+            .putString(K_FOLDER_STYLE, next.folderStyle.name)
+            .putInt(K_FOLDER_COLS, next.folderColumns.coerceIn(3, 4))
+            .putBoolean(K_FOLDER_AUTO_CLOSE, next.folderAutoClose)
             .putString(K_BADGE_STYLE, next.badgeStyle.name)
             .putFloat(K_DRAWER_OPACITY, next.drawerOpacity.coerceIn(0.45f, 1.0f))
             .putInt(K_DRAWER_COLS, next.drawerColumns.coerceIn(3, 6))
@@ -211,14 +252,23 @@ class PhoneLauncherPrefsStore(context: Context) {
             .put("phone_drawer_alphabet_headers", c.drawerAlphabetHeaders)
             .put("phone_notif_dots", c.showNotificationDots)
             .put("phone_hybrid_dock", c.hybridHotseatEnabled)
+            .put("phone_dock_suggested_count", c.dockSuggestedCount)
+            .put("phone_pixel_on_device_ai", c.pixelOnDeviceAiEnabled)
             .put("phone_drawer_ai_cat", c.drawerAiCategorization)
             .put("phone_swipe_down", c.swipeDownAction.name)
             .put("phone_double_tap", c.doubleTapAction.name)
             .put("phone_qsb_voice", c.qsbShowVoice)
             .put("phone_qsb_qr", c.qsbShowLensQr)
             .put("phone_qsb_ai", c.qsbShowAi)
+            .put("phone_qsb_ai_target", c.qsbAiTarget.name)
+            .put("phone_live_clock_icon", c.liveClockIconEnabled)
+            .put("phone_live_updates", c.liveUpdatesEnabled)
+            .put("phone_publish_live_updates", c.publishLauncherLiveUpdates)
             .put("phone_clock_style", c.clockStyle.name)
             .put("phone_dock_style", c.dockStyle.name)
+            .put("phone_folder_style", c.folderStyle.name)
+            .put("phone_folder_cols", c.folderColumns)
+            .put("phone_folder_auto_close", c.folderAutoClose)
             .put("phone_badge_style", c.badgeStyle.name)
             .put("phone_drawer_opacity", c.drawerOpacity.toDouble())
             .put("phone_drawer_cols", c.drawerColumns)
@@ -246,14 +296,23 @@ class PhoneLauncherPrefsStore(context: Context) {
             drawerAlphabetHeaders = if (obj.has("phone_drawer_alphabet_headers")) obj.optBoolean("phone_drawer_alphabet_headers", cur.drawerAlphabetHeaders) else cur.drawerAlphabetHeaders,
             showNotificationDots = if (obj.has("phone_notif_dots")) obj.optBoolean("phone_notif_dots", cur.showNotificationDots) else cur.showNotificationDots,
             hybridHotseatEnabled = if (obj.has("phone_hybrid_dock")) obj.optBoolean("phone_hybrid_dock", cur.hybridHotseatEnabled) else cur.hybridHotseatEnabled,
+            dockSuggestedCount = if (obj.has("phone_dock_suggested_count")) obj.optInt("phone_dock_suggested_count", cur.dockSuggestedCount).coerceIn(-1, 7) else cur.dockSuggestedCount,
+            pixelOnDeviceAiEnabled = if (obj.has("phone_pixel_on_device_ai")) obj.optBoolean("phone_pixel_on_device_ai", cur.pixelOnDeviceAiEnabled) else cur.pixelOnDeviceAiEnabled,
             drawerAiCategorization = if (obj.has("phone_drawer_ai_cat")) obj.optBoolean("phone_drawer_ai_cat", cur.drawerAiCategorization) else cur.drawerAiCategorization,
             swipeDownAction = if (obj.has("phone_swipe_down")) parseEnum(obj.optString("phone_swipe_down"), cur.swipeDownAction) else cur.swipeDownAction,
             doubleTapAction = if (obj.has("phone_double_tap")) parseEnum(obj.optString("phone_double_tap"), cur.doubleTapAction) else cur.doubleTapAction,
             qsbShowVoice = if (obj.has("phone_qsb_voice")) obj.optBoolean("phone_qsb_voice", cur.qsbShowVoice) else cur.qsbShowVoice,
             qsbShowLensQr = if (obj.has("phone_qsb_qr")) obj.optBoolean("phone_qsb_qr", cur.qsbShowLensQr) else cur.qsbShowLensQr,
             qsbShowAi = if (obj.has("phone_qsb_ai")) obj.optBoolean("phone_qsb_ai", cur.qsbShowAi) else cur.qsbShowAi,
+            qsbAiTarget = if (obj.has("phone_qsb_ai_target")) parseEnum(obj.optString("phone_qsb_ai_target"), cur.qsbAiTarget) else cur.qsbAiTarget,
+            liveClockIconEnabled = if (obj.has("phone_live_clock_icon")) obj.optBoolean("phone_live_clock_icon", cur.liveClockIconEnabled) else cur.liveClockIconEnabled,
+            liveUpdatesEnabled = if (obj.has("phone_live_updates")) obj.optBoolean("phone_live_updates", cur.liveUpdatesEnabled) else cur.liveUpdatesEnabled,
+            publishLauncherLiveUpdates = if (obj.has("phone_publish_live_updates")) obj.optBoolean("phone_publish_live_updates", cur.publishLauncherLiveUpdates) else cur.publishLauncherLiveUpdates,
             clockStyle = if (obj.has("phone_clock_style")) parseEnum(obj.optString("phone_clock_style"), cur.clockStyle) else cur.clockStyle,
             dockStyle = if (obj.has("phone_dock_style")) parseEnum(obj.optString("phone_dock_style"), cur.dockStyle) else cur.dockStyle,
+            folderStyle = if (obj.has("phone_folder_style")) parseEnum(obj.optString("phone_folder_style"), cur.folderStyle) else cur.folderStyle,
+            folderColumns = if (obj.has("phone_folder_cols")) obj.optInt("phone_folder_cols", cur.folderColumns).coerceIn(3, 4) else cur.folderColumns,
+            folderAutoClose = if (obj.has("phone_folder_auto_close")) obj.optBoolean("phone_folder_auto_close", cur.folderAutoClose) else cur.folderAutoClose,
             badgeStyle = if (obj.has("phone_badge_style")) parseEnum(obj.optString("phone_badge_style"), cur.badgeStyle) else cur.badgeStyle,
             drawerOpacity = if (obj.has("phone_drawer_opacity")) obj.optDouble("phone_drawer_opacity", cur.drawerOpacity.toDouble()).toFloat().coerceIn(0.45f, 1.0f) else cur.drawerOpacity,
             drawerColumns = if (obj.has("phone_drawer_cols")) obj.optInt("phone_drawer_cols", cur.drawerColumns).coerceIn(3, 6) else cur.drawerColumns,
@@ -285,6 +344,8 @@ class PhoneLauncherPrefsStore(context: Context) {
         private const val K_DRAWER_ALPHA_HEADERS = "drawer_alphabet_headers"
         private const val K_DOTS = "notif_dots"
         private const val K_HYBRID_DOCK = "hybrid_dock"
+        private const val K_DOCK_SUGGESTED = "dock_suggested_count"
+        private const val K_PIXEL_ON_DEVICE_AI = "pixel_on_device_ai"
         private const val K_AUTO_KB = "drawer_auto_kb"
         private const val K_CAT_CHIPS = "drawer_cat_chips"
         private const val K_AI_CAT = "drawer_ai_categorization"
@@ -295,9 +356,16 @@ class PhoneLauncherPrefsStore(context: Context) {
         private const val K_QSB_VOICE = "qsb_voice"
         private const val K_QSB_QR = "qsb_qr"
         private const val K_QSB_AI = "qsb_ai"
+        private const val K_QSB_AI_TARGET = "qsb_ai_target"
+        private const val K_LIVE_CLOCK_ICON = "live_clock_icon"
+        private const val K_LIVE_UPDATES = "live_updates_enabled"
+        private const val K_PUBLISH_LIVE_UPDATES = "publish_launcher_live_updates"
         private const val K_LOCK_PROMPT = "lock_prompt_shown"
         private const val K_CLOCK_STYLE = "clock_style"
         private const val K_DOCK_STYLE = "dock_style"
+        private const val K_FOLDER_STYLE = "folder_style"
+        private const val K_FOLDER_COLS = "folder_cols"
+        private const val K_FOLDER_AUTO_CLOSE = "folder_auto_close"
         private const val K_BADGE_STYLE = "badge_style"
         private const val K_DRAWER_OPACITY = "drawer_opacity"
         private const val K_DRAWER_COLS = "drawer_cols"

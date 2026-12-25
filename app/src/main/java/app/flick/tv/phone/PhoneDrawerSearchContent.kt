@@ -8,6 +8,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,8 +24,11 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.Icon
@@ -37,6 +42,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -45,9 +52,11 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.flick.tv.R
@@ -157,6 +166,8 @@ internal fun PhoneDrawerSearchContent(
     onOpenMusicHub: () -> Unit,
     onHideKeyboard: () -> Unit,
     modifier: Modifier = Modifier,
+    onAskGoogleAi: ((String) -> Unit)? = null,
+    onWebSearch: ((String) -> Unit)? = null,
 ) {
     val cols = config.drawerColumns.coerceIn(3, 6)
     val trimmedQuery = searchQuery.trim()
@@ -175,7 +186,7 @@ internal fun PhoneDrawerSearchContent(
     LazyVerticalGrid(
         state = gridState,
         columns = GridCells.Fixed(cols),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 12.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(config.iconSpacing.drawerVerticalDp.dp),
         horizontalArrangement = Arrangement.spacedBy(config.iconSpacing.drawerHorizontalDp.dp),
         modifier = modifier
@@ -184,16 +195,15 @@ internal fun PhoneDrawerSearchContent(
             .testTag("drawer/search_results"),
     ) {
         if (searchResults.apps.isNotEmpty()) {
+            item(key = "sr_apps_header", span = { GridItemSpan(cols) }) {
+                SearchSectionHeader("Apps", if (searchResults.apps.size > cols) "${searchResults.apps.size}" else null)
+            }
             items(searchResults.apps, key = { "sr_${it.userSerial}_${it.packageName}" }) { entry ->
-                val animMod = if (reducedMotion) {
-                    itemAnimModifier
-                } else {
-                    Modifier.animateItem(
-                        fadeInSpec = FaserfMotion.fastTween(),
-                        placementSpec = FaserfMotion.spatialSnappy(),
-                        fadeOutSpec = FaserfMotion.fastTween(),
-                    )
-                }
+                val animMod = if (reducedMotion) itemAnimModifier else Modifier.animateItem(
+                    fadeInSpec = FaserfMotion.fastTween(),
+                    placementSpec = FaserfMotion.spatialSnappy(),
+                    fadeOutSpec = FaserfMotion.fastTween(),
+                )
                 PhoneAdaptiveIconTile(
                     entry = entry,
                     config = config,
@@ -207,84 +217,76 @@ internal fun PhoneDrawerSearchContent(
                 )
             }
         }
-
-        if (searchResults.mathResult != null || searchResults.haControls.isNotEmpty()) {
-            item(key = "sr_math_ha", span = { GridItemSpan(cols) }) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+        if (searchResults.mathResult != null) {
+            item(key = "sr_math_answer", span = { GridItemSpan(cols) }) {
+                SearchCardGroup("Quick Answer", 0.0f) {
                     PhoneDrawerSearchExtras(
-                        searchResults = searchResults,
-                        contactMatches = emptyList(),
-                        shortcutMatches = emptyList(),
-                        pluginHits = emptyList(),
-                        onToggleHaControl = onToggleHaControl,
-                        onHideKeyboard = onHideKeyboard,
-                        onOpenPluginHit = onOpenPluginHit,
-                        reducedMotion = reducedMotion,
+                        searchResults = searchResults.copy(haControls = emptyList()),
+                        contactMatches = emptyList(), shortcutMatches = emptyList(), pluginHits = emptyList(),
+                        onToggleHaControl = onToggleHaControl, onHideKeyboard = onHideKeyboard,
+                        onOpenPluginHit = onOpenPluginHit, reducedMotion = reducedMotion,
                     )
                 }
             }
         }
-
-        if (!liveBundle.isEmpty || showStoreChip) {
-            item(key = "sr_live_section", span = { GridItemSpan(cols) }) {
-                PhoneLiveSearchResultsSection(
-                    query = trimmedQuery,
-                    bundle = liveBundle,
-                    showStoreSearchChip = showStoreChip,
-                    onOpenCinemaItem = onOpenCinemaItem,
-                    onOpenMusicHub = onOpenMusicHub,
-                    onHideKeyboard = onHideKeyboard,
-                    reducedMotion = reducedMotion,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
+        if (searchResults.haControls.isNotEmpty()) {
+            item(key = "sr_ha_controls", span = { GridItemSpan(cols) }) {
+                SearchCardGroup("Smart Home", 0.56f) {
+                    PhoneDrawerSearchExtras(
+                        searchResults = PhoneSearchResults(haControls = searchResults.haControls),
+                        contactMatches = emptyList(), shortcutMatches = emptyList(), pluginHits = emptyList(),
+                        onToggleHaControl = onToggleHaControl, onHideKeyboard = onHideKeyboard,
+                        onOpenPluginHit = onOpenPluginHit, reducedMotion = reducedMotion,
+                    )
+                }
             }
         }
-
         if (contactMatches.isNotEmpty() || shortcutMatches.isNotEmpty() || pluginHits.isNotEmpty()) {
             item(key = "sr_secondary_extras", span = { GridItemSpan(cols) }) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                SearchCardGroup("People & Shortcuts", 0.44f) {
                     PhoneDrawerSearchExtras(
                         searchResults = PhoneSearchResults(),
-                        contactMatches = contactMatches,
-                        shortcutMatches = shortcutMatches,
-                        pluginHits = pluginHits,
-                        onToggleHaControl = onToggleHaControl,
-                        onHideKeyboard = onHideKeyboard,
-                        onOpenPluginHit = onOpenPluginHit,
-                        reducedMotion = reducedMotion,
+                        contactMatches = contactMatches, shortcutMatches = shortcutMatches, pluginHits = pluginHits,
+                        onToggleHaControl = onToggleHaControl, onHideKeyboard = onHideKeyboard,
+                        onOpenPluginHit = onOpenPluginHit, reducedMotion = reducedMotion,
                     )
                 }
             }
         }
-
+        if (!liveBundle.isEmpty || showStoreChip) {
+            item(key = "sr_live_section", span = { GridItemSpan(cols) }) {
+                SearchCardGroup("Media & Store", 0.0f) {
+                    PhoneLiveSearchResultsSection(
+                        query = trimmedQuery, bundle = liveBundle, showStoreSearchChip = showStoreChip,
+                        onOpenCinemaItem = onOpenCinemaItem, onOpenMusicHub = onOpenMusicHub,
+                        onHideKeyboard = onHideKeyboard, reducedMotion = reducedMotion,
+                    )
+                }
+            }
+        }
+        if (trimmedQuery.isNotEmpty()) {
+            item(key = "sr_companion_pills", span = { GridItemSpan(cols) }) {
+                PhoneCompanionSearchPills(query = trimmedQuery, onHideKeyboard = onHideKeyboard)
+            }
+        }
         if (isEmpty) {
             item(key = "sr_empty_state", span = { GridItemSpan(cols) }) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SearchOff,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            modifier = Modifier.size(28.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.phone_search_no_results),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
+                Box(Modifier.fillMaxWidth().padding(vertical = 28.dp), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.SearchOff, null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f), modifier = Modifier.size(28.dp))
+                        Text(stringResource(R.string.phone_search_no_results), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+        }
+        if (trimmedQuery.isNotEmpty() && (onAskGoogleAi != null || onWebSearch != null)) {
+            item(key = "sr_inline_ai_actions", span = { GridItemSpan(cols) }) {
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (onAskGoogleAi != null) {
+                        SearchDispatchPill(Icons.Rounded.AutoAwesome, "Ask Google AI", Modifier.weight(1f), reducedMotion) { onHideKeyboard(); onAskGoogleAi(trimmedQuery) }
+                    }
+                    if (onWebSearch != null) {
+                        SearchDispatchPill(Icons.Rounded.Search, stringResource(R.string.phone_search_web), reducedMotion = reducedMotion) { onHideKeyboard(); onWebSearch(trimmedQuery) }
                     }
                 }
             }
@@ -292,7 +294,31 @@ internal fun PhoneDrawerSearchContent(
     }
 }
 
-/** Animated quick-dispatch bar ("Ask AI" / "Web Search") anchored directly above the bottom search pill. */
+@Composable
+private fun SearchCardGroup(title: String, alpha: Float, content: @Composable () -> Unit) {
+    val mod = if (alpha > 0f) {
+        Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = alpha)).padding(10.dp)
+    } else {
+        Modifier.fillMaxWidth().padding(top = 4.dp)
+    }
+    Column(modifier = mod, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SearchSectionHeader(title)
+        content()
+    }
+}
+
+@Composable
+private fun SearchSectionHeader(title: String, trailing: String? = null, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.3.sp)
+        if (!trailing.isNullOrBlank()) {
+            Text(trailing, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+/** Animated quick-dispatch bar ("Ask Google AI" `udm=50` / "Web") above the bottom search bar. */
 @Composable
 internal fun PhoneDrawerSearchDispatchBar(
     searchQuery: String,
@@ -303,35 +329,62 @@ internal fun PhoneDrawerSearchDispatchBar(
 ) {
     AnimatedVisibility(
         visible = searchQuery.isNotBlank(),
-        enter = if (reducedMotion) {
-            fadeIn(snap())
-        } else {
-            fadeIn(FaserfMotion.fastTween()) + slideInVertically(FaserfMotion.spatialSnappy()) { it / 2 }
-        },
-        exit = if (reducedMotion) {
-            fadeOut(snap())
-        } else {
-            fadeOut(FaserfMotion.fastTween()) + slideOutVertically(FaserfMotion.fastTween()) { it / 2 }
-        },
+        enter = if (reducedMotion) fadeIn(snap()) else fadeIn(FaserfMotion.fastTween()) + slideInVertically(FaserfMotion.spatialSnappy()) { it / 2 },
+        exit = if (reducedMotion) fadeOut(snap()) else fadeOut(FaserfMotion.fastTween()) + slideOutVertically(FaserfMotion.fastTween()) { it / 2 },
         modifier = modifier,
     ) {
+        val view = LocalView.current
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            SearchDispatchPill(
-                icon = Icons.Rounded.AutoAwesome,
-                label = stringResource(R.string.phone_search_ask_ai, searchQuery),
-                modifier = Modifier.weight(1f),
-                reducedMotion = reducedMotion,
-                onClick = onAskAi,
-            )
-            SearchDispatchPill(
-                icon = Icons.Rounded.Search,
-                label = stringResource(R.string.phone_search_web),
-                reducedMotion = reducedMotion,
-                onClick = onWebSearch,
-            )
+            Row(
+                modifier = Modifier.weight(1f).pressScaleBounce(reducedMotion = reducedMotion)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f))
+                    .clickable { PhoneHaptics.tick(view); onAskAi() }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(16.dp))
+                Text("Ask Google AI", color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            SearchDispatchPill(Icons.Rounded.Search, stringResource(R.string.phone_search_web), reducedMotion = reducedMotion, onClick = onWebSearch)
+        }
+    }
+}
+
+/** Drawer search bar pairing [PhoneDrawerSearchPill] with a crisp 48dp Voice Search button. */
+@Composable
+internal fun PhoneDrawerUniversalSearchBar(
+    query: String,
+    focusRequester: FocusRequester,
+    onQueryChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+    onVoiceClick: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    isLiveSearching: Boolean = false,
+    reducedMotion: Boolean = false,
+) {
+    val view = LocalView.current
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        PhoneDrawerSearchPill(
+            query = query, focusRequester = focusRequester, onQueryChange = onQueryChange,
+            onSubmit = onSubmit, onClose = onClose, isLiveSearching = isLiveSearching,
+            reducedMotion = reducedMotion, modifier = Modifier.weight(1f),
+        )
+        Box(
+            modifier = Modifier.size(48.dp).pressScaleBounce(reducedMotion, 0.90f)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.90f))
+                .clickable { PhoneHaptics.tick(view); onVoiceClick() }
+                .testTag("drawer/search_voice"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.Mic, stringResource(R.string.phone_google_voice_search), tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
         }
     }
 }

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 package app.flick.tv.phone
 
+import android.app.Activity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,21 +36,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.flick.tv.R
 import app.flick.tv.apps.AppEntry
 import de.faserf.designsystem.launcher.ExpressiveGlassDock
 import de.faserf.designsystem.launcher.ExpressiveSearchPill
-import de.faserf.hamqtt.PhoneNotificationBadge
-import de.faserf.pixelai.GeminiAppBridge
-import de.faserf.pixelai.GeminiLaunchAction
 import de.faserf.designsystem.tokens.FaserfDarkColors
+import de.faserf.hamqtt.PhoneNotificationBadge
 
 /**
  * Single clean dock cluster supporting portrait bottom Hotseat + Expressive QSB pill
  * and landscape vertical side-dock rail (`verticalRail = true`).
- * - Real Google Lens action on lens icon (falls back only if caller overrides)
+ * - Real Google Lens, Android Speech Recognition voice input, and configurable AI shortcut
  * - Stays visible and editable during Home Edit Mode (`editMode = true`)
  * - Exposes root bounds for drag-and-drop into dock slots
  */
@@ -74,26 +76,87 @@ fun PhoneBottomDockAndQsb(
     editMode: Boolean = false,
     reducedMotion: Boolean = false,
     onDockBoundsChanged: ((Rect) -> Unit)? = null,
+    onVoiceQueryResult: ((String) -> Unit)? = null,
+    onOpenHermes: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
+    val voiceLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = PhoneSystemActions.extractTopVoiceResult(result.data)
+            if (!spoken.isNullOrBlank()) {
+                if (onVoiceQueryResult != null) {
+                    onVoiceQueryResult(spoken)
+                } else {
+                    PhoneSystemActions.openGoogleAiSearch(context, spoken)
+                }
+            }
+        }
+    }
     val launchRealLens: () -> Unit = {
-        val lensOk = GeminiAppBridge.launch(context, GeminiLaunchAction.CAMERA_LENS)
-        if (!lensOk) onOpenQrOrLens()
+        PhoneHaptics.tick(view)
+        PhoneSystemActions.openGoogleLens(context, onFallbackQr = onOpenQrOrLens)
+    }
+    val launchRealVoice: () -> Unit = {
+        PhoneHaptics.tick(view)
+        val intent = PhoneSystemActions.buildVoiceSearchIntent()
+        val launched = runCatching {
+            if (intent.resolveActivity(context.packageManager) != null) {
+                voiceLauncher.launch(intent)
+                true
+            } else {
+                false
+            }
+        }.getOrDefault(false)
+        if (!launched) onOpenVoice()
+    }
+    val launchConfiguredAi: () -> Unit = {
+        PhoneHaptics.tick(view)
+        PhoneSystemActions.openAiShortcut(
+            context = context,
+            target = config.qsbAiTarget,
+            query = "",
+            onOpenHermes = { q -> onOpenHermes?.invoke(q) ?: onOpenAi() },
+        )
+    }
+    val launchLongPressAi: () -> Unit = {
+        PhoneHaptics.longPress(view)
+        onLongPressAi()
+    }
+    val resolvedAiContentDesc = when (config.qsbAiTarget) {
+        PhoneQsbAiTarget.HERMES_AI -> aiLabel.ifBlank { config.qsbAiTarget.label }
+        else -> config.qsbAiTarget.label
     }
 
-    val pinnedPkgs = dockSlots.flatMap { slot ->
+    val visibleSlots = dockSlots.take(config.dockSlots.coerceIn(4, 7))
+    val targetSuggestions = when {
+        !config.hybridHotseatEnabled || config.dockSuggestedCount == 0 -> 0
+        config.dockSuggestedCount < 0 -> visibleSlots.size
+        else -> config.dockSuggestedCount.coerceAtMost(visibleSlots.size)
+    }
+    val emptyCount = visibleSlots.count { it == PhoneDockItem.Empty }
+    val reserveRightCount = (targetSuggestions - emptyCount).coerceIn(0, visibleSlots.size)
+    val effectiveSlots = visibleSlots.mapIndexed { idx, slot ->
+        if (idx >= visibleSlots.size - reserveRightCount) PhoneDockItem.Empty else slot
+    }
+    val pinnedPkgs = effectiveSlots.flatMap { slot ->
         when (slot) {
             is PhoneDockItem.App -> listOf(slot.packageName)
             is PhoneDockItem.Folder -> slot.packages
             else -> emptyList()
         }
     }.toSet()
-    val fallbackQueue = if (config.hybridHotseatEnabled) {
-        predictedApps.filter { it.packageName !in pinnedPkgs && it.packageName !in config.hiddenPackages }.iterator()
+    val suggestionCap = targetSuggestions.coerceAtLeast(0)
+    val fallbackQueue = if (suggestionCap > 0) {
+        predictedApps
+            .filter { it.packageName !in pinnedPkgs && it.packageName !in config.hiddenPackages }
+            .take(suggestionCap)
+            .iterator()
     } else {
         emptyList<AppEntry>().iterator()
     }
-    val visibleSlots = dockSlots.take(config.dockSlots.coerceIn(4, 7))
     val baseDockDp = when {
         verticalRail -> 48f
         visibleSlots.size >= 6 -> 52f
@@ -192,7 +255,10 @@ fun PhoneBottomDockAndQsb(
                     .pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.90f)
                     .clip(CircleShape)
                     .background(Color(0x33FFFFFF))
-                    .clickable(onClick = onOpenInstantSearch),
+                    .clickable {
+                        PhoneHaptics.tick(view)
+                        onOpenInstantSearch()
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Rounded.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(20.dp))
@@ -201,7 +267,7 @@ fun PhoneBottomDockAndQsb(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                visibleSlots.take(5).forEach { slot -> renderSlot(slot) }
+                effectiveSlots.take(5).forEach { slot -> renderSlot(slot) }
             }
             if (config.qsbShowAi) {
                 Box(
@@ -210,10 +276,10 @@ fun PhoneBottomDockAndQsb(
                         .pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.90f)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary)
-                        .combinedClickable(onClick = onOpenAi, onLongClick = onLongPressAi),
+                        .combinedClickable(onClick = launchConfiguredAi, onLongClick = launchLongPressAi),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.AutoAwesome, contentDescription = aiLabel, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.AutoAwesome, contentDescription = resolvedAiContentDesc, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -237,7 +303,7 @@ fun PhoneBottomDockAndQsb(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                visibleSlots.forEach { slot -> renderSlot(slot) }
+                effectiveSlots.forEach { slot -> renderSlot(slot) }
             }
             PhoneDockStyle.FLOATING_GLASS -> Row(
                 modifier = dockModifier
@@ -247,21 +313,24 @@ fun PhoneBottomDockAndQsb(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                visibleSlots.forEach { slot -> renderSlot(slot) }
+                effectiveSlots.forEach { slot -> renderSlot(slot) }
             }
             PhoneDockStyle.PILL_OUTLINE -> ExpressiveGlassDock(
                 horizontalPadding = 6.dp,
                 verticalPadding = 6.dp,
                 modifier = dockModifier,
             ) {
-                visibleSlots.forEach { slot -> renderSlot(slot) }
+                effectiveSlots.forEach { slot -> renderSlot(slot) }
             }
         }
 
         ExpressiveSearchPill(
             text = "",
             placeholder = stringResource(R.string.phone_qsb_search_placeholder),
-            onClick = onOpenInstantSearch,
+            onClick = {
+                PhoneHaptics.tick(view)
+                onOpenInstantSearch()
+            },
             modifier = Modifier.pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.98f),
             leadingIcon = {
                 Icon(Icons.Rounded.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(20.dp))
@@ -270,38 +339,53 @@ fun PhoneBottomDockAndQsb(
                 if (config.qsbShowLensQr) {
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(40.dp)
                             .pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.88f)
                             .clip(CircleShape)
                             .clickable(onClick = launchRealLens),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Rounded.CenterFocusWeak, contentDescription = "Google Lens", tint = FaserfDarkColors.Text, modifier = Modifier.size(20.dp))
+                        Icon(
+                            imageVector = Icons.Rounded.CenterFocusWeak,
+                            contentDescription = stringResource(R.string.phone_google_open_lens),
+                            tint = FaserfDarkColors.Text,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 }
                 if (config.qsbShowVoice) {
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(40.dp)
                             .pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.88f)
                             .clip(CircleShape)
-                            .clickable(onClick = onOpenVoice),
+                            .clickable(onClick = launchRealVoice),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Rounded.Mic, contentDescription = "Voice", tint = FaserfDarkColors.Text, modifier = Modifier.size(20.dp))
+                        Icon(
+                            imageVector = Icons.Rounded.Mic,
+                            contentDescription = stringResource(R.string.phone_google_voice_search),
+                            tint = FaserfDarkColors.Text,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 }
                 if (config.qsbShowAi) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(40.dp)
                             .pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.88f)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primary)
-                            .combinedClickable(onClick = onOpenAi, onLongClick = onLongPressAi),
+                            .combinedClickable(onClick = launchConfiguredAi, onLongClick = launchLongPressAi),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Rounded.AutoAwesome, contentDescription = aiLabel, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = resolvedAiContentDesc,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(18.dp),
+                        )
                     }
                 }
             },

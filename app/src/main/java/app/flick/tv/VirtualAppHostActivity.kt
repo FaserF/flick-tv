@@ -1,0 +1,205 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package app.flick.tv
+
+import android.app.ActivityManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import app.flick.tv.home.HermesDjHandler
+import app.flick.tv.home.LauncherTab
+import app.flick.tv.ui.theme.FlickTheme
+import de.faserf.common.FaserfLogger
+import de.faserf.virtualapps.VirtualAppRegistry
+
+/**
+ * Standalone multi-document Activity that elevates every Virtual App (Music Hub, Cinema,
+ * TV Remote, Hermes, Messaging Hub, Streaming Hub, Google Home, Store, Settings, etc.)
+ * to a first-class Android app with its own Recents card, icon, label, accent color,
+ * and independent back stack.
+ */
+class VirtualAppHostActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 34) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, R.anim.launcher_app_open_enter, R.anim.launcher_app_open_exit)
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, R.anim.launcher_app_close_enter, R.anim.launcher_app_close_exit)
+        }
+
+        val surfaceId = resolveSurfaceId(intent)
+        val meta = VirtualAppMeta.forSurface(this, surfaceId)
+        applyTaskDescription(meta)
+
+        val app = application as FlickApplication
+        val ecosystem = app.ecosystem
+        val overlay = VirtualAppMeta.overlayForSurface(surfaceId, intent)
+        val toastMsg: (String) -> Unit = { msg -> android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show() }
+
+        setContent {
+            val ecoCfg by ecosystem.configStore.state.collectAsState()
+            val tuning by ecosystem.tuning.state.collectAsState()
+            val djScope = rememberCoroutineScope()
+            val djHandler = androidx.compose.runtime.remember(djScope) {
+                HermesDjHandler(djScope, ecosystem.configStore, ecosystem.tuning, ecosystem.playbackController, {}, toastMsg)
+            }
+            FlickTheme(largeText = false, useDynamicColor = ecoCfg.dynamicColorEnabled) {
+                Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0A0F1A)) {
+                    FaserfOverlayHost(
+                        activity = this,
+                        ecoOverlay = overlay,
+                        ecosystem = ecosystem,
+                        ecoCfg = ecoCfg,
+                        tuning = tuning,
+                        djHandler = djHandler,
+                        openAndroid = { target ->
+                            runCatching { startActivity(target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                .onFailure { FaserfLogger.w("VirtualAppHost", "Failed opening intent", it) }
+                        },
+                        onSelectTab = { tab ->
+                            startActivity(Intent(this, MainActivity::class.java).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                                putExtra("select_tab", tab.name)
+                            })
+                            finish()
+                        },
+                        onResetDefaultLayout = {},
+                        onTriggerBackup = {},
+                        onTriggerRestore = {},
+                        onMessage = toastMsg,
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        applyTaskDescription(VirtualAppMeta.forSurface(this, resolveSurfaceId(intent)))
+    }
+
+    override fun finish() {
+        super.finish()
+        if (Build.VERSION.SDK_INT < 34) {
+            @Suppress("DEPRECATION")
+            overridePendingTransition(R.anim.launcher_app_close_enter, R.anim.launcher_app_close_exit)
+        }
+    }
+
+    private fun resolveSurfaceId(intent: Intent?): String {
+        val dataHost = intent?.data?.takeIf { it.scheme.equals(SCHEME, ignoreCase = true) }?.host
+        return dataHost?.takeIf { it.isNotBlank() }
+            ?: intent?.getStringExtra(EXTRA_SURFACE)?.takeIf { it.isNotBlank() }
+            ?: VirtualAppRegistry.CORE_SETTINGS
+    }
+
+    private fun applyTaskDescription(meta: VirtualAppMeta) {
+        runCatching {
+            val taskDesc = if (Build.VERSION.SDK_INT >= 33) {
+                ActivityManager.TaskDescription.Builder()
+                    .setLabel(meta.label)
+                    .setIcon(meta.iconRes)
+                    .setPrimaryColor(meta.accentColor)
+                    .build()
+            } else {
+                val bmp = BitmapFactory.decodeResource(resources, meta.iconRes)
+                @Suppress("DEPRECATION")
+                ActivityManager.TaskDescription(meta.label, bmp, meta.accentColor)
+            }
+            setTaskDescription(taskDesc)
+        }.onFailure { FaserfLogger.d("VirtualAppHost", "TaskDescription update skipped: ${it.message}") }
+    }
+
+    companion object {
+        const val SCHEME = "faserf-vapp"
+        const val EXTRA_SURFACE = "faserf.vapp.surface"
+        const val EXTRA_SECTION = "faserf.vapp.section"
+
+        /**
+         * Launches any Virtual App surface as its own standalone document task in Android Recents.
+         */
+        fun launch(
+            context: Context,
+            surfaceId: String,
+            sectionId: String? = null,
+        ): Boolean {
+            val normalized = surfaceId.trim().lowercase().ifBlank { return false }
+            val intent = Intent(context, VirtualAppHostActivity::class.java).apply {
+                action = Intent.ACTION_VIEW
+                data = Uri.parse("$SCHEME://$normalized")
+                putExtra(EXTRA_SURFACE, normalized)
+                if (!sectionId.isNullOrBlank()) putExtra(EXTRA_SECTION, sectionId)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            return runCatching {
+                context.startActivity(intent)
+                true
+            }.onFailure {
+                FaserfLogger.w("VirtualAppHost", "Failed launching virtual app $normalized", it)
+            }.getOrDefault(false)
+        }
+    }
+}
+
+private data class VirtualAppMeta(
+    val label: String,
+    val iconRes: Int,
+    val accentColor: Int,
+) {
+    companion object {
+        fun forSurface(context: Context, rawId: String): VirtualAppMeta = when (rawId.lowercase()) {
+            VirtualAppRegistry.CORE_MUSIC -> VirtualAppMeta("Music Hub", R.drawable.ic_virtual_music, 0xFF1E1B4B.toInt())
+            VirtualAppRegistry.CORE_CINEMA, "media_hub", "mediahub" -> VirtualAppMeta("Cinema", R.drawable.ic_virtual_cinema, 0xFF0F172A.toInt())
+            VirtualAppRegistry.CORE_VIDEO, "video" -> VirtualAppMeta("Video Hub", R.drawable.ic_virtual_video, 0xFF111827.toInt())
+            VirtualAppRegistry.CORE_TV_REMOTE, "remote" -> VirtualAppMeta("TV Remote", R.drawable.ic_virtual_remote, 0xFF0B1120.toInt())
+            VirtualAppRegistry.CORE_HERMES -> VirtualAppMeta("Hermes AI", R.drawable.ic_virtual_hermes, 0xFF172554.toInt())
+            "store", "plugins", "plugin_store" -> VirtualAppMeta("Store & Plugins", R.drawable.ic_virtual_settings, 0xFF0F172A.toInt())
+            "streaming_hub", "streaming" -> VirtualAppMeta("Streaming Hub", R.drawable.ic_virtual_video, 0xFF1E293B.toInt())
+            "messaging_hub", "messaging", "messages" -> VirtualAppMeta("Messages", R.drawable.ic_virtual_hermes, 0xFF0F172A.toInt())
+            "google_home", "googlehome" -> VirtualAppMeta("Google Home", R.drawable.ic_virtual_remote, 0xFF0F172A.toInt())
+            "agents", "agy", "antigravity" -> VirtualAppMeta("Antigravity", R.drawable.ic_virtual_hermes, 0xFF1E1B4B.toInt())
+            "notification_blocker", "notif_blocker" -> VirtualAppMeta("Notification Blocker", R.drawable.ic_virtual_settings, 0xFF0F172A.toInt())
+            "private_dns", "privatedns", "dns" -> VirtualAppMeta("Private DNS", R.drawable.ic_virtual_settings, 0xFF0F172A.toInt())
+            "issue_reporter", "diagnostics" -> VirtualAppMeta("Issue Reporter", R.drawable.ic_virtual_settings, 0xFF0F172A.toInt())
+            "updates", "fleet_updates" -> VirtualAppMeta("System Updates", R.drawable.ic_virtual_settings, 0xFF0F172A.toInt())
+            else -> VirtualAppMeta(
+                VirtualAppRegistry.findById(rawId)?.title ?: context.getString(R.string.app_name),
+                R.drawable.ic_virtual_settings,
+                0xFF0F172A.toInt(),
+            )
+        }
+
+        fun overlayForSurface(rawId: String, intent: Intent?): EcosystemOverlay = when (rawId.lowercase()) {
+            VirtualAppRegistry.CORE_MUSIC -> EcosystemOverlay.Music
+            VirtualAppRegistry.CORE_CINEMA, "media_hub", "mediahub" -> EcosystemOverlay.Cinema()
+            VirtualAppRegistry.CORE_VIDEO, "video" -> EcosystemOverlay.Video()
+            VirtualAppRegistry.CORE_TV_REMOTE, "remote" -> EcosystemOverlay.TvRemote
+            VirtualAppRegistry.CORE_HERMES -> EcosystemOverlay.HermesAgent
+            VirtualAppRegistry.CORE_SETTINGS, "central_settings", "launcher_settings" ->
+                EcosystemOverlay.LauncherSettings(intent?.getStringExtra(VirtualAppHostActivity.EXTRA_SECTION))
+            "store", "plugins", "plugin_store" -> EcosystemOverlay.StoreAndPlugins()
+            "streaming_hub", "streaming" -> EcosystemOverlay.StreamingHub
+            "messaging_hub", "messaging", "messages" -> EcosystemOverlay.MessagingHub()
+            "google_home", "googlehome" -> EcosystemOverlay.GoogleHome()
+            "agents", "agy", "antigravity" -> EcosystemOverlay.Agents()
+            "notification_blocker", "notif_blocker" -> EcosystemOverlay.NotificationBlocker
+            "private_dns", "privatedns", "dns" -> EcosystemOverlay.PrivateDns
+            "issue_reporter", "diagnostics" -> EcosystemOverlay.IssueReporter
+            "updates", "fleet_updates" -> EcosystemOverlay.Updates
+            else -> EcosystemOverlay.VirtualApp(rawId)
+        }
+    }
+}

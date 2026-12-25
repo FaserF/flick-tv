@@ -30,6 +30,10 @@ data class AtAGlanceCard(
     val priority: Int,
     val iconKey: String = "date",
     val progress: Float? = null,
+    val progressIndeterminate: Boolean = false,
+    val chipLabel: String = "",
+    val actionLabel: String = "",
+    val secondaryPendingIntent: PendingIntent? = null,
     val actionKind: AtAGlanceActionKind = AtAGlanceActionKind.OPEN_AT_A_GLANCE,
     val pendingIntent: PendingIntent? = null,
     val isUrgent: Boolean = false,
@@ -61,6 +65,12 @@ data class AtAGlanceLiveInput(
     val text: String = "",
     val progress: Float? = null,
     val pendingIntent: PendingIntent? = null,
+    val shortCriticalText: String = "",
+    val appLabel: String = "",
+    val isPromoted: Boolean = false,
+    val progressIndeterminate: Boolean = false,
+    val primaryActionTitle: String = "",
+    val primaryActionIntent: PendingIntent? = null,
 )
 
 /**
@@ -146,15 +156,20 @@ object AtAGlanceIntelligenceEngine {
 
         input.liveUpdates.take(2).forEach { live ->
             if (live.title.isNotBlank()) {
+                val subtitle = listOf(live.appLabel, live.text).filter { it.isNotBlank() }.joinToString(" · ")
                 addUnique(
                     AtAGlanceCard(
                         id = "live_${live.key}",
                         kind = AtAGlanceCardKind.LIVE_UPDATE,
                         headline = live.title.trim(),
-                        subtitle = live.text.trim(),
-                        priority = PRIORITY_LIVE,
+                        subtitle = subtitle,
+                        priority = if (live.isPromoted) PRIORITY_LIVE + 4 else PRIORITY_LIVE,
                         iconKey = "live",
                         progress = live.progress,
+                        progressIndeterminate = live.progressIndeterminate,
+                        chipLabel = live.shortCriticalText.trim(),
+                        actionLabel = live.primaryActionTitle.trim(),
+                        secondaryPendingIntent = live.primaryActionIntent,
                         actionKind = AtAGlanceActionKind.OPEN_PENDING_INTENT,
                         pendingIntent = live.pendingIntent,
                     ),

@@ -52,24 +52,45 @@ object PhoneSearchEngine {
         hiddenPackages: Set<String>,
         homeControls: List<HaControl>,
         precomputed: PhoneSearchIndex? = null,
+        launchCounts: Map<String, Int> = emptyMap(),
+        recentPackages: List<String> = emptyList(),
     ): PhoneSearchResults {
         val q = query.trim()
         if (q.isEmpty()) return PhoneSearchResults()
         val ql = q.lowercase()
+        val recentRanks = recentPackages.withIndex().associate { (idx, pkg) -> pkg to idx }
         val rankedApps = if (precomputed != null) {
             precomputed.entries
                 .asSequence()
                 .filter { it.entry.packageName !in hiddenPackages }
-                .mapNotNull { item -> scorePrecomputed(item, ql)?.let { item to it } }
-                .sortedWith(compareByDescending<Pair<PrecomputedSearchApp, Int>> { it.second }.thenBy { it.first.nameLower })
+                .mapNotNull { item ->
+                    scorePrecomputed(item, ql)?.let { base ->
+                        item to (base + usageBoost(item.entry.packageName, launchCounts, recentRanks))
+                    }
+                }
+                .sortedWith(
+                    compareByDescending<Pair<PrecomputedSearchApp, Int>> { it.second }
+                        .thenByDescending { launchCounts[it.first.entry.packageName] ?: 0 }
+                        .thenBy { recentRanks[it.first.entry.packageName] ?: Int.MAX_VALUE }
+                        .thenBy { it.first.nameLower },
+                )
                 .map { it.first.entry }
                 .toList()
         } else {
             apps
                 .asSequence()
                 .filter { it.packageName !in hiddenPackages }
-                .mapNotNull { app -> scoreApp(app, ql)?.let { app to it } }
-                .sortedWith(compareByDescending<Pair<AppEntry, Int>> { it.second }.thenBy { it.first.name.lowercase() })
+                .mapNotNull { app ->
+                    scoreApp(app, ql)?.let { base ->
+                        app to (base + usageBoost(app.packageName, launchCounts, recentRanks))
+                    }
+                }
+                .sortedWith(
+                    compareByDescending<Pair<AppEntry, Int>> { it.second }
+                        .thenByDescending { launchCounts[it.first.packageName] ?: 0 }
+                        .thenBy { recentRanks[it.first.packageName] ?: Int.MAX_VALUE }
+                        .thenBy { it.first.name.lowercase() },
+                )
                 .map { it.first }
                 .toList()
         }
@@ -85,6 +106,30 @@ object PhoneSearchEngine {
             mathResult = math,
             haControls = matchedHa,
         )
+    }
+
+    /** Returns true when [app] is a high-confidence match suitable for immediate IME Enter launch. */
+    fun isStrongAppMatch(query: String, app: AppEntry): Boolean {
+        val ql = query.trim().lowercase()
+        if (ql.isEmpty()) return false
+        val nl = app.name.lowercase()
+        if (nl == ql || nl.startsWith(ql)) return true
+        val words = WORD_SPLIT_REGEX.split(app.name).filter { it.isNotEmpty() }.map { it.lowercase() }
+        if (words.any { it.startsWith(ql) }) return true
+        val acronym = words.mapNotNull { it.firstOrNull() }.joinToString("")
+        return ql.length >= 2 && acronym.startsWith(ql)
+    }
+
+    private fun usageBoost(
+        packageName: String,
+        launchCounts: Map<String, Int>,
+        recentRanks: Map<String, Int>,
+    ): Int {
+        val freq = (launchCounts[packageName] ?: 0).coerceAtLeast(0)
+        val freqBoost = (freq * 2).coerceAtMost(18)
+        val recencyIdx = recentRanks[packageName]
+        val recencyBoost = if (recencyIdx != null) (14 - recencyIdx * 2).coerceAtLeast(2) else 0
+        return freqBoost + recencyBoost
     }
 
     fun filterByCategory(
@@ -124,21 +169,23 @@ object PhoneSearchEngine {
         acronym: String,
         ql: String,
     ): Int? {
-        if (nl == ql) return 100
-        if (nl.startsWith(ql)) return 90 - (nl.length - ql.length).coerceAtMost(20)
-        if (words.any { it.startsWith(ql) }) return 75
-        if (acronym.startsWith(ql) && ql.length >= 2) return 70
-        if (nl.contains(ql)) return 55
-        if (pl.contains(ql)) return 35
+        if (nl == ql) return 140
+        if (nl.startsWith(ql)) return 120 - (nl.length - ql.length).coerceAtMost(20)
+        val matchingWord = words.filter { it.startsWith(ql) }.minByOrNull { it.length }
+        if (matchingWord != null) return 95 - (matchingWord.length - ql.length).coerceAtMost(15)
+        if (ql.length >= 2 && acronym == ql) return 92
+        if (ql.length >= 2 && acronym.startsWith(ql)) return 88
+        if (nl.contains(ql)) return 66
+        if (pl.contains(ql)) return 40
         if (ql.length >= 3) {
             val maxDist = if (ql.length >= 5) 2 else 1
             val fullDist = damerauLevenshtein(ql, nl, maxDist)
-            if (fullDist <= maxDist) return (48 - fullDist * 10).coerceAtLeast(22)
+            if (fullDist <= maxDist) return (58 - fullDist * 10).coerceAtLeast(32)
             val bestWordDist = words.minOfOrNull { w ->
                 if (kotlin.math.abs(w.length - ql.length) > maxDist) maxDist + 1
                 else damerauLevenshtein(ql, w, maxDist)
             } ?: (maxDist + 1)
-            if (bestWordDist <= maxDist) return (44 - bestWordDist * 10).coerceAtLeast(20)
+            if (bestWordDist <= maxDist) return (54 - bestWordDist * 10).coerceAtLeast(28)
             if (isOrderedSubsequence(ql, nl)) return 26
         }
         return null
