@@ -26,6 +26,7 @@ log = logging.getLogger("hub.entrypoint")
 RESTART_BASE_DELAY_S = 2.0
 RESTART_MAX_DELAY_S = 60.0
 STABLE_UPTIME_RESET_S = 60.0
+SUPERVISOR_POLL_INTERVAL_S = 2.0
 
 
 @dataclass
@@ -125,7 +126,7 @@ def main() -> int:
                     child.started_at = now
                     child.next_restart_at = 0.0
                     child.restart_delay = min(child.restart_delay * 2.0, RESTART_MAX_DELAY_S)
-            time.sleep(1.0)
+            time.sleep(SUPERVISOR_POLL_INTERVAL_S)
     finally:
         for child in children:
             if child.proc.poll() is None:

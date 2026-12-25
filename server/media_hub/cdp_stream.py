@@ -85,7 +85,7 @@ async def handle_provider_login_stream(state: Any, websocket: WebSocket) -> None
     async def _fallback_loop() -> None:
         nonlocal last_frame_ts
         while not closed:
-            await asyncio.sleep(0.9)
+            await asyncio.sleep(1.5)
             if closed:
                 break
             if time.monotonic() - last_frame_ts > 1.0:

@@ -149,6 +149,7 @@ class DAGEngine:
         results: dict[str, Any] = {}
         running_tasks = self._running_tasks
         running_tasks.clear()
+        idle_backoff_s = 0.0
 
         while True:
             all_done = True
@@ -219,10 +220,13 @@ class DAGEngine:
                             n.error = "Unresolvable dependency or pipeline stall"
                             stuck = True
                 if stuck:
+                    idle_backoff_s = 0.0
                     continue
-                await asyncio.sleep(0.05)
+                idle_backoff_s = min(2.0, max(0.25, idle_backoff_s * 2.0))
+                await asyncio.sleep(idle_backoff_s)
                 continue
 
+            idle_backoff_s = 0.0
             done, _ = await asyncio.wait(running_tasks.values(), return_when=asyncio.FIRST_COMPLETED)
             for t in done:
                 for nid, task_ref in list(running_tasks.items()):
@@ -282,7 +286,8 @@ class DAGEngine:
                         self.dead_letter_queue.pop(0)
                     log.error("DAG Node %s moved to dead-letter queue: %s", node.task_id, node.error)
                     return
-                await asyncio.sleep(0.1)
+                backoff_s = min(5.0, 0.25 * (2 ** (node.retry_count - 1)))
+                await asyncio.sleep(backoff_s)
 
     def recover_dead_letters(self, reset_retries: bool = True) -> list[str]:
         """Re-queue nodes from the dead-letter queue for retry recovery."""

@@ -78,9 +78,7 @@ def is_allowlisted(rel_posix: str, full_path: Path | None = None) -> bool:
         return True
     if any(rel_posix.startswith(prefix) for prefix in ALLOWLIST_PREFIXES):
         return True
-    if "/assets/licenses/" in f"/{rel_posix}":
-        return True
-    return False
+    return "/assets/licenses/" in f"/{rel_posix}"
 
 
 def scan_file(path: Path, rel_posix: str) -> list[str]:

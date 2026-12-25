@@ -268,6 +268,7 @@ class AndroidOTAManager:
         """Restart systemd units and auto-rollback if health check fails within timeout."""
         await asyncio.to_thread(subprocess.run, ["systemctl", "restart", *units], check=False)
         deadline = time.monotonic() + timeout_seconds
+        delay = 1.5
         async with httpx.AsyncClient() as client:
             while time.monotonic() < deadline:
                 try:
@@ -276,7 +277,11 @@ class AndroidOTAManager:
                         return True
                 except httpx.HTTPError as exc:
                     _LOGGER.debug("OTA health check probe failed (%s): %s", health_url, exc)
-                await asyncio.sleep(1.0)
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                await asyncio.sleep(min(delay, remaining))
+                delay = min(delay * 1.5, 5.0)
         _LOGGER.error("OTA health check failed after %.0fs; rolling back", timeout_seconds)
         if self.rollback(previous_target):
             await asyncio.to_thread(subprocess.run, ["systemctl", "restart", *units], check=False)
