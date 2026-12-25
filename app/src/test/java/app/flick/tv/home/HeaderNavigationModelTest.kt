@@ -1,0 +1,75 @@
+package app.flick.tv.home
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HeaderNavigationModelTest {
+    private val allTabs = LauncherTab.entries.toList()
+
+    @Test
+    fun `smart grouping compresses all 11 tabs into 6 primary slots`() {
+        val slots = computeHeaderSlots(allTabs, selected = LauncherTab.ForYou, groupingEnabled = true)
+        assertEquals(6, slots.size)
+        assertEquals(
+            listOf("Start", "Media", "Music", "Home", "Hermes", "More"),
+            slots.map { it.label },
+        )
+        val media = slots.first { it.kind == HeaderSlotKind.MEDIA_HUB }
+        assertEquals(
+            listOf(LauncherTab.Movies, LauncherTab.Series, LauncherTab.Collections, LauncherTab.Seerr, LauncherTab.LiveTv),
+            media.subTabs,
+        )
+        val more = slots.first { it.kind == HeaderSlotKind.OVERFLOW }
+        assertEquals(listOf(LauncherTab.Agents, LauncherTab.Widgets), more.subTabs)
+    }
+
+    @Test
+    fun `media hub remembers last selected media tab and marks itself active`() {
+        val slots = computeHeaderSlots(
+            visibleTabs = allTabs,
+            selected = LauncherTab.Seerr,
+            groupingEnabled = true,
+            lastMediaTab = LauncherTab.Series,
+        )
+        val media = slots.first { it.kind == HeaderSlotKind.MEDIA_HUB }
+        assertTrue(media.isActive)
+        assertEquals(LauncherTab.Seerr, media.primaryTab)
+
+        val homeSelected = computeHeaderSlots(
+            visibleTabs = allTabs,
+            selected = LauncherTab.HomeAssistant,
+            groupingEnabled = true,
+            lastMediaTab = LauncherTab.Series,
+        )
+        val mediaAfter = homeSelected.first { it.kind == HeaderSlotKind.MEDIA_HUB }
+        assertFalse(mediaAfter.isActive)
+        assertEquals(LauncherTab.Series, mediaAfter.primaryTab)
+    }
+
+    @Test
+    fun `grouping respects disabled modular tabs and omits empty hubs`() {
+        val subset = listOf(LauncherTab.ForYou, LauncherTab.Music, LauncherTab.HomeAssistant)
+        val slots = computeHeaderSlots(subset, selected = LauncherTab.Music, groupingEnabled = true)
+        assertEquals(listOf("Start", "Music", "Home"), slots.map { it.label })
+        assertTrue(slots.none { it.kind == HeaderSlotKind.MEDIA_HUB })
+        assertTrue(slots.none { it.kind == HeaderSlotKind.OVERFLOW })
+    }
+
+    @Test
+    fun `cold start skeleton hides immediately when cached or live items exist`() {
+        assertTrue(shouldShowColdStartSkeleton(isLoading = true, hasItems = false))
+        assertFalse(shouldShowColdStartSkeleton(isLoading = true, hasItems = true))
+        assertFalse(shouldShowColdStartSkeleton(isLoading = false, hasItems = false))
+    }
+
+    @Test
+    fun `reconnect backoff doubles smoothly and caps at maxMs`() {
+        assertEquals(2_000L, computeReconnectBackoffMs(0))
+        assertEquals(4_000L, computeReconnectBackoffMs(1))
+        assertEquals(8_000L, computeReconnectBackoffMs(2))
+        assertEquals(60_000L, computeReconnectBackoffMs(10))
+        assertEquals(2_000L, computeReconnectBackoffMs(-3))
+    }
+}

@@ -62,26 +62,25 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.flick.tv.profiles.Profile
+import app.flick.tv.ui.components.horizontalFadingEdges
 import app.flick.tv.weather.WeatherReading
-import de.faserf.designsystem.dpad.SlidingFocusPillIndicator
 import de.faserf.designsystem.motion.FaserfMotion
 import de.faserf.common.M3ExpressiveTokens
-import de.faserf.designsystem.tokens.FaserfDarkColors
 
 enum class LauncherTab(val label: String, val icon: ImageVector) {
     ForYou("Start", Icons.Default.Home),
@@ -162,6 +161,7 @@ fun GoogleTvTopTabs(
     onCastClick: (() -> Unit)? = null,
     onOpenTvInputs: (() -> Unit)? = null,
     focusActiveTabTrigger: Int = 0,
+    smartGroupingEnabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val navAlpha by animateFloatAsState(if (isIdle) 0.55f else 1f, tween(if (isIdle) 420 else 120), label = "navAlpha")
@@ -182,269 +182,260 @@ fun GoogleTvTopTabs(
             }
         }
     }
-    val tabRequesters = remember { LauncherTab.entries.associateWith { FocusRequester() } }
-    val activeRequester = tabRequesters[selected] ?: FocusRequester.Default
-    val tabBounds = remember { mutableStateMapOf<LauncherTab, Pair<Dp, Dp>>() }
-    var focusedTab by remember { mutableStateOf<LauncherTab?>(null) }
-    val density = LocalDensity.current
+    var lastMediaTab by remember { mutableStateOf<LauncherTab?>(null) }
+    LaunchedEffect(selected) {
+        if (isMediaTab(selected)) lastMediaTab = selected
+    }
+    val headerSlots = remember(visibleTabs, selected, smartGroupingEnabled, lastMediaTab) {
+        computeHeaderSlots(visibleTabs, selected, groupingEnabled = smartGroupingEnabled, lastMediaTab = lastMediaTab)
+    }
+    val slotRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
+    fun requesterFor(id: String): FocusRequester = slotRequesters.getOrPut(id) { FocusRequester() }
+    val activeSlot = headerSlots.firstOrNull { it.isActive } ?: headerSlots.firstOrNull()
+    val activeRequester = activeSlot?.let { requesterFor(it.id) } ?: FocusRequester.Default
+    val stripState = rememberLazyListState()
+    var focusedSlotId by remember { mutableStateOf<String?>(null) }
+    var showOverflowMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(focusActiveTabTrigger) {
         if (focusActiveTabTrigger > 0) {
             runCatching { activeRequester.requestFocus() }
         }
     }
-    // Live tab switching when D-Pad moves focus across top tabs (no OK press needed).
-    LaunchedEffect(focusedTab) {
-        val target = focusedTab ?: return@LaunchedEffect
-        if (target != selected) {
-            kotlinx.coroutines.delay(85L)
-            if (focusedTab == target && target != selected) {
-                onSelect(target)
+    // Keep the active/focused tab scrolled cleanly inside the weighted LazyRow.
+    LaunchedEffect(activeSlot?.id, headerSlots.size) {
+        val idx = headerSlots.indexOfFirst { it.id == activeSlot?.id }
+        if (idx >= 0) runCatching { stripState.animateScrollToItem(idx) }
+    }
+    // Live tab switching when D-Pad moves focus across primary slots (skip overflow menu trigger).
+    LaunchedEffect(focusedSlotId) {
+        val fid = focusedSlotId ?: return@LaunchedEffect
+        val targetSlot = headerSlots.firstOrNull { it.id == fid } ?: return@LaunchedEffect
+        if (targetSlot.kind == HeaderSlotKind.OVERFLOW) return@LaunchedEffect
+        if (targetSlot.primaryTab != selected && !targetSlot.isActive) {
+            kotlinx.coroutines.delay(95L)
+            if (focusedSlotId == fid && targetSlot.primaryTab != selected) {
+                onSelect(targetSlot.primaryTab)
             }
         }
     }
 
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 84.dp)
-            .background(
-                Brush.verticalGradient(colorStops = topBarGradientStops(isScrolled)),
-            )
-            .padding(horizontal = 44.dp, vertical = 14.dp)
-            .onPreviewKeyEvent { event ->
-                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown && onMoveDown != null) {
-                    onMoveDown()
-                    true
-                } else false
-            }
-            .focusRestorer { activeRequester },
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .background(Brush.verticalGradient(colorStops = topBarGradientStops(isScrolled))),
     ) {
-        val pillTarget = tabBounds[focusedTab ?: selected]
-        Box(modifier = Modifier.graphicsLayer { alpha = navAlpha }) {
-            if (pillTarget != null) {
-                SlidingFocusPillIndicator(
-                    targetOffsetX = pillTarget.first,
-                    targetWidth = pillTarget.second,
-                    height = 38.dp,
-                    fillColor = if (focusedTab != null) Color(0xE6FFFFFF) else M3ExpressiveTokens.GlassHairline,
-                    borderColor = if (focusedTab != null) Color.White else Color(0x52FFFFFF),
-                )
-            }
-            Row(
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 76.dp)
+                .padding(horizontal = 36.dp, vertical = 12.dp)
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown && onMoveDown != null) {
+                        onMoveDown()
+                        true
+                    } else false
+                }
+                .focusRestorer { activeRequester },
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Left tab strip strictly weighted so right utility cluster (Settings + Clock) is NEVER clipped.
+            LazyRow(
+                state = stripState,
+                modifier = Modifier
+                    .weight(1f)
+                    .graphicsLayer { alpha = navAlpha }
+                    .horizontalFadingEdges(stripState, startFade = 12.dp, endFade = 28.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                visibleTabs.forEach { tab ->
-                    val isActive = tab == selected
-                    val isTabFocused = focusedTab == tab
+                itemsIndexed(headerSlots, key = { _, slot -> slot.id }) { _, slot ->
+                    val isSlotActive = slot.isActive
+                    val isSlotFocused = focusedSlotId == slot.id
+                    val bgColor by animateColorAsState(
+                        targetValue = when {
+                            isSlotFocused -> Color(0xE6FFFFFF)
+                            isSlotActive -> M3ExpressiveTokens.GlassHairline
+                            else -> Color.Transparent
+                        },
+                        animationSpec = FaserfMotion.tabPill(),
+                        label = "slotBg_${slot.id}",
+                    )
                     val labelColor by animateColorAsState(
                         targetValue = when {
-                            isTabFocused -> Color(0xFF0B1120)
-                            isActive -> Color.White
+                            isSlotFocused -> Color(0xFF0B1120)
+                            isSlotActive -> Color.White
                             else -> Color(0xB8E2E8F0)
                         },
                         animationSpec = FaserfMotion.tabPill(),
-                        label = "tabColor_${tab.name}",
+                        label = "slotColor_${slot.id}",
                     )
-                    val iconAlpha by animateFloatAsState(
-                        targetValue = if (isActive || isTabFocused) 1f else 0f,
-                        animationSpec = FaserfMotion.tabPill(),
-                        label = "tabIconAlpha_${tab.name}",
-                    )
-                    Surface(
-                        onClick = { onSelect(tab) },
-                        modifier = Modifier
-                            .height(38.dp)
-                            .focusRequester(tabRequesters.getValue(tab))
-                            .onGloballyPositioned { coords ->
-                                val offsetX = with(density) { coords.positionInParent().x.toDp() }
-                                val width = with(density) { coords.size.width.toDp() }
-                                val current = tabBounds[tab]
-                                if (current == null || kotlin.math.abs((current.first - offsetX).value) > 0.5f || kotlin.math.abs((current.second - width).value) > 0.5f) {
-                                    tabBounds[tab] = offsetX to width
-                                }
-                            }
-                            .onFocusChanged { f ->
-                                if (f.isFocused) focusedTab = tab
-                                else if (focusedTab == tab) focusedTab = null
+                    Box {
+                        Surface(
+                            onClick = {
+                                if (slot.kind == HeaderSlotKind.OVERFLOW) showOverflowMenu = true
+                                else onSelect(slot.primaryTab)
                             },
-                        shape = ClickableSurfaceDefaults.shape(CircleShape),
-                        colors = ClickableSurfaceDefaults.colors(
-                            containerColor = Color.Transparent,
-                            contentColor = labelColor,
-                            focusedContainerColor = Color.Transparent,
-                            focusedContentColor = Color(0xFF0B1120),
-                        ),
-                        border = ClickableSurfaceDefaults.border(
-                            border = Border.None,
-                            focusedBorder = Border.None,
-                        ),
-                        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
-                    ) {
-                        Row(
                             modifier = Modifier
                                 .height(38.dp)
-                                .padding(horizontal = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                .focusRequester(requesterFor(slot.id))
+                                .onFocusChanged { f ->
+                                    if (f.isFocused) focusedSlotId = slot.id
+                                    else if (focusedSlotId == slot.id) focusedSlotId = null
+                                },
+                            shape = ClickableSurfaceDefaults.shape(CircleShape),
+                            colors = ClickableSurfaceDefaults.colors(
+                                containerColor = bgColor,
+                                contentColor = labelColor,
+                                focusedContainerColor = Color(0xE6FFFFFF),
+                                focusedContentColor = Color(0xFF0B1120),
+                            ),
+                            border = ClickableSurfaceDefaults.border(
+                                border = if (isSlotActive && !isSlotFocused) Border(BorderStroke(0.8.dp, Color(0x52FFFFFF)), shape = CircleShape) else Border.None,
+                                focusedBorder = Border(BorderStroke(1.dp, Color.White), shape = CircleShape),
+                            ),
+                            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
                         ) {
-                            Icon(
-                                imageVector = tab.icon,
-                                contentDescription = if (isActive && !isTabFocused) tab.label else null,
-                                modifier = Modifier
-                                    .size(16.dp)
-                                    .graphicsLayer { alpha = if (isActive || isTabFocused) iconAlpha else 0.72f },
-                            )
-                            Text(
-                                text = tab.label,
-                                fontSize = 13.5.sp,
-                                fontWeight = if (isActive || isTabFocused) FontWeight.SemiBold else FontWeight.Medium,
-                                maxLines = 1,
-                            )
+                            Row(
+                                modifier = Modifier.height(38.dp).padding(horizontal = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    imageVector = slot.icon,
+                                    contentDescription = if (isSlotActive && !isSlotFocused) slot.label else null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    text = slot.label,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = if (isSlotActive || isSlotFocused) FontWeight.SemiBold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                                if (slot.kind == HeaderSlotKind.OVERFLOW) {
+                                    Icon(Icons.Default.ExpandMore, contentDescription = null, modifier = Modifier.size(15.dp))
+                                }
+                            }
+                        }
+                        if (slot.kind == HeaderSlotKind.OVERFLOW) {
+                            DropdownMenu(
+                                expanded = showOverflowMenu,
+                                onDismissRequest = { showOverflowMenu = false },
+                                modifier = Modifier.background(Color(0xF20F172A)),
+                            ) {
+                                slot.subTabs.forEach { extra ->
+                                    DropdownMenuItem(
+                                        text = { Text(extra.label, color = if (extra == selected) Color.White else Color(0xCBD5E1FF)) },
+                                        leadingIcon = { Icon(extra.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) },
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            onSelect(extra)
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
+            // Pinned right utility cluster: NEVER pushed off-screen.
+            Row(
+                modifier = Modifier.graphicsLayer { alpha = navAlpha },
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (showMiniPlayer && nowPlayingTitle.isNotBlank()) {
+                    HeaderNowPlayingPill(
+                        title = nowPlayingTitle,
+                        isPlaying = nowPlayingPlaying,
+                        onClick = onOpenNowPlaying,
+                        onCastClick = onCastClick,
+                    )
+                }
+                if (onOpenTvInputs != null) {
+                    MinimalIconButton(
+                        icon = Icons.Default.Input,
+                        desc = "HDMI / TV Inputs",
+                        onClick = onOpenTvInputs,
+                    )
+                }
+                Box {
+                    MinimalIconButton(
+                        icon = Icons.Default.Notifications,
+                        desc = "Notifications",
+                        onClick = onOpenNotifications,
+                    )
+                    if (notificationCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = (-3).dp, y = 3.dp)
+                                .size(16.dp)
+                                .clip(CircleShape)
+                                .background(M3ExpressiveTokens.AccentDanger),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                if (notificationCount > 9) "9+" else "$notificationCount",
+                                color = Color.White,
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+                MinimalIconButton(
+                    icon = Icons.Default.Settings,
+                    desc = "Settings",
+                    onClick = onOpenSettings,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            HomeClockHeader(
+                clock24 = clock24,
+                showWeather = showWeather,
+                weather = weather,
+                horizontalAlignment = Alignment.End,
+            )
         }
-        Spacer(Modifier.weight(1f))
-        Row(
-            modifier = Modifier.graphicsLayer { alpha = navAlpha },
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (showMiniPlayer && nowPlayingTitle.isNotBlank()) {
-                HeaderNowPlayingPill(
-                    title = nowPlayingTitle,
-                    isPlaying = nowPlayingPlaying,
-                    onClick = onOpenNowPlaying,
-                    onCastClick = onCastClick,
-                )
-            }
-            if (onOpenTvInputs != null) {
-                MinimalIconButton(
-                    icon = Icons.Default.Input,
-                    desc = "HDMI / TV Inputs",
-                    onClick = onOpenTvInputs,
-                )
-            }
-            Box {
-                MinimalIconButton(
-                    icon = Icons.Default.Notifications,
-                    desc = "Notifications",
-                    onClick = onOpenNotifications,
-                )
-                if (notificationCount > 0) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .offset(x = (-3).dp, y = 3.dp)
-                            .size(16.dp)
-                            .clip(CircleShape)
-                            .background(M3ExpressiveTokens.AccentDanger),
-                        contentAlignment = Alignment.Center,
+        // Contextual inline Media sub-bar when inside the grouped Media Hub.
+        val mediaHub = headerSlots.firstOrNull { it.kind == HeaderSlotKind.MEDIA_HUB && it.isActive }
+        if (mediaHub != null && mediaHub.subTabs.size > 1) {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth().padding(start = 36.dp, end = 36.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                itemsIndexed(mediaHub.subTabs, key = { _, sub -> sub.name }) { _, sub ->
+                    val active = sub == selected
+                    Surface(
+                        onClick = { onSelect(sub) },
+                        shape = ClickableSurfaceDefaults.shape(CircleShape),
+                        colors = ClickableSurfaceDefaults.colors(
+                            containerColor = if (active) Color(0x38FFFFFF) else Color(0x18FFFFFF),
+                            contentColor = if (active) Color.White else Color(0xB8E2E8F0),
+                            focusedContainerColor = Color(0xE6FFFFFF),
+                            focusedContentColor = Color(0xFF0B1120),
+                        ),
+                        border = ClickableSurfaceDefaults.border(
+                            border = if (active) Border(BorderStroke(0.8.dp, Color(0x70FFFFFF)), shape = CircleShape) else Border.None,
+                            focusedBorder = Border(BorderStroke(1.dp, Color.White), shape = CircleShape),
+                        ),
+                        modifier = Modifier.height(30.dp),
                     ) {
-                        Text(
-                            if (notificationCount > 9) "9+" else "$notificationCount",
-                            color = Color.White,
-                            fontSize = 8.5.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(sub.icon, contentDescription = null, modifier = Modifier.size(13.dp))
+                            Text(sub.label, fontSize = 11.5.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+                        }
                     }
                 }
             }
-            MinimalIconButton(
-                icon = Icons.Default.Settings,
-                desc = "Settings",
-                onClick = onOpenSettings,
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        // Always crisp 1.0f contrast borderless 46.sp clock
-        HomeClockHeader(
-            clock24 = clock24,
-            showWeather = showWeather,
-            weather = weather,
-            horizontalAlignment = Alignment.End,
-        )
-    }
-}
-
-@Composable
-private fun HeaderNowPlayingPill(
-    title: String,
-    isPlaying: Boolean,
-    onClick: () -> Unit,
-    onCastClick: (() -> Unit)? = null,
-) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Surface(
-            onClick = onClick,
-            shape = ClickableSurfaceDefaults.shape(CircleShape),
-            colors = ClickableSurfaceDefaults.colors(
-                containerColor = Color(0x40FFFFFF),
-                contentColor = Color.White,
-                focusedContainerColor = Color(0x66FFFFFF),
-                focusedContentColor = Color.White,
-            ),
-            border = ClickableSurfaceDefaults.border(
-                border = Border(BorderStroke(0.8.dp, Color(0x33FFFFFF)), shape = CircleShape),
-                focusedBorder = Border(BorderStroke(1.2.dp, Color.White), shape = CircleShape),
-            ),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
-            modifier = Modifier.height(34.dp).widthIn(max = 176.dp),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 11.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    if (isPlaying) Icons.Default.MusicNote else Icons.Default.Pause,
-                    contentDescription = "Open Now Playing",
-                    tint = if (isPlaying) FaserfDarkColors.Info else Color(0xDCE2E8F0),
-                    modifier = Modifier.size(15.dp),
-                )
-                Text(
-                    title,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (onCastClick != null) {
-            MinimalIconButton(
-                icon = Icons.Default.Cast,
-                desc = "Cast to device",
-                onClick = onCastClick,
-            )
-        }
-    }
-}
-
-@Composable
-private fun MinimalIconButton(icon: ImageVector, desc: String, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(CircleShape),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.Transparent,
-            contentColor = Color(0xDCE2E8F0),
-            focusedContainerColor = Color(0x33FFFFFF),
-            focusedContentColor = Color.White,
-        ),
-        border = ClickableSurfaceDefaults.border(
-            focusedBorder = Border(BorderStroke(1.dp, Color(0x66FFFFFF)), shape = CircleShape),
-        ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
-        modifier = Modifier.size(38.dp),
-    ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = desc, modifier = Modifier.size(20.dp))
         }
     }
 }

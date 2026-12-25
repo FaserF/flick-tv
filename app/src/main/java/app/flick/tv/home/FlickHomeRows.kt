@@ -46,6 +46,7 @@ import de.faserf.common.SeerrWallpaperItem
 import de.faserf.common.SmartFeedAction
 import de.faserf.common.SmartFeedCard
 import de.faserf.designsystem.glass.SkeletonAppRow
+import de.faserf.designsystem.glass.SkeletonMediaRow
 import de.faserf.mediahub.SeerrDiscoverItem
 import de.faserf.plugin.PluginShelf
 import de.faserf.videohub.VideoHomeFeedRow
@@ -207,7 +208,7 @@ internal fun LazyListScope.renderFlickHomeRows(
                             }
                         }
                     }
-                    if (ctx.state.loading && ctx.appsEmpty) SkeletonAppRow(count = 7, tileWidth = appWidth, horizontalPadding = ctx.rowStartPad)
+                    if (shouldShowColdStartSkeleton(ctx.state.loading, !ctx.appsEmpty)) SkeletonAppRow(count = 7, tileWidth = appWidth, horizontalPadding = ctx.rowStartPad)
                     if (!ctx.state.loading && ctx.child && ctx.displayedApps.isEmpty()) {
                         Text(stringResource(R.string.ui_no_allowed_apps), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = ctx.rowStartPad))
                     }
@@ -233,9 +234,15 @@ internal fun LazyListScope.renderFlickHomeRows(
                     }
                 }
             }
-            "continue_watching" -> if (!ctx.child && ctx.state.settings.showContinue && ctx.state.continueItems.isNotEmpty()) {
-                item(key = "continue-watching") {
-                    MediaContinueRow("Continue watching", ctx.state.continueItems, "show:", "continue_watching", ctx.continueScroll, rowAlpha, rowVPad, headerSizeSp, headerWeight, headerAlpha, mediaWidth, rowStyle.cardFocusedScale, ctx)
+            "continue_watching" -> if (!ctx.child && ctx.state.settings.showContinue) {
+                if (ctx.state.continueItems.isNotEmpty()) {
+                    item(key = "continue-watching") {
+                        MediaContinueRow("Continue watching", ctx.state.continueItems, "show:", "continue_watching", ctx.continueScroll, rowAlpha, rowVPad, headerSizeSp, headerWeight, headerAlpha, mediaWidth, rowStyle.cardFocusedScale, ctx)
+                    }
+                } else if (shouldShowColdStartSkeleton(ctx.state.loading, hasItems = false)) {
+                    item(key = "continue-watching-skeleton") {
+                        SkeletonMediaRow(count = 5, cardWidth = mediaWidth, horizontalPadding = ctx.rowStartPad, modifier = Modifier.padding(vertical = rowVPad))
+                    }
                 }
             }
             "jellyfin_recs" -> if (!ctx.child && ctx.jellyfinRecs.isNotEmpty()) {

@@ -80,3 +80,27 @@ html[data-faserf-theme="oled"] body {
   animation: none !important;
   transition: none !important;
 }
+
+@keyframes sh-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.sh-skeleton {
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklch, var(--faserf-surface-2, #1e293b) 88%, transparent) 25%,
+    color-mix(in oklch, var(--faserf-surface-3, #334155) 75%, transparent) 50%,
+    color-mix(in oklch, var(--faserf-surface-2, #1e293b) 88%, transparent) 75%
+  );
+  background-size: 200% 100%;
+  animation: sh-shimmer 1.6s ease-in-out infinite;
+  border-radius: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sh-skeleton {
+    animation: none;
+    background: var(--faserf-surface-2, #1e293b);
+  }
+}
