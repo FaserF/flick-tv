@@ -66,12 +66,13 @@ import de.faserf.common.MusicRecItem
 import de.faserf.common.MusicRecShelf
 import de.faserf.common.SmartMusicDiscovery
 import de.faserf.common.SmartMusicRecommendationEngine
-import de.faserf.designsystem.components.TvStreamerAmbientBackdrop
-import de.faserf.designsystem.components.TvStreamerCategoryHeader
-import de.faserf.designsystem.components.TvStreamerPillTabBar
-import de.faserf.designsystem.components.TvStreamerTabItem
-import de.faserf.designsystem.tokens.FaserfTvTokens
 import de.faserf.mediacore.sync.PlaybackTrack
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme as M3MaterialTheme
+import de.faserf.designsystem.shell.FaserfMediaShell
+import de.faserf.designsystem.shell.FaserfVirtualTab
+import de.faserf.designsystem.shell.MediaSourceOption
 import de.faserf.mediahub.cast.MusicCastBar
 import de.faserf.mediahub.cast.MusicCastPickerDialog
 import de.faserf.mediahub.controller.FaserfPlaybackController
@@ -227,117 +228,159 @@ fun MusicAudioTvScreen(
         }
     }
 
-    TvStreamerAmbientBackdrop(accentColor = ui.palette.vibrant) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(start = 44.dp, end = 44.dp, top = topContentInset + 14.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            val subtitle = ui.statusMessage.ifBlank {
-                "${ui.activeProviderFilter.label} • ${ui.musicBitratePreset.label} • ${ui.transitionStyle.name} • EQ ${ui.eqPreset.name}"
-            }
-            TvStreamerCategoryHeader(
-                title = stringResource(R.string.media_music_audio),
-                subtitle = subtitle,
-                statusPill = ui.activeProviderFilter.label,
-                accentColor = FaserfDarkColors.Info,
-                trailingContent = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            onClick = { showCastPicker = true },
-                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                            colors = ClickableSurfaceDefaults.colors(
-                                containerColor = Color(0x661C1C22),
-                                contentColor = M3ExpressiveTokens.AccentPrimary,
-                                focusedContainerColor = FaserfTvTokens.FocusFill,
-                                focusedContentColor = FaserfTvTokens.FocusInverseText,
-                            ),
-                        ) {
-                            Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Cast, "Cast", modifier = Modifier.size(15.dp))
-                                Text("Cast", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        ActionChip(if (ui.shuffle) "Shuffle: ON" else "Shuffle", selected = ui.shuffle) { controller.toggleShuffle() }
-                        ActionChip("Repeat: ${ui.repeatMode}", selected = ui.repeatMode != "off") { controller.cycleRepeatMode() }
-                        if (ui.track != null) {
-                            val liked = ui.track?.id?.let { it in ui.likedTrackIds } == true
-                            ActionChip(if (liked) "Liked" else "Like", selected = liked) { controller.toggleLikeTrack() }
-                        }
-                        ActionChip("Now Playing", selected = true) { showFullNowPlaying = true }
+    val musicAccent = Color(0xFF10B981)
+    val sidebarTabs = remember {
+        listOf(
+            FaserfVirtualTab(MusicTvSection.Shelves.name, "For You", Icons.Default.Home),
+            FaserfVirtualTab(MusicTvSection.Library.name, "Library", Icons.Default.LibraryMusic),
+            FaserfVirtualTab(MusicTvSection.Radio.name, "Radio", Icons.Default.Radio),
+            FaserfVirtualTab(MusicTvSection.Server.name, "Jellyfin", Icons.Default.Storage),
+            FaserfVirtualTab(MusicTvSection.AudioLab.name, "Audio Lab", Icons.Default.Equalizer),
+            FaserfVirtualTab(MusicTvSection.Search.name, "Search", Icons.Default.Search),
+        )
+    }
+    val sources = remember {
+        MusicProviderFilter.entries.map { f ->
+            MediaSourceOption(
+                id = f.name,
+                label = f.shortLabel,
+                subtitle = "",
+                accentColor = when (f) {
+                    MusicProviderFilter.SPOTIFY -> Color(0xFF22C55E)
+                    MusicProviderFilter.YOUTUBE_MUSIC -> Color(0xFFEF4444)
+                    MusicProviderFilter.JELLYFIN_EMBY -> Color(0xFFA855F7)
+                    else -> musicAccent
+                },
+            )
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize().padding(top = topContentInset)) {
+        FaserfMediaShell(
+            title = stringResource(R.string.media_music_title),
+            accentColor = musicAccent,
+            isTv = true,
+            onBack = onBackHome,
+            tabs = sidebarTabs,
+            selectedTabId = when (section) {
+                MusicTvSection.Local, MusicTvSection.Extensions, MusicTvSection.Together -> MusicTvSection.Shelves.name
+                else -> section.name
+            },
+            onSelectTab = { id ->
+                section = MusicTvSection.entries.firstOrNull { it.name == id } ?: MusicTvSection.Shelves
+            },
+            sources = sources,
+            selectedSourceId = ui.activeProviderFilter.name,
+            onSelectSource = { name ->
+                val filter = MusicProviderFilter.entries.firstOrNull { it.name == name } ?: MusicProviderFilter.ALL
+                controller.setProviderFilter(filter)
+                if (filter == MusicProviderFilter.JELLYFIN_EMBY) section = MusicTvSection.Server
+            },
+            sourceSheetTitle = "Music source",
+            isSyncing = ui.isLoadingCatalog,
+            actions = {
+                IconButton(onClick = { showCastPicker = true }) {
+                    androidx.compose.material3.Icon(Icons.Default.Cast, contentDescription = "Cast", tint = M3MaterialTheme.colorScheme.onSurface)
+                }
+                IconButton(onClick = { controller.toggleShuffle() }) {
+                    androidx.compose.material3.Icon(
+                        Icons.Default.Shuffle,
+                        contentDescription = if (ui.shuffle) "Shuffle on" else "Shuffle off",
+                        tint = if (ui.shuffle) musicAccent else M3MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                if (ui.track != null) {
+                    IconButton(onClick = { showFullNowPlaying = true }) {
+                        androidx.compose.material3.Icon(Icons.Default.PlayArrow, contentDescription = "Now Playing", tint = musicAccent)
                     }
-                },
-            )
-
-            MusicCastBar(bridge = controller.castBridge, onOpenPicker = { showCastPicker = true })
-
-            MusicProviderFilterBar(
-                selected = ui.activeProviderFilter,
-                onSelect = { filter ->
-                    controller.setProviderFilter(filter)
-                    if (filter == MusicProviderFilter.JELLYFIN_EMBY) section = MusicTvSection.Server
-                },
-            )
-
-            TvStreamerPillTabBar(
-                tabs = MusicTvSection.entries.map { TvStreamerTabItem(it.name, it.label) },
-                selectedIndex = section.ordinal,
-                onSelect = { idx ->
-                    val item = MusicTvSection.entries[idx]
-                    if (item == MusicTvSection.NowPlaying) showFullNowPlaying = true else section = item
-                },
-                firstTabFocusRequester = entryFocus,
-            )
-
-            when (section) {
-                MusicTvSection.Shelves, MusicTvSection.Library -> ShelvesAndLibrarySection(
-                    ui = ui,
-                    isLibrary = section == MusicTvSection.Library,
-                    onRetry = controller::refreshHomeAndLibrary,
-                    onOpenQrLogin = onOpenQrLogin,
-                    onPlay = { t, q -> controller.playTrack(t, q); showFullNowPlaying = true },
-                    discovery = discovery,
-                    aiPlaylistShelf = aiPlaylistShelf,
-                    activeMood = activeMood,
-                    isGeneratingMood = isGeneratingMood,
-                    onSelectMood = ::triggerMoodMix,
-                    onRecFocused = { focusedRec = it },
-                    onPlayRec = ::playRecItem,
-                    heroContent = {
-                        MusicHeroSpotlight(
-                            item = focusedRec ?: discovery?.hero,
-                            activeMood = activeMood,
-                            sourceLabel = discovery?.source.orEmpty(),
-                            statusNote = heroStatus,
-                            isGenerating = isGeneratingMood,
-                            onPlayMix = ::playRecItem,
-                            onSearchNative = ::searchNativeItem,
-                            onGenerateMoodMix = { triggerMoodMix(activeMood) },
-                        )
-                    },
+                }
+            },
+            overflowMenuContent = { dismiss ->
+                DropdownMenuItem(
+                    leadingIcon = { androidx.compose.material3.Icon(if (ui.repeatMode == "one") Icons.Default.RepeatOne else Icons.Default.Repeat, null) },
+                    text = { androidx.compose.material3.Text("Repeat: ${ui.repeatMode}") },
+                    onClick = { dismiss(); controller.cycleRepeatMode() },
                 )
-                MusicTvSection.Radio -> RadioTvSection(ui, controller) { t, q ->
-                    controller.playTrack(t, q)
-                    showFullNowPlaying = true
+                DropdownMenuItem(
+                    leadingIcon = { androidx.compose.material3.Icon(Icons.Default.Folder, null) },
+                    text = { androidx.compose.material3.Text("Local Files") },
+                    onClick = { dismiss(); section = MusicTvSection.Local },
+                )
+                DropdownMenuItem(
+                    leadingIcon = { androidx.compose.material3.Icon(Icons.Default.Extension, null) },
+                    text = { androidx.compose.material3.Text("Extensions & Plugins") },
+                    onClick = { dismiss(); section = MusicTvSection.Extensions },
+                )
+                DropdownMenuItem(
+                    leadingIcon = { androidx.compose.material3.Icon(Icons.Default.Groups, null) },
+                    text = { androidx.compose.material3.Text("Listen Together") },
+                    onClick = { dismiss(); section = MusicTvSection.Together },
+                )
+                DropdownMenuItem(
+                    leadingIcon = { androidx.compose.material3.Icon(Icons.Default.PlayArrow, null) },
+                    text = { androidx.compose.material3.Text("Pair Media Hub QR") },
+                    onClick = { dismiss(); onOpenQrLogin() },
+                )
+            },
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+            ) {
+                Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MusicCastBar(bridge = controller.castBridge, onOpenPicker = { showCastPicker = true })
+                    when (section) {
+                        MusicTvSection.Shelves, MusicTvSection.Library -> ShelvesAndLibrarySection(
+                            ui = ui,
+                            isLibrary = section == MusicTvSection.Library,
+                            onRetry = controller::refreshHomeAndLibrary,
+                            onOpenQrLogin = onOpenQrLogin,
+                            onPlay = { t, q -> controller.playTrack(t, q); showFullNowPlaying = true },
+                            discovery = discovery,
+                            aiPlaylistShelf = aiPlaylistShelf,
+                            activeMood = activeMood,
+                            isGeneratingMood = isGeneratingMood,
+                            onSelectMood = ::triggerMoodMix,
+                            onRecFocused = { focusedRec = it },
+                            onPlayRec = ::playRecItem,
+                            heroContent = {
+                                MusicHeroSpotlight(
+                                    item = focusedRec ?: discovery?.hero,
+                                    activeMood = activeMood,
+                                    sourceLabel = discovery?.source.orEmpty(),
+                                    statusNote = heroStatus,
+                                    isGenerating = isGeneratingMood,
+                                    onPlayMix = ::playRecItem,
+                                    onSearchNative = ::searchNativeItem,
+                                    onGenerateMoodMix = { triggerMoodMix(activeMood) },
+                                )
+                            },
+                        )
+                        MusicTvSection.Radio -> RadioTvSection(ui, controller) { t, q ->
+                            controller.playTrack(t, q)
+                            showFullNowPlaying = true
+                        }
+                        MusicTvSection.Local -> LocalTvSection(ui, controller) { t, q ->
+                            controller.playTrack(t, q)
+                            showFullNowPlaying = true
+                        }
+                        MusicTvSection.Server -> JellyfinEmbyMusicTvSection(ui, controller) { t, q ->
+                            controller.playTrack(t, q)
+                            showFullNowPlaying = true
+                        }
+                        MusicTvSection.Search -> SearchSection(ui, controller) { t, q -> controller.playTrack(t, q); showFullNowPlaying = true }
+                        MusicTvSection.Extensions -> if (configStore != null) {
+                            de.faserf.mediahub.ui.MusicExtensionsStoreView(configStore = configStore)
+                        } else {
+                            ExtensionsSection(ui, controller, onOpenAdminWeb)
+                        }
+                        MusicTvSection.AudioLab -> AudioLabSection(ui, controller, configStore)
+                        MusicTvSection.Together -> TogetherSection(ui, controller)
+                        MusicTvSection.NowPlaying -> Unit
+                    }
                 }
-                MusicTvSection.Local -> LocalTvSection(ui, controller) { t, q ->
-                    controller.playTrack(t, q)
-                    showFullNowPlaying = true
-                }
-                MusicTvSection.Server -> JellyfinEmbyMusicTvSection(ui, controller) { t, q ->
-                    controller.playTrack(t, q)
-                    showFullNowPlaying = true
-                }
-                MusicTvSection.Search -> SearchSection(ui, controller) { t, q -> controller.playTrack(t, q); showFullNowPlaying = true }
-                MusicTvSection.Extensions -> if (configStore != null) {
-                    de.faserf.mediahub.ui.MusicExtensionsStoreView(configStore = configStore)
-                } else {
-                    ExtensionsSection(ui, controller, onOpenAdminWeb)
-                }
-                MusicTvSection.AudioLab -> AudioLabSection(ui, controller, configStore)
-                MusicTvSection.Together -> TogetherSection(ui, controller)
-                MusicTvSection.NowPlaying -> Unit
             }
         }
 

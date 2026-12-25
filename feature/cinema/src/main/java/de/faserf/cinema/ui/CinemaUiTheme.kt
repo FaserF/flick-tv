@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -83,13 +84,18 @@ fun CinemaPosterCard(
             .tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(14.dp), baseFill = CinemaColors.SurfaceGlass)
             .clickable(onClick = onClick),
     ) {
-        Box(modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)),
+        ) {
             val ctx = LocalContext.current
             AsyncImage(
                 model = CinemaImageSizing.imageRequest(ctx, item.primaryImageUrl, widthPx = 320, heightPx = 480),
                 contentDescription = item.name,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f),
+                modifier = Modifier.fillMaxSize(),
             )
             Box(
                 modifier = Modifier
