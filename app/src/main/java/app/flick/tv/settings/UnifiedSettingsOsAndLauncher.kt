@@ -306,6 +306,8 @@ internal fun buildOsAndLauncherSections(
                     buildPwaManagerEntry(onOpenPwaManager),
                     buildHaAppBuilderEntry(context),
                     buildCompanionIntegrationsSubPage(context),
+                    buildButtonMapperSubPage(context, onMessage),
+                    buildSpotifyConnectSubPage(context, onMessage),
                     buildNotificationBlockerEntry(context),
                     buildPrivateDnsEntry(context),
                 ),

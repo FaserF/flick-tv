@@ -350,6 +350,7 @@ class FaserfEcosystemHost(private val context: Context) {
             if (castReceiverServer?.isRunning == true) {
                 runCatching { castDiscovery.start() }
                 runCatching { universalHandoff.startDiscovery() }
+                runCatching { de.faserf.mediahub.cast.SpotifyConnectReceiverManager.get(context) { configStore.current.deviceName }.start() }
             }
         } else {
             haLiveRepo.pause()

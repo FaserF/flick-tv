@@ -108,6 +108,8 @@ internal fun buildPhoneHomeSection(
                     buildPwaManagerEntry(onOpenPwaManager, phoneOnly),
                     buildHaAppBuilderEntry(context, phoneOnly),
                     buildCompanionIntegrationsSubPage(context, phoneOnly),
+                    buildButtonMapperSubPage(context, onMessage, phoneOnly),
+                    buildSpotifyConnectSubPage(context, onMessage, phoneOnly),
                     SettingsEntry.SubPage(
                         id = "sub_launcher_notif_dns", title = "Notifications & Private DNS",
                         summary = "Notification Blocker & DoT Private DNS quick toggles",

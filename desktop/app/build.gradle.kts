@@ -91,6 +91,12 @@ dependencies {
 
     // mDNS discovery & advertisement for _faserf-cast._tcp.local.
     implementation("org.jmdns:jmdns:3.5.12")
+    implementation("xyz.gianlu.librespot:librespot-player:1.6.5") {
+        exclude(group = "org.apache.logging.log4j")
+    }
+    implementation("xyz.gianlu.librespot:librespot-lib:1.6.5") {
+        exclude(group = "org.apache.logging.log4j")
+    }
 
     // Async HTTP client & JSON for updater, Media Hub multi-provider music, and TV companion remote.
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

@@ -61,6 +61,15 @@ android {
     }
     packaging {
         jniLibs { useLegacyPackaging = false }
+        resources {
+            excludes += setOf(
+                "META-INF/INDEX.LIST",
+                "META-INF/DEPENDENCIES",
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*",
+                "META-INF/io.netty.versions.properties",
+            )
+        }
     }
     buildFeatures { compose = true; buildConfig = true }
     composeCompiler {

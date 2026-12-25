@@ -88,7 +88,7 @@ ElevationRequired=Smart Home Launcher is installed in %1, which requires adminis
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "autostart"; Description: "Start Smart Home Launcher minimized with Windows"; GroupDescription: "Windows Integration:"; Flags: unchecked
+Name: "autostart"; Description: "Start Smart Home Launcher minimized with Windows"; GroupDescription: "Windows Integration:"
 Name: "firewall"; Description: "Allow Phone Link & Companion ports in Windows Firewall (TCP 8765/8766, UDP 5353)"; GroupDescription: "Windows Integration:"; Flags: unchecked
 
 [InstallDelete]
@@ -128,6 +128,7 @@ var
   UninstallPath: String;
   ResultCode: Integer;
 begin
+  RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'HermesSuperApp');
   if not RegQueryStringValue(HKCU, LegacyHermesSubkey, 'QuietUninstallString', UninstallPath) then
     if not RegQueryStringValue(HKCU, LegacyHermesSubkey, 'UninstallString', UninstallPath) then
       if not RegQueryStringValue(HKLM, LegacyHermesSubkey, 'QuietUninstallString', UninstallPath) then

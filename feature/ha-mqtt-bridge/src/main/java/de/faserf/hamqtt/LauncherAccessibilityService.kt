@@ -2,10 +2,14 @@ package de.faserf.hamqtt
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.app.UiModeManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Path
 import android.os.Bundle
+import android.os.PowerManager
+import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
@@ -61,13 +65,105 @@ class LauncherAccessibilityService : AccessibilityService() {
                     foregroundPackage = pkg
                     onForegroundChanged?.invoke(pkg)
                     AutomationRuntimeBridge.dispatchForegroundApp(pkg)
-                    maybeOverrideStockLauncher(pkg)
+                    if (!maybeInterceptOemButton(pkg)) {
+                        maybeOverrideStockLauncher(pkg)
+                    }
                 }
                 checkInputFocusState()
             }
             AccessibilityEvent.TYPE_VIEW_FOCUSED,
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
             -> checkInputFocusState()
+        }
+    }
+
+    override fun onKeyEvent(event: KeyEvent?): Boolean {
+        if (event == null) return false
+        val cfg = ButtonMapperStore.load(this)
+        if (!cfg.enabled && !buttonMapperEngine.isRecording) return false
+        val isDown = event.action == KeyEvent.ACTION_DOWN
+        val ctx = buildEvalContext()
+        val matched = buttonMapperEngine.onKeyEvent(
+            config = cfg,
+            keyCode = event.keyCode,
+            scanCode = event.scanCode,
+            isDown = isDown,
+            repeatCount = event.repeatCount,
+            nowMs = System.currentTimeMillis(),
+            ctx = ctx,
+            deviceName = event.device?.name.orEmpty(),
+        ) ?: return buttonMapperEngine.isRecording && isDown
+        executeButtonAction(matched.action)
+        return true
+    }
+
+    private fun buildEvalContext(): ButtonEvalContext {
+        val uiMode = getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+        val isTv = uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val screenOn = pm?.isInteractive ?: true
+        return ButtonEvalContext(
+            foregroundPackage = foregroundPackage,
+            isTv = isTv,
+            screenOn = screenOn,
+        )
+    }
+
+    private fun maybeInterceptOemButton(pkg: String): Boolean {
+        val cfg = ButtonMapperStore.load(this)
+        if (!cfg.enabled) return false
+        val matched = buttonMapperEngine.onWindowPackageChanged(
+            config = cfg,
+            pkg = pkg,
+            nowMs = System.currentTimeMillis(),
+            ctx = buildEvalContext(),
+        ) ?: return false
+        executeButtonAction(matched.action)
+        return true
+    }
+
+    private fun executeButtonAction(action: ButtonAction) {
+        when (action.kind) {
+            ButtonActionKind.LAUNCH_CHAIN -> {
+                val target = ButtonMapperEngine.resolveLaunchTarget(action.launchTargets) { pkg ->
+                    packageManager.getLaunchIntentForPackage(pkg) != null ||
+                        packageManager.getLeanbackLaunchIntentForPackage(pkg) != null
+                } ?: return
+                if (target.startsWith("virtual:")) {
+                    val overlayKey = target.removePrefix("virtual:")
+                    val deepLink = Intent(
+                        Intent.ACTION_VIEW,
+                        android.net.Uri.parse("faserf-app://$overlayKey"),
+                    ).apply {
+                        setPackage(packageName)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    }
+                    runCatching { startActivity(deepLink) }
+                } else if (target.startsWith("package:")) {
+                    val pkg = target.removePrefix("package:")
+                    buttonMapperEngine.allowPackageTemporarily(pkg, System.currentTimeMillis(), 15_000L)
+                    val launch = packageManager.getLeanbackLaunchIntentForPackage(pkg)
+                        ?: packageManager.getLaunchIntentForPackage(pkg)
+                    if (launch != null) {
+                        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        runCatching { startActivity(launch) }
+                    }
+                }
+            }
+            ButtonActionKind.SYSTEM_ACTION -> performGlobalKey(action.systemAction)
+            ButtonActionKind.CUSTOM_INTENT -> {
+                if (action.intentUri.isNotBlank()) {
+                    runCatching {
+                        val intent = Intent.parseUri(action.intentUri, Intent.URI_INTENT_SCHEME).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(intent)
+                    }
+                }
+            }
+            ButtonActionKind.HA_SERVICE,
+            ButtonActionKind.REMAP_KEY,
+            -> onButtonActionRequested?.invoke(action)
         }
     }
 
@@ -192,6 +288,11 @@ class LauncherAccessibilityService : AccessibilityService() {
         @Volatile
         var instance: LauncherAccessibilityService? = null
             private set
+
+        val buttonMapperEngine = ButtonMapperEngine()
+
+        @Volatile
+        var onButtonActionRequested: ((ButtonAction) -> Unit)? = null
 
         @Volatile
         private var temporaryBypassUntilMs: Long = 0L

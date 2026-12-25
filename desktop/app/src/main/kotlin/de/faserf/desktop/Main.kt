@@ -75,6 +75,10 @@ fun main(args: Array<String>) {
     }
 
     val controller = DesktopAppController()
+    val spotifyConnect = de.faserf.desktop.audio.DesktopSpotifyConnectReceiver(
+        dataDir = DesktopCache.dataDirectory().toFile(),
+        deviceNameProvider = { "Smart Home Launcher PC" },
+    )
     val controlServer = if (!controlApiEnabled) null else {
         val target = DesktopControlTarget(controller)
         val dispatcher = ControlDispatcher(target)
@@ -156,6 +160,7 @@ fun main(args: Array<String>) {
                     controller.start(initialDeepLink = initialLink)
                 }
                 controller.phoneLink.startDiscovery()
+                spotifyConnect.start()
                 launch {
                     controller.clipboardSync.history.collect { entries ->
                         tray.updateClipboardHistoryItems(entries.map { it.text })
@@ -164,6 +169,7 @@ fun main(args: Array<String>) {
             }
             DisposableEffect(Unit) {
                 onDispose {
+                    spotifyConnect.stop()
                     controlServer?.close()
                     tray.close()
                     controller.close()
@@ -176,6 +182,7 @@ fun main(args: Array<String>) {
             )
         }
     } finally {
+        runCatching { spotifyConnect.stop() }
         runCatching { controlServer?.close() }
         runCatching { tray.close() }
         runCatching { controller.close() }

@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.Intent
 import de.faserf.feature.privatedns.PrivateDnsTileController
 import de.faserf.feature.privatedns.PrivateDnsTileMode
+import de.faserf.hamqtt.ButtonMapperStore
 import de.faserf.hamqtt.LauncherNotificationListenerService
+import de.faserf.mediahub.cast.SpotifyConnectReceiverManager
 import de.faserf.hamqtt.NotificationHideRule
 import de.faserf.hamqtt.NotificationHideStrategy
 import de.faserf.hamqtt.NotificationHiderStore
@@ -140,6 +142,43 @@ internal object ExtraFeatureDebugCommands {
                 .put("body_preview", draft.body.take(400))
                 .put("has_raw_token", draft.body.contains(syntheticToken))
                 .put("has_raw_ip", draft.body.contains(syntheticIp))
+        }
+        "button_mapper_status" -> {
+            val cfg = ButtonMapperStore.load(context)
+            JSONObject()
+                .put("ok", true)
+                .put("enabled", cfg.enabled)
+                .put("rules_count", cfg.rules.size)
+                .put("config", cfg.toJson())
+        }
+        "button_mapper_set_enabled" -> {
+            val enabled = intent.getBooleanExtra("enabled", false)
+            val cfg = ButtonMapperStore.setEnabled(context, enabled)
+            JSONObject().put("ok", true).put("enabled", cfg.enabled).put("rules_count", cfg.rules.size)
+        }
+        "button_mapper_apply_preset" -> {
+            val preset = intent.getStringExtra("preset").orEmpty().ifBlank { "tcl_smart_tv_pro" }
+            val enable = intent.getBooleanExtra("enable", true)
+            val cfg = ButtonMapperStore.applyPreset(context, preset, enable)
+            JSONObject().put("ok", true).put("preset", preset).put("enabled", cfg.enabled).put("rules_count", cfg.rules.size)
+        }
+        "spotify_connect_status" -> {
+            val mgr = SpotifyConnectReceiverManager.get(context)
+            val st = mgr.state.value
+            JSONObject()
+                .put("ok", true)
+                .put("enabled", st.enabled)
+                .put("running", st.running)
+                .put("device_name", st.deviceName)
+                .put("device_type", st.deviceType)
+                .put("connected_user", st.connectedUser)
+                .put("last_error", st.lastError)
+        }
+        "spotify_connect_toggle" -> {
+            val mgr = SpotifyConnectReceiverManager.get(context)
+            val enabled = intent.getBooleanExtra("enabled", !mgr.isEnabled())
+            mgr.setEnabled(enabled)
+            JSONObject().put("ok", true).put("enabled", enabled)
         }
         else -> null
     }

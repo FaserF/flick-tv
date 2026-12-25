@@ -100,6 +100,37 @@ fun SettingsView(state: DesktopUiState, controller: DesktopAppController) {
 
         de.faserf.desktop.style.DesktopWallpaperStylePanel()
 
+        if (de.faserf.desktop.windows.WindowsAutostart.isWindows()) {
+            var autostartEnabled by remember { mutableStateOf(de.faserf.desktop.windows.WindowsAutostart.isEnabled()) }
+            var autostartCmd by remember { mutableStateOf(de.faserf.desktop.windows.WindowsAutostart.currentCommand().orEmpty()) }
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Start minimized with Windows", fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
+                        Text(
+                            if (autostartEnabled && autostartCmd.isNotBlank()) "Autostart active: $autostartCmd"
+                            else "Launch Smart Home Launcher in the system tray when signing in",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = DesktopColors.TextMuted,
+                        )
+                    }
+                    Switch(
+                        checked = autostartEnabled,
+                        onCheckedChange = { enabled ->
+                            if (de.faserf.desktop.windows.WindowsAutostart.setEnabled(enabled)) {
+                                autostartEnabled = enabled
+                                autostartCmd = de.faserf.desktop.windows.WindowsAutostart.currentCommand().orEmpty()
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
         GlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(tr("desk_language_title"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
