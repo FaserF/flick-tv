@@ -55,6 +55,7 @@ concurrency:
 permissions:
   contents: read
   actions: read
+  packages: read
 
 jobs:
   build-windows-e2e:
@@ -84,6 +85,9 @@ jobs:
       - name: Build Windows Desktop Installer for E2E
         working-directory: smarthome-launcher
         shell: pwsh
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           .\desktop\gradlew.bat -p desktop --parallel --build-cache :app:createDistributable
           $appDir = "desktop/app/build/compose/binaries/main/app"

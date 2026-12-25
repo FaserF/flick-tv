@@ -44,7 +44,8 @@ internal object AndroidControlBridge {
         val target = AndroidControlTarget(RuntimeHost(context, app, adapter))
         val dispatcher = ControlDispatcher(target)
         val rawResponse = dispatcher.dispatchRaw(decoded)
-        val safeResponse = AndroidControlPayload.spillIfLarge(context.filesDir, rawResponse)
+        val baseDir = context.getExternalFilesDir(null) ?: context.filesDir
+        val safeResponse = AndroidControlPayload.spillIfLarge(baseDir, rawResponse)
         return runCatching { JSONObject(safeResponse) }.getOrElse {
             JSONObject().put("ok", false).put(
                 "error",
@@ -268,8 +269,10 @@ internal object AndroidControlBridge {
             return JSONArray(FaserfLogger.snapshotJson(tail, minLevel))
         }
 
-        override fun writeControlArtifact(id: String, extension: String, content: String): String =
-            AndroidControlPayload.writeArtifact(context.filesDir, id, extension, content).absolutePath
+        override fun writeControlArtifact(id: String, extension: String, content: String): String {
+            val baseDir = context.getExternalFilesDir(null) ?: context.filesDir
+            return AndroidControlPayload.writeArtifact(baseDir, id, extension, content).absolutePath
+        }
 
         override fun snapshotToFile(id: String, path: String?): JSONObject {
             val stateJson = JSONObject()

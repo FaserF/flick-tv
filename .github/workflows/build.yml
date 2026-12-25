@@ -359,6 +359,9 @@ jobs:
       - name: Test & Package Windows Desktop (.exe / .zip)
         working-directory: smarthome-launcher
         shell: pwsh
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $appVersion = "0.5.7"
           $appBuild = "277"
