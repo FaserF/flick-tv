@@ -75,6 +75,7 @@ sealed interface EcosystemOverlay {
     data object Tailscale : EcosystemOverlay
     data object DbfDepartures : EcosystemOverlay
     data object NotificationBlocker : EcosystemOverlay
+    data object RoutineStudio : EcosystemOverlay
     data object IssueReporter : EcosystemOverlay
     data object PwaManager : EcosystemOverlay
     data class HaHybridApp(val appId: String) : EcosystemOverlay
@@ -389,6 +390,7 @@ class FaserfEcosystemHost(private val context: Context) {
             "tailscale" -> EcosystemOverlay.Tailscale
             "dbf", "dbf_departures" -> EcosystemOverlay.DbfDepartures
             "notification_blocker", "notif_blocker" -> EcosystemOverlay.NotificationBlocker
+            "routines", "routine_studio", "automation", "automations" -> EcosystemOverlay.RoutineStudio
             "issue_reporter", "diagnostics" -> EcosystemOverlay.IssueReporter
             "pwa", "pwa_manager", "web_apps" -> EcosystemOverlay.PwaManager
             "store", "plugins", "plugin_store" -> EcosystemOverlay.StoreAndPlugins()

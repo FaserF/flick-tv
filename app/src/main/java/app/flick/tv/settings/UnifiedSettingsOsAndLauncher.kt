@@ -201,6 +201,21 @@ internal fun buildOsAndLauncherSections(
                             }
                         },
                     ),
+                    SettingsEntry.Action(
+                        id = "routine_studio",
+                        title = context.getString(R.string.routine_studio_title),
+                        summary = context.getString(R.string.routine_studio_subtitle),
+                        iconKey = "automation",
+                        iconTint = SettingsTone.PRIMARY,
+                        keywords = listOf("tasker", "routine", "automation", "permission", "shizuku", "rechte"),
+                        onClick = {
+                            val intent = android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse("faserf-app://routines"),
+                            ).setPackage(context.packageName).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            runCatching { context.startActivity(intent) }
+                        },
+                    ),
                     SettingsEntry.Toggle(
                         id = "dynamic_color",
                         title = "Material You Dynamic Color",
