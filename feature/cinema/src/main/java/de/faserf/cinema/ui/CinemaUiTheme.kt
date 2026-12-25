@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.cinema.ui
 
 import de.faserf.cinema.R
@@ -39,19 +40,24 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import de.faserf.cinemaproto.api.MediaBadges
 import de.faserf.cinemaproto.api.MediaItem
+import de.faserf.designsystem.tokens.FaserfDarkColors
+import de.faserf.designsystem.tokens.FaserfEcoAccents
+import de.faserf.designsystem.tokens.FaserfTvTokens
 
-/** Shared adaptive palette matching `TV_TONAL_GLASS` on TV and `M3 Expressive` dark surfaces on phone. */
+/** Shared adaptive palette backed by `FaserfColorTokens` / `FaserfTvTokens` (10-ft TV & M3 Expressive dark). */
 object CinemaColors {
-    val Bg = Color(0xFF0A0D14)
-    val SurfaceGlass = Color(0xCC161B26)
-    val SurfaceElevated = Color(0xFF1E2534)
-    val Accent = Color(0xFF7CB7FF)
-    val AccentSoft = Color(0x337CB7FF)
-    val BadgeHdr = Color(0xFFF5B041)
-    val BadgeDv = Color(0xFFBB86FC)
-    val TextPrimary = Color(0xFFF2F5FA)
-    val TextMuted = Color(0xFF9AA5B8)
-    val BorderGlass = Color(0x33FFFFFF)
+    val Bg: Color = FaserfDarkColors.Bg
+    val SurfaceGlass: Color = FaserfDarkColors.Surface.copy(alpha = 0.84f)
+    val SurfaceElevated: Color = FaserfDarkColors.Surface2
+    val Accent: Color = FaserfEcoAccents.Jellyfin.accentTextDark
+    val AccentSoft: Color = FaserfEcoAccents.Jellyfin.accent.copy(alpha = 0.22f)
+    val BadgeHdr: Color = FaserfDarkColors.Warn
+    val BadgeDv: Color = FaserfEcoAccents.Jellyfin.accent
+    val TextPrimary: Color = FaserfDarkColors.Text
+    val TextMuted: Color = FaserfDarkColors.TextMuted
+    val BorderGlass: Color = FaserfDarkColors.Border
+    val FocusBorderDp: Float = FaserfTvTokens.FocusBorderDp
+    val FocusScale: Float = FaserfTvTokens.FocusScale
 }
 
 @Composable
@@ -88,16 +94,16 @@ fun CinemaPosterCard(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .height(52.dp)
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC0A0D14)))),
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, FaserfDarkColors.Overlay))),
             )
             val topBadge = badgeNote ?: item.badges.hdrLabel ?: if (item.badges.hasDolbyVision) "DV" else item.badges.resolutionLabel
             topBadge?.let { label ->
                 Surface(
                     modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
                     shape = RoundedCornerShape(6.dp),
-                    color = if (label.contains("DV", ignoreCase = true)) CinemaColors.BadgeDv else Color(0xCC111622),
+                    color = if (label.contains("DV", ignoreCase = true)) CinemaColors.BadgeDv else FaserfDarkColors.Surface2.copy(alpha = 0.88f),
                 ) {
-                    Text(label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                    Text(label, color = FaserfDarkColors.Text, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                 }
             }
             if (progress != null && progress > 0.01f) {
@@ -105,7 +111,7 @@ fun CinemaPosterCard(
                     progress = { progress },
                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp),
                     color = CinemaColors.Accent,
-                    trackColor = Color(0x55FFFFFF),
+                    trackColor = FaserfDarkColors.BorderStrong,
                 )
             }
         }

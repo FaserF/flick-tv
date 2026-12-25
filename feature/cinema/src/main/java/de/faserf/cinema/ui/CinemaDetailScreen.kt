@@ -1,5 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.cinema.ui
 
+import android.content.Intent
+import android.net.Uri
 import de.faserf.cinema.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
@@ -22,8 +25,11 @@ import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
@@ -54,10 +60,14 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import de.faserf.cast.model.CastItem
 import de.faserf.cinema.player.CinemaDeepLinkDispatcher
+import de.faserf.cinema.player.CinemaPlayerIntentBuilder
 import de.faserf.cinema.player.CinemaPlayerRemoteOps
 import de.faserf.cinema.state.CinemaDownloadWorker
 import de.faserf.cinema.state.CinemaOfflineStore
+import de.faserf.cinema.state.CinemaPluginsBridge
 import de.faserf.cinema.state.CinemaSessionCoordinator
+import de.faserf.cinema.state.NativeTrailerStream
+import de.faserf.designsystem.tokens.FaserfDarkColors
 import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.cinemaproto.api.MediaItem
 import de.faserf.cinemaproto.offline.ShowSyncRule
@@ -81,6 +91,7 @@ fun CinemaDetailScreen(
     onPlayExternally: (MediaItem, String?, Long) -> Unit = onPlay,
     onOpenCast: () -> Unit,
     onBack: () -> Unit,
+    onOpenSoundtrack: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -89,11 +100,15 @@ fun CinemaDetailScreen(
     var episodes by remember(item.id) { mutableStateOf<List<MediaItem>>(emptyList()) }
     var extras by remember(item.id) { mutableStateOf<List<MediaItem>>(emptyList()) }
     var remoteTrailers by remember(item.id) { mutableStateOf<List<String>>(emptyList()) }
+    var nativeTrailer by remember(item.id) { mutableStateOf<NativeTrailerStream?>(null) }
     var ratings by remember(item.id) { mutableStateOf(AggregatedRatings()) }
     var selectedSourceId by remember(item.id) { mutableStateOf(item.mediaSources.firstOrNull()?.id) }
     var showFileInfo by remember { mutableStateOf(false) }
     var showShareDialog by remember { mutableStateOf(false) }
     var showSeerrModal by remember { mutableStateOf(false) }
+    var showEditMetadata by remember { mutableStateOf(false) }
+    var showWatchParty by remember { mutableStateOf(false) }
+    var selectedPersonId by remember { mutableStateOf<String?>(null) }
     var statusNotice by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(item.id, item.serverId) {
@@ -104,6 +119,7 @@ fun CinemaDetailScreen(
             detail = full
             selectedSourceId = full.mediaSources.firstOrNull()?.id
             extras = runCatching { client.browse.getSpecialFeatures(full.id) }.getOrDefault(emptyList())
+            nativeTrailer = CinemaPluginsBridge.fetchNativeTrailerStream(client, full.id)
             remoteTrailers = CinemaPlayerRemoteOps.fetchRemoteTrailers(client, full.id, coordinator.httpClient)
             if (full.type.equals("Series", ignoreCase = true)) {
                 seasons = client.browse.getSeasons(full.id)
@@ -137,12 +153,12 @@ fun CinemaDetailScreen(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x660A0D14), Color(0xFF0A0D14)))))
+                    Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(FaserfDarkColors.Overlay.copy(alpha = 0.45f), FaserfDarkColors.Bg))))
                     IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(12.dp)) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White)
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = FaserfDarkColors.Text)
                     }
                     Column(modifier = Modifier.align(Alignment.BottomStart).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(detail.name, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                        Text(detail.name, color = FaserfDarkColors.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                         CinemaBadgeRow(detail.badges)
                     }
                 }
@@ -168,16 +184,45 @@ fun CinemaDetailScreen(
                     }
                     item {
                         OutlinedButton(onClick = {
-                            val trailerTarget = remoteTrailers.firstOrNull()
-                                ?: "${detail.name} ${detail.productionYear ?: ""} trailer"
-                            val result = coordinator.launchTrailer(trailerTarget)
-                            statusNotice = result.fold(
-                                onSuccess = { "Playing trailer via ${it.displayLabel}" },
-                                onFailure = { it.message ?: "No trailer backend available" },
-                            )
+                            val localTrailer = nativeTrailer
+                            if (localTrailer != null) {
+                                context.startActivity(
+                                    CinemaPlayerIntentBuilder.playOfflineFile(
+                                        context = context,
+                                        localPath = localTrailer.streamUrl,
+                                        title = localTrailer.title ?: "${detail.name} — Trailer",
+                                    ),
+                                )
+                                statusNotice = "Playing native trailer"
+                            } else {
+                                val trailerTarget = remoteTrailers.firstOrNull()
+                                    ?: "${detail.name} ${detail.productionYear ?: ""} trailer"
+                                val result = coordinator.launchTrailer(trailerTarget)
+                                statusNotice = result.fold(
+                                    onSuccess = { "Playing trailer via ${it.displayLabel}" },
+                                    onFailure = { it.message ?: "No trailer backend available" },
+                                )
+                            }
                         }) {
                             Icon(Icons.Rounded.SmartDisplay, null)
-                            Text(stringResource(R.string.cinema_trailer))
+                            Text(if (nativeTrailer != null) "Play Trailer" else stringResource(R.string.cinema_trailer))
+                        }
+                    }
+                    item {
+                        OutlinedButton(onClick = {
+                            val link = CinemaPluginsBridge.buildSoundtrackDeepLink(detail.name)
+                            if (onOpenSoundtrack != null) {
+                                onOpenSoundtrack(link)
+                            } else {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                }.onFailure { statusNotice = "Open Music to search soundtrack" }
+                            }
+                        }) {
+                            Icon(Icons.Rounded.MusicNote, null)
+                            Text("Soundtrack")
                         }
                     }
                     if (detail.type.equals("Series", ignoreCase = true)) {
@@ -243,6 +288,8 @@ fun CinemaDetailScreen(
                             }
                         }) { Icon(if (detail.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Favorite", tint = CinemaColors.Accent) }
                     }
+                    item { IconButton(onClick = { showEditMetadata = true }) { Icon(Icons.Rounded.Edit, "Edit Metadata", tint = CinemaColors.TextPrimary) } }
+                    item { IconButton(onClick = { showWatchParty = true }) { Icon(Icons.Rounded.Groups, "Watch Party Relay", tint = CinemaColors.Accent) } }
                     item { IconButton(onClick = { showFileInfo = true }) { Icon(Icons.Rounded.Info, "File Info", tint = CinemaColors.TextPrimary) } }
                     item { IconButton(onClick = { showShareDialog = true }) { Icon(Icons.Rounded.Share, "Share", tint = CinemaColors.TextPrimary) } }
                 }
@@ -291,7 +338,11 @@ fun CinemaDetailScreen(
                         Text(stringResource(R.string.cinema_cast_crew), color = CinemaColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
                         LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(detail.people.take(20)) { p ->
-                                Surface(shape = RoundedCornerShape(10.dp), color = CinemaColors.SurfaceElevated) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = CinemaColors.SurfaceElevated,
+                                    modifier = Modifier.clickable { selectedPersonId = p.id?.takeIf { it.isNotBlank() } ?: p.name },
+                                ) {
                                     Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
                                         Text(p.name, color = CinemaColors.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                         Text(p.role ?: p.type.orEmpty(), color = CinemaColors.TextMuted, fontSize = 11.sp)
@@ -334,6 +385,30 @@ fun CinemaDetailScreen(
                 coordinator = coordinator,
                 onDismiss = { showSeerrModal = false },
                 onSubmitted = { msg -> statusNotice = msg; showSeerrModal = false },
+            )
+        }
+        if (showEditMetadata) {
+            MetadataEditDialog(
+                serverId = detail.serverId,
+                itemId = detail.id,
+                coordinator = coordinator,
+                onSaved = { statusNotice = "Metadata updated" },
+                onDismiss = { showEditMetadata = false },
+            )
+        }
+        if (showWatchParty) {
+            WatchPartyV2Sheet(onDismiss = { showWatchParty = false })
+        }
+        selectedPersonId?.let { pid ->
+            PersonDetailScreen(
+                serverId = detail.serverId,
+                personIdOrName = pid,
+                coordinator = coordinator,
+                onOpenItem = { nextItem ->
+                    detail = nextItem
+                    selectedPersonId = null
+                },
+                onBack = { selectedPersonId = null },
             )
         }
     }

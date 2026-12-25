@@ -38,8 +38,7 @@ import java.util.UUID
 
 /**
  * Pure helper routing Movie/Series YouTube trailers through the 4-tier Video bridge
- * (`SMARTTUBE -> MORPHE_YOUTUBE -> REVANCED_YOUTUBE -> OFFICIAL_YOUTUBE`) with
- * `finish_on_ended = true` so playback returns directly to CinemaDetailScreen.
+ * with `finish_on_ended = true` so playback returns directly to CinemaDetailScreen.
  */
 object CinemaTrailerRouter {
     @Volatile

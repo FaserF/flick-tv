@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.cinema.player
 
 import android.content.Context
@@ -15,6 +16,20 @@ import de.faserf.cinemaproto.settings.DeepLinkPlayMode
 import de.faserf.cinemaproto.settings.FaserfDeepLink
 import de.faserf.cinemaproto.settings.FaserfDeepLinks
 import de.faserf.cinemaproto.settings.ShaderPreset
+
+/** Decoded Emby BIF thumbnail bytes for a scrub preview position. */
+data class BifPreviewFrame(
+    val timestampMs: Long,
+    val bytes: ByteArray,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is BifPreviewFrame) return false
+        return timestampMs == other.timestampMs && bytes.contentEquals(other.bytes)
+    }
+
+    override fun hashCode(): Int = 31 * timestampMs.hashCode() + bytes.contentHashCode()
+}
 
 /** Aspect / zoom mode exposed in Cinema OSD and touch gesture overlays. */
 enum class CinemaZoomPreset(val label: String, val layoutMode: VideoLayout.Mode) {
@@ -79,6 +94,7 @@ data class CinemaPlayerUiState(
     val nextEpisodePrompt: NextEpisodePrompt? = null,
     val trickplayUrl: String? = null,
     val trickplayCrop: TrickplayTileCrop? = null,
+    val bifFrame: BifPreviewFrame? = null,
     val trickplayAuthHeaders: Map<String, String> = emptyMap(),
     val scrubPreviewMs: Long? = null,
     val fileInfoSummary: String = "",

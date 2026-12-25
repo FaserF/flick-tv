@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.cinema.ui
 
 import de.faserf.cinema.R
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import de.faserf.cinema.state.CinemaSessionCoordinator
 import de.faserf.cinemaproto.api.AlphaIndexCount
 import de.faserf.cinemaproto.api.BrowseQueryOptions
+import de.faserf.cinemaproto.api.LibraryFilters
 import de.faserf.cinemaproto.api.LibraryView
 import de.faserf.cinemaproto.api.MediaItem
 import de.faserf.cinemaproto.api.MediaSortBy
@@ -81,6 +83,8 @@ fun LibraryBrowseTab(
     var sortOrder by remember { mutableStateOf(MediaSortOrder.ASCENDING) }
     var unplayedOnly by remember { mutableStateOf(false) }
     var letterFilter by remember { mutableStateOf<String?>(null) }
+    var availableFilters by remember { mutableStateOf(LibraryFilters()) }
+    var facetState by remember { mutableStateOf(FacetFilterState()) }
     var alphaIndex by remember { mutableStateOf<List<AlphaIndexCount>>(emptyList()) }
     var items by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
@@ -100,7 +104,17 @@ fun LibraryBrowseTab(
         }
     }
 
-    LaunchedEffect(vault.activeServerId, vault.servers.size, selectedLibrary, mode, sortBy, sortOrder, unplayedOnly, letterFilter) {
+    LaunchedEffect(vault.activeServerId, selectedLibrary, mode) {
+        val client = coordinator.vaultManager.activeClient() ?: return@LaunchedEffect
+        val lib = selectedLibrary
+        availableFilters = if (mode == LibraryMode.LIBRARY && lib != null) {
+            runCatching { client.personAndFilters.getFilters(parentId = lib.id) }.getOrDefault(LibraryFilters())
+        } else {
+            LibraryFilters()
+        }
+    }
+
+    LaunchedEffect(vault.activeServerId, vault.servers.size, selectedLibrary, mode, sortBy, sortOrder, unplayedOnly, letterFilter, facetState) {
         val client = coordinator.vaultManager.activeClient() ?: return@LaunchedEffect
         isLoading = true
         try {
@@ -110,16 +124,22 @@ fun LibraryBrowseTab(
                 LibraryMode.FOLDERS -> selectedLibrary?.let { client.browse.getFolderItems(it.id).items }.orEmpty()
                 LibraryMode.LIBRARY -> selectedLibrary?.let { lib ->
                     alphaIndex = runCatching { client.browse.getAlphabeticalIndexCounts(lib.id) }.getOrDefault(emptyList())
-                    client.browse.getLibraryItems(
-                        parentId = lib.id,
-                        options = BrowseQueryOptions(
-                            limit = 80,
-                            sortBy = sortBy,
-                            sortOrder = sortOrder,
-                            filters = if (unplayedOnly) listOf("IsUnplayed") else emptyList(),
-                            nameStartsWith = letterFilter,
-                        ),
-                    ).items
+                    if (facetState.hasActiveFacets) {
+                        client.personAndFilters.queryItemsByFacets(
+                            facetState.toQuery(parentId = lib.id, unplayedOnly = unplayedOnly, sortBy = sortBy, sortOrder = sortOrder),
+                        ).items
+                    } else {
+                        client.browse.getLibraryItems(
+                            parentId = lib.id,
+                            options = BrowseQueryOptions(
+                                limit = 80,
+                                sortBy = sortBy,
+                                sortOrder = sortOrder,
+                                filters = if (unplayedOnly) listOf("IsUnplayed") else emptyList(),
+                                nameStartsWith = letterFilter,
+                            ),
+                        ).items
+                    }
                 }.orEmpty()
             }
         } catch (ex: CancellationException) {
@@ -192,6 +212,15 @@ fun LibraryBrowseTab(
                     }
                 },
             ) { Icon(Icons.Rounded.Shuffle, "Shuffle Library", tint = CinemaColors.Accent) }
+        }
+
+        if (mode == LibraryMode.LIBRARY) {
+            LibraryFacetFilterBar(
+                available = availableFilters,
+                state = facetState,
+                onChange = { facetState = it },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
         }
 
         if (isLoading) {

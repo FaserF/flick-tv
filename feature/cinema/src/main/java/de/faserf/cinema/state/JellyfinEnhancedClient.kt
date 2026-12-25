@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.cinema.state
 
+import de.faserf.cinemaproto.api.AiExplanation
+import de.faserf.cinemaproto.api.AiInterviewTurn
+import de.faserf.cinemaproto.api.AiRecommendationItem
 import de.faserf.cinemaproto.api.MediaItem
+import de.faserf.cinemaproto.api.MediaItemParser
+import de.faserf.cinemaproto.api.MediaServerApiClient
+import de.faserf.cinemaproto.api.SuggestarrFeedItem
 import de.faserf.cinemaproto.vault.MediaServerConfig
 import de.faserf.common.FaserfLogger
 import kotlinx.coroutines.CancellationException
@@ -50,33 +56,39 @@ data class EnhancedCapabilities(
 )
 
 /**
- * Native client for Jellyfin Enhanced & companion server plugins:
- * - `HomeScreenSections` (`/HomeScreen/Sections`)
- * - `JellyfinEnhanced` (`/JellyfinEnhanced/public-config`, Random pick, Watchlist, Upcoming)
- * - `AiSearch` (`/AiSearch/Search` with standard `/Search/Hints` fallback)
- * - `MediaSegments` / IntroSkipper / AniSkip
- * - `StreamHub` on-demand resolution for unfulfilled titles
- * - `IssueReporter`
- * - `SyncPlay` (`List`, `New`, `Join`, `Leave`)
+ * Native client for Jellyfin Enhanced & FaserF companion server plugins.
+ * Delegates AI Search, StreamHub, MediaSegments, and item parsing to
+ * `FaserfPluginsApi`, `PlaybackApi.getMediaSegments()`, and `MediaItemParser`.
  */
 class JellyfinEnhancedClient(
     private val serverProvider: () -> MediaServerConfig?,
     private val http: OkHttpClient = CinemaHttpClients.base,
 ) {
+    private fun apiClient(srv: MediaServerConfig): MediaServerApiClient =
+        MediaServerApiClient(config = srv, httpClient = http)
+
     private fun authRequest(url: String, server: MediaServerConfig): Request.Builder =
         Request.Builder().url(url).apply {
             server.token?.takeIf { it.isNotBlank() }?.let { header("X-Emby-Token", it) }
-            header("Authorization", "MediaBrowser Client=\"SmartHome Cinema\", Device=\"Android\", DeviceId=\"${server.deviceId}\", Version=\"8.10.0\"")
+            header(
+                "Authorization",
+                "MediaBrowser Client=\"SmartHome Cinema\", Device=\"Android\", DeviceId=\"${server.deviceId}\", Version=\"10.0.0\"",
+            )
         }
 
     suspend fun detectCapabilities(): EnhancedCapabilities = withContext(Dispatchers.IO) {
         val srv = serverProvider()?.takeIf { it.isAuthenticated } ?: return@withContext EnhancedCapabilities()
         val base = srv.primaryBaseUrl.trimEnd('/')
+        val plugins = apiClient(srv).faserfPlugins
+        val aiOk = runCatching { plugins.getAiSearchHealth().healthy }
+            .getOrDefault(false)
+        val streamHubOk = runCatching { plugins.getStreamHubStatus().healthy }
+            .getOrDefault(false)
         EnhancedCapabilities(
             homeScreenSections = probeOk("$base/HomeScreen/Sections", srv),
             jellyfinEnhanced = probeOk("$base/JellyfinEnhanced/public-config", srv),
-            aiSearch = probeOk("$base/AiSearch/status", srv) || probeOk("$base/AiSearch/ClientScript", srv),
-            streamHub = probeOk("$base/StreamHub/status", srv) || probeOk("$base/StreamHub/config", srv),
+            aiSearch = aiOk,
+            streamHub = streamHubOk,
             issueReporter = probeOk("$base/IssueReporter/status", srv),
             mediaSegments = true,
         )
@@ -85,8 +97,7 @@ class JellyfinEnhancedClient(
     suspend fun fetchHomeScreenSections(maxSections: Int = 8): List<EnhancedSection> = withContext(Dispatchers.IO) {
         val srv = serverProvider()?.takeIf { it.isAuthenticated } ?: return@withContext emptyList()
         val base = srv.primaryBaseUrl.trimEnd('/')
-        val uid = srv.userId.orEmpty()
-        if (uid.isBlank()) return@withContext emptyList()
+        val uid = srv.userId.orEmpty().ifBlank { return@withContext emptyList() }
         runCatching {
             val req = authRequest("$base/HomeScreen/Sections?UserId=$uid", srv).get().build()
             http.newCall(req).execute().use { resp ->
@@ -100,7 +111,7 @@ class JellyfinEnhancedClient(
                         val sid = sec.optString("Section").ifBlank { sec.optString("Id") }
                         val title = sec.optString("DisplayText").ifBlank { sec.optString("Title").ifBlank { sid } }
                         val arr = sec.optJSONArray("Results") ?: sec.optJSONArray("Items") ?: continue
-                        val parsed = parseMediaItems(arr, srv, base)
+                        val parsed = parseItemsWithCore(arr, srv, base)
                         if (parsed.isNotEmpty()) add(EnhancedSection(id = sid, title = title, items = parsed))
                     }
                 }
@@ -123,7 +134,7 @@ class JellyfinEnhancedClient(
             http.newCall(authRequest(url, srv).get().build()).execute().use { resp ->
                 if (!resp.isSuccessful) return@use null
                 val arr = JSONObject(resp.body?.string().orEmpty()).optJSONArray("Items") ?: return@use null
-                parseMediaItems(arr, srv, base).firstOrNull()
+                parseItemsWithCore(arr, srv, base).firstOrNull()
             }
         }.onFailure { if (it is CancellationException) throw it; FaserfLogger.w(TAG, "Random pick failed", it) }.getOrNull()
     }
@@ -137,7 +148,7 @@ class JellyfinEnhancedClient(
             http.newCall(authRequest(url, srv).get().build()).execute().use { resp ->
                 if (!resp.isSuccessful) return@use emptyList()
                 val arr = JSONObject(resp.body?.string().orEmpty()).optJSONArray("Items") ?: return@use emptyList()
-                parseMediaItems(arr, srv, base)
+                parseItemsWithCore(arr, srv, base)
             }
         }.onFailure { if (it is CancellationException) throw it; FaserfLogger.d(TAG, "Watchlist fetch failed: ${it.message}") }
             .getOrDefault(emptyList())
@@ -152,7 +163,7 @@ class JellyfinEnhancedClient(
             http.newCall(authRequest(url, srv).get().build()).execute().use { resp ->
                 if (!resp.isSuccessful) return@use emptyList()
                 val arr = JSONObject(resp.body?.string().orEmpty()).optJSONArray("Items") ?: return@use emptyList()
-                parseMediaItems(arr, srv, base)
+                parseItemsWithCore(arr, srv, base)
             }
         }.onFailure { if (it is CancellationException) throw it; FaserfLogger.d(TAG, "Upcoming fetch failed: ${it.message}") }
             .getOrDefault(emptyList())
@@ -164,15 +175,14 @@ class JellyfinEnhancedClient(
         val srv = serverProvider()?.takeIf { it.isAuthenticated } ?: return@withContext emptyList()
         val uid = srv.userId.orEmpty().ifBlank { return@withContext emptyList() }
         val base = srv.primaryBaseUrl.trimEnd('/')
-        val enc = URLEncoder.encode(q, "UTF-8")
-        val aiUrl = "$base/AiSearch/Search?query=$enc&userId=$uid&limit=$limit"
+        val enc = URLEncoder.encode(q, Charsets.UTF_8.name())
         val aiHits = runCatching {
-            http.newCall(authRequest(aiUrl, srv).get().build()).execute().use { resp ->
+            http.newCall(authRequest("$base/AiSearch/Search?query=$enc&userId=$uid&limit=$limit", srv).get().build()).execute().use { resp ->
                 if (!resp.isSuccessful) return@use emptyList()
                 val raw = resp.body?.string().orEmpty()
                 val arr = if (raw.trimStart().startsWith("[")) JSONArray(raw)
                 else JSONObject(raw).optJSONArray("Items") ?: JSONObject(raw).optJSONArray("results") ?: JSONArray()
-                parseMediaItems(arr, srv, base)
+                parseItemsWithCore(arr, srv, base)
             }
         }.getOrDefault(emptyList())
         if (aiHits.isNotEmpty()) return@withContext aiHits
@@ -180,51 +190,51 @@ class JellyfinEnhancedClient(
         runCatching {
             http.newCall(authRequest(stdUrl, srv).get().build()).execute().use { resp ->
                 if (!resp.isSuccessful) return@use emptyList()
-                parseMediaItems(JSONObject(resp.body?.string().orEmpty()).optJSONArray("Items") ?: JSONArray(), srv, base)
+                parseItemsWithCore(JSONObject(resp.body?.string().orEmpty()).optJSONArray("Items") ?: JSONArray(), srv, base)
             }
         }.onFailure { if (it is CancellationException) throw it; FaserfLogger.d(TAG, "Standard search fallback failed: ${it.message}") }
             .getOrDefault(emptyList())
     }
 
+    suspend fun aiRecommendations(query: String, limit: Int = 12): List<AiRecommendationItem> {
+        val srv = serverProvider()?.takeIf { it.isAuthenticated } ?: return emptyList()
+        return CinemaPluginsBridge.fetchAiRecommendations(apiClient(srv).faserfPlugins, query, limit)
+    }
+
+    suspend fun aiInterview(sessionId: String? = null, answer: String? = null, mood: String? = null): AiInterviewTurn? {
+        val srv = serverProvider()?.takeIf { it.isAuthenticated } ?: return null
+        return CinemaPluginsBridge.submitAiInterview(apiClient(srv).faserfPlugins, sessionId, answer, mood)
+    }
+
+    suspend fun aiExplain(itemId: String, query: String? = null): AiExplanation? {
+        val srv = serverProvider()?.takeIf { it.isAuthenticated } ?: return null
+        return CinemaPluginsBridge.explainAiRecommendation(apiClient(srv).faserfPlugins, itemId, query)
+    }
+
+    suspend fun suggestarrFeed(limit: Int = 20): List<SuggestarrFeedItem> {
+        val srv = serverProvider()?.takeIf { it.isAuthenticated } ?: return emptyList()
+        return CinemaPluginsBridge.fetchSuggestarrFeed(apiClient(srv).faserfPlugins, limit)
+    }
+
+    /** Delegates segment lookup to `PlaybackApi.getMediaSegments()` instead of duplicating raw HTTP parsing. */
     suspend fun fetchMediaSegments(itemId: String): List<MediaSegmentMarker> = withContext(Dispatchers.IO) {
         val srv = serverProvider()?.takeIf { it.isAuthenticated } ?: return@withContext emptyList()
-        val base = srv.primaryBaseUrl.trimEnd('/')
-        val modern = runCatching {
-            http.newCall(authRequest("$base/MediaSegments/$itemId", srv).get().build()).execute().use { resp ->
-                if (!resp.isSuccessful) return@use emptyList()
-                val arr = JSONObject(resp.body?.string().orEmpty()).optJSONArray("Items") ?: return@use emptyList()
-                buildList {
-                    for (i in 0 until arr.length()) {
-                        val o = arr.optJSONObject(i) ?: continue
-                        add(
-                            MediaSegmentMarker(
-                                type = o.optString("Type", "Intro"),
-                                startMs = o.optLong("StartTicks", 0L) / 10_000L,
-                                endMs = o.optLong("EndTicks", 0L) / 10_000L,
-                            ),
-                        )
-                    }
-                }
-            }
-        }.getOrDefault(emptyList())
-        if (modern.isNotEmpty()) return@withContext modern
         runCatching {
-            http.newCall(authRequest("$base/Episode/$itemId/IntroTimestamps", srv).get().build()).execute().use { resp ->
-                if (!resp.isSuccessful) return@use emptyList()
-                val o = JSONObject(resp.body?.string().orEmpty())
-                val startS = o.optDouble("IntroStart", -1.0)
-                val endS = o.optDouble("IntroEnd", -1.0)
-                if (startS >= 0.0 && endS > startS) {
-                    listOf(MediaSegmentMarker("Intro", (startS * 1000).toLong(), (endS * 1000).toLong()))
-                } else emptyList()
+            apiClient(srv).playback.getMediaSegments(itemId).map { seg ->
+                MediaSegmentMarker(
+                    type = seg.type.wireValue,
+                    startMs = seg.startPositionMs,
+                    endMs = seg.endPositionMs,
+                )
             }
-        }.getOrDefault(emptyList())
+        }.onFailure { if (it is CancellationException) throw it; FaserfLogger.d(TAG, "MediaSegments unavailable: ${it.message}") }
+            .getOrDefault(emptyList())
     }
 
     suspend fun resolveStreamHubUrl(tmdbId: Int, mediaType: String, title: String = ""): String? = withContext(Dispatchers.IO) {
         val srv = serverProvider()?.takeIf { it.isAuthenticated } ?: return@withContext null
         val base = srv.primaryBaseUrl.trimEnd('/')
-        val q = URLEncoder.encode(title, "UTF-8")
+        val q = URLEncoder.encode(title, Charsets.UTF_8.name())
         runCatching {
             http.newCall(authRequest("$base/StreamHub/resolve?tmdbId=$tmdbId&type=$mediaType&title=$q", srv).get().build()).execute().use { resp ->
                 if (!resp.isSuccessful) return@use null
@@ -238,12 +248,8 @@ class JellyfinEnhancedClient(
         val srv = serverProvider()?.takeIf { it.isAuthenticated } ?: return@withContext Result.failure(IllegalStateException("Jellyfin not connected"))
         val base = srv.primaryBaseUrl.trimEnd('/')
         runCatching {
-            val body = JSONObject()
-                .put("itemId", itemId)
-                .put("category", category)
-                .put("message", message)
-                .toString()
-                .toRequestBody(JSON_MEDIA)
+            val body = JSONObject().put("itemId", itemId).put("category", category).put("message", message)
+                .toString().toRequestBody(JSON_MEDIA)
             http.newCall(authRequest("$base/IssueReporter/Report", srv).post(body).build()).execute().use { resp ->
                 check(resp.isSuccessful) { "IssueReporter HTTP ${resp.code}" }
             }
@@ -302,49 +308,13 @@ class JellyfinEnhancedClient(
         http.newCall(authRequest(url, srv).get().build()).execute().use { it.isSuccessful }
     }.getOrDefault(false)
 
-    private fun parseMediaItems(arr: JSONArray, srv: MediaServerConfig, base: String): List<MediaItem> {
-        val out = mutableListOf<MediaItem>()
-        val tokenQs = srv.token?.takeIf { it.isNotBlank() }?.let { "?api_key=$it" }.orEmpty()
-        for (i in 0 until arr.length()) {
-            val o = arr.optJSONObject(i) ?: continue
-            val id = o.optString("Id").ifBlank { o.optString("ItemId") }
-            if (id.isBlank()) continue
-            val name = o.optString("Name")
-            if (name.isBlank()) continue
-            val genres = o.optJSONArray("Genres")?.let { g -> (0 until g.length()).mapNotNull { g.optString(it).ifBlank { null } } }.orEmpty()
-            val runtimeTicks = o.optLong("RunTimeTicks", 0L)
-            val ud = o.optJSONObject("UserData")
-            val posTicks = ud?.optLong("PlaybackPositionTicks", 0L) ?: 0L
-            out.add(
-                MediaItem(
-                    id = id,
-                    serverId = srv.id,
-                    serverKind = srv.kind,
-                    name = name,
-                    type = o.optString("Type", "Movie"),
-                    overview = o.optString("Overview").takeIf { it.isNotBlank() },
-                    productionYear = de.faserf.cinema.ui.resolveDisplayYear(
-                        o.optInt("ProductionYear", 0).takeIf { it in 1900..2100 },
-                        o.optString("PremiereDate").takeIf { it.isNotBlank() },
-                    ),
-                    seriesName = o.optString("SeriesName").takeIf { it.isNotBlank() },
-                    parentIndexNumber = o.optInt("ParentIndexNumber", -1).takeIf { it >= 0 },
-                    indexNumber = o.optInt("IndexNumber", -1).takeIf { it >= 0 },
-                    runTimeMs = if (runtimeTicks > 0L) runtimeTicks / 10_000L else null,
-                    playbackPositionMs = posTicks / 10_000L,
-                    played = ud?.optBoolean("Played", false) ?: false,
-                    playedPercentage = ud?.optDouble("PlayedPercentage", Double.NaN)?.takeIf { !it.isNaN() },
-                    isFavorite = ud?.optBoolean("IsFavorite", false) ?: false,
-                    communityRating = o.optDouble("CommunityRating", Double.NaN).takeIf { !it.isNaN() && it > 0.0 },
-                    criticRating = o.optDouble("CriticRating", Double.NaN).takeIf { !it.isNaN() && it > 0.0 },
-                    genres = genres,
-                    primaryImageUrl = "$base/Items/$id/Images/Primary$tokenQs",
-                    backdropImageUrl = "$base/Items/$id/Images/Backdrop$tokenQs",
-                ),
-            )
+    private fun parseItemsWithCore(arr: JSONArray, srv: MediaServerConfig, base: String): List<MediaItem> =
+        buildList(arr.length()) {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                MediaItemParser.parseItem(obj, srv.id, srv.kind, base)?.let(::add)
+            }
         }
-        return out
-    }
 
     companion object {
         private const val TAG = "JellyfinEnhanced"

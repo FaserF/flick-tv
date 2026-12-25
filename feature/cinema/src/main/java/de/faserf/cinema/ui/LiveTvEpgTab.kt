@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.cinema.ui
 
 import androidx.compose.foundation.background
@@ -46,6 +47,8 @@ import androidx.compose.ui.unit.sp
 import de.faserf.cast.model.CastItem
 import de.faserf.cinema.R
 import de.faserf.cinema.state.CinemaSessionCoordinator
+import de.faserf.cinemaproto.api.DvrSeriesTimer
+import de.faserf.cinemaproto.api.DvrTimer
 import de.faserf.cinemaproto.api.EpgGridWindow
 import de.faserf.cinemaproto.api.LiveTvChannel
 import de.faserf.cinemaproto.api.LiveTvProgram
@@ -66,7 +69,7 @@ private val EPG_TIME_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm
 
 /**
  * Live TV tab with proportional time-aligned 2D EPG grid, synchronized time ruler,
- * Favorite filter, higher program pagination (`limit = 1200`), and instant tune.
+ * Favorite filter, What's On & Show Schedule sheet, and 1-tap DVR / Series Timer management.
  */
 @Composable
 fun LiveTvEpgTab(
@@ -76,34 +79,45 @@ fun LiveTvEpgTab(
     val scope = rememberCoroutineScope()
     val vault by coordinator.vaultManager.vault.collectAsState()
     var favoritesOnly by remember { mutableStateOf(false) }
+    var showDvrTimers by remember { mutableStateOf(false) }
+    var showWhatsOnSheet by remember { mutableStateOf(false) }
+    var selectedProgram by remember { mutableStateOf<Pair<LiveTvChannel, LiveTvProgram>?>(null) }
     var channels by remember { mutableStateOf<List<LiveTvChannel>>(emptyList()) }
     var epg by remember { mutableStateOf<EpgGridWindow?>(null) }
+    var dvrTimers by remember { mutableStateOf<List<DvrTimer>>(emptyList()) }
+    var dvrSeriesTimers by remember { mutableStateOf<List<DvrSeriesTimer>>(emptyList()) }
+    var dvrNotice by remember { mutableStateOf<String?>(null) }
     var windowStart by remember { mutableStateOf(Instant.now().truncatedTo(ChronoUnit.HOURS)) }
     var isLoading by remember { mutableStateOf(true) }
 
-    LaunchedEffect(vault.activeServerId, vault.servers.size, favoritesOnly) {
+    LaunchedEffect(vault.activeServerId, vault.servers.size, favoritesOnly, showDvrTimers) {
         val srv = coordinator.vaultManager.ensureUserIdResolved()
         val client = srv?.let(coordinator.vaultManager::clientFor) ?: run { isLoading = false; return@LaunchedEffect }
         isLoading = true
         try {
-            val chPage = client.liveTv.getChannels(limit = 120, isFavorite = if (favoritesOnly) true else null)
-            channels = chPage.items
-            if (channels.isNotEmpty()) {
-                val start = Instant.now().truncatedTo(ChronoUnit.HOURS)
-                windowStart = start
-                epg = client.liveTv.getEpgGridWindow(
-                    minStartDateIso = start.toString(),
-                    maxEndDateIso = start.plus(EPG_WINDOW_HOURS, ChronoUnit.HOURS).toString(),
-                    channels = channels,
-                    limit = 1200,
-                )
+            if (showDvrTimers) {
+                dvrTimers = runCatching { client.liveTvDvr.getTimers() }.getOrDefault(emptyList())
+                dvrSeriesTimers = runCatching { client.liveTvDvr.getSeriesTimers() }.getOrDefault(emptyList())
             } else {
-                epg = null
+                val chPage = client.liveTv.getChannels(limit = 120, isFavorite = if (favoritesOnly) true else null)
+                channels = chPage.items
+                if (channels.isNotEmpty()) {
+                    val start = Instant.now().truncatedTo(ChronoUnit.HOURS)
+                    windowStart = start
+                    epg = client.liveTv.getEpgGridWindow(
+                        minStartDateIso = start.toString(),
+                        maxEndDateIso = start.plus(EPG_WINDOW_HOURS, ChronoUnit.HOURS).toString(),
+                        channels = channels,
+                        limit = 1200,
+                    )
+                } else {
+                    epg = null
+                }
             }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
-            FaserfLogger.w("LiveTvEpgTab", "Failed loading Live TV EPG", ex)
+            FaserfLogger.w("LiveTvEpgTab", "Failed loading Live TV EPG/DVR", ex)
         } finally {
             isLoading = false
         }
@@ -115,14 +129,40 @@ fun LiveTvEpgTab(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FilterChip(selected = !favoritesOnly, onClick = { favoritesOnly = false }, label = { Text(stringResource(R.string.cinema_all_channels)) })
-            FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = true }, label = { Text(stringResource(R.string.cinema_favorites)) })
+            FilterChip(selected = !showDvrTimers && !favoritesOnly, onClick = { showDvrTimers = false; favoritesOnly = false }, label = { Text(stringResource(R.string.cinema_all_channels)) })
+            FilterChip(selected = !showDvrTimers && favoritesOnly, onClick = { showDvrTimers = false; favoritesOnly = true }, label = { Text(stringResource(R.string.cinema_favorites)) })
+            FilterChip(selected = showWhatsOnSheet, onClick = { showWhatsOnSheet = true }, label = { Text("What's On") })
+            FilterChip(selected = showDvrTimers, onClick = { showDvrTimers = true }, label = { Text("DVR (${dvrTimers.size + dvrSeriesTimers.size})") })
+            dvrNotice?.let { Text(it, color = CinemaColors.Accent, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
 
         if (isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = CinemaColors.Accent)
             }
+            return@Column
+        }
+
+        if (showDvrTimers) {
+            DvrTimersManagerList(
+                timers = dvrTimers,
+                seriesTimers = dvrSeriesTimers,
+                onCancelTimer = { timer ->
+                    val client = coordinator.vaultManager.clientForServerId(vault.activeServerId) ?: return@DvrTimersManagerList
+                    scope.launch {
+                        runCatching { client.liveTvDvr.cancelTimer(timer.id) }
+                            .onSuccess { dvrTimers = dvrTimers.filterNot { it.id == timer.id }; dvrNotice = "Cancelled ${timer.name}" }
+                            .onFailure { dvrNotice = "Cancel failed: ${it.message}" }
+                    }
+                },
+                onCancelSeries = { series ->
+                    val client = coordinator.vaultManager.clientForServerId(vault.activeServerId) ?: return@DvrTimersManagerList
+                    scope.launch {
+                        runCatching { client.liveTvDvr.cancelSeriesTimer(series.id) }
+                            .onSuccess { dvrSeriesTimers = dvrSeriesTimers.filterNot { it.id == series.id }; dvrNotice = "Removed rule ${series.name}" }
+                    }
+                },
+            )
             return@Column
         }
 
@@ -138,11 +178,8 @@ fun LiveTvEpgTab(
         val slotCount = (EPG_WINDOW_HOURS * 60L / EPG_SLOT_MINUTES).toInt()
         val totalTimelineWidth = EPG_DP_PER_MINUTE * (EPG_WINDOW_HOURS * 60L).toFloat()
 
-        // Time ruler header synced to horizontal scroll.
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -156,12 +193,7 @@ fun LiveTvEpgTab(
                 for (slot in 0 until slotCount) {
                     val slotTime = windowStart.plus(slot * EPG_SLOT_MINUTES, ChronoUnit.MINUTES)
                     Box(modifier = Modifier.width(EPG_DP_PER_MINUTE * EPG_SLOT_MINUTES.toFloat())) {
-                        Text(
-                            EPG_TIME_FMT.format(slotTime),
-                            color = CinemaColors.TextMuted,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+                        Text(EPG_TIME_FMT.format(slotTime), color = CinemaColors.TextMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -195,31 +227,18 @@ fun LiveTvEpgTab(
                         }
                         IconButton(onClick = {
                             val srv = coordinator.vaultManager.clientForServerId(ch.serverId)?.config
-                            coordinator.handoffItem(
-                                server = srv,
-                                item = CastItem.LiveTv(channelId = ch.id, channelNumber = ch.number),
-                                title = ch.name,
-                                artworkUrl = ch.logoUrl.orEmpty(),
-                            )
-                        }) {
-                            Icon(Icons.Rounded.Cast, "Cast channel", tint = CinemaColors.Accent)
-                        }
+                            coordinator.handoffItem(srv, CastItem.LiveTv(ch.id, ch.number), ch.name, ch.logoUrl.orEmpty())
+                        }) { Icon(Icons.Rounded.Cast, "Cast channel", tint = CinemaColors.Accent) }
                         IconButton(onClick = {
                             val client = coordinator.vaultManager.clientForServerId(ch.serverId) ?: return@IconButton
                             scope.launch {
                                 runCatching { client.liveTv.setChannelFavorite(ch.id, !ch.isFavorite) }
-                                    .onSuccess { fav ->
-                                        channels = channels.map { if (it.id == ch.id) it.copy(isFavorite = fav) else it }
-                                    }
+                                    .onSuccess { fav -> channels = channels.map { if (it.id == ch.id) it.copy(isFavorite = fav) else it } }
                             }
-                        }) {
-                            Icon(if (ch.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Favorite", tint = CinemaColors.BadgeHdr)
-                        }
+                        }) { Icon(if (ch.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Favorite", tint = CinemaColors.BadgeHdr) }
                     }
 
-                    Row(
-                        modifier = Modifier.weight(1f).horizontalScroll(hScroll),
-                    ) {
+                    Row(modifier = Modifier.weight(1f).horizontalScroll(hScroll)) {
                         if (programs.isEmpty()) {
                             Surface(
                                 modifier = Modifier.width(totalTimelineWidth.coerceAtMost(240.dp)).clickable { onTuneChannel(ch.serverId, ch.id, ch.name) },
@@ -233,27 +252,20 @@ fun LiveTvEpgTab(
                             programs.forEach { prog ->
                                 val (pStart, pEnd) = clampProgramRange(prog, windowStart, windowEnd)
                                 val gapMin = Duration.between(cursor, pStart).toMinutes().coerceAtLeast(0L)
-                                if (gapMin > 0L) {
-                                    Spacer(Modifier.width(EPG_DP_PER_MINUTE * gapMin.toFloat()))
-                                }
+                                if (gapMin > 0L) Spacer(Modifier.width(EPG_DP_PER_MINUTE * gapMin.toFloat()))
                                 val durMin = Duration.between(pStart, pEnd).toMinutes().coerceAtLeast(15L)
                                 cursor = if (pEnd.isAfter(cursor)) pEnd else cursor
                                 Surface(
                                     modifier = Modifier
                                         .width((EPG_DP_PER_MINUTE * durMin.toFloat()) - 2.dp)
                                         .padding(end = 2.dp)
-                                        .clickable { onTuneChannel(ch.serverId, ch.id, ch.name) },
+                                        .clickable { selectedProgram = ch to prog },
                                     shape = RoundedCornerShape(8.dp),
                                     color = if (prog.isLive) CinemaColors.AccentSoft else CinemaColors.SurfaceElevated,
                                 ) {
                                     Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
                                         Text(prog.name, color = CinemaColors.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(
-                                            "${EPG_TIME_FMT.format(pStart)}–${EPG_TIME_FMT.format(pEnd)}",
-                                            color = CinemaColors.TextMuted,
-                                            fontSize = 10.sp,
-                                            maxLines = 1,
-                                        )
+                                        Text("${EPG_TIME_FMT.format(pStart)}–${EPG_TIME_FMT.format(pEnd)}", color = CinemaColors.TextMuted, fontSize = 10.sp, maxLines = 1)
                                     }
                                 }
                             }
@@ -262,6 +274,27 @@ fun LiveTvEpgTab(
                 }
             }
         }
+    }
+
+    if (showWhatsOnSheet) {
+        WhatsOnAndScheduleSheet(
+            channels = channels,
+            programsByChannel = epg?.programsByChannel.orEmpty(),
+            onTune = { ch -> onTuneChannel(ch.serverId, ch.id, ch.name) },
+            onSelectProgram = { ch, prog -> showWhatsOnSheet = false; selectedProgram = ch to prog },
+            onDismiss = { showWhatsOnSheet = false },
+        )
+    }
+
+    selectedProgram?.let { (ch, prog) ->
+        DvrProgramActionDialog(
+            channel = ch,
+            program = prog,
+            dvrApi = coordinator.vaultManager.clientForServerId(ch.serverId)?.liveTvDvr,
+            onTuneChannel = { onTuneChannel(ch.serverId, ch.id, ch.name) },
+            onResultMessage = { dvrNotice = it },
+            onDismiss = { selectedProgram = null },
+        )
     }
 }
 

@@ -1,6 +1,10 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.cinema.ui
 
 import de.faserf.cinema.R
+import de.faserf.cinema.state.CinemaPluginsBridge
+import de.faserf.cinemaproto.requests.DuplicateGuardDecision
+import de.faserf.designsystem.tokens.FaserfDarkColors
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -145,6 +149,8 @@ fun SeerrInlineRequestDialog(
     var servers by remember { mutableStateOf<List<SeerrServiceServer>>(emptyList()) }
     var selectedServer by remember { mutableStateOf<SeerrServiceServer?>(null) }
     var selectedSeasons by remember(availableSeasons) { mutableStateOf(availableSeasons.toSet()) }
+    var duplicateWarning by remember { mutableStateOf<String?>(null) }
+    var duplicateBypassed by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(client, isTv) {
@@ -189,7 +195,8 @@ fun SeerrInlineRequestDialog(
                             }
                         }
                     }
-                    errorMsg?.let { Text(it, color = androidx.compose.ui.graphics.Color(0xFFFFB4AB), fontSize = 12.sp) }
+                    duplicateWarning?.let { Text(it, color = FaserfDarkColors.Warn, fontSize = 12.sp) }
+                    errorMsg?.let { Text(it, color = FaserfDarkColors.Err, fontSize = 12.sp) }
                 }
             }
         },
@@ -198,6 +205,30 @@ fun SeerrInlineRequestDialog(
                 Button(onClick = {
                     val tmdb = item.externalIds.tmdbId?.toIntOrNull() ?: run { errorMsg = "Missing TMDb ID"; return@Button }
                     scope.launch {
+                        val payload = SeerrRequestPayload(
+                            mediaType = if (isTv) SeerrMediaType.TV else SeerrMediaType.MOVIE,
+                            mediaId = tmdb,
+                            is4k = is4k,
+                            serverId = selectedServer?.id,
+                            profileId = selectedServer?.activeProfileId,
+                            rootFolder = selectedServer?.activeDirectory,
+                        )
+                        val guardEval = CinemaPluginsBridge.evaluateSeerrDuplicate(
+                            api = coordinator.vaultManager.activeClient()?.faserfPlugins,
+                            payload = payload,
+                            libraryItems = listOf(item),
+                            tvdbId = item.externalIds.tvdbId?.toIntOrNull(),
+                            imdbId = item.externalIds.imdbId,
+                        )
+                        if (guardEval.decision == DuplicateGuardDecision.BLOCK_DUPLICATE) {
+                            errorMsg = guardEval.message
+                            return@launch
+                        }
+                        if (guardEval.decision == DuplicateGuardDecision.WARN_DUPLICATE && !duplicateBypassed) {
+                            duplicateWarning = "${guardEval.message} Tap Submit again to continue."
+                            duplicateBypassed = true
+                            return@launch
+                        }
                         val res = if (isTv && selectedSeasons.isNotEmpty() && adminClient.isConfigured()) {
                             adminClient.submitGranularRequest(
                                 mediaType = "tv",
@@ -209,18 +240,8 @@ fun SeerrInlineRequestDialog(
                                 rootFolder = selectedServer?.activeDirectory,
                             ).map { "Request submitted (S${selectedSeasons.sorted().joinToString(",")})" }
                         } else {
-                            runCatching {
-                                client.submitRequest(
-                                    SeerrRequestPayload(
-                                        mediaType = if (isTv) SeerrMediaType.TV else SeerrMediaType.MOVIE,
-                                        mediaId = tmdb,
-                                        is4k = is4k,
-                                        serverId = selectedServer?.id,
-                                        profileId = selectedServer?.activeProfileId,
-                                        rootFolder = selectedServer?.activeDirectory,
-                                    ),
-                                )
-                            }.map { "Request submitted (${it.status.label})" }
+                            runCatching { client.submitRequest(payload) }
+                                .map { "Request submitted (${it.status.label})" }
                         }
                         res.onSuccess(onSubmitted)
                             .onFailure { errorMsg = it.message ?: "Request failed" }

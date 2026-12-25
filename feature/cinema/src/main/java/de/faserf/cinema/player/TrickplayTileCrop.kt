@@ -1,8 +1,11 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.cinema.player
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.drawable.BitmapDrawable
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,8 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -24,7 +27,9 @@ import androidx.compose.ui.unit.dp
 import coil.imageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
+import de.faserf.cinemaproto.api.BifArchive
 import de.faserf.cinemaproto.api.TrickplayManifest
+import de.faserf.designsystem.tokens.FaserfDarkColors
 import java.net.URLEncoder
 
 /**
@@ -76,6 +81,15 @@ data class TrickplayTileCrop(
                 tileHeightPx = manifest.height.coerceAtLeast(1),
             )
         }
+
+        /** Extracts the nearest Emby BIF scrub frame bytes for [positionMs]. */
+        fun fromBifArchive(archive: BifArchive?, positionMs: Long): BifPreviewFrame? {
+            if (archive == null) return null
+            val frame = archive.frameAtPositionMs(positionMs) ?: return null
+            if (frame.length <= 0) return null
+            val bytes = archive.readFrameBytes(frame)
+            return if (bytes.isNotEmpty()) BifPreviewFrame(frame.timestampMs, bytes) else null
+        }
     }
 }
 
@@ -107,7 +121,7 @@ fun TrickplayTilePreview(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF1F1F23)),
+            .background(FaserfDarkColors.Surface2),
     ) {
         val bmp = sheetBitmap
         if (bmp != null && bmp.width > 0 && bmp.height > 0) {
@@ -124,6 +138,35 @@ fun TrickplayTilePreview(
                     dstSize = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)),
                 )
             }
+        }
+    }
+}
+
+/**
+ * Renders a decoded thumbnail frame extracted from an Emby BIF archive (`EmbyBifScrubParser`).
+ */
+@Composable
+fun EmbyBifFramePreview(
+    frame: BifPreviewFrame,
+    modifier: Modifier = Modifier,
+) {
+    val imageBitmap = remember(frame) {
+        runCatching {
+            BitmapFactory.decodeByteArray(frame.bytes, 0, frame.bytes.size)?.asImageBitmap()
+        }.getOrNull()
+    }
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(FaserfDarkColors.Surface2),
+    ) {
+        if (imageBitmap != null) {
+            Image(
+                bitmap = imageBitmap,
+                contentDescription = "Scrub preview",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }

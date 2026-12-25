@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import de.faserf.cinema.state.CinemaSessionCoordinator
 import de.faserf.cinema.state.JellyfinEnhancedClient
 import de.faserf.cinemaproto.api.BrowseQueryOptions
+import de.faserf.cinemaproto.api.LibraryFilters
 import de.faserf.cinemaproto.api.MediaItem
 import de.faserf.cinemaproto.api.MediaSortBy
 import de.faserf.cinemaproto.api.MediaSortOrder
@@ -80,6 +81,8 @@ fun ModularLibraryView(
     var unplayedOnly by remember { mutableStateOf(false) }
     var subTab by remember { mutableStateOf(CollectionsSubTab.BOXSETS) }
     var letterFilter by remember { mutableStateOf<String?>(null) }
+    var availableFilters by remember { mutableStateOf(LibraryFilters()) }
+    var facetState by remember { mutableStateOf(FacetFilterState()) }
     var items by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var statusText by remember { mutableStateOf("") }
@@ -90,7 +93,19 @@ fun ModularLibraryView(
         onBindFocusAction?.invoke { runCatching { entryFocus.requestFocus() } }
     }
 
-    LaunchedEffect(mode, subTab, sortBy, unplayedOnly, letterFilter, vault.activeServerId, vault.servers.size) {
+    LaunchedEffect(mode, vault.activeServerId, vault.servers.size) {
+        if (mode == ModularLibraryMode.COLLECTIONS) {
+            availableFilters = LibraryFilters()
+            return@LaunchedEffect
+        }
+        val srv = coordinator.vaultManager.ensureUserIdResolved()
+        val client = srv?.let(coordinator.vaultManager::clientFor) ?: return@LaunchedEffect
+        val types = if (mode == ModularLibraryMode.SERIES) listOf("Series") else listOf("Movie")
+        availableFilters = runCatching { client.personAndFilters.getFilters(includeItemTypes = types) }
+            .getOrDefault(LibraryFilters())
+    }
+
+    LaunchedEffect(mode, subTab, sortBy, unplayedOnly, letterFilter, facetState, vault.activeServerId, vault.servers.size) {
         isLoading = true
         statusText = ""
         try {
@@ -102,16 +117,29 @@ fun ModularLibraryView(
                 statusText = "Connect Jellyfin in Settings or Server Vault to browse ${mode.title}."
                 return@LaunchedEffect
             }
+            val sortOrder = if (sortBy == MediaSortBy.SORT_NAME) MediaSortOrder.ASCENDING else MediaSortOrder.DESCENDING
             val opts = BrowseQueryOptions(
                 limit = 80,
                 sortBy = sortBy,
-                sortOrder = if (sortBy == MediaSortBy.SORT_NAME) MediaSortOrder.ASCENDING else MediaSortOrder.DESCENDING,
+                sortOrder = sortOrder,
                 filters = if (unplayedOnly) listOf("IsUnplayed") else emptyList(),
                 nameStartsWith = letterFilter,
             )
             items = when (mode) {
-                ModularLibraryMode.MOVIES -> client.browse.getMovies(options = opts).items
-                ModularLibraryMode.SERIES -> client.browse.getSeries(options = opts).items
+                ModularLibraryMode.MOVIES -> if (facetState.hasActiveFacets) {
+                    client.personAndFilters.queryItemsByFacets(
+                        facetState.toQuery(includeItemTypes = listOf("Movie"), unplayedOnly = unplayedOnly, sortBy = sortBy, sortOrder = sortOrder),
+                    ).items
+                } else {
+                    client.browse.getMovies(options = opts).items
+                }
+                ModularLibraryMode.SERIES -> if (facetState.hasActiveFacets) {
+                    client.personAndFilters.queryItemsByFacets(
+                        facetState.toQuery(includeItemTypes = listOf("Series"), unplayedOnly = unplayedOnly, sortBy = sortBy, sortOrder = sortOrder),
+                    ).items
+                } else {
+                    client.browse.getSeries(options = opts).items
+                }
                 ModularLibraryMode.COLLECTIONS -> when (subTab) {
                     CollectionsSubTab.BOXSETS -> client.browse.getCollections()
                     CollectionsSubTab.PLAYLISTS -> client.browse.getPlaylists()
@@ -206,6 +234,11 @@ fun ModularLibraryView(
         }
 
         if (mode != ModularLibraryMode.COLLECTIONS) {
+            LibraryFacetFilterBar(
+                available = availableFilters,
+                state = facetState,
+                onChange = { facetState = it },
+            )
             val alpha = remember { listOf("All") + ('A'..'Z').map { it.toString() } }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(alpha) { letter ->

@@ -49,6 +49,27 @@ class CinemaOfflineStore(context: Context) {
     private val _outbox = MutableStateFlow(loadOutbox())
     val outbox: StateFlow<List<WatchedOutboxEntry>> = _outbox.asStateFlow()
 
+    private val _downloadFolderUri = MutableStateFlow(
+        prefs.getString(KEY_SAF_FOLDER_URI, null)?.takeIf { it.isNotBlank() },
+    )
+    val downloadFolderUri: StateFlow<String?> = _downloadFolderUri.asStateFlow()
+
+    private val _downloadQualityPreset = MutableStateFlow(
+        StreamQualityPreset.fromWire(prefs.getString(KEY_DOWNLOAD_QUALITY, null)),
+    )
+    val downloadQualityPreset: StateFlow<StreamQualityPreset> = _downloadQualityPreset.asStateFlow()
+
+    fun setDownloadFolderUri(uri: String?) {
+        val clean = uri?.trim()?.takeIf { it.isNotEmpty() }
+        _downloadFolderUri.value = clean
+        prefs.edit().putString(KEY_SAF_FOLDER_URI, clean.orEmpty()).apply()
+    }
+
+    fun setDownloadQualityPreset(preset: StreamQualityPreset) {
+        _downloadQualityPreset.value = preset
+        prefs.edit().putString(KEY_DOWNLOAD_QUALITY, preset.wireName).apply()
+    }
+
     fun setRecordMetadata(serverId: String, itemId: String, metadata: OfflineRecordMetadata) {
         val key = metadataKey(serverId, itemId)
         val next = _recordMetadata.value + (key to metadata)
@@ -328,5 +349,7 @@ class CinemaOfflineStore(context: Context) {
         private const val KEY_METADATA = "records_metadata_json"
         private const val KEY_RULES = "rules_json"
         private const val KEY_OUTBOX = "outbox_json"
+        private const val KEY_SAF_FOLDER_URI = "saf_download_folder_uri"
+        private const val KEY_DOWNLOAD_QUALITY = "default_download_quality_preset"
     }
 }

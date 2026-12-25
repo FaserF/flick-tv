@@ -40,6 +40,7 @@ dependencies {
     api("de.faserf:cast-core:10.0.0")
     api("de.faserf:video-bridge-core:10.0.0")
     api("de.faserf:integration-core:10.0.0")
+    implementation("de.faserf:compose-designsystem:10.0.0")
 
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.foundation:foundation")

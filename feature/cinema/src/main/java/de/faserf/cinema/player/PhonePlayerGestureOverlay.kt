@@ -167,10 +167,18 @@ fun PhonePlayerGestureOverlay(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    state.trickplayCrop?.let { crop ->
+                    val crop = state.trickplayCrop
+                    val bifFrame = state.bifFrame
+                    if (crop != null) {
                         TrickplayTilePreview(
                             crop = crop,
                             authHeaders = state.trickplayAuthHeaders,
+                            modifier = Modifier.size(144.dp, 81.dp),
+                        )
+                        Spacer(Modifier.height(6.dp))
+                    } else if (bifFrame != null) {
+                        EmbyBifFramePreview(
+                            frame = bifFrame,
                             modifier = Modifier.size(144.dp, 81.dp),
                         )
                         Spacer(Modifier.height(6.dp))

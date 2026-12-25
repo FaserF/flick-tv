@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.cinema.state
 
 import android.app.NotificationChannel
@@ -15,7 +16,9 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import de.faserf.cinemaproto.api.JellyfinDeviceProfile
 import de.faserf.cinemaproto.api.StreamQualityPreset
+import de.faserf.cinemaproto.vault.MediaServerKind
 import de.faserf.cinemaproto.offline.OfflineDownloadState
 import de.faserf.cinemaproto.offline.OfflineMediaRecord
 import de.faserf.common.FaserfLogger
@@ -99,17 +102,40 @@ class CinemaDownloadWorker(
         )
         val source = details?.mediaSources?.firstOrNull()
         val mediaSourceId = source?.id?.takeIf { it.isNotBlank() } ?: itemId
-        val container = source?.container?.trim()?.lowercase()?.takeIf { it.isNotBlank() && it != "hls" } ?: "mkv"
+        val useTranscode = quality != StreamQualityPreset.ORIGINAL && quality.maxBitrateBps != null
+        val container = if (useTranscode) "ts" else {
+            source?.container?.trim()?.lowercase()?.takeIf { it.isNotBlank() && it != "hls" } ?: "mkv"
+        }
         val targetFile = File(store.downloadsDir, "${serverId}_$itemId.$container")
         val existingBytes = if (targetFile.exists()) targetFile.length() else 0L
         return try {
-            // Always download direct static media (`Static=true`) instead of an HLS `.m3u8` playlist file.
-            val directUrl = client.playback.buildDirectStreamUrl(
-                itemId = itemId,
-                mediaSourceId = mediaSourceId,
-                container = container,
-            )
-            val reqBuilder = Request.Builder().url(directUrl)
+            val downloadUrl = if (useTranscode) {
+                // Build progressive MPEG-TS transcode profile when a capped offline quality is chosen.
+                val profile = JellyfinDeviceProfile.buildDownloadTranscodeProfile(
+                    quality = quality,
+                    isEmby = resolvedServer.kind == MediaServerKind.EMBY,
+                )
+                val maxBps = profile.optLong("MaxStreamingBitrate", quality.maxBitrateBps ?: 10_000_000L)
+                client.transport.buildUrl(
+                    "/Videos/$itemId/stream.ts",
+                    mapOf(
+                        "Static" to "false",
+                        "MediaSourceId" to mediaSourceId,
+                        "VideoCodec" to "h264",
+                        "AudioCodec" to "aac",
+                        "VideoBitrate" to maxBps.toString(),
+                        "MaxAudioChannels" to "2",
+                        "api_key" to resolvedServer.token,
+                    ),
+                )
+            } else {
+                client.playback.buildDirectStreamUrl(
+                    itemId = itemId,
+                    mediaSourceId = mediaSourceId,
+                    container = container,
+                )
+            }
+            val reqBuilder = Request.Builder().url(downloadUrl)
             resolvedServer.token?.takeIf { it.isNotBlank() }?.let { token ->
                 reqBuilder.header("X-Emby-Token", token)
                 reqBuilder.header("X-MediaBrowser-Token", token)

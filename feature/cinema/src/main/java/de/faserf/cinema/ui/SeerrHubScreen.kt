@@ -335,3 +335,16 @@ private fun SeerrTvCard(match: SeerrAvailabilityMatch, onClick: () -> Unit) {
         }
     }
 }
+
+/**
+ * Compatibility shim preserving `:app` call sites (`UnifiedMediaVirtualAppScreen`) after merging
+ * ExploreRequestsTab into [SeerrHubScreen].
+ */
+@Deprecated("Merged into SeerrHubScreen", replaceWith = ReplaceWith("SeerrHubScreen(coordinator, onOpenLocalItem)"))
+@Composable
+fun ExploreRequestsTab(
+    coordinator: CinemaSessionCoordinator,
+    onOpenLocalItem: (MediaItem) -> Unit,
+) {
+    SeerrHubScreen(coordinator = coordinator, onOpenLocalItem = onOpenLocalItem)
+}

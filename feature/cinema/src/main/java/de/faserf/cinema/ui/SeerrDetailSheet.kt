@@ -37,11 +37,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import de.faserf.cinema.state.CinemaPluginsBridge
 import de.faserf.cinema.state.CinemaSessionCoordinator
 import de.faserf.cinema.state.JellyfinEnhancedClient
 import de.faserf.cinemaproto.api.MediaItem
+import de.faserf.cinemaproto.requests.DuplicateGuardDecision
 import de.faserf.cinemaproto.requests.SeerrAvailabilityMatch
 import de.faserf.cinemaproto.requests.SeerrMediaType
+import de.faserf.cinemaproto.requests.SeerrRequestPayload
+import de.faserf.designsystem.tokens.FaserfDarkColors
 import kotlinx.coroutines.launch
 
 /**
@@ -72,6 +76,7 @@ fun SeerrDetailSheet(
     var request4k by remember { mutableStateOf(false) }
     var season1 by remember { mutableStateOf(true) }
     var season2 by remember { mutableStateOf(false) }
+    var duplicateBypassed by remember(item.id) { mutableStateOf(false) }
     var streamHubUrl by remember(item.id) { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf("") }
 
@@ -137,6 +142,27 @@ fun SeerrDetailSheet(
                         CinemaTvButton(label = if (request4k) "Request 4K" else "Request on Seerr", primary = true, modifier = Modifier.focusRequester(primaryFocus)) {
                             scope.launch {
                                 val tmdb = item.tmdbId ?: item.id
+                                val payload = SeerrRequestPayload(
+                                    mediaType = if (isTv) SeerrMediaType.TV else SeerrMediaType.MOVIE,
+                                    mediaId = tmdb,
+                                    is4k = request4k,
+                                )
+                                val guard = CinemaPluginsBridge.evaluateSeerrDuplicate(
+                                    api = coordinator.vaultManager.activeClient()?.faserfPlugins,
+                                    payload = payload,
+                                    libraryItems = match.matchedLibraryItems,
+                                )
+                                if (guard.decision == DuplicateGuardDecision.BLOCK_DUPLICATE) {
+                                    notice = guard.message
+                                    onStatus(notice)
+                                    return@launch
+                                }
+                                if (guard.decision == DuplicateGuardDecision.WARN_DUPLICATE && !duplicateBypassed) {
+                                    duplicateBypassed = true
+                                    notice = "${guard.message} Press again to request anyway."
+                                    onStatus(notice)
+                                    return@launch
+                                }
                                 val seasons = if (isTv) buildList { if (season1) add(1); if (season2) add(2) } else emptyList()
                                 adminClient.submitGranularRequest(
                                     mediaType = if (isTv) "tv" else "movie",

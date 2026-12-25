@@ -8,8 +8,7 @@ import java.util.concurrent.TimeUnit
 /**
  * Shared OkHttp connection pool & dispatcher across all Cinema networking clients
  * (`CinemaVaultManager`, `CinemaSessionCoordinator`, `CinemaDownloadWorker`,
- * `CinemaMedia3Player`, `SidecarSubtitleFetcher`, `SeerrAdminAndIssuesClient`,
- * and `JellyfinExtendedClient`).
+ * `CinemaMedia3Player`, `SidecarSubtitleFetcher`, and `SeerrAdminAndIssuesClient`).
  */
 object CinemaHttpClients {
     val base: OkHttpClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {

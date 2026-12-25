@@ -1,6 +1,10 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.cinema.ui
 
 import de.faserf.cinema.R
+import de.faserf.cinema.state.CinemaPluginsBridge
+import de.faserf.cinemaproto.api.SuggestarrFeedItem
+import de.faserf.designsystem.tokens.FaserfDarkColors
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -72,6 +76,7 @@ fun DiscoverTab(
     var continueWatching by remember { mutableStateOf<List<DeduplicatedItem<MediaItem>>>(emptyList()) }
     var nextUp by remember { mutableStateOf<List<DeduplicatedItem<MediaItem>>>(emptyList()) }
     var recommendations by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+    var suggestarrFeed by remember { mutableStateOf<List<SuggestarrFeedItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var multiCopyDialog by remember { mutableStateOf<DeduplicatedItem<MediaItem>?>(null) }
 
@@ -94,6 +99,7 @@ fun DiscoverTab(
                     filters = listOf("IsUnplayed"),
                 ),
             )?.items.orEmpty()
+            suggestarrFeed = client?.let { CinemaPluginsBridge.fetchSuggestarrFeed(it.faserfPlugins, limit = 16) }.orEmpty()
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -160,6 +166,29 @@ fun DiscoverTab(
                 LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(recommendations, key = { "${it.serverId}:${it.id}" }) { item ->
                         CinemaPosterCard(item = item, onClick = { onOpenItem(item) })
+                    }
+                }
+            }
+        }
+
+        if (suggestarrFeed.isNotEmpty()) {
+            item {
+                SectionHeader("StreamHub Suggestarr Feed")
+                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(suggestarrFeed, key = { "sug_${it.id}" }) { entry ->
+                        androidx.compose.material3.Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = CinemaColors.SurfaceGlass,
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(entry.title, color = CinemaColors.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                val sub = buildString {
+                                    append(entry.mediaType.uppercase())
+                                    entry.sourceTitle?.let { append(" · Like $it") }
+                                }
+                                Text(sub, color = CinemaColors.TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
                     }
                 }
             }

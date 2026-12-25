@@ -146,10 +146,18 @@ internal fun TrickplayPreviewCard(
             .background(Color(0xCC0D111A), RoundedCornerShape(12.dp))
             .padding(8.dp),
     ) {
-        state.trickplayCrop?.let { crop ->
+        val crop = state.trickplayCrop
+        val bifFrame = state.bifFrame
+        if (crop != null) {
             TrickplayTilePreview(
                 crop = crop,
                 authHeaders = state.trickplayAuthHeaders,
+                modifier = Modifier.size(width = 160.dp, height = 90.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+        } else if (bifFrame != null) {
+            EmbyBifFramePreview(
+                frame = bifFrame,
                 modifier = Modifier.size(width = 160.dp, height = 90.dp),
             )
             Spacer(Modifier.width(10.dp))
