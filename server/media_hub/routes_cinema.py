@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 
 from .auth import AuthPrincipal, require_principal
+from .cinema_streamhub import attach_streamhub_routes
 from .cinema_watch_party import (
     build_watch_party_router,
     configured_cinema_servers,
@@ -312,6 +313,7 @@ def build_cinema_router(state: Any, get_user: Any) -> APIRouter:
     async def passthrough_youtube_plugin(subpath: str, request: Request, server_id: str = "") -> Response:
         return await _proxy_plugin("api/youtubePlugin", subpath, request, server_id=server_id)
 
+    attach_streamhub_routes(router, state, get_user)
     router.include_router(build_watch_party_router(state, get_user))
     return router
 

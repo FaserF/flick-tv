@@ -8,6 +8,13 @@ import time
 
 import aiohttp
 
+from server.shared_omniroute import (
+    chat_completions_url,
+    extract_choice_content,
+    omniroute_chat_raw,
+    strip_think_tags,
+)
+
 from . import config as cfg
 from .endpoints import report_endpoint_failure, report_endpoint_success
 from .omniroute_quotas import parse_omniroute_quotas
@@ -75,39 +82,34 @@ class OmniRouteMixin:
         from .upstream import UpstreamError
 
         assert self.http is not None
-        payload = {
-            "model": model,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": user},
-            ],
-            "max_tokens": max_tokens,
-            "temperature": 0.3,
-        }
+        messages = [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ]
         base_url = await self.get_url("omniroute", cfg.OMNIROUTE_URL)
         t0 = time.perf_counter()
-        headers = {**self._omni_headers(), "Content-Type": "application/json"}
         try:
-            async with self.http.post(
-                f"{base_url}/chat/completions",
-                headers=headers,
-                json=payload,
-                timeout=aiohttp.ClientTimeout(total=30),
-            ) as resp:
-                data = await resp.json(content_type=None)
-                dur = (time.perf_counter() - t0) * 1000
-                if resp.status >= 400:
-                    record_upstream_call("omniroute", f"llm:{model}", resp.status, dur, str(data)[:160])
-                    raise UpstreamError(f"OmniRoute -> {resp.status}: {data}")
-                record_upstream_call("omniroute", f"llm:{model}", resp.status, dur)
-                report_endpoint_success("omniroute", base_url, dur)
-                choices = data.get("choices", []) if isinstance(data, dict) else []
-                if choices:
-                    return choices[0].get("message", {}).get("content", "").strip()
-                return ""
-        except aiohttp.ClientError as exc:
+            data = await omniroute_chat_raw(
+                base_url,
+                messages,
+                api_key=cfg.OMNIROUTE_KEY or "",
+                model=model,
+                temperature=0.3,
+                max_tokens=max_tokens,
+                extra_headers={"x-omniroute-key": cfg.OMNIROUTE_KEY or ""},
+                timeout_s=30.0,
+                max_retries=1,
+                aiohttp_session=self.http,
+            )
+            dur = (time.perf_counter() - t0) * 1000
+            record_upstream_call("omniroute", f"llm:{model}", 200, dur)
+            report_endpoint_success("omniroute", base_url, dur)
+            return strip_think_tags(extract_choice_content(data)).strip()
+        except Exception as exc:
+            dur = (time.perf_counter() - t0) * 1000
+            status = getattr(exc, "status", None) or 502
             report_endpoint_failure("omniroute", base_url)
-            record_upstream_call("omniroute", f"llm:{model}", 502, (time.perf_counter() - t0) * 1000, str(exc))
+            record_upstream_call("omniroute", f"llm:{model}", status, dur, str(exc)[:160])
             raise UpstreamError(f"OmniRoute unreachable ({model}): {exc}") from exc
 
     async def omniroute_stream(
@@ -150,7 +152,7 @@ class OmniRouteMixin:
         base_url = await self.get_url("omniroute", cfg.OMNIROUTE_URL)
         headers = {**self._omni_headers(), "Content-Type": "application/json"}
         async with self.http.post(
-            f"{base_url}/chat/completions", headers=headers, json=payload, timeout=OMNIROUTE_STREAM_TIMEOUT
+            chat_completions_url(base_url), headers=headers, json=payload, timeout=OMNIROUTE_STREAM_TIMEOUT
         ) as resp:
             if resp.status >= 400:
                 err_text = await resp.text()

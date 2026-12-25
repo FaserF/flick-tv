@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-import aiohttp
+from server.shared_omniroute import omniroute_chat_raw
 
 from ...upstream import upstream
 from ..core.config import OMNIROUTE_API_KEY, OMNIROUTE_BASE_URL, OMNIROUTE_TIMEOUT
@@ -45,39 +45,36 @@ class OmniRouteClient:
         tool_choice: str | None = None,
     ) -> dict[str, Any]:
         """Invoke LLM via OmniRoute gateway."""
-        url = f"{self.base_url}/chat/completions"
-        headers = self._get_headers(smart_mode=smart_mode, search_mode=search_mode)
-        payload: dict[str, Any] = {
-            "model": model,
-            "messages": messages,
-            "temperature": temperature,
-        }
-        if max_tokens:
-            payload["max_tokens"] = max_tokens
+        extra_headers: dict[str, str] = {}
+        if smart_mode:
+            extra_headers["X-OmniRoute-Mode"] = "smart"
+            extra_headers["X-OmniRoute-Smart-Routing"] = "true"
+        if search_mode:
+            extra_headers["X-OmniRoute-Search-Mode"] = "true"
+            extra_headers["X-OmniRoute-Web-Search"] = "true"
+        extra_payload: dict[str, Any] = {}
         if tools:
-            payload["tools"] = tools
+            extra_payload["tools"] = tools
         if tool_choice:
-            payload["tool_choice"] = tool_choice
-
-        timeout = aiohttp.ClientTimeout(total=OMNIROUTE_TIMEOUT)
+            extra_payload["tool_choice"] = tool_choice
         try:
-            if upstream.http and not upstream.http.closed:
-                async with upstream.http.post(url, headers=headers, json=payload, timeout=timeout) as resp:
-                    if resp.status >= 400:
-                        err_text = await resp.text()
-                        raise RuntimeError(f"OmniRoute call failed ({resp.status}): {err_text[:200]}")
-                    return await resp.json()
-            async with (
-                aiohttp.ClientSession(timeout=timeout) as session,
-                session.post(url, headers=headers, json=payload) as resp,
-            ):
-                if resp.status >= 400:
-                    err_text = await resp.text()
-                    raise RuntimeError(f"OmniRoute call failed ({resp.status}): {err_text[:200]}")
-                return await resp.json()
-        except aiohttp.ClientError as exc:
-            log.error("OmniRoute client network error: %s", exc)
-            raise RuntimeError(f"OmniRoute network connection error: {exc}") from exc
+            session = upstream.http if upstream.http and not upstream.http.closed else None
+            return await omniroute_chat_raw(
+                self.base_url,
+                messages,
+                api_key=self.api_key,
+                model=model,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                extra_payload=extra_payload or None,
+                extra_headers=extra_headers or None,
+                timeout_s=float(OMNIROUTE_TIMEOUT),
+                aiohttp_session=session,
+                use_aiohttp=True,
+            )
+        except Exception as exc:
+            log.error("OmniRoute client error: %s", exc)
+            raise RuntimeError(f"OmniRoute call failed: {exc}") from exc
 
 
 omniroute_client = OmniRouteClient()

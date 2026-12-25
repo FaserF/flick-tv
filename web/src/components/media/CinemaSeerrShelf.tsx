@@ -4,6 +4,7 @@ import { ArtworkCard, HorizontalShelf } from "@faserf/addon-ui";
 import type { SeerrDiscoverItem, SeerrRequestItem } from "../../media/cinemaApi";
 
 export interface CinemaSeerrShelfProps {
+  title?: string;
   kind: "trending" | "movies" | "tv";
   items: SeerrDiscoverItem[];
   requests: SeerrRequestItem[];
@@ -11,10 +12,10 @@ export interface CinemaSeerrShelfProps {
   onRequest: (item: SeerrDiscoverItem) => void;
 }
 
-export function CinemaSeerrShelf({ kind, items, requests, onKindChange, onRequest }: CinemaSeerrShelfProps) {
+export function CinemaSeerrShelf({ title = "Seerr Discover & Requests", kind, items, requests, onKindChange, onRequest }: CinemaSeerrShelfProps) {
   return (
     <HorizontalShelf
-      title="Seerr Discover & Requests"
+      title={title}
       subtitle={requests.length > 0 ? `${requests.length} active requests` : "Discover & request new titles"}
       headerAction={
         <div className="flex gap-1">

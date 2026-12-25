@@ -1,11 +1,34 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, CloudOff, Moon, Puzzle, RefreshCw, Sun, Monitor } from "lucide-react";
+import {
+  ArrowUpCircle,
+  BookOpen,
+  CheckCircle2,
+  CloudOff,
+  ExternalLink,
+  Info,
+  Monitor,
+  Moon,
+  Puzzle,
+  RefreshCw,
+  Sliders,
+  Sparkles,
+  Sun,
+} from "lucide-react";
+import { APP_IDENTITY } from "../config/appIdentity";
 import { useI18n, type LangMode } from "../i18n";
 import type { HubHealth } from "../lib/api";
 import { saveRuntimeFeatureFlag } from "../lib/ecosystemApi";
+import {
+  FaserfGithubLinks,
+  WEB_PWA_SETTINGS_PILLARS,
+  type SettingsTopPillarId,
+} from "../lib/faserfCoreBridge";
 import { fetchPluginSyncState, pushPluginSync } from "../lib/pluginsApi";
 import { applyTheme, readStoredTheme, type ThemeMode } from "../lib/theme";
 import { MediaHubSettingsSection } from "./media/MediaHubSettingsSection";
+
+const APP_VERSION = "1.0.0";
+const APP_RELEASE_DATE = "2026-12-25";
 
 const FEATURE_LIST = [
   ["media", "settings.plugin_media"],
@@ -37,6 +60,30 @@ export function SettingsView({
     lastSyncedAt: null,
   });
   const [syncing, setSyncing] = useState(false);
+  const [activePillar, setActivePillar] = useState<SettingsTopPillarId>("launcher_settings");
+
+  const repoUrl = FaserfGithubLinks.repoUrl(APP_IDENTITY.repoSlug);
+  const docsUrl = FaserfGithubLinks.docsUrl(APP_IDENTITY.repoSlug, "docs");
+  const releasesUrl = FaserfGithubLinks.releasesUrl(APP_IDENTITY.repoSlug);
+
+  const pillarIcon = (id: SettingsTopPillarId) => {
+    switch (id) {
+      case "launcher_settings":
+        return <Sliders className="h-3.5 w-3.5" aria-hidden="true" />;
+      case "in_app_settings":
+        return <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />;
+      case "updates":
+        return <ArrowUpCircle className="h-3.5 w-3.5" aria-hidden="true" />;
+      default:
+        return <Info className="h-3.5 w-3.5" aria-hidden="true" />;
+    }
+  };
+
+  const jumpToPillar = (id: SettingsTopPillarId) => {
+    setActivePillar(id);
+    const el = document.getElementById(`settings-pillar-${id}`);
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   useEffect(() => {
     fetchPluginSyncState()
@@ -89,52 +136,92 @@ export function SettingsView({
         <p className="mt-0.5 text-sm text-[var(--faserf-text-muted)]">{t("settings.subtitle")}</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section className="rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-xl">
-          <h2 className="mb-3 text-sm font-semibold text-[var(--faserf-text)]">{t("settings.language")}</h2>
-          <div className="flex flex-wrap gap-2">
-            {langs.map((l) => (
-              <button
-                key={l.id}
-                type="button"
-                onClick={() => setMode(l.id)}
-                aria-label={`${t("settings.language")}: ${l.label}`}
-                title={l.label}
-                aria-pressed={mode === l.id}
-                className={`min-h-[40px] rounded-full px-4 text-sm font-semibold transition ${
-                  mode === l.id
-                    ? "bg-[var(--faserf-accent)] text-[var(--faserf-on-accent)]"
-                    : "border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
-                }`}
-              >
-                {l.label}
-              </button>
-            ))}
-          </div>
-        </section>
+      {/* Canonical 4-Pillar Web/PWA Navigation (omits OS Settings) */}
+      <nav
+        aria-label="Settings pillars"
+        className="flex flex-wrap gap-2 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-2 backdrop-blur-xl"
+      >
+        {WEB_PWA_SETTINGS_PILLARS.map((pillar) => {
+          const active = activePillar === pillar.id;
+          return (
+            <button
+              key={pillar.id}
+              type="button"
+              aria-current={active ? "true" : undefined}
+              onClick={() => jumpToPillar(pillar.id)}
+              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition ${
+                active
+                  ? "bg-[var(--faserf-accent)] text-[var(--faserf-on-accent)]"
+                  : "text-[var(--faserf-text-muted)] hover:bg-[var(--faserf-glass-surface-2)] hover:text-[var(--faserf-text)]"
+              }`}
+            >
+              {pillarIcon(pillar.id)}
+              <span>{pillar.label}</span>
+            </button>
+          );
+        })}
+      </nav>
 
-        <section className="rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-xl">
-          <h2 className="mb-3 text-sm font-semibold text-[var(--faserf-text)]">{t("settings.theme")}</h2>
-          <div className="flex flex-wrap gap-2">
-            {themes.map((th) => (
-              <button
-                key={th.id}
-                type="button"
-                onClick={() => handleTheme(th.id)}
-                aria-pressed={theme === th.id}
-                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition ${
-                  theme === th.id
-                    ? "bg-[var(--faserf-accent)] text-[var(--faserf-on-accent)]"
-                    : "border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
-                }`}
-              >
-                {th.icon}
-                <span>{th.label}</span>
-              </button>
-            ))}
+      {/* Pillar 1: Launcher Settings */}
+      <section id="settings-pillar-launcher_settings" className="space-y-4 scroll-mt-4">
+        <h2 className="flex items-center gap-2 text-base font-bold text-[var(--faserf-text)]">
+          <Sliders className="h-4 w-4 text-[var(--faserf-accent)]" aria-hidden="true" />
+          Launcher Settings
+        </h2>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-xl">
+            <h3 className="mb-3 text-sm font-semibold text-[var(--faserf-text)]">{t("settings.language")}</h3>
+            <div className="flex flex-wrap gap-2">
+              {langs.map((l) => (
+                <button
+                  key={l.id}
+                  type="button"
+                  onClick={() => setMode(l.id)}
+                  aria-label={`${t("settings.language")}: ${l.label}`}
+                  title={l.label}
+                  aria-pressed={mode === l.id}
+                  className={`min-h-[40px] rounded-full px-4 text-sm font-semibold transition ${
+                    mode === l.id
+                      ? "bg-[var(--faserf-accent)] text-[var(--faserf-on-accent)]"
+                      : "border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
+                  }`}
+                >
+                  {l.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </section>
-      </div>
+
+          <div className="rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-xl">
+            <h3 className="mb-3 text-sm font-semibold text-[var(--faserf-text)]">{t("settings.theme")}</h3>
+            <div className="flex flex-wrap gap-2">
+              {themes.map((th) => (
+                <button
+                  key={th.id}
+                  type="button"
+                  onClick={() => handleTheme(th.id)}
+                  aria-pressed={theme === th.id}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition ${
+                    theme === th.id
+                      ? "bg-[var(--faserf-accent)] text-[var(--faserf-on-accent)]"
+                      : "border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
+                  }`}
+                >
+                  {th.icon}
+                  <span>{th.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Pillar 2: In-App Settings */}
+      <section id="settings-pillar-in_app_settings" className="space-y-4 scroll-mt-4">
+        <h2 className="flex items-center gap-2 text-base font-bold text-[var(--faserf-text)]">
+          <Sparkles className="h-4 w-4 text-[var(--faserf-accent)]" aria-hidden="true" />
+          In-App Settings
+        </h2>
 
       <section className="space-y-3 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-xl">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -213,7 +300,81 @@ export function SettingsView({
         </div>
       </section>
 
-      <MediaHubSettingsSection />
+        <MediaHubSettingsSection />
+      </section>
+
+      {/* Pillar 3: Updates */}
+      <section
+        id="settings-pillar-updates"
+        className="space-y-3 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-xl scroll-mt-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-base font-bold text-[var(--faserf-text)]">
+            <ArrowUpCircle className="h-4 w-4 text-[var(--faserf-accent)]" aria-hidden="true" />
+            Updates
+          </h2>
+          <span className="rounded-full bg-[var(--faserf-glass-surface-2)] px-2.5 py-1 text-xs font-medium text-[var(--faserf-text-muted)]">
+            v{APP_VERSION} · Stable
+          </span>
+        </div>
+        <p className="text-xs text-[var(--faserf-text-muted)]">
+          Web/PWA releases are delivered via GitHub Releases and container builds for {APP_IDENTITY.repoSlug}.
+        </p>
+        <a
+          href={releasesUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-3.5 text-xs font-semibold text-[var(--faserf-text)] hover:bg-[var(--faserf-glass-surface-3)]"
+        >
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          GitHub Releases
+        </a>
+      </section>
+
+      {/* Pillar 4: Focused App About */}
+      <section
+        id="settings-pillar-about"
+        className="space-y-3 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-xl scroll-mt-4"
+      >
+        <h2 className="flex items-center gap-2 text-base font-bold text-[var(--faserf-text)]">
+          <Info className="h-4 w-4 text-[var(--faserf-accent)]" aria-hidden="true" />
+          About
+        </h2>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="rounded-2xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-4 py-3">
+            <div className="text-[11px] font-medium text-[var(--faserf-text-muted)]">App</div>
+            <div className="mt-0.5 text-sm font-semibold text-[var(--faserf-text)]">{APP_IDENTITY.displayName}</div>
+          </div>
+          <div className="rounded-2xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-4 py-3">
+            <div className="text-[11px] font-medium text-[var(--faserf-text-muted)]">Version</div>
+            <div className="mt-0.5 text-sm font-semibold text-[var(--faserf-text)]">v{APP_VERSION}</div>
+          </div>
+          <div className="rounded-2xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-4 py-3">
+            <div className="text-[11px] font-medium text-[var(--faserf-text-muted)]">Release Date</div>
+            <div className="mt-0.5 text-sm font-semibold text-[var(--faserf-text)]">{APP_RELEASE_DATE}</div>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <a
+            href={repoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-3.5 text-xs font-semibold text-[var(--faserf-text)] hover:bg-[var(--faserf-glass-surface-3)]"
+          >
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            Repository
+          </a>
+          <a
+            href={docsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-3.5 text-xs font-semibold text-[var(--faserf-text)] hover:bg-[var(--faserf-glass-surface-3)]"
+          >
+            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+            Documentation
+          </a>
+        </div>
+      </section>
     </div>
   );
 }

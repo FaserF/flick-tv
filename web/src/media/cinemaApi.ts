@@ -1,5 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { apiJson } from "../lib/api";
+import type {
+  CinemaNewsletterPrefs,
+  EveningFeedResponse,
+  WeeklyDigestResponse,
+} from "../lib/faserfCoreBridge";
+
+export type {
+  CatchUpEpisodeItem,
+  CinemaNewsletterPrefs,
+  EveningFeedResponse,
+  EveningPreset,
+  EveningRecommendationItem,
+  WeeklyDigestResponse,
+} from "../lib/faserfCoreBridge";
 
 function qs(params: Record<string, string | number | boolean | undefined>): string {
   const sp = new URLSearchParams();
@@ -290,4 +304,36 @@ export const submitSeerrRequest = (mediaType: "movie" | "tv", mediaId: number) =
   apiJson<{ ok: boolean }>("/api/v1/ecosystem/seerr/request", {
     method: "POST",
     body: JSON.stringify({ media_type: mediaType, media_id: mediaId }),
+  });
+
+export const fetchCinemaEveningFeed = (
+  opts: { preset?: string; limit?: number; forceRefresh?: boolean; serverId?: string } = {},
+) =>
+  apiJson<EveningFeedResponse>(
+    `/api/v1/cinema/evening-feed${qs({
+      preset: opts.preset ?? "all",
+      limit: opts.limit ?? 24,
+      force_refresh: opts.forceRefresh ? true : undefined,
+      server_id: opts.serverId,
+    })}`,
+  );
+
+export const fetchCinemaWeeklyDigest = (opts: { limit?: number; serverId?: string } = {}) =>
+  apiJson<WeeklyDigestResponse>(
+    `/api/v1/cinema/weekly-digest${qs({
+      limit: opts.limit ?? 12,
+      server_id: opts.serverId,
+    })}`,
+  );
+
+export const fetchCinemaNewsletterPrefs = (serverId = "") =>
+  apiJson<CinemaNewsletterPrefs>(`/api/v1/cinema/newsletter-prefs${qs({ server_id: serverId })}`);
+
+export const updateCinemaNewsletterPrefs = (
+  prefs: { includeWatchedOrInProgress: boolean; [key: string]: unknown },
+  serverId = "",
+) =>
+  apiJson<CinemaNewsletterPrefs>(`/api/v1/cinema/newsletter-prefs${qs({ server_id: serverId })}`, {
+    method: "PUT",
+    body: JSON.stringify(prefs),
   });

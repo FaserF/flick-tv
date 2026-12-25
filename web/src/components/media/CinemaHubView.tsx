@@ -5,10 +5,13 @@ import { ArtworkCard, HorizontalShelf } from "@faserf/addon-ui";
 import {
   deleteDvrTimer,
   fetchCinemaContinueWatching,
+  fetchCinemaEveningFeed,
   fetchCinemaItemDetail,
   fetchCinemaLibraries,
+  fetchCinemaNewsletterPrefs,
   fetchCinemaPlayback,
   fetchCinemaServers,
+  fetchCinemaWeeklyDigest,
   fetchDvrTimers,
   fetchSeerrDiscover,
   fetchSeerrRequests,
@@ -16,19 +19,24 @@ import {
   postWatchPartyAction,
   searchCinemaCatalog,
   submitSeerrRequest,
+  updateCinemaNewsletterPrefs,
   type CinemaItem,
   type CinemaLibrary,
+  type CinemaNewsletterPrefs,
   type CinemaPlaybackInfo,
   type CinemaServer,
   type DvrTimer,
+  type EveningFeedResponse,
+  type EveningRecommendationItem,
   type SeerrDiscoverItem,
   type SeerrRequestItem,
   type WatchPartyRoom,
+  type WeeklyDigestResponse,
 } from "../../media/cinemaApi";
 import type { UniversalHandoffPayload } from "../../lib/handoffTypes";
+import { CinemaEveningSection } from "./CinemaEveningSection";
 import { CinemaPlayerPanel } from "./CinemaPlayerPanel";
 import { CinemaPartyDvrPanels } from "./CinemaPartyDvrPanels";
-import { CinemaSeerrShelf } from "./CinemaSeerrShelf";
 
 export interface CinemaHubViewProps {
   onHandoff?: (payload: UniversalHandoffPayload) => void;
@@ -50,6 +58,14 @@ export function CinemaHubView({ onHandoff }: CinemaHubViewProps = {}) {
   const [seerrItems, setSeerrItems] = useState<SeerrDiscoverItem[]>([]);
   const [seerrRequests, setSeerrRequests] = useState<SeerrRequestItem[]>([]);
   const [dvrTimers, setDvrTimers] = useState<DvrTimer[]>([]);
+  const [eveningPreset, setEveningPreset] = useState("all");
+  const [eveningFeed, setEveningFeed] = useState<EveningFeedResponse | null>(null);
+  const [eveningLoading, setEveningLoading] = useState(false);
+  const [weeklyDigest, setWeeklyDigest] = useState<WeeklyDigestResponse | null>(null);
+  const [newsletterPrefs, setNewsletterPrefs] = useState<CinemaNewsletterPrefs>({
+    includeWatchedOrInProgress: false,
+  });
+  const [savingPrefs, setSavingPrefs] = useState(false);
 
   const [watchParties, setWatchParties] = useState<WatchPartyRoom[]>([]);
   const [activeParty, setActiveParty] = useState<WatchPartyRoom | null>(null);
@@ -68,7 +84,7 @@ export function CinemaHubView({ onHandoff }: CinemaHubViewProps = {}) {
 
   const loadOverview = useCallback(async (serverId: string) => {
     setLoading(true);
-    const [srvRes, libRes, cwRes, colRes, dvrRes, wpRes, seerrReqRes] = await Promise.allSettled([
+    const [srvRes, libRes, cwRes, colRes, dvrRes, wpRes, seerrReqRes, digestRes, prefsRes] = await Promise.allSettled([
       fetchCinemaServers(false),
       fetchCinemaLibraries(serverId),
       fetchCinemaContinueWatching(20, serverId),
@@ -76,6 +92,8 @@ export function CinemaHubView({ onHandoff }: CinemaHubViewProps = {}) {
       fetchDvrTimers(serverId),
       fetchWatchParties(),
       fetchSeerrRequests(12),
+      fetchCinemaWeeklyDigest({ serverId }),
+      fetchCinemaNewsletterPrefs(serverId),
     ]);
     if (srvRes.status === "fulfilled") {
       setConfigured(srvRes.value.configured !== false && (srvRes.value.servers?.length ?? 0) > 0);
@@ -89,12 +107,35 @@ export function CinemaHubView({ onHandoff }: CinemaHubViewProps = {}) {
     if (dvrRes.status === "fulfilled") setDvrTimers(dvrRes.value.timers ?? []);
     if (wpRes.status === "fulfilled") setWatchParties(wpRes.value.rooms ?? []);
     if (seerrReqRes.status === "fulfilled") setSeerrRequests(seerrReqRes.value.requests ?? []);
+    if (digestRes.status === "fulfilled") setWeeklyDigest(digestRes.value);
+    if (prefsRes.status === "fulfilled") {
+      setNewsletterPrefs({
+        ...prefsRes.value,
+        includeWatchedOrInProgress: Boolean(prefsRes.value.includeWatchedOrInProgress),
+      });
+    }
     setLoading(false);
+  }, []);
+
+  const loadEveningFeed = useCallback(async (serverId: string, preset: string, forceRefresh = false) => {
+    setEveningLoading(true);
+    try {
+      const feed = await fetchCinemaEveningFeed({ serverId, preset, forceRefresh });
+      setEveningFeed(feed);
+    } catch {
+      setEveningFeed(null);
+    } finally {
+      setEveningLoading(false);
+    }
   }, []);
 
   useEffect(() => {
     void loadOverview(activeServerId);
   }, [activeServerId, loadOverview]);
+
+  useEffect(() => {
+    void loadEveningFeed(activeServerId, eveningPreset, false);
+  }, [activeServerId, eveningPreset, loadEveningFeed]);
 
   useEffect(() => {
     void fetchSeerrDiscover(seerrKind)
@@ -201,6 +242,30 @@ export function CinemaHubView({ onHandoff }: CinemaHubViewProps = {}) {
       showNotice("Seerr request failed.");
     }
   };
+
+  const handleToggleIncludeWatched = async (nextVal: boolean) => {
+    setNewsletterPrefs((prev) => ({ ...prev, includeWatchedOrInProgress: nextVal }));
+    setSavingPrefs(true);
+    try {
+      const saved = await updateCinemaNewsletterPrefs({ includeWatchedOrInProgress: nextVal }, activeServerId);
+      setNewsletterPrefs({ ...saved, includeWatchedOrInProgress: Boolean(saved.includeWatchedOrInProgress) });
+      showNotice("Newsletter-Einstellungen gespeichert.");
+    } catch {
+      showNotice("Newsletter-Einstellungen lokal vorgemerkt (StreamHub nicht erreichbar).");
+    } finally {
+      setSavingPrefs(false);
+    }
+  };
+
+  const openRecommendation = (rec: EveningRecommendationItem) =>
+    void openCinemaItem({
+      id: rec.id,
+      title: rec.title,
+      type: rec.mediaType === "series" ? "Series" : "Movie",
+      production_year: rec.year ?? undefined,
+      image_url: rec.posterUrl ?? undefined,
+      genres: rec.genres,
+    });
 
   return (
     <div className="space-y-7">
@@ -345,31 +410,27 @@ export function CinemaHubView({ onHandoff }: CinemaHubViewProps = {}) {
         </HorizontalShelf>
       )}
 
-      {/* Continue Watching */}
-      <HorizontalShelf title="Continue Watching" subtitle="Resume where you left off across all screens">
-        {continueWatching.length === 0 ? (
-          <div className="w-full rounded-2xl border border-dashed border-[var(--faserf-glass-border)] p-5 text-xs text-[var(--faserf-text-muted)]">
-            {servers.length === 0
-              ? "Configure Jellyfin or Emby in Media Hub settings to load Continue Watching."
-              : "No in-progress movies or episodes right now."}
-          </div>
-        ) : (
-          continueWatching.map((item) => (
-            <div key={item.id} className="w-56 shrink-0">
-              <ArtworkCard
-                title={item.title}
-                subtitle={item.series_name || (item.production_year ? String(item.production_year) : "Resume")}
-                artwork={item.backdrop_url || item.image_url}
-                shape="video"
-                badge={item.progress_pct ? `${Math.round(item.progress_pct)}%` : "Resume"}
-                fallbackIcon={<Film className="h-6 w-6" />}
-                onClick={() => void openCinemaItem(item)}
-                onPlay={() => void openCinemaItem(item)}
-              />
-            </div>
-          ))
-        )}
-      </HorizontalShelf>
+      {/* Evening Quick-Picker, 3 Canonical Rails, Weekly Digest & Newsletter Prefs */}
+      <CinemaEveningSection
+        presetId={eveningPreset}
+        loading={eveningLoading}
+        eveningFeed={eveningFeed}
+        continueWatching={continueWatching}
+        weeklyDigest={weeklyDigest}
+        newsletterPrefs={newsletterPrefs}
+        savingPrefs={savingPrefs}
+        seerrKind={seerrKind}
+        seerrItems={seerrItems}
+        seerrRequests={seerrRequests}
+        hasServers={servers.length > 0}
+        onPresetChange={setEveningPreset}
+        onRefreshFeed={() => void loadEveningFeed(activeServerId, eveningPreset, true)}
+        onOpenItem={(item) => void openCinemaItem(item)}
+        onOpenRecommendation={openRecommendation}
+        onToggleIncludeWatched={(nextVal) => void handleToggleIncludeWatched(nextVal)}
+        onSeerrKindChange={setSeerrKind}
+        onSeerrRequest={(item) => void handleSeerrRequest(item)}
+      />
 
       {/* Libraries & Collections */}
       {libraries.length > 0 && (
@@ -410,15 +471,6 @@ export function CinemaHubView({ onHandoff }: CinemaHubViewProps = {}) {
           ))}
         </HorizontalShelf>
       )}
-
-      {/* Seerr Discover & Requests */}
-      <CinemaSeerrShelf
-        kind={seerrKind}
-        items={seerrItems}
-        requests={seerrRequests}
-        onKindChange={setSeerrKind}
-        onRequest={(item) => void handleSeerrRequest(item)}
-      />
 
       {/* Watch Party v2 & DVR Timers */}
       <CinemaPartyDvrPanels

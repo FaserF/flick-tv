@@ -6,9 +6,15 @@ import json
 import logging
 import re
 from typing import Any
-from urllib.parse import urlparse
 
-import httpx
+from server.shared_omniroute import (
+    DEFAULT_CACHE_TTL_S,
+    DEFAULT_OMNIROUTE_MODEL,
+    MUSIC_RECS_CACHE,
+    normalize_omniroute_base_url,
+    omniroute_chat_json,
+    parse_llm_json_object,
+)
 
 from .ai_music_catalog import (
     SHELF_META,
@@ -21,22 +27,13 @@ from .ai_music_catalog import (
 
 _LOGGER = logging.getLogger("media_hub.ai_music")
 
-DEFAULT_OMNIROUTE_MODEL = "auto/fast"
 OMNIROUTE_TIMEOUT_S = 8.0
 DISCOVERY_RATIO = 0.40
 
 
 def normalize_omniroute_url(raw_url: str) -> str:
     """Validate and normalize an OmniRoute base URL (empty string clears config)."""
-    cleaned = str(raw_url or "").strip().rstrip("/")
-    if not cleaned:
-        return ""
-    if cleaned.endswith("/chat/completions"):
-        cleaned = cleaned[: -len("/chat/completions")].rstrip("/")
-    parsed = urlparse(cleaned)
-    if parsed.scheme not in ("http", "https") or not parsed.netloc:
-        raise ValueError("omniroute_url must be a valid http:// or https:// URL")
-    return cleaned
+    return normalize_omniroute_base_url(raw_url, validate_scheme=True)
 
 
 def resolve_ai_config(state: Any) -> dict[str, Any]:
@@ -75,33 +72,6 @@ def public_ai_config(cfg: dict[str, Any]) -> dict[str, Any]:
         "omniroute_model": model,
         "has_api_key": has_key,
     }
-
-
-def _try_parse_dict(candidate: str) -> dict[str, Any] | None:
-    try:
-        parsed = json.loads(candidate)
-    except ValueError:
-        return None
-    return parsed if isinstance(parsed, dict) else None
-
-
-def parse_llm_json_object(raw_text: str) -> dict[str, Any] | None:
-    """Parse JSON object from LLM output, tolerating markdown code fences and prose."""
-    text = str(raw_text or "").strip()
-    if not text:
-        return None
-    fenced = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, flags=re.DOTALL | re.IGNORECASE)
-    if fenced:
-        parsed = _try_parse_dict(fenced.group(1))
-        if parsed is not None:
-            return parsed
-    direct = _try_parse_dict(text)
-    if direct is not None:
-        return direct
-    start, end = text.find("{"), text.rfind("}")
-    if start != -1 and end > start:
-        return _try_parse_dict(text[start : end + 1])
-    return None
 
 
 def score_and_blend_tracks(
@@ -170,33 +140,28 @@ def score_and_blend_tracks(
 
 
 async def _call_omniroute_json(cfg: dict[str, Any], system_prompt: str, user_prompt: str) -> dict[str, Any] | None:
-    url = str(cfg.get("omniroute_url") or "").strip().rstrip("/")
+    url = normalize_omniroute_base_url(str(cfg.get("omniroute_url") or ""))
     model = str(cfg.get("omniroute_model") or DEFAULT_OMNIROUTE_MODEL).strip() or DEFAULT_OMNIROUTE_MODEL
     api_key = str(cfg.get("omniroute_api_key") or "").strip()
     if not url:
         return None
-    endpoint = url if url.endswith("/chat/completions") else f"{url}/chat/completions"
-    headers = {"Content-Type": "application/json"}
-    if api_key:
-        headers["Authorization"] = f"Bearer {api_key}"
-    payload = {
-        "model": model,
-        "temperature": 0.7,
-        "response_format": {"type": "json_object"},
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ],
-    }
     try:
-        async with httpx.AsyncClient(timeout=OMNIROUTE_TIMEOUT_S) as client:
-            resp = await client.post(endpoint, headers=headers, json=payload)
-            resp.raise_for_status()
-            data = resp.json()
-        choices = data.get("choices") or []
-        content = str(((choices[0] or {}).get("message") or {}).get("content") or "") if choices else ""
-        return parse_llm_json_object(content)
-    except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+        parsed = await omniroute_chat_json(
+            url,
+            [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            api_key=api_key,
+            model=model,
+            temperature=0.7,
+            response_format={"type": "json_object"},
+            timeout_s=OMNIROUTE_TIMEOUT_S,
+            cache=MUSIC_RECS_CACHE,
+            cache_ttl_seconds=DEFAULT_CACHE_TTL_S,
+        )
+        return parsed if isinstance(parsed, dict) else None
+    except Exception as exc:
         _LOGGER.warning("OmniRoute request failed, using offline fallback: %s", exc)
         return None
 

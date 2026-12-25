@@ -15,6 +15,8 @@ from typing import Any
 
 import aiohttp
 
+from server.shared_omniroute import DEFAULT_CACHE_TTL_S, MUSIC_RECS_CACHE, omniroute_chat_json
+
 from .config import OMNIROUTE_KEY, OMNIROUTE_URL
 from .smart_home import HA_MCP_URL
 
@@ -206,23 +208,29 @@ async def omniroute_curate_tracks(
         '"aesthetic_flow": "string"}, "tracks": [{"title": "string", "artist": "string", "reason": "string"}]}'
     )
     user_payload = {"prompt": prompt, "target_track_count": max(5, min(track_count, 50)), "exploration_ratio": exploration_ratio, "home_assistant_context": ha_context, "sample_recent_tracks": recent_tracks[:20]}
-    headers = {"Content-Type": "application/json", **({"Authorization": f"Bearer {OMNIROUTE_KEY}", "x-omniroute-key": OMNIROUTE_KEY} if OMNIROUTE_KEY else {})}
-    last_err = ""
-    # Use OmniRoute fast-cascade — LKGP handles provider selection & quota failover automatically.
-    # Manual multi-model loops bypass LKGP learning and duplicate OmniRoute's internal failover.
-    for model in ("fast-cascade",):
-        req_body = {"model": model, "messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False)}], "temperature": 0.45, "response_format": {"type": "json_object"}}
-        try:
-            async with session.post(f"{OMNIROUTE_URL}/chat/completions", json=req_body, headers=headers, timeout=30) as resp:
-                if resp.status < 400:
-                    content = (await resp.json()).get("choices", [{}])[0].get("message", {}).get("content", "{}").strip()
-                    cleaned = content.strip("`").removeprefix("json").strip() if content.startswith("```") else content
-                    parsed = json.loads(cleaned)
-                    if isinstance(parsed.get("tracks"), list) and parsed["tracks"]:
-                        parsed["model_used"] = model
-                        return parsed
-                else:
-                    last_err = f"{model} HTTP {resp.status}"
-        except Exception as exc:
-            last_err = f"{model}: {exc}"
+    extra_headers = {"x-omniroute-key": OMNIROUTE_KEY} if OMNIROUTE_KEY else None
+    model = "fast-cascade"
+    try:
+        parsed = await omniroute_chat_json(
+            OMNIROUTE_URL,
+            [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False)},
+            ],
+            api_key=OMNIROUTE_KEY or "",
+            model=model,
+            temperature=0.45,
+            response_format={"type": "json_object"},
+            extra_headers=extra_headers,
+            timeout_s=30.0,
+            aiohttp_session=session,
+            cache=MUSIC_RECS_CACHE,
+            cache_ttl_seconds=DEFAULT_CACHE_TTL_S,
+        )
+        if isinstance(parsed, dict) and isinstance(parsed.get("tracks"), list) and parsed["tracks"]:
+            parsed["model_used"] = model
+            return parsed
+        last_err = f"{model}: empty tracks payload"
+    except Exception as exc:
+        last_err = f"{model}: {exc}"
     raise RuntimeError(f"OmniRoute AI music curation failed across cascades: {last_err}")

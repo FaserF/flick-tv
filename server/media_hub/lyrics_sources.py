@@ -11,6 +11,13 @@ from typing import Any
 
 import httpx
 
+from server.shared_omniroute import (
+    DEFAULT_CACHE_TTL_S,
+    LYRICS_TRANSLATION_CACHE,
+    normalize_omniroute_base_url,
+    omniroute_chat_json,
+)
+
 from .lyrics_providers import (
     betterlyrics_fetch as _betterlyrics_fetch,
     detect_duet_lane,
@@ -337,26 +344,18 @@ async def translate_lyrics_batch(
                 f"Return strictly a JSON array of exactly {len(clean_lines)} translated strings, preserving order.\n"
                 + json.dumps(clean_lines, ensure_ascii=False)
             )
-            endpoint = base_url if base_url.endswith("/chat/completions") else f"{base_url}/chat/completions"
-            headers = {"Content-Type": "application/json"}
-            if eff_key:
-                headers["Authorization"] = f"Bearer {eff_key}"
             try:
-                resp = await http.post(
-                    endpoint,
-                    headers=headers,
-                    json={
-                        "model": model or "auto/fast",
-                        "temperature": 0.1,
-                        "messages": [{"role": "user", "content": prompt}],
-                    },
+                parsed = await omniroute_chat_json(
+                    normalize_omniroute_base_url(base_url),
+                    [{"role": "user", "content": prompt}],
+                    api_key=eff_key,
+                    model=model or "auto/fast",
+                    temperature=0.1,
+                    timeout_s=15.0,
+                    httpx_client=http,
+                    cache=LYRICS_TRANSLATION_CACHE,
+                    cache_ttl_seconds=DEFAULT_CACHE_TTL_S,
                 )
-                resp.raise_for_status()
-                data = resp.json()
-                raw_content = str((((data or {}).get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
-                if raw_content.startswith("```"):
-                    raw_content = raw_content.strip("`").lstrip("json").strip()
-                parsed = json.loads(raw_content)
                 if isinstance(parsed, list) and len(parsed) == len(clean_lines):
                     return {
                         "ok": True,
@@ -366,7 +365,7 @@ async def translate_lyrics_batch(
                         "lines": [str(item) for item in parsed],
                         "provider": "omniroute",
                     }
-            except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+            except Exception as exc:
                 _LOGGER.debug("OmniRoute lyrics translation failed for lang=%s: %s", lang, exc)
 
         if lt_url:

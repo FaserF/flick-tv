@@ -12,6 +12,8 @@ from typing import Any
 
 import aiohttp
 
+from server.shared_omniroute import omniroute_chat_text, parse_llm_json_object, strip_think_tags
+
 log = logging.getLogger("jarvis.tax_classifier")
 
 VALID_CATEGORIES = {
@@ -50,32 +52,26 @@ _SYSTEM_PROMPT = (
 
 
 def _extract_json_object(raw: str) -> dict[str, Any]:
-    cleaned = raw.strip()
-    if cleaned.startswith("```"):
-        cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=re.IGNORECASE | re.DOTALL).strip()
-    start, end = cleaned.find("{"), cleaned.rfind("}")
-    if start != -1 and end != -1 and end > start:
-        cleaned = cleaned[start : end + 1]
-    try:
-        data = json.loads(cleaned)
-        return data if isinstance(data, dict) else {}
-    except json.JSONDecodeError:
-        out: dict[str, Any] = {}
-        rel = re.search(r'"tax_relevant"\s*:\s*(true|false)', cleaned, re.IGNORECASE)
-        if rel:
-            out["tax_relevant"] = rel.group(1).lower() == "true"
-        yr = re.search(r'"tax_year"\s*:\s*(\d{4}|null)', cleaned, re.IGNORECASE)
-        if yr:
-            out["tax_year"] = None if yr.group(1).lower() == "null" else int(yr.group(1))
-        cat = re.search(r'"category_key"\s*:\s*"([^"]+)"', cleaned, re.IGNORECASE)
-        if cat:
-            out["category_key"] = cat.group(1)
-        lbl = re.search(r'"category_label"\s*:\s*"([^"]*)"', cleaned, re.IGNORECASE)
-        if lbl:
-            out["category_label"] = lbl.group(1)
-        if out:
-            return out
-        raise
+    cleaned = strip_think_tags(str(raw or "")).strip()
+    parsed = parse_llm_json_object(cleaned)
+    if parsed is not None:
+        return parsed
+    out: dict[str, Any] = {}
+    rel = re.search(r'"tax_relevant"\s*:\s*(true|false)', cleaned, re.IGNORECASE)
+    if rel:
+        out["tax_relevant"] = rel.group(1).lower() == "true"
+    yr = re.search(r'"tax_year"\s*:\s*(\d{4}|null)', cleaned, re.IGNORECASE)
+    if yr:
+        out["tax_year"] = None if yr.group(1).lower() == "null" else int(yr.group(1))
+    cat = re.search(r'"category_key"\s*:\s*"([^"]+)"', cleaned, re.IGNORECASE)
+    if cat:
+        out["category_key"] = cat.group(1)
+    lbl = re.search(r'"category_label"\s*:\s*"([^"]*)"', cleaned, re.IGNORECASE)
+    if lbl:
+        out["category_label"] = lbl.group(1)
+    if out:
+        return out
+    raise json.JSONDecodeError("Unable to extract tax JSON object", cleaned, 0)
 
 
 def _merge_custom_fields(
@@ -166,25 +162,20 @@ async def _call_omniroute_tax_llm(
     created = str(doc.get("created") or "")[:10]
     content = str(doc.get("content") or "")[:6000]
     user_msg = f"Title: {title}\nCreated: {created}\nContent:\n{content}"
-    endpoint = omni_url.rstrip("/")
-    if not endpoint.endswith("/chat/completions"):
-        endpoint = f"{endpoint}/chat/completions" if endpoint.endswith("/v1") else f"{endpoint}/v1/chat/completions"
-    async with session.post(
-        endpoint,
-        headers={"Authorization": f"Bearer {omni_key}", "Content-Type": "application/json"},
-        json={
-            "model": model,
-            "temperature": 0.0,
-            "max_tokens": 300,
-            "messages": [
-                {"role": "system", "content": _SYSTEM_PROMPT},
-                {"role": "user", "content": user_msg},
-            ],
-        },
-    ) as resp:
-        resp.raise_for_status()
-        payload = await resp.json()
-    raw = str(payload["choices"][0]["message"]["content"])
+    raw = await omniroute_chat_text(
+        omni_url,
+        [
+            {"role": "system", "content": _SYSTEM_PROMPT},
+            {"role": "user", "content": user_msg},
+        ],
+        api_key=omni_key,
+        model=model,
+        temperature=0.0,
+        max_tokens=300,
+        timeout_s=30.0,
+        ensure_v1=True,
+        aiohttp_session=session,
+    )
     return _extract_json_object(raw)
 
 

@@ -16,6 +16,8 @@ from typing import Any
 import aiohttp
 from aiohttp import web
 
+from server.shared_omniroute import normalize_omniroute_base_url, omniroute_chat_json
+
 from .auth import request_user
 from .config import ALLOWED_USER_ID, DATA_DIR
 from .routines_routes import load_all_routines, save_routine
@@ -208,14 +210,10 @@ def _normalize_llm_rule(parsed: dict[str, Any], prompt: str) -> dict[str, Any] |
 
 
 async def _try_llm_generate_rule(prompt: str, *, domain_hint: str = "") -> dict[str, Any] | None:
-    base_url = os.getenv("OMNIROUTE_URL", "").strip().rstrip("/")
+    base_url = normalize_omniroute_base_url(os.getenv("OMNIROUTE_URL", ""))
     api_key = os.getenv("OMNIROUTE_API_KEY", "").strip()
     if not base_url:
         return None
-    endpoint = base_url if base_url.endswith("/chat/completions") else f"{base_url}/chat/completions"
-    headers = {"Content-Type": "application/json"}
-    if api_key:
-        headers["Authorization"] = f"Bearer {api_key}"
     system_prompt = (
         "Convert the request into a single automation-core v2 AutomationRule JSON object with keys: "
         "v (2), id, name, description, domain (HOME_ASSISTANT|DEVICE|LAUNCHER|HERMES), enabled, tags, "
@@ -224,27 +222,20 @@ async def _try_llm_generate_rule(prompt: str, *, domain_hint: str = "") -> dict[
     )
     user_msg = f"Domain hint: {domain_hint or 'auto'}\nRequest: {prompt}"
     try:
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10.0)) as session:
-            async with session.post(
-                endpoint,
-                headers=headers,
-                json={
-                    "model": os.getenv("OMNIROUTE_MODEL", "auto/fast"),
-                    "temperature": 0.2,
-                    "messages": [
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_msg},
-                    ],
-                },
-            ) as resp:
-                if resp.status >= 400:
-                    return None
-                data = await resp.json()
-        raw = str((((data or {}).get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
-        if raw.startswith("```"):
-            raw = raw.strip("`").lstrip("json").strip()
-        return _normalize_llm_rule(json.loads(raw), prompt)
-    except (aiohttp.ClientError, TimeoutError, ValueError, KeyError, TypeError) as exc:
+        parsed = await omniroute_chat_json(
+            base_url,
+            [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_msg},
+            ],
+            api_key=api_key,
+            model=os.getenv("OMNIROUTE_MODEL", "auto/fast"),
+            temperature=0.2,
+            timeout_s=10.0,
+            use_aiohttp=True,
+        )
+        return _normalize_llm_rule(parsed, prompt) if isinstance(parsed, dict) else None
+    except Exception as exc:
         log.debug("LLM AutomationRule generation fallback: %s", exc)
         return None
 

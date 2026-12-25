@@ -13,6 +13,14 @@ from typing import Any
 
 import httpx
 
+from server.shared_omniroute import (
+    DEFAULT_CACHE_TTL_S,
+    MUSIC_RECS_CACHE,
+    normalize_omniroute_base_url,
+    omniroute_chat_json,
+    omniroute_chat_text,
+)
+
 _LOGGER = logging.getLogger("media_hub.music_ai_pro")
 
 
@@ -124,10 +132,6 @@ async def run_ask_music(
     eff_key = (api_key or os.getenv("OMNIROUTE_API_KEY", "")).strip()
 
     if base_url and clean_prompt:
-        endpoint = base_url if base_url.endswith("/chat/completions") else f"{base_url}/chat/completions"
-        headers = {"Content-Type": "application/json"}
-        if eff_key:
-            headers["Authorization"] = f"Bearer {eff_key}"
         sys_msg = (
             "You are Ask Music, a concise music & lyrics assistant. Return JSON with keys: "
             "answer (string), playlist_title (string), suggested_tracks (list of {title, artist, reason})."
@@ -142,27 +146,21 @@ async def run_ask_music(
             },
             ensure_ascii=False,
         )
-        owns = client is None
-        http = client or httpx.AsyncClient(timeout=12.0)
         try:
-            resp = await http.post(
-                endpoint,
-                headers=headers,
-                json={
-                    "model": model or os.getenv("OMNIROUTE_MODEL", "auto/fast"),
-                    "temperature": 0.4,
-                    "messages": [
-                        {"role": "system", "content": sys_msg},
-                        {"role": "user", "content": user_ctx},
-                    ],
-                },
+            parsed = await omniroute_chat_json(
+                normalize_omniroute_base_url(base_url),
+                [
+                    {"role": "system", "content": sys_msg},
+                    {"role": "user", "content": user_ctx},
+                ],
+                api_key=eff_key,
+                model=model or os.getenv("OMNIROUTE_MODEL", "auto/fast"),
+                temperature=0.4,
+                timeout_s=12.0,
+                httpx_client=client,
+                cache=MUSIC_RECS_CACHE,
+                cache_ttl_seconds=DEFAULT_CACHE_TTL_S,
             )
-            resp.raise_for_status()
-            data = resp.json()
-            raw = str((((data or {}).get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
-            if raw.startswith("```"):
-                raw = raw.strip("`").lstrip("json").strip()
-            parsed = json.loads(raw)
             if isinstance(parsed, dict) and parsed.get("answer"):
                 return {
                     "ok": True,
@@ -172,11 +170,8 @@ async def run_ask_music(
                     "playlist_title": str(parsed.get("playlist_title") or ""),
                     "suggested_tracks": list(parsed.get("suggested_tracks") or []),
                 }
-        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+        except Exception as exc:
             _LOGGER.debug("Ask Music falling back offline: %s", exc)
-        finally:
-            if owns:
-                await http.aclose()
 
     t_title = str(track.get("title") or "").strip()
     t_artist = str(track.get("artist") or "").strip()
@@ -234,35 +229,29 @@ async def generate_ai_dj_commentary(
     http = client or httpx.AsyncClient(timeout=12.0)
     try:
         if base_url:
-            endpoint = base_url if base_url.endswith("/chat/completions") else f"{base_url}/chat/completions"
-            headers = {"Content-Type": "application/json"}
-            if eff_key:
-                headers["Authorization"] = f"Bearer {eff_key}"
             try:
-                resp = await http.post(
-                    endpoint,
-                    headers=headers,
-                    json={
-                        "model": model or os.getenv("OMNIROUTE_MODEL", "auto/fast"),
-                        "temperature": 0.7,
-                        "messages": [
-                            {
-                                "role": "system",
-                                "content": f"You are an AI radio DJ ({persona}). Write 1-2 punchy spoken sentences (<= 35 words) transitioning tracks.",
-                            },
-                            {
-                                "role": "user",
-                                "content": f"Mood: {mood}. Previous track: {cur_label}. Next track: {nxt_label}.",
-                            },
-                        ],
-                    },
+                raw = await omniroute_chat_text(
+                    normalize_omniroute_base_url(base_url),
+                    [
+                        {
+                            "role": "system",
+                            "content": f"You are an AI radio DJ ({persona}). Write 1-2 punchy spoken sentences (<= 35 words) transitioning tracks.",
+                        },
+                        {
+                            "role": "user",
+                            "content": f"Mood: {mood}. Previous track: {cur_label}. Next track: {nxt_label}.",
+                        },
+                    ],
+                    api_key=eff_key,
+                    model=model or os.getenv("OMNIROUTE_MODEL", "auto/fast"),
+                    temperature=0.7,
+                    timeout_s=12.0,
+                    httpx_client=http,
                 )
-                resp.raise_for_status()
-                raw = str((((resp.json() or {}).get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
                 if raw:
                     script = raw[:300]
                     script_provider = "omniroute"
-            except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+            except Exception as exc:
                 _LOGGER.debug("AI DJ script LLM fallback: %s", exc)
 
         eff_tts_url = (tts_url or os.getenv("AI_DJ_TTS_URL") or os.getenv("TTS_ENDPOINT_URL") or "").strip()

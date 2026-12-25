@@ -17,6 +17,8 @@ from typing import Any
 
 import aiohttp
 
+from server.shared_omniroute import omniroute_chat_raw, parse_llm_json_object, strip_think_tags
+
 from .config import MCPHUB_TOKEN, OMNIROUTE_KEY, OMNIROUTE_URL
 from .smart_home_catalog import (  # noqa: F401
     COLLOQUIAL_FALLBACKS,
@@ -281,27 +283,19 @@ async def try_execute_instant_smarthome(message: str, room_hint: str = "") -> st
         f"Verfügbare Home Assistant Entitäten:\n{entity_context}"
     )
 
-    headers = {"Content-Type": "application/json"}
-    if OMNIROUTE_KEY:
-        headers["Authorization"] = f"Bearer {OMNIROUTE_KEY}"
-
-    base_omni = OMNIROUTE_URL[:-3] if OMNIROUTE_URL.endswith("/v1") else OMNIROUTE_URL
-    payload = {
-        "model": GEMMA_SMARTHOME_MODEL,
-        "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": message}],
-        "tools": GEMMA_HA_TOOLS,
-        "tool_choice": "auto",
-        "temperature": 0.0,
-        "max_tokens": 220,
-    }
-
     try:
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=SMARTHOME_LLM_TIMEOUT_SEC)) as session:
-            async with session.post(f"{base_omni}/v1/chat/completions", json=payload, headers=headers) as resp:
-                if resp.status != 200:
-                    log.warning("SmartHome LLM HTTP %d: %s", resp.status, (await resp.text())[:200])
-                    return None
-                data = await resp.json()
+        data = await omniroute_chat_raw(
+            OMNIROUTE_URL,
+            [{"role": "system", "content": sys_prompt}, {"role": "user", "content": message}],
+            api_key=OMNIROUTE_KEY or "",
+            model=GEMMA_SMARTHOME_MODEL,
+            temperature=0.0,
+            max_tokens=220,
+            extra_payload={"tools": GEMMA_HA_TOOLS, "tool_choice": "auto"},
+            timeout_s=SMARTHOME_LLM_TIMEOUT_SEC,
+            ensure_v1=True,
+            use_aiohttp=True,
+        )
     except Exception as exc:
         log.warning("SmartHome LLM request failed: %s", exc)
         return None
@@ -309,17 +303,12 @@ async def try_execute_instant_smarthome(message: str, room_hint: str = "") -> st
     choice = (data.get("choices") or [{}])[0]
     msg_obj = choice.get("message") or {}
     tool_calls = msg_obj.get("tool_calls") or []
-    content_str = str(msg_obj.get("content") or "").strip()
+    content_str = strip_think_tags(str(msg_obj.get("content") or "")).strip()
 
     if not tool_calls and '"ha_call_service"' in content_str:
-        m = re.search(r"\{.*\"entity_id\".*\}", content_str, flags=re.DOTALL)
-        if m:
-            try:
-                tool_calls = [
-                    {"function": {"name": "ha_call_service", "arguments": json.dumps(json.loads(m.group(0)))}}
-                ]
-            except ValueError as exc:
-                log.debug("Failed parsing inline ha_call_service JSON: %s", exc)
+        parsed_inline = parse_llm_json_object(content_str)
+        if parsed_inline and parsed_inline.get("entity_id"):
+            tool_calls = [{"function": {"name": "ha_call_service", "arguments": json.dumps(parsed_inline)}}]
 
     if not tool_calls:
         if content_str and content_str.upper() != "SKIP" and not content_str.startswith("{"):
