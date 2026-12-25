@@ -112,6 +112,7 @@ internal fun resolveDesktopRouteForVirtualApp(appId: String, route: String?): De
         hint.contains("agent") -> DesktopRoute.AGENTS
         hint.contains("messag") || hint.contains("whatsapp") || hint.contains("telegram") -> DesktopRoute.MESSAGING
         hint.contains("google_home") || hint.contains("home") -> DesktopRoute.GOOGLE_HOME
+        hint.contains("routine") || hint.contains("automation") -> DesktopRoute.ROUTINES
         hint.contains("stream") -> DesktopRoute.STREAMING
         hint.contains("store") || hint.contains("plugin") -> DesktopRoute.STORE
         hint.contains("phone") -> DesktopRoute.PHONE_LINK

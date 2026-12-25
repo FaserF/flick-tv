@@ -1,7 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.desktop.state
 
 import de.faserf.cast.model.CastCommand
-import de.faserf.cast.model.CastItem
 import de.faserf.cast.model.CastServerAccess
 import de.faserf.cast.model.CastServerKind
 import de.faserf.cinemaproto.api.MediaItem
@@ -10,6 +10,12 @@ import de.faserf.cinemaproto.vault.MediaServerConfig
 import de.faserf.cinemaproto.vault.MediaServerKind
 import de.faserf.cinemaproto.vault.MediaServerVault
 import de.faserf.desktop.DesktopLog
+import de.faserf.desktop.DiscordPresenceActivity
+import de.faserf.desktop.DiscordPresenceKind
+import de.faserf.desktop.MpvChapterInfo
+import de.faserf.desktop.MpvTrackInfo
+import de.faserf.desktop.windows.SmtcMetadata
+import de.faserf.desktop.windows.SmtcPlaybackStatus
 import kotlinx.coroutines.flow.update
 import java.net.URLEncoder
 
@@ -23,6 +29,7 @@ enum class DesktopRoute(val label: String) {
     STREAMING("Streaming"),
     MESSAGING("Messages"),
     GOOGLE_HOME("Google Home"),
+    ROUTINES("Routines"),
     STORE("Store"),
     AGENTS("Agents"),
     HERMES_CHAT("Hermes Chat"),
@@ -39,10 +46,38 @@ data class ActivePlaybackState(
     val volume: Double = 100.0,
     val muted: Boolean = false,
     val positionSeconds: Double = 0.0,
+    val durationSeconds: Double = 0.0,
+    val speed: Double = 1.0,
+    val isAudioOnly: Boolean = false,
+    val pipMode: Boolean = false,
+    val statsVisible: Boolean = false,
+    val statsSummary: String = "",
     val shaderPreset: ShaderPreset = ShaderPreset.NONE,
     val passthroughActive: Boolean = false,
     val hdrActive: Boolean = false,
+    val deinterlace: Boolean = false,
     val statusMessage: String = "",
+    val audioDelaySec: Double = 0.0,
+    val subDelaySec: Double = 0.0,
+    val selectedAudioTrackId: Int? = null,
+    val selectedSubTrackId: Int? = null,
+    val secondarySubTrackId: Int? = null,
+    val audioTracks: List<MpvTrackInfo> = emptyList(),
+    val subtitleTracks: List<MpvTrackInfo> = emptyList(),
+    val chapters: List<MpvChapterInfo> = emptyList(),
+    val abLoopStartSec: Double? = null,
+    val abLoopEndSec: Double? = null,
+    val sleepTimerMinutes: Int = 0,
+    val sleepTimerEndEpochMs: Long? = null,
+    val qualityPreset: String = "original",
+    val mediaItemId: String? = null,
+    val videoId: String? = null,
+    val audioStreamUrl: String? = null,
+    val nextEpisodeTitle: String? = null,
+    val nextEpisodeCountdownSec: Int? = null,
+    val introSkipTargetSec: Double? = null,
+    val trickplayPreviewUrl: String? = null,
+    val mpvConfDraft: String = "",
     val videoSponsorSegments: List<DesktopSponsorSegment> = emptyList(),
 )
 
@@ -90,10 +125,20 @@ internal fun DesktopAppController.startMpvPlayback(
     preservePitch: Boolean = true,
     audioLanguage: String? = null,
     statsForNerds: Boolean = false,
+    audioStreamUrl: String? = null,
+    audioOnly: Boolean = false,
 ) {
     try {
+        val desiredHwnd = if (audioOnly) 0L else activeVideoHwnd
+        if (mpvHost.isInitialized && (mpvHost.audioOnlyMode != audioOnly || (!audioOnly && desiredHwnd != 0L && mpvHost.attachedHwnd != desiredHwnd))) {
+            mpvHost.close()
+        }
         if (!mpvHost.isInitialized) {
-            mpvHost.initialize(extraOptions = mapOf("title" to title))
+            mpvHost.initialize(
+                hwnd = desiredHwnd,
+                extraOptions = mapOf("title" to title),
+                audioOnly = audioOnly,
+            )
         }
         mpvHost.setAudioPassthrough(_state.value.preferences.cinema.audioPassthroughEnabled)
         val headers = buildList {
@@ -101,19 +146,57 @@ internal fun DesktopAppController.startMpvPlayback(
             extraHeaders.forEach { (k, v) -> if (k.isNotBlank() && v.isNotBlank()) add("$k: $v") }
         }
         if (headers.isNotEmpty()) mpvHost.setProperty("http-header-fields", headers.joinToString(","))
-        mpvHost.setProperty("speed", playbackSpeed.coerceIn(0.25, 3.0).toString())
+        mpvHost.setSpeed(playbackSpeed)
         mpvHost.setProperty("audio-pitch-correction", if (preservePitch) "yes" else "no")
         if (!audioLanguage.isNullOrBlank()) mpvHost.setProperty("alang", audioLanguage)
         if (statsForNerds) mpvHost.setProperty("osd-level", "3")
-        audioStreamIndex?.let { mpvHost.setProperty("aid", it.toString()) }
-        subtitleStreamIndex?.let { mpvHost.setProperty("sid", if (it < 0) "no" else it.toString()) }
-        mpvHost.loadMedia(url, startSeconds = startSeconds)
+        audioStreamIndex?.let { mpvHost.setAudioTrack(it) }
+        subtitleStreamIndex?.let { mpvHost.setSubtitleTrack(if (it < 0) null else it) }
+        mpvHost.loadMedia(url, startSeconds = startSeconds, audioUrl = audioStreamUrl)
     } catch (e: RuntimeException) {
         DesktopLog.w(TAG, e) { "libmpv unavailable; keeping overlay state only" }
         _state.update { state ->
             state.copy(playback = state.playback?.copy(statusMessage = "libmpv not loaded: ${e.message}"))
         }
     }
+}
+
+internal fun DesktopAppController.publishPresenceAndSmtc(playback: ActivePlaybackState?) {
+    if (playback == null) {
+        discordRpc.clearActivity()
+        smtcBridge.clear()
+        return
+    }
+    val kind = when {
+        playback.isAudioOnly -> DiscordPresenceKind.MUSIC
+        !playback.videoId.isNullOrBlank() -> DiscordPresenceKind.VIDEO
+        else -> DiscordPresenceKind.CINEMA
+    }
+    val subtitle = when {
+        playback.isAudioOnly -> _state.value.activeTrack?.artist.orEmpty()
+        !playback.videoId.isNullOrBlank() -> videoController.state.value.activeVideo?.channelName.orEmpty()
+        else -> _state.value.vault.activeServer?.name.orEmpty()
+    }
+    discordRpc.updateActivity(
+        DiscordPresenceActivity(
+            kind = kind,
+            title = playback.title,
+            subtitle = subtitle,
+            paused = playback.paused,
+            positionSeconds = playback.positionSeconds,
+            durationSeconds = playback.durationSeconds,
+        ),
+    )
+    smtcBridge.publish(
+        SmtcMetadata(
+            title = playback.title,
+            artist = subtitle,
+            status = if (playback.paused) SmtcPlaybackStatus.PAUSED else SmtcPlaybackStatus.PLAYING,
+            positionMs = (playback.positionSeconds * 1000.0).toLong(),
+            durationMs = (playback.durationSeconds * 1000.0).toLong(),
+            mediaType = if (playback.isAudioOnly) "music" else "video",
+        ),
+    )
 }
 
 internal fun DesktopAppController.handleDeepLinkImpl(raw: String) {
@@ -144,6 +227,7 @@ internal fun DesktopAppController.handleDeepLinkImpl(raw: String) {
     val lower = raw.trim().lowercase()
     when {
         lower.startsWith("faserf-app://tv_remote") || lower.startsWith("faserf-app://remote") -> navigate(DesktopRoute.TV_REMOTE)
+        lower.startsWith("faserf-app://routines") || lower.startsWith("faserf-app://routine_studio") -> navigate(DesktopRoute.ROUTINES)
         lower.startsWith("faserf-app://video") -> navigate(DesktopRoute.VIDEO)
         lower.startsWith("faserf-app://settings") -> navigate(DesktopRoute.SETTINGS)
         else -> navigate(DesktopRoute.HUB)
@@ -158,7 +242,7 @@ internal fun DesktopAppController.createVideoController(
     scope = scope,
     baseUrlProvider = { _state.value.preferences.launcherAccountBaseUrl.ifBlank { _state.value.preferences.mediaHubBaseUrl } },
     tokenProvider = { getSecret("launcher_bearer_token") },
-    onPlayResolved = { title, url, startSec, headers, speed, pitch, lang, stats, segs ->
+    onPlayResolved = { title, url, startSec, headers, speed, pitch, lang, stats, segs, audioUrl, videoId, audioOnly ->
         playVideo(
             title = title,
             streamUrl = url,
@@ -169,6 +253,9 @@ internal fun DesktopAppController.createVideoController(
             audioLanguage = lang,
             statsForNerds = stats,
             sponsorSegments = segs,
+            audioStreamUrl = audioUrl,
+            videoId = videoId,
+            audioOnly = audioOnly,
         )
     },
     onSeekSeconds = { target ->
@@ -190,15 +277,16 @@ internal fun DesktopAppController.stepPlaybackSponsorCheck(current: ActivePlayba
         val targetSec = sbEval.segment.endSec
         mpvHost.seekAbsolute(targetSec)
         videoController.setSponsorNotice("Auto-skipped ${sbEval.segment.category}")
-        _state.update { it.copy(playback = current.copy(positionSeconds = targetSec), toast = "Skipped ${sbEval.segment.category} segment") }
+        _state.update { it.copy(playback = current.copy(positionSeconds = targetSec, introSkipTargetSec = null), toast = "Skipped ${sbEval.segment.category} segment") }
     } else if (seg != null) {
         val targetSec = seg.endMs / 1000.0
         mpvHost.seekAbsolute(targetSec)
-        _state.update { it.copy(playback = current.copy(positionSeconds = targetSec), toast = "Skipped ${seg.category} segment") }
+        _state.update { it.copy(playback = current.copy(positionSeconds = targetSec, introSkipTargetSec = null), toast = "Skipped ${seg.category} segment") }
     } else {
+        val skipTarget = sbEval?.segment?.endSec
         if (sbEval != null) videoController.setSponsorNotice("${sbEval.segment.category} (${sbEval.action})")
         else if (videoController.state.value.activeSponsorNotice.isNotEmpty()) videoController.setSponsorNotice("")
-        _state.update { it.copy(playback = current.copy(positionSeconds = pos)) }
+        _state.update { it.copy(playback = current.copy(positionSeconds = pos, introSkipTargetSec = skipTarget)) }
     }
 }
 

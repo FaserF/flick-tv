@@ -4,7 +4,7 @@ package de.faserf.desktop.state
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** All 9 SmartTube / Morphe SponsorBlock categories with smart defaults. */
+/** All 9 SponsorBlock categories with smart defaults. */
 object DesktopSponsorBlockDefaults {
     const val ACTION_AUTO_SKIP = "auto_skip"
     const val ACTION_TOAST = "toast"
@@ -51,7 +51,7 @@ object DesktopSponsorBlockDefaults {
     }
 }
 
-/** Desktop Video Hub settings mirroring SmartTube / Morphe parity options. */
+/** Desktop Video Hub settings mirroring Media Hub `/api/v1/video/settings`. */
 data class DesktopVideoSettings(
     val sponsorPolicy: Map<String, String> = DesktopSponsorBlockDefaults.DEFAULT_POLICY,
     val deArrowEnabled: Boolean = true,
@@ -238,10 +238,30 @@ data class DesktopVideoLibrary(
     val bookmarks: List<DesktopVideoBookmark> = emptyList(),
 )
 
+data class DesktopVideoStreamOption(
+    val url: String,
+    val height: Int = 0,
+    val codec: String = "",
+    val mimeType: String = "",
+    val bitrateKbps: Int = 0,
+    val label: String = "",
+)
+
+data class DesktopVideoAudioTrack(
+    val url: String,
+    val language: String = "",
+    val label: String = "",
+    val bitrateKbps: Int = 0,
+    val isOriginal: Boolean = false,
+)
+
 data class DesktopVideoResolveResult(
     val resolved: Boolean = false,
     val videoId: String = "",
     val streamUrl: String = "",
+    val audioStreamUrl: String = "",
+    val proxyStreamUrl: String = "",
+    val dashManifestUrl: String = "",
     val mimeType: String = "",
     val headers: Map<String, String> = emptyMap(),
     val title: String = "",
@@ -253,6 +273,9 @@ data class DesktopVideoResolveResult(
     val isLive: Boolean = false,
     val watchUrl: String = "",
     val audioLanguage: String = "",
+    val videoStreams: List<DesktopVideoStreamOption> = emptyList(),
+    val audioTracks: List<DesktopVideoAudioTrack> = emptyList(),
+    val storyboardFrames: List<String> = emptyList(),
     val sponsorSegments: List<DesktopSponsorSegment> = emptyList(),
     val chapters: List<DesktopVideoChapter> = emptyList(),
     val rydLikeCount: Long? = null,

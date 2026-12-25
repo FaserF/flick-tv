@@ -61,6 +61,25 @@ class DesktopHubApiClient(
         }
     }
 
+    suspend fun putJson(path: String, body: JSONObject = JSONObject()): JSONObject = withContext(Dispatchers.IO) {
+        val base = baseUrlProvider().trim().trimEnd('/')
+        if (base.isBlank()) return@withContext JSONObject().put("ok", false).put("error", "Hub URL not configured")
+        val req = Request.Builder()
+            .url("$base$path")
+            .put(body.toString().toRequestBody(JSON_MT))
+            .applyAuth()
+            .build()
+        runCatching {
+            http.newCall(req).execute().use { resp ->
+                val raw = resp.body?.string().orEmpty()
+                if (raw.isNotBlank()) runCatching { JSONObject(raw) }.getOrDefault(JSONObject().put("ok", resp.isSuccessful))
+                else JSONObject().put("ok", resp.isSuccessful)
+            }
+        }.getOrElse { err ->
+            JSONObject().put("ok", false).put("error", err.message ?: "Request failed")
+        }
+    }
+
     suspend fun patchJson(path: String, body: JSONObject): JSONObject = withContext(Dispatchers.IO) {
         val base = baseUrlProvider().trim().trimEnd('/')
         if (base.isBlank()) return@withContext JSONObject().put("ok", false).put("error", "Hub URL not configured")

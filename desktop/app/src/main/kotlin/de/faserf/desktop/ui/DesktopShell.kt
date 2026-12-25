@@ -66,20 +66,8 @@ fun DesktopShell(
         DesktopSuperAppTheme(tvMode = state.preferences.forceTvMode) {
             val palette = LocalFaserfPalette.current
             var sidebarExpanded by remember { mutableStateOf(true) }
-            var showAudioLab by remember { mutableStateOf(false) }
-            val musicCtl = remember { de.faserf.desktop.state.DesktopMusicController() }
-            LaunchedEffect(state.activeTrack, state.playback?.paused) {
-                state.activeTrack?.let { trk ->
-                    musicCtl.playTrack(
-                        de.faserf.desktop.state.DesktopMiniBarTrack(
-                            id = trk.id,
-                            title = trk.title,
-                            artist = trk.artist,
-                            provider = trk.provider.wire,
-                        ),
-                    )
-                }
-            }
+            val musicCtl = controller.musicController
+            val musicState by musicCtl.state.collectAsState()
 
             val sections = desktopNavSections()
 
@@ -164,13 +152,15 @@ fun DesktopShell(
                         Column {
                             de.faserf.desktop.ui.music.DesktopMusicMiniBar(
                                 music = musicCtl,
-                                onOpenAudioLab = { showAudioLab = !showAudioLab },
+                                onOpenAudioLab = { musicCtl.setAudioLabOpen(!musicState.audioLabOpen) },
                                 onExpand = { controller.navigate(DesktopRoute.MUSIC) },
                             )
-                            if (showAudioLab) {
+                            if (musicState.audioLabOpen) {
                                 de.faserf.desktop.ui.music.DesktopAudioLabPanel(
                                     music = musicCtl,
-                                    onApplyMpvProps = { /* MPV filter graph props ready */ },
+                                    onApplyMpvProps = { props ->
+                                        props.forEach { (k, v) -> controller.mpvHost.setProperty(k, v) }
+                                    },
                                 )
                             }
                         }
@@ -189,8 +179,12 @@ fun DesktopShell(
                     }
                 }
 
-                state.playback?.let { playback ->
-                    DesktopPlayerOverlay(playback = playback, controller = controller)
+                state.playback?.takeIf { !it.isAudioOnly }?.let { playback ->
+                    DesktopPlayerOverlay(
+                        playback = playback,
+                        controller = controller,
+                        onToggleFullscreen = onToggleFullscreen,
+                    )
                 }
 
                 state.toast?.let { message ->
@@ -201,12 +195,12 @@ fun DesktopShell(
                 }
 
                 de.faserf.desktop.ui.music.DesktopShortcutsModal(
-                    open = musicCtl.state.collectAsState().value.shortcutsOpen,
+                    open = musicState.shortcutsOpen,
                     onClose = { musicCtl.setShortcutsOpen(false) },
                 )
 
                 if (state.showQuickSearch) {
-                    QuickSearchDialog(controller = controller, onDismiss = { controller.toggleQuickSearch(false) })
+                    DesktopGlobalSearchDialog(controller = controller, onDismiss = { controller.toggleQuickSearch(false) })
                 }
 
                 if (handoffOpen || state.showCastSheet) {

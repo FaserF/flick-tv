@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Home
@@ -81,6 +82,7 @@ internal fun desktopNavSections(): List<FaserfNavSection> = listOf(
         title = "Smart Home",
         items = listOf(
             navItemFor(DesktopRoute.GOOGLE_HOME),
+            navItemFor(DesktopRoute.ROUTINES),
             navItemFor(DesktopRoute.OMNIDESK),
             navItemFor(DesktopRoute.TV_REMOTE),
         ),
@@ -200,6 +202,7 @@ internal fun DesktopRouteContent(
             },
         )
         DesktopRoute.STORE -> DesktopStoreHubView(controller)
+        DesktopRoute.ROUTINES -> RoutineStudioView(controller)
         DesktopRoute.AGENTS -> DesktopAgentsPanel(
             haUrl = state.preferences.haUrl,
             haToken = controller.getSecret("ha_access_token"),
@@ -312,6 +315,7 @@ private fun navItemFor(route: DesktopRoute): FaserfNavItem {
         DesktopRoute.STREAMING -> Icons.Default.PlayCircle
         DesktopRoute.MESSAGING -> Icons.Default.Chat
         DesktopRoute.GOOGLE_HOME -> Icons.Default.Apps
+        DesktopRoute.ROUTINES -> Icons.Default.AutoAwesome
         DesktopRoute.STORE -> Icons.Default.Store
         DesktopRoute.AGENTS -> Icons.Default.SmartToy
         DesktopRoute.HERMES_CHAT -> Icons.Default.Forum
@@ -337,6 +341,7 @@ private fun routeLabelFor(route: DesktopRoute): String = when (route) {
     DesktopRoute.STREAMING -> tr("desk_route_streaming")
     DesktopRoute.MESSAGING -> tr("desk_route_messaging")
     DesktopRoute.GOOGLE_HOME -> tr("desk_route_google_home")
+    DesktopRoute.ROUTINES -> "Routine Studio"
     DesktopRoute.STORE -> tr("desk_route_store")
     DesktopRoute.AGENTS -> tr("desk_route_agents")
     DesktopRoute.HERMES_CHAT -> tr("desk_route_hermes_chat")

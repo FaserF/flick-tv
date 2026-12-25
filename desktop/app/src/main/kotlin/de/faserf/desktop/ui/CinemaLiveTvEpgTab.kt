@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import de.faserf.cinemaproto.api.DvrTimer
 import de.faserf.cinemaproto.api.EpgGridWindow
 import de.faserf.cinemaproto.api.LiveTvChannel
 import de.faserf.cinemaproto.api.MediaServerApiClient
@@ -42,7 +44,7 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
-/** 2D Live TV EPG grid loading channels & programs via `LiveTvApi` with instant MPV tuning. */
+/** 2D Live TV EPG grid + DVR Timers panel loading channels, programs & recordings via `LiveTvApi` / `LiveTvDvrApi`. */
 @Composable
 fun CinemaLiveTvEpgTab(state: DesktopUiState, controller: DesktopAppController) {
     val server = state.vault.activeServer
@@ -50,6 +52,8 @@ fun CinemaLiveTvEpgTab(state: DesktopUiState, controller: DesktopAppController) 
     val scope = rememberCoroutineScope()
     var channels by remember { mutableStateOf<List<LiveTvChannel>>(emptyList()) }
     var epg by remember { mutableStateOf<EpgGridWindow?>(null) }
+    var timers by remember { mutableStateOf<List<DvrTimer>>(emptyList()) }
+    var showDvrTimers by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
 
@@ -68,7 +72,8 @@ fun CinemaLiveTvEpgTab(state: DesktopUiState, controller: DesktopAppController) 
                 val end = now.plus(4, ChronoUnit.HOURS)
                 epg = client.liveTv.getEpgGridWindow(now.toString(), end.toString(), chPage.items)
             }
-            status = "${chPage.items.size} ch"
+            timers = runCatching { client.liveTvDvr.getTimers(isScheduled = true) }.getOrDefault(emptyList())
+            status = "${chPage.items.size} ch · ${timers.size} DVR timer(s)"
         }.onFailure { err ->
             DesktopLog.w("CinemaLiveTvEpgTab", err) { "Failed to load Live TV EPG" }
             status = err.message ?: i18nBundle.get("desk_epg_error")
@@ -90,16 +95,49 @@ fun CinemaLiveTvEpgTab(state: DesktopUiState, controller: DesktopAppController) 
                 Text(tr("desk_live_tv_epg"), color = DesktopColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                 Text(status.ifBlank { tr("desk_live_tv_hint") }, color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
             }
-            OutlinedButton(enabled = !loading, onClick = { scope.launch { loadEpg() } }) { Text(tr("desk_refresh")) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ProviderPill("2D Guide", !showDvrTimers) { showDvrTimers = false }
+                ProviderPill("DVR Timers (${timers.size})", showDvrTimers) { showDvrTimers = true }
+                OutlinedButton(enabled = !loading, onClick = { scope.launch { loadEpg() } }) { Text(tr("desk_refresh")) }
+            }
+        }
+
+        if (showDvrTimers) {
+            if (timers.isEmpty()) {
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Text("No scheduled DVR timers. Click Record on any EPG program to schedule one.", modifier = Modifier.padding(20.dp), color = DesktopColors.TextMuted)
+                }
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(timers, key = { it.id.ifBlank { "${it.channelId}:${it.startDateIso}" } }) { timer ->
+                        GlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(timer.name, color = DesktopColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                                    Text("${timer.channelName ?: timer.channelId} · ${timer.status.wireName} · ${timer.startDateIso.take(16)}", color = DesktopColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                                }
+                                OutlinedButton(enabled = server != null && timer.id.isNotBlank(), onClick = {
+                                    scope.launch {
+                                        runCatching { MediaServerApiClient(server!!, controller.okHttpClient).liveTvDvr.cancelTimer(timer.id) }
+                                            .onSuccess { loadEpg() }
+                                            .onFailure { status = "Cancel failed: ${it.message}" }
+                                    }
+                                }) { Text(tr("desk_cancel")) }
+                            }
+                        }
+                    }
+                }
+            }
+            return@Column
         }
 
         if (channels.isEmpty()) {
             GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = if (loading) tr("desk_loading") else tr("desk_live_tv_hint"),
-                    modifier = Modifier.padding(20.dp),
-                    color = DesktopColors.TextMuted,
-                )
+                Text(if (loading) tr("desk_loading") else tr("desk_live_tv_hint"), modifier = Modifier.padding(20.dp), color = DesktopColors.TextMuted)
             }
             return@Column
         }
@@ -115,37 +153,13 @@ fun CinemaLiveTvEpgTab(state: DesktopUiState, controller: DesktopAppController) 
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Column(modifier = Modifier.width(170.dp)) {
-                            Text(
-                                text = listOfNotNull(ch.number, ch.name).joinToString(" "),
-                                color = DesktopColors.TextPrimary,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = ch.currentProgram?.name ?: ch.channelType.orEmpty(),
-                                color = DesktopColors.TextMuted,
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            Text(listOfNotNull(ch.number, ch.name).joinToString(" "), color = DesktopColors.TextPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(ch.currentProgram?.name ?: ch.channelType.orEmpty(), color = DesktopColors.TextMuted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Row(
-                            modifier = Modifier.weight(1f).horizontalScroll(hScroll),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
+                        Row(modifier = Modifier.weight(1f).horizontalScroll(hScroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (programs.isEmpty()) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = DesktopColors.SurfaceElevated,
-                                    border = BorderStroke(1.dp, DesktopColors.Border),
-                                ) {
-                                    Text(
-                                        text = ch.currentProgram?.name ?: tr("desk_live_now"),
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                        color = DesktopColors.TextMuted,
-                                        style = MaterialTheme.typography.labelSmall,
-                                    )
+                                Surface(shape = RoundedCornerShape(8.dp), color = DesktopColors.SurfaceElevated, border = BorderStroke(1.dp, DesktopColors.Border)) {
+                                    Text(ch.currentProgram?.name ?: tr("desk_live_now"), modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = DesktopColors.TextMuted, style = MaterialTheme.typography.labelSmall)
                                 }
                             } else {
                                 for (prog in programs.take(6)) {
@@ -153,22 +167,35 @@ fun CinemaLiveTvEpgTab(state: DesktopUiState, controller: DesktopAppController) 
                                         shape = RoundedCornerShape(8.dp),
                                         color = if (prog.isLive) DesktopColors.Accent.copy(alpha = 0.2f) else DesktopColors.SurfaceElevated,
                                         border = BorderStroke(1.dp, if (prog.isLive) DesktopColors.Accent else DesktopColors.Border),
-                                        modifier = Modifier.width(180.dp),
+                                        modifier = Modifier.width(190.dp),
                                     ) {
-                                        Column(modifier = Modifier.padding(8.dp)) {
-                                            Text(
-                                                text = prog.name,
-                                                color = DesktopColors.TextPrimary,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Medium,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            Text(
-                                                text = prog.startDateIso?.substringAfter("T")?.take(5).orEmpty(),
-                                                color = DesktopColors.TextMuted,
-                                                style = MaterialTheme.typography.labelSmall,
-                                            )
+                                        Row(modifier = Modifier.padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(prog.name, color = DesktopColors.TextPrimary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(prog.startDateIso?.substringAfter("T")?.take(5).orEmpty(), color = DesktopColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                                            }
+                                            if (server != null && prog.startDateIso != null && prog.endDateIso != null) {
+                                                TextButton(onClick = {
+                                                    scope.launch {
+                                                        runCatching {
+                                                            val client = MediaServerApiClient(server, controller.okHttpClient)
+                                                            client.liveTvDvr.createTimer(
+                                                                DvrTimer(
+                                                                    name = prog.name,
+                                                                    channelId = ch.id,
+                                                                    channelName = ch.name,
+                                                                    programId = prog.id,
+                                                                    startDateIso = prog.startDateIso!!,
+                                                                    endDateIso = prog.endDateIso!!,
+                                                                ),
+                                                            )
+                                                        }.onSuccess {
+                                                            status = "Scheduled DVR: ${prog.name}"
+                                                            loadEpg()
+                                                        }.onFailure { err -> status = "DVR failed: ${err.message}" }
+                                                    }
+                                                }) { Text("Rec") }
+                                            }
                                         }
                                     }
                                 }

@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.desktop.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material3.OutlinedButton
@@ -25,19 +26,23 @@ import de.faserf.desktop.shell.FaserfHeroBanner
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopUiState
 
-private enum class CinemaTab(val labelKey: String) {
-    DISCOVER("desk_cinema_tab_discover"),
-    LIBRARIES("desk_cinema_tab_libraries"),
-    LIVE_TV("desk_cinema_tab_live_tv"),
-    REQUESTS("desk_cinema_tab_requests"),
-    DOWNLOADS("desk_cinema_tab_downloads"),
-    SEARCH("desk_cinema_tab_search"),
+private enum class SuperMediaHubTab(val label: String) {
+    FOR_YOU("For You"),
+    CINEMA("Cinema"),
+    VIDEO("Video"),
+    LIVE_TV("Live TV & DVR"),
+    DOWNLOADS("Downloads"),
+    WATCH_PARTY("Watch Party v2"),
+    REQUESTS("Requests"),
 }
 
-/** Cinema Super-App view delegating to cohesive sub-tabs with full Jellyfin & Emby parity. */
+/**
+ * Unified Desktop Super-Media-Hub hosting `For You`, `Cinema` (Movies/Series/Collections/Playlists/Folders),
+ * native `Video`, `Live TV & DVR`, `Downloads` (SyncRules), `Watch Party v2`, and `Requests`.
+ */
 @Composable
 fun CinemaView(state: DesktopUiState, controller: DesktopAppController) {
-    var tab by remember { mutableStateOf(CinemaTab.DISCOVER) }
+    var tab by remember { mutableStateOf(SuperMediaHubTab.FOR_YOU) }
     var showAddServer by remember { mutableStateOf(false) }
 
     Column(
@@ -45,14 +50,14 @@ fun CinemaView(state: DesktopUiState, controller: DesktopAppController) {
             .fillMaxSize()
             .padding(24.dp)
             .testTag("route/cinema"),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         val defaultCinemaTitle = tr("desk_route_cinema")
         FaserfHeroBanner(
-            title = defaultCinemaTitle,
-            subtitle = state.vault.activeServer?.let { "${it.name} (${it.kind.wireName.uppercase()})" }
+            title = "Super-Media-Hub",
+            subtitle = state.vault.activeServer?.let { "${it.name} (${it.kind.wireName.uppercase()}) · Cinema, Video, Live TV & Watch Party" }
                 ?: tr("desk_cinema_subtitle"),
-            badge = state.vault.activeServer?.kind?.wireName?.uppercase() ?: "JELLYFIN / EMBY",
+            badge = state.vault.activeServer?.kind?.wireName?.uppercase() ?: "MEDIA HUB",
             leadingIcon = Icons.Default.Movie,
             actions = {
                 for (srv in state.vault.servers) {
@@ -81,27 +86,37 @@ fun CinemaView(state: DesktopUiState, controller: DesktopAppController) {
             },
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (t in CinemaTab.entries) {
-                ProviderPill(label = tr(t.labelKey), selected = tab == t, onClick = { tab = t })
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            for (t in SuperMediaHubTab.entries) {
+                ProviderPill(label = t.label, selected = tab == t, onClick = { tab = t })
             }
         }
 
-        if (state.vault.servers.isEmpty()) {
-            FaserfEmptyState(
-                icon = Icons.Default.Movie,
-                title = tr("desk_connect_server"),
-                description = tr("desk_cinema_subtitle"),
-                actionLabel = tr("desk_connect"),
-                onAction = { showAddServer = true },
-            )
-        } else {
-            when (tab) {
-                CinemaTab.DISCOVER, CinemaTab.LIBRARIES -> CinemaDiscoverTab(state, controller)
-                CinemaTab.LIVE_TV -> CinemaLiveTvEpgTab(state, controller)
-                CinemaTab.REQUESTS -> CinemaSeerrRequestsTab(state, controller)
-                CinemaTab.DOWNLOADS -> CinemaDownloadsTab(controller)
-                CinemaTab.SEARCH -> CinemaSearchTab(state, controller)
+        when (tab) {
+            SuperMediaHubTab.VIDEO -> DesktopVideoView(controller)
+            SuperMediaHubTab.DOWNLOADS -> CinemaDownloadsTab(controller)
+            SuperMediaHubTab.WATCH_PARTY -> CinemaWatchPartyTab(state, controller)
+            SuperMediaHubTab.REQUESTS -> CinemaSeerrRequestsTab(state, controller)
+            SuperMediaHubTab.FOR_YOU, SuperMediaHubTab.CINEMA, SuperMediaHubTab.LIVE_TV -> {
+                if (state.vault.servers.isEmpty()) {
+                    FaserfEmptyState(
+                        icon = Icons.Default.Movie,
+                        title = tr("desk_connect_server"),
+                        description = tr("desk_cinema_subtitle"),
+                        actionLabel = tr("desk_connect"),
+                        onAction = { showAddServer = true },
+                    )
+                } else {
+                    when (tab) {
+                        SuperMediaHubTab.FOR_YOU -> CinemaDiscoverTab(state, controller)
+                        SuperMediaHubTab.CINEMA -> CinemaLibraryTab(state, controller)
+                        SuperMediaHubTab.LIVE_TV -> CinemaLiveTvEpgTab(state, controller)
+                        else -> Unit
+                    }
+                }
             }
         }
     }

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.desktop.ui.music
 
 import androidx.compose.foundation.background
@@ -6,11 +7,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
@@ -18,6 +21,7 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -25,16 +29,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.faserf.desktop.state.DesktopMusicController
+import de.faserf.desktop.state.formatVideoTimestamp
+import de.faserf.desktop.ui.DesktopColors
 
 /**
- * Persistent bottom Desktop music bar — keeps playback accessible across all Desktop panels
- * without hijacking into the fullscreen Cinema video overlay.
+ * Persistent bottom Desktop music bar wired directly to the shared [DesktopMusicController]
+ * with live progress, playback controls, Like, Audio Lab toggle, and 1-tap Audio ↔ Video switch.
  */
 @Composable
 fun DesktopMusicMiniBar(
@@ -46,38 +51,67 @@ fun DesktopMusicMiniBar(
     val st by music.state.collectAsState()
     val track = st.currentTrack ?: return
     val liked = track.id in st.likedIds
+    val progress = if (st.durationSec > 0.0) (st.positionSec / st.durationSec).toFloat().coerceIn(0f, 1f) else 0f
 
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color(0xF00B0B12))
-            .clickable(onClick = onExpand)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .background(DesktopColors.SurfaceGlass)
+            .clickable(onClick = onExpand),
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(track.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(track.artist, color = Color(0xFF9CA3AF), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (st.durationSec > 0.0) {
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth().height(2.dp),
+                color = DesktopColors.AccentSecondary,
+                trackColor = DesktopColors.Border,
+            )
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            IconButton(onClick = { music.previous() }) {
-                Icon(Icons.Default.SkipPrevious, "Previous", tint = Color.White)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = track.title,
+                    color = DesktopColors.TextPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val deckTag = if (st.isCrossfading) " · Crossfading" else ""
+                Text(
+                    text = "${track.artist} · ${formatVideoTimestamp(st.positionSec)}$deckTag",
+                    color = DesktopColors.TextMuted,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            IconButton(
-                onClick = { music.togglePlayPause() },
-                modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0xFF1ED760)),
-            ) {
-                Icon(if (st.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, "Play/Pause", tint = Color(0xFF041108))
-            }
-            IconButton(onClick = { music.next() }) {
-                Icon(Icons.Default.SkipNext, "Next", tint = Color.White)
-            }
-            IconButton(onClick = { music.toggleLike(track.id) }) {
-                Icon(if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Like", tint = if (liked) Color(0xFFFB7185) else Color.White)
-            }
-            IconButton(onClick = onOpenAudioLab) {
-                Icon(Icons.Default.Tune, "Audio Lab", tint = Color.White)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                IconButton(onClick = { music.previous() }) {
+                    Icon(Icons.Default.SkipPrevious, "Previous", tint = DesktopColors.TextPrimary)
+                }
+                IconButton(
+                    onClick = { music.togglePlayPause() },
+                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(DesktopColors.AccentSecondary),
+                ) {
+                    Icon(if (st.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, "Play/Pause", tint = DesktopColors.OnSuccess)
+                }
+                IconButton(onClick = { music.next() }) {
+                    Icon(Icons.Default.SkipNext, "Next", tint = DesktopColors.TextPrimary)
+                }
+                IconButton(onClick = { music.toggleLike(track.id) }) {
+                    Icon(if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Like", tint = if (liked) DesktopColors.Danger else DesktopColors.TextPrimary)
+                }
+                IconButton(onClick = { music.switchCurrentToVideo() }) {
+                    Icon(Icons.Default.Movie, "Watch Video", tint = DesktopColors.Accent)
+                }
+                IconButton(onClick = onOpenAudioLab) {
+                    Icon(Icons.Default.Tune, "Audio Lab", tint = DesktopColors.TextPrimary)
+                }
             }
         }
     }

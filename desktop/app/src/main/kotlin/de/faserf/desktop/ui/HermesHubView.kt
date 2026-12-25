@@ -51,7 +51,7 @@ private val AllMiniApps = listOf(
     MiniAppTile("monitor", "Monitor & Cron", "Live services, watchdogs & scheduled jobs"),
     MiniAppTile("remote_devices", "Remote & Phone Link", "Notifications, SMS, calls, photos, files & screen", DesktopRoute.PHONE_LINK),
     MiniAppTile("agy_headless", "Antigravity", "Unified sessions, fleet quotas & Code Agents", DesktopRoute.AGENTS),
-    MiniAppTile("automations", "Automations", "Cross-device rules, scenes & triggers"),
+    MiniAppTile("automations", "Routine Studio", "Cross-device rules, scenes, Hermes AI & triggers", DesktopRoute.ROUTINES),
     MiniAppTile("briefings_news", "News & Briefings", "Personalized reader & daily briefing"),
     MiniAppTile("central_settings", "Settings & Pairing", "Devices, pairing, themes & updates", DesktopRoute.SETTINGS),
     MiniAppTile("smart_home_media", "Home & Media", "HA rooms, entity toggles & timers"),

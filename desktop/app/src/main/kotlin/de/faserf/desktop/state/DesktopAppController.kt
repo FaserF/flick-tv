@@ -7,8 +7,10 @@ import de.faserf.cinemaproto.settings.CinemaSettings
 import de.faserf.cinemaproto.vault.MediaServerConfig
 import de.faserf.ambilight.SpatialHaLightClient
 import de.faserf.desktop.DesktopDownloads
+import de.faserf.desktop.DesktopDiscordRpc
 import de.faserf.desktop.DesktopLog
 import de.faserf.desktop.DesktopMpvHost
+import de.faserf.desktop.windows.WindowsSmtcBridge
 import de.faserf.desktop.ambilight.DesktopAmbilightConfig
 import de.faserf.desktop.ambilight.DesktopAmbilightController
 import de.faserf.desktop.ambilight.DesktopCaptureMode
@@ -45,12 +47,24 @@ class DesktopAppController(
     private val settingsStore: DesktopSettingsStore = DesktopSettingsStore(),
     private val http: OkHttpClient = OkHttpClient(),
 ) : Closeable {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    internal val controllerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope get() = controllerScope
     val musicApi = DesktopMusicApi(http)
+    val musicProApi = DesktopMusicProApi(http)
     val tvRemote = DesktopTvCompanionClient(http)
     val downloads = DesktopDownloads()
     val downloadQueue = DesktopDownloadQueue(downloads, http)
     val mpvHost = DesktopMpvHost.fromBundledLibrary()
+    val discordRpc = DesktopDiscordRpc()
+    @Volatile internal var activeVideoHwnd: Long = 0L
+    val smtcBridge = WindowsSmtcBridge(
+        onPlayPause = { togglePause() },
+        onNext = { musicController.next() },
+        onPrevious = { musicController.previous() },
+        onStop = { stopPlayback() },
+        onSeekMs = { ms -> seekAbsolute(ms / 1000.0) },
+    )
+    val musicController: DesktopMusicController by lazy { createSharedMusicController() }
     val trackMemory = settingsStore.loadTrackMemory()
     val pluginHost = DesktopPluginHost()
     val relayClient = DesktopRelayClient(http = http)
@@ -145,7 +159,7 @@ class DesktopAppController(
             refreshOmniDeskStatus()
         }
         scope.launch { reconnectRelay() }
-        scope.launch { pollPlaybackLoop() }
+        scope.launch { pollPlaybackLoopImpl() }
         if (initialPrefs.companionEnabled) startCompanionServer(initialPrefs)
         val haSecret = getSecret("ha_device_secret")
         val haTok = getSecret("ha_access_token")
@@ -190,17 +204,6 @@ class DesktopAppController(
 
     fun refreshOmniDeskStatus() {
         scope.launch { _omnideskStatus.value = omnideskClient.fetchFullStatus() }
-    }
-
-    private suspend fun pollPlaybackLoop() {
-        while (scope.isActive) {
-            delay(1_000L)
-            val current = _state.value.playback ?: continue
-            if (current.paused) continue
-            val pos = mpvHost.getProperty("time-pos")?.toDoubleOrNull()
-                ?: (current.positionSeconds + 1.0)
-            stepPlaybackSponsorCheck(current, pos)
-        }
     }
 
     fun dispatchOmniDeskCommand(action: String, params: JSONObject): JSONObject =
@@ -318,24 +321,8 @@ class DesktopAppController(
         if (query.isNotBlank()) searchMusic(query, provider)
     }
 
-    fun playMusicTrack(track: DesktopMusicTrack, startSeconds: Double = 0.0) {
-        val baseUrl = _state.value.preferences.mediaHubBaseUrl
-        val url = musicApi.resolveStreamUrl(baseUrl, track)
-        val queue = if (track in _state.value.musicQueue) _state.value.musicQueue else _state.value.musicQueue + track
-        _state.update {
-            it.copy(
-                activeTrack = track,
-                musicQueue = queue,
-                playback = ActivePlaybackState(title = "${track.title} — ${track.artist}", streamUrl = url, positionSeconds = startSeconds),
-            )
-        }
-        startMpvPlayback(url, "${track.title} — ${track.artist}", startSeconds = startSeconds)
-        scope.launch {
-            val lyrics = musicApi.fetchLyrics(baseUrl, track.title, track.artist, track.durationMs)
-            val skips = musicApi.fetchSkipSegments(baseUrl, track.id, track.provider)
-            _state.update { it.copy(musicLyrics = lyrics, musicSkipSegments = skips) }
-        }
-    }
+    fun playMusicTrack(track: DesktopMusicTrack, startSeconds: Double = 0.0) =
+        playMusicTrackImpl(track, startSeconds)
 
     fun playVideo(
         title: String,
@@ -350,55 +337,29 @@ class DesktopAppController(
         audioLanguage: String? = null,
         statsForNerds: Boolean = false,
         sponsorSegments: List<DesktopSponsorSegment> = emptyList(),
-    ) {
-        val cinema = _state.value.preferences.cinema
-        _state.update {
-            it.copy(
-                musicSkipSegments = emptyList(),
-                playback = ActivePlaybackState(
-                    title = title,
-                    streamUrl = streamUrl,
-                    positionSeconds = startSeconds,
-                    shaderPreset = cinema.shaderPreset,
-                    passthroughActive = cinema.audioPassthroughEnabled,
-                    hdrActive = !cinema.hdrToSdrToneMapping && cinema.dolbyVisionEnabled,
-                    videoSponsorSegments = sponsorSegments,
-                ),
-            )
-        }
-        startMpvPlayback(streamUrl, title, startSeconds, tokenHeader, audioStreamIndex, subtitleStreamIndex, extraHeaders, playbackSpeed, preservePitch, audioLanguage, statsForNerds)
-    }
+        audioStreamUrl: String? = null,
+        mediaItemId: String? = null,
+        videoId: String? = null,
+        qualityPreset: String = "original",
+        audioOnly: Boolean = false,
+    ) = playVideoImpl(
+        title, streamUrl, startSeconds, tokenHeader, audioStreamIndex, subtitleStreamIndex, extraHeaders,
+        playbackSpeed, preservePitch, audioLanguage, statsForNerds, sponsorSegments, audioStreamUrl,
+        mediaItemId, videoId, qualityPreset, audioOnly,
+    )
 
-    fun castCurrentMusicQueue() {
-        val server = _state.value.vault.activeServer ?: run {
-            _state.update { it.copy(toast = "Configure a media server before casting") }
-            return
-        }
-        val queue = _state.value.musicQueue.ifEmpty { listOfNotNull(_state.value.activeTrack) }
-        if (queue.isEmpty()) {
-            _state.update { it.copy(toast = "Music queue is empty") }
-            return
-        }
-        val access = server.toCastServerAccess() ?: return
-        cast.castItem(
-            item = CastItem.MusicQueue(trackIds = queue.map { it.id }, startIndex = 0, title = "Desktop Queue"),
-            serverAccess = access,
-        )
-        _state.update { it.copy(toast = "Cast music queue (${queue.size} tracks)") }
-    }
+    fun castCurrentMusicQueue() = castCurrentMusicQueueImpl()
 
-    fun castVideoItem(itemId: String, startMs: Long = 0L) {
-        val server = _state.value.vault.activeServer ?: return
-        val access = server.toCastServerAccess() ?: return
-        cast.castItem(CastItem.Video(itemId = itemId, startMs = startMs), access)
-        _state.update { it.copy(toast = "Casting video $itemId") }
-    }
+    fun castVideoItem(itemId: String, startMs: Long = 0L) = castVideoItemImpl(itemId, startMs)
 
     fun togglePause() {
         val current = _state.value.playback ?: return
         val next = !current.paused
         mpvHost.setPaused(next)
-        _state.update { it.copy(playback = current.copy(paused = next)) }
+        val updated = current.copy(paused = next)
+        _state.update { it.copy(playback = updated) }
+        musicController.syncExternalPlayback(null, next, updated.positionSeconds, updated.durationSeconds)
+        publishPresenceAndSmtc(updated)
         cast.publishLocalSnapshot(current.title, (current.positionSeconds * 1000).toLong(), 0L, next)
     }
 
@@ -427,6 +388,7 @@ class DesktopAppController(
     fun stopPlayback() {
         mpvHost.close()
         _state.update { it.copy(playback = null) }
+        publishPresenceAndSmtc(null)
         if (System.getProperty("os.name").startsWith("Windows")) {
             DisplayRecovery.recover(RegistryRecoveryBackend)
         }
@@ -461,6 +423,8 @@ class DesktopAppController(
     fun clearToast() = _state.update { it.copy(toast = null) }
 
     override fun close() {
+        discordRpc.close()
+        smtcBridge.clear()
         haSyncClient.disconnect()
         companionServer?.stop()
         phoneLink.close()

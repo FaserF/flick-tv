@@ -72,6 +72,13 @@ object DesktopControlRegistry {
             platform = PLATFORM,
         ),
         RouteSpec(
+            id = DesktopRoute.ROUTINES.name,
+            label = DesktopRoute.ROUTINES.label,
+            subRoutes = listOf("routines", "templates", "health"),
+            description = "Routine Studio v10 visual automation builder and Fleet Sync",
+            platform = PLATFORM,
+        ),
+        RouteSpec(
             id = DesktopRoute.STORE.name,
             label = DesktopRoute.STORE.label,
             subRoutes = listOf("installed", "catalog", "plugins"),

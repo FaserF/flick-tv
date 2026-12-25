@@ -86,6 +86,10 @@ internal object DesktopVideoParsers {
         }
         val segs = parseSponsorSegments(j.optJSONArray("sponsor_segments") ?: j.optJSONArray("sponsorSegments"))
         val chaps = parseChapters(j.optJSONArray("chapters"))
+        val videoStreams = parseVideoStreams(j.optJSONArray("video_streams") ?: j.optJSONArray("videoStreams") ?: j.optJSONArray("formats"))
+        val audioTracks = parseAudioTracks(j.optJSONArray("audio_tracks") ?: j.optJSONArray("audioTracks"))
+        val primaryStream = j.optString("stream_url", j.optString("streamUrl"))
+        val bestAudio = audioTracks.firstOrNull { it.url.isNotBlank() && it.url != primaryStream }?.url.orEmpty()
         val rydObj = j.optJSONObject("ryd")
         val likes = (rydObj?.optLong("likes", -1L) ?: j.optLong("ryd_like_count", -1L)).takeIf { it >= 0L }
         val dislikes = (rydObj?.optLong("dislikes", -1L) ?: j.optLong("ryd_dislike_count", -1L)).takeIf { it >= 0L }
@@ -98,7 +102,10 @@ internal object DesktopVideoParsers {
         return DesktopVideoResolveResult(
             resolved = j.optBoolean("resolved", false),
             videoId = j.optString("video_id", fallback.videoId).ifBlank { fallback.videoId },
-            streamUrl = j.optString("stream_url", j.optString("streamUrl")),
+            streamUrl = primaryStream,
+            audioStreamUrl = bestAudio,
+            proxyStreamUrl = j.optString("proxy_stream_url", j.optString("proxyStreamUrl")),
+            dashManifestUrl = j.optString("dash_manifest_url", j.optString("dashManifestUrl")),
             mimeType = j.optString("mime_type", j.optString("mimeType")),
             headers = headers,
             title = j.optString("title", fallback.title).ifBlank { fallback.title },
@@ -110,12 +117,62 @@ internal object DesktopVideoParsers {
             isLive = j.optBoolean("is_live", fallback.isLive),
             watchUrl = j.optString("watch_url", fallback.watchUrl),
             audioLanguage = j.optString("audio_language", j.optString("audioLanguage")),
+            videoStreams = videoStreams,
+            audioTracks = audioTracks,
             sponsorSegments = segs,
             chapters = chaps,
             rydLikeCount = likes,
             rydDislikeCount = dislikes,
             rydRatio = ratio,
         )
+    }
+
+    fun parseVideoStreams(arr: JSONArray?): List<DesktopVideoStreamOption> {
+        if (arr == null) return emptyList()
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val url = o.optString("url").trim()
+                if (url.isEmpty()) continue
+                val height = o.optInt("height", 0)
+                val codec = o.optString("codec", o.optString("vcodec", ""))
+                val bitrate = o.optInt("bitrate_kbps", o.optInt("tbr", 0))
+                val label = o.optString("label", if (height > 0) "${height}p ${codec.uppercase()}".trim() else codec.ifBlank { "Stream" })
+                add(
+                    DesktopVideoStreamOption(
+                        url = url,
+                        height = height,
+                        codec = codec,
+                        mimeType = o.optString("mime_type", o.optString("mimeType", "")),
+                        bitrateKbps = bitrate,
+                        label = label,
+                    ),
+                )
+            }
+        }
+    }
+
+    fun parseAudioTracks(arr: JSONArray?): List<DesktopVideoAudioTrack> {
+        if (arr == null) return emptyList()
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val url = o.optString("url").trim()
+                if (url.isEmpty()) continue
+                val lang = o.optString("language", o.optString("lang", ""))
+                val isOrig = o.optBoolean("is_original", o.optBoolean("isOriginal", false))
+                val label = o.optString("label", if (isOrig) "$lang (Original)".trim() else lang.ifBlank { "Audio #${i + 1}" })
+                add(
+                    DesktopVideoAudioTrack(
+                        url = url,
+                        language = lang,
+                        label = label,
+                        bitrateKbps = o.optInt("bitrate_kbps", o.optInt("abr", 0)),
+                        isOriginal = isOrig,
+                    ),
+                )
+            }
+        }
     }
 
     fun parseSponsorSegments(arr: JSONArray?): List<DesktopSponsorSegment> {
@@ -218,5 +275,41 @@ internal object DesktopVideoParsers {
             subscriptions = parseItems(j.optJSONArray("subscriptions")),
             bookmarks = bookmarks,
         )
+    }
+
+    private val HEIGHT_RE = Regex("(\\d{3,4})p", RegexOption.IGNORE_CASE)
+
+    fun normalizeFeedKind(raw: String): String = when (raw.trim().lowercase()) {
+        "", "recommended", "for_you", "foryou" -> "for_you"
+        "subscriptions", "subs", "fesubscriptions" -> "subscriptions"
+        else -> raw.trim().lowercase()
+    }
+
+    fun normalizeAuthAction(raw: String): String = when (raw.trim().lowercase()) {
+        "start", "poll", "sync", "sign_out" -> raw.trim().lowercase()
+        "logout", "signout" -> "sign_out"
+        "login", "device_start" -> "start"
+        else -> "sync"
+    }
+
+    fun qualityToMaxHeight(quality: String, prefer4k: Boolean = true): Int {
+        val match = HEIGHT_RE.find(quality)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        return match?.coerceIn(144, 4320) ?: if (prefer4k) 2160 else 1080
+    }
+
+    fun buildResolveUrl(
+        baseUrl: String,
+        videoId: String,
+        settings: DesktopVideoSettings,
+        qualityOverride: String? = null,
+        audioOnly: Boolean = false,
+    ): String {
+        val effQuality = qualityOverride?.takeIf { it.isNotBlank() } ?: settings.preferredQuality
+        val maxHeight = qualityToMaxHeight(effQuality, settings.prefer4k)
+        val clean = baseUrl.trim().trimEnd('/')
+        val encId = java.net.URLEncoder.encode(videoId, Charsets.UTF_8)
+        val encQ = java.net.URLEncoder.encode(effQuality, Charsets.UTF_8)
+        val encC = java.net.URLEncoder.encode(settings.preferredCodec, Charsets.UTF_8)
+        return "$clean/api/v1/video/resolve?id=$encId&max_height=$maxHeight&quality=$encQ&codec=$encC&original_audio=${settings.forceOriginalAudio}&audio_only=$audioOnly"
     }
 }

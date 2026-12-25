@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import de.faserf.desktop.state.DesktopHubApiClient
 import de.faserf.desktop.ui.DesktopColors
 import de.faserf.desktop.ui.GlassCard
+import de.faserf.desktop.ui.RoutineStudioView
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -37,46 +38,7 @@ import org.json.JSONObject
 /** Automations, News & Briefings, and Knowledge & Receipts Mini-Apps on Windows Desktop. */
 @Composable
 fun MiniAppAutomationsPanel(api: DesktopHubApiClient) {
-    val scope = rememberCoroutineScope()
-    var rules by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
-    var newName by remember { mutableStateOf("") }
-
-    suspend fun load() {
-        val res = api.getJson("/api/automations")
-        val arr = res.optJSONArray("automations") ?: res.optJSONArray("rules") ?: JSONArray()
-        rules = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
-    }
-
-    LaunchedEffect(Unit) { load() }
-
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(value = newName, onValueChange = { newName = it }, placeholder = { Text(tr("desk_pl_new_automation_rule_name")) }, singleLine = true, modifier = Modifier.weight(1f))
-            Button(enabled = newName.isNotBlank(), onClick = {
-                val n = newName.trim()
-                newName = ""
-                scope.launch { api.postJson("/api/automations", JSONObject().put("name", n).put("enabled", true)); load() }
-            }) { Text(tr("desk_pl_create")) }
-        }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(rules) { r ->
-                val id = r.optString("id")
-                val enabled = r.optBoolean("enabled", true)
-                GlassCard(modifier = Modifier.fillMaxWidth()) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(r.optString("name", id), color = DesktopColors.TextPrimary, fontWeight = FontWeight.SemiBold)
-                            Text(r.optString("trigger", r.optString("description")), color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Switch(checked = enabled, onCheckedChange = { scope.launch { api.patchJson("/api/automations/$id", JSONObject().put("enabled", it)); load() } })
-                            OutlinedButton(onClick = { scope.launch { api.postJson("/api/automations/$id/trigger") } }) { Text(tr("desk_pl_run")) }
-                        }
-                    }
-                }
-            }
-        }
-    }
+    RoutineStudioView(api)
 }
 
 @Composable
