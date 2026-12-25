@@ -54,7 +54,7 @@ internal fun buildVideoQualityAndAudioGroups(
             ),
             SettingsEntry.Toggle(id = "video_force_4k", title = "Force 4K Streams", summary = "Prefer 2160p streams even on smaller displays", checked = video.force4k) { v -> updateVideo { it.copy(force4k = v) } },
             SettingsEntry.Toggle(id = "video_force_hdr", title = "Force HDR Output", summary = "Prefer HDR10/HLG streams when supported by hardware", checked = video.forceHdr) { v -> updateVideo { it.copy(forceHdr = v) } },
-            SettingsEntry.Toggle(id = "video_afr_enabled", title = "Auto Frame Rate Matching", summary = "Match display refresh rate to video frame rate", checked = video.afrEnabled) { v -> updateVideo { it.copy(afrEnabled = v) } },
+            SettingsEntry.Toggle(id = "video_afr_enabled", title = "Video: Auto Frame Rate Matching", summary = "Match display refresh rate to video frame rate", checked = video.afrEnabled) { v -> updateVideo { it.copy(afrEnabled = v) } },
             SettingsEntry.Toggle(id = "video_ambient_glow", title = "Ambient Glow Backdrop", summary = "Soft color aura around the player frame", checked = video.ambientGlow) { v -> updateVideo { it.copy(ambientGlow = v) } },
             SettingsEntry.Toggle(id = "video_stats_for_nerds", title = "Stats for Nerds Overlay", summary = "Show codec, resolution, bitrate & dropped frames", checked = video.statsForNerds) { v -> updateVideo { it.copy(statsForNerds = v) } },
         ),
@@ -67,7 +67,7 @@ internal fun buildVideoQualityAndAudioGroups(
             SettingsEntry.Toggle(id = "video_force_original_audio", title = "Force Original Audio Track", summary = "Avoid auto-dubbed tracks when original audio is available", checked = video.forceOriginalAudio) { v -> updateVideo { it.copy(forceOriginalAudio = v) } },
             SettingsEntry.Action(
                 id = "video_preferred_audio_lang",
-                title = "Preferred Audio Language",
+                title = "Video: Preferred Audio Language",
                 summary = video.preferredAudioLanguage.ifBlank { "Auto / original" },
                 iconKey = "language",
                 onClick = { onEditVideoFilter(VideoFilterField.AUDIO_LANGUAGE) },
@@ -83,7 +83,7 @@ internal fun buildVideoQualityAndAudioGroups(
             ),
             SettingsEntry.Toggle(id = "video_pitch_lock", title = "Lock Audio Pitch", summary = "Preserve natural voice pitch when changing speed", checked = video.pitchLock) { v -> updateVideo { it.copy(pitchLock = v) } },
             SettingsEntry.Toggle(id = "video_background_audio", title = "Background Audio Playback", summary = "Continue audio playback when leaving the video screen", checked = video.backgroundAudioEnabled) { v -> updateVideo { it.copy(backgroundAudioEnabled = v) } },
-            SettingsEntry.Toggle(id = "video_pip_auto_enter", title = "Auto Picture-in-Picture", summary = "Enter PiP automatically when minimizing during playback", checked = video.pipAutoEnter) { v -> updateVideo { it.copy(pipAutoEnter = v) } },
+            SettingsEntry.Toggle(id = "video_pip_auto_enter", title = "Video: Auto Picture-in-Picture", summary = "Enter PiP automatically when minimizing during playback", checked = video.pipAutoEnter) { v -> updateVideo { it.copy(pipAutoEnter = v) } },
         ),
     )
 

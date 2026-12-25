@@ -92,11 +92,11 @@ internal fun buildServersAndCastSection(
             ),
             SettingsCardGroup(
                 id = "integrations_services_group",
-                title = "Integrations & Services",
+                title = "Connected Integration Status",
                 entries = listOf(
                     SettingsEntry.StatusPill(
                         id = "int_dbf",
-                        title = "DBF Departures",
+                        title = "DBF Departures Status",
                         summary = cfg.dbfFavoriteStations.ifBlank { "Standalone or self-hosted DBF station board" },
                         statusLabel = if (cfg.dbfFavoriteStations.isNotBlank()) "Ready" else "Unset",
                         tone = if (cfg.dbfFavoriteStations.isNotBlank()) SettingsTone.SUCCESS else SettingsTone.INFO,

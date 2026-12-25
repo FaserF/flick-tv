@@ -136,8 +136,24 @@ private fun DeepLinkedSettingsContent(
     val scheme = MaterialTheme.colorScheme
     val formFactor = if (isTv) SettingsFormFactor.TV else SettingsFormFactor.PHONE
     var backProgress by remember { mutableFloatStateOf(0f) }
-    var activeChoice by remember { mutableStateOf<SettingsEntry.SingleChoice?>(null) }
-    var activeSubPage by remember { mutableStateOf<SettingsEntry.SubPage?>(null) }
+    var activeChoiceId by remember { mutableStateOf<String?>(null) }
+    var activeSubPageId by remember { mutableStateOf<String?>(null) }
+
+    val activeSubPage = remember(section, activeSubPageId) {
+        val targetId = activeSubPageId ?: return@remember null
+        fun walk(list: List<SettingsCardGroup>): SettingsEntry.SubPage? {
+            for (g in list) {
+                for (e in g.entries) {
+                    if (e is SettingsEntry.SubPage) {
+                        if (e.id == targetId) return e
+                        walk(e.groups)?.let { return it }
+                    }
+                }
+            }
+            return null
+        }
+        walk(section.groups)
+    }
 
     PredictiveBackHandler { flow ->
         try {
@@ -150,7 +166,7 @@ private fun DeepLinkedSettingsContent(
                 }
             }
             backProgress = 0f
-            if (activeSubPage != null) activeSubPage = null else onExit()
+            if (activeSubPageId != null) activeSubPageId = null else onExit()
         } catch (_: CancellationException) {
             backProgress = 0f
         }
@@ -183,7 +199,7 @@ private fun DeepLinkedSettingsContent(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f),
             ) {
-                IconButton(onClick = { if (activeSubPage != null) activeSubPage = null else onExit() }) {
+                IconButton(onClick = { if (activeSubPageId != null) activeSubPageId = null else onExit() }) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
@@ -255,8 +271,8 @@ private fun DeepLinkedSettingsContent(
                         group = group,
                         entries = visibleEntries,
                         isDark = isDark,
-                        onOpenChoice = { activeChoice = it },
-                        onOpenSubPage = { activeSubPage = it },
+                        onOpenChoice = { activeChoiceId = it.id },
+                        onOpenSubPage = { activeSubPageId = it.id },
                     )
                 }
             }
@@ -264,9 +280,15 @@ private fun DeepLinkedSettingsContent(
         }
     }
 
+    val activeChoice = remember(groups, activeChoiceId) {
+        val targetId = activeChoiceId ?: return@remember null
+        groups.asSequence().flatMap { it.entries.asSequence() }
+            .filterIsInstance<SettingsEntry.SingleChoice>()
+            .firstOrNull { it.id == targetId }
+    }
     activeChoice?.let { choice ->
         AlertDialog(
-            onDismissRequest = { activeChoice = null },
+            onDismissRequest = { activeChoiceId = null },
             title = { Text(choice.title) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -279,7 +301,7 @@ private fun DeepLinkedSettingsContent(
                                 .background(if (isSelected) scheme.primaryContainer else scheme.surfaceContainer)
                                 .clickable {
                                     choice.onSelect(opt.id)
-                                    activeChoice = null
+                                    activeChoiceId = null
                                 }
                                 .padding(horizontal = 12.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -305,7 +327,7 @@ private fun DeepLinkedSettingsContent(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { activeChoice = null }) {
+                TextButton(onClick = { activeChoiceId = null }) {
                     Text(stringResource(R.string.settings_close))
                 }
             },

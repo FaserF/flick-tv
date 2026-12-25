@@ -276,13 +276,6 @@ internal fun buildPixelOsCategoryEntries(
                         onMessage(if (direct) "Stay awake updated" else "Opened Developer options")
                     },
                 ))
-                add(SettingsEntry.Action(
-                    id = "px_action_issue_reporter", title = "Diagnostics & Issue Reporter",
-                    summary = "Opt-in crash, ANR & UI bug reporter (redacted preview)",
-                    iconKey = "code", iconTint = SettingsTone.AMBER,
-                    keywords = listOf("diagnostics", "crash", "bug", "issue", "logs"),
-                    onClick = onOpenIssueReporter,
-                ))
             }
             "px_apps" -> add(SettingsEntry.Action(
                 id = "px_action_notif_blocker", title = "Launcher Notification Blocker",
@@ -366,23 +359,25 @@ internal fun buildPixelOsSections(
             ),
             SettingsCardGroup(
                 id = "pixel_os_integrations",
-                title = "Integrations & Services",
+                title = "System Services",
                 entries = listOf(
                     SettingsEntry.Action(
-                        id = "px_open_tailscale", title = "Tailscale VPN",
+                        id = "px_open_tailscale", title = "Tailscale Mesh VPN",
                         summary = "Mesh VPN status, exit node & quick controls",
                         iconKey = "shield", iconTint = SettingsTone.PRIMARY,
+                        visibleOn = setOf(de.faserf.settingsui.SettingsFormFactor.TV),
                         keywords = listOf("tailscale", "vpn", "mesh", "wireguard"),
                         onClick = onOpenTailscale,
                     ),
                     SettingsEntry.Action(
-                        id = "px_open_dbf", title = "DBF Departures",
+                        id = "px_open_dbf", title = "DBF Live Departures",
                         summary = "Live train & transit departure board",
                         iconKey = "devices", iconTint = SettingsTone.TEAL,
+                        visibleOn = setOf(de.faserf.settingsui.SettingsFormFactor.TV),
                         keywords = listOf("dbf", "bahn", "train", "departures", "transit"),
                         onClick = onOpenDbf,
                     ),
-                    buildPwaManagerEntry(onOpenPwaManager),
+                    buildPwaManagerEntry(onOpenPwaManager, setOf(de.faserf.settingsui.SettingsFormFactor.TV)),
                 ),
             ),
         ),

@@ -21,6 +21,7 @@ internal fun buildOsAndLauncherSections(
     context: Context,
     configStore: EcosystemConfigStore,
     tuningStore: TuningConfigStore,
+    phoneCfg: app.flick.tv.phone.PhoneLauncherConfig = app.flick.tv.phone.PhoneLauncherPrefsStore.get(context).current,
     openIntent: (Intent) -> Unit,
     onOpenCoreSettings: () -> Unit,
     onOpenScreensaverSettings: () -> Unit,
@@ -54,6 +55,7 @@ internal fun buildOsAndLauncherSections(
 ): List<SettingsSection> {
     val cfg = configStore.current
     val tuning = tuningStore.current
+    @Suppress("UNUSED_EXPRESSION") phoneCfg
 
     val osChips = listOf(
         SettingsEntry.OsSystemEntry(
@@ -130,7 +132,6 @@ internal fun buildOsAndLauncherSections(
                         iconTint = SettingsTone.INFO,
                         onOpen = { openIntent(Intent(Settings.ACTION_SETTINGS)) },
                     ),
-                    *osChips.toTypedArray(),
                     SettingsEntry.Action(
                         id = "open_issue_reporter",
                         title = "Diagnostics & Issue Reporter",
@@ -214,27 +215,6 @@ internal fun buildOsAndLauncherSections(
                                 android.net.Uri.parse("faserf-app://routines"),
                             ).setPackage(context.packageName).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                             runCatching { context.startActivity(intent) }
-                        },
-                    ),
-                    SettingsEntry.Toggle(
-                        id = "dynamic_color",
-                        title = "Material You Dynamic Color",
-                        summary = "Tint accents from active wallpaper & artwork",
-                        iconKey = "palette",
-                        iconTint = SettingsTone.PURPLE,
-                        checked = cfg.dynamicColorEnabled,
-                        onCheckedChange = { v -> configStore.update { it.copy(dynamicColorEnabled = v) } },
-                    ),
-                    SettingsEntry.Toggle(
-                        id = "phone_themed_icons",
-                        title = "Themed Monochrome Icons (Phone)",
-                        summary = "Tint adaptive icons with Material You palette",
-                        iconKey = "palette",
-                        iconTint = SettingsTone.PRIMARY,
-                        checked = app.flick.tv.phone.PhoneLauncherPrefsStore.get(context).current.themedIcons,
-                        onCheckedChange = { v ->
-                            app.flick.tv.phone.PhoneLauncherPrefsStore.get(context).update { it.copy(themedIcons = v) }
-                            configStore.update { it.copy(phoneThemedIcons = v) }
                         },
                     ),
                     SettingsEntry.Toggle(

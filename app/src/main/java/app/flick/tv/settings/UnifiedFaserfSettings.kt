@@ -77,6 +77,8 @@ fun UnifiedFaserfSettingsHost(
     val context = LocalContext.current
     val cfg by configStore.state.collectAsState()
     val tuning by tuningStore.state.collectAsState()
+    val phonePrefsStore = remember(context) { app.flick.tv.phone.PhoneLauncherPrefsStore.get(context) }
+    val phoneCfg by phonePrefsStore.state.collectAsState()
     val isTv = BuildConfig.TV_ONLY || !DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride)
     var showCredits by remember { mutableStateOf(false) }
     var editingMpvConf by remember { mutableStateOf(false) }
@@ -105,11 +107,21 @@ fun UnifiedFaserfSettingsHost(
         }
     }
 
-    val liveOsStatus = remember(context) { PixelOsLiveStatusProvider.read(context) }
+    var osStatusTick by remember { mutableStateOf(0) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) osStatusTick++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val liveOsStatus = remember(context, osStatusTick) { PixelOsLiveStatusProvider.read(context) }
     val eco = remember(context) { (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem }
-    val schema = remember(context, cfg, tuning, ambilightStatusText, isTv, cinemaSettings, castBoundPort, pairedCastPeers, updateState, liveOsStatus) {
+    val schema = remember(context, cfg, phoneCfg, tuning, ambilightStatusText, isTv, cinemaSettings, castBoundPort, pairedCastPeers, updateState, liveOsStatus) {
         val osAndLauncher = buildOsAndLauncherSections(
             context = context, configStore = configStore, tuningStore = tuningStore,
+            phoneCfg = phoneCfg,
             openIntent = openIntent, onOpenCoreSettings = onOpenCoreSettings,
             onOpenScreensaverSettings = onOpenScreensaverSettings, onResetDefaultLayout = onResetDefaultLayout,
             onTriggerBackup = onTriggerBackup, onTriggerRestore = onTriggerRestore,
@@ -227,6 +239,7 @@ fun UnifiedFaserfSettingsHost(
             val phoneLauncher = buildPhoneHomeSection(
                 context, onMessage, onOpenWallpaperAndStyle, configStore,
                 onOpenScreensaverSettings, onOpenPwaManager, launcherSec?.groups.orEmpty(),
+                phoneCfg = phoneCfg,
             )
             val remoteSec = remoteAndMedia.first()
             val mediaHubSec = remoteAndMedia.last()

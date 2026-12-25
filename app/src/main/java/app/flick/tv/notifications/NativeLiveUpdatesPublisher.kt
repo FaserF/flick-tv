@@ -20,6 +20,10 @@ object NativeLiveUpdatesPublisher {
         progress: Int,
         maxProgress: Int = 100,
     ) {
+        if (!app.flick.tv.phone.PhoneLauncherPrefsStore.get(context).current.publishLauncherLiveUpdates) {
+            RichNotificationDispatcher.cancel(context, notificationId)
+            return
+        }
         RichNotificationDispatcher.publish(
             context,
             RichNotificationRequest(

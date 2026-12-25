@@ -76,6 +76,16 @@ fun PhoneSettingsSheet(
             )
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val quickCtx = LocalContext.current
+                FilledTonalButton(
+                    onClick = {
+                        onDismiss()
+                        (quickCtx.applicationContext as? app.flick.tv.FlickApplication)
+                            ?.ecosystem?.openOverlay(app.flick.tv.EcosystemOverlay.AiNotificationHub())
+                    },
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier.weight(1f),
+                ) { Text("AI Notifications", maxLines = 1) } // i18n-ignore
                 FilledTonalButton(
                     onClick = { onDismiss(); onOpenUpdates() },
                     shape = RoundedCornerShape(999.dp),

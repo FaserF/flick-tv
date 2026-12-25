@@ -33,9 +33,10 @@ internal fun buildPhoneHomeSection(
     onOpenScreensaverSettings: () -> Unit = {},
     onOpenPwaManager: () -> Unit = {},
     generalBackupGroups: List<SettingsCardGroup> = emptyList(),
+    phoneCfg: PhoneLauncherConfig? = null,
 ): SettingsSection {
     val store = PhoneLauncherPrefsStore.get(context)
-    val cfg = store.current
+    val cfg = phoneCfg ?: store.current
     val phoneOnly = setOf(SettingsFormFactor.PHONE)
     @Suppress("UNUSED_EXPRESSION") onOpenWallpaperAndStyle
 
@@ -69,7 +70,7 @@ internal fun buildPhoneHomeSection(
                         summary = "${cfg.gridColumns}×${cfg.gridRows} · ${cfg.iconShape.label} · ${if (cfg.themedIcons) "Themed" else "Color"} · Live Clock",
                         iconKey = "home", iconTint = SettingsTone.PRIMARY, visibleOn = phoneOnly,
                         keywords = listOf("grid", "dock", "icon", "shape", "scale", "spacing", "themed", "live clock", "badge", "labels", "lock"),
-                        groups = buildLauncherHomeGridGroups(store, cfg, phoneOnly),
+                        groups = buildLauncherHomeGridGroups(store, cfg, phoneOnly, configStore),
                     ),
                     SettingsEntry.SubPage(
                         id = "sub_launcher_drawer_search", title = "App Drawer & Universal Search",
@@ -118,7 +119,23 @@ internal fun buildPhoneHomeSection(
                         groups = listOf(
                             SettingsCardGroup(
                                 id = "launcher_notif_dns_group", title = "Notifications & DNS",
-                                entries = listOf(buildNotificationBlockerEntry(context, phoneOnly), buildPrivateDnsEntry(context, phoneOnly)),
+                                entries = listOf(
+                                    SettingsEntry.Action(
+                                        id = "open_ai_notif_hub",
+                                        title = "AI Notification Hub & Snapchat",
+                                        summary = "On-device categorization, summarization & Snapchat anti-spam grouping",
+                                        iconKey = "notifications",
+                                        iconTint = SettingsTone.PRIMARY,
+                                        visibleOn = phoneOnly,
+                                        keywords = listOf("ai", "notification", "snapchat", "digest", "summarize", "grouping"),
+                                        onClick = {
+                                            (context.applicationContext as? app.flick.tv.FlickApplication)
+                                                ?.ecosystem?.openOverlay(app.flick.tv.EcosystemOverlay.AiNotificationHub())
+                                        },
+                                    ),
+                                    buildNotificationBlockerEntry(context, phoneOnly),
+                                    buildPrivateDnsEntry(context, phoneOnly),
+                                ),
                             ),
                         ),
                     ),
@@ -184,7 +201,7 @@ private fun buildLauncherGlanceAndLiveGroups(
         ),
         SettingsCardGroup(
             id = "phone_live_updates_group",
-            title = "Android 17 Live Updates",
+            title = "Promoted Ongoing Updates",
             entries = listOf(
                 SettingsEntry.Toggle(
                     id = "phone_live_updates", title = "Android 17 Live Updates",
@@ -245,7 +262,7 @@ private fun buildLauncherDynamicMediaGroups(
     return listOf(
         SettingsCardGroup(
             id = "launcher_dynamic_media_group",
-            title = "Media-Adaptive Wallpaper",
+            title = "Dynamic Media Backdrop",
             entries = listOf(
                 SettingsEntry.Toggle(
                     id = "dynamic_media_wallpaper", title = "Media-Adaptive Wallpaper",

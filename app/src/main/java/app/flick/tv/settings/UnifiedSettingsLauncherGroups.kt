@@ -148,6 +148,7 @@ internal fun buildLauncherHomeGridGroups(
     store: PhoneLauncherPrefsStore,
     cfg: PhoneLauncherConfig,
     phoneOnly: Set<SettingsFormFactor>,
+    configStore: de.faserf.common.EcosystemConfigStore? = null,
 ): List<SettingsCardGroup> = listOf(
     SettingsCardGroup(
         id = "phone_grid_dock",
@@ -304,7 +305,10 @@ internal fun buildLauncherHomeGridGroups(
                 id = "phone_themed_monochrome", title = "Themed Monochrome Icons",
                 summary = "Tint icons with Dynamic Color palette", iconKey = "palette",
                 iconTint = SettingsTone.TEAL, checked = cfg.themedIcons, visibleOn = phoneOnly,
-                onCheckedChange = { v -> store.update { it.copy(themedIcons = v) } },
+                onCheckedChange = { v ->
+                    store.update { it.copy(themedIcons = v) }
+                    configStore?.update { it.copy(phoneThemedIcons = v) }
+                },
             ),
             SettingsEntry.Toggle(
                 id = "phone_live_clock_icon", title = "Live Clock Icon",
@@ -349,7 +353,7 @@ internal fun buildLauncherDrawerSearchGroups(
     val hiddenEntries = if (cfg.hiddenPackages.isEmpty()) {
         listOf(
             SettingsEntry.StatusPill(
-                id = "phone_hidden_empty", title = "Hidden Apps",
+                id = "phone_hidden_empty", title = "Hidden Apps Status",
                 summary = "No apps hidden from drawer", statusLabel = "0",
                 tone = SettingsTone.SUCCESS, visibleOn = phoneOnly,
             ),
@@ -403,6 +407,19 @@ internal fun buildLauncherDrawerSearchGroups(
                     summary = "Start with keyboard & top search; hides to bottom thumb zone when dismissed",
                     checked = cfg.drawerAutoKeyboard, visibleOn = phoneOnly,
                     onCheckedChange = { v -> store.update { it.copy(drawerAutoKeyboard = v) } },
+                ),
+                SettingsEntry.Toggle(
+                    id = "phone_drawer_ai_categorization", title = "AI Drawer Categorization",
+                    summary = "Automatically group apps into smart categories inside the drawer",
+                    checked = cfg.drawerAiCategorization, visibleOn = phoneOnly,
+                    onCheckedChange = { v -> store.update { it.copy(drawerAiCategorization = v) } },
+                ),
+                SettingsEntry.Toggle(
+                    id = "phone_hidden_apps_auth", title = "Require Auth for Hidden Apps",
+                    summary = "Protect hidden apps & Private Space with biometric/PIN unlock",
+                    iconKey = "security", iconTint = SettingsTone.AMBER,
+                    checked = cfg.hiddenAppsAuthRequired, visibleOn = phoneOnly,
+                    onCheckedChange = { v -> store.update { it.copy(hiddenAppsAuthRequired = v) } },
                 ),
             ),
         ),
