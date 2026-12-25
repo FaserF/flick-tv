@@ -36,14 +36,28 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Article
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material.icons.rounded.WorkOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -214,7 +228,7 @@ internal fun PhoneDrawerSearchPill(
     }
 }
 
-/** Whisper-subtle, ultra-compact Personal / Work indicator synced 1:1 with [HorizontalPager] swipe offset. */
+/** Full-height Material 3 floating Personal / Work segmented pill synced 1:1 with [HorizontalPager]. */
 @Composable
 internal fun PhoneDrawerProfileSegmentBar(
     pagerState: PagerState,
@@ -224,43 +238,43 @@ internal fun PhoneDrawerProfileSegmentBar(
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
     val fraction = (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
     val workDominant = fraction >= 0.5f
 
-    Box(
-        modifier = modifier.fillMaxWidth(),
-        contentAlignment = Alignment.Center,
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f), RoundedCornerShape(999.dp))
+            .padding(3.dp),
     ) {
-        BoxWithConstraints(
+        val segmentWidthPx = with(density) { maxWidth.toPx() } / 2f
+        val segmentWidthDp = maxWidth / 2f
+        Box(
             modifier = Modifier
-                .width(132.dp)
-                .height(18.dp),
-        ) {
-            val tabWidthPx = constraints.maxWidth / 2f
-            val indicatorWidth = 20.dp
-            val centerOffsetPx = (tabWidthPx - with(androidx.compose.ui.platform.LocalDensity.current) { indicatorWidth.toPx() }) / 2f
-            Row(modifier = Modifier.fillMaxWidth().height(15.dp)) {
-                SegmentTabLabel(
-                    label = personalLabel,
-                    selected = !workDominant,
-                    modifier = Modifier.weight(1f).height(15.dp),
-                    onClick = { PhoneHaptics.tick(view); onSelectPage(0) },
-                )
-                SegmentTabLabel(
-                    label = workLabel,
-                    selected = workDominant,
-                    modifier = Modifier.weight(1f).height(15.dp),
-                    onClick = { PhoneHaptics.tick(view); onSelectPage(1) },
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .offset { IntOffset(x = (fraction * tabWidthPx + centerOffsetPx).roundToInt(), y = 0) }
-                    .width(indicatorWidth)
-                    .height(2.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.68f)),
+                .offset { IntOffset(x = (fraction * segmentWidthPx).roundToInt(), y = 0) }
+                .width(segmentWidthDp)
+                .height(34.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer),
+        )
+        Row(modifier = Modifier.fillMaxWidth().height(34.dp)) {
+            SegmentTabLabel(
+                label = personalLabel,
+                icon = Icons.Rounded.Person,
+                selected = !workDominant,
+                modifier = Modifier.weight(1f).height(34.dp),
+                onClick = { PhoneHaptics.tick(view); onSelectPage(0) },
+            )
+            SegmentTabLabel(
+                label = workLabel,
+                icon = Icons.Rounded.Work,
+                selected = workDominant,
+                modifier = Modifier.weight(1f).height(34.dp),
+                onClick = { PhoneHaptics.tick(view); onSelectPage(1) },
             )
         }
     }
@@ -269,32 +283,59 @@ internal fun PhoneDrawerProfileSegmentBar(
 @Composable
 private fun SegmentTabLabel(
     label: String,
+    icon: ImageVector,
     selected: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val textColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
-        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.42f),
-        animationSpec = tween(durationMillis = 140),
-        label = "segmentTextColor",
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(durationMillis = 150),
+        label = "segmentContentColor",
     )
-    Box(
-        modifier = modifier.clip(RoundedCornerShape(999.dp)).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(999.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(15.dp),
+        )
         Text(
             text = label,
-            color = textColor,
-            fontSize = 10.5.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = contentColor,
+            fontSize = 12.5.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
-/** Ultra-compact, low-prominence horizontal category micro-chips. */
+private fun drawerCategoryIcon(cat: PhoneAppCategory): ImageVector = when (cat) {
+    PhoneAppCategory.ALL -> Icons.Rounded.Apps
+    PhoneAppCategory.INTEGRATED -> Icons.Rounded.CheckCircle
+    PhoneAppCategory.COMMUNICATION -> Icons.Rounded.Forum
+    PhoneAppCategory.MEDIA -> Icons.Rounded.PlayCircle
+    PhoneAppCategory.PHOTO_VIDEO -> Icons.Rounded.PhotoCamera
+    PhoneAppCategory.GAMES -> Icons.Rounded.SportsEsports
+    PhoneAppCategory.PRODUCTIVITY -> Icons.Rounded.Work
+    PhoneAppCategory.NAVIGATION -> Icons.Rounded.Map
+    PhoneAppCategory.NEWS -> Icons.Rounded.Article
+    PhoneAppCategory.BROWSERS_WEB -> Icons.Rounded.Public
+    PhoneAppCategory.SMART_HOME -> Icons.Rounded.Home
+    PhoneAppCategory.SYSTEM_TOOLS -> Icons.Rounded.Build
+    PhoneAppCategory.OTHER -> Icons.Rounded.Category
+}
+
+/** Refined Material 3 icon+label category pill strip with clean A-Z rail clearance. */
 @Composable
 internal fun PhoneDrawerCategoryStrip(
     categories: List<PhoneAppCategory>,
@@ -309,40 +350,50 @@ internal fun PhoneDrawerCategoryStrip(
             .fillMaxWidth()
             .animateContentSize(animationSpec = if (reducedMotion) snap() else FaserfMotion.spatialSnappy())
             .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         categories.forEach { cat ->
             val active = cat == selectedCategory
             val bg by animateColorAsState(
-                targetValue = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-                else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.42f),
+                targetValue = if (active) MaterialTheme.colorScheme.primaryContainer
+                else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
                 animationSpec = if (reducedMotion) snap() else FaserfMotion.fastTween(),
                 label = "catChipBg",
             )
             val fg by animateColorAsState(
-                targetValue = if (active) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f),
+                targetValue = if (active) MaterialTheme.colorScheme.onPrimaryContainer
+                else MaterialTheme.colorScheme.onSurfaceVariant,
                 animationSpec = if (reducedMotion) snap() else FaserfMotion.fastTween(),
                 label = "catChipFg",
             )
-            Box(
+            val borderCol = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+            Row(
                 modifier = Modifier
-                    .height(26.dp)
-                    .pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.94f)
+                    .height(32.dp)
+                    .pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.95f)
                     .clip(RoundedCornerShape(999.dp))
                     .background(bg)
+                    .border(1.dp, borderCol, RoundedCornerShape(999.dp))
                     .clickable {
                         PhoneHaptics.tick(view)
                         onSelect(cat)
                     }
-                    .padding(horizontal = 9.dp, vertical = 3.dp),
-                contentAlignment = Alignment.Center,
+                    .padding(horizontal = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
+                Icon(
+                    imageVector = drawerCategoryIcon(cat),
+                    contentDescription = null,
+                    tint = fg,
+                    modifier = Modifier.size(14.dp),
+                )
                 Text(
                     text = stringResource(cat.labelRes),
                     color = fg,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
                 )

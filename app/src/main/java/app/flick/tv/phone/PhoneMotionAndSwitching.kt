@@ -104,7 +104,10 @@ fun rememberHomeReturnSpring(
                 Lifecycle.Event.ON_RESUME -> {
                     if (sawStop) {
                         sawStop = false
-                        if (reducedMotion) return@LifecycleEventObserver
+                        // On API 34+ (Android 14–17), let SystemUI own the native predictive-home/Recents settle.
+                        if (reducedMotion || android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                            return@LifecycleEventObserver
+                        }
                         scope.launch {
                             scale.snapTo(0.965f)
                             alpha.snapTo(0.94f)
@@ -165,6 +168,11 @@ fun Modifier.bottomPillQuickSwitch(
                     thresholdCrossed = 0f
                 },
                 onHorizontalDrag = { change, dragAmount ->
+                    val dy = abs(change.position.y - change.previousPosition.y)
+                    if (dy > abs(dragAmount) * 0.55f && abs(dragX.value) < 24f) {
+                        // Never hijack upward swipes intended for SystemUI Recents / Home.
+                        return@detectHorizontalDragGestures
+                    }
                     val next = (dragX.value + dragAmount).coerceIn(-260f, 260f)
                     if (abs(next) >= thresholdPx && thresholdCrossed == 0f) {
                         thresholdCrossed = if (next > 0f) 1f else -1f

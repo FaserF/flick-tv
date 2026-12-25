@@ -247,7 +247,7 @@ fun PixelPhoneShell(
         } catch (_: CancellationException) { backProgress = 0f }
     }
     val edgePx = with(density) { 28.dp.toPx() }
-    val bottomPx = maxOf(WindowInsets.navigationBars.getBottom(density).toFloat() + with(density) { 48.dp.toPx() }, with(density) { 72.dp.toPx() })
+    val bottomPx = maxOf(WindowInsets.navigationBars.getBottom(density).toFloat() + with(density) { 56.dp.toPx() }, with(density) { 80.dp.toPx() })
     val canStartHomeGesture = { !drawerMotion.isSettledOpen && popupTarget == null && openFolder == null && !draggingTile && !editMode && !showWidgetPicker && !showSmartHomeSheet }
     val dockBlock: @Composable (Boolean) -> Unit = { isRail ->
         PhoneBottomDockAndQsb(

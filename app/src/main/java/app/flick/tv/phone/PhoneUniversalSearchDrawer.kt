@@ -347,6 +347,16 @@ fun PhoneUniversalSearchDrawer(
                     .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.36f)),
             )
 
+            if (!isSearchMode && hasWorkTab) {
+                PhoneDrawerProfileSegmentBar(
+                    pagerState = pagerState,
+                    personalLabel = stringResource(R.string.phone_tab_personal),
+                    workLabel = stringResource(R.string.phone_tab_work),
+                    onSelectPage = { idx -> scope.launch { pagerState.animateScrollToPage(idx) } },
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+
             AnimatedContent(
                 targetState = isSearchMode,
                 transitionSpec = {
@@ -443,15 +453,6 @@ fun PhoneUniversalSearchDrawer(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                if (!isSearchMode && hasWorkTab) {
-                    PhoneDrawerProfileSegmentBar(
-                        pagerState = pagerState,
-                        personalLabel = stringResource(R.string.phone_tab_personal),
-                        workLabel = stringResource(R.string.phone_tab_work),
-                        onSelectPage = { idx -> scope.launch { pagerState.animateScrollToPage(idx) } },
-                    )
-                }
-
                 PhoneDrawerUniversalSearchBar(
                     query = searchQuery,
                     focusRequester = focusRequester,

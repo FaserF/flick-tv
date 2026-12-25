@@ -210,7 +210,6 @@
         <activity android:name=".MainActivity" android:label="@string/app_name" android:exported="true"
             android:launchMode="singleTask"
             android:stateNotNeeded="true"
-            android:clearTaskOnLaunch="true"
             android:windowSoftInputMode="adjustNothing"
             android:enableOnBackInvokedCallback="true" android:colorMode="hdr"
             android:supportsPictureInPicture="true"

@@ -228,7 +228,7 @@ internal fun PhoneDrawerGridPage(
                         selectedCategory = selectedCategory,
                         onSelect = onSelectCategory,
                         reducedMotion = reducedMotion,
-                        modifier = Modifier.padding(top = if (showSuggestions) 2.dp else 0.dp, bottom = 2.dp),
+                        modifier = Modifier.padding(top = if (showSuggestions) 4.dp else 0.dp, bottom = 4.dp, end = if (letters.size > 3 && !isSearchMode) 12.dp else 0.dp),
                     )
                 }
             }

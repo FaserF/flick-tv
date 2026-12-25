@@ -71,6 +71,9 @@ object PhoneSystemActions {
     }
 
     fun buildClipRevealOptions(view: View?, bounds: Rect?): Bundle? {
+        // On API 34+ (Android 14–17), let SystemUI Shell Transitions handle app launch,
+        // swipe-to-Recents, and smooth Predictive Back-to-Home natively without override.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null
         if (view == null) return null
         if (bounds != null && bounds.width > 0f && bounds.height > 0f) {
             val viewLoc = IntArray(2)
@@ -93,8 +96,6 @@ object PhoneSystemActions {
                 runCatching { ActivityOptions.makeScaleUpAnimation(view, x, y, w, h).toBundle() }.getOrNull()
             }
         }
-        // On API 34+, let SystemUI Shell Transitions handle app launch & swipe-to-Recents natively.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null
         return runCatching {
             ActivityOptions.makeCustomAnimation(
                 view.context,
