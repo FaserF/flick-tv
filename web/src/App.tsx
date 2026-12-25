@@ -27,7 +27,7 @@ import { useI18n } from "./i18n";
 import { fetchHealth, type HubHealth } from "./lib/api";
 import { resolveInitialShellContext, type AppRouteId, type MediaSuiteTab } from "./lib/routeResolver";
 import { payloadFromActivity, resolveRouteFromPayload } from "./lib/appShellHelpers";
-import { applyTheme, readStoredTheme, type ThemeMode } from "./lib/theme";
+import { applySpatialDepth, applyTheme, readStoredSpatialDepth, readStoredTheme, type ThemeMode } from "./lib/theme";
 import { useHandoffBus } from "./lib/useHandoffBus";
 import { useClipboardSync } from "./lib/useClipboardSync";
 import type { ProximitySuggestion, UniversalHandoffPayload } from "./lib/handoffTypes";
@@ -75,6 +75,7 @@ function AppShellInner() {
 
   useEffect(() => {
     applyTheme(readStoredTheme());
+    applySpatialDepth(readStoredSpatialDepth());
     fetchHealth().then(setHealth).catch(() => setHealth(null));
     const id = window.setInterval(() => {
       fetchHealth().then(setHealth).catch(() => setHealth(null));

@@ -10,11 +10,36 @@ import {
 
 export type ThemeMode = "system" | "dark" | "light" | "oled";
 export type ResolvedTheme = "dark" | "light" | "oled";
+export type SpatialDepthMode = "off" | "subtle" | "cinema";
 
 export const OLED_ZERO_BLUR = FASERF_GLASS_TIERS.OLED_ZERO_BLUR;
 export const SPRING_CURVES = FASERF_SPRING_LINEAR;
 
 const THEME_STORAGE_KEY = "smarthome_launcher_theme";
+const SPATIAL_DEPTH_STORAGE_KEY = "smarthome_launcher_spatial_depth";
+
+export function readStoredSpatialDepth(): SpatialDepthMode {
+  try {
+    const raw = localStorage.getItem(SPATIAL_DEPTH_STORAGE_KEY);
+    if (raw === "off" || raw === "subtle" || raw === "cinema") return raw;
+  } catch {
+    // Storage unavailable
+  }
+  return "subtle";
+}
+
+export function applySpatialDepth(mode: SpatialDepthMode): SpatialDepthMode {
+  const safe: SpatialDepthMode = mode === "off" || mode === "cinema" ? mode : "subtle";
+  if (typeof document !== "undefined") {
+    document.documentElement.dataset.spatialDepth = safe;
+  }
+  try {
+    localStorage.setItem(SPATIAL_DEPTH_STORAGE_KEY, safe);
+  } catch {
+    // Storage unavailable
+  }
+  return safe;
+}
 
 function toFaserfPref(mode: ThemeMode): { theme: FaserfThemePreference; oled: boolean } {
   if (mode === "system") return { theme: "auto", oled: false };

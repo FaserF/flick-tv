@@ -24,7 +24,7 @@ import {
   type SettingsTopPillarId,
 } from "../lib/faserfCoreBridge";
 import { fetchPluginSyncState, pushPluginSync } from "../lib/pluginsApi";
-import { applyTheme, readStoredTheme, type ThemeMode } from "../lib/theme";
+import { applySpatialDepth, applyTheme, readStoredSpatialDepth, readStoredTheme, type SpatialDepthMode, type ThemeMode } from "../lib/theme";
 import { MediaHubSettingsSection } from "./media/MediaHubSettingsSection";
 
 const APP_VERSION = "1.0.0";
@@ -53,6 +53,7 @@ export function SettingsView({
 }) {
   const { mode, setMode, t } = useI18n();
   const [theme, setTheme] = useState<ThemeMode>(readStoredTheme);
+  const [spatialDepth, setSpatialDepth] = useState<SpatialDepthMode>(readStoredSpatialDepth);
   const [localFeatures, setLocalFeatures] = useState<Record<string, boolean>>({});
   const [syncSummary, setSyncSummary] = useState<{ synced: boolean; count: number; lastSyncedAt: string | null }>({
     synced: false,
@@ -108,6 +109,10 @@ export function SettingsView({
   const handleTheme = (next: ThemeMode) => {
     setTheme(next);
     applyTheme(next);
+  };
+  const handleSpatialDepth = (next: SpatialDepthMode) => {
+    setSpatialDepth(next);
+    applySpatialDepth(next);
   };
 
   const handleToggleFeature = async (id: string) => {
@@ -209,6 +214,32 @@ export function SettingsView({
                 >
                   {th.icon}
                   <span>{th.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-2 border-t border-[var(--faserf-glass-border)] pt-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-[var(--faserf-text-muted)]">
+              {t("settings.spatial_depth")}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {([
+                { id: "off", label: t("settings.spatial_off") },
+                { id: "subtle", label: t("settings.spatial_subtle") },
+                { id: "cinema", label: t("settings.spatial_cinema") },
+              ] as const).map((sp) => (
+                <button
+                  key={sp.id}
+                  type="button"
+                  onClick={() => handleSpatialDepth(sp.id)}
+                  aria-pressed={spatialDepth === sp.id}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition ${
+                    spatialDepth === sp.id
+                      ? "bg-[var(--faserf-accent)] text-[var(--faserf-on-accent)]"
+                      : "border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
+                  }`}
+                >
+                  <span>{sp.label}</span>
                 </button>
               ))}
             </div>

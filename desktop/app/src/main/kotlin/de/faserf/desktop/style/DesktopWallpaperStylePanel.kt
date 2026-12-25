@@ -62,7 +62,7 @@ fun DesktopWallpaperStylePanel() {
         WallpaperCatalogRegistry.findById(state.selectedWallpaperId) ?: WallpaperCatalogRegistry.entries.first()
     }
 
-    GlassCard(modifier = Modifier.fillMaxWidth()) {
+    GlassCard(modifier = Modifier.fillMaxWidth(), enableHoverTilt = true) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -186,6 +186,18 @@ fun DesktopWallpaperStylePanel() {
                 onValueChange = { v -> DesktopWallpaperStyleStore.update { it.copy(blurAmount = v) } },
                 valueRange = 0f..1f,
             )
+
+            // 3D Spatial Depth selector
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("3D Depth", color = scheme.onSurface, modifier = Modifier.weight(1f))
+                listOf("off" to "Off", "subtle" to "Subtle", "cinema" to "Cinema").forEach { (id, label) ->
+                    ProviderPill(
+                        label = label,
+                        selected = state.spatialDepthMode == id,
+                        onClick = { DesktopWallpaperStyleStore.update { it.copy(spatialDepthMode = id) } },
+                    )
+                }
+            }
 
             // Custom local image & Windows SystemParametersInfoW apply
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

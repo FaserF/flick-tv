@@ -25,6 +25,7 @@ data class DesktopWallpaperStyleState(
     val dimAmount: Float = 0.18f,
     val blurAmount: Float = 0f,
     val dynamicEnabled: Boolean = true,
+    val spatialDepthMode: String = "subtle",
 )
 
 /**
@@ -73,6 +74,7 @@ object DesktopWallpaperStyleStore {
         .put("dimAmount", state.dimAmount.toDouble())
         .put("blurAmount", state.blurAmount.toDouble())
         .put("dynamicEnabled", state.dynamicEnabled)
+        .put("spatialDepthMode", de.faserf.tokens.SpatialDepthMode.fromWire(state.spatialDepthMode).wireValue)
 
     fun decode(json: JSONObject): DesktopWallpaperStyleState {
         val styleJson = json.optJSONObject("style")
@@ -88,6 +90,7 @@ object DesktopWallpaperStyleStore {
             dimAmount = json.optDouble("dimAmount", 0.18).toFloat().coerceIn(0f, 0.7f),
             blurAmount = json.optDouble("blurAmount", 0.0).toFloat().coerceIn(0f, 1f),
             dynamicEnabled = json.optBoolean("dynamicEnabled", true),
+            spatialDepthMode = de.faserf.tokens.SpatialDepthMode.fromWire(json.optString("spatialDepthMode", "subtle")).wireValue,
         )
     }
 

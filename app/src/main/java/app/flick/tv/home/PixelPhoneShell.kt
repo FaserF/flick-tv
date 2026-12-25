@@ -58,6 +58,8 @@ import de.faserf.common.EcosystemConfigStore
 import de.faserf.designsystem.components.MorphingPlayerSheetHost
 import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.designsystem.motion.FaserfMotion
+import de.faserf.designsystem.motion.faserfGyroParallax
+import de.faserf.designsystem.motion.rememberParallaxSensorState
 import de.faserf.designsystem.motion.faserfSharedCardBounds
 import de.faserf.ecosystem.platform.Android18PlatformCompat
 import de.faserf.hamqtt.LauncherNotificationListenerService
@@ -178,6 +180,7 @@ fun PixelPhoneShell(
         }
     }
     val reducedMotion = remember(context) { isReducedMotionEnabled(context) }
+    val parallaxState = rememberParallaxSensorState(enabled = !reducedMotion && cfg.spatialDepthMode != "off")
     val homeReturn = rememberHomeReturnSpring(reducedMotion = reducedMotion)
     val drawerSettledOpen = drawerMotion.isSettledOpen
     LaunchedEffect(drawerMotion) {
@@ -335,7 +338,7 @@ fun PixelPhoneShell(
                                     )
                                 } else {
                                     Column(
-                                        modifier = Modifier.fillMaxSize().padding(horizontal = homeHPad, vertical = homeVPad),
+                                        modifier = Modifier.fillMaxSize().faserfGyroParallax(parallaxState, depthScale = 0.85f).padding(horizontal = homeHPad, vertical = homeVPad),
                                         verticalArrangement = Arrangement.SpaceBetween,
                                     ) {
                                         val phoneHeader: @Composable () -> Unit = {

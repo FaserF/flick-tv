@@ -50,9 +50,11 @@ import de.faserf.designsystem.glass.FrameTimeGovernor
 import de.faserf.designsystem.glass.LocalFaserfGlassTier
 import de.faserf.designsystem.glass.rememberAdaptiveGlassTier
 import de.faserf.designsystem.motion.FaserfSharedTransitionHost
+import de.faserf.designsystem.motion.LocalFaserfSpatialDepthMode
 import de.faserf.designsystem.motion.LocalMorphOriginRegistry
 import de.faserf.designsystem.motion.MorphOriginRegistry
 import de.faserf.designsystem.motion.SharedContainerMorphHost
+import de.faserf.tokens.SpatialDepthMode
 import de.faserf.ecosystem.platform.Android18PlatformCompat
 import de.faserf.feature.pixelai.LauncherAppFunctionsBridge
 import de.faserf.settingsui.SettingsSchema
@@ -186,6 +188,7 @@ internal fun MainActivityRootContent(
             LocalContext provides localizedContext,
             LocalConfiguration provides localizedContext.resources.configuration,
             LocalFaserfGlassTier provides activeGlassTier,
+            LocalFaserfSpatialDepthMode provides SpatialDepthMode.fromWire(ecoCfg.spatialDepthMode),
             LocalMorphOriginRegistry provides morphOrigins,
         ) {
             FaserfSkeletonClockProvider {

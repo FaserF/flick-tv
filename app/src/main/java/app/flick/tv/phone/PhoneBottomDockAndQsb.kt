@@ -43,6 +43,7 @@ import app.flick.tv.R
 import app.flick.tv.apps.AppEntry
 import de.faserf.designsystem.launcher.ExpressiveGlassDock
 import de.faserf.designsystem.launcher.ExpressiveSearchPill
+import de.faserf.designsystem.motion.faserfSpatialShadow
 import de.faserf.designsystem.tokens.FaserfDarkColors
 import de.faserf.hamqtt.PhoneNotificationBadge
 
@@ -308,6 +309,7 @@ fun PhoneBottomDockAndQsb(
             }
             PhoneDockStyle.FLOATING_GLASS -> Row(
                 modifier = dockModifier
+                    .faserfSpatialShadow(shape = RoundedCornerShape(28.dp), elevated = true)
                     .clip(RoundedCornerShape(28.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f))
                     .padding(horizontal = 8.dp, vertical = 8.dp),
@@ -332,7 +334,9 @@ fun PhoneBottomDockAndQsb(
                 PhoneHaptics.tick(view)
                 onOpenInstantSearch()
             },
-            modifier = Modifier.pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.98f),
+            modifier = Modifier
+                .faserfSpatialShadow(shape = RoundedCornerShape(999.dp), elevated = false)
+                .pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.98f),
             leadingIcon = {
                 Icon(Icons.Rounded.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(20.dp))
             },

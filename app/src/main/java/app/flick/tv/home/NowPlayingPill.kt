@@ -64,6 +64,7 @@ import de.faserf.mediahub.controller.FaserfPlaybackController
 import de.faserf.videohub.VideoHubController
 import kotlinx.coroutines.delay
 import de.faserf.common.M3ExpressiveTokens
+import de.faserf.designsystem.motion.faserfSpatialShadow
 
 /**
  * Enhanced universal Now Playing pill merging native Music Hub, Video Hub, Cinema,
@@ -148,6 +149,7 @@ fun NowPlayingPill(
             modifier = Modifier
                 .height(40.dp)
                 .widthIn(min = 190.dp, max = 340.dp)
+                .faserfSpatialShadow(shape = RoundedCornerShape(999.dp), elevated = true)
                 .clip(RoundedCornerShape(999.dp))
                 .background(Color(0xC80F172A))
                 .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(999.dp)),

@@ -113,7 +113,7 @@ export function OverviewView({
       )}
 
       {/* Now Playing / Continue Listening Editorial Hero */}
-      <section className="relative overflow-hidden rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-2xl sm:p-7">
+      <section className="faserf-spatial-hero faserf-spatial-tilt-hover relative overflow-hidden rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-2xl sm:p-7">
         {track?.artwork && (
           <img
             src={track.artwork}
