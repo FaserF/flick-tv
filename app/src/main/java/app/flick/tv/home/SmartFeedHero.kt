@@ -323,42 +323,16 @@ private fun SmartFeedHeroCard(
                             }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    repeat(allCount.coerceAtMost(8)) { idx ->
-                                        Box(
-                                            Modifier
-                                                .size(if (idx == activeIndex % 8) 10.dp else 5.dp, 5.dp)
-                                                .clip(CircleShape)
-                                                .background(if (idx == activeIndex % 8) curAccent else Color(0x55FFFFFF)),
-                                        )
-                                    }
-                                }
-                                if (showProgress) {
-                                    Box(
-                                        Modifier
-                                            .weight(1f)
-                                            .height(3.dp)
-                                            .drawBehind {
-                                                val p = progressProvider().coerceIn(0f, 1f)
-                                                val r = CornerRadius(size.height / 2f, size.height / 2f)
-                                                drawRoundRect(color = M3ExpressiveTokens.GlassHairline, cornerRadius = r)
-                                                val fillW = (size.width * p).coerceAtLeast(0f)
-                                                if (fillW > 1f) {
-                                                    drawRoundRect(
-                                                        brush = Brush.horizontalGradient(
-                                                            colors = listOf(curAccent.copy(alpha = 0.65f), curAccent, Color.White.copy(alpha = 0.92f)),
-                                                            startX = 0f,
-                                                            endX = fillW,
-                                                        ),
-                                                        size = Size(fillW, size.height),
-                                                        cornerRadius = r,
-                                                    )
-                                                }
-                                            },
-                                    )
-                                }
+                                CarouselDotsAndProgress(
+                                    count = allCount,
+                                    activeIndex = activeIndex,
+                                    highlighted = showProgress,
+                                    visible = allCount > 1,
+                                    accentColor = curAccent,
+                                    progressProvider = if (showProgress) progressProvider else null,
+                                )
                             }
                         }
                     }

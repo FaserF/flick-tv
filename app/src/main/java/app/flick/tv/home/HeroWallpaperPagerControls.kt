@@ -133,47 +133,14 @@ fun HeroWallpaperIndicator(
     }
     val alpha by animateFloatAsState(targetAlpha, tween(200), label = "heroIndicatorAlpha")
     if (alpha <= 0.01f) return
-    val dotRange = remember(count, activeIndex) { visibleDotRange(count, activeIndex, maxVisible = 7) }
-    val safeActive = activeIndex.coerceIn(0, count - 1)
-
-    Row(
-        modifier = modifier
-            .graphicsLayer { this.alpha = alpha }
-            .clip(RoundedCornerShape(999.dp))
-            .background(M3ExpressiveTokens.SurfaceBase.copy(alpha = if (highlighted) 0.48f else 0.22f))
-            .border(
-                width = 0.5.dp,
-                color = Color.White.copy(alpha = if (highlighted) 0.30f else 0.12f),
-                shape = RoundedCornerShape(999.dp),
-            )
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = "‹",
-            color = Color.White.copy(alpha = 0.8f),
-            fontSize = 11.sp,
-            modifier = if (onStep != null) Modifier.clickable { onStep(-1) }.padding(horizontal = 2.dp) else Modifier,
-        )
-        for (idx in dotRange) {
-            val isActive = idx == safeActive
-            val width by animateDpAsState(if (isActive) 13.dp else 4.dp, tween(160), label = "heroDotW")
-            Box(
-                modifier = Modifier
-                    .height(4.dp)
-                    .width(width)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = if (isActive) 0.95f else 0.38f)),
-            )
-        }
-        Text(
-            text = "›",
-            color = Color.White.copy(alpha = 0.8f),
-            fontSize = 11.sp,
-            modifier = if (onStep != null) Modifier.clickable { onStep(1) }.padding(horizontal = 2.dp) else Modifier,
-        )
-    }
+    CarouselDotsAndProgress(
+        count = count,
+        activeIndex = activeIndex.coerceIn(0, count - 1),
+        highlighted = highlighted,
+        visible = visible,
+        modifier = modifier,
+        onStep = onStep,
+    )
 }
 
 /**
@@ -466,18 +433,19 @@ fun rememberHeroWallpaperController(
             browse.clampTo(controller.items.size)
         }
     }
-    LaunchedEffect(lifecycleOwner, intervalSeconds, sourceMode, controller.items.size, browse.manualBrowseUntilMs, controller.isHeroHighlighted) {
-        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                val pauseMs = browse.remainingPauseMs()
-                if (pauseMs > 0L) delay(pauseMs)
-                delay(intervalSeconds.coerceIn(15, 900) * 1000L)
-                if (controller.isHeroHighlighted || browse.remainingPauseMs() > 0L) continue
-                if (sourceMode == WallpaperSourceMode.Seerr && controller.items.isNotEmpty()) {
-                    browse.step(1, controller.items.size, 0)
-                } else onFallbackAdvance()
+    CarouselAutoRotateEffect(
+        enabled = true,
+        itemCount = if (sourceMode == WallpaperSourceMode.Seerr) controller.items.size else 2,
+        intervalSeconds = intervalSeconds,
+        isHighlighted = controller.isHeroHighlighted,
+        remainingPauseMs = browse::remainingPauseMs,
+        onAdvance = {
+            if (sourceMode == WallpaperSourceMode.Seerr && controller.items.isNotEmpty()) {
+                browse.step(1, controller.items.size, 0)
+            } else {
+                onFallbackAdvance()
             }
-        }
-    }
+        },
+    )
     return controller
 }
