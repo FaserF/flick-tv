@@ -49,13 +49,12 @@ dependencies {
     implementation("org.json:json:20240303")
     implementation("xyz.gianlu.librespot:librespot-player:1.6.5:thin") {
         exclude(group = "org.apache.logging.log4j")
-        exclude(group = "org.slf4j")
         exclude(group = "xyz.gianlu.librespot", module = "librespot-sink")
     }
     implementation("xyz.gianlu.librespot:librespot-lib:1.6.5") {
         exclude(group = "org.apache.logging.log4j")
-        exclude(group = "org.slf4j")
     }
+    implementation("org.slf4j:slf4j-nop:2.0.16")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
 }

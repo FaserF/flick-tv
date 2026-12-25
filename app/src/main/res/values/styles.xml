@@ -5,7 +5,9 @@
         <item name="android:windowNoTitle">true</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowBackground">#020617</item>
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowEnableSplitTouch">false</item>
         <item name="android:colorAccent">#E9EDF3</item>
     </style>
 
@@ -27,6 +29,6 @@
     <style name="Theme.Flick.Phone" parent="Theme.Flick">
         <item name="android:windowShowWallpaper">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:windowAnimationStyle">@style/FlickPhoneWindowAnimation</item>
+        <item name="android:windowEnableSplitTouch">false</item>
     </style>
 </resources>

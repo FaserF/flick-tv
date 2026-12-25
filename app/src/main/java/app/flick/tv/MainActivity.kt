@@ -427,8 +427,8 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             setIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
-            ecosystem.closeOverlay(); runtime.notifications.closeLauncherCamera()
-            homeShortcutVersion.value += 1; model.requestHome(); return
+            if (ecosystem.overlay.value != null) { ecosystem.closeOverlay(); homeShortcutVersion.value += 1 }
+            runtime.notifications.closeLauncherCamera(); model.requestHome(); return
         }
         setIntent(intent); ecosystem.handleIncomingIntent(intent)
     }

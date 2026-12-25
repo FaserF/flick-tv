@@ -18,3 +18,10 @@
 -dontwarn org.eclipse.paho.**
 # Optional desktop JavaBeans API referenced by Rhino JSON converter.
 -dontwarn java.beans.**
+# Embedded Spotify Connect (librespot-java) & Android AudioTrack Sink (loaded by class name)
+-keep class de.faserf.mediahub.cast.AndroidAudioTrackSink { *; }
+-keep class xyz.gianlu.librespot.** { *; }
+-dontwarn xyz.gianlu.librespot.**
+-dontwarn javax.sound.**
+-dontwarn org.apache.logging.**
+-dontwarn org.slf4j.**
