@@ -153,7 +153,7 @@ internal fun Context.buildTvDreamViews(settings: TvDreamSettings): TvDreamViews 
         setPadding(0, dreamDp(10), 0, 0)
     }
     val scenarioBadgeTv = TextView(this).apply {
-        text = "AUTO"
+        text = getString(R.string.dream_badge_auto)
         textSize = 10f
         typeface = Typeface.MONOSPACE
         setTypeface(typeface, Typeface.BOLD)
@@ -171,7 +171,7 @@ internal fun Context.buildTvDreamViews(settings: TvDreamSettings): TvDreamViews 
         addView(buildStatusDot(AMBER_DOT_COLOR, sizeDp = 7, marginEndDp = 7))
         addView(
             TextView(this@buildTvDreamViews).apply {
-                text = "HA offline · Fallback aktiv"
+                text = getString(R.string.dream_ha_offline_fallback)
                 textSize = 11f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.parseColor("#E2E8F0"))

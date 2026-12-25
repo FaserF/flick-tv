@@ -77,7 +77,7 @@ internal fun Context.renderDreamEnergyBody(
     val names = intelligence.activeLights.take(6)
     if (names.isEmpty()) {
         lightsCard.addView(TextView(this).apply {
-            text = "All lights are turned off."
+            text = getString(R.string.dream_all_lights_off)
             textSize = 13f
             setTextColor(Color.parseColor("#CBD5E1"))
             setPadding(0, dreamDp(10), 0, 0)

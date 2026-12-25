@@ -30,4 +30,7 @@
     <string name="dream_charging_ambient_label">Hermes Lade-Ambient (OLED)</string>
     <string name="widget_ambient_hub_label">Hermes Ambient-Hub</string>
     <string name="widget_ambient_hub_idle">Alles ruhig</string>
+    <string name="dream_ha_offline_fallback">HA offline · Fallback aktiv</string>
+    <string name="dream_all_lights_off">Alle Lichter sind ausgeschaltet.</string>
+    <string name="dream_badge_auto">AUTO</string>
 </resources>
