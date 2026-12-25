@@ -58,7 +58,7 @@ internal fun buildNotificationBlockerEntry(
 ): SettingsEntry.Action = SettingsEntry.Action(
     id = "open_notification_blocker",
     title = "Notification Blocker",
-    summary = "Permanently hide ongoing or locked notifications (Tasker/AutoNotification style)",
+    summary = "Permanently hide ongoing or locked notifications with custom rules",
     iconKey = "security",
     iconTint = SettingsTone.PRIMARY,
     visibleOn = visibleOn,

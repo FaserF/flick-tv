@@ -455,53 +455,26 @@ private fun DeepLinkEntryCard(
                         Spacer(Modifier.width(10.dp))
                         val (bg, tint) = SettingsIconsAndPalette.tintPair(entry.tone, isDark)
                         Surface(shape = RoundedCornerShape(999.dp), color = bg) {
-                            Text(
-                                text = entry.statusLabel,
-                                color = tint,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
+                            Text(entry.statusLabel, color = tint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
                         }
                     }
                     is SettingsEntry.Action -> entry.badge?.let { badge ->
                         Spacer(Modifier.width(10.dp))
                         val (bg, tint) = SettingsIconsAndPalette.tintPair(badge.tone, isDark)
                         Surface(shape = RoundedCornerShape(999.dp), color = bg) {
-                            Text(
-                                text = badge.label,
-                                color = tint,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
+                            Text(badge.label, color = tint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
                         }
                     }
                     is SettingsEntry.SliderStep -> {
                         Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = entry.valueFormatter(sliderVal),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = scheme.onSurfaceVariant,
-                        )
+                        Text(entry.valueFormatter(sliderVal), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
                     }
-                    is SettingsEntry.SingleChoice,
-                    is SettingsEntry.OsSystemEntry,
-                    is SettingsEntry.SubPage -> Unit
+                    is SettingsEntry.SingleChoice, is SettingsEntry.OsSystemEntry, is SettingsEntry.SubPage -> Unit
                 }
             }
             if (entry is SettingsEntry.SliderStep) {
                 Spacer(Modifier.height(6.dp))
-                Slider(
-                    value = sliderVal.coerceIn(entry.valueRange.start, entry.valueRange.endInclusive),
-                    onValueChange = {
-                        sliderVal = it
-                        entry.onValueChange(it)
-                    },
-                    valueRange = entry.valueRange,
-                    steps = entry.steps,
-                    modifier = Modifier.padding(start = 54.dp),
-                )
+                Slider(value = sliderVal.coerceIn(entry.valueRange.start, entry.valueRange.endInclusive), onValueChange = { sliderVal = it; entry.onValueChange(it) }, valueRange = entry.valueRange, steps = entry.steps, modifier = Modifier.padding(start = 54.dp))
             }
         }
     }
