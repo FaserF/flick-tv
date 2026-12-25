@@ -321,41 +321,18 @@ fun PixelPhoneShell(
                                 modifier = Modifier.fillMaxSize(),
                             ) { pageIdx ->
                                 if (pageIdx == 0) {
-                                    val videoFlow = remember(ecosystem) { ecosystem?.videoHubController?.uiState?.map { it.recommendedItems + it.subscriptionItems }?.distinctUntilChanged() }
-                                    val videoItems by (videoFlow?.collectAsStateWithLifecycle(initialValue = emptyList()) ?: remember { mutableStateOf(emptyList()) })
-                                    val jfFlow = remember(ecosystem) { ecosystem?.mediaTabRepo?.state?.map { it.jfRecs }?.distinctUntilChanged() }
-                                    val jfRecs by (jfFlow?.collectAsStateWithLifecycle(initialValue = emptyList()) ?: remember { mutableStateOf(emptyList()) })
-                                    PhoneMinusOneDashboard(
-                                        metrics = viewportMetrics,
+                                    PixelPhoneMinusOneHost(
+                                        context = context,
+                                        scope = scope,
+                                        ecosystem = ecosystem,
+                                        cfg = cfg,
+                                        viewportMetrics = viewportMetrics,
                                         playbackController = playbackController,
                                         haEntities = haEntities,
-                                        videoItems = videoItems,
-                                        jellyfinRecs = jfRecs,
-                                        ecoConfig = cfg,
-                                        onToggleHaEntity = { entity -> scope.launch { ecosystem?.haLiveRepo?.toggle(entity.entityId) } },
-                                        onOpenMusic = { ecosystem?.openOverlay(EcosystemOverlay.Music) },
-                                        onOpenVideoItem = { vid -> scope.launch { ecosystem?.videoHubController?.playVideo(vid) } },
-                                        onOpenJellyfinItem = { rec ->
-                                            if (onOpenCinemaItem != null) onOpenCinemaItem(rec.id)
-                                            else {
-                                                val intent = de.faserf.cinema.player.CinemaPlayerIntentBuilder.playItem(context, "", rec.id, rec.title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                runCatching { context.startActivity(intent) }
-                                            }
-                                        },
-                                        onRequestHandoff = { payload -> ecosystem?.universalHandoff?.openPicker(payload) },
-                                        onOpenHomeAssistant = { showSmartHomeSheet = true },
-                                        agentsCard = ecosystem?.let { eco -> { AgyMinusOneCardHost(eco, cfg) { eco.openOverlay(EcosystemOverlay.Agents()) } } },
-                                        pluginShelvesSlot = ecosystem?.let { eco ->
-                                            {
-                                                val shelves by eco.pluginRuntime.shelves.collectAsStateWithLifecycle()
-                                                LaunchedEffect(cfg.streamingHubEnabled, cfg.messagingHubEnabled, cfg.appStoreEnabled, cfg.googleHomeEnabled) { eco.pluginRuntime.refreshShelves() }
-                                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                    app.flick.tv.PluginOverlayQuickBar(cfg, false, 0.dp, eco::openOverlay)
-                                                    app.flick.tv.PluginShelvesSection(shelves, false, 0.dp, { uri -> app.flick.tv.dispatchPluginDeepLink(context, eco, uri) })
-                                                }
-                                            }
-                                        },
-                                        modifier = Modifier.fillMaxSize(),
+                                        onOpenCinemaItem = onOpenCinemaItem,
+                                        onShowSmartHomeSheet = { showSmartHomeSheet = true },
+                                        weather = weather,
+                                        onOpenHermes = onOpenHermes,
                                     )
                                 } else {
                                     Column(
@@ -368,6 +345,8 @@ fun PixelPhoneShell(
                                                 playbackController = playbackController, haEntities = haEntities,
                                                 onExpandPlayer = { oneHandPulledDown = false; playerExpanded = true },
                                                 onOpenAtAGlance = { oneHandPulledDown = false; showSmartHomeSheet = true },
+                                                onOpenHermes = onOpenHermes,
+                                                onOpenDiscover = { scope.launch { pagerState.animateScrollToPage(0) } },
                                                 onOpenSetup = { oneHandPulledDown = false; onOpenQrLogin() },
                                                 clockStyle = phoneCfg.clockStyle,
                                             )

@@ -108,9 +108,22 @@ internal fun PhoneLiveSearchResultsSection(
                             .clickable {
                                 onHideKeyboard()
                                 when (hit.source) {
-                                    LiveMediaSource.JELLYFIN -> onOpenCinemaItem(hit.id)
+                                    LiveMediaSource.JELLYFIN, LiveMediaSource.SEERR, LiveMediaSource.LIVE_TV -> onOpenCinemaItem(hit.id)
+                                    LiveMediaSource.VIDEO -> {
+                                        val eco = (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem
+                                        if (eco != null) eco.openVideoOrBridge(hit.id)
+                                        else onOpenMusicHub()
+                                    }
+                                    LiveMediaSource.STREAMING -> {
+                                        val eco = (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem
+                                        if (eco != null) eco.openOverlay(app.flick.tv.EcosystemOverlay.Media(initialTab = "streaming"))
+                                    }
                                     LiveMediaSource.SPOTIFY -> PhoneLiveSearchEngine.openSpotifySearch(context, hit.query.ifBlank { query })
-                                    LiveMediaSource.MUSIC_HUB -> onOpenMusicHub()
+                                    LiveMediaSource.MUSIC_HUB -> {
+                                        val eco = (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem
+                                        if (eco != null) eco.openMusicWithPayload(hit.title)
+                                        else onOpenMusicHub()
+                                    }
                                 }
                             }
                             .padding(8.dp),
@@ -131,7 +144,8 @@ internal fun PhoneLiveSearchResultsSection(
                             ) {
                                 Icon(
                                     imageVector = when (hit.source) {
-                                        LiveMediaSource.JELLYFIN -> Icons.Rounded.Movie
+                                        LiveMediaSource.JELLYFIN, LiveMediaSource.SEERR, LiveMediaSource.LIVE_TV, LiveMediaSource.STREAMING -> Icons.Rounded.Movie
+                                        LiveMediaSource.VIDEO -> Icons.Rounded.Search
                                         LiveMediaSource.SPOTIFY -> Icons.Rounded.MusicNote
                                         LiveMediaSource.MUSIC_HUB -> Icons.Rounded.LibraryMusic
                                     },

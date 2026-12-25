@@ -15,6 +15,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -28,7 +29,6 @@ import androidx.compose.ui.res.stringResource
 import app.flick.tv.home.LauncherTab
 import app.flick.tv.phone.PhoneSmartHomeSheet
 import app.flick.tv.settings.UnifiedFaserfSettingsHost
-import de.faserf.cinema.ui.CinemaHubScreen
 import de.faserf.common.DeviceModeHelper
 import de.faserf.common.FaserfLogger
 import de.faserf.common.FaserfRuntimeConfig
@@ -95,6 +95,36 @@ internal fun FaserfOverlayHost(
         }
     }
 
+    val renderSettingsHost: @Composable (String?) -> Unit = { initialSectionId ->
+        val ambiStatus = remember(tuning.ambilightEnabled, tuning.ambilightProfile, ecosystem.ambilight) {
+            val st = ecosystem.ambilightStatus()
+            val ctrl = st.optString("controller", "Idle / HA Controlled")
+            "$ctrl · ${st.optInt("budget_used")}/${st.optInt("budget_daily")}"
+        }
+        UnifiedFaserfSettingsHost(
+            configStore = ecosystem.configStore, tuningStore = ecosystem.tuning, ambilightStatusText = ambiStatus,
+            cinemaSettings = cinemaSettings, onUpdateCinemaSettings = { ecosystem.cinemaSettingsStore.update(it) },
+            updateState = updateState, castBoundPort = castBoundPort, pairedCastPeers = pairedCastPeers,
+            onUnpairCastPeer = { ecosystem.unpairCastPeer(it) }, openIntent = openAndroid,
+            onOpenCoreSettings = { ecosystem.closeOverlay(); onSelectTab(LauncherTab.ForYou) },
+            onOpenRemote = { ecosystem.openOverlay(EcosystemOverlay.TvRemote) },
+            onOpenMediaHub = { ecosystem.openOverlay(EcosystemOverlay.Music) },
+            onOpenCinema = { ecosystem.openOverlay(EcosystemOverlay.Cinema()) },
+            onOpenVideo = { ecosystem.openVideoOrBridge() },
+            onOpenStore = { ecosystem.openOverlay(EcosystemOverlay.StoreAndPlugins()) },
+            onOpenHermes = { ecosystem.openOverlay(EcosystemOverlay.HermesAgent) },
+            onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
+            onOpenUpdates = { ecosystem.openOverlay(EcosystemOverlay.Updates) },
+            onOpenScreensaverSettings = { openAndroid(Intent(Settings.ACTION_DREAM_SETTINGS)) },
+            onResetDefaultLayout = onResetDefaultLayout, onTriggerBackup = onTriggerBackup, onTriggerRestore = onTriggerRestore,
+            onAmbilightCalibrate = { ecosystem.triggerAmbilightCalibrate() }, onAmbilightRestore = { ecosystem.triggerAmbilightRestore() },
+            onOpenDocsUrl = openDocsUrl, onMessage = onMessage, onExit = dismissOverlay,
+            initialSectionId = initialSectionId,
+            onOpenWallpaperAndStyle = { ecosystem.openOverlay(EcosystemOverlay.WallpaperAndStyle) },
+            onOpenPwaManager = { ecosystem.openOverlay(EcosystemOverlay.PwaManager) },
+        )
+    }
+
     app.flick.tv.ui.PredictiveBackScrubContainer(
         enabled = ecoOverlay != EcosystemOverlay.None,
         onBack = dismissOverlay,
@@ -103,6 +133,7 @@ internal fun FaserfOverlayHost(
         applySafeInsets = !isTv,
         applyImePadding = true,
     ) {
+        androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = ecoOverlay,
             transitionSpec = {
@@ -125,83 +156,10 @@ internal fun FaserfOverlayHost(
                             onDismiss = dismissOverlay,
                         )
                     } else {
-                        val ambiStatus = remember(tuning.ambilightEnabled, tuning.ambilightProfile, ecosystem.ambilight) {
-                            val st = ecosystem.ambilightStatus()
-                            val ctrl = st.optString("controller", "Idle / HA Controlled")
-                            "$ctrl · ${st.optInt("budget_used")}/${st.optInt("budget_daily")}"
-                        }
-                        UnifiedFaserfSettingsHost(
-                            configStore = ecosystem.configStore,
-                            tuningStore = ecosystem.tuning,
-                            ambilightStatusText = ambiStatus,
-                            cinemaSettings = cinemaSettings,
-                            onUpdateCinemaSettings = { transform -> ecosystem.cinemaSettingsStore.update(transform) },
-                            updateState = updateState,
-                            castBoundPort = castBoundPort,
-                            pairedCastPeers = pairedCastPeers,
-                            onUnpairCastPeer = { peerId -> ecosystem.unpairCastPeer(peerId) },
-                            openIntent = openAndroid,
-                            onOpenCoreSettings = { ecosystem.closeOverlay(); onSelectTab(LauncherTab.ForYou) },
-                            onOpenRemote = { ecosystem.openOverlay(EcosystemOverlay.TvRemote) },
-                            onOpenMediaHub = { ecosystem.openOverlay(EcosystemOverlay.Music) },
-                            onOpenCinema = { ecosystem.openOverlay(EcosystemOverlay.Cinema()) },
-                            onOpenVideo = { ecosystem.openVideoOrBridge() },
-                            onOpenStore = { ecosystem.openOverlay(EcosystemOverlay.StoreAndPlugins()) },
-                            onOpenHermes = { ecosystem.openOverlay(EcosystemOverlay.HermesAgent) },
-                            onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
-                            onOpenUpdates = { ecosystem.openOverlay(EcosystemOverlay.Updates) },
-                            onOpenScreensaverSettings = { openAndroid(Intent(Settings.ACTION_DREAM_SETTINGS)) },
-                            onResetDefaultLayout = onResetDefaultLayout,
-                            onTriggerBackup = onTriggerBackup,
-                            onTriggerRestore = onTriggerRestore,
-                            onAmbilightCalibrate = { ecosystem.triggerAmbilightCalibrate() },
-                            onAmbilightRestore = { ecosystem.triggerAmbilightRestore() },
-                            onOpenDocsUrl = openDocsUrl,
-                            onMessage = onMessage,
-                            onExit = dismissOverlay,
-                        )
+                        renderSettingsHost(null)
                     }
                 }
-                is EcosystemOverlay.LauncherSettings -> {
-                    val ambiStatus = remember(tuning.ambilightEnabled, tuning.ambilightProfile, ecosystem.ambilight) {
-                        val st = ecosystem.ambilightStatus()
-                        val ctrl = st.optString("controller", "Idle / HA Controlled")
-                        "$ctrl · ${st.optInt("budget_used")}/${st.optInt("budget_daily")}"
-                    }
-                    UnifiedFaserfSettingsHost(
-                        configStore = ecosystem.configStore,
-                        tuningStore = ecosystem.tuning,
-                        ambilightStatusText = ambiStatus,
-                        cinemaSettings = cinemaSettings,
-                        onUpdateCinemaSettings = { transform -> ecosystem.cinemaSettingsStore.update(transform) },
-                        updateState = updateState,
-                        castBoundPort = castBoundPort,
-                        pairedCastPeers = pairedCastPeers,
-                        onUnpairCastPeer = { peerId -> ecosystem.unpairCastPeer(peerId) },
-                        openIntent = openAndroid,
-                        onOpenCoreSettings = { ecosystem.closeOverlay(); onSelectTab(LauncherTab.ForYou) },
-                        onOpenRemote = { ecosystem.openOverlay(EcosystemOverlay.TvRemote) },
-                        onOpenMediaHub = { ecosystem.openOverlay(EcosystemOverlay.Music) },
-                        onOpenCinema = { ecosystem.openOverlay(EcosystemOverlay.Cinema()) },
-                        onOpenVideo = { ecosystem.openVideoOrBridge() },
-                        onOpenStore = { ecosystem.openOverlay(EcosystemOverlay.StoreAndPlugins()) },
-                        onOpenHermes = { ecosystem.openOverlay(EcosystemOverlay.HermesAgent) },
-                        onOpenQrLogin = { ecosystem.openOverlay(EcosystemOverlay.QrSsoLogin) },
-                        onOpenUpdates = { ecosystem.openOverlay(EcosystemOverlay.Updates) },
-                        onOpenScreensaverSettings = { openAndroid(Intent(Settings.ACTION_DREAM_SETTINGS)) },
-                        onResetDefaultLayout = onResetDefaultLayout,
-                        onTriggerBackup = onTriggerBackup,
-                        onTriggerRestore = onTriggerRestore,
-                        onAmbilightCalibrate = { ecosystem.triggerAmbilightCalibrate() },
-                        onAmbilightRestore = { ecosystem.triggerAmbilightRestore() },
-                        onOpenDocsUrl = openDocsUrl,
-                        onMessage = onMessage,
-                        onExit = dismissOverlay,
-                        initialSectionId = target.initialSectionId,
-                        onOpenWallpaperAndStyle = { ecosystem.openOverlay(EcosystemOverlay.WallpaperAndStyle) },
-                        onOpenPwaManager = { ecosystem.openOverlay(EcosystemOverlay.PwaManager) },
-                    )
-                }
+                is EcosystemOverlay.LauncherSettings -> renderSettingsHost(target.initialSectionId)
                 EcosystemOverlay.WallpaperAndStyle -> {
                     app.flick.tv.style.WallpaperAndStyleScreen(
                         isTv = isTv,
@@ -430,6 +388,20 @@ internal fun FaserfOverlayHost(
                 }
                 EcosystemOverlay.None -> Unit
             }
+        }
+        val showFloatingMiniPlayer = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubMiniPlayerEnabled &&
+            ecoOverlay != EcosystemOverlay.None &&
+            ecoOverlay != EcosystemOverlay.Music &&
+            ecoOverlay !is EcosystemOverlay.Media &&
+            ecoOverlay !is EcosystemOverlay.Cinema &&
+            ecoOverlay !is EcosystemOverlay.Video
+        if (showFloatingMiniPlayer) {
+            androidx.compose.foundation.layout.Box(
+                modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
+            ) {
+                app.flick.tv.media.UnifiedMediaMiniPlayerBar(ecosystem = ecosystem)
+            }
+        }
         }
     }
     }

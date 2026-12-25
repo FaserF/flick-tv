@@ -5,11 +5,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.provider.AlarmClock
 import android.provider.CalendarContract
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,17 +25,28 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.DirectionsTransit
+import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LocalShipping
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -44,35 +58,44 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.flick.tv.EcosystemOverlay
+import app.flick.tv.FlickApplication
 import app.flick.tv.R
+import app.flick.tv.phone.smartspace.AtAGlanceOverviewSheet
+import app.flick.tv.phone.smartspace.SmartSpacePalette
+import app.flick.tv.phone.smartspace.SystemSignalsCollector
+import app.flick.tv.phone.smartspace.rememberSmartSpacePalette
 import app.flick.tv.weather.WeatherReading
 import app.flick.tv.weather.icon
 import de.faserf.common.OsDateTimeFormat
 import de.faserf.common.SmartCalendarSummary
+import de.faserf.common.intelligence.HaEntitySnapshot
+import de.faserf.common.intelligence.SmartHomeAlertAnalyzer
 import de.faserf.ecosystem.ha.HaLiveEntity
 import de.faserf.hamqtt.LauncherNotificationListenerService
+import de.faserf.hamqtt.digest.NotificationDigestCoordinator
 import de.faserf.mediahub.controller.FaserfPlaybackController
+import kotlinx.coroutines.delay
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private val HeaderShadow = Shadow(color = Color(0xBB000000), offset = Offset(0f, 1.5f), blurRadius = 6f)
-
 /**
- * 1:1+ Google Pixel 18 Swipeable SmartSpace (At a Glance):
- * - Editorial borderless typography with intelligent priority ranking
- * - HorizontalPager carousel with tiny Pixel dots when 2+ context cards are active
- * - Direct 1-tap contextual actions (Calendar, PendingIntent, Smart Home, Hermes, Weather)
+ * Universal wallpaper-adaptive SmartSpace Pro (At a Glance):
+ * - 4 selectable surface styles (Borderless, Liquid Glass Pill, Rich Smart Card, Ultra Compact)
+ * - Live wallpaper luminance detection (`HINT_SUPPORTS_DARK_TEXT`)
+ * - 8 configurable providers including AI Digest & Continuity (zero bolted-on extra pills)
+ * - Dedicated `AtAGlanceOverviewSheet` on tap / quick-customize on long-press
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -86,20 +109,29 @@ fun PhoneAtAGlanceHeader(
     modifier: Modifier = Modifier,
     haEntities: List<HaLiveEntity> = emptyList(),
     onOpenSetup: (() -> Unit)? = null,
+    onOpenHermes: (() -> Unit)? = null,
+    onOpenDiscover: (() -> Unit)? = null,
+    onOpenNewsUrl: ((String) -> Unit)? = null,
     extraPill: (@Composable () -> Unit)? = null,
     clockStyle: PhoneClockStyle = PhoneClockStyle.AT_A_GLANCE,
 ) {
     val context = LocalContext.current
+    val german = remember { Locale.getDefault().language == "de" }
+    val store = remember(context) { DiscoverAndSmartSpaceStore.get(context) }
+    val smartCfg by store.smartSpace.collectAsStateWithLifecycle()
+    val palette = rememberSmartSpacePalette(smartCfg.surfaceStyle)
+    var showOverview by remember { mutableStateOf(false) }
+    var overviewCustomize by remember { mutableStateOf(false) }
+    var flashlightOn by remember { mutableStateOf(false) }
+
     var dateLabel by remember { mutableStateOf(OsDateTimeFormat.formatShortDate(context, Date())) }
     var timeLabel by remember { mutableStateOf(OsDateTimeFormat.formatTime(context, Date())) }
     var calendarSummary by remember { mutableStateOf<SmartCalendarSummary?>(null) }
 
     DisposableEffect(context) {
         val filter = IntentFilter().apply {
-            addAction(Intent.ACTION_TIME_TICK)
-            addAction(Intent.ACTION_DATE_CHANGED)
-            addAction(Intent.ACTION_TIME_CHANGED)
-            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_TIMEZONE_CHANGED)
         }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
@@ -109,121 +141,140 @@ fun PhoneAtAGlanceHeader(
             }
         }
         runCatching {
-            if (android.os.Build.VERSION.SDK_INT >= 33) {
-                context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-            } else {
-                @Suppress("DEPRECATION")
-                context.registerReceiver(receiver, filter)
-            }
+            if (android.os.Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            else @Suppress("DEPRECATION") context.registerReceiver(receiver, filter)
         }
         onDispose { runCatching { context.unregisterReceiver(receiver) } }
     }
 
     LaunchedEffect(haEntities.size) {
         calendarSummary = LocalCalendarAndContactsProvider.summarizeCombinedCalendar(context = context, locale = Locale.getDefault())
-        if (calendarSummary == null) {
-            val calEntity = haEntities.firstOrNull { it.domain == "calendar" && it.state.equals("on", true) }
-            if (calEntity != null) {
-                calendarSummary = SmartCalendarSummary(
-                    primaryTitle = calEntity.detail.ifBlank { calEntity.name },
-                    primaryDetail = calEntity.name,
-                    badge = "HA",
-                    accentHex = "#818CF8",
-                )
+            ?: haEntities.firstOrNull { it.domain == "calendar" && it.state.equals("on", true) }?.let {
+                SmartCalendarSummary(it.detail.ifBlank { it.name }, it.name, badge = "HA", accentHex = "#818CF8")
             }
-        }
     }
 
     val phonePrefs by PhoneLauncherPrefsStore.get(context).state.collectAsStateWithLifecycle()
     val rawLiveUpdates by LauncherNotificationListenerService.liveUpdates.collectAsStateWithLifecycle()
     val liveUpdates = if (phonePrefs.liveUpdatesEnabled) rawLiveUpdates else emptyList()
-    val haWeather = remember(haEntities) {
-        haEntities.firstOrNull { it.domain == "weather" && it.state.isNotBlank() && it.state != "unavailable" }
+    val signals = remember(timeLabel, liveUpdates, flashlightOn) {
+        SystemSignalsCollector.collect(context, liveUpdates, flashlightOn)
     }
-    val lightsOnCount = remember(haEntities) {
-        haEntities.count { it.domain == "light" && it.state.equals("on", ignoreCase = true) }
-    }
-    val climateEntity = remember(haEntities) {
-        haEntities.firstOrNull { it.domain == "climate" && it.currentTemp.isNotBlank() }
-    }
-    val tempLabel = weather?.let { "${it.temperature}°C" }
-        ?: haWeather?.currentTemp?.ifBlank { haWeather.state.replaceFirstChar { c -> c.uppercase() } }.orEmpty()
-    val condLabel = weather?.condition?.label.orEmpty()
 
-    val eco = remember(context) { (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem }
+    val haSnapshot = remember(haEntities, german) {
+        val mapped = haEntities.map { HaEntitySnapshot(it.entityId, it.domain, it.name, it.state, it.detail, it.currentTemp, it.brightness) }
+        SmartHomeAlertAnalyzer.analyze(mapped, Calendar.getInstance().get(Calendar.HOUR_OF_DAY), german = german)
+    }
+    val haWeather = remember(haEntities) { haEntities.firstOrNull { it.domain == "weather" && it.state.isNotBlank() && it.state != "unavailable" } }
+    val tempLabel = weather?.let { "${it.temperature}°" } ?: haWeather?.currentTemp?.ifBlank { haWeather.state }.orEmpty()
+    val hiLoLabel = weather?.takeIf { it.highTemp != null && it.lowTemp != null }?.let { "H ${it.highTemp}° / ${it.lowTemp}°" }.orEmpty()
+    val eco = remember(context) { (context.applicationContext as? FlickApplication)?.ecosystem }
     val agyStateFlow = remember(eco) { eco?.agyController?.state }
     val agyAlerts = agyStateFlow?.collectAsStateWithLifecycle()?.value?.snapshot?.attentionCount ?: 0
 
-    val cards = remember(dateLabel, timeLabel, tempLabel, condLabel, haConfigured, lightsOnCount, climateEntity, aiLabel, calendarSummary, liveUpdates, agyAlerts) {
+    val digestCoord = remember(context) { NotificationDigestCoordinator.get(context) }
+    val digestClusters by digestCoord.clusters.collectAsStateWithLifecycle()
+    val digestCfg by digestCoord.config.collectAsStateWithLifecycle()
+    val topDigest = if (digestCfg.masterEnabled) digestClusters.firstOrNull { it.clusterKey == "snapchat:direct" } ?: digestClusters.firstOrNull() else null
+    val digestExtra = if (digestClusters.size > 1) digestClusters.sumOf { it.itemCount } - (topDigest?.itemCount ?: 0) else 0
+
+    val playerState = playbackController?.uiState?.collectAsStateWithLifecycle()?.value
+    val topPkg = signals.packageDeliveries.firstOrNull()
+    val topBt = signals.bluetoothDevices.firstOrNull { it.batteryPct in 0..100 }
+    val topHaAlert = haSnapshot.alerts.firstOrNull()
+
+    val cards = remember(
+        dateLabel, timeLabel, tempLabel, hiLoLabel, weather, haConfigured, haSnapshot, topHaAlert,
+        aiLabel, calendarSummary, liveUpdates, agyAlerts, signals, topDigest, digestExtra,
+        playerState?.isPlaying, playerState?.track?.title, smartCfg, german,
+    ) {
         AtAGlanceIntelligenceEngine.buildCards(
             AtAGlanceInput(
-                dateLabel = dateLabel,
-                timeLabel = timeLabel,
-                weatherTempLabel = tempLabel,
-                weatherConditionLabel = condLabel,
-                haConfigured = haConfigured,
-                agyPendingApprovals = agyAlerts,
-                lightsOnCount = lightsOnCount,
-                climateTempLabel = climateEntity?.let { "${it.currentTemp}°" }.orEmpty(),
+                dateLabel = dateLabel, timeLabel = timeLabel,
+                weatherTempLabel = tempLabel, weatherConditionLabel = weather?.condition?.label.orEmpty(),
+                weatherHighLowLabel = hiLoLabel, weatherWarning = weather?.derivedWarning.orEmpty(),
+                haConfigured = haConfigured, haAlertTitle = topHaAlert?.title.orEmpty(), haAlertDetail = topHaAlert?.detail.orEmpty(),
+                agyPendingApprovals = agyAlerts, lightsOnCount = haSnapshot.lightsOnCount,
+                climateTempLabel = haSnapshot.avgClimateTemp?.let { "${"%.0f".format(it)}°" }.orEmpty(),
+                powerWatts = haSnapshot.powerWatts, pvWatts = haSnapshot.pvWatts,
                 aiStatusLabel = aiLabel,
-                calendarTitle = calendarSummary?.primaryTitle.orEmpty(),
-                calendarDetail = calendarSummary?.primaryDetail.orEmpty(),
+                aiDigestHeadline = topDigest?.headline.orEmpty(), aiDigestDetail = topDigest?.summaryText.orEmpty(), aiDigestExtraCount = digestExtra,
+                calendarTitle = calendarSummary?.primaryTitle.orEmpty(), calendarDetail = calendarSummary?.primaryDetail.orEmpty(),
                 calendarIsUrgent = calendarSummary?.isUrgent == true,
+                nextAlarmLabel = signals.nextAlarmLabel,
+                timerTitle = signals.activeTimerTitle, timerDetail = signals.activeTimerDetail,
                 liveUpdates = liveUpdates.map {
-                    val primaryAct = it.actions.firstOrNull()
-                    AtAGlanceLiveInput(
-                        key = it.key,
-                        title = it.title,
-                        text = it.text,
-                        progress = it.progress,
-                        pendingIntent = it.contentIntent,
-                        shortCriticalText = it.shortCriticalText,
-                        appLabel = it.appLabel,
-                        isPromoted = it.isPromoted,
-                        progressIndeterminate = it.progressIndeterminate,
-                        primaryActionTitle = primaryAct?.title.orEmpty(),
-                        primaryActionIntent = primaryAct?.pendingIntent,
-                    )
+                    val act = it.actions.firstOrNull()
+                    AtAGlanceLiveInput(it.key, it.title, it.text, it.progress, it.contentIntent, it.shortCriticalText, it.appLabel, it.isPromoted, it.progressIndeterminate, act?.title.orEmpty(), act?.pendingIntent)
                 },
+                packageDeliveryTitle = topPkg?.title.orEmpty(), packageDeliveryDetail = topPkg?.detail.orEmpty(),
+                mediaNowPlayingTitle = if (playerState?.isPlaying == true) playerState.track?.title.orEmpty() else "",
+                mediaNowPlayingSubtitle = if (playerState?.isPlaying == true) playerState.track?.artist.orEmpty() else "",
+                batteryPct = signals.batteryPct, isCharging = signals.isCharging, chargeEtaMin = signals.chargeRemainingMin,
+                btDeviceName = topBt?.name.orEmpty(), btDeviceBatteryPct = topBt?.batteryPct ?: -1,
+                flashlightOn = signals.flashlightOn, dndActive = signals.dndActive,
+                german = german, enabledProviders = smartCfg.enabledProviders,
+                providerPriorities = smartCfg.providerPriorities, maxCards = smartCfg.maxCards,
+                showSmartHomeInlineChip = smartCfg.showSmartHomeInlineChip,
             ),
         )
     }
 
     val pagerState = rememberPagerState(pageCount = { cards.size.coerceAtLeast(1) })
-    val onCardTap: (AtAGlanceCard) -> Unit = { card ->
-        when (card.actionKind) {
-            AtAGlanceActionKind.OPEN_PENDING_INTENT -> runCatching { card.pendingIntent?.send() }.onFailure { onOpenAtAGlance() }
-            AtAGlanceActionKind.OPEN_CALENDAR -> runCatching {
-                context.startActivity(Intent(Intent.ACTION_VIEW, CalendarContract.CONTENT_URI.buildUpon().appendPath("time").build()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }.onFailure { onOpenAtAGlance() }
-            AtAGlanceActionKind.OPEN_SMART_HOME, AtAGlanceActionKind.OPEN_HERMES, AtAGlanceActionKind.OPEN_AT_A_GLANCE -> onOpenAtAGlance()
+    LaunchedEffect(smartCfg.autoRotateSeconds, cards.size) {
+        if (smartCfg.autoRotateSeconds > 0 && cards.size > 1) {
+            while (true) {
+                delay(smartCfg.autoRotateSeconds * 1000L)
+                if (!pagerState.isScrollInProgress) {
+                    pagerState.animateScrollToPage((pagerState.currentPage + 1) % cards.size)
+                }
+            }
         }
     }
 
+    val onCardTap: (AtAGlanceCard) -> Unit = { card ->
+        when (card.actionKind) {
+            AtAGlanceActionKind.OPEN_PENDING_INTENT -> runCatching { card.pendingIntent?.send() }.onFailure { showOverview = true; overviewCustomize = false }
+            AtAGlanceActionKind.OPEN_CALENDAR -> runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, CalendarContract.CONTENT_URI.buildUpon().appendPath("time").build()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.onFailure { showOverview = true; overviewCustomize = false }
+            AtAGlanceActionKind.OPEN_ALARM -> runCatching {
+                context.startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.onFailure { showOverview = true; overviewCustomize = false }
+            AtAGlanceActionKind.OPEN_SMART_HOME -> onOpenAtAGlance()
+            AtAGlanceActionKind.OPEN_MEDIA -> onExpandPlayer()
+            AtAGlanceActionKind.OPEN_HERMES -> onOpenHermes?.invoke() ?: eco?.openOverlay(EcosystemOverlay.Agents())
+            AtAGlanceActionKind.OPEN_AI_DIGEST -> eco?.openOverlay(EcosystemOverlay.AiNotificationHub())
+            AtAGlanceActionKind.OPEN_WEATHER -> onOpenDiscover?.invoke() ?: run { showOverview = true; overviewCustomize = false }
+            AtAGlanceActionKind.OPEN_NEWS_ARTICLE -> if (card.actionTarget.isNotBlank() && onOpenNewsUrl != null) onOpenNewsUrl(card.actionTarget) else onOpenDiscover?.invoke()
+            AtAGlanceActionKind.TOGGLE_FLASHLIGHT -> flashlightOn = SystemSignalsCollector.toggleFlashlight(context, flashlightOn)
+            AtAGlanceActionKind.OPEN_OVERVIEW_SHEET, AtAGlanceActionKind.OPEN_AT_A_GLANCE -> { overviewCustomize = false; showOverview = true }
+        }
+    }
+
+    val hAlign = if (smartCfg.alignment == SmartSpaceAlignment.CENTER) Alignment.CenterHorizontally else Alignment.Start
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalAlignment = hAlign,
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         if (clockStyle == PhoneClockStyle.PIXEL_LARGE) {
             Text(
                 text = timeLabel,
-                style = TextStyle(color = Color.White, fontSize = 46.sp, fontWeight = FontWeight.Light, shadow = HeaderShadow),
+                style = TextStyle(color = palette.primaryText, fontSize = (46f * smartCfg.fontScale).sp, fontWeight = FontWeight.Light, shadow = palette.textShadow),
                 maxLines = 1,
-                modifier = Modifier.clickable(onClick = onOpenAtAGlance).padding(horizontal = 4.dp),
+                modifier = Modifier.clickable { overviewCustomize = false; showOverview = true }.padding(horizontal = 4.dp),
             )
         }
-
         HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth()) { page ->
             val card = cards.getOrNull(page) ?: return@HorizontalPager
-            SmartSpaceCardRow(
-                card = card,
-                weather = weather,
-                clockStyle = clockStyle,
-                timeLabel = timeLabel,
-                onClick = { onCardTap(card) },
+            SmartSpaceCardSurface(
+                card = card, weather = weather, clockStyle = clockStyle, timeLabel = timeLabel,
+                surfaceStyle = smartCfg.surfaceStyle, alignment = smartCfg.alignment, fontScale = smartCfg.fontScale,
+                palette = palette, onClick = { onCardTap(card) },
+                onLongClick = { overviewCustomize = true; showOverview = true },
             )
         }
-
         if (cards.size > 1) {
             Row(
                 modifier = Modifier.padding(horizontal = 8.dp),
@@ -232,155 +283,95 @@ fun PhoneAtAGlanceHeader(
             ) {
                 repeat(cards.size) { idx ->
                     val active = pagerState.currentPage == idx
-                    Box(
-                        modifier = Modifier
-                            .height(4.dp)
-                            .width(if (active) 14.dp else 4.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = if (active) 0.92f else 0.36f)),
-                    )
+                    Box(Modifier.height(4.dp).width(if (active) 14.dp else 4.dp).clip(CircleShape).background(palette.primaryText.copy(alpha = if (active) 0.9f else 0.34f)))
                 }
             }
         }
-
         if (!haConfigured && onOpenSetup != null) {
             Text(
                 text = stringResource(R.string.phone_connect_cta),
-                color = Color(0xFFBAE6FD),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .padding(horizontal = 4.dp)
-                    .clip(LauncherShapeTokens.Pill)
-                    .background(Color(0x660F172A))
-                    .border(1.dp, Color(0x447DD3FC), LauncherShapeTokens.Pill)
-                    .clickable(onClick = onOpenSetup)
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                color = palette.primaryText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                modifier = Modifier.padding(horizontal = 4.dp).clip(LauncherShapeTokens.Pill)
+                    .background(palette.containerColor.takeIf { it != Color.Transparent } ?: Color(0x660F172A))
+                    .border(1.dp, palette.iconTint.copy(alpha = 0.45f), LauncherShapeTokens.Pill)
+                    .clickable(onClick = onOpenSetup).padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }
-
         extraPill?.invoke()
-        app.flick.tv.notifications.AiDigestSummaryPill(
-            onClick = {
-                (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.openOverlay(app.flick.tv.EcosystemOverlay.AiNotificationHub())
-            },
-        )
         PhoneContinuityCard()
+    }
+
+    if (showOverview) {
+        AtAGlanceOverviewSheet(
+            cards = cards, weather = weather, signals = signals, store = store,
+            onCardAction = onCardTap, onOpenSmartHome = onOpenAtAGlance,
+            onDismiss = { showOverview = false }, startInCustomize = overviewCustomize,
+        )
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SmartSpaceCardRow(
-    card: AtAGlanceCard,
-    weather: WeatherReading?,
-    clockStyle: PhoneClockStyle,
-    timeLabel: String,
-    onClick: () -> Unit,
+private fun SmartSpaceCardSurface(
+    card: AtAGlanceCard, weather: WeatherReading?, clockStyle: PhoneClockStyle, timeLabel: String,
+    surfaceStyle: SmartSpaceSurfaceStyle, alignment: SmartSpaceAlignment, fontScale: Float,
+    palette: SmartSpacePalette, onClick: () -> Unit, onLongClick: () -> Unit,
 ) {
-    val headlineSize = when (clockStyle) {
-        PhoneClockStyle.COMPACT -> 19.sp
-        PhoneClockStyle.PIXEL_LARGE -> 20.sp
-        PhoneClockStyle.AT_A_GLANCE -> 25.sp
+    val isCentered = alignment == SmartSpaceAlignment.CENTER
+    val hAlign = if (isCentered) Alignment.CenterHorizontally else Alignment.Start
+    val textAlign = if (isCentered) TextAlign.Center else TextAlign.Start
+    val baseSize = when {
+        surfaceStyle == SmartSpaceSurfaceStyle.ULTRA_COMPACT -> 16.5f
+        clockStyle == PhoneClockStyle.COMPACT -> 19f
+        clockStyle == PhoneClockStyle.PIXEL_LARGE -> 20f
+        else -> 24f
     }
-    val iconTint = when {
-        card.isUrgent -> Color(0xFFFDBA74)
-        card.kind == AtAGlanceCardKind.LIVE_UPDATE -> MaterialTheme.colorScheme.primary
-        card.kind == AtAGlanceCardKind.SMART_HOME -> Color(0xFFFDE047)
-        else -> Color(0xFFBAE6FD)
-    }
+    val headlineText = if (clockStyle == PhoneClockStyle.COMPACT && card.kind == AtAGlanceCardKind.DATE_WEATHER) {
+        "${card.headline} · $timeLabel"
+    } else card.headline
+    val iconTint = if (card.isUrgent) palette.urgentTint else palette.iconTint
     val iconVec = when (card.iconKey) {
-        "warning" -> Icons.Rounded.Warning
-        "alert" -> Icons.Rounded.NotificationsActive
-        "live" -> Icons.Rounded.Bolt
-        "calendar" -> Icons.Rounded.CalendarMonth
-        "home" -> Icons.Rounded.Home
-        "hermes" -> Icons.Rounded.AutoAwesome
-        "weather" -> weather?.icon ?: Icons.Rounded.Cloud
+        "warning" -> Icons.Rounded.Warning; "alert" -> Icons.Rounded.NotificationsActive
+        "live" -> Icons.Rounded.Bolt; "calendar" -> Icons.Rounded.CalendarMonth
+        "alarm", "timer" -> Icons.Rounded.Alarm; "package" -> Icons.Rounded.LocalShipping
+        "battery" -> Icons.Rounded.BatteryChargingFull; "bluetooth" -> Icons.Rounded.Bluetooth
+        "flashlight" -> Icons.Rounded.FlashlightOn; "transit" -> Icons.Rounded.DirectionsTransit
+        "home" -> Icons.Rounded.Home; "hermes", "digest" -> Icons.Rounded.AutoAwesome
+        "media" -> Icons.Rounded.MusicNote; "news" -> Icons.Rounded.Newspaper
+        "finance" -> Icons.Rounded.ShowChart; "weather" -> weather?.icon ?: Icons.Rounded.Cloud
         else -> null
     }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(LauncherShapeTokens.Group)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        Text(
-            text = if (clockStyle == PhoneClockStyle.COMPACT && card.kind == AtAGlanceCardKind.DATE_WEATHER) {
-                "${card.headline} · $timeLabel"
-            } else card.headline,
-            style = TextStyle(color = Color.White, fontSize = headlineSize, fontWeight = FontWeight.Normal, shadow = HeaderShadow),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (card.subtitle.isNotBlank() || iconVec != null || card.chipLabel.isNotBlank() || card.actionLabel.isNotBlank()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (iconVec != null) {
-                    Icon(iconVec, contentDescription = null, tint = iconTint, modifier = Modifier.size(15.dp))
+    val inner: @Composable () -> Unit = {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = if (surfaceStyle == SmartSpaceSurfaceStyle.ADAPTIVE_BORDERLESS) 4.dp else 14.dp, vertical = if (surfaceStyle == SmartSpaceSurfaceStyle.ULTRA_COMPACT) 4.dp else 8.dp),
+            horizontalAlignment = hAlign,
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(headlineText, textAlign = textAlign, style = TextStyle(color = palette.primaryText, fontSize = (baseSize * fontScale).sp, fontWeight = if (surfaceStyle == SmartSpaceSurfaceStyle.RICH_SMART_CARD) FontWeight.SemiBold else FontWeight.Normal, shadow = palette.textShadow), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (card.subtitle.isNotBlank() || iconVec != null || card.chipLabel.isNotBlank() || card.actionLabel.isNotBlank()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (iconVec != null) Icon(iconVec, null, tint = iconTint, modifier = Modifier.size(15.dp))
+                    if (card.chipLabel.isNotBlank()) {
+                        Text(card.chipLabel, color = palette.chipFg, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.clip(LauncherShapeTokens.Pill).background(palette.chipBg).padding(horizontal = 7.dp, vertical = 1.dp))
+                    }
+                    if (card.subtitle.isNotBlank()) {
+                        Text(card.subtitle, textAlign = textAlign, style = TextStyle(color = if (card.isUrgent) palette.urgentTint else palette.secondaryText, fontSize = (13f * fontScale).sp, fontWeight = FontWeight.Medium, shadow = palette.textShadow), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    }
+                    if (card.actionLabel.isNotBlank()) {
+                        Text(card.actionLabel, color = palette.chipFg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.clip(LauncherShapeTokens.Pill).background(palette.chipBg).clickable { card.secondaryPendingIntent?.let { runCatching { it.send() } } ?: onClick() }.padding(horizontal = 8.dp, vertical = 2.dp))
+                    }
                 }
-                if (card.chipLabel.isNotBlank()) {
-                    Text(
-                        text = card.chipLabel,
-                        color = Color(0xFF0F172A),
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        modifier = Modifier
-                            .clip(LauncherShapeTokens.Pill)
-                            .background(MaterialTheme.colorScheme.primary)
-                            .padding(horizontal = 7.dp, vertical = 1.dp),
-                    )
-                }
-                if (card.subtitle.isNotBlank()) {
-                    Text(
-                        text = card.subtitle,
-                        style = TextStyle(
-                            color = if (card.isUrgent) Color(0xFFFED7AA) else Color(0xFFE0F2FE),
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            shadow = HeaderShadow,
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                }
-                if (card.actionLabel.isNotBlank() && card.secondaryPendingIntent != null) {
-                    Text(
-                        text = card.actionLabel,
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        modifier = Modifier
-                            .clip(LauncherShapeTokens.Pill)
-                            .background(Color(0x660F172A))
-                            .border(1.dp, Color(0x55FFFFFF), LauncherShapeTokens.Pill)
-                            .clickable { runCatching { card.secondaryPendingIntent.send() } }
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                    )
-                }
+            }
+            if (card.progress != null || card.progressIndeterminate) {
+                if (card.progress != null) LinearProgressIndicator(progress = { card.progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(0.6f).height(3.dp).clip(LauncherShapeTokens.Pill), color = MaterialTheme.colorScheme.primary, trackColor = palette.primaryText.copy(alpha = 0.22f))
+                else LinearProgressIndicator(modifier = Modifier.fillMaxWidth(0.6f).height(3.dp).clip(LauncherShapeTokens.Pill), color = MaterialTheme.colorScheme.primary, trackColor = palette.primaryText.copy(alpha = 0.22f))
             }
         }
-        when {
-            card.progress != null -> {
-                LinearProgressIndicator(
-                    progress = { card.progress.coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth(0.60f).height(3.dp).clip(LauncherShapeTokens.Pill),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = Color(0x33FFFFFF),
-                )
-            }
-            card.progressIndeterminate -> {
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth(0.60f).height(3.dp).clip(LauncherShapeTokens.Pill),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = Color(0x33FFFFFF),
-                )
-            }
-        }
+    }
+    val shape = if (surfaceStyle == SmartSpaceSurfaceStyle.LIQUID_GLASS_PILL) RoundedCornerShape(999.dp) else RoundedCornerShape(22.dp)
+    if (surfaceStyle == SmartSpaceSurfaceStyle.ADAPTIVE_BORDERLESS || surfaceStyle == SmartSpaceSurfaceStyle.ULTRA_COMPACT) {
+        Box(modifier = Modifier.fillMaxWidth().clip(LauncherShapeTokens.Group).combinedClickable(onClick = onClick, onLongClick = onLongClick)) { inner() }
+    } else {
+        Surface(shape = shape, color = palette.containerColor, border = BorderStroke(1.dp, palette.borderColor), modifier = Modifier.fillMaxWidth().clip(shape).combinedClickable(onClick = onClick, onLongClick = onLongClick)) { inner() }
     }
 }

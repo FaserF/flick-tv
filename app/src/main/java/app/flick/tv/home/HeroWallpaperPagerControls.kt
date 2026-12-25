@@ -196,6 +196,7 @@ fun TvHeroBrowseZone(
     onMoveDown: (() -> Unit)? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    var userInteracted by remember { mutableStateOf(false) }
     var focusAcquiredAtMs by remember { mutableLongStateOf(0L) }
     var recentlyStepped by remember { mutableStateOf(false) }
     LaunchedEffect(lastStepAtMs) {
@@ -205,24 +206,32 @@ fun TvHeroBrowseZone(
             recentlyStepped = false
         }
     }
-    val highlighted = isFocused || recentlyStepped
+    val showHighlight = (isFocused && userInteracted) || recentlyStepped
+    val highlighted = showHighlight
     Box(
         modifier = modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .clip(RoundedCornerShape(16.dp))
-            .background(if (isFocused) Color.White.copy(alpha = 0.09f) else Color.Transparent)
+            .background(if (showHighlight) Color.White.copy(alpha = 0.09f) else Color.Transparent)
             .border(
-                width = if (isFocused) 1.5.dp else 0.dp,
-                color = if (isFocused) Color.White.copy(alpha = 0.55f) else Color.Transparent,
+                width = if (showHighlight) 1.5.dp else 0.dp,
+                color = if (showHighlight) Color.White.copy(alpha = 0.55f) else Color.Transparent,
                 shape = RoundedCornerShape(16.dp),
             )
             .onFocusChanged { fs ->
-                if (fs.isFocused && !isFocused) focusAcquiredAtMs = System.currentTimeMillis()
+                if (fs.isFocused && !isFocused) {
+                    focusAcquiredAtMs = System.currentTimeMillis()
+                }
+                if (!fs.isFocused) userInteracted = false
                 isFocused = fs.isFocused
-                onHeroFocusChanged(fs.isFocused)
+                onHeroFocusChanged(fs.isFocused && userInteracted)
             }
             .onPreviewKeyEvent { ev ->
                 if (!isFocused || ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (!userInteracted) {
+                    userInteracted = true
+                    onHeroFocusChanged(true)
+                }
                 val justFocused = (System.currentTimeMillis() - focusAcquiredAtMs) < 180L
                 when (ev.key) {
                     Key.DirectionLeft -> {
@@ -264,7 +273,7 @@ fun TvHeroBrowseZone(
             activeIndex = activeIndex,
             highlighted = highlighted,
             visible = visible,
-            modifier = Modifier.padding(start = 6.dp, bottom = 6.dp),
+            modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 0.dp),
         )
     }
 }
@@ -368,6 +377,7 @@ class HeroWallpaperController(
 ) {
     var items by mutableStateOf<List<SeerrWallpaperItem>>(SeerrWallpaperEngine.peekCached())
     var isFocusedContinue by mutableStateOf(false)
+    var isHeroHighlighted by mutableStateOf(false)
     var sourceActive by mutableStateOf(false)
     val focusRequester = FocusRequester()
 
@@ -396,11 +406,14 @@ class HeroWallpaperController(
             visible = true,
             onStep = ::step,
             onOpenDetail = onOpenDetail,
-            onHeroFocusChanged = { focused -> if (focused) onUserActivity() },
+            onHeroFocusChanged = { focused ->
+                isHeroHighlighted = focused
+                if (focused) onUserActivity()
+            },
             focusRequester = focusRequester,
             onMoveUp = onMoveUp,
             onMoveDown = onMoveDown,
-            modifier = Modifier.padding(start = 42.dp, top = 104.dp).width(560.dp).height(106.dp),
+            modifier = Modifier.padding(start = 42.dp, top = 104.dp).width(560.dp).height(132.dp),
         )
     }
 
@@ -453,13 +466,13 @@ fun rememberHeroWallpaperController(
             browse.clampTo(controller.items.size)
         }
     }
-    LaunchedEffect(lifecycleOwner, intervalSeconds, sourceMode, controller.items.size, browse.manualBrowseUntilMs) {
+    LaunchedEffect(lifecycleOwner, intervalSeconds, sourceMode, controller.items.size, browse.manualBrowseUntilMs, controller.isHeroHighlighted) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 val pauseMs = browse.remainingPauseMs()
                 if (pauseMs > 0L) delay(pauseMs)
                 delay(intervalSeconds.coerceIn(15, 900) * 1000L)
-                if (browse.remainingPauseMs() > 0L) continue
+                if (controller.isHeroHighlighted || browse.remainingPauseMs() > 0L) continue
                 if (sourceMode == WallpaperSourceMode.Seerr && controller.items.isNotEmpty()) {
                     browse.step(1, controller.items.size, 0)
                 } else onFallbackAdvance()

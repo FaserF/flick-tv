@@ -29,5 +29,21 @@
         <service
             android:name="de.faserf.mediahub.wallpaper.LyricsLiveWallpaperService"
             tools:node="remove" />
+        <!-- Remove phone-only Android Auto metadata, Quick Settings tiles, and telephony receivers on TV-only builds. -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            tools:node="remove" />
+        <service
+            android:name="de.faserf.hamqtt.AutomationQuickTileService"
+            tools:node="remove" />
+        <service
+            android:name="de.faserf.hamqtt.controls.SmartHomeControlsProviderService"
+            tools:node="remove" />
+        <receiver
+            android:name="de.faserf.hamqtt.AutomationTelephonyReceiver"
+            tools:node="remove" />
+        <receiver
+            android:name="de.faserf.hermesjarvis.fleet.FleetTelephonySmsReceiver"
+            tools:node="remove" />
     </application>
 </manifest>

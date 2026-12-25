@@ -148,6 +148,30 @@ object AutomationRuntimeBridge {
         evaluateAsync(AutomationEvent(screenOn = screenOn, hourOfDay = currentHour()))
     }
 
+    fun dispatchBootCompleted() {
+        evaluateAsync(AutomationEvent(isBoot = true, hourOfDay = currentHour()))
+        dispatchBootOrWake("boot")
+    }
+
+    fun dispatchBootOrWake(kind: String) {
+        val eng = engine ?: return
+        BootIdleMonitor.arm(kind, eng.rules.value, activeScope) { firedKind, idleSec ->
+            evaluateAsync(
+                AutomationEvent(
+                    bootOrWakeKind = firedKind,
+                    bootOrWakeIdleSeconds = idleSec,
+                    isAtHomeWifi = HomePresenceMonitor.lastAtHome,
+                    wifiSsid = HomePresenceMonitor.lastSsid,
+                    hourOfDay = currentHour(),
+                ),
+            )
+        }
+    }
+
+    fun notifyUserInteraction(reason: String) {
+        BootIdleMonitor.recordInteraction(reason)
+    }
+
     fun dispatchTelephonyEvent(incomingCall: Boolean, smsText: String = "") {
         evaluateAsync(AutomationEvent(incomingCall = incomingCall, smsText = smsText, hourOfDay = currentHour()))
     }
@@ -416,6 +440,7 @@ object AutomationRuntimeBridge {
             AudioControlKind.SET_MEDIA_VOLUME -> {
                 val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
                 val target = ((spec.volumePercent ?: 50).coerceIn(0, 100) * max) / 100
+                if (target > 0) runCatching { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0) }
                 audio.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
                 ActionStepResult("set_volume", true, "${spec.volumePercent}%")
             }
@@ -438,8 +463,27 @@ object AutomationRuntimeBridge {
             MediaActionKind.NEXT -> "next"
             MediaActionKind.PREVIOUS -> "prev"
         }
-        LauncherNotificationListenerService.sendTransportCommand(ctx, cmd)
-        return ActionStepResult("media:$cmd", true)
+        if (spec.action == MediaActionKind.RESUME) {
+            return executeResumeMusicHubFirst(ctx)
+        }
+        val ok = LauncherNotificationListenerService.sendTransportCommand(ctx, cmd)
+        return ActionStepResult("media:$cmd", ok)
+    }
+
+    private fun executeResumeMusicHubFirst(ctx: Context): ActionStepResult {
+        // Priority 1: Native Music Hub deep-link / internal playback
+        val hubLaunched = runCatching {
+            ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("faserf-app://music?autoplay=1")).setPackage(ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        }.getOrDefault(false)
+        val sessionPlayed = LauncherNotificationListenerService.sendTransportCommand(ctx, "play")
+        if (hubLaunched || sessionPlayed) return ActionStepResult("media:resume_music_hub", true, if (hubLaunched) "faserf-app://music" else "media_session")
+        for (pkg in listOf("com.spotify.tv.android", "com.google.android.youtube.tvmusic")) {
+            val launch = (ctx.packageManager.getLeanbackLaunchIntentForPackage(pkg) ?: ctx.packageManager.getLaunchIntentForPackage(pkg)) ?: continue
+            runCatching { ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            return ActionStepResult("media:resume_fallback", true, pkg)
+        }
+        return ActionStepResult("media:resume", false, "No music player available")
     }
 
     private suspend fun executeHaCall(spec: ActionSpec.HaServiceCall): ActionStepResult =

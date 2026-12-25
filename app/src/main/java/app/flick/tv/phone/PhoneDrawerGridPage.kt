@@ -234,7 +234,7 @@ internal fun PhoneDrawerGridPage(
             }
 
             if (!isSearchMode && selectedCategory != PhoneAppCategory.ALL && apps.isEmpty()) {
-                item(key = "dr_empty_category", span = { GridItemSpan(cols) }) {
+                item(key = "dr_empty_category", contentType = "empty", span = { GridItemSpan(cols) }) {
                     Box(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
                         contentAlignment = Alignment.Center,
@@ -248,7 +248,7 @@ internal fun PhoneDrawerGridPage(
                 }
             } else if (showAlphabetHeaders) {
                 sections.forEach { section ->
-                    item(key = "dr_hdr_${section.letter}", span = { GridItemSpan(cols) }) {
+                    item(key = "dr_hdr_${section.letter}", contentType = "letter_header", span = { GridItemSpan(cols) }) {
                         Text(
                             text = section.letter.toString(),
                             color = MaterialTheme.colorScheme.primary,
@@ -257,12 +257,11 @@ internal fun PhoneDrawerGridPage(
                             modifier = Modifier.fillMaxWidth().padding(start = 6.dp, top = 8.dp, bottom = 2.dp),
                         )
                     }
-                    items(section.apps, key = { "dr_${it.userSerial}_${it.packageName}" }) { entry ->
-                        val animMod = if (reducedMotion) itemAnimMod else Modifier.animateItem(
-                            fadeInSpec = FaserfMotion.fastTween(),
-                            placementSpec = FaserfMotion.spatialSnappy(),
-                            fadeOutSpec = FaserfMotion.fastTween(),
-                        )
+                    items(
+                        section.apps,
+                        key = { "dr_${it.userSerial}_${it.packageName}" },
+                        contentType = { "app_tile" },
+                    ) { entry ->
                         DrawerAppTile(
                             entry = entry,
                             config = config,
@@ -270,17 +269,16 @@ internal fun PhoneDrawerGridPage(
                             onClick = { rect -> onHideKeyboard(); onLaunchApp(entry, rect) },
                             onLongClick = { rect -> onLongPressApp(entry, rect) },
                             onDragAppToHome = onDragAppToHome,
-                            modifier = animMod,
+                            modifier = itemAnimMod,
                         )
                     }
                 }
             } else {
-                items(apps, key = { "dr_${it.userSerial}_${it.packageName}" }) { entry ->
-                    val animMod = if (reducedMotion) itemAnimMod else Modifier.animateItem(
-                        fadeInSpec = FaserfMotion.fastTween(),
-                        placementSpec = FaserfMotion.spatialSnappy(),
-                        fadeOutSpec = FaserfMotion.fastTween(),
-                    )
+                items(
+                    apps,
+                    key = { "dr_${it.userSerial}_${it.packageName}" },
+                    contentType = { "app_tile" },
+                ) { entry ->
                     DrawerAppTile(
                         entry = entry,
                         config = config,
@@ -288,7 +286,7 @@ internal fun PhoneDrawerGridPage(
                         onClick = { rect -> onHideKeyboard(); onLaunchApp(entry, rect) },
                         onLongClick = { rect -> onLongPressApp(entry, rect) },
                         onDragAppToHome = onDragAppToHome,
-                        modifier = animMod,
+                        modifier = itemAnimMod,
                     )
                 }
             }
@@ -444,13 +442,17 @@ private fun DrawerAppTile(
     val view = LocalView.current
     val currentEntry by rememberUpdatedState(entry)
     val currentOnDragToHome by rememberUpdatedState(onDragAppToHome)
-    val tracker = remember(entry.packageName, entry.userSerial) {
-        DrawerDragToHomeTracker {
-            PhoneHaptics.confirm(view)
-            currentOnDragToHome?.invoke(currentEntry)
-        }
-    }
     val dragEnabled = onDragAppToHome != null
+    val tracker = if (dragEnabled) {
+        remember(entry.packageName, entry.userSerial) {
+            DrawerDragToHomeTracker {
+                PhoneHaptics.confirm(view)
+                currentOnDragToHome?.invoke(currentEntry)
+            }
+        }
+    } else {
+        null
+    }
     PhoneAdaptiveIconTile(
         entry = entry,
         config = config,
@@ -462,9 +464,9 @@ private fun DrawerAppTile(
         labelColor = MaterialTheme.colorScheme.onSurface,
         onClick = onClick,
         onLongClick = onLongClick,
-        onDragStart = if (dragEnabled) { _ -> tracker.start() } else null,
-        onDragMove = if (dragEnabled) { delta -> tracker.move(delta) } else null,
-        onDragEnd = if (dragEnabled) { { tracker.end() } } else null,
+        onDragStart = tracker?.let { t -> { _ -> t.start() } },
+        onDragMove = tracker?.let { t -> { delta -> t.move(delta) } },
+        onDragEnd = tracker?.let { t -> { t.end() } },
         modifier = modifier,
     )
 }

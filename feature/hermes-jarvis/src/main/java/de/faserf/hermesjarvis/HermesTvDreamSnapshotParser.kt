@@ -139,6 +139,28 @@ internal object HermesTvDreamSnapshotParser {
         val briefing = json.optJSONObject("ai_briefing") ?: JSONObject()
         val (liveCards, liveKpis) = HermesTvDreamLiveHelper.extractLiveCardsAndKpis(json)
 
+        val extraNews = buildList {
+            json.optJSONArray("news_items")?.let { arr ->
+                for (i in 0 until minOf(arr.length(), 4)) {
+                    val n = arr.optJSONObject(i) ?: continue
+                    val title = n.optString("title").trim()
+                    if (title.isBlank()) continue
+                    val src = n.optString("source", "Google News").trim()
+                    val url = n.optString("url").trim()
+                    add(TvDreamInsightCard(category = n.optString("category", "NEWS"), icon = "📰", title = title, subtitle = src, accentHex = n.optString("accent", "#38BDF8"), qrUrl = url, qrCaption = "Scan"))
+                }
+            }
+        }
+        val extraAlerts = buildList {
+            json.optJSONArray("alerts")?.let { arr ->
+                for (i in 0 until minOf(arr.length(), 3)) {
+                    val a = arr.optJSONObject(i) ?: continue
+                    val title = a.optString("title").trim()
+                    if (title.isBlank()) continue
+                    add(TvDreamInsightCard(category = "SMART HOME ALERT", icon = "⚠️", title = title, subtitle = a.optString("detail"), accentHex = "#F87171"))
+                }
+            }
+        }
         return TvDreamIntelligence(
             weatherFormatted = weatherFormatted,
             weatherSubtitle = weatherSubtitle,
@@ -151,7 +173,7 @@ internal object HermesTvDreamSnapshotParser {
             aiNarrative = briefing.optString("narrative").trim(),
             activeAgents = json.optJSONObject("fleet")?.optInt("paseo_running", 0)
                 ?: json.optInt("active_agents", 0),
-            insights = (liveCards + insights).distinctBy { "${it.category}:${it.title}" },
+            insights = (liveCards + extraAlerts + insights + extraNews).distinctBy { "${it.category}:${it.title}" },
             kpis = (liveKpis + kpis).distinct(),
             wallpapers = wallpapers.distinctBy { it.url },
             powerWatts = powerWatts,

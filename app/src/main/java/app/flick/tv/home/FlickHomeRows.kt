@@ -261,34 +261,6 @@ internal fun LazyListScope.renderFlickHomeRows(
                         )
                     }
                 }
-                item(key = "music-continue-row") {
-                    val localCtx = androidx.compose.ui.platform.LocalContext.current
-                    val ecoStore = androidx.compose.runtime.remember(localCtx) { de.faserf.common.EcosystemConfigStore.get(localCtx) }
-                    val ecoCfg by ecoStore.state.collectAsState()
-                    if (ecoCfg.modularNav.homeMusicRowEnabled) {
-                        val player = androidx.compose.runtime.remember(localCtx) {
-                            de.faserf.mediahub.controller.FaserfPlaybackController.getOrCreate(localCtx, ecoStore)
-                        }
-                        val ui by player.uiState.collectAsState()
-                        val shelfTracks = androidx.compose.runtime.remember(ui.libraryTracks, ui.queue) {
-                            (ui.queue + ui.libraryTracks).distinctBy { "${it.source}:${it.id}" }.take(14)
-                        }
-                        if (shelfTracks.isNotEmpty()) {
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.graphicsLayer { alpha = rowAlpha }.padding(vertical = rowVPad),
-                            ) {
-                                Text(stringResource(R.string.tv_row_music), fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
-                                MusicContinueHomeRow(
-                                    tracks = shelfTracks,
-                                    startPad = ctx.rowStartPad,
-                                    cardWidth = mediaWidth * 0.85f,
-                                    onPlayTrack = { track -> player.playTrack(track, shelfTracks) },
-                                )
-                            }
-                        }
-                    }
-                }
             }
             "seerr_trending" -> if (!ctx.child && ctx.seerrTrending.isNotEmpty()) {
                 item(key = "seerr-trending") {
@@ -340,9 +312,45 @@ internal fun LazyListScope.renderFlickHomeRows(
                 }
             }
             "channels" -> if (!ctx.child && ctx.state.settings.showContinue && ctx.state.previewChannels.isNotEmpty()) {
-                item(key = "primary-channel") {
-                    val ch = ctx.state.previewChannels.first()
-                    MediaContinueRow(ch.displayName, ch.items, "channel:${ch.id}:", "channels", ctx.channelScroll, rowAlpha, rowVPad, headerSizeSp, headerWeight, headerAlpha, mediaWidth, rowStyle.cardFocusedScale, ctx, isChannel = true)
+                ctx.state.previewChannels.forEachIndexed { chIdx, ch ->
+                    item(key = "preview-channel-${ch.id}") {
+                        val chScroll = if (chIdx == 0) ctx.channelScroll else androidx.compose.foundation.lazy.rememberLazyListState()
+                        MediaContinueRow(ch.displayName, ch.items, "channel:${ch.id}:", "channels", chScroll, rowAlpha, rowVPad, headerSizeSp, headerWeight, headerAlpha, mediaWidth, rowStyle.cardFocusedScale, ctx, isChannel = true)
+                    }
+                }
+            }
+        }
+    }
+    if (!ctx.child) {
+        item(key = "music-continue-row") {
+            val localCtx = androidx.compose.ui.platform.LocalContext.current
+            val ecoStore = androidx.compose.runtime.remember(localCtx) { de.faserf.common.EcosystemConfigStore.get(localCtx) }
+            val ecoCfg by ecoStore.state.collectAsState()
+            if (ecoCfg.modularNav.homeMusicRowEnabled) {
+                val player = androidx.compose.runtime.remember(localCtx) {
+                    de.faserf.mediahub.controller.FaserfPlaybackController.getOrCreate(localCtx, ecoStore)
+                }
+                val ui by player.uiState.collectAsState()
+                val shelfTracks = androidx.compose.runtime.remember(ui.libraryTracks, ui.queue) {
+                    (ui.queue + ui.libraryTracks).distinctBy { "${it.source}:${it.id}" }.take(14)
+                }
+                if (shelfTracks.isNotEmpty()) {
+                    val musicActive = ctx.activeRowKey == "music_continue"
+                    val musicStyle = resolveRowVisualStyle(musicActive, ctx.isIdle, ctx.state.settings.compactTiles, ctx.fontScale)
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.graphicsLayer { alpha = musicStyle.alpha }.padding(vertical = musicStyle.verticalPaddingDp.dp)
+                            .onFocusChanged { if (it.hasFocus) ctx.onActiveRowChange("music_continue") },
+                    ) {
+                        Text(stringResource(R.string.tv_row_music), fontSize = musicStyle.headerSizeSp.sp, fontWeight = if (musicActive && !ctx.isIdle) FontWeight.SemiBold else FontWeight.Medium, color = Color.White.copy(alpha = musicStyle.headerAlpha), modifier = Modifier.padding(horizontal = ctx.rowStartPad))
+                        MusicContinueHomeRow(
+                            tracks = shelfTracks,
+                            startPad = ctx.rowStartPad,
+                            cardWidth = musicStyle.mediaCardWidthDp.dp * 0.85f,
+                            itemModifier = { idx, track -> ctx.homeFocus("music:${track.source}:${track.id}", idx == 0, idx == shelfTracks.lastIndex, "music_continue", idx) },
+                            onPlayTrack = { track -> player.playTrack(track, shelfTracks) },
+                        )
+                    }
                 }
             }
         }

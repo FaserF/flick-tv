@@ -112,6 +112,12 @@ fun HermesAgentScreen(
     onCinemaMode: (Boolean?) -> Unit = {},
     onMediaAiPlaylist: (String) -> Unit = {},
     onOpenMusicTab: () -> Unit = {},
+    onMediaCastQuery: (String) -> Unit = {},
+    onMediaSkipSegment: (String) -> Unit = {},
+    onMediaQueueNext: (String) -> Unit = {},
+    onCreateRoutine: (String) -> Unit = {},
+    onMediaSearchVideo: (String) -> Unit = {},
+    onMediaSearchCinema: (String) -> Unit = {},
     topContentInset: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val context = LocalContext.current
@@ -139,8 +145,28 @@ fun HermesAgentScreen(
             "media_next" -> onMediaNext()
             "media_pause" -> onMediaPause()
             "media_resume" -> onMediaResume()
+            "media_skip_intro", "media_skip_sponsor" -> onMediaNext()
+            "media_queue_query" -> onMediaPlayQuery(chip.target)
+            "cast_handoff", "search_cinema", "search_video" -> onOpenMediaTab()
+            "create_routine" -> {
+                runCatching {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, android.net.Uri.parse("faserf-app://routines"))
+                            .setPackage(context.packageName)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+            }
             "toggle_dj_mix" -> onToggleDjMix(when (chip.target) { "on" -> true; "off" -> false; else -> null })
             "cinema_mode" -> onCinemaMode(when (chip.target) { "on" -> true; "off" -> false; else -> null })
+            "cast_handoff", "media_cast_query" -> onMediaCastQuery(chip.target)
+            "media_skip_intro" -> onMediaSkipSegment("intro")
+            "media_skip_sponsor" -> onMediaSkipSegment("sponsor")
+            "media_skip_segment" -> onMediaSkipSegment(chip.target)
+            "media_queue_query", "media_queue_next" -> onMediaQueueNext(chip.target)
+            "create_routine" -> onCreateRoutine(chip.target)
+            "search_video", "media_search_video" -> onMediaSearchVideo(chip.target)
+            "search_cinema", "media_search_cinema" -> onMediaSearchCinema(chip.target)
             "screensaver" -> runCatching {
                 context.startActivity(
                     Intent(Intent.ACTION_MAIN)

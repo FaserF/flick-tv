@@ -52,6 +52,7 @@ internal fun MusicContinueHomeRow(
     tracks: List<PlaybackTrack>,
     startPad: Dp,
     cardWidth: Dp = 152.dp,
+    itemModifier: (Int, PlaybackTrack) -> Modifier = { _, _ -> Modifier },
     onPlayTrack: (PlaybackTrack) -> Unit,
 ) {
     if (tracks.isEmpty()) return
@@ -60,10 +61,10 @@ internal fun MusicContinueHomeRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(start = startPad, end = startPad, top = 6.dp, bottom = 10.dp),
     ) {
-        itemsIndexed(tracks.take(16), key = { idx, t -> "mus_${t.source}_${t.id}_$idx" }) { _, track ->
+        itemsIndexed(tracks.take(16), key = { idx, t -> "mus_${t.source}_${t.id}_$idx" }) { idx, track ->
             Surface(
                 onClick = { onPlayTrack(track) },
-                modifier = Modifier.width(cardWidth),
+                modifier = itemModifier(idx, track).width(cardWidth),
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
                 colors = ClickableSurfaceDefaults.colors(
                     containerColor = Color(0x88141822),

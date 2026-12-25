@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_v10_tab_routines">Routines</string>
+    <string name="routine_v10_tab_templates">Templates</string>
+    <string name="routine_v10_tab_activity">Activity &amp; Health</string>
+    <string name="routine_v10_cat_media">Media &amp; TV</string>
+    <string name="routine_v10_cat_household">Smart Home</string>
+    <string name="routine_v10_add_trigger">Add Trigger</string>
+    <string name="routine_v10_add_condition">Add Condition</string>
+    <string name="routine_v10_add_action">Add Action</string>
+    <string name="routine_v10_add_exit">Add Exit Step</string>
+    <string name="routine_v10_conditions_section">ONLY IF (Conditions)</string>
+    <string name="routine_v10_empty_triggers">No triggers yet — tap Add Trigger to choose a start condition.</string>
+    <string name="routine_v10_empty_actions">No actions yet — tap Add Action to pick Media, Ambilight, Cast, HA or Device steps.</string>
+    <string name="routine_v10_empty_filter">No routines match this filter.</string>
+    <string name="routine_v10_fleet_sync">Sync Fleet</string>
+    <string name="routine_v10_ai_badge_hermes">Hermes AI</string>
+    <string name="routine_v10_ai_badge_fallback">Smart Preset</string>
+    <string name="routine_v10_ai_generating">Drafting…</string>
+    <string name="routine_v10_install">Install</string>
+    <string name="routine_v10_installed">Installed</string>
+    <string name="routine_v10_media_section">Media, Music, Ambilight &amp; Cast</string>
+    <string name="routine_v10_all_presets_section">All Templates</string>
+    <string name="routine_v10_no_runs">No routine runs recorded yet.</string>
+    <string name="routine_v10_pro_short">Pro</string>
+</resources>

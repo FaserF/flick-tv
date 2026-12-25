@@ -151,7 +151,9 @@ object HermesCommandRouter {
             )
         }
 
-        // 1c. Fast Media transport intents (check pause/resume BEFORE next/skip so "weiter spielen" != "weiter")
+        // 1c. Fast Media transport & extended voice intents (Cast, Skip Intro/Sponsor, Queue, Routine, Video/Cinema)
+        val extended = HermesMediaCommandParser.parseExtendedIntent(q, lower)
+        if (extended != null) return extended
         if (pausePhrases.contains(lower)) {
             return HermesCommandResult(
                 badge = "MEDIA",

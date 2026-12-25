@@ -124,7 +124,7 @@ internal fun AllAppsDrawer(
                 // Pointer remotes must not click Home through the empty parts of this page.
                 .pointerInput(Unit) { detectTapGestures(onTap = {}) },
         ) {
-            AllAppsCoverBackdrop(app = focusedEntry)
+            AllAppsCoverBackdrop(app = focusedEntry, scrolling = scroll.isScrollInProgress)
             Column(
                 Modifier
                     .fillMaxSize()
@@ -209,14 +209,20 @@ internal fun AllAppsDrawer(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
-                    itemsIndexed(filteredApps, key = { _, app -> app.packageName }) { index, app ->
+                    itemsIndexed(
+                        filteredApps,
+                        key = { _, app -> app.packageName },
+                        contentType = { _, _ -> "tv_app_tile" },
+                    ) { index, app ->
                         val isPinned = app.packageName in pinnedPackages
                         val focus = remember { FocusRequester() }
                         var placed by remember { mutableStateOf(false) }
-                        LaunchedEffect(focusTarget, placed, focusPending, interactive, windowFocused) {
-                            if (placed && focusPending && interactive && windowFocused && focusTarget == app.packageName) {
-                                focus.requestFocus()
-                                focusPending = false
+                        if (focusPending && focusTarget == app.packageName) {
+                            LaunchedEffect(placed, interactive, windowFocused) {
+                                if (placed && interactive && windowFocused) {
+                                    focus.requestFocus()
+                                    focusPending = false
+                                }
                             }
                         }
                         Column(
@@ -289,7 +295,7 @@ internal fun AllAppsDrawer(
 }
 
 @Composable
-private fun AllAppsCoverBackdrop(app: AppEntry?) {
+private fun AllAppsCoverBackdrop(app: AppEntry?, scrolling: Boolean = false) {
     val context = LocalContext.current
     Box(
         Modifier
@@ -298,7 +304,7 @@ private fun AllAppsCoverBackdrop(app: AppEntry?) {
     ) {
         Crossfade(
             targetState = app,
-            animationSpec = tween(380),
+            animationSpec = tween(180),
             label = "AllAppsCoverCrossfade",
             modifier = Modifier.fillMaxSize(),
         ) { current ->
@@ -306,13 +312,13 @@ private fun AllAppsCoverBackdrop(app: AppEntry?) {
             val targetAlpha = allAppsBackdropAlpha(hasArtwork = artwork != null, isBanner = current?.artworkIsBanner == true)
             if (artwork != null && targetAlpha > 0f) {
                 val glassTier = de.faserf.designsystem.glass.LocalFaserfGlassTier.current
-                val blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                val blurSupported = !scrolling && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                     glassTier != de.faserf.designsystem.glass.FaserfGlassTier.TV_TONAL_GLASS &&
                     glassTier != de.faserf.designsystem.glass.FaserfGlassTier.OLED_ZERO_BLUR
                 val req = remember(current.packageName, artwork, current.artworkIsBanner, context) {
                     ImageRequest.Builder(context)
                         .data(artwork)
-                        .size(640, 360)
+                        .size(320, 180)
                         .crossfade(false)
                         .allowHardware(true)
                         .memoryCachePolicy(CachePolicy.ENABLED)
@@ -320,7 +326,7 @@ private fun AllAppsCoverBackdrop(app: AppEntry?) {
                 }
                 val artworkModifier = Modifier
                     .fillMaxSize()
-                    .then(if (blurSupported) Modifier.blur(26.dp) else Modifier)
+                    .then(if (blurSupported) Modifier.blur(20.dp) else Modifier)
                     .alpha(targetAlpha)
                 AsyncImage(
                     model = req,

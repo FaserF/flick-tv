@@ -19,9 +19,13 @@ import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 enum class LiveMediaSource(val label: String) {
-    JELLYFIN("Jellyfin"),
+    JELLYFIN("Cinema"),
+    SEERR("Seerr"),
+    VIDEO("Video"),
     SPOTIFY("Spotify"),
     MUSIC_HUB("Music Hub"),
+    STREAMING("Streaming"),
+    LIVE_TV("Live TV"),
 }
 
 data class LiveMediaSearchHit(
@@ -31,6 +35,8 @@ data class LiveMediaSearchHit(
     val source: LiveMediaSource,
     val imageUrl: String? = null,
     val query: String = "",
+    val deepLinkUri: String = "",
+    val serverId: String = "",
 )
 
 data class LiveStoreSearchHit(
@@ -65,6 +71,7 @@ object PhoneLiveSearchEngine {
         query: String,
         ecoCfg: FaserfRuntimeConfig,
         phoneCfg: PhoneLauncherConfig,
+        ecosystem: app.flick.tv.FaserfEcosystemHost? = null,
     ): LiveSearchBundle = withContext(Dispatchers.IO) {
         val q = query.trim()
         if (q.length < 2) return@withContext LiveSearchBundle()
@@ -72,23 +79,48 @@ object PhoneLiveSearchEngine {
             val googleDef = if (phoneCfg.liveSearchGoogle) {
                 async { withTimeoutOrNull(1800L) { fetchGoogleSuggestions(q) }.orEmpty() }
             } else null
-            val jellyfinDef = if (phoneCfg.liveSearchMedia && ecoCfg.jellyfinUrl.isNotBlank() && ecoCfg.jellyfinApiKey.isNotBlank()) {
-                async { withTimeoutOrNull(1800L) { fetchJellyfinHits(ecoCfg, q) }.orEmpty() }
+            val mediaDef = if (phoneCfg.liveSearchMedia) {
+                async {
+                    if (ecosystem != null) {
+                        val orch = app.flick.tv.media.GlobalMediaSearchOrchestrator.searchAll(q, ecosystem)
+                        orch.hits
+                            .filter { it.provider != app.flick.tv.media.GlobalMediaProvider.APP }
+                            .take(12)
+                            .map { hit ->
+                                val src = when (hit.provider) {
+                                    app.flick.tv.media.GlobalMediaProvider.CINEMA -> LiveMediaSource.JELLYFIN
+                                    app.flick.tv.media.GlobalMediaProvider.SEERR -> LiveMediaSource.SEERR
+                                    app.flick.tv.media.GlobalMediaProvider.VIDEO -> LiveMediaSource.VIDEO
+                                    app.flick.tv.media.GlobalMediaProvider.MUSIC -> LiveMediaSource.MUSIC_HUB
+                                    app.flick.tv.media.GlobalMediaProvider.STREAMING -> LiveMediaSource.STREAMING
+                                    app.flick.tv.media.GlobalMediaProvider.LIVE_TV -> LiveMediaSource.LIVE_TV
+                                    app.flick.tv.media.GlobalMediaProvider.APP -> LiveMediaSource.JELLYFIN
+                                }
+                                LiveMediaSearchHit(
+                                    id = hit.id,
+                                    title = hit.title,
+                                    subtitle = hit.subtitle,
+                                    source = src,
+                                    imageUrl = hit.imageUrl,
+                                    query = q,
+                                    deepLinkUri = hit.deepLinkUri,
+                                    serverId = hit.serverId,
+                                )
+                            }
+                    } else if (ecoCfg.jellyfinUrl.isNotBlank() && ecoCfg.jellyfinApiKey.isNotBlank()) {
+                        withTimeoutOrNull(1800L) { fetchJellyfinHits(ecoCfg, q) }.orEmpty()
+                    } else {
+                        emptyList()
+                    }
+                }
             } else null
             val storeDef = if (phoneCfg.liveSearchStore) {
                 async { withTimeoutOrNull(1800L) { fetchFDroidHits(q) }.orEmpty() }
             } else null
 
-            val staticMedia = if (phoneCfg.liveSearchMedia) {
-                listOf(
-                    LiveMediaSearchHit("spotify:$q", "Search \"$q\"", "Open in Spotify", LiveMediaSource.SPOTIFY, query = q),
-                    LiveMediaSearchHit("music:$q", "Play \"$q\"", "Search Music Hub", LiveMediaSource.MUSIC_HUB, query = q),
-                )
-            } else emptyList()
-
             LiveSearchBundle(
                 googleSuggestions = googleDef?.await().orEmpty(),
-                mediaHits = jellyfinDef?.await().orEmpty() + staticMedia,
+                mediaHits = mediaDef?.await().orEmpty(),
                 storeHits = storeDef?.await().orEmpty(),
             )
         }

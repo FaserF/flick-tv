@@ -315,7 +315,7 @@ object HermesTvDreamConfig {
             wallpapers = walls.distinctBy { it.url },
             isFallback = haInsights.isEmpty() && dbfBoard == null,
         )
-        return enrichWithDbf(base, dbfBoard, german)
+        return HermesTvDreamAutonomousEnricher.enrichWithAutonomousFeeds(context, enrichWithDbf(base, dbfBoard, german), settings, german)
     }
 
     private fun fetchLiveDbfBoard(context: Context): DbfLiveSnapshot? {

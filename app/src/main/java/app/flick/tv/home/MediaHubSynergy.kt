@@ -230,6 +230,48 @@ internal class HermesDjHandler(
         onSelectTab(LauncherTab.Movies)
         onMessage("Cinema Mode ${if (enable) "enabled" else "disabled"}")
     }
+
+    fun castQuery(titleAndDevice: String, ecosystem: app.flick.tv.FaserfEcosystemHost) {
+        val parts = titleAndDevice.split('|', limit = 2)
+        val query = parts.getOrNull(0).orEmpty().trim()
+        val device = parts.getOrNull(1).orEmpty().trim()
+        if (query.isBlank()) return
+        ecosystem.universalHandoff.openPicker(
+            de.faserf.cast.handoff.UniversalHandoffPayload(
+                kind = de.faserf.cast.handoff.HandoffContentKind.MUSIC_AUDIO,
+                title = query,
+                subtitle = if (device.isNotBlank()) "Target: $device" else "Remote Cast",
+                isPlaying = true,
+            ),
+        )
+        onMessage(if (device.isNotBlank()) "Casting \"$query\" to $device" else "Casting \"$query\"")
+    }
+
+    fun skipSegment(context: Context, kind: String) {
+        val cur = de.faserf.hamqtt.LauncherNotificationListenerService.media.value
+        val jumpMs = if (kind == "intro") 85_000L else 45_000L
+        de.faserf.hamqtt.LauncherNotificationListenerService.sendTransportCommand(context, "seek", (cur.positionMs + jumpMs).coerceAtLeast(0L))
+        onMessage("Skipped ${kind.replaceFirstChar { it.uppercase() }}")
+    }
+
+    fun queueNext(query: String) {
+        val clean = query.trim()
+        if (clean.isBlank()) return
+        controller.connect()
+        scope.launch {
+            val res = withContext(Dispatchers.IO) { controller.api.search(clean) }
+            val top = if (res.ok) MediaHubCatalogParser.parseSearchTracks(res.body).firstOrNull() else null
+            if (top != null) {
+                val nextQueue = controller.uiState.value.queue.toMutableList()
+                nextQueue.add(1.coerceAtMost(nextQueue.size), top)
+                controller.playTrack(controller.uiState.value.track ?: top, nextQueue)
+                onMessage("Queued \"${top.title}\" next")
+            } else {
+                controller.searchCatalog(clean)
+                onMessage("Searching queue match for \"$clean\"")
+            }
+        }
+    }
 }
 
 /**

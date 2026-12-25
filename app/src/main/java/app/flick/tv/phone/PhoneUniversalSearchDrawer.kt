@@ -172,7 +172,8 @@ fun PhoneUniversalSearchDrawer(
         delay(90L)
         isLiveSearching = true
         try {
-            liveBundle = PhoneLiveSearchEngine.searchAll(q, ecoCfg, config)
+            val eco = (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem
+            liveBundle = PhoneLiveSearchEngine.searchAll(q, ecoCfg, config, ecosystem = eco)
         } finally {
             isLiveSearching = false
         }

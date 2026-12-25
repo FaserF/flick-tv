@@ -31,7 +31,7 @@ HSPLapp/flick/tv/phone/PhoneGestureControllerKt;->resolvePhoneBackTarget**(**)V
 # Cinema / Player / Media Hub Hot Paths
 HSPLde/faserf/cinema/engine/mpv/MpvPlayerEngine;->**(**)V
 HSPLde/faserf/cinema/player/CinemaPlayerActivity;->onCreate(Landroid/os/Bundle;)V
-HSPLde/faserf/mediahub/MediaHubEcosystemScreenKt;->MediaHubEcosystemScreen**(**)V
+HSPLapp/flick/tv/media/UnifiedMediaVirtualAppScreenKt;->UnifiedMediaVirtualAppScreen**(**)V
 HSPLde/faserf/mediahub/tv/MusicAudioTvScreenKt;->MusicAudioTvScreen**(**)V
 HSPLde/faserf/mediahub/MediaDetailOverlayKt;->MediaDetailOverlay**(**)V
 HSPLde/faserf/videohub/VideoHomeFeedRowKt;->VideoHomeFeedRow**(**)V

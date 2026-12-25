@@ -9,11 +9,19 @@ import de.faserf.videobridge.VideoBridgeIntentBuilder
 import de.faserf.videobridge.VideoBridgeResolver
 import de.faserf.videoengine.VideoBackendMode
 import de.faserf.videoengine.VideoSettingsConfig
+import java.net.URI
+import java.net.URLDecoder
+
+internal data class ParsedHttpDeepLink(
+    val target: String,
+    val videoId: String? = null,
+    val trackId: String? = null,
+    val movieId: String? = null,
+)
 
 /**
- * Centralized `faserf-app://` deep-link router preserving path segments and query parameters
- * across `FaserfEcosystemHost.handleIncomingIntent`, `FaserfOverlayHost.openDocsUrl`,
- * Android TV preview channels, shortcuts, and plugin shelves.
+ * Centralized deep-link router for `faserf-app://`, `smarthome-launcher://`, `homeassistant://`,
+ * and verified `http(s)://` App Links preserving videoId, trackId, and movieId payloads.
  */
 internal object EcosystemDeepLinkRouter {
     private const val TAG = "DeepLinkRouter"
@@ -26,7 +34,7 @@ internal object EcosystemDeepLinkRouter {
     ): Boolean {
         val scheme = uri.scheme?.lowercase().orEmpty()
         if (scheme == "http" || scheme == "https") {
-            return dispatchHttpLink(uri, ecosystem, standalone)
+            return dispatchHttpLink(context, uri, ecosystem, standalone)
         }
         if (scheme == "homeassistant") {
             ecosystem.openSurfaceById("settings", standalone = standalone)
@@ -59,7 +67,11 @@ internal object EcosystemDeepLinkRouter {
                 true
             }
             "streaming-hub", "streaming_hub", "streaming" -> {
-                ecosystem.openOverlay(EcosystemOverlay.StreamingHub, standalone)
+                ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "streaming"), standalone)
+                true
+            }
+            "search", "media-search" -> {
+                ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "search"), standalone)
                 true
             }
             "messaging-hub", "messaging_hub", "messaging", "messages" -> {
@@ -89,7 +101,11 @@ internal object EcosystemDeepLinkRouter {
             "cinema" -> dispatchCinema(context, uri, firstSeg, ecosystem, standalone)
             "video" -> dispatchVideo(context, uri, firstSeg, ecosystem, standalone)
             "music", "media_hub" -> {
-                ecosystem.openOverlay(EcosystemOverlay.Music, standalone)
+                val trackId = uri.getQueryParameter("trackId")?.takeIf { it.isNotBlank() }
+                    ?: uri.getQueryParameter("id")?.takeIf { it.isNotBlank() }
+                    ?: uri.getQueryParameter("q")?.takeIf { it.isNotBlank() }
+                if (trackId != null) ecosystem.openMusicWithPayload(trackId, standalone)
+                else ecosystem.openOverlay(EcosystemOverlay.Music, standalone)
                 true
             }
             "notification-blocker", "notification_blocker", "notif-blocker" -> {
@@ -97,8 +113,7 @@ internal object EcosystemDeepLinkRouter {
                 true
             }
             "ai-notifications", "ai_notifications", "notif-hub", "notification-hub" -> {
-                val cluster = uri.getQueryParameter("cluster")
-                ecosystem.openOverlay(EcosystemOverlay.AiNotificationHub(cluster), standalone)
+                ecosystem.openOverlay(EcosystemOverlay.AiNotificationHub(uri.getQueryParameter("cluster")), standalone)
                 true
             }
             "issue-reporter", "issue_reporter", "diagnostics" -> {
@@ -121,7 +136,7 @@ internal object EcosystemDeepLinkRouter {
         }
     }
 
-    /** Routes verified public & private HTTP(S) App Links into the appropriate launcher overlay. */
+    /** Routes verified public & private HTTP(S) App Links into the appropriate launcher target. */
     fun resolveHttpTarget(host: String, privateBaseHost: String = BuildConfig.APP_LINK_PRIVATE_HOST): String? {
         val h = host.trim().lowercase().removePrefix("www.")
         if (h.isEmpty()) return null
@@ -137,7 +152,6 @@ internal object EcosystemDeepLinkRouter {
                     sub.startsWith("hermes") || sub.startsWith("jarvis") -> "hermes"
                     sub.startsWith("media") || sub.startsWith("music") -> "music"
                     sub.startsWith("jellyfin") || sub.startsWith("cinema") -> "cinema"
-                    sub.startsWith("code") || sub.startsWith("wiki") -> "settings"
                     else -> "settings"
                 }
             }
@@ -145,19 +159,87 @@ internal object EcosystemDeepLinkRouter {
         }
     }
 
+    /**
+     * Pure JVM-testable HTTP(S) App Link parser extracting `videoId`, `trackId`, or `movieId`
+     * from `youtu.be/<id>`, `youtube.com/watch?v=<id>`, `open.spotify.com/track/<id>`,
+     * `music.youtube.com/watch?v=<id>`, `themoviedb.org/movie/<id>`, and `imdb.com/title/<id>`.
+     */
+    fun parseHttpDeepLink(rawUrl: String, privateBaseHost: String = BuildConfig.APP_LINK_PRIVATE_HOST): ParsedHttpDeepLink? {
+        val parsed = runCatching { URI(rawUrl.trim()) }.getOrNull() ?: return null
+        val host = parsed.host?.trim()?.lowercase()?.removePrefix("www.").orEmpty()
+        val target = resolveHttpTarget(host, privateBaseHost) ?: return null
+        val segs = parsed.path.orEmpty().split('/').filter { it.isNotBlank() }
+        val query = parseQueryParams(parsed.rawQuery.orEmpty())
+
+        val videoId = when (host) {
+            "youtu.be" -> segs.firstOrNull()
+            "youtube.com", "m.youtube.com" -> query["v"]
+                ?: if (segs.firstOrNull() in setOf("shorts", "live", "embed")) segs.getOrNull(1) else null
+            else -> null
+        }?.takeIf { it.isNotBlank() }
+
+        val trackId = when (host) {
+            "open.spotify.com" -> {
+                val idx = segs.indexOfFirst { it in setOf("track", "album", "playlist", "episode") }
+                if (idx >= 0) segs.getOrNull(idx + 1) else null
+            }
+            "music.youtube.com" -> query["v"] ?: query["list"]
+            else -> null
+        }?.takeIf { it.isNotBlank() }
+
+        val movieId = when (host) {
+            "themoviedb.org" -> {
+                val idx = segs.indexOfFirst { it == "movie" || it == "tv" }
+                if (idx >= 0) segs.getOrNull(idx + 1)?.substringBefore('-') else null
+            }
+            "imdb.com" -> {
+                val idx = segs.indexOf("title")
+                if (idx >= 0) segs.getOrNull(idx + 1) else null
+            }
+            else -> null
+        }?.takeIf { it.isNotBlank() }
+
+        return ParsedHttpDeepLink(target = target, videoId = videoId, trackId = trackId, movieId = movieId)
+    }
+
+    private fun parseQueryParams(rawQuery: String): Map<String, String> {
+        if (rawQuery.isBlank()) return emptyMap()
+        return rawQuery.split('&').mapNotNull { part ->
+            val eq = part.indexOf('=')
+            if (eq <= 0) null
+            else {
+                val k = runCatching { URLDecoder.decode(part.substring(0, eq), "UTF-8") }.getOrDefault(part.substring(0, eq))
+                val v = runCatching { URLDecoder.decode(part.substring(eq + 1), "UTF-8") }.getOrDefault(part.substring(eq + 1))
+                k to v
+            }
+        }.toMap()
+    }
+
     private fun dispatchHttpLink(
+        context: Context,
         uri: Uri,
         ecosystem: FaserfEcosystemHost,
         standalone: Boolean,
     ): Boolean {
-        val target = resolveHttpTarget(uri.host.orEmpty()) ?: return false
-        return when (target) {
+        val parsed = parseHttpDeepLink(uri.toString()) ?: return false
+        return when (parsed.target) {
             "video" -> {
-                ecosystem.openOverlay(EcosystemOverlay.Video(), standalone)
+                val vid = parsed.videoId
+                if (!vid.isNullOrBlank()) {
+                    val videoSettings = VideoSettingsConfig.fromJson(ecosystem.configStore.current.videoSettingsJson)
+                    if (videoSettings.backendMode != VideoBackendMode.EXTERNAL_BRIDGE) {
+                        ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "video", initialVideoId = vid), standalone)
+                    } else {
+                        ecosystem.openVideoOrBridge(vid)
+                    }
+                } else {
+                    ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "video"), standalone)
+                }
                 true
             }
             "music" -> {
-                ecosystem.openOverlay(EcosystemOverlay.Music, standalone)
+                if (!parsed.trackId.isNullOrBlank()) ecosystem.openMusicWithPayload(parsed.trackId, standalone)
+                else ecosystem.openOverlay(EcosystemOverlay.Music, standalone)
                 true
             }
             "messaging_hub" -> {
@@ -165,10 +247,10 @@ internal object EcosystemDeepLinkRouter {
                 true
             }
             "cinema" -> {
-                ecosystem.openOverlay(EcosystemOverlay.Cinema(), standalone)
+                ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "cinema", initialItemId = parsed.movieId), standalone)
                 true
             }
-            else -> ecosystem.openSurfaceById(target, standalone = standalone)
+            else -> ecosystem.openSurfaceById(parsed.target, standalone = standalone)
         }
     }
 
@@ -212,7 +294,7 @@ internal object EcosystemDeepLinkRouter {
             val isDirectPlay = firstSeg == "play" && videoId != null
             ecosystem.openOverlay(
                 EcosystemOverlay.Video(
-                    initialVideoId = if (isDirectPlay) videoId else null,
+                    initialVideoId = if (isDirectPlay) videoId else videoId,
                     finishOnEnded = isDirectPlay,
                 ),
                 standalone = standalone,
@@ -233,7 +315,7 @@ internal object EcosystemDeepLinkRouter {
             }
             if (intent != null) {
                 runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    .onFailure { FaserfLogger.w(TAG, "External YouTube launch failed for $videoId", it) }
+                    .onFailure { FaserfLogger.w(TAG, "External video launch failed for $videoId", it) }
                 return true
             }
         }

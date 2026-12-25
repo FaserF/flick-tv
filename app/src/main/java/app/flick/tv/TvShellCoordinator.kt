@@ -47,11 +47,11 @@ import de.faserf.common.JellyfinRecommendationEngine
 import de.faserf.common.SeerrWallpaperItem
 import de.faserf.common.SmartFeedCard
 import de.faserf.common.TuningConfig
+import de.faserf.common.pinMediaTabsToTvHome
 import de.faserf.designsystem.motion.FaserfMotion
 import de.faserf.hamqtt.LauncherNotificationListenerService
 import de.faserf.mediahub.MediaDetailItem
 import de.faserf.mediahub.MediaDetailOverlay
-import de.faserf.mediahub.MediaHubEcosystemScreen
 import de.faserf.mediahub.NowPlayingBannerState
 import de.faserf.mediahub.SeerrDiscoverItem
 import de.faserf.mediahub.fromJellyfinRec
@@ -155,6 +155,26 @@ internal fun TvShellCoordinator(
     val jellyfinRecs = mediaTabSnap.jfRecs
     val seerrTrending = mediaTabSnap.seerrTrending
     val videoState by ecosystem.videoHubController.uiState.collectAsStateWithLifecycle()
+    val unifiedContinue by ecosystem.unifiedContinueRepo.entries.collectAsStateWithLifecycle()
+    val musicUi by ecosystem.playbackController.uiState.collectAsStateWithLifecycle()
+    val mergedContinue = remember(unifiedContinue, videoState.historyItems, musicUi.queue, musicUi.libraryTracks, state.continueItems, context.packageName) {
+        app.flick.tv.home.UnifiedContinueMerger.mergeForTv(
+            cinemaEntries = unifiedContinue,
+            videoHistory = videoState.historyItems,
+            recentTracks = (musicUi.queue + musicUi.libraryTracks).distinctBy { "${it.source}:${it.id}" },
+            tvWatchNext = state.continueItems,
+            ownPackage = context.packageName,
+        )
+    }
+    val tvHomeActions = remember(actions, context, ecosystem) {
+        actions.copy(
+            openContinue = { item ->
+                val uri = runCatching { android.net.Uri.parse(item.intentUri) }.getOrNull()
+                val handled = uri != null && EcosystemDeepLinkRouter.dispatch(context, uri, ecosystem, standalone = false)
+                if (!handled) actions.openContinue(item)
+            },
+        )
+    }
     val pluginShelves by ecosystem.pluginRuntime.shelves.collectAsStateWithLifecycle()
     LaunchedEffect(activeProfile.id, ecoCfg.streamingHubEnabled, ecoCfg.messagingHubEnabled, ecoCfg.appStoreEnabled, ecoCfg.googleHomeEnabled) {
         ecosystem.pluginRuntime.isKidsProfileProvider = { activeProfile.child }
@@ -211,8 +231,8 @@ internal fun TvShellCoordinator(
             val activeBinder: ((() -> Unit) -> Unit)? = if (isTabActive) ({ fn -> focusTabAction = fn }) else null
             if (tab == LauncherTab.ForYou) {
                 FlickScreen(
-                    state = if (ecoCfg.appsOnlyMode) state.copy(continueItems = emptyList(), previewChannels = emptyList()) else state,
-                    actions = actions,
+                    state = if (ecoCfg.appsOnlyMode) state.copy(continueItems = emptyList(), previewChannels = emptyList()) else state.copy(continueItems = mergedContinue),
+                    actions = tvHomeActions,
                     smartFeed = if (ecoCfg.appsOnlyMode) emptyList() else smartFeed,
                     rowOrder = if (ecoCfg.appsOnlyMode) listOf("your_apps") else rowOrder,
                     hiddenRows = hiddenRows,
@@ -381,7 +401,7 @@ internal fun TvShellCoordinator(
             showLiveTvTab = ecoCfg.modularNav.liveTvTabEnabled,
             showMusicTab = musicEnabled, showHomeTab = ecoCfg.tvHomeTabEnabled,
             showHermesTab = ecoCfg.tvHermesTabEnabled, showAgentsTab = ecoCfg.agyPluginEnabled, showWidgetsTab = ecoCfg.tvWidgetsTabEnabled,
-            showMiniPlayer = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubMiniPlayerEnabled && miniPlayer.first,
+            showMiniPlayer = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubMiniPlayerEnabled,
             nowPlayingTitle = miniPlayer.second, nowPlayingPlaying = miniPlayer.third,
             onOpenNowPlaying = { onShowNowPlaying(true) },
             notificationCount = smartFeed.count { it.id == "ha_alert" || it.id == "ha_calendar" },
@@ -394,94 +414,35 @@ internal fun TvShellCoordinator(
                 if (!focusedHero) focusTabAction?.invoke()
             },
             onOpenTvInputs = { showTvInputsDialog = true },
+            onOpenSearch = { ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "search")) },
+            playbackController = ecosystem.playbackController,
+            videoHubController = ecosystem.videoHubController,
+            smartGroupingEnabled = !ecoCfg.pinMediaTabsToTvHome,
             focusActiveTabTrigger = headerFocusTrigger,
             modifier = Modifier.align(Alignment.TopCenter),
         )
-        if (showTvInputsDialog) {
-            app.flick.tv.home.TvInputsQuickDialog(
-                inputs = connectedTvInputs,
-                onDismiss = { showTvInputsDialog = false },
-                onMessage = onMessage,
-            )
-        }
-
-        qrCard?.let { activeCard ->
-            SmartFeedQrDialog(
-                card = activeCard,
-                onOpenPrimary = {
-                    qrCard = null
-                    when {
-                        activeCard.id == "media_now_playing" -> onShowNowPlaying(true)
-                        activeCard.id.startsWith("ha_") -> onSelectTab(LauncherTab.HomeAssistant)
-                        activeCard.id == "seerr_pick" || activeCard.id == "media_hub_smart" -> onSelectTab(LauncherTab.Seerr)
-                        activeCard.id == "ai_music_pick" -> onSelectTab(LauncherTab.Music)
-                        else -> onSelectTab(LauncherTab.Hermes)
-                    }
-                },
-                onDismiss = { qrCard = null },
-            )
-        }
-
-        AnimatedVisibility(
-            visible = showNotificationsDrawer,
-            enter = fadeIn(FaserfMotion.fastTween()) + slideInHorizontally(FaserfMotion.spatialStandard()) { it / 2 },
-            exit = fadeOut(FaserfMotion.fastTween()) + slideOutHorizontally(FaserfMotion.predictiveBack()) { it / 2 },
-        ) {
-            NotificationCenterDrawer(
-                smartFeed = smartFeed,
-                onOpenHa = { onSelectTab(LauncherTab.HomeAssistant) },
-                onSnoozeAlert = { eid -> HaAlertInterpreter.snooze(eid); onMessage("Alert snoozed for 2 hours") },
-                onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
-                onDismiss = { onShowNotificationsDrawer(false) },
-            )
-        }
-
-        AnimatedVisibility(visible = showNowPlaying, enter = fadeIn(FaserfMotion.fastTween()), exit = fadeOut(FaserfMotion.fastTween())) {
-            GlobalNowPlayingOverlay(controller = ecosystem.playbackController, onDismiss = { onShowNowPlaying(false) })
-        }
-
-        var retainedDetail by remember { mutableStateOf<MediaDetailItem?>(selectedMediaDetail) }
-        LaunchedEffect(selectedMediaDetail) { if (selectedMediaDetail != null) retainedDetail = selectedMediaDetail }
-        AnimatedVisibility(
-            visible = selectedMediaDetail != null,
-            enter = fadeIn(FaserfMotion.fastTween()),
-            exit = fadeOut(FaserfMotion.fastTween()),
-        ) {
-            val detail = selectedMediaDetail ?: retainedDetail ?: return@AnimatedVisibility
-            MediaDetailOverlay(
-                item = detail, configStore = ecosystem.configStore,
-                onDismiss = { selectedMediaDetail = null; mediaRequestStatus = "" },
-                onPlayPrimary = {
-                    val targetId = detail.jellyfinItemId.ifBlank { detail.id }
-                    if (detail.isAvailableInJellyfin && targetId.isNotBlank()) {
-                        app.flick.tv.home.launchNativeCinemaItem(context, ecosystem, itemId = targetId, title = detail.title)
-                        selectedMediaDetail = null
-                    } else if (detail.seerrId != null) {
-                        onSelectTab(LauncherTab.Seerr); selectedMediaDetail = null
-                    } else {
-                        val target = resolvePreferredMediaTarget(detail.isLive, detail.streamUrl.isNotBlank(), true, ecoCfg.mediaHubVideoPlayerMode)
-                        launchMediaTarget(context, target, ecosystem.configStore, detail.streamUrl, detail.title,
-                            onNativePlay = { ecosystem.openOverlay(EcosystemOverlay.Cinema(initialItemId = targetId)); selectedMediaDetail = null },
-                            onExternalPlay = { _, u -> openExternalVideo(context, ecosystem.configStore, u, onMessage) })
-                    }
-                },
-                onPlayJellyfin = {
-                    ecosystem.openOverlay(EcosystemOverlay.Cinema(initialItemId = detail.jellyfinItemId.ifBlank { detail.id }))
-                    selectedMediaDetail = null
-                },
-                onPlayNative = { onSelectTab(LauncherTab.Movies); selectedMediaDetail = null },
-                onRequestSeerr = {
-                    val sid = detail.seerrId ?: return@MediaDetailOverlay
-                    val req = SeerrDiscoverItem(sid, detail.mediaType, detail.title, detail.overview, detail.posterUrl, detail.seerrStatus, detail.backdropUrl, detail.year, detail.tmdb)
-                    scope.launch {
-                        val ok = ecosystem.mediaTabRepo.submitSeerrRequest(req)
-                        mediaRequestStatus = if (ok) "Requested on Seerr" else "Request failed"
-                        if (ok) selectedMediaDetail = detail.copy(seerrStatus = 2)
-                    }
-                },
-                requestStatusText = mediaRequestStatus,
-            )
-        }
+        TvShellOverlays(
+            context = context,
+            scope = scope,
+            ecosystem = ecosystem,
+            ecoCfg = ecoCfg,
+            smartFeed = smartFeed,
+            connectedTvInputs = connectedTvInputs,
+            showTvInputsDialog = showTvInputsDialog,
+            qrCard = qrCard,
+            showNotificationsDrawer = showNotificationsDrawer,
+            showNowPlaying = showNowPlaying,
+            selectedMediaDetail = selectedMediaDetail,
+            mediaRequestStatus = mediaRequestStatus,
+            onDismissTvInputs = { showTvInputsDialog = false },
+            onDismissQrCard = { qrCard = null },
+            onDismissNotifications = { onShowNotificationsDrawer(false) },
+            onShowNowPlaying = onShowNowPlaying,
+            onSelectTab = onSelectTab,
+            onUpdateMediaDetail = { selectedMediaDetail = it },
+            onUpdateRequestStatus = { mediaRequestStatus = it },
+            onMessage = onMessage,
+        )
 
         app.flick.tv.cast.HandoffOverlayCluster(ecosystem.universalHandoff, { b -> ecosystem.openSurfaceById(b.appId) }, onMessage)
 

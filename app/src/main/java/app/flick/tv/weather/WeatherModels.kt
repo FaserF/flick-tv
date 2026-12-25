@@ -2,7 +2,32 @@ package app.flick.tv.weather
 
 data class WeatherLocation(val latitude: Double, val longitude: Double, val name: String, val fahrenheit: Boolean = false)
 
-data class WeatherReading(val temperature: Int, val code: Int, val isDay: Boolean = true) {
+data class HourlyWeatherSlot(
+    val hourLabel: String,
+    val temperature: Int,
+    val code: Int,
+    val precipProbPct: Int = 0,
+) {
+    val condition: WeatherCondition get() = WeatherCondition.fromCode(code)
+}
+
+data class WeatherReading(
+    val temperature: Int,
+    val code: Int,
+    val isDay: Boolean = true,
+    val apparentTemp: Int? = null,
+    val highTemp: Int? = null,
+    val lowTemp: Int? = null,
+    val humidityPct: Int? = null,
+    val windKmh: Int? = null,
+    val uvIndex: Float? = null,
+    val aqiEuropean: Int? = null,
+    val precipProbNextHour: Int? = null,
+    val sunriseIso: String = "",
+    val sunsetIso: String = "",
+    val hourlySlots: List<HourlyWeatherSlot> = emptyList(),
+    val derivedWarning: String = "",
+) {
     val condition: WeatherCondition get() = WeatherCondition.fromCode(code)
 }
 

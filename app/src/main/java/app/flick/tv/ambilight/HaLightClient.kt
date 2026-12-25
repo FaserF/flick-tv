@@ -1,18 +1,19 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package app.flick.tv.ambilight
 
+import de.faserf.ambilight.HaLightSnapshot
+import de.faserf.ambilight.SpatialHaLightClient
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
-import kotlinx.coroutines.Dispatchers
+import de.faserf.ecosystem.http.FaserfHttpPool
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
-import de.faserf.ecosystem.http.FaserfHttpPool
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 data class LightSnapshot(
     val entityId: String,
@@ -23,16 +24,28 @@ data class LightSnapshot(
     val colorTempKelvin: Int? = null,
     val rgbColor: RgbColor? = null,
     val hsColor: HsColor? = null,
-)
+) {
+    internal fun toCore(): HaLightSnapshot = HaLightSnapshot(
+        entityId = entityId,
+        isOn = isOn,
+        colorMode = colorMode,
+        effect = effect,
+        brightness = brightness,
+        colorTempKelvin = colorTempKelvin,
+        rgbColor = rgbColor?.toCore(),
+        hsColor = hsColor?.toCore(),
+    )
+}
 
 /**
- * Lightweight Home Assistant REST client dedicated to Ambilight light reads, batched `turn_on`,
- * and lossless snapshot restoration. Uses a single-thread dispatcher so HA calls stay strictly ordered.
+ * Android TV Home Assistant Ambilight REST adapter delegating core single-light reads,
+ * restores, adaptive-lighting guards, and darkness/sleep checks to `:core:ambilight-core`'s
+ * [SpatialHaLightClient], while retaining multi-entity batching and HA script helpers.
  */
 class HaLightClient(private val configStore: EcosystemConfigStore) {
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
     private val singleThread = Executors.newSingleThreadExecutor { r ->
-        Thread(r, "ambilight-ha").apply { isDaemon = true }
+        Thread(r, "ambilight-ha-batch").apply { isDaemon = true }
     }
     private val dispatcher = singleThread.asCoroutineDispatcher()
     private val http = FaserfHttpPool.client(
@@ -45,67 +58,41 @@ class HaLightClient(private val configStore: EcosystemConfigStore) {
     private var lastTimeoutWarnMs: Long = 0L
 
     @Volatile
-    var lastError: String = ""
-        private set
+    private var batchLastError: String = ""
+
+    private val coreClient = SpatialHaLightClient(
+        authProvider = { auth() },
+        http = http,
+        onWarn = { msg -> logRateLimitedWarn(msg) },
+    )
+
+    val lastError: String
+        get() = coreClient.lastError.ifBlank { batchLastError }
 
     private fun auth(): Pair<String, String>? {
         val cfg = configStore.current
         val base = cfg.haUrl.trimEnd('/')
         val token = cfg.haToken.trim()
         if (base.isBlank() || token.isBlank()) {
-            lastError = "Home Assistant URL or token missing"
+            batchLastError = "Home Assistant URL or token missing"
             return null
         }
         return base to token
     }
 
-    suspend fun getState(entityId: String, quiet404: Boolean = false): LightSnapshot? = withContext(dispatcher) {
-        val (base, token) = auth() ?: return@withContext null
-        runCatching {
-            val req = Request.Builder()
-                .url("$base/api/states/$entityId")
-                .header("Authorization", "Bearer $token")
-                .build()
-            http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) {
-                    lastError = "GET $entityId HTTP ${resp.code}"
-                    if (resp.code == 404 && (quiet404 || entityId.contains("_segment_"))) {
-                        FaserfLogger.d("Ambilight", lastError)
-                    } else {
-                        FaserfLogger.w("Ambilight", lastError)
-                    }
-                    return@use null
-                }
-                val obj = JSONObject(resp.body?.string().orEmpty())
-                val state = obj.optString("state")
-                val attrs = obj.optJSONObject("attributes") ?: JSONObject()
-                val rgb = attrs.optJSONArray("rgb_color")?.takeIf { it.length() >= 3 }?.let {
-                    RgbColor(it.optInt(0), it.optInt(1), it.optInt(2))
-                }
-                val hs = attrs.optJSONArray("hs_color")?.takeIf { it.length() >= 2 }?.let {
-                    HsColor(it.optDouble(0).toFloat(), it.optDouble(1).toFloat())
-                }
-                LightSnapshot(
-                    entityId = entityId,
-                    isOn = state.equals("on", ignoreCase = true),
-                    colorMode = attrs.optString("color_mode"),
-                    effect = attrs.optString("effect").takeIf { it.isNotBlank() && it != "null" },
-                    brightness = if (attrs.has("brightness") && !attrs.isNull("brightness")) attrs.optInt("brightness") else null,
-                    colorTempKelvin = if (attrs.has("color_temp_kelvin") && !attrs.isNull("color_temp_kelvin")) {
-                        attrs.optInt("color_temp_kelvin")
-                    } else null,
-                    rgbColor = rgb,
-                    hsColor = hs,
-                )
-            }
-        }.onFailure { err ->
-            lastError = "GET $entityId error: ${err.message}"
-            if (quiet404 || entityId.contains("_segment_")) {
-                FaserfLogger.d("Ambilight", lastError)
-            } else {
-                logRateLimitedWarn(lastError)
-            }
-        }.getOrNull()
+    suspend fun getState(entityId: String, quiet404: Boolean = false): LightSnapshot? {
+        val core = coreClient.getLightState(entityId, quiet404 = quiet404 || entityId.contains("_segment_"))
+            ?: return null
+        return LightSnapshot(
+            entityId = core.entityId,
+            isOn = core.isOn,
+            colorMode = core.colorMode,
+            effect = core.effect,
+            brightness = core.brightness,
+            colorTempKelvin = core.colorTempKelvin,
+            rgbColor = core.rgbColor?.toLocal(),
+            hsColor = core.hsColor?.toLocal(),
+        )
     }
 
     /** Sends `light.turn_on` with color and optional brightness_pct atomically. */
@@ -114,64 +101,35 @@ class HaLightClient(private val configStore: EcosystemConfigStore) {
         color: RgbColor,
         transitionSeconds: Double? = null,
         brightnessPct: Int? = null,
-    ): Boolean = withContext(dispatcher) {
-        if (entities.isEmpty()) return@withContext true
-        val payload = JSONObject().apply {
-            put("entity_id", JSONArray(entities))
-            put("rgb_color", JSONArray(listOf(color.r.coerceIn(0, 255), color.g.coerceIn(0, 255), color.b.coerceIn(0, 255))))
-            brightnessPct?.let { put("brightness_pct", it.coerceIn(1, 100)) }
-            if (transitionSeconds != null && transitionSeconds > 0.0) put("transition", transitionSeconds)
-        }
-        postTurnOn(payload)
-    }
-
-    suspend fun restore(snapshot: LightSnapshot): Boolean = withContext(dispatcher) {
-        if (!snapshot.isOn) {
-            return@withContext postService(
-                "light",
-                "turn_off",
-                JSONObject().put("entity_id", snapshot.entityId).put("transition", 1.5),
+    ): Boolean {
+        if (entities.isEmpty()) return true
+        if (entities.size == 1) {
+            return coreClient.setColorAndBrightness(
+                entityId = entities.first(),
+                rgb = color.toCore(),
+                brightnessPct = brightnessPct,
+                transitionSeconds = transitionSeconds,
             )
         }
-        val payload = JSONObject().apply {
-            put("entity_id", snapshot.entityId)
-            snapshot.brightness?.let { put("brightness", it.coerceIn(1, 255)) }
-            when {
-                !snapshot.effect.isNullOrBlank() -> put("effect", snapshot.effect)
-                snapshot.colorMode == "color_temp" && snapshot.colorTempKelvin != null ->
-                    put("color_temp_kelvin", snapshot.colorTempKelvin)
-                snapshot.rgbColor != null -> put(
-                    "rgb_color",
-                    JSONArray(listOf(snapshot.rgbColor.r, snapshot.rgbColor.g, snapshot.rgbColor.b)),
-                )
-                snapshot.hsColor != null -> put(
-                    "hs_color",
-                    JSONArray(listOf(snapshot.hsColor.hue.toDouble(), snapshot.hsColor.saturation.toDouble())),
-                )
-                snapshot.colorTempKelvin != null -> put("color_temp_kelvin", snapshot.colorTempKelvin)
+        return withContext(dispatcher) {
+            val payload = JSONObject().apply {
+                put("entity_id", JSONArray(entities))
+                put("rgb_color", JSONArray(listOf(color.r.coerceIn(0, 255), color.g.coerceIn(0, 255), color.b.coerceIn(0, 255))))
+                brightnessPct?.let { put("brightness_pct", it.coerceIn(1, 100)) }
+                if (transitionSeconds != null && transitionSeconds > 0.0) put("transition", transitionSeconds)
             }
+            postService("light", "turn_on", payload)
         }
-        postTurnOn(payload)
     }
 
-    private fun postTurnOn(payload: JSONObject): Boolean = postService("light", "turn_on", payload)
+    suspend fun restore(snapshot: LightSnapshot): Boolean = coreClient.restore(snapshot.toCore())
 
-    /** Sets Adaptive Lighting manual_control so HA never overwrites Launcher/user colors. */
     suspend fun setAdaptiveLightingManualControl(
         switchEntity: String,
         lights: List<String>,
         manualControl: Boolean,
-    ): Boolean = withContext(dispatcher) {
-        if (switchEntity.isBlank() || lights.isEmpty()) return@withContext true
-        val payload = JSONObject().apply {
-            put("entity_id", switchEntity)
-            put("lights", JSONArray(lights))
-            put("manual_control", manualControl)
-        }
-        postService("adaptive_lighting", "set_manual_control", payload)
-    }
+    ): Boolean = coreClient.setAdaptiveLightingManualControl(switchEntity, lights, manualControl)
 
-    /** Sends an explicit `light.turn_on` with optional brightness (%), RGB, or Kelvin color temperature. */
     suspend fun setLightState(
         entityId: String,
         brightnessPct: Int? = null,
@@ -194,72 +152,22 @@ class HaLightClient(private val configStore: EcosystemConfigStore) {
         postService("light", "turn_on", payload)
     }
 
-    /** Turns a HA light off with optional transition. */
-    suspend fun turnOffLight(entityId: String, transitionSeconds: Double? = null): Boolean = withContext(dispatcher) {
-        val payload = JSONObject().apply {
-            put("entity_id", entityId)
-            if (transitionSeconds != null && transitionSeconds > 0.0) put("transition", transitionSeconds)
-        }
-        postService("light", "turn_off", payload)
-    }
+    suspend fun turnOffLight(entityId: String, transitionSeconds: Double? = null): Boolean =
+        coreClient.turnOffLight(entityId, transitionSeconds)
 
-    /** Sets `input_boolean.<id>` safely (quietly ignored if helper does not exist). */
-    suspend fun setInputBoolean(entityId: String, turnOn: Boolean): Boolean = withContext(dispatcher) {
-        if (entityId.isBlank()) return@withContext true
-        postService("input_boolean", if (turnOn) "turn_on" else "turn_off", JSONObject().put("entity_id", entityId))
-    }
+    suspend fun setInputBoolean(entityId: String, turnOn: Boolean): Boolean =
+        coreClient.setInputBoolean(entityId, turnOn)
 
-    /** Queries HA `binary_sensor.dark_outside`, falling back to local evening/night hours. */
-    suspend fun isDarkOutside(): Boolean = withContext(dispatcher) {
-        val (base, token) = auth() ?: return@withContext isEveningFallback()
-        runCatching {
-            val req = Request.Builder()
-                .url("$base/api/states/binary_sensor.dark_outside")
-                .header("Authorization", "Bearer $token")
-                .build()
-            http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@use isEveningFallback()
-                JSONObject(resp.body?.string().orEmpty()).optString("state").equals("on", ignoreCase = true)
-            }
-        }.getOrElse { isEveningFallback() }
-    }
+    suspend fun isDarkOutside(): Boolean =
+        coreClient.isDarkOutside("binary_sensor.dark_outside")
 
-    /** Queries HA sleep mode helper, falling back to local late-night hours (22:30..06:00). */
-    suspend fun isSleepModeActive(): Boolean = withContext(dispatcher) {
-        val (base, token) = auth() ?: return@withContext isNightFallback()
-        runCatching {
-            val req = Request.Builder()
-                .url("$base/api/states/input_boolean.sleep_mode_active")
-                .header("Authorization", "Bearer $token")
-                .build()
-            http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@use isNightFallback()
-                val on = JSONObject(resp.body?.string().orEmpty()).optString("state").equals("on", ignoreCase = true)
-                on || isNightFallback()
-            }
-        }.getOrElse { isNightFallback() }
-    }
+    suspend fun isSleepModeActive(): Boolean =
+        coreClient.isSleepModeActive("input_boolean.sleep_mode_active")
 
-    private fun isEveningFallback(): Boolean {
-        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-        return hour >= 18 || hour < 7
-    }
-
-    private fun isNightFallback(): Boolean {
-        val cal = java.util.Calendar.getInstance()
-        return de.faserf.ambilight.DynamicBrightnessEngine.isNightHour(
-            cal.get(java.util.Calendar.HOUR_OF_DAY),
-            cal.get(java.util.Calendar.MINUTE),
-        )
-    }
-
-    /** Turns a HA switch entity on/off. */
     suspend fun setSwitch(entityId: String, turnOn: Boolean): Boolean = withContext(dispatcher) {
-        val payload = JSONObject().apply { put("entity_id", entityId) }
-        postService("switch", if (turnOn) "turn_on" else "turn_off", payload)
+        postService("switch", if (turnOn) "turn_on" else "turn_off", JSONObject().put("entity_id", entityId))
     }
 
-    /** Invokes `script.apply_smart_lighting_context` on Home Assistant. */
     suspend fun callLightingContext(
         room: String,
         mode: String,
@@ -285,17 +193,17 @@ class HaLightClient(private val configStore: EcosystemConfigStore) {
                 .build()
             http.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) {
-                    lastError = "POST $domain.$service HTTP ${resp.code}"
-                    FaserfLogger.w("Ambilight", "$lastError body=${resp.body?.string()?.take(160)}")
+                    batchLastError = "POST $domain.$service HTTP ${resp.code}"
+                    FaserfLogger.w("Ambilight", "$batchLastError body=${resp.body?.string()?.take(160)}")
                     false
                 } else {
-                    lastError = ""
+                    batchLastError = ""
                     true
                 }
             }
         }.onFailure { err ->
-            lastError = "POST $domain.$service error: ${err.message}"
-            logRateLimitedWarn(lastError)
+            batchLastError = "POST $domain.$service error: ${err.message}"
+            logRateLimitedWarn(batchLastError)
         }.getOrDefault(false)
     }
 
@@ -310,6 +218,7 @@ class HaLightClient(private val configStore: EcosystemConfigStore) {
     }
 
     fun close() {
+        runCatching { coreClient.close() }
         runCatching { singleThread.shutdown() }
     }
 }

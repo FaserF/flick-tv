@@ -175,11 +175,30 @@ class HermesChargingAmbientDreamService : DreamService() {
         val cfg = EcosystemConfigStore.get(this).current
         val cached = runCatching { HermesTvDreamConfig.loadCachedDreamState(this) }.getOrNull()
         val topLive = LauncherNotificationListenerService.liveUpdates.value.firstOrNull()
+        val german = resources.configuration.locales[0]?.language == "de"
+        val alarmLabel = runCatching {
+            val am = getSystemService(Context.ALARM_SERVICE) as? android.app.AlarmManager
+            val ts = am?.nextAlarmClock?.triggerTime ?: 0L
+            val now = System.currentTimeMillis()
+            if (ts > now && ts - now <= 12 * 3_600_000L) OsDateTimeFormat.formatTime(this, Date(ts)) else ""
+        }.getOrDefault("")
+        val etaLabel = if (isCharging && android.os.Build.VERSION.SDK_INT >= 28) {
+            runCatching {
+                val bm = getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+                val min = (bm?.computeChargeTimeRemaining() ?: -1L) / 60_000L
+                if (min > 0) (if (german) "~${min} Min." else "~${min}m") else ""
+            }.getOrDefault("")
+        } else ""
+        val breakingNews = cached?.insights?.firstOrNull { it.category.contains("BREAKING", true) || it.category.contains("EILMELDUNG", true) }?.title.orEmpty()
         val display = ChargingAmbientPriorityBuilder.build(
             ChargingAmbientInput(
                 batteryPct = batteryPct,
                 isCharging = isCharging,
                 chargeSourceLabel = chargeSource,
+                chargeEtaLabel = etaLabel,
+                nextAlarmLabel = alarmLabel,
+                breakingNewsHeadline = breakingNews,
+                german = german,
                 hermesActiveTasks = cached?.activeAgents ?: 0,
                 hermesAlertText = if (cfg.hermesUrl.isBlank()) "" else "",
                 haWarningText = cached?.warning.orEmpty(),

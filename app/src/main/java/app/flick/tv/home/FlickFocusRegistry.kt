@@ -50,7 +50,7 @@ internal fun retainValidHomeRequesters(
     requesters: MutableMap<String, FocusRequester>,
     validKeys: Set<String>,
 ) {
-    requesters.keys.retainAll(validKeys)
+    requesters.keys.retainAll { key -> key in validKeys || key.startsWith("music:") }
 }
 
 internal fun resolveEffectiveOrderedRows(

@@ -17,6 +17,7 @@ data class ModularMediaNavConfig(
     val continueDirectResumeEnabled: Boolean = true,
     val homeMusicRowEnabled: Boolean = true,
     val homeJellyfinSectionsEnabled: Boolean = true,
+    val pinMediaTabsToTvHome: Boolean = false,
 ) {
     companion object {
         fun load(prefs: SharedPreferences): ModularMediaNavConfig = ModularMediaNavConfig(
@@ -28,6 +29,7 @@ data class ModularMediaNavConfig(
             continueDirectResumeEnabled = prefs.getBoolean("continue_direct_resume_enabled", true),
             homeMusicRowEnabled = prefs.getBoolean("home_music_row_enabled", true),
             homeJellyfinSectionsEnabled = prefs.getBoolean("home_jellyfin_sections_enabled", true),
+            pinMediaTabsToTvHome = prefs.getBoolean("pin_media_tabs_to_tv_home", false),
         )
 
         fun save(editor: SharedPreferences.Editor, cfg: ModularMediaNavConfig): SharedPreferences.Editor =
@@ -40,6 +42,7 @@ data class ModularMediaNavConfig(
                 .putBoolean("continue_direct_resume_enabled", cfg.continueDirectResumeEnabled)
                 .putBoolean("home_music_row_enabled", cfg.homeMusicRowEnabled)
                 .putBoolean("home_jellyfin_sections_enabled", cfg.homeJellyfinSectionsEnabled)
+                .putBoolean("pin_media_tabs_to_tv_home", cfg.pinMediaTabsToTvHome)
 
         fun applyPatch(cur: ModularMediaNavConfig, obj: JSONObject): ModularMediaNavConfig = cur.copy(
             moviesTabEnabled = obj.optBoolean("tv_movies_tab_enabled", cur.moviesTabEnabled),
@@ -50,6 +53,7 @@ data class ModularMediaNavConfig(
             continueDirectResumeEnabled = obj.optBoolean("continue_direct_resume_enabled", cur.continueDirectResumeEnabled),
             homeMusicRowEnabled = obj.optBoolean("home_music_row_enabled", cur.homeMusicRowEnabled),
             homeJellyfinSectionsEnabled = obj.optBoolean("home_jellyfin_sections_enabled", cur.homeJellyfinSectionsEnabled),
+            pinMediaTabsToTvHome = obj.optBoolean("pin_media_tabs_to_tv_home", cur.pinMediaTabsToTvHome),
         )
 
         fun getValue(cur: ModularMediaNavConfig, key: String): Any? = when (key) {
@@ -61,6 +65,7 @@ data class ModularMediaNavConfig(
             "continue_direct_resume_enabled" -> cur.continueDirectResumeEnabled
             "home_music_row_enabled" -> cur.homeMusicRowEnabled
             "home_jellyfin_sections_enabled" -> cur.homeJellyfinSectionsEnabled
+            "pin_media_tabs_to_tv_home" -> cur.pinMediaTabsToTvHome
             else -> null
         }
 
@@ -73,6 +78,11 @@ data class ModularMediaNavConfig(
             SettingSpec("continue_direct_resume_enabled", SettingType.Bool, "true", description = "1-click resume Continue items directly in Cinema player", store = "ecosystem"),
             SettingSpec("home_music_row_enabled", SettingType.Bool, "true", description = "Show Music Continue & Mixes shelf on Start", store = "ecosystem"),
             SettingSpec("home_jellyfin_sections_enabled", SettingType.Bool, "true", description = "Show Jellyfin HomeScreenSections shelves on Start", store = "ecosystem"),
+            SettingSpec("pin_media_tabs_to_tv_home", SettingType.Bool, "false", description = "Pin individual Media sub-tabs directly onto the TV Home header", store = "ecosystem"),
         )
     }
 }
+
+/** Convenience accessor for pinning individual Media sub-tabs on the Android TV Home header. */
+val FaserfRuntimeConfig.pinMediaTabsToTvHome: Boolean
+    get() = modularNav.pinMediaTabsToTvHome

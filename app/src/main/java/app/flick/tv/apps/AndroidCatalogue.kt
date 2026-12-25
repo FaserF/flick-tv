@@ -203,32 +203,7 @@ class AndroidCatalogue(context: Context) {
         }.sortedBy { it.name.lowercase() }
 
         // Persist lightweight metadata snapshot for instant next cold-start layout.
-        runCatching {
-            val arr = JSONArray()
-            entries.forEach { e ->
-                arr.put(
-                    JSONObject()
-                        .put("p", e.packageName)
-                        .put("n", e.name)
-                        .put("s", e.system)
-                        .put("b", e.artworkIsBanner)
-                        .put("u", e.canUninstall)
-                        .put("c", e.category)
-                        .put("us", e.userSerial)
-                        .put("cn", e.componentName)
-                        .put("wk", e.isWorkProfile)
-                        .put("pr", e.isPrivateSpace)
-                        .put("ar", e.isArchived),
-                )
-            }
-            val metaFile = File(context.filesDir, "app_catalogue_meta_v1.json")
-            val tmp = File(context.filesDir, "app_catalogue_meta_v1.json.tmp")
-            tmp.writeText(arr.toString(), Charsets.UTF_8)
-            if (!tmp.renameTo(metaFile)) {
-                metaFile.writeText(arr.toString(), Charsets.UTF_8)
-                tmp.delete()
-            }
-        }.onFailure { de.faserf.common.FaserfLogger.w("AndroidCatalogue", "Meta cache save failed", it) }
+        persistCatalogueMetadata(context, entries)
         runCatching { app.flick.tv.phone.PhoneAppCategorizer.refreshCapabilities(context) }
         entries
     }
@@ -415,37 +390,12 @@ class AndroidCatalogue(context: Context) {
     }
 
     companion object {
-        private val KNOWN_HOME_LAUNCHERS = setOf(
-            "com.google.android.apps.nexuslauncher",
-            "com.android.launcher3",
-            "com.android.launcher",
-            "com.google.android.tvlauncher",
-        )
+        private val KNOWN_HOME_LAUNCHERS = AndroidCatalogueLabels.KNOWN_HOME_LAUNCHERS
 
         fun shouldExcludeLauncherPackage(pkg: String, ownPackage: String, homePackages: Set<String>): Boolean =
             pkg == ownPackage || pkg in homePackages || pkg in KNOWN_HOME_LAUNCHERS
 
-        fun humanizePackageLabel(pkg: String): String = when (pkg.lowercase()) {
-            "tv.emby.embyatv" -> "Emby"
-            "org.jellyfin.androidtv" -> "Jellyfin"
-            "org.smarttube.stable", "com.teamsmarttube.videomanager.tv" -> "SmartTube"
-            "com.netflix.ninja", "com.netflix.ninja.clone" -> "Netflix"
-            "com.disney.disneyplus" -> "Disney+"
-            "com.amazon.amazonvideo.livingroom", "com.amazon.amazonvideo.livingroom.mod" -> "Prime Video"
-            "com.spotify.tv.android" -> "Spotify"
-            "com.zdf.android.mediathek" -> "ZDF"
-            "de.swr.avp.ard.tv" -> "ARD"
-            "tv.twitch.android.app" -> "Twitch"
-            "com.soundcloud.android" -> "SoundCloud"
-            "com.google.android.youtube.tv" -> "YouTube"
-            "com.google.android.youtube.tvmusic" -> "YouTube Music"
-            else -> pkg.substringAfterLast('.')
-                .replace(Regex("(?i)(androidtv|atv|livingroom|tv)$"), "")
-                .replace('_', ' ')
-                .trim()
-                .replaceFirstChar { it.uppercase() }
-                .ifBlank { pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() } }
-        }
+        fun humanizePackageLabel(pkg: String): String = AndroidCatalogueLabels.humanizePackageLabel(pkg)
     }
 
     fun launch(entry: AppEntry, tvOnly: Boolean = false) {

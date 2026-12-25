@@ -126,8 +126,9 @@ data class PhoneLauncherConfig(
 }
 
 class PhoneLauncherPrefsStore(context: Context) {
+    private val appContext: Context = context.applicationContext
     private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val _state = MutableStateFlow(load())
     val state: StateFlow<PhoneLauncherConfig> = _state.asStateFlow()
 
@@ -289,9 +290,12 @@ class PhoneLauncherPrefsStore(context: Context) {
             .put("phone_live_search_google", c.liveSearchGoogle)
             .put("phone_live_search_media", c.liveSearchMedia)
             .put("phone_live_search_store", c.liveSearchStore)
+            .put("discover_smartspace_v1", DiscoverAndSmartSpaceStore.get(appContext).exportSyncJson())
     }
 
-    fun applySyncPatch(obj: org.json.JSONObject) = update { cur ->
+    fun applySyncPatch(obj: org.json.JSONObject) {
+        obj.optJSONObject("discover_smartspace_v1")?.let { DiscoverAndSmartSpaceStore.get(appContext).applySyncPatch(it) }
+        update { cur ->
         cur.copy(
             autoDpiGrid = if (obj.has("phone_auto_dpi_grid")) obj.optBoolean("phone_auto_dpi_grid", cur.autoDpiGrid) else cur.autoDpiGrid,
             gridColumns = if (obj.has("phone_grid_cols")) obj.optInt("phone_grid_cols", cur.gridColumns) else cur.gridColumns,
@@ -334,6 +338,7 @@ class PhoneLauncherPrefsStore(context: Context) {
             liveSearchMedia = if (obj.has("phone_live_search_media")) obj.optBoolean("phone_live_search_media", cur.liveSearchMedia) else cur.liveSearchMedia,
             liveSearchStore = if (obj.has("phone_live_search_store")) obj.optBoolean("phone_live_search_store", cur.liveSearchStore) else cur.liveSearchStore,
         )
+    }
     }
 
     private inline fun <reified T : Enum<T>> parseEnum(raw: String?, fallback: T): T =

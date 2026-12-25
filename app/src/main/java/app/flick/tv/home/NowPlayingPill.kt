@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -59,50 +60,94 @@ import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import de.faserf.common.FaserfLogger
 import de.faserf.hamqtt.LauncherNotificationListenerService
+import de.faserf.mediahub.controller.FaserfPlaybackController
+import de.faserf.videohub.VideoHubController
 import kotlinx.coroutines.delay
 import de.faserf.common.M3ExpressiveTokens
 
 /**
- * Enhanced universal Now Playing pill (Cinema, Music, Video, Spotify, YouTube Music, SmartTube, Jellyfin):
+ * Enhanced universal Now Playing pill merging native Music Hub, Video Hub, Cinema,
+ * and system MediaSession (`LauncherNotificationListenerService.media`):
  *  - Album artwork + source app badge + subtle accent ring
- *  - Previous / Play-Pause / Next transport buttons
+ *  - Previous / Play-Pause / Next transport buttons + optional Cast action
  *  - Thin live progress bar ticking every second while playing
  */
 @Composable
 fun NowPlayingPill(
     onOpenMediaHub: () -> Unit,
     modifier: Modifier = Modifier,
+    playbackController: FaserfPlaybackController? = null,
+    videoHubController: VideoHubController? = null,
+    onCastClick: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val media by LauncherNotificationListenerService.media.collectAsStateWithLifecycle()
-    var livePosMs by remember(media.title, media.positionMs, media.state) { mutableLongStateOf(media.positionMs) }
+    val emptyMusicFlow = remember { kotlinx.coroutines.flow.MutableStateFlow<de.faserf.mediahub.controller.NativePlayerUiState?>(null) }
+    val musicUi by (playbackController?.uiState ?: emptyMusicFlow).collectAsStateWithLifecycle()
+    val emptyVideoFlow = remember { kotlinx.coroutines.flow.MutableStateFlow<de.faserf.videohub.VideoHubUiState?>(null) }
+    val videoUi by (videoHubController?.uiState ?: emptyVideoFlow).collectAsStateWithLifecycle()
+
+    val nativeTrack = musicUi?.track
+    val activeVideo = videoUi?.activePlayingItem
+    val useNativeMusic = nativeTrack != null && (musicUi?.isPlaying == true || !media.isActive)
+    val useNativeVideo = !useNativeMusic && activeVideo != null && !media.isActive
+
+    val isVisible = useNativeMusic || useNativeVideo || media.isActive
+    val displayTitle = when {
+        useNativeMusic -> nativeTrack!!.title
+        useNativeVideo -> activeVideo!!.title
+        else -> media.title.ifBlank { "Now Playing" }
+    }
+    val displayArtist = when {
+        useNativeMusic -> nativeTrack!!.artist
+        useNativeVideo -> activeVideo!!.channelName.orEmpty()
+        else -> media.artist
+    }
+    val displaySource = when {
+        useNativeMusic -> "Music"
+        useNativeVideo -> "Video"
+        else -> friendlyMediaSource(media.packageName)
+    }
+    val displayArtworkUri = when {
+        useNativeMusic -> nativeTrack!!.artworkUrl
+        useNativeVideo -> activeVideo!!.thumbnailUrl.orEmpty()
+        else -> media.artworkUri
+    }
+    val isPlaying = when {
+        useNativeMusic -> musicUi?.isPlaying == true
+        useNativeVideo -> true
+        else -> media.state == "playing"
+    }
+    val basePosMs = if (useNativeMusic) (musicUi?.positionMs ?: 0L) else media.positionMs
+    val totalDurMs = if (useNativeMusic) (musicUi?.durationMs ?: nativeTrack?.durationMs ?: 0L) else media.durationMs
+
+    var livePosMs by remember(displayTitle, basePosMs, isPlaying) { mutableLongStateOf(basePosMs) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    LaunchedEffect(lifecycleOwner, media.title, media.positionMs, media.state, media.durationMs) {
-        livePosMs = media.positionMs
-        if (media.state != "playing" || media.durationMs <= 0L) return@LaunchedEffect
+    LaunchedEffect(lifecycleOwner, displayTitle, basePosMs, isPlaying, totalDurMs) {
+        livePosMs = basePosMs
+        if (!isPlaying || totalDurMs <= 0L) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (livePosMs < media.durationMs) {
+            while (livePosMs < totalDurMs) {
                 delay(1_000L)
-                livePosMs = (livePosMs + 1_000L).coerceAtMost(media.durationMs)
+                livePosMs = (livePosMs + 1_000L).coerceAtMost(totalDurMs)
             }
         }
     }
 
-    val sourceLabel = remember(media.packageName) { friendlyMediaSource(media.packageName) }
-    val progress = if (media.durationMs > 0L) (livePosMs.toFloat() / media.durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+    val progress = if (totalDurMs > 0L) (livePosMs.toFloat() / totalDurMs.toFloat()).coerceIn(0f, 1f) else 0f
 
     AnimatedVisibility(
-        visible = media.isActive,
+        visible = isVisible,
         enter = fadeIn(tween(240)) + expandHorizontally(tween(260)),
         exit = fadeOut(tween(180)) + shrinkHorizontally(tween(220)),
         modifier = modifier,
     ) {
-        val accent = if (media.packageName.contains("spotify", true)) M3ExpressiveTokens.AccentPositive else M3ExpressiveTokens.AccentPrimary
+        val accent = if (!useNativeMusic && media.packageName.contains("spotify", true)) M3ExpressiveTokens.AccentPositive else M3ExpressiveTokens.AccentPrimary
         Box(
             modifier = Modifier
                 .height(40.dp)
-                .widthIn(min = 190.dp, max = 320.dp)
+                .widthIn(min = 190.dp, max = 340.dp)
                 .clip(RoundedCornerShape(999.dp))
                 .background(Color(0xC80F172A))
                 .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(999.dp)),
@@ -114,7 +159,7 @@ fun NowPlayingPill(
             ) {
                 Surface(
                     onClick = {
-                        if (media.mediaHubActive) onOpenMediaHub()
+                        if (useNativeMusic || useNativeVideo || media.mediaHubActive) onOpenMediaHub()
                         else LauncherNotificationListenerService.openActiveApp(context)
                     },
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
@@ -136,18 +181,18 @@ fun NowPlayingPill(
                             contentAlignment = Alignment.Center,
                         ) {
                             when {
-                                media.artworkBitmap != null -> Image(
+                                !useNativeMusic && !useNativeVideo && media.artworkBitmap != null -> Image(
                                     bitmap = media.artworkBitmap!!.asImageBitmap(),
-                                    contentDescription = media.title,
+                                    contentDescription = displayTitle,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.size(28.dp),
                                 )
-                                media.artworkUri.isNotBlank() && DeniedArtworkAuthorities.isAllowed(media.artworkUri) -> AsyncImage(
-                                    model = media.artworkUri,
-                                    contentDescription = media.title,
+                                displayArtworkUri.isNotBlank() && DeniedArtworkAuthorities.isAllowed(displayArtworkUri) -> AsyncImage(
+                                    model = displayArtworkUri,
+                                    contentDescription = displayTitle,
                                     contentScale = ContentScale.Crop,
                                     onError = { err ->
-                                        DeniedArtworkAuthorities.recordDeniedIfPermissionError(media.artworkUri, err.result.throwable) { auth ->
+                                        DeniedArtworkAuthorities.recordDeniedIfPermissionError(displayArtworkUri, err.result.throwable) { auth ->
                                             FaserfLogger.d("NowPlayingPill", "Skipped non-exported artwork provider '$auth'")
                                         }
                                     },
@@ -158,7 +203,7 @@ fun NowPlayingPill(
                         }
                         Column(Modifier.widthIn(max = 136.dp)) {
                             Text(
-                                media.title.ifBlank { "Now Playing" },
+                                displayTitle,
                                 color = Color.White,
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -166,7 +211,7 @@ fun NowPlayingPill(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                listOf(sourceLabel, media.artist).filter { it.isNotBlank() }.joinToString(" · "),
+                                listOf(displaySource, displayArtist).filter { it.isNotBlank() }.joinToString(" · "),
                                 color = M3ExpressiveTokens.OnSurfaceMuted,
                                 fontSize = 8.5.sp,
                                 maxLines = 1,
@@ -175,26 +220,43 @@ fun NowPlayingPill(
                         }
                     }
                 }
-                if (media.canSkipPrev) {
+                if (useNativeMusic || media.canSkipPrev) {
                     MiniTransportButton(
                         icon = Icons.Default.SkipPrevious,
                         contentDescription = "Previous track",
                         accent = accent,
-                        onClick = { LauncherNotificationListenerService.sendTransportCommand(context, "previous") },
+                        onClick = {
+                            if (useNativeMusic) playbackController?.skipPrevious()
+                            else LauncherNotificationListenerService.sendTransportCommand(context, "previous")
+                        },
                     )
                 }
                 MiniTransportButton(
-                    icon = if (media.state == "playing") Icons.Default.Pause else Icons.Default.PlayArrow,
+                    icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                     contentDescription = "Play or pause",
                     accent = accent,
-                    onClick = { LauncherNotificationListenerService.sendTransportCommand(context, "play_pause") },
+                    onClick = {
+                        if (useNativeMusic) playbackController?.togglePlayPause()
+                        else LauncherNotificationListenerService.sendTransportCommand(context, "play_pause")
+                    },
                 )
-                if (media.canSkipNext) {
+                if (useNativeMusic || media.canSkipNext) {
                     MiniTransportButton(
                         icon = Icons.Default.SkipNext,
                         contentDescription = "Next track",
                         accent = accent,
-                        onClick = { LauncherNotificationListenerService.sendTransportCommand(context, "next") },
+                        onClick = {
+                            if (useNativeMusic) playbackController?.skipNext()
+                            else LauncherNotificationListenerService.sendTransportCommand(context, "next")
+                        },
+                    )
+                }
+                if (onCastClick != null) {
+                    MiniTransportButton(
+                        icon = Icons.Default.Cast,
+                        contentDescription = "Cast to device",
+                        accent = accent,
+                        onClick = onCastClick,
                     )
                 }
             }

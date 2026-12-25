@@ -31,6 +31,7 @@ import de.faserf.cinema.state.CinemaVaultManager
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
 import de.faserf.common.TuningConfigStore
+import de.faserf.mediahub.controller.searchCatalog
 import de.faserf.ecosystem.ha.HaLiveStateRepository
 import de.faserf.ecosystem.hermes.HermesDomainClient
 import de.faserf.ecosystem.hermes.HermesHubClient
@@ -55,40 +56,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONObject
-
-sealed interface EcosystemOverlay {
-    data object None : EcosystemOverlay
-    data object LauncherThreeWay : EcosystemOverlay
-    data object HermesAgent : EcosystemOverlay
-    data class Media(val initialTab: String? = null, val initialItemId: String? = null, val serverId: String? = null, val initialVideoId: String? = null) : EcosystemOverlay
-    data class Cinema(val initialItemId: String? = null, val serverId: String? = null) : EcosystemOverlay
-    data object Music : EcosystemOverlay
-    data class Video(val initialVideoId: String? = null, val finishOnEnded: Boolean = false) : EcosystemOverlay
-    data object MediaHub : EcosystemOverlay
-    data class LauncherSettings(val initialSectionId: String? = null) : EcosystemOverlay
-    data object WallpaperAndStyle : EcosystemOverlay
-    data object QrSsoLogin : EcosystemOverlay
-    data object SetupWizard : EcosystemOverlay
-    data object TvRemote : EcosystemOverlay
-    data object Updates : EcosystemOverlay
-    data object PrivateDns : EcosystemOverlay
-    data object IntegrationsHub : EcosystemOverlay
-    data object Tailscale : EcosystemOverlay
-    data object DbfDepartures : EcosystemOverlay
-    data object NotificationBlocker : EcosystemOverlay
-    data class AiNotificationHub(val initialClusterKey: String? = null) : EcosystemOverlay
-    data object RoutineStudio : EcosystemOverlay
-    data object IssueReporter : EcosystemOverlay
-    data object PwaManager : EcosystemOverlay
-    data class HaHybridApp(val appId: String) : EcosystemOverlay
-    data object HaAppBuilder : EcosystemOverlay
-    data class Agents(val entryId: String? = null, val sessionId: String? = null) : EcosystemOverlay
-    data class StoreAndPlugins(val initialTab: String? = null, val initialAppId: String? = null) : EcosystemOverlay
-    data object StreamingHub : EcosystemOverlay
-    data class MessagingHub(val initialThreadId: String? = null) : EcosystemOverlay
-    data class GoogleHome(val initialFocusId: String? = null, val initialKind: String? = null) : EcosystemOverlay
-    data class VirtualApp(val appId: String) : EcosystemOverlay
-}
 
 /**
  * Thin glue host isolating all Smart Home Launcher multi-module extensions from upstream `:app`.
@@ -120,6 +87,9 @@ class FaserfEcosystemHost(private val context: Context) {
     val cinemaOfflineStore: CinemaOfflineStore by lazy { CinemaOfflineStore(context.applicationContext) }
     val cinemaCoordinator: CinemaSessionCoordinator by lazy {
         CinemaSessionCoordinator(context.applicationContext, cinemaVaultManager, cinemaSettingsStore, castPeerRegistry = castDiscovery.registry, pairedStore = castPeerStore)
+    }
+    val unifiedContinueRepo: de.faserf.cinema.state.UnifiedContinueRepository by lazy {
+        de.faserf.cinema.state.UnifiedContinueRepository(context.applicationContext, cinemaCoordinator)
     }
     val videoHubController: VideoHubController by lazy {
         VideoHubController(gateway = de.faserf.videohub.NativeVideoHubGateway(context.applicationContext, configStore, ComponentName(context.applicationContext, LauncherNotificationListenerService::class.java), { configStore.current.mediaHubUrl }, { configStore.current.mediaHubToken }), initialPreferredBackend = configStore.current.videoBackendPreference)
@@ -231,6 +201,7 @@ class FaserfEcosystemHost(private val context: Context) {
     private var bridgeStarted = false
 
     fun startBridge() {
+        runCatching { app.flick.tv.audio.OnnxAudioSeparationBinding.register() }
         de.faserf.common.handoff.UniversalHandoffBridgeHost.instance = universalHandoff
         de.faserf.hamqtt.RemoteSettingsSyncBridge.phonePrefsExporter = {
             app.flick.tv.phone.PhoneLauncherPrefsStore.get(context).exportSyncJson()
@@ -339,11 +310,21 @@ class FaserfEcosystemHost(private val context: Context) {
         _overlay.value = EcosystemOverlay.None
     }
 
+    fun openMusicWithPayload(trackIdOrQuery: String, standalone: Boolean = launchedStandalone) {
+        val clean = trackIdOrQuery.trim()
+        if (clean.isNotBlank()) {
+            playbackController.connect()
+            playbackController.searchCatalog(clean)
+        }
+        openOverlay(EcosystemOverlay.Music, standalone)
+    }
+
     suspend fun syncCinemaVault() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         runCatching {
             de.faserf.common.UnifiedMediaCredentials.syncFromMediaHub(configStore)
             cinemaVaultManager.syncFromEcosystemConfig()
             cinemaVaultManager.ensureAllUserIdsResolved()
+            unifiedContinueRepo.refresh()
         }.onFailure { FaserfLogger.w("EcosystemHost", "Cinema vault sync failed: ${it.message}", it) }
     }
 
@@ -352,6 +333,7 @@ class FaserfEcosystemHost(private val context: Context) {
         if (active) {
             haLiveRepo.resume()
             playbackController.resumeSocket()
+            ioScope.launch { runCatching { unifiedContinueRepo.refresh() } }
             if (castReceiverServer?.isRunning == true) {
                 runCatching { castDiscovery.start() }
                 runCatching { universalHandoff.startDiscovery() }
@@ -401,7 +383,7 @@ class FaserfEcosystemHost(private val context: Context) {
             "pwa", "pwa_manager", "web_apps" -> EcosystemOverlay.PwaManager
             "store", "plugins", "plugin_store" -> EcosystemOverlay.StoreAndPlugins()
             "app_store", "app-store", "appstore" -> EcosystemOverlay.StoreAndPlugins(initialTab = "apps")
-            "streaming_hub", "streaming-hub", "streaming" -> EcosystemOverlay.Media(initialTab = "discover")
+            "streaming_hub", "streaming-hub", "streaming" -> EcosystemOverlay.Media(initialTab = "streaming")
             "messaging_hub", "messaging-hub", "messaging", "messages" -> EcosystemOverlay.MessagingHub()
             "google_home", "google-home", "googlehome" -> EcosystemOverlay.GoogleHome()
             "agents", "agy", "antigravity", "agy_headless", "coding_fleet" -> EcosystemOverlay.Agents()
@@ -422,7 +404,10 @@ class FaserfEcosystemHost(private val context: Context) {
         if (intent == null) return false
         if (EcosystemGlueHelpers.handleNfcHandoffIfPresent(intent, this)) return true
         val data = intent.data
-        if (data?.scheme.equals("faserf-app", ignoreCase = true) && EcosystemDeepLinkRouter.dispatch(context, data!!, this, standalone = true)) return true
+        val scheme = data?.scheme?.lowercase().orEmpty()
+        if (scheme in setOf("faserf-app", "http", "https", "smarthome-launcher", "homeassistant") &&
+            EcosystemDeepLinkRouter.dispatch(context, data!!, this, standalone = true)
+        ) return true
         if (data?.scheme.equals("mediahub", ignoreCase = true) && data?.host.equals("recognize", ignoreCase = true)) { openOverlay(EcosystemOverlay.Music, standalone = true); return true }
         if (PassDeepLinkHandler.isPassUri(data)) { PassDeepLinkHandler.handle(data!!, configStore, ioScope); return true }
         val extraSurface = intent.getStringExtra(AliasIconManager.EXTRA_START_SURFACE)

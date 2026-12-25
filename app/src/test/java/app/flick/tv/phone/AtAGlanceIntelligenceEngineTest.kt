@@ -57,4 +57,29 @@ class AtAGlanceIntelligenceEngineTest {
         assertEquals(AtAGlanceCardKind.DATE_WEATHER, cards[2].kind)
         assertTrue(cards[2].subtitle.contains("1 light on"))
     }
+
+    @Test
+    fun respectsDisabledProvidersAndGermanLocalization() {
+        val cards = AtAGlanceIntelligenceEngine.buildCards(
+            AtAGlanceInput(
+                dateLabel = "Fr., 25.12.2026",
+                haConfigured = true,
+                haAlertTitle = "Fenster offen",
+                lightsOnCount = 2,
+                nextAlarmLabel = "07:00",
+                flashlightOn = true,
+                aiDigestHeadline = "3 Nachrichten",
+                breakingNewsTitle = "Wichtige Meldung",
+                breakingNewsUrl = "https://example.com/news",
+                german = true,
+                enabledProviders = setOf(SmartSpaceProviderId.CALENDAR_ALARM, SmartSpaceProviderId.DEVICE_SYSTEM),
+                maxCards = 5,
+            ),
+        )
+        assertTrue(cards.none { it.kind == AtAGlanceCardKind.HA_ALERT })
+        assertTrue(cards.none { it.kind == AtAGlanceCardKind.AI_DIGEST })
+        assertTrue(cards.none { it.kind == AtAGlanceCardKind.BREAKING_NEWS })
+        assertTrue(cards.any { it.headline == "Taschenlampe an" })
+        assertTrue(cards.any { it.headline == "Wecker 07:00" })
+    }
 }

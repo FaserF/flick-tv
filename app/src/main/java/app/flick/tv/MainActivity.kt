@@ -9,6 +9,7 @@ import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -20,13 +21,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -82,7 +77,6 @@ import de.faserf.designsystem.glass.rememberAdaptiveGlassTier
 import de.faserf.designsystem.motion.LocalMorphOriginRegistry
 import de.faserf.designsystem.motion.MorphOriginRegistry
 import de.faserf.designsystem.motion.SharedContainerMorphHost
-import de.faserf.mediahub.phone.MusicPhoneScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -330,50 +324,40 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 val isPhoneOverlay = remember(ecoCfg.formFactorOverride) { DeviceModeHelper.isPhoneMode(this@MainActivity, ecoCfg.formFactorOverride) }
                                 val overlayContent: @Composable () -> Unit = {
-                                    if (isPhoneOverlay && ecoOverlay == EcosystemOverlay.Music) {
-                                        MusicPhoneScreen(
-                                            controller = ecosystem.playbackController,
-                                            tier = activeGlassTier,
-                                            configStore = ecosystem.configStore,
-                                            onBack = { ecosystem.closeOverlay() },
-                                            onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
-                                        )
-                                    } else {
-                                        FaserfOverlayHost(
-                                            activity = this@MainActivity, ecoOverlay = ecoOverlay, ecosystem = ecosystem,
-                                            ecoCfg = ecoCfg, tuning = tuning, djHandler = djHandler,
-                                            openAndroid = ::openAndroid, onSelectTab = { selectedTab = it },
-                                            onResetDefaultLayout = {
-                                                PhoneWorkspaceStore.clearDisk(this@MainActivity)
-                                                model.updateSettings(state.settings, state.settings.copy(favorites = null))
-                                                model.message("Home layout reset to default")
-                                            },
-                                            onTriggerBackup = {
-                                                model.prepareBackup()
-                                                djScope.launch {
-                                                    val res = EcosystemGlueHelpers.exportAndUploadPhoneBackup(this@MainActivity, ecosystem)
-                                                    model.message(res.fold({ "Backup uploaded ($it)" }, { "Backup failed: ${it.message}" }))
-                                                }
-                                            },
-                                            onTriggerRestore = {
-                                                djScope.launch {
-                                                    val res = EcosystemGlueHelpers.downloadAndRestorePhoneBackup(this@MainActivity, ecosystem)
-                                                    model.message(res.fold({ it }, { "Restore failed: ${it.message}" }))
-                                                }
-                                            },
-                                            onMessage = model::message, updateController = runtime.updates,
-                                            pendingMusicAiMood = pendingMusicAiMood, onMusicAiMoodConsumed = { pendingMusicAiMood = "" },
-                                            wallpaperSettings = state.wallpaperSettings, currentWallpaperUri = state.displayedWallpaperUri,
-                                            onSaveWallpaperSettings = { b, n -> model.saveWallpaperSettings(b, n) {} },
-                                            onNextWallpaper = model::rotateWallpaper,
-                                            onChooseWallpaperPhotos = actions.chooseWallpaperPhotos,
-                                            onChooseWallpaperFolder = actions.chooseWallpaperFolder,
-                                        )
-                                    }
+                                    FaserfOverlayHost(
+                                        activity = this@MainActivity, ecoOverlay = ecoOverlay, ecosystem = ecosystem,
+                                        ecoCfg = ecoCfg, tuning = tuning, djHandler = djHandler,
+                                        openAndroid = ::openAndroid, onSelectTab = { selectedTab = it },
+                                        onResetDefaultLayout = {
+                                            PhoneWorkspaceStore.clearDisk(this@MainActivity)
+                                            model.updateSettings(state.settings, state.settings.copy(favorites = null))
+                                            model.message("Home layout reset to default")
+                                        },
+                                        onTriggerBackup = {
+                                            model.prepareBackup()
+                                            djScope.launch {
+                                                val res = EcosystemGlueHelpers.exportAndUploadPhoneBackup(this@MainActivity, ecosystem)
+                                                model.message(res.fold({ "Backup uploaded ($it)" }, { "Backup failed: ${it.message}" }))
+                                            }
+                                        },
+                                        onTriggerRestore = {
+                                            djScope.launch {
+                                                val res = EcosystemGlueHelpers.downloadAndRestorePhoneBackup(this@MainActivity, ecosystem)
+                                                model.message(res.fold({ it }, { "Restore failed: ${it.message}" }))
+                                            }
+                                        },
+                                        onMessage = model::message, updateController = runtime.updates,
+                                        pendingMusicAiMood = pendingMusicAiMood, onMusicAiMoodConsumed = { pendingMusicAiMood = "" },
+                                        wallpaperSettings = state.wallpaperSettings, currentWallpaperUri = state.displayedWallpaperUri,
+                                        onSaveWallpaperSettings = { b, n -> model.saveWallpaperSettings(b, n) {} },
+                                        onNextWallpaper = model::rotateWallpaper,
+                                        onChooseWallpaperPhotos = actions.chooseWallpaperPhotos,
+                                        onChooseWallpaperFolder = actions.chooseWallpaperFolder,
+                                    )
                                 }
+                                // Safe-area insets are owned exclusively by FaserfOverlayContainer inside FaserfOverlayHost.
                                 if (isPhoneOverlay) {
-                                    val safeInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
-                                    Box(Modifier.fillMaxSize().background(Color(0xFF060913)).windowInsetsPadding(safeInsets).consumeWindowInsets(safeInsets)) { overlayContent() }
+                                    Box(Modifier.fillMaxSize().background(Color(0xFF060913))) { overlayContent() }
                                 } else overlayContent()
                             }
                         }
@@ -419,11 +403,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_SEARCH && (event?.repeatCount ?: 0) == 0) {
+            ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "search"))
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             setIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
-            if (ecosystem.overlay.value != null) { ecosystem.closeOverlay(); homeShortcutVersion.value += 1 }
+            if (ecosystem.overlay.value != EcosystemOverlay.None) { ecosystem.closeOverlay(); homeShortcutVersion.value += 1 }
             runtime.notifications.closeLauncherCamera(); model.requestHome(); return
         }
         setIntent(intent); ecosystem.handleIncomingIntent(intent)

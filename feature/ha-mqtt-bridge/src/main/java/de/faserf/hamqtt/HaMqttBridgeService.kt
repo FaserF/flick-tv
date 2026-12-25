@@ -418,12 +418,14 @@ class HaMqttBridgeService : Service() {
                 when (intent.action) {
                     Intent.ACTION_SCREEN_ON -> {
                         AutomationRuntimeBridge.dispatchScreenState(true)
+                        AutomationRuntimeBridge.dispatchBootOrWake("wake")
                         registerBatteryReceiver()
                         scope.launch { publishTelemetry() }
                         AutomationSystemMonitors.checkWatchedHaNumericRules(this@HaMqttBridgeService, configStore.current, scope)
                     }
                     Intent.ACTION_SCREEN_OFF -> {
                         AutomationRuntimeBridge.dispatchScreenState(false)
+                        AutomationRuntimeBridge.notifyUserInteraction("screen_off")
                         unregisterBatteryReceiver()
                     }
                 }

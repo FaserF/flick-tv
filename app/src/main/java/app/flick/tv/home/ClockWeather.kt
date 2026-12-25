@@ -43,9 +43,9 @@ internal fun ClockWeather(clock24: Boolean, showWeather: Boolean, weatherLocatio
     val periodFormat = remember(locale) { DateTimeFormatter.ofPattern("a", locale) }
     val dateFormats = remember(locale, dateFormatMode) {
         when (dateFormatMode) {
-            "dd.MM.yyyy" -> listOf(DateTimeFormatter.ofPattern("EEE, dd.MM.yyyy", locale), DateTimeFormatter.ofPattern("dd.MM.yyyy", locale))
-            "yyyy-MM-dd" -> listOf(DateTimeFormatter.ofPattern("EEE, yyyy-MM-dd", locale), DateTimeFormatter.ofPattern("yyyy-MM-dd", locale))
-            "MM/dd/yyyy" -> listOf(DateTimeFormatter.ofPattern("EEE, MM/dd/yyyy", locale), DateTimeFormatter.ofPattern("MM/dd/yyyy", locale))
+            "dd.MM.yyyy" -> listOf(DateTimeFormatter.ofPattern("EEE, dd.MM.", locale), DateTimeFormatter.ofPattern("dd.MM.", locale))
+            "yyyy-MM-dd" -> listOf(DateTimeFormatter.ofPattern("EEE, MM-dd", locale), DateTimeFormatter.ofPattern("MM-dd", locale))
+            "MM/dd/yyyy" -> listOf(DateTimeFormatter.ofPattern("EEE, MM/dd", locale), DateTimeFormatter.ofPattern("MM/dd", locale))
             else -> listOf(
                 DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEdMMM"), locale),
                 DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "dMMM"), locale),

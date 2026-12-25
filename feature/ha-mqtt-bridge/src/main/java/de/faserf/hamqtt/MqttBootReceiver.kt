@@ -13,6 +13,12 @@ class MqttBootReceiver : BroadcastReceiver() {
             if (isTv || alwaysOn) {
                 runCatching { HaMqttBridgeService.start(context) }
             }
+            if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+                runCatching {
+                    AutomationRuntimeBridge.ensureInitialized(context)
+                    AutomationRuntimeBridge.dispatchBootCompleted()
+                }
+            }
         }
     }
 }

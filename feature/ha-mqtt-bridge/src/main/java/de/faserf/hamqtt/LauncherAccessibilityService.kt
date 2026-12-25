@@ -66,6 +66,9 @@ class LauncherAccessibilityService : AccessibilityService() {
                     onForegroundChanged?.invoke(pkg)
                     GoogleClockAlarmMonitor.onForegroundWindow(pkg, event.className?.toString().orEmpty())
                     AutomationRuntimeBridge.dispatchForegroundApp(pkg)
+                    if (pkg != packageName && pkg != "android" && pkg != "com.android.systemui") {
+                        AutomationRuntimeBridge.notifyUserInteraction("app:$pkg")
+                    }
                     if (!maybeInterceptOemButton(pkg)) {
                         maybeOverrideStockLauncher(pkg)
                     }
@@ -97,6 +100,9 @@ class LauncherAccessibilityService : AccessibilityService() {
 
     override fun onKeyEvent(event: KeyEvent?): Boolean {
         if (event == null) return false
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            AutomationRuntimeBridge.notifyUserInteraction("key:${event.keyCode}")
+        }
         val cfg = ButtonMapperStore.load(this)
         if (!cfg.enabled && !buttonMapperEngine.isRecording) return false
         val isDown = event.action == KeyEvent.ACTION_DOWN

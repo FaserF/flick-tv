@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Widgets
@@ -160,8 +161,12 @@ fun GoogleTvTopTabs(
     onMoveDown: (() -> Unit)? = null,
     onCastClick: (() -> Unit)? = null,
     onOpenTvInputs: (() -> Unit)? = null,
+    onOpenSearch: (() -> Unit)? = null,
+    playbackController: de.faserf.mediahub.controller.FaserfPlaybackController? = null,
+    videoHubController: de.faserf.videohub.VideoHubController? = null,
     focusActiveTabTrigger: Int = 0,
     smartGroupingEnabled: Boolean = true,
+    pinMediaTabsToTvHome: Boolean = !smartGroupingEnabled,
     modifier: Modifier = Modifier,
 ) {
     val navAlpha by animateFloatAsState(if (isIdle) 0.55f else 1f, tween(if (isIdle) 420 else 120), label = "navAlpha")
@@ -186,8 +191,9 @@ fun GoogleTvTopTabs(
     LaunchedEffect(selected) {
         if (isMediaTab(selected)) lastMediaTab = selected
     }
-    val headerSlots = remember(visibleTabs, selected, smartGroupingEnabled, lastMediaTab) {
-        computeHeaderSlots(visibleTabs, selected, groupingEnabled = smartGroupingEnabled, lastMediaTab = lastMediaTab)
+    val effectiveGrouping = smartGroupingEnabled && !pinMediaTabsToTvHome
+    val headerSlots = remember(visibleTabs, selected, effectiveGrouping, lastMediaTab) {
+        computeHeaderSlots(visibleTabs, selected, groupingEnabled = effectiveGrouping, lastMediaTab = lastMediaTab)
     }
     val slotRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
     fun requesterFor(id: String): FocusRequester = slotRequesters.getOrPut(id) { FocusRequester() }
@@ -340,12 +346,19 @@ fun GoogleTvTopTabs(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (showMiniPlayer && nowPlayingTitle.isNotBlank()) {
-                    HeaderNowPlayingPill(
-                        title = nowPlayingTitle,
-                        isPlaying = nowPlayingPlaying,
-                        onClick = onOpenNowPlaying,
+                if (showMiniPlayer) {
+                    NowPlayingPill(
+                        onOpenMediaHub = onOpenNowPlaying,
+                        playbackController = playbackController,
+                        videoHubController = videoHubController,
                         onCastClick = onCastClick,
+                    )
+                }
+                if (onOpenSearch != null) {
+                    MinimalIconButton(
+                        icon = Icons.Default.Search,
+                        desc = "Global Search",
+                        onClick = onOpenSearch,
                     )
                 }
                 if (onOpenTvInputs != null) {

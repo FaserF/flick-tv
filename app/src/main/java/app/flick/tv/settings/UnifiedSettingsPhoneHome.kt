@@ -81,10 +81,10 @@ internal fun buildPhoneHomeSection(
                     ),
                     SettingsEntry.SubPage(
                         id = "sub_launcher_glance_live", title = "At a Glance & Live Updates",
-                        summary = "${cfg.clockStyle.label} · Android 17 Live Updates · Time & date",
+                        summary = "${cfg.clockStyle.label} · SmartSpace Pro · Android 17 Live Updates",
                         iconKey = "notifications", iconTint = SettingsTone.TEAL, visibleOn = phoneOnly,
-                        keywords = listOf("clock", "at a glance", "live updates", "android 17", "time", "date", "24h", "12h"),
-                        groups = buildLauncherGlanceAndLiveGroups(store, cfg, configStore, phoneOnly),
+                        keywords = listOf("clock", "at a glance", "smartspace", "live updates", "android 17", "time", "date", "24h", "12h", "discover", "news"),
+                        groups = buildLauncherGlanceAndLiveGroups(context, store, cfg, configStore, phoneOnly),
                     ),
                     SettingsEntry.SubPage(
                         id = "sub_launcher_gestures", title = "Gestures & Shortcuts",
@@ -159,13 +159,47 @@ internal fun buildPhoneHomeSection(
 }
 
 private fun buildLauncherGlanceAndLiveGroups(
+    context: Context,
     store: PhoneLauncherPrefsStore,
     cfg: PhoneLauncherConfig,
     configStore: EcosystemConfigStore,
     phoneOnly: Set<SettingsFormFactor>,
 ): List<SettingsCardGroup> {
     val dw = configStore.current.dynamicWallpaper
+    val dsStore = app.flick.tv.phone.DiscoverAndSmartSpaceStore.get(context)
+    val ssCfg = dsStore.currentSmartSpace
+    val discCfg = dsStore.currentDiscover
     return listOf(
+        SettingsCardGroup(
+            id = "phone_smartspace_style_group",
+            title = "SmartSpace Pro & Discover+",
+            entries = listOf(
+                SettingsEntry.SingleChoice(
+                    id = "smartspace_surface_style", title = "At a Glance Surface Style",
+                    selectedId = ssCfg.surfaceStyle.name, visibleOn = phoneOnly,
+                    options = app.flick.tv.phone.SmartSpaceSurfaceStyle.entries.map { SettingsChoiceOption(it.name, it.label(false)) },
+                    onSelect = { id -> app.flick.tv.phone.SmartSpaceSurfaceStyle.entries.firstOrNull { it.name == id }?.let { st -> dsStore.updateSmartSpace { it.copy(surfaceStyle = st) } } },
+                ),
+                SettingsEntry.SingleChoice(
+                    id = "smartspace_alignment", title = "At a Glance Alignment",
+                    selectedId = ssCfg.alignment.name, visibleOn = phoneOnly,
+                    options = app.flick.tv.phone.SmartSpaceAlignment.entries.map { SettingsChoiceOption(it.name, it.label(false)) },
+                    onSelect = { id -> app.flick.tv.phone.SmartSpaceAlignment.entries.firstOrNull { it.name == id }?.let { al -> dsStore.updateSmartSpace { it.copy(alignment = al) } } },
+                ),
+                SettingsEntry.SingleChoice(
+                    id = "discover_preset", title = "Discover+ Preset",
+                    selectedId = discCfg.preset.name, visibleOn = phoneOnly,
+                    options = app.flick.tv.phone.DiscoverPreset.entries.map { SettingsChoiceOption(it.name, it.label(false)) },
+                    onSelect = { id -> app.flick.tv.phone.DiscoverPreset.entries.firstOrNull { it.name == id }?.let { p -> dsStore.applyPreset(p) } },
+                ),
+                SettingsEntry.SingleChoice(
+                    id = "discover_density", title = "Discover+ Density",
+                    selectedId = discCfg.density.name, visibleOn = phoneOnly,
+                    options = app.flick.tv.phone.DiscoverDensity.entries.map { SettingsChoiceOption(it.name, it.label(false)) },
+                    onSelect = { id -> app.flick.tv.phone.DiscoverDensity.entries.firstOrNull { it.name == id }?.let { d -> dsStore.updateDiscover { it.copy(density = d) } } },
+                ),
+            ),
+        ),
         SettingsCardGroup(
             id = "phone_glance_clock_group",
             title = "At a Glance & Time",

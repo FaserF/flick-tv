@@ -71,7 +71,12 @@ android {
         }
     }
     packaging {
-        jniLibs { useLegacyPackaging = false }
+        jniLibs {
+            useLegacyPackaging = false
+            if (tvOnly) {
+                excludes += setOf("**/libonnxruntime*.so", "**/libonnxruntime4j_jni.so")
+            }
+        }
         resources {
             excludes += setOf(
                 "META-INF/INDEX.LIST",
@@ -206,6 +211,9 @@ dependencies {
     implementation("androidx.palette:palette-ktx:1.0.0")
     implementation("io.github.webrtc-sdk:android:150.7871.04")
     implementation("com.google.zxing:core:3.5.4")
+    if (!tvOnly) {
+        "fullFleetImplementation"("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
+    }
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     testImplementation("org.json:json:20240303")

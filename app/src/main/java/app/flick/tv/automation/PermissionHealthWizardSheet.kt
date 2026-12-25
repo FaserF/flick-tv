@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 package app.flick.tv.automation
 
 import android.content.Context
@@ -36,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +45,8 @@ import app.flick.tv.R
 import de.faserf.automation.PermissionCategory
 import de.faserf.automation.PermissionHealthItem
 import de.faserf.automation.PermissionsHealthInspector
+import de.faserf.designsystem.components.RoutineStepTokens
+import de.faserf.designsystem.tokens.LocalFaserfIsDark
 import de.faserf.hamqtt.AutomationDeviceAdminReceiver
 import de.faserf.hamqtt.AutomationRuntimeBridge
 import de.faserf.hamqtt.LauncherAccessibilityService
@@ -171,6 +172,7 @@ private fun PermissionHealthRow(
     item: PermissionHealthItem,
     onOpen: () -> Unit,
 ) {
+    val isDark = LocalFaserfIsDark.current
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -184,7 +186,7 @@ private fun PermissionHealthRow(
             Icon(
                 imageVector = if (item.granted) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
                 contentDescription = null,
-                tint = if (item.granted) Color(0xFF22C55E) else MaterialTheme.colorScheme.error,
+                tint = if (item.granted) RoutineStepTokens.statusAccent(true, isDark) else MaterialTheme.colorScheme.error,
                 modifier = Modifier.size(22.dp),
             )
             Column(modifier = Modifier.weight(1f)) {
