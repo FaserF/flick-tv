@@ -63,4 +63,39 @@ class TvSsoAuthTest {
         assertEquals("https://ha.example.com", map["ha_url"])
         assertNotEquals("", map["token"])
     }
+
+    @Test
+    fun tokenPostRequiresMatchingState() {
+        val latch = CountDownLatch(1)
+        var receivedToken = ""
+        val server = TvSsoCallbackServer(
+            expectedState = "STATE-777",
+            pairingCode = "STATE-777",
+            authorizeUrlProvider = { "https://ha.example.com/auth/authorize" },
+            onCodeReceived = { },
+            onTokenSubmitted = { token, _ ->
+                receivedToken = token
+                latch.countDown()
+            },
+        )
+        server.use { s ->
+            s.start()
+            val badConn = URL("http://127.0.0.1:${s.port}/token").openConnection() as HttpURLConnection
+            badConn.requestMethod = "POST"
+            badConn.doOutput = true
+            badConn.outputStream.use { it.write("token=abc&state=WRONG".toByteArray(Charsets.UTF_8)) }
+            assertEquals(403, badConn.responseCode)
+            badConn.disconnect()
+            assertEquals("", receivedToken)
+
+            val okConn = URL("http://127.0.0.1:${s.port}/token").openConnection() as HttpURLConnection
+            okConn.requestMethod = "POST"
+            okConn.doOutput = true
+            okConn.outputStream.use { it.write("token=abc123&ha_url=https%3A%2F%2Fha.example.com&state=STATE-777".toByteArray(Charsets.UTF_8)) }
+            assertEquals(200, okConn.responseCode)
+            okConn.disconnect()
+            assertTrue("Token callback did not fire", latch.await(3, TimeUnit.SECONDS))
+            assertEquals("abc123", receivedToken)
+        }
+    }
 }

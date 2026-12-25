@@ -126,10 +126,11 @@ def _guest_landing_html(sess: dict[str, Any], prefix: str = "") -> str:
     const labels = {{ spotify: 'Spotify', youtube_music: 'YouTube Music', soundcloud: 'SoundCloud' }};
     PROVIDERS.forEach(p => {{
       const pl = PLAYLISTS[p];
-      const el = document.createElement(pl && pl.invite_url ? 'a' : 'span');
+      const hasUrl = pl && typeof pl.invite_url === 'string' && /^https?:\\/\\//i.test(pl.invite_url);
+      const el = document.createElement(hasUrl ? 'a' : 'span');
       el.className = 'badge active';
-      el.textContent = pl && pl.invite_url ? `${{labels[p] || p}} Collaborative Playlist ↗` : (labels[p] || p);
-      if (pl && pl.invite_url) {{ el.href = pl.invite_url; el.target = '_blank'; }}
+      el.textContent = hasUrl ? `${{labels[p] || p}} Collaborative Playlist ↗` : (labels[p] || p);
+      if (hasUrl) {{ el.href = pl.invite_url; el.target = '_blank'; el.rel = 'noopener noreferrer'; }}
       provEl.appendChild(el);
     }});
 
@@ -143,6 +144,7 @@ def _guest_landing_html(sess: dict[str, Any], prefix: str = "") -> str:
       loadQueue();
     }};
 
+    const mk = (tag, cls, txt) => {{ const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }};
     async function loadQueue() {{
       const res = await fetch(`${{BASE}}/api/v1/sessions/${{TOKEN}}`);
       if (!res.ok) return;
@@ -150,18 +152,18 @@ def _guest_landing_html(sess: dict[str, Any], prefix: str = "") -> str:
       dedupEl.checked = Boolean(data.deduplication_enabled);
       const qEl = document.getElementById('queueList');
       if (!data.queue || !data.queue.length) {{
-        qEl.innerHTML = '<div class="muted">Queue is empty. Search above to add the first track!</div>';
+        qEl.replaceChildren(mk('div', 'muted', 'Queue is empty. Search above to add the first track!'));
         return;
       }}
-      qEl.innerHTML = data.queue.map((t, i) => `
-        <div class="track">
-          <div>
-            <strong>${{i + 1}}. ${{t.title}}</strong>
-            <div class="muted">${{t.artist}} · ${{t.provider}} · Votes: ${{t.requesters.length}} (${{(t.requester_names || []).join(', ') || 'Guest'}})</div>
-          </div>
-          <span class="badge">${{t.priority_score}}%</span>
-        </div>
-      `).join('');
+      qEl.replaceChildren(...data.queue.map((t, i) => {{
+        const row = mk('div', 'track');
+        const info = mk('div');
+        const reqs = Array.isArray(t.requesters) ? t.requesters.length : 0;
+        const names = Array.isArray(t.requester_names) && t.requester_names.length ? t.requester_names.join(', ') : 'Guest';
+        info.append(mk('strong', '', `${{i + 1}}. ${{t.title || ''}}`), mk('div', 'muted', `${{t.artist || ''}} · ${{t.provider || ''}} · Votes: ${{reqs}} (${{names}})`));
+        row.append(info, mk('span', 'badge', `${{t.priority_score ?? 0}}%`));
+        return row;
+      }}));
     }}
 
     async function addTrack(item) {{
@@ -189,18 +191,16 @@ def _guest_landing_html(sess: dict[str, Any], prefix: str = "") -> str:
       const data = await res.json();
       const box = document.getElementById('searchResults');
       const items = data.items || [];
-      if (!items.length) {{ box.innerHTML = '<div class="muted">No results found.</div>'; return; }}
-      box.innerHTML = '';
-      items.slice(0, 8).forEach(it => {{
-        const row = document.createElement('div');
-        row.className = 'track';
-        row.innerHTML = `<div><strong>${{it.title}}</strong><div class="muted">${{it.artist}} · ${{it.provider}}</div></div>`;
-        const btn = document.createElement('button');
-        btn.textContent = '+ Add';
+      if (!items.length) {{ box.replaceChildren(mk('div', 'muted', 'No results found.')); return; }}
+      box.replaceChildren(...items.slice(0, 8).map(it => {{
+        const row = mk('div', 'track');
+        const info = mk('div');
+        info.append(mk('strong', '', String(it.title || '')), mk('div', 'muted', `${{it.artist || ''}} · ${{it.provider || ''}}`));
+        const btn = mk('button', '', '+ Add');
         btn.onclick = () => addTrack(it);
-        row.appendChild(btn);
-        box.appendChild(row);
-      }});
+        row.append(info, btn);
+        return row;
+      }}));
     }};
 
     loadQueue();

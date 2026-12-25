@@ -4,12 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import hmac
 import html
 import json
 import logging
 import os
-import subprocess
 import time
 
 from aiohttp import web
@@ -29,8 +27,12 @@ from .webhooks_processors import (  # noqa: F401
     _run_paperless_pipeline,
     _schedule_paperless_pipeline,
     _trigger_finance_hub_paperless_sync,
+    extract_webhook_token,
     format_shielddns_event,
+    is_valid_m365_message_id,
     process_paseo_event,
+    spawn_bg_subprocess,
+    verify_webhook_secret,
 )
 
 log = logging.getLogger("hub.webhooks")
@@ -64,31 +66,20 @@ def _check_webhook_guard(request: web.Request, source: str) -> web.Response | No
 
 
 def _trigger_mail_process(provider: str, message_id: str) -> None:
-    try:
-        cmd = [
-            "docker",
-            "exec",
-            "hermes",
-            "python3",
-            "/opt/data/scripts/mail_supervisor.py",
-            "process",
-            provider,
-            message_id,
-        ]
-        subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except Exception as exc:
-        log.error("Failed spawning mail supervisor for %s %s: %s", provider, message_id, exc)
+    if not is_valid_m365_message_id(message_id):
+        log.warning("Rejected invalid mail message_id for %s", provider)
+        return
+    spawn_bg_subprocess(
+        ["docker", "exec", "hermes", "python3", "/opt/data/scripts/mail_supervisor.py", "process", provider, message_id],
+        label=f"mail_supervisor:{provider}",
+    )
 
 
 def _trigger_world_state_refresh() -> None:
-    try:
-        subprocess.Popen(
-            ["docker", "exec", "hermes", "python3", "/opt/data/scripts/world_state_engine.py"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-    except Exception as exc:
-        log.debug("Failed spawning world_state_engine: %s", exc)
+    spawn_bg_subprocess(
+        ["docker", "exec", "hermes", "python3", "/opt/data/scripts/world_state_engine.py"],
+        label="world_state_engine",
+    )
 
 
 @webhook_routes.get("/api/webhook/m365")
@@ -106,16 +97,30 @@ async def m365_webhook(request: web.Request) -> web.Response:
     except Exception:
         return web.Response(text="Invalid JSON", status=400)
 
-    for ev in body.get("value", []) if isinstance(body, dict) else []:
+    provided = extract_webhook_token(request, "x-m365-webhook-secret")
+    events = body.get("value", []) if isinstance(body, dict) else []
+    if not provided and isinstance(events, list) and events:
+        provided = str((events[0] or {}).get("clientState") or "").strip()
+    if auth_err := verify_webhook_secret(
+        provided,
+        os.getenv("M365_WEBHOOK_SECRET", ""),
+        os.getenv("HUB_SHARED_SECRET", ""),
+        label="m365",
+    ):
+        return auth_err
+
+    hermes_tenant = os.getenv("M365_HERMES_TENANT_ID", "").strip().lower()
+    hermes_mailbox = os.getenv("M365_HERMES_MAILBOX", "").strip().lower()
+    for ev in events if isinstance(events, list) else []:
         msg_id = (ev.get("resourceData") or {}).get("id")
         resource = str(ev.get("resource", "")).lower()
-        prov = (
-            "m365_hermes"
-            if ("admin@example.com" in resource or "8fa45f2e-c5cb-48ca-a6c4-97975cba3de2" in resource)
-            else "m365"
-        )
+        is_hermes = bool((hermes_mailbox and hermes_mailbox in resource) or (hermes_tenant and hermes_tenant in resource))
+        prov = "m365_hermes" if is_hermes else "m365"
         if ev.get("changeType") == "created" and msg_id:
-            asyncio.get_event_loop().run_in_executor(None, _trigger_mail_process, prov, msg_id)
+            if not is_valid_m365_message_id(msg_id):
+                log.warning("Skipping M365 webhook event with invalid msg_id")
+                continue
+            _trigger_mail_process(prov, msg_id)
     return web.Response(status=202)
 
 
@@ -124,10 +129,9 @@ async def gmail_webhook(request: web.Request) -> web.Response:
     """Handle Google Cloud Pub/Sub Push Notifications for Gmail."""
     if err := _check_webhook_guard(request, "gmail"):
         return err
-    secret_param = request.query.get("secret") or request.headers.get("x-goog-webhook-secret") or ""
-    configured_secret = os.getenv("GMAIL_WEBHOOK_SECRET", "")
-    if configured_secret and not hmac.compare_digest(secret_param, configured_secret):
-        return web.Response(text="Unauthorized", status=401)
+    secret_param = extract_webhook_token(request, "x-goog-webhook-secret")
+    if auth_err := verify_webhook_secret(secret_param, os.getenv("GMAIL_WEBHOOK_SECRET", ""), label="gmail"):
+        return auth_err
 
     try:
         body = await request.json()
@@ -183,12 +187,13 @@ async def google_calendar_webhook(request: web.Request) -> web.Response:
         return err
     resource_state = request.headers.get("X-Goog-Resource-State", "")
     channel_token = request.headers.get("X-Goog-Channel-Token", "")
-    configured_token = os.getenv("GOOGLE_CALENDAR_WEBHOOK_TOKEN", "")
-    if configured_token and not hmac.compare_digest(channel_token, configured_token):
-        return web.Response(text="Unauthorized", status=401)
+    if auth_err := verify_webhook_secret(
+        channel_token, os.getenv("GOOGLE_CALENDAR_WEBHOOK_TOKEN", ""), label="google-calendar"
+    ):
+        return auth_err
 
     if resource_state in ("exists", "update"):
-        asyncio.get_event_loop().run_in_executor(None, _trigger_world_state_refresh)
+        _trigger_world_state_refresh()
         log.info("Google Calendar webhook (%s): triggered background world-state refresh", resource_state)
     return web.Response(status=200)
 
@@ -198,6 +203,13 @@ async def arr_webhook(request: web.Request) -> web.Response:
     """Handle Sonarr, Radarr, and Lidarr webhook events."""
     if err := _check_webhook_guard(request, "arr"):
         return err
+    if auth_err := verify_webhook_secret(
+        extract_webhook_token(request, "X-Api-Key", "X-Arr-Secret"),
+        os.getenv("ARR_WEBHOOK_SECRET", ""),
+        os.getenv("HUB_SHARED_SECRET", ""),
+        label="arr",
+    ):
+        return auth_err
     try:
         data = _read_json_dict(await request.text())
     except Exception:
@@ -235,6 +247,13 @@ async def jellyfin_webhook(request: web.Request) -> web.Response:
     """Handle Jellyfin webhook events (Library additions, server alerts)."""
     if err := _check_webhook_guard(request, "jellyfin"):
         return err
+    if auth_err := verify_webhook_secret(
+        extract_webhook_token(request, "X-Jellyfin-Token", "X-Emby-Token"),
+        os.getenv("JELLYFIN_WEBHOOK_SECRET", ""),
+        os.getenv("HUB_SHARED_SECRET", ""),
+        label="jellyfin",
+    ):
+        return auth_err
     try:
         data = _read_json_dict(await request.text())
     except Exception:
@@ -258,6 +277,13 @@ async def homeassistant_webhook(request: web.Request) -> web.Response:
     """Handle Home Assistant critical alerts and state notifications."""
     if err := _check_webhook_guard(request, "ha"):
         return err
+    if auth_err := verify_webhook_secret(
+        extract_webhook_token(request, "X-HA-Webhook-Secret"),
+        os.getenv("HA_WEBHOOK_SECRET", ""),
+        os.getenv("HUB_SHARED_SECRET", ""),
+        label="ha",
+    ):
+        return auth_err
     try:
         data = _read_json_dict(await request.text())
     except Exception:
@@ -270,7 +296,7 @@ async def homeassistant_webhook(request: web.Request) -> web.Response:
 
     icon = "🚨" if severity == "critical" else "⚠️" if severity == "warning" else "🏠"
     thread = TOPIC_INFRA if severity in ("critical", "warning") else TOPIC_MEDIA
-    asyncio.get_event_loop().run_in_executor(None, _trigger_world_state_refresh)
+    _trigger_world_state_refresh()
     _send_telegram(
         f"{icon} <b>HA [{html.escape(event)}]: {html.escape(title)}</b>\n\n{html.escape(message)}", thread_id=thread
     )
@@ -297,6 +323,13 @@ async def oci_webhook(request: web.Request) -> web.Response:
     """Handle Oracle Cloud Infrastructure (OCI) Notifications and CloudEvents."""
     if err := _check_webhook_guard(request, "oci"):
         return err
+    if auth_err := verify_webhook_secret(
+        extract_webhook_token(request, "X-OCI-Webhook-Secret"),
+        os.getenv("OCI_WEBHOOK_SECRET", ""),
+        os.getenv("HUB_SHARED_SECRET", ""),
+        label="oci",
+    ):
+        return auth_err
     msg_type = request.headers.get("x-oci-ns-message-type", "").strip()
     raw_body = await request.text()
     data = {}
@@ -368,11 +401,15 @@ async def paseo_webhook(request: web.Request) -> web.Response:
     """Handle Paseo events from all nodes (Oracle VM, Dell Worker, HA Paseo)."""
     if err := _check_webhook_guard(request, "paseo"):
         return err
-    auth_hdr = request.headers.get("Authorization", "").replace("Bearer ", "").strip()
-    token = auth_hdr or request.headers.get("X-Paseo-Token", "").strip() or request.query.get("token", "").strip()
-    expected = os.getenv("PASEO_WEBHOOK_SECRET") or os.getenv("PASEO_KEY") or os.getenv("HUB_SHARED_SECRET", "")
-    if expected and (not token or not hmac.compare_digest(token, expected)):
-        return web.json_response({"error": "unauthorized"}, status=401)
+    token = extract_webhook_token(request, "X-Paseo-Token")
+    if auth_err := verify_webhook_secret(
+        token,
+        os.getenv("PASEO_WEBHOOK_SECRET", ""),
+        os.getenv("PASEO_KEY", ""),
+        os.getenv("HUB_SHARED_SECRET", ""),
+        label="paseo",
+    ):
+        return auth_err
     try:
         data = _read_json_dict(await request.text())
     except Exception:
@@ -387,11 +424,14 @@ async def paperless_webhook(request: web.Request) -> web.Response:
     """Handle Paperless-ngx post-consumption webhooks."""
     if err := _check_webhook_guard(request, "paperless"):
         return err
-    auth_hdr = request.headers.get("Authorization", "").replace("Bearer ", "").strip()
-    token = auth_hdr or request.headers.get("X-Paperless-Token", "").strip() or request.query.get("token", "").strip()
-    expected = os.getenv("PAPERLESS_WEBHOOK_SECRET") or os.getenv("HUB_SHARED_SECRET", "")
-    if expected and (not token or not hmac.compare_digest(token, expected)):
-        return web.json_response({"error": "unauthorized"}, status=401)
+    token = extract_webhook_token(request, "X-Paperless-Token")
+    if auth_err := verify_webhook_secret(
+        token,
+        os.getenv("PAPERLESS_WEBHOOK_SECRET", ""),
+        os.getenv("HUB_SHARED_SECRET", ""),
+        label="paperless",
+    ):
+        return auth_err
     try:
         data = _read_json_dict(await request.text())
     except Exception:
@@ -429,17 +469,13 @@ async def shielddns_webhook(request: web.Request) -> web.Response:
     """Handle ShieldDNS security events (threat spikes, client blocks, DNS-rebinding, failover)."""
     if err := _check_webhook_guard(request, "shielddns"):
         return err
-    auth_header = request.headers.get("Authorization", "")
-    expected_token = os.environ.get("HUB_SHARED_SECRET", "")
-    admin_key = os.environ.get("ADMIN_API_KEY", "")
-    if expected_token or admin_key:
-        if not auth_header:
-            return web.Response(text="Unauthorized", status=401)
-        token = auth_header.replace("Bearer ", "").strip()
-        match_hub = bool(expected_token) and hmac.compare_digest(token, expected_token)
-        match_admin = bool(admin_key) and hmac.compare_digest(token, admin_key)
-        if not (match_hub or match_admin):
-            return web.Response(text="Unauthorized", status=401)
+    if auth_err := verify_webhook_secret(
+        extract_webhook_token(request, allow_query=False),
+        os.environ.get("HUB_SHARED_SECRET", ""),
+        os.environ.get("ADMIN_API_KEY", ""),
+        label="shielddns",
+    ):
+        return auth_err
 
     try:
         data = _read_json_dict(await request.text())

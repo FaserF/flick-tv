@@ -120,8 +120,15 @@ object PhoneShortcuts {
                         .setPackage(context.packageName)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 } else {
-                    Intent.parseUri(shortcut.intentUri, Intent.URI_INTENT_SCHEME)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    val pkg = shortcut.packageName
+                    if (pkg.isBlank() || pkg.startsWith("virtual.") || pkg == context.packageName) {
+                        return@runCatching null
+                    }
+                    val parsed = Intent.parseUri(shortcut.intentUri, Intent.URI_INTENT_SCHEME)
+                    parsed.selector = null
+                    parsed.component?.takeIf { it.packageName != pkg }?.let { parsed.component = null }
+                    parsed.setPackage(pkg)
+                    parsed.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
             }.getOrNull() ?: return false
             val opts = PhoneSystemActions.buildClipRevealOptions(view, bounds)

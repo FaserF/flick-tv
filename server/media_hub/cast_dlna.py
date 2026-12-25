@@ -16,6 +16,21 @@ import httpx
 
 _LOGGER = logging.getLogger("media_hub.cast_dlna")
 
+try:
+    from defusedxml import ElementTree as _DEFUSED_ET
+except ImportError:
+    _DEFUSED_ET = None
+
+
+def _safe_xml_fromstring(xml_text: str) -> ET.Element:
+    """Parse XML safely via defusedxml when installed, rejecting DTD/ENTITY declarations."""
+    if _DEFUSED_ET is not None:
+        return _DEFUSED_ET.fromstring(xml_text)
+    upper = xml_text.upper()
+    if "<!DOCTYPE" in upper or "<!ENTITY" in upper:
+        raise ET.ParseError("XML DTD/ENTITY declarations are prohibited")
+    return ET.fromstring(xml_text)
+
 SSDP_ADDR = "239.255.255.250"
 SSDP_PORT = 1900
 MEDIA_RENDERER_ST = "urn:schemas-upnp-org:device:MediaRenderer:1"
@@ -152,8 +167,8 @@ def parse_ssdp_response(raw: bytes, fallback_host: str = "") -> dict[str, str]:
 def parse_device_xml(xml_text: str, location: str) -> DlnaDevice | None:
     """Parse a UPnP MediaRenderer XML description into a DlnaDevice."""
     try:
-        root = ET.fromstring(xml_text)
-    except ET.ParseError as exc:
+        root = _safe_xml_fromstring(xml_text)
+    except (ET.ParseError, ValueError) as exc:
         _LOGGER.debug("Invalid UPnP XML from %s: %s", location, exc)
         return None
     device_el = next((el for el in root.iter() if _strip_ns(el.tag) == "device"), None)
@@ -388,14 +403,14 @@ class DlnaCastAdapter:
         rel_time = "00:00:00"
         duration = "00:00:00"
         try:
-            root = ET.fromstring(body)
+            root = _safe_xml_fromstring(body)
             for el in root.iter():
                 tag = _strip_ns(el.tag)
                 if tag == "RelTime" and el.text:
                     rel_time = el.text.strip()
                 elif tag == "TrackDuration" and el.text:
                     duration = el.text.strip()
-        except ET.ParseError as exc:
+        except (ET.ParseError, ValueError) as exc:
             _LOGGER.debug("GetPositionInfo XML parse failed: %s", exc)
         return {
             "ok": True,

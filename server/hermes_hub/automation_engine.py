@@ -20,6 +20,21 @@ from .routines_routes import load_all_routines
 log = logging.getLogger("hub.automation_engine")
 automation_routes = web.RouteTableDef()
 
+try:
+    from defusedxml import ElementTree as _DEFUSED_ET
+except ImportError:
+    _DEFUSED_ET = None
+
+
+def _safe_xml_fromstring(xml_text: str) -> ET.Element:
+    """Parse XML safely via defusedxml when installed, rejecting DTD/ENTITY declarations."""
+    if _DEFUSED_ET is not None:
+        return _DEFUSED_ET.fromstring(xml_text)
+    upper = xml_text.upper()
+    if "<!DOCTYPE" in upper or "<!ENTITY" in upper:
+        raise ET.ParseError("XML DTD/ENTITY declarations are prohibited")
+    return ET.fromstring(xml_text)
+
 FLOWS_FILE = os.path.join(DATA_DIR, "automation_flows.json")
 RUNS_FILE = os.path.join(DATA_DIR, "automation_runs.json")
 
@@ -229,7 +244,7 @@ def routine_to_flow(routine: dict[str, Any], user_id: str) -> dict[str, Any]:
 
 def automation_xml_to_flow(xml_text: str, user_id: str, name: str = "Imported Automation Profile") -> dict[str, Any]:
     """Parse Android Automation XML into a universal cross-platform Node-Graph flow."""
-    root = ET.fromstring(xml_text)
+    root = _safe_xml_fromstring(xml_text)
     prof_name = root.findtext(".//Profile/nme") or root.findtext(".//Task/nme") or name
     actions = [el.text for el in root.findall(".//Action/Str") if el.text]
     nodes: list[dict[str, Any]] = [
@@ -387,7 +402,7 @@ async def api_import_automation(request: web.Request) -> web.Response:
         return web.json_response({"error": "xml required"}, status=400)
     try:
         flow = automation_xml_to_flow(xml_text, uid, name=str(body.get("name") or "Imported Automation Profile"))
-    except ET.ParseError as exc:
+    except (ET.ParseError, ValueError) as exc:
         return web.json_response({"error": f"Invalid Automation XML: {exc}"}, status=400)
 
     stored = _load_flows()
