@@ -22,11 +22,17 @@ param(
 function New-InnoSetupScript {
     param(
         [Parameter(Mandatory)][string]$Version,
-        [Parameter(Mandatory)][System.Collections.Specialized.OrderedDictionary]$AppDirs
+        [Parameter(Mandatory)][System.Collections.Specialized.OrderedDictionary]$AppDirs,
+        [string]$SetupIconFile = ""
     )
 
     # Unique stable GUID for Smart Home Launcher Desktop uninstall/elevation tracking.
     $AppGuid = '8f3c6b21-4a92-4d17-b84e-29d7f51c04ab'
+    $SetupIconLine = if ($SetupIconFile -and (Test-Path -LiteralPath $SetupIconFile -PathType Leaf)) {
+        "SetupIconFile=$SetupIconFile"
+    } else {
+        "; SetupIconFile not present"
+    }
 
     if ($AppDirs.Count -eq 2) {
         $ArchAllowed = 'x64compatible arm64'
@@ -62,6 +68,8 @@ DefaultDirName={autopf}\{#Name}
 DefaultGroupName={#Name}
 AllowNoIcons=yes
 OutputBaseFilename=$OutputBase
+$SetupIconLine
+UninstallDisplayIcon={app}\{#ExeName}
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
@@ -263,8 +271,10 @@ $ResolvedOutput = (Resolve-Path $OutputDir).Path
 $SetupScript = Join-Path $ResolvedOutput "setup.iss"
 $Utf8Bom = New-Object System.Text.UTF8Encoding($true)
 
+$SetupIcon = Join-Path $DesktopRoot "icons\SmartHomeLauncher.ico"
+
 if ($EmitScriptOnly) {
-    [System.IO.File]::WriteAllText($SetupScript, (New-InnoSetupScript -Version $Version -AppDirs $AppDirs), $Utf8Bom)
+    [System.IO.File]::WriteAllText($SetupScript, (New-InnoSetupScript -Version $Version -AppDirs $AppDirs -SetupIconFile $SetupIcon), $Utf8Bom)
     Write-Host "Created: $SetupScript" -ForegroundColor Green
     exit 0
 }
@@ -285,7 +295,7 @@ foreach ($Architecture in $AppDirs.Keys) {
     Write-Host "Created: $PortableZip" -ForegroundColor Green
 }
 
-[System.IO.File]::WriteAllText($SetupScript, (New-InnoSetupScript -Version $Version -AppDirs $AppDirs), $Utf8Bom)
+[System.IO.File]::WriteAllText($SetupScript, (New-InnoSetupScript -Version $Version -AppDirs $AppDirs -SetupIconFile $SetupIcon), $Utf8Bom)
 Invoke-Tool -Tool $Iscc -Arguments @("/Q", "/O$ResolvedOutput", $SetupScript)
 Remove-Item -LiteralPath $SetupScript -Force
 Write-Host "Created installer in $ResolvedOutput ($($AppDirs.Keys -join ', '))" -ForegroundColor Green

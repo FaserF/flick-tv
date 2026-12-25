@@ -9,9 +9,9 @@
     <string name="desk_route_agents">Agents</string>
     <string name="desk_route_hermes_chat">Hermes</string>
     <string name="desk_route_omnidesk">Licht &amp; PC</string>
-    <string name="desk_route_remote">Fernbed.</string>
+    <string name="desk_route_remote">Fernbedienung</string>
     <string name="desk_route_hub">Hub</string>
-    <string name="desk_route_settings">Einstell.</string>
+    <string name="desk_route_settings">Einstellungen</string>
     <string name="desk_settings_title">Einstellungen</string>
     <string name="desk_settings_subtitle">Anzeige, HDR, Shader, Audio, Tastenkürzel, Relay, Konto-Sync &amp; Updates</string>
     <string name="desk_language_title">Sprache</string>

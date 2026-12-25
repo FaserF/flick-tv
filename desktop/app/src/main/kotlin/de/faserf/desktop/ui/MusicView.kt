@@ -11,6 +11,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -29,6 +32,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.faserf.desktop.i18n.tr
+import de.faserf.desktop.shell.FaserfEmptyState
+import de.faserf.desktop.shell.FaserfGlassCard
+import de.faserf.desktop.shell.FaserfHeroBanner
+import de.faserf.desktop.shell.LocalFaserfPalette
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopMusicApi
 import de.faserf.desktop.state.DesktopMusicProvider
@@ -43,6 +50,7 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
     var query by remember(state.searchQuery) { mutableStateOf(state.searchQuery) }
     var rightTab by remember { mutableStateOf("lyrics") }
     val lyricsListState = rememberLazyListState()
+    val palette = LocalFaserfPalette.current
     val positionMs = ((state.playback?.positionSeconds ?: 0.0) * 1000.0).toLong()
     val activeLyricIdx = remember(positionMs, state.musicLyrics) {
         DesktopMusicApi.activeLyricIndex(positionMs, state.musicLyrics)
@@ -54,19 +62,27 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp).testTag("route/music"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            SectionHeader(tr("desk_route_music"), tr("desk_music_subtitle"))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp).testTag("route/music"),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        FaserfHeroBanner(
+            title = tr("desk_route_music"),
+            subtitle = tr("desk_music_subtitle"),
+            badge = state.selectedMusicProvider.label,
+            leadingIcon = Icons.Default.MusicNote,
+            actions = {
                 if (state.musicSkipSegments.isNotEmpty()) {
                     Text(
                         tr("desk_sponsorblock_active", state.musicSkipSegments.size),
-                        color = DesktopColors.AccentSecondary,
+                        color = palette.success,
                         style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.align(Alignment.CenterVertically),
                     )
                 }
-                OutlinedButton(modifier = Modifier.testTag("action/cast.start"), onClick = controller::castCurrentMusicQueue) { Text(tr("desk_cast_queue")) }
+                OutlinedButton(
+                    modifier = Modifier.testTag("action/cast.start"),
+                    onClick = controller::castCurrentMusicQueue,
+                ) { Text(tr("desk_cast_queue")) }
                 de.faserf.desktop.ui.handoff.HandoffActionButton(
                     onClick = {
                         val active = state.activeTrack
@@ -76,7 +92,9 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
                                 kind = de.faserf.cast.handoff.HandoffContentKind.MUSIC_AUDIO,
                                 title = active?.title ?: "Desktop Queue",
                                 subtitle = active?.artist.orEmpty(),
-                                streamUrl = active?.let { controller.musicApi.resolveStreamUrl(state.preferences.mediaHubBaseUrl, it) }.orEmpty(),
+                                streamUrl = active?.let {
+                                    controller.musicApi.resolveStreamUrl(state.preferences.mediaHubBaseUrl, it)
+                                }.orEmpty(),
                                 trackIds = queue.map { it.id },
                                 positionMs = positionMs,
                                 provider = active?.provider?.wire,
@@ -84,8 +102,8 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
                         )
                     },
                 )
-            }
-        }
+            },
+        )
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (provider in DesktopMusicProvider.entries) {
@@ -105,36 +123,41 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
-            Button(modifier = Modifier.testTag("action/music.search"), onClick = { controller.searchMusic(query) }) { Text(tr("desk_search")) }
+            Button(
+                modifier = Modifier.testTag("action/music.search"),
+                onClick = { controller.searchMusic(query) },
+            ) { Text(tr("desk_search")) }
         }
 
         Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             LazyColumn(modifier = Modifier.weight(0.58f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (state.musicTracks.isEmpty()) {
                     item {
-                        GlassCard(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = if (state.preferences.mediaHubBaseUrl.isBlank()) {
-                                    tr("desk_music_configure_hint")
-                                } else {
-                                    tr("desk_music_search_hint")
-                                },
-                                modifier = Modifier.padding(18.dp),
-                                color = DesktopColors.TextMuted,
-                            )
-                        }
+                        FaserfEmptyState(
+                            icon = Icons.Default.MusicNote,
+                            title = tr("desk_route_music"),
+                            description = if (state.preferences.mediaHubBaseUrl.isBlank()) {
+                                tr("desk_music_configure_hint")
+                            } else {
+                                tr("desk_music_search_hint")
+                            },
+                        )
                     }
                 } else {
                     items(state.musicTracks, key = { "${it.provider.wire}:${it.id}" }) { track ->
-                        GlassCard(modifier = Modifier.fillMaxWidth(), onClick = { controller.playMusicTrack(track) }) {
+                        FaserfGlassCard(modifier = Modifier.fillMaxWidth(), onClick = { controller.playMusicTrack(track) }) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(track.title, color = DesktopColors.TextPrimary, fontWeight = FontWeight.SemiBold)
-                                    Text("${track.artist} • ${track.provider.label}", color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
+                                    Text(track.title, color = palette.text, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        "${track.artist} • ${track.provider.label}",
+                                        color = palette.textMuted,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
                                 }
                                 Button(onClick = { controller.playMusicTrack(track) }) { Text(tr("desk_play")) }
                             }
@@ -143,8 +166,8 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
                 }
             }
 
-            GlassCard(modifier = Modifier.weight(0.42f).fillMaxSize()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FaserfGlassCard(modifier = Modifier.weight(0.42f).fillMaxSize()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -163,7 +186,7 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
                         if (state.musicLyrics.isEmpty()) {
                             Text(
                                 state.activeTrack?.let { "${it.title} — ${it.artist}" } ?: tr("desk_no_lyrics"),
-                                color = DesktopColors.TextMuted,
+                                color = palette.textMuted,
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         } else {
@@ -172,7 +195,7 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
                                     val active = idx == activeLyricIdx
                                     Text(
                                         text = line.text,
-                                        color = if (active) DesktopColors.Accent else DesktopColors.TextMuted,
+                                        color = if (active) palette.accent else palette.textMuted,
                                         fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                                         style = if (active) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
                                     )
@@ -181,7 +204,11 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
                         }
                     } else {
                         if (state.musicQueue.isEmpty()) {
-                            Text(tr("desk_queue_empty"), color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
+                            FaserfEmptyState(
+                                icon = Icons.Default.QueueMusic,
+                                title = tr("desk_music_queue"),
+                                description = tr("desk_queue_empty"),
+                            )
                         } else {
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 items(state.musicQueue, key = { "q:${it.provider.wire}:${it.id}" }) { track ->
@@ -194,11 +221,11 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = track.title,
-                                                color = if (isCurrent) DesktopColors.Accent else DesktopColors.TextPrimary,
+                                                color = if (isCurrent) palette.accent else palette.text,
                                                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                                                 style = MaterialTheme.typography.bodySmall,
                                             )
-                                            Text(track.artist, color = DesktopColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                                            Text(track.artist, color = palette.textMuted, style = MaterialTheme.typography.labelSmall)
                                         }
                                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                             TextButton(onClick = { controller.playMusicTrack(track) }) { Text(tr("desk_play")) }

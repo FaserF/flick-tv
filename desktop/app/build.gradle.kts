@@ -1,8 +1,13 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import java.io.File
 import java.net.URI
 import java.security.MessageDigest
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import javax.inject.Inject
 import groovy.json.JsonSlurper
+import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
@@ -11,6 +16,9 @@ plugins {
     id("org.jetbrains.compose")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+val isIsolatedDesktopBuild = rootProject.name == "SmartHomeLauncherDesktop"
+val repoRoot: File = if (isIsolatedDesktopBuild) rootProject.projectDir.parentFile else rootProject.projectDir
 
 val appVersion = providers.gradleProperty("smarthomelauncher.version")
     .orElse(providers.environmentVariable("APP_VERSION"))
@@ -27,37 +35,50 @@ val isWindows = System.getProperty("os.name").startsWith("Windows")
 val isArm64 = System.getProperty("os.arch").let { it == "aarch64" || it == "arm64" }
 val mpvVariant = if (isArm64) "aarch64" else "x86_64"
 val mpvDir = layout.buildDirectory.dir("mpv/$mpvVariant")
+val nativeAccess = "--enable-native-access=ALL-UNNAMED"
 
 version = appVersion
 group = "de.faserf.desktop"
 
-java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
+base {
+    archivesName.set("app-desktop")
 }
 
-tasks.withType<KotlinCompile>().configureEach {
-    compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_17)
+if (isIsolatedDesktopBuild) {
+    kotlin {
+        jvmToolchain(25)
+    }
+} else {
+    java {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    tasks.withType<KotlinCompile>().configureEach {
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_17)
+        }
     }
 }
 
 dependencies {
     // Pure Kotlin/JVM shared protocol, Ambilight & Cast modules.
     implementation(project(":core:ambilight-core"))
-    implementation("de.faserf:cinema-protocol-core:10.0.0")
+    implementation("de.faserf:cinema-protocol-core:10.1.0")
     implementation("de.faserf:app-control-core:10.1.0")
-    implementation("de.faserf:cast-core:10.0.0")
-    implementation("de.faserf:plugin-core:10.0.0")
-    implementation("de.faserf:agy-core:10.0.0")
-    implementation("de.faserf:streaming-hub-core:10.0.0")
-    implementation("de.faserf:messaging-hub-core:10.0.0")
-    implementation("de.faserf:app-store-core:10.0.0")
-    implementation("de.faserf:google-home-core:10.0.0")
-    implementation("de.faserf:recommendation-core:10.0.0")
-    implementation("de.faserf:wallpaper-style-core:10.0.0")
-    // Note: media-core, virtual-apps-core, and updater-core are currently Android AAR libraries;
-    // desktop mirrors their pure JVM contracts in de.faserf.desktop.state / updates until KMP/JVM jars ship.
+    implementation("de.faserf:cast-core:10.1.0")
+    implementation("de.faserf:plugin-core:10.1.0")
+    implementation("de.faserf:agy-core:10.1.0")
+    implementation("de.faserf:streaming-hub-core:10.1.0")
+    implementation("de.faserf:messaging-hub-core:10.1.0")
+    implementation("de.faserf:app-store-core:10.1.0")
+    implementation("de.faserf:google-home-core:10.1.0")
+    implementation("de.faserf:recommendation-core:10.1.0")
+    implementation("de.faserf:wallpaper-style-core:10.1.0")
+
+    if (isIsolatedDesktopBuild) {
+        implementation("de.faserf:desktop-shell-core:10.1.0")
+        implementation("dev.edde746:compose-dcomp-host:0.5.0")
+    }
 
     // Compose Desktop Super-App UI.
     implementation(compose.desktop.currentOs)
@@ -73,14 +94,85 @@ dependencies {
 
     // Async HTTP client & JSON for updater, Media Hub multi-provider music, and TV companion remote.
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
     implementation("org.json:json:20240303")
 
     testImplementation(kotlin("test-junit"))
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     testImplementation(compose.desktop.uiTestJUnit4)
+}
+
+// --- compose-dcomp ArtifactTransform: strip shimmed AWT classes from Compose/Skiko jars ---
+
+abstract class DropShimmedClasses : TransformAction<DropShimmedClasses.Parameters> {
+    interface Parameters : TransformParameters {
+        @get:InputFiles
+        @get:PathSensitive(PathSensitivity.NAME_ONLY)
+        val shims: ConfigurableFileCollection
+    }
+
+    @get:InputArtifact
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val jar: Provider<FileSystemLocation>
+
+    override fun transform(outputs: TransformOutputs) {
+        val input = jar.get().asFile
+        val shimJars = parameters.shims.files
+        if (shimJars.any { it.name == input.name }) {
+            outputs.file(input)
+            return
+        }
+        val shimmed = shimJars.flatMapTo(HashSet()) { shims ->
+            ZipFile(shims).use { zip ->
+                zip.entries().asSequence().map { it.name }.filter { it.endsWith(".class") }.toList()
+            }
+        }
+        val drops = ZipFile(input).use { zip -> zip.entries().asSequence().any { it.name in shimmed } }
+        if (!drops) {
+            outputs.file(input)
+            return
+        }
+        ZipFile(input).use { zip ->
+            ZipOutputStream(outputs.file(input.name).outputStream()).use { out ->
+                for (entry in zip.entries()) {
+                    if (entry.name in shimmed) continue
+                    out.putNextEntry(ZipEntry(entry.name).apply { time = entry.time })
+                    zip.getInputStream(entry).use { it.copyTo(out) }
+                    out.closeEntry()
+                }
+            }
+        }
+    }
+}
+
+val dcompShims = configurations.create("dcompShims") {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+val dcompHost = configurations.create("dcompHost") {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+
+if (isIsolatedDesktopBuild) {
+    dependencies {
+        dcompShims("dev.edde746:compose-dcomp-shims:0.5.0")
+        dcompHost("dev.edde746:compose-dcomp-host:0.5.0")
+    }
+    val shimmedClasses = Attribute.of("de.faserf.desktop.shimmed-classes", String::class.java)
+    dependencies {
+        attributesSchema { attribute(shimmedClasses) }
+        artifactTypes.getByName("jar").attributes.attribute(shimmedClasses, "kept")
+        registerTransform(DropShimmedClasses::class) {
+            from.attribute(shimmedClasses, "kept")
+            to.attribute(shimmedClasses, "dropped")
+            parameters.shims.from(dcompShims)
+        }
+    }
+    configurations.matching { it.name == "runtimeClasspath" }
+        .configureEach { attributes.attribute(shimmedClasses, "dropped") }
 }
 
 // --- Verified libmpv-windows artifact fetcher (SHA-256 pinned in mpv-windows.lock.json) ---
@@ -142,9 +234,13 @@ val fetchMpvWindows = tasks.register("fetchMpvWindows") {
     }
 }
 
+interface Archives {
+    @get:Inject val operations: ArchiveOperations
+}
+
 val packagedResources = tasks.register<Sync>("packagedResources") {
     group = "distribution"
-    description = "Stages libmpv DLLs, GLSL shaders, subtitle fonts, and license texts for jpackage."
+    description = "Stages libmpv DLLs, dcomp natives, icons, GLSL shaders, and license texts for jpackage."
     into(layout.buildDirectory.dir("app-resources/common"))
     includeEmptyDirs = false
 
@@ -152,15 +248,27 @@ val packagedResources = tasks.register<Sync>("packagedResources") {
         include("**/libmpv-2.dll", "**/vulkan-1.dll", "**/libmpv.so.2", "licenses/**")
         into("mpv")
     }
+    if (isIsolatedDesktopBuild) {
+        val dcompArch = (if (isWindows) "windows-" else "linux-") + if (isArm64) "arm64" else "x64"
+        val archives = objects.newInstance<Archives>().operations
+        from(dcompHost.elements.map { jars -> jars.map { archives.zipTree(it.asFile) } }) {
+            include("natives/$dcompArch/*")
+            eachFile { path = "dcomp/$name" }
+        }
+    }
+    from(layout.projectDirectory.dir("icons")) {
+        include("SmartHomeLauncher.ico", "SmartHomeLauncher.png", "tray.ico")
+        into("icons")
+    }
     for (group in listOf("common", "compose", "desktop", "windows", "subtitle-font")) {
         from(layout.projectDirectory.dir("licenses/$group")) {
             into("licenses")
         }
     }
-    from(rootProject.file("core/cinema-engine/src/main/assets/shaders")) {
+    from(File(repoRoot, "core/cinema-engine/src/main/assets/shaders")) {
         into("shaders")
     }
-    from(rootProject.file("plugins")) {
+    from(File(repoRoot, "plugins")) {
         into("plugins")
     }
     val bundledOmnideskDir = layout.projectDirectory.dir("omnidesk").asFile
@@ -174,23 +282,50 @@ val packagedResources = tasks.register<Sync>("packagedResources") {
     }
 }
 
+tasks.processResources {
+    from(layout.projectDirectory.dir("icons")) {
+        include("SmartHomeLauncher.ico", "SmartHomeLauncher.png", "tray.ico")
+        into("icons")
+    }
+}
+
 compose.desktop {
     application {
         mainClass = "de.faserf.desktop.MainKt"
+        if (isIsolatedDesktopBuild) {
+            val runtimeJdk = javaToolchains.launcherFor {
+                languageVersion.set(JavaLanguageVersion.of(25))
+            }
+            javaHome = runtimeJdk.get().metadata.installationPath.asFile.absolutePath
+            jvmArgs += listOf(
+                nativeAccess,
+                "-XX:-UseBASE64Intrinsics",
+                "-XX:+UseCompactObjectHeaders",
+            )
+        }
         jvmArgs += listOf("-Xms16m", "-XX:+UseG1GC", "-Djava.net.useSystemProxies=true")
         nativeDistributions {
             packageName = "SmartHomeLauncher"
             packageVersion = appVersion
             vendor = "FaserF"
             description = "Smart Home Launcher Desktop"
-            modules("java.management", "java.instrument", "jdk.unsupported", "jdk.httpserver")
+            modules("java.desktop", "java.management", "java.instrument", "jdk.unsupported", "jdk.httpserver")
             if (isWindows) modules("jdk.crypto.mscapi")
             appResourcesRootDir.set(layout.buildDirectory.dir("app-resources"))
+            windows {
+                iconFile.set(project.file("icons/SmartHomeLauncher.ico"))
+            }
+            linux {
+                iconFile.set(project.file("icons/SmartHomeLauncher.png"))
+            }
         }
     }
 }
 
 tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(packagedResources) }
+tasks.withType<AbstractJPackageTask>().configureEach {
+    inputs.files(appResourcesDir).withPropertyName("appResources").withPathSensitivity(PathSensitivity.RELATIVE)
+}
 
 tasks.named<Jar>("jar") {
     manifest {
@@ -205,6 +340,9 @@ tasks.named<Jar>("jar") {
 }
 
 tasks.withType<JavaExec>().matching { it.name == "run" }.configureEach {
+    if (isIsolatedDesktopBuild) {
+        jvmArgs(nativeAccess)
+    }
     if (isWindows && mpvDir.get().asFile.isDirectory) {
         systemProperty("smarthomelauncher.mpv.dir", mpvDir.get().asFile.absolutePath)
     }
@@ -212,6 +350,9 @@ tasks.withType<JavaExec>().matching { it.name == "run" }.configureEach {
 
 tasks.test {
     useJUnit()
+    if (isIsolatedDesktopBuild) {
+        jvmArgs(nativeAccess)
+    }
     if (providers.gradleProperty("updateGoldens").isPresent) {
         systemProperty("smarthomelauncher.updateGoldens", "true")
     }
@@ -222,6 +363,9 @@ tasks.register<JavaExec>("exportControlManifest") {
     description = "Exports the canonical desktop control-manifest.json for faserf-ctl coverage."
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("de.faserf.desktop.control.DesktopControlManifestMainKt")
+    if (isIsolatedDesktopBuild) {
+        jvmArgs(nativeAccess)
+    }
     val outFile = layout.buildDirectory.file("control-manifest.json")
     outputs.file(outFile)
     args(outFile.get().asFile.absolutePath, appVersion)

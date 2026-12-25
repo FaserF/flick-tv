@@ -16,11 +16,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -28,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,15 +39,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import de.faserf.desktop.i18n.tr
+import de.faserf.desktop.shell.FaserfContinuityBar
+import de.faserf.desktop.shell.LocalFaserfPalette
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.ui.DesktopColors
-import de.faserf.desktop.i18n.tr
 
 /**
- * Compact Live Continuity Dock strip showing Live Activities, Clipboard 2.0 history trigger,
- * Continuity Camera/Mic viewer trigger, and quick Universal Handoff button.
+ * Compact Live Continuity Dock strip powered by [FaserfContinuityBar] with guaranteed high-contrast text.
  */
 @Composable
 fun DesktopContinuityDock(
@@ -56,43 +60,56 @@ fun DesktopContinuityDock(
     val clipPopoverOpen by handoff.clipboardPopoverOpen.collectAsState()
     val cameraOpen by handoff.continuityCameraOpen.collectAsState()
     val togetherRoom by handoff.togetherRoom.collectAsState()
+    val palette = LocalFaserfPalette.current
 
-    Surface(
-        color = DesktopColors.SurfaceElevated,
-        shape = RoundedCornerShape(10.dp),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(tr("desk_ho_continuity"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-            if (togetherRoom != null) {
-                AssistChip(
-                    onClick = { handoff.openModal() },
-                    label = { Text(tr("desk_ho_together_room", togetherRoom?.roomId.orEmpty())) },
-                )
-            }
-            for (act in activities.take(3)) {
-                AssistChip(
-                    onClick = { handoff.pullToHere(act.deviceId) },
-                    label = { Text("${act.deviceName}: ${act.title.take(20)}") },
-                )
-            }
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = { handoff.setClipboardPopoverOpen(true) }) {
-                Icon(Icons.Default.ContentPaste, contentDescription = "Clipboard history (${clipHistory.size})")
-            }
-            IconButton(onClick = { handoff.setContinuityCameraOpen(true) }) {
-                Icon(Icons.Default.Videocam, contentDescription = "Continuity camera & mic")
-            }
-            OutlinedButton(onClick = { controller.openHandoff() }) {
-                Icon(Icons.Default.Cast, contentDescription = null)
-                Spacer(Modifier.width(4.dp))
-                Text(tr("desk_ho_handoff"))
-            }
-        }
+    val subtitle = when {
+        togetherRoom != null -> tr("desk_ho_together_room", togetherRoom?.roomId.orEmpty())
+        activities.isNotEmpty() -> activities.take(2).joinToString(" · ") { "${it.deviceName}: ${it.title.take(24)}" }
+        else -> "${clipHistory.size} Clipboard · LAN / Tailscale Ready"
+    }
+
+    CompositionLocalProvider(LocalContentColor provides DesktopColors.TextPrimary) {
+        FaserfContinuityBar(
+            title = tr("desk_ho_continuity"),
+            subtitle = subtitle,
+            icon = Icons.Default.Devices,
+            modifier = modifier,
+            trailing = {
+                if (togetherRoom != null) {
+                    AssistChip(
+                        onClick = { handoff.openModal() },
+                        label = { Text(tr("desk_ho_together_room", togetherRoom?.roomId.orEmpty()), color = palette.text) },
+                        colors = AssistChipDefaults.assistChipColors(labelColor = palette.text),
+                    )
+                }
+                for (act in activities.take(2)) {
+                    AssistChip(
+                        onClick = { handoff.pullToHere(act.deviceId) },
+                        label = { Text("${act.deviceName}: ${act.title.take(18)}", color = palette.text) },
+                        colors = AssistChipDefaults.assistChipColors(labelColor = palette.text),
+                    )
+                }
+                IconButton(onClick = { handoff.setClipboardPopoverOpen(true) }) {
+                    Icon(
+                        Icons.Default.ContentPaste,
+                        contentDescription = "Clipboard history (${clipHistory.size})",
+                        tint = palette.text,
+                    )
+                }
+                IconButton(onClick = { handoff.setContinuityCameraOpen(true) }) {
+                    Icon(
+                        Icons.Default.Videocam,
+                        contentDescription = "Continuity camera & mic",
+                        tint = palette.text,
+                    )
+                }
+                OutlinedButton(onClick = { controller.openHandoff() }) {
+                    Icon(Icons.Default.Cast, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(tr("desk_ho_handoff"))
+                }
+            },
+        )
     }
 
     if (clipPopoverOpen) {
@@ -133,6 +150,7 @@ private fun ClipboardHistoryDialog(
     var query by remember { mutableStateOf("") }
     val allEntries by controller.clipboardSync.history.collectAsState()
     val filtered = remember(allEntries, query) { controller.clipboardSync.searchHistory(query) }
+    val palette = LocalFaserfPalette.current
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -161,21 +179,25 @@ private fun ClipboardHistoryDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (filtered.isEmpty()) {
-                    Text(tr("desk_ho_no_clip_match"), color = DesktopColors.TextMuted)
+                    Text(tr("desk_ho_no_clip_match"), color = palette.textMuted)
                 } else {
                     for (entry in filtered) {
-                        Surface(color = DesktopColors.SurfaceElevated, shape = RoundedCornerShape(8.dp)) {
+                        Surface(
+                            color = palette.surfaceElevated,
+                            contentColor = palette.text,
+                            shape = RoundedCornerShape(8.dp),
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(entry.text.take(80), maxLines = 2)
+                                    Text(entry.text.take(80), maxLines = 2, color = palette.text)
                                     Text(
                                         "${entry.kind} · ${entry.sourceDevice}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = DesktopColors.TextMuted,
+                                        color = palette.textMuted,
                                     )
                                 }
                                 TextButton(onClick = {

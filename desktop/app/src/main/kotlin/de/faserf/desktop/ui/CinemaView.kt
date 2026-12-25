@@ -7,7 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,11 +16,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import de.faserf.desktop.i18n.tr
+import de.faserf.desktop.shell.FaserfEmptyState
+import de.faserf.desktop.shell.FaserfHeroBanner
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopUiState
 
@@ -38,18 +40,21 @@ fun CinemaView(state: DesktopUiState, controller: DesktopAppController) {
     var tab by remember { mutableStateOf(CinemaTab.DISCOVER) }
     var showAddServer by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp).testTag("route/cinema"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SectionHeader(
-                title = tr("desk_route_cinema"),
-                subtitle = state.vault.activeServer?.let { "${it.name} (${it.kind.wireName.uppercase()})" }
-                    ?: tr("desk_cinema_subtitle"),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp)
+            .testTag("route/cinema"),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        val defaultCinemaTitle = tr("desk_route_cinema")
+        FaserfHeroBanner(
+            title = defaultCinemaTitle,
+            subtitle = state.vault.activeServer?.let { "${it.name} (${it.kind.wireName.uppercase()})" }
+                ?: tr("desk_cinema_subtitle"),
+            badge = state.vault.activeServer?.kind?.wireName?.uppercase() ?: "JELLYFIN / EMBY",
+            leadingIcon = Icons.Default.Movie,
+            actions = {
                 for (srv in state.vault.servers) {
                     ProviderPill(
                         label = srv.name,
@@ -57,8 +62,10 @@ fun CinemaView(state: DesktopUiState, controller: DesktopAppController) {
                         onClick = { controller.selectActiveServer(srv.id) },
                     )
                 }
-                OutlinedButton(modifier = Modifier.testTag("action/jellyfin.connect"), onClick = { showAddServer = true }) { Text(tr("desk_add")) }
-                val defaultCinemaTitle = tr("desk_route_cinema")
+                OutlinedButton(
+                    modifier = Modifier.testTag("action/jellyfin.connect"),
+                    onClick = { showAddServer = true },
+                ) { Text(tr("desk_add")) }
                 de.faserf.desktop.ui.handoff.HandoffActionButton(
                     onClick = {
                         controller.openHandoff(
@@ -71,8 +78,8 @@ fun CinemaView(state: DesktopUiState, controller: DesktopAppController) {
                         )
                     },
                 )
-            }
-        }
+            },
+        )
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (t in CinemaTab.entries) {
@@ -81,24 +88,21 @@ fun CinemaView(state: DesktopUiState, controller: DesktopAppController) {
         }
 
         if (state.vault.servers.isEmpty()) {
-            GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(tr("desk_connect_server"), color = DesktopColors.TextPrimary)
-                    Button(onClick = { showAddServer = true }) { Text(tr("desk_connect")) }
-                }
+            FaserfEmptyState(
+                icon = Icons.Default.Movie,
+                title = tr("desk_connect_server"),
+                description = tr("desk_cinema_subtitle"),
+                actionLabel = tr("desk_connect"),
+                onAction = { showAddServer = true },
+            )
+        } else {
+            when (tab) {
+                CinemaTab.DISCOVER, CinemaTab.LIBRARIES -> CinemaDiscoverTab(state, controller)
+                CinemaTab.LIVE_TV -> CinemaLiveTvEpgTab(state, controller)
+                CinemaTab.REQUESTS -> CinemaSeerrRequestsTab(state, controller)
+                CinemaTab.DOWNLOADS -> CinemaDownloadsTab(controller)
+                CinemaTab.SEARCH -> CinemaSearchTab(state, controller)
             }
-        }
-
-        when (tab) {
-            CinemaTab.DISCOVER, CinemaTab.LIBRARIES -> CinemaDiscoverTab(state, controller)
-            CinemaTab.LIVE_TV -> CinemaLiveTvEpgTab(state, controller)
-            CinemaTab.REQUESTS -> CinemaSeerrRequestsTab(state, controller)
-            CinemaTab.DOWNLOADS -> CinemaDownloadsTab(controller)
-            CinemaTab.SEARCH -> CinemaSearchTab(state, controller)
         }
     }
 

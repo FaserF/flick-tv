@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.WatchLater
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -50,6 +51,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.faserf.desktop.i18n.tr
+import de.faserf.desktop.shell.FaserfEmptyState
+import de.faserf.desktop.shell.FaserfHeroBanner
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopVideoBookmark
 import de.faserf.desktop.state.DesktopVideoItem
@@ -76,10 +79,13 @@ fun DesktopVideoView(controller: DesktopAppController) {
         else -> tr("desk_video_signin")
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            SectionHeader(title = tr("desk_video_title"), subtitle = tr("desk_video_subtitle"), modifier = Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        FaserfHeroBanner(
+            title = tr("desk_video_title"),
+            subtitle = tr("desk_video_subtitle"),
+            badge = accountLabel,
+            leadingIcon = Icons.Default.VideoLibrary,
+            actions = {
                 AssistChip(
                     onClick = { videoController.setSettingsDialogOpen(true) },
                     label = { Text(accountLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -88,8 +94,8 @@ fun DesktopVideoView(controller: DesktopAppController) {
                 ProviderPill(tr("desk_video_ryd"), ui.settings.rydEnabled) { videoController.toggleRyd() }
                 IconButton(onClick = { videoController.refreshAll() }) { Icon(Icons.Default.Refresh, contentDescription = "Refresh") }
                 IconButton(onClick = { videoController.setSettingsDialogOpen(true) }) { Icon(Icons.Default.Settings, contentDescription = tr("desk_video_settings")) }
-            }
-        }
+            },
+        )
 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             DesktopVideoTab.entries.forEach { tab ->
@@ -218,7 +224,13 @@ fun DesktopVideoView(controller: DesktopAppController) {
                 }
             }
             if (visibleItems.isEmpty() && !ui.isLoading) {
-                Text(tr("desk_video_empty"), style = MaterialTheme.typography.bodyMedium, color = DesktopColors.TextMuted, modifier = Modifier.padding(top = 12.dp))
+                FaserfEmptyState(
+                    icon = Icons.Default.VideoLibrary,
+                    title = tr("desk_video_title"),
+                    description = tr("desk_video_empty"),
+                    actionLabel = tr("desk_refresh"),
+                    onAction = { videoController.refreshAll() },
+                )
             } else {
                 LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(visibleItems, key = { "${ui.activeTab.name}_${it.videoId}" }) { item ->
