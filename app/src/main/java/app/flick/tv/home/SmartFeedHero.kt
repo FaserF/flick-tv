@@ -56,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -409,11 +410,12 @@ private fun SmartFeedHeroCard(
                     Image(
                         bitmap = activeQr.asImageBitmap(),
                         contentDescription = "QR code for ${card.title}",
+                        filterQuality = FilterQuality.None,
                         modifier = Modifier
                             .size(86.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(Color.White)
-                            .padding(5.dp),
+                            .padding(6.dp),
                     )
                     Text(de.faserf.common.DeviceCopy.qrActionLabel(isPhone = false), color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 8.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 }

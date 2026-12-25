@@ -56,6 +56,7 @@ android {
         }
         create("fullFleet") {
             dimension = "tier"
+            isDefault = true
             buildConfigField("Boolean", "FULL_FLEET", "true")
         }
     }

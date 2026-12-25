@@ -413,7 +413,10 @@ internal fun Context.renderDreamInsights(
             background = dreamRoundedBg(GLASS_FILL, 14, 1f, GLASS_BORDER)
             setPadding(dreamDp(16), dreamDp(12), dreamDp(16), dreamDp(12))
         }
-        cv.addView(TextView(this).apply {
+        val textCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        textCol.addView(TextView(this).apply {
             text = "${card.icon}  ${card.category}"
             textSize = 9.5f
             typeface = Typeface.MONOSPACE
@@ -421,7 +424,7 @@ internal fun Context.renderDreamInsights(
             letterSpacing = 0.08f
             setTextColor(accent)
         })
-        cv.addView(TextView(this).apply {
+        textCol.addView(TextView(this).apply {
             text = card.title
             textSize = 14.5f
             setTypeface(null, Typeface.BOLD)
@@ -434,7 +437,7 @@ internal fun Context.renderDreamInsights(
             card.category.contains("TERMIN", true) ||
             card.category.contains("CALENDAR", true) ||
             card.category.contains("ALERT", true)
-        cv.addView(TextView(this).apply {
+        textCol.addView(TextView(this).apply {
             text = card.subtitle
             textSize = 11.5f
             setTextColor(Color.parseColor("#CBD5E1"))
@@ -442,6 +445,15 @@ internal fun Context.renderDreamInsights(
             ellipsize = TextUtils.TruncateAt.END
             setLineSpacing(dreamDp(2).toFloat(), 1.0f)
         })
+        val qrBox = HermesTvDreamQr.buildQrBox(this, card.qrUrl, card.qrCaption)
+        if (qrBox != null) {
+            cv.orientation = LinearLayout.HORIZONTAL
+            cv.gravity = Gravity.CENTER_VERTICAL
+            cv.addView(textCol, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginEnd = dreamDp(10) })
+            cv.addView(qrBox, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        } else {
+            cv.addView(textCol, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        }
         insightsRow.addView(
             cv,
             LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {

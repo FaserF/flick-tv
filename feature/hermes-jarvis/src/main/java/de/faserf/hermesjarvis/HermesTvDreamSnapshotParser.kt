@@ -81,6 +81,8 @@ internal object HermesTvDreamSnapshotParser {
                             title = o.optString("title"),
                             subtitle = o.optString("subtitle"),
                             accentHex = o.optString("accent_hex").ifBlank { o.optString("accent", "#06B6D4") },
+                            qrUrl = o.optString("qr_url").ifBlank { o.optString("qrUrl") }.trim(),
+                            qrCaption = o.optString("qr_caption").ifBlank { o.optString("qrCaption") }.trim(),
                         ),
                     )
                 }

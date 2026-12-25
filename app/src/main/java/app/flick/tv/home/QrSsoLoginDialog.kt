@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -223,7 +224,12 @@ fun QrSsoLoginDialog(
             ) {
                 when {
                     connectedUser != null -> Icon(Icons.Default.CheckCircle, "Connected", tint = Color(0xFF16A34A), modifier = Modifier.size(96.dp))
-                    qrBitmap != null -> Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "QR Sign-In", modifier = Modifier.fillMaxSize())
+                    qrBitmap != null -> Image(
+                        bitmap = qrBitmap.asImageBitmap(),
+                        contentDescription = "QR Sign-In",
+                        filterQuality = FilterQuality.None,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                     else -> Icon(Icons.Default.QrCode2, "QR", tint = Color(0xFF334155), modifier = Modifier.size(96.dp))
                 }
             }

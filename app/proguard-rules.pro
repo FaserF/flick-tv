@@ -16,6 +16,8 @@
 -keep class dadb.** { *; }
 -keep class org.eclipse.paho.** { *; }
 -dontwarn org.eclipse.paho.**
+# ZXing QR code encoder used for SSO pairing, SmartFeed, and Antigravity QR codes.
+-keep class com.google.zxing.** { *; }
 # Optional desktop JavaBeans API referenced by Rhino JSON converter.
 -dontwarn java.beans.**
 # Embedded Spotify Connect (librespot-java) & Android AudioTrack Sink (loaded by class name)

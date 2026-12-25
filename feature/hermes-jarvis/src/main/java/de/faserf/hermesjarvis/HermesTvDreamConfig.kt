@@ -25,7 +25,15 @@ import java.security.MessageDigest
 
 data class TvDreamWallpaper(val url: String, val title: String, val source: String, val author: String = "")
 data class TvDreamHourlyForecast(val time: String, val icon: String, val temp: String)
-data class TvDreamInsightCard(val category: String, val icon: String, val title: String, val subtitle: String, val accentHex: String = "#06B6D4")
+data class TvDreamInsightCard(
+    val category: String,
+    val icon: String,
+    val title: String,
+    val subtitle: String,
+    val accentHex: String = "#06B6D4",
+    val qrUrl: String = "",
+    val qrCaption: String = "",
+)
 
 data class TvDreamSettings(
     val intervalSeconds: Int = 60,

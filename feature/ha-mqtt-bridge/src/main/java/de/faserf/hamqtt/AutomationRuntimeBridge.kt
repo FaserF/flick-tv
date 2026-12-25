@@ -117,6 +117,35 @@ object AutomationRuntimeBridge {
         evaluateAsync(AutomationEvent(incomingCall = incomingCall, smsText = smsText, hourOfDay = currentHour()))
     }
 
+    fun dispatchCustomBroadcast(action: String) {
+        if (action.isBlank()) return
+        evaluateAsync(AutomationEvent(shortcutOrNfcId = action, hourOfDay = currentHour()))
+    }
+
+    suspend fun autoGrantAllPermissions(isFullFleet: Boolean = false): Map<String, Boolean> {
+        val ctx = appContext ?: return emptyMap()
+        val cfg = configStore?.current
+        val cmds = PermissionsHealthInspector.buildAutoGrantCommands(
+            packageName = ctx.packageName,
+            accessibilityServiceComponent = "${ctx.packageName}/${LauncherAccessibilityService::class.java.name}",
+            notificationListenerComponent = "${ctx.packageName}/${LauncherNotificationListenerService::class.java.name}",
+            isFullFleet = isFullFleet,
+        )
+        val out = linkedMapOf<String, Boolean>()
+        for (cmd in cmds) {
+            val res = PrivilegeCommandExecutor.execute(
+                context = ctx,
+                command = cmd,
+                preferredMode = PrivilegeMode.AUTO,
+                adbClient = adbClient,
+                adbHost = cfg?.localAdbHost?.ifBlank { "127.0.0.1" } ?: "127.0.0.1",
+                adbPort = cfg?.localAdbPort?.takeIf { it > 0 } ?: 5555,
+            )
+            out[cmd] = res.succeeded
+        }
+        return out
+    }
+
     suspend fun autoGrantTvPermissions(): Map<String, Boolean> {
         val ctx = appContext ?: return emptyMap()
         val adb = adbClient ?: return emptyMap()
