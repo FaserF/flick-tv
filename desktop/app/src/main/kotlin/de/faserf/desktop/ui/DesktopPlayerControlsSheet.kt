@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingPanel
@@ -233,6 +234,9 @@ fun DesktopPlayerControlsSheet(
     }
 }
 
+/** `true` when hosted by native `compose-dcomp-host`, where Skiko's AWT `LocalInteropContainer` is absent. */
+internal val LocalDirectCompositionHost = staticCompositionLocalOf { false }
+
 internal fun resolveNativeCanvasHwnd(canvas: Canvas): Long = runCatching {
     if (!canvas.isDisplayable) 0L else Native.getComponentID(canvas)
 }.getOrDefault(0L)
@@ -242,6 +246,7 @@ internal fun EmbeddedMpvVideoPlane(
     modifier: Modifier = Modifier,
     onHwndReady: (Long) -> Unit,
 ) {
+    if (LocalDirectCompositionHost.current) return
     var reportedHwnd by remember { mutableStateOf(0L) }
     val canvas = remember {
         object : Canvas() {

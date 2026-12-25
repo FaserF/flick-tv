@@ -125,7 +125,7 @@ fun DesktopPlayerOverlay(
                     dispatchPlayerKeyAction(action, playback, controller, onToggleFullscreen)
                 },
         ) {
-            if (!playback.isAudioOnly && !GraphicsEnvironment.isHeadless()) {
+            if (!playback.isAudioOnly && !GraphicsEnvironment.isHeadless() && !LocalDirectCompositionHost.current) {
                 EmbeddedMpvVideoPlane(
                     modifier = Modifier.fillMaxSize(),
                     onHwndReady = { hwnd -> controller.attachVideoSurface(hwnd) },

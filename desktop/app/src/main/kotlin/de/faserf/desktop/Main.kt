@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.desktop
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -14,6 +15,7 @@ import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopRoute
 import de.faserf.desktop.style.DesktopWallpaperStyleStore
 import de.faserf.desktop.ui.DesktopShell
+import de.faserf.desktop.ui.LocalDirectCompositionHost
 import de.faserf.desktop.windows.DesktopSystemTray
 import de.faserf.desktop.windows.LauncherWindowsSupport
 import de.faserf.desktop.windows.WindowsToastBridge
@@ -186,10 +188,12 @@ fun main(args: Array<String>) {
                 }
             }
 
-            DesktopShell(
-                controller = controller,
-                onToggleFullscreen = { appWindow.toggleFullscreen() },
-            )
+            CompositionLocalProvider(LocalDirectCompositionHost provides true) {
+                DesktopShell(
+                    controller = controller,
+                    onToggleFullscreen = { appWindow.toggleFullscreen() },
+                )
+            }
         }
     } finally {
         runCatching { appScope.cancel() }
