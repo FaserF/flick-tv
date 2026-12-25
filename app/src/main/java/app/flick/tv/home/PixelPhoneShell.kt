@@ -167,6 +167,16 @@ fun PixelPhoneShell(
     val reducedMotion = remember(context) { isReducedMotionEnabled(context) }
     val homeReturn = rememberHomeReturnSpring(reducedMotion = reducedMotion)
     val drawerSettledOpen = drawerMotion.isSettledOpen
+    LaunchedEffect(drawerMotion) {
+        snapshotFlow { drawerMotion.currentFraction() }
+            .distinctUntilChanged()
+            .collect { frac ->
+                if (shouldClearSearchFocusOnClose(frac)) {
+                    focusManager.clearFocus()
+                    keyboard?.hide()
+                }
+            }
+    }
     val editScaleAnim by animateFloatAsState(if (editMode) 0.90f else 1f, FaserfMotion.spatialSnappy(), label = "phone_edit_scale")
     val reachOffsetPx by animateFloatAsState(
         targetValue = if (phoneCfg.oneHandReachability && oneHandPulledDown) screenHeightPx * 0.36f else 0f,
@@ -233,6 +243,7 @@ fun PixelPhoneShell(
         PhoneBottomDockAndQsb(
             dockSlots = workspace.dock, appsByPkg = appsByPkg, predictedApps = predictedApps, badges = badges,
             config = phoneCfg, aiLabel = aiLabel, verticalRail = isRail, editMode = editMode,
+            reducedMotion = reducedMotion,
             onDockBoundsChanged = { dockRootRect = it },
             onLaunchApp = launchWithReveal,
             onLongPressApp = { entry, rect -> oneHandPulledDown = false; popupTarget = PhonePopupTarget(entry, rect) },
@@ -442,6 +453,7 @@ fun PixelPhoneShell(
                     PhoneUniversalSearchDrawer(
                         apps = displayApps, suggestedApps = predictedApps, homeControls = homeControls, badges = badges, config = phoneCfg,
                         motion = drawerMotion, searchQuery = searchQuery, focusSearchTrigger = focusSearchTrigger,
+                        reducedMotion = reducedMotion,
                         onSearchChange = { searchQuery = it },
                         onLaunchApp = { entry, rect -> searchQuery = ""; drawerMotion.close(); launchWithReveal(entry, rect) },
                         onLongPressApp = { entry, rect -> popupTarget = PhonePopupTarget(entry, rect) },

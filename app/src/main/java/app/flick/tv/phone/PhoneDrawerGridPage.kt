@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MIT
 package app.flick.tv.phone
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,21 +32,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.flick.tv.R
 import app.flick.tv.apps.AppEntry
+import de.faserf.designsystem.motion.FaserfMotion
 import de.faserf.feature.pixelai.PixelAppSuggestionsRow
 import de.faserf.hamqtt.PhoneNotificationBadge
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 internal data class DrawerLetterSection(
@@ -113,6 +119,7 @@ internal fun PhoneDrawerGridPage(
     onToggleWorkPause: (() -> Unit)?,
     onHideKeyboard: () -> Unit,
     modifier: Modifier = Modifier,
+    reducedMotion: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     val cols = config.drawerColumns.coerceIn(3, 6)
@@ -131,13 +138,8 @@ internal fun PhoneDrawerGridPage(
     }
     val letters = remember(letterIndex) { letterIndex.keys.toList() }
 
-    // Auto-hide software keyboard as soon as the user scrolls the grid.
-    LaunchedEffect(gridState) {
-        snapshotFlow { gridState.isScrollInProgress }
-            .distinctUntilChanged()
-            .filter { it }
-            .collect { onHideKeyboard() }
-    }
+    // Hide software keyboard only on genuine user drags (never on layout shifts while typing).
+    val hideKeyboardScroll = remember(onHideKeyboard) { createHideKeyboardOnUserScroll(onHideKeyboard) }
 
     // Reset scroll position to top when the active category changes (skip initial render).
     var lastCategory by remember { mutableStateOf(selectedCategory) }
@@ -148,6 +150,8 @@ internal fun PhoneDrawerGridPage(
         }
     }
 
+    val itemAnimMod: Modifier = if (reducedMotion) Modifier else Modifier
+
     Box(modifier = modifier.fillMaxSize()) {
         LazyVerticalGrid(
             state = gridState,
@@ -155,7 +159,7 @@ internal fun PhoneDrawerGridPage(
             contentPadding = PaddingValues(start = 14.dp, end = if (letters.size > 3 && !isSearchMode) 26.dp else 14.dp, top = 6.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(config.iconSpacing.drawerVerticalDp.dp),
             horizontalArrangement = Arrangement.spacedBy(config.iconSpacing.drawerHorizontalDp.dp),
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().nestedScroll(hideKeyboardScroll),
         ) {
             if (showSuggestions) {
                 item(key = "dr_suggestions", span = { GridItemSpan(cols) }) {
@@ -164,6 +168,7 @@ internal fun PhoneDrawerGridPage(
                         allProfileApps = allProfileApps,
                         badges = badges,
                         config = config,
+                        reducedMotion = reducedMotion,
                         onLaunchApp = { entry, rect -> onHideKeyboard(); onLaunchApp(entry, rect) },
                         onLongPressApp = onLongPressApp,
                     )
@@ -176,6 +181,7 @@ internal fun PhoneDrawerGridPage(
                         categories = availableCategories,
                         selectedCategory = selectedCategory,
                         onSelect = onSelectCategory,
+                        reducedMotion = reducedMotion,
                         modifier = Modifier.padding(top = if (showSuggestions) 2.dp else 0.dp, bottom = 2.dp),
                     )
                 }
@@ -206,6 +212,11 @@ internal fun PhoneDrawerGridPage(
                         )
                     }
                     items(section.apps, key = { "dr_${it.userSerial}_${it.packageName}" }) { entry ->
+                        val animMod = if (reducedMotion) itemAnimMod else Modifier.animateItem(
+                            fadeInSpec = FaserfMotion.fastTween(),
+                            placementSpec = FaserfMotion.spatialSnappy(),
+                            fadeOutSpec = FaserfMotion.fastTween(),
+                        )
                         PhoneAdaptiveIconTile(
                             entry = entry,
                             config = config,
@@ -215,11 +226,17 @@ internal fun PhoneDrawerGridPage(
                             labelColor = MaterialTheme.colorScheme.onSurface,
                             onClick = { rect -> onHideKeyboard(); onLaunchApp(entry, rect) },
                             onLongClick = { rect -> onLongPressApp(entry, rect) },
+                            modifier = animMod,
                         )
                     }
                 }
             } else {
                 items(apps, key = { "dr_${it.userSerial}_${it.packageName}" }) { entry ->
+                    val animMod = if (reducedMotion) itemAnimMod else Modifier.animateItem(
+                        fadeInSpec = FaserfMotion.fastTween(),
+                        placementSpec = FaserfMotion.spatialSnappy(),
+                        fadeOutSpec = FaserfMotion.fastTween(),
+                    )
                     PhoneAdaptiveIconTile(
                         entry = entry,
                         config = config,
@@ -229,25 +246,47 @@ internal fun PhoneDrawerGridPage(
                         labelColor = MaterialTheme.colorScheme.onSurface,
                         onClick = { rect -> onHideKeyboard(); onLaunchApp(entry, rect) },
                         onLongClick = { rect -> onLongPressApp(entry, rect) },
+                        modifier = animMod,
                     )
                 }
             }
 
             if (!isSearchMode && !isWorkPage && hasPrivateVault) {
                 item(key = "private_space_card", span = { GridItemSpan(cols) }) {
-                    PrivateSpaceHeaderCard(unlocked = privateUnlocked, onToggle = onTogglePrivateVault)
+                    PrivateSpaceHeaderCard(
+                        unlocked = privateUnlocked,
+                        reducedMotion = reducedMotion,
+                        onToggle = onTogglePrivateVault,
+                    )
                 }
-                if (privateUnlocked) {
-                    items(privateApps, key = { "priv_${it.userSerial}_${it.packageName}" }) { entry ->
-                        PhoneAdaptiveIconTile(
-                            entry = entry,
-                            config = config,
-                            showLabel = config.showDrawerLabels,
-                            fillCellWidth = true,
-                            labelColor = MaterialTheme.colorScheme.onSurface,
-                            onClick = { rect -> onHideKeyboard(); onLaunchApp(entry, rect) },
-                            onLongClick = { rect -> onLongPressApp(entry, rect) },
-                        )
+                item(key = "private_space_apps", span = { GridItemSpan(cols) }) {
+                    AnimatedVisibility(
+                        visible = privateUnlocked && privateApps.isNotEmpty(),
+                        enter = if (reducedMotion) fadeIn(snap()) else expandVertically(FaserfMotion.spatialSnappy()) + fadeIn(FaserfMotion.fastTween()),
+                        exit = if (reducedMotion) fadeOut(snap()) else shrinkVertically(FaserfMotion.fastTween()) + fadeOut(FaserfMotion.fastTween()),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(config.iconSpacing.drawerVerticalDp.dp)) {
+                            privateApps.chunked(cols).forEach { rowApps ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(config.iconSpacing.drawerHorizontalDp.dp),
+                                ) {
+                                    rowApps.forEach { entry ->
+                                        PhoneAdaptiveIconTile(
+                                            entry = entry,
+                                            config = config,
+                                            showLabel = config.showDrawerLabels,
+                                            fillCellWidth = true,
+                                            labelColor = MaterialTheme.colorScheme.onSurface,
+                                            onClick = { rect -> onHideKeyboard(); onLaunchApp(entry, rect) },
+                                            onLongClick = { rect -> onLongPressApp(entry, rect) },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                    repeat(cols - rowApps.size) { Box(Modifier.weight(1f)) }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -257,6 +296,7 @@ internal fun PhoneDrawerGridPage(
                     PhoneDrawerWorkPauseBanner(
                         isPaused = workProfile.isQuietModeEnabled,
                         onToggle = onToggleWorkPause,
+                        reducedMotion = reducedMotion,
                     )
                 }
             }
@@ -280,11 +320,17 @@ private fun DrawerSuggestedSection(
     allProfileApps: List<AppEntry>,
     badges: Map<String, PhoneNotificationBadge>,
     config: PhoneLauncherConfig,
+    reducedMotion: Boolean,
     onLaunchApp: (AppEntry, Rect?) -> Unit,
     onLongPressApp: (AppEntry, Rect?) -> Unit,
 ) {
     if (suggestedApps.isNotEmpty()) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(
+            modifier = Modifier.animateContentSize(
+                animationSpec = if (reducedMotion) snap() else FaserfMotion.spatialSnappy(),
+            ),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             Text(
                 text = stringResource(R.string.phone_drawer_suggested),
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),

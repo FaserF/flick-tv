@@ -1,0 +1,38 @@
+name: android_drawer_search
+description: Verify Phone App Drawer bottom search bar stays anchored above keyboard with scrollable results
+platform: android
+steps:
+  - action:
+      id: profile.select
+      args:
+        profile: phone
+  - navigate:
+      route: home
+  - snapshot:
+      name: drawer_search_home
+  - swipe:
+      direction: up
+      distance: 0.55
+  - wait_for:
+      test_tag: drawer/browse_pager
+      timeout_ms: 5000
+  - tap:
+      test_tag: drawer/search_input
+  - type:
+      test_tag: drawer/search_input
+      text: "set"
+  - wait_for:
+      test_tag: drawer/search_results
+      timeout_ms: 5000
+  - snapshot:
+      name: drawer_search_typing
+  - tap:
+      test_tag: drawer/search_clear
+  - wait_for:
+      test_tag: drawer/browse_pager
+      timeout_ms: 5000
+  - tap:
+      test_tag: drawer/search_clear
+  - expect_no_crash:
+      tail: 150
+      level: error

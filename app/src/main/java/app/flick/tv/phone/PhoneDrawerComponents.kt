@@ -1,8 +1,18 @@
 // SPDX-License-Identifier: MIT
 package app.flick.tv.phone
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,17 +36,13 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Shortcut
 import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material.icons.rounded.WorkOff
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,11 +57,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -64,11 +69,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.flick.tv.R
-import app.flick.tv.homeassistant.HaControl
-import de.faserf.plugin.PluginSearchHit
+import de.faserf.designsystem.motion.FaserfMotion
 import kotlin.math.roundToInt
 
-/** Monet-tinted Pixel Launcher search pill with focus ring and clear/close trailing action. */
+/** Monet-tinted Pixel Launcher search pill with focus lift/ring, live search indicator, and clear/close morph. */
 @Composable
 internal fun PhoneDrawerSearchPill(
     query: String,
@@ -77,34 +81,75 @@ internal fun PhoneDrawerSearchPill(
     onSubmit: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    isLiveSearching: Boolean = false,
+    reducedMotion: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
     val ringColor by animateColorAsState(
-        targetValue = if (focused) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+        targetValue = if (focused) MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
         else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f),
-        animationSpec = tween(durationMillis = 160),
+        animationSpec = if (reducedMotion) snap() else FaserfMotion.fastTween(),
         label = "searchFocusRing",
+    )
+    val pillScale by animateFloatAsState(
+        targetValue = if (focused && !reducedMotion) 1.015f else 1f,
+        animationSpec = if (reducedMotion) snap() else FaserfMotion.spatialSnappy(),
+        label = "searchFocusScale",
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = if (reducedMotion) snap() else FaserfMotion.fastTween(),
+        label = "searchIconTint",
     )
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(50.dp)
+            .graphicsLayer {
+                scaleX = pillScale
+                scaleY = pillScale
+            }
             .clip(RoundedCornerShape(999.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f))
             .border(1.dp, ringColor, RoundedCornerShape(999.dp))
             .padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(
-            imageVector = Icons.Rounded.Search,
-            contentDescription = null,
-            tint = if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
-        )
+        AnimatedContent(
+            targetState = isLiveSearching,
+            transitionSpec = {
+                if (reducedMotion) {
+                    fadeIn(snap()) togetherWith fadeOut(snap())
+                } else {
+                    (fadeIn(FaserfMotion.fastTween()) + scaleIn(FaserfMotion.spatialSnappy(), initialScale = 0.75f)) togetherWith
+                        (fadeOut(FaserfMotion.fastTween()) + scaleOut(FaserfMotion.fastTween(), targetScale = 0.75f))
+                }
+            },
+            label = "searchLeadingIconMorph",
+        ) { loading ->
+            if (loading) {
+                CircularProgressIndicator(
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
         Box(modifier = Modifier.weight(1f)) {
-            if (query.isEmpty()) {
+            AnimatedVisibility(
+                visible = query.isEmpty(),
+                enter = if (reducedMotion) fadeIn(snap()) else fadeIn(FaserfMotion.fastTween()),
+                exit = if (reducedMotion) fadeOut(snap()) else fadeOut(FaserfMotion.fastTween()),
+            ) {
                 Text(
                     text = stringResource(R.string.phone_search_hint),
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
@@ -124,26 +169,47 @@ internal fun PhoneDrawerSearchPill(
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester)
-                    .onFocusChanged { focused = it.isFocused },
+                    .onFocusChanged { focused = it.isFocused }
+                    .testTag("drawer/search_input"),
             )
         }
+        val clearBg by animateColorAsState(
+            targetValue = if (query.isNotEmpty()) MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.78f)
+            else Color.Transparent,
+            animationSpec = if (reducedMotion) snap() else FaserfMotion.fastTween(),
+            label = "searchTrailingBg",
+        )
         Box(
             modifier = Modifier
                 .size(34.dp)
+                .pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.90f)
                 .clip(CircleShape)
-                .background(
-                    if (query.isNotEmpty()) MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f)
-                    else Color.Transparent,
-                )
-                .clickable { if (query.isNotEmpty()) onQueryChange("") else onClose() },
+                .background(clearBg)
+                .clickable { if (query.isNotEmpty()) onQueryChange("") else onClose() }
+                .testTag("drawer/search_clear"),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Close,
-                contentDescription = stringResource(if (query.isNotEmpty()) R.string.phone_search_clear else R.string.phone_search_close),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
-            )
+            AnimatedContent(
+                targetState = query.isNotEmpty(),
+                transitionSpec = {
+                    if (reducedMotion) {
+                        fadeIn(snap()) togetherWith fadeOut(snap())
+                    } else {
+                        (scaleIn(FaserfMotion.spatialSnappy(), initialScale = 0.7f) + fadeIn(FaserfMotion.fastTween())) togetherWith
+                            (scaleOut(FaserfMotion.fastTween(), targetScale = 0.7f) + fadeOut(FaserfMotion.fastTween()))
+                    }
+                },
+                label = "searchTrailingIconMorph",
+            ) { hasQuery ->
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = stringResource(if (hasQuery) R.string.phone_search_clear else R.string.phone_search_close),
+                    tint = if (hasQuery) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .graphicsLayer { rotationZ = if (hasQuery) 0f else 90f },
+                )
+            }
         }
     }
 }
@@ -229,24 +295,35 @@ internal fun PhoneDrawerCategoryStrip(
     selectedCategory: PhoneAppCategory,
     onSelect: (PhoneAppCategory) -> Unit,
     modifier: Modifier = Modifier,
+    reducedMotion: Boolean = false,
 ) {
     val view = LocalView.current
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .animateContentSize(animationSpec = if (reducedMotion) snap() else FaserfMotion.spatialSnappy())
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         categories.forEach { cat ->
             val active = cat == selectedCategory
-            val bg = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-            else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.42f)
-            val fg = if (active) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f)
+            val bg by animateColorAsState(
+                targetValue = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.42f),
+                animationSpec = if (reducedMotion) snap() else FaserfMotion.fastTween(),
+                label = "catChipBg",
+            )
+            val fg by animateColorAsState(
+                targetValue = if (active) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f),
+                animationSpec = if (reducedMotion) snap() else FaserfMotion.fastTween(),
+                label = "catChipFg",
+            )
             Box(
                 modifier = Modifier
                     .height(26.dp)
+                    .pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.94f)
                     .clip(RoundedCornerShape(999.dp))
                     .background(bg)
                     .clickable {
@@ -274,11 +351,13 @@ internal fun PhoneDrawerWorkPauseBanner(
     isPaused: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    reducedMotion: Boolean = false,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(top = 8.dp)
+            .pressScaleBounce(reducedMotion = reducedMotion)
             .clip(RoundedCornerShape(20.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f))
             .clickable(onClick = onToggle)
@@ -299,99 +378,6 @@ internal fun PhoneDrawerWorkPauseBanner(
             fontWeight = FontWeight.Medium,
             modifier = Modifier.weight(1f),
         )
-    }
-}
-
-/** Inline math, Home Assistant toggles, contacts, shortcuts, and plugin search rows. */
-@Composable
-internal fun PhoneDrawerSearchExtras(
-    searchResults: PhoneSearchResults,
-    contactMatches: List<PhoneContactMatch>,
-    shortcutMatches: List<PhoneShortcutMatch>,
-    pluginHits: List<PluginSearchHit>,
-    onToggleHaControl: (HaControl) -> Unit,
-    onHideKeyboard: () -> Unit,
-    onOpenPluginHit: ((PluginSearchHit) -> Unit)?,
-) {
-    val context = LocalContext.current
-    val view = LocalView.current
-    val clipboard = LocalClipboardManager.current
-
-    searchResults.mathResult?.let { res ->
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.78f))
-                .clickable {
-                    clipboard.setText(AnnotatedString(res))
-                    PhoneHaptics.confirm(view)
-                }
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Icon(Icons.Rounded.Calculate, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-            Text("= $res", color = MaterialTheme.colorScheme.onSecondaryContainer, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text(stringResource(R.string.phone_search_tap_copy), color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.72f), fontSize = 11.sp)
-        }
-    }
-    searchResults.haControls.forEach { ctrl ->
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.68f))
-                .padding(horizontal = 14.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Icon(Icons.Rounded.Lightbulb, null, tint = if (ctrl.state == "on") Color(0xFFFDE047) else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-            Text(ctrl.name, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Switch(checked = ctrl.state == "on", onCheckedChange = { onToggleHaControl(ctrl) })
-        }
-    }
-    contactMatches.forEach { contact ->
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f))
-                .clickable {
-                    onHideKeyboard()
-                    LocalCalendarAndContactsProvider.openContact(context, contact)
-                }
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Icon(Icons.Rounded.Person, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-            Text(contact.displayName, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-    shortcutMatches.forEach { sc ->
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f))
-                .clickable {
-                    onHideKeyboard()
-                    PhoneShortcuts.launchPinned(context, sc.packageName, sc.shortcutId, sc.intentUri, view)
-                }
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Icon(Icons.Rounded.Shortcut, null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp))
-            Text(sc.label, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-    if (pluginHits.isNotEmpty()) {
-        PhonePluginSearchHitsList(pluginHits) { hit ->
-            onHideKeyboard()
-            onOpenPluginHit?.invoke(hit)
-        }
     }
 }
 

@@ -4,17 +4,20 @@ package app.flick.tv.phone
 import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -24,9 +27,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -47,17 +47,20 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.flick.tv.R
 import app.flick.tv.apps.AppEntry
 import app.flick.tv.homeassistant.HaControl
+import de.faserf.designsystem.motion.FaserfMotion
 import de.faserf.hamqtt.PhoneNotificationBadge
 import de.faserf.plugin.PluginSearchHit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -65,11 +68,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * 120Hz Pixel-style All Apps Drawer & Universal Search:
- * - Swipeable Personal ↔ Work `HorizontalPager` with smooth sliding segment indicator
- * - Zero-hardcode hybrid app categorization (`ApplicationInfo.category` + `PackageManager` capabilities + optional AI)
- * - Scrolling Suggested Apps row, ultra-compact category micro-chips, grouped A–Z headers, finger-tracking scroller
+ * - Single permanently-mounted bottom search bar riding smoothly above the IME (never recreated!)
+ * - Animated Browse <-> Search transition via `AnimatedContent` + `FaserfMotion`
+ * - Scrollable Universal Search feed (apps, math, HA toggles, live cards, contacts, shortcuts, plugins)
+ * - Swipeable Personal <-> Work `HorizontalPager` with sliding segment indicator
  * - Biometric / Device-Credential Private Space vault footer & Work quiet-mode banner
- * - Universal Search (Apps, Math, HA toggles, Contacts, Shortcuts, Plugins, Web, AI) with `imePadding()`
  */
 @Composable
 fun PhoneUniversalSearchDrawer(
@@ -88,6 +91,7 @@ fun PhoneUniversalSearchDrawer(
     onAskAi: (String) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    reducedMotion: Boolean = false,
     pluginSearchProvider: (suspend (String) -> List<PluginSearchHit>)? = null,
     onOpenPluginHit: ((PluginSearchHit) -> Unit)? = null,
     ecoCfg: de.faserf.common.FaserfRuntimeConfig = de.faserf.common.FaserfRuntimeConfig(),
@@ -96,6 +100,7 @@ fun PhoneUniversalSearchDrawer(
 ) {
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
     val personalGridState = rememberLazyGridState()
@@ -111,6 +116,7 @@ fun PhoneUniversalSearchDrawer(
     var appSearchHits by remember { mutableStateOf<List<IndexedSearchHit>>(emptyList()) }
     var pluginHits by remember { mutableStateOf<List<PluginSearchHit>>(emptyList()) }
     var liveBundle by remember { mutableStateOf(LiveSearchBundle()) }
+    var isLiveSearching by remember { mutableStateOf(false) }
 
     val capabilities by PhoneAppCategorizer.capabilities.collectAsState()
     val aiOverrides by PhoneAppAiCategorizer.overrides.collectAsState()
@@ -131,7 +137,11 @@ fun PhoneUniversalSearchDrawer(
     }
     LaunchedEffect(personalApps.size) {
         shortcutIndex = withContext(Dispatchers.IO) {
-            personalApps.flatMap { app -> PhoneShortcuts.loadForPackage(context, app.packageName, 3).map { PhoneShortcutMatch(app.packageName, it.id, it.shortLabel.ifBlank { it.longLabel }, it.intentUri) } }.filter { it.label.isNotBlank() }
+            personalApps.flatMap { app ->
+                PhoneShortcuts.loadForPackage(context, app.packageName, 3).map {
+                    PhoneShortcutMatch(app.packageName, it.id, it.shortLabel.ifBlank { it.longLabel }, it.intentUri)
+                }
+            }.filter { it.label.isNotBlank() }
         }
     }
     LaunchedEffect(searchQuery, pluginSearchProvider) {
@@ -142,28 +152,54 @@ fun PhoneUniversalSearchDrawer(
     }
     LaunchedEffect(searchQuery, shortcutIndex) {
         val q = searchQuery.trim()
-        if (q.length < 2) { contactMatches = emptyList(); shortcutMatches = emptyList(); appSearchHits = emptyList(); liveBundle = LiveSearchBundle(); return@LaunchedEffect }
-        delay(90L); val ql = q.lowercase()
+        if (q.length < 2) {
+            contactMatches = emptyList()
+            shortcutMatches = emptyList()
+            appSearchHits = emptyList()
+            liveBundle = LiveSearchBundle()
+            isLiveSearching = false
+            return@LaunchedEffect
+        }
+        delay(90L)
+        val ql = q.lowercase()
         shortcutMatches = shortcutIndex.filter { it.label.lowercase().contains(ql) }.take(4)
         contactMatches = LocalCalendarAndContactsProvider.searchContacts(context, q)
         appSearchHits = PhoneAppSearchIndexer.search(context, q, limit = 6)
         delay(90L)
-        liveBundle = PhoneLiveSearchEngine.searchAll(q, ecoCfg, config)
+        isLiveSearching = true
+        try {
+            liveBundle = PhoneLiveSearchEngine.searchAll(q, ecoCfg, config)
+        } finally {
+            isLiveSearching = false
+        }
     }
     LaunchedEffect(focusSearchTrigger) {
         if (focusSearchTrigger > 0) {
-            val settled = withTimeoutOrNull(450L) { snapshotFlow { motion.isSettledOpen }.first { it } } ?: false
-            if (settled) {
+            val settled = withTimeoutOrNull(900L) { snapshotFlow { motion.isSettledOpen }.first { it } } ?: false
+            if (settled && shouldRequestSearchFocus(motion.currentFraction())) {
                 withFrameNanos {}
                 runCatching { focusRequester.requestFocus() }
                 keyboard?.show()
             }
         }
     }
+    LaunchedEffect(motion) {
+        snapshotFlow { motion.currentFraction() }
+            .distinctUntilChanged()
+            .collect { frac ->
+                if (shouldClearSearchFocusOnClose(frac)) {
+                    focusManager.clearFocus()
+                    keyboard?.hide()
+                }
+            }
+    }
     DisposableEffect(Unit) { onDispose { PhoneAppSearchIndexer.closeSession() } }
 
     val unlockLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        if (res.resultCode == Activity.RESULT_OK) { privateUnlocked = true; privateProfile?.let { PhoneProfileSupport.setProfileQuietMode(context, it.userHandle, false) } }
+        if (res.resultCode == Activity.RESULT_OK) {
+            privateUnlocked = true
+            privateProfile?.let { PhoneProfileSupport.setProfileQuietMode(context, it.userHandle, false) }
+        }
     }
 
     val effectiveOverrides = if (config.drawerAiCategorization) aiOverrides else emptyMap()
@@ -172,7 +208,9 @@ fun PhoneUniversalSearchDrawer(
     val personalCategories = remember(personalApps, resolvedPersonal, config.hiddenPackages) { PhoneAppCategorizer.availableCategories(personalApps.filter { it.packageName !in config.hiddenPackages }, resolvedPersonal) }
     val workCategories = remember(workApps, resolvedWork, config.hiddenPackages) { PhoneAppCategorizer.availableCategories(workApps.filter { it.packageName !in config.hiddenPackages }, resolvedWork) }
     val activeCategories = if (onWorkPage) workCategories else personalCategories
-    LaunchedEffect(activeCategories) { if (selectedCategory != PhoneAppCategory.ALL && selectedCategory !in activeCategories) selectedCategory = PhoneAppCategory.ALL }
+    LaunchedEffect(activeCategories) {
+        if (selectedCategory != PhoneAppCategory.ALL && selectedCategory !in activeCategories) selectedCategory = PhoneAppCategory.ALL
+    }
 
     val personalFiltered = remember(personalApps, selectedCategory, config.hiddenPackages, resolvedPersonal) { PhoneSearchEngine.filterByCategory(personalApps, selectedCategory, config.hiddenPackages, resolvedPersonal) }
     val workFiltered = remember(workApps, selectedCategory, config.hiddenPackages, resolvedWork) { PhoneSearchEngine.filterByCategory(workApps, selectedCategory, config.hiddenPackages, resolvedWork) }
@@ -187,9 +225,6 @@ fun PhoneUniversalSearchDrawer(
     }
 
     val isSearchMode = searchQuery.isNotBlank()
-    val density = LocalDensity.current
-    val isImeVisible = WindowInsets.ime.getBottom(density) > 0
-    val searchAtTop = isImeVisible || isSearchMode
     val activeGridState = when {
         isSearchMode -> searchGridState
         onWorkPage -> workGridState
@@ -207,32 +242,9 @@ fun PhoneUniversalSearchDrawer(
         handleTogglePrivateVault(context, privateProfile, privateUnlocked, { unlockLauncher.launch(it) }) { privateUnlocked = it }
     }
     val toggleWorkPause: (() -> Unit)? = workProfile?.let { wp ->
-        { PhoneProfileSupport.setProfileQuietMode(context, wp.userHandle, !wp.isQuietModeEnabled); scope.launch { profiles = withContext(Dispatchers.IO) { PhoneProfileSupport.listProfiles(context) } } }
-    }
-
-    val searchBarSlot: @Composable () -> Unit = {
-        PhoneDrawerSearchPill(
-            query = searchQuery,
-            focusRequester = focusRequester,
-            onQueryChange = onSearchChange,
-            onSubmit = {
-                val top = searchResults.apps.firstOrNull()
-                if (top != null) { keyboard?.hide(); onLaunchApp(top, null) }
-                else if (searchQuery.isNotBlank()) { keyboard?.hide(); PhoneSystemActions.openWebSearch(context, searchQuery) }
-            },
-            onClose = { keyboard?.hide(); onClose() },
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-    }
-    val profileBarSlot: @Composable () -> Unit = {
-        if (!isSearchMode && hasWorkTab) {
-            PhoneDrawerProfileSegmentBar(
-                pagerState = pagerState,
-                personalLabel = stringResource(R.string.phone_tab_personal),
-                workLabel = stringResource(R.string.phone_tab_work),
-                onSelectPage = { idx -> scope.launch { pagerState.animateScrollToPage(idx) } },
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
+        {
+            PhoneProfileSupport.setProfileQuietMode(context, wp.userHandle, !wp.isQuietModeEnabled)
+            scope.launch { profiles = withContext(Dispatchers.IO) { PhoneProfileSupport.listProfiles(context) } }
         }
     }
 
@@ -246,73 +258,113 @@ fun PhoneUniversalSearchDrawer(
             .navigationBarsPadding()
             .imePadding(),
     ) {
-        Column(modifier = Modifier.fillMaxSize().padding(top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(top = 10.dp, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Box(
                 Modifier.align(Alignment.CenterHorizontally).width(38.dp).height(4.dp)
                     .clip(RoundedCornerShape(999.dp))
                     .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.36f)),
             )
-            if (searchAtTop) {
-                searchBarSlot()
-                profileBarSlot()
-            }
-            if (isSearchMode) {
-                Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PhoneLiveSearchResultsSection(
-                        query = searchQuery.trim(),
-                        bundle = liveBundle,
-                        showStoreSearchChip = config.liveSearchStore && searchQuery.trim().length >= 2,
+
+            AnimatedContent(
+                targetState = isSearchMode,
+                transitionSpec = {
+                    if (reducedMotion) {
+                        fadeIn(snap()) togetherWith fadeOut(snap())
+                    } else {
+                        (fadeIn(FaserfMotion.fastTween()) + slideInVertically(FaserfMotion.spatialSnappy()) { it / 16 }) togetherWith
+                            fadeOut(FaserfMotion.fastTween())
+                    }
+                },
+                label = "drawer_browse_search_mode",
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            ) { searching ->
+                if (searching) {
+                    PhoneDrawerSearchContent(
+                        gridState = searchGridState,
+                        searchQuery = searchQuery,
+                        searchResults = searchResults,
+                        contactMatches = contactMatches,
+                        shortcutMatches = shortcutMatches,
+                        pluginHits = pluginHits,
+                        liveBundle = liveBundle,
+                        badges = badges,
+                        config = config,
+                        reducedMotion = reducedMotion,
+                        onLaunchApp = onLaunchApp,
+                        onLongPressApp = onLongPressApp,
+                        onToggleHaControl = onToggleHaControl,
+                        onOpenPluginHit = onOpenPluginHit,
                         onOpenCinemaItem = { id -> onSearchChange(""); onClose(); onOpenCinemaItem?.invoke(id) },
                         onOpenMusicHub = { onSearchChange(""); onClose(); onOpenMusicHub?.invoke() },
                         onHideKeyboard = { keyboard?.hide() },
                     )
-                    PhoneDrawerSearchExtras(searchResults, contactMatches, shortcutMatches, pluginHits, onToggleHaControl, { keyboard?.hide() }, onOpenPluginHit)
+                } else {
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxSize().testTag("drawer/browse_pager"),
+                    ) { page ->
+                        val pageIsWork = hasWorkTab && page == 1
+                        PhoneDrawerGridPage(
+                            gridState = if (pageIsWork) workGridState else personalGridState,
+                            apps = if (pageIsWork) workFiltered else personalFiltered,
+                            allProfileApps = if (pageIsWork) workApps else personalApps,
+                            suggestedApps = if (pageIsWork) emptyList() else suggestedApps,
+                            availableCategories = if (pageIsWork) workCategories else personalCategories,
+                            selectedCategory = selectedCategory,
+                            badges = badges,
+                            config = config,
+                            isWorkPage = pageIsWork,
+                            isSearchMode = false,
+                            hasPrivateVault = !pageIsWork && (privateProfile != null || privateApps.isNotEmpty()),
+                            privateApps = privateApps,
+                            privateUnlocked = privateUnlocked,
+                            workProfile = if (pageIsWork) workProfile else null,
+                            reducedMotion = reducedMotion,
+                            onSelectCategory = { selectedCategory = it },
+                            onLaunchApp = onLaunchApp,
+                            onLongPressApp = onLongPressApp,
+                            onTogglePrivateVault = togglePrivateVault,
+                            onToggleWorkPause = if (pageIsWork) toggleWorkPause else null,
+                            onHideKeyboard = { keyboard?.hide() },
+                        )
+                    }
                 }
-                PhoneDrawerGridPage(
-                    gridState = searchGridState, apps = searchResults.apps, allProfileApps = searchPool,
-                    suggestedApps = emptyList(), availableCategories = emptyList(), selectedCategory = PhoneAppCategory.ALL,
-                    badges = badges, config = config, isWorkPage = onWorkPage, isSearchMode = true,
-                    hasPrivateVault = false, privateApps = emptyList(), privateUnlocked = false, workProfile = null,
-                    onSelectCategory = {}, onLaunchApp = onLaunchApp, onLongPressApp = onLongPressApp,
-                    onTogglePrivateVault = {}, onToggleWorkPause = null, onHideKeyboard = { keyboard?.hide() },
-                    modifier = Modifier.weight(1f),
+            }
+
+            PhoneDrawerSearchDispatchBar(
+                searchQuery = searchQuery,
+                reducedMotion = reducedMotion,
+                onAskAi = { keyboard?.hide(); onAskAi(searchQuery) },
+                onWebSearch = { keyboard?.hide(); PhoneSystemActions.openWebSearch(context, searchQuery) },
+            )
+
+            if (!isSearchMode && hasWorkTab) {
+                PhoneDrawerProfileSegmentBar(
+                    pagerState = pagerState,
+                    personalLabel = stringResource(R.string.phone_tab_personal),
+                    workLabel = stringResource(R.string.phone_tab_work),
+                    onSelectPage = { idx -> scope.launch { pagerState.animateScrollToPage(idx) } },
+                    modifier = Modifier.padding(horizontal = 16.dp),
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    SearchDispatchPill(Icons.Rounded.AutoAwesome, stringResource(R.string.phone_search_ask_ai, searchQuery), Modifier.weight(1f)) {
-                        keyboard?.hide(); onAskAi(searchQuery)
-                    }
-                    SearchDispatchPill(Icons.Rounded.Search, stringResource(R.string.phone_search_web)) {
-                        keyboard?.hide(); PhoneSystemActions.openWebSearch(context, searchQuery)
-                    }
-                }
-            } else {
-                HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth().weight(1f)) { page ->
-                    val pageIsWork = hasWorkTab && page == 1
-                    PhoneDrawerGridPage(
-                        gridState = if (pageIsWork) workGridState else personalGridState,
-                        apps = if (pageIsWork) workFiltered else personalFiltered,
-                        allProfileApps = if (pageIsWork) workApps else personalApps,
-                        suggestedApps = if (pageIsWork) emptyList() else suggestedApps,
-                        availableCategories = if (pageIsWork) workCategories else personalCategories,
-                        selectedCategory = selectedCategory, badges = badges, config = config,
-                        isWorkPage = pageIsWork, isSearchMode = false,
-                        hasPrivateVault = !pageIsWork && (privateProfile != null || privateApps.isNotEmpty()),
-                        privateApps = privateApps, privateUnlocked = privateUnlocked,
-                        workProfile = if (pageIsWork) workProfile else null,
-                        onSelectCategory = { selectedCategory = it }, onLaunchApp = onLaunchApp,
-                        onLongPressApp = onLongPressApp, onTogglePrivateVault = togglePrivateVault,
-                        onToggleWorkPause = if (pageIsWork) toggleWorkPause else null,
-                        onHideKeyboard = { keyboard?.hide() },
-                    )
-                }
             }
-            if (!searchAtTop) {
-                profileBarSlot()
-                searchBarSlot()
-            }
+
+            PhoneDrawerSearchPill(
+                query = searchQuery,
+                focusRequester = focusRequester,
+                onQueryChange = onSearchChange,
+                onSubmit = {
+                    val top = searchResults.apps.firstOrNull()
+                    if (top != null) { keyboard?.hide(); onLaunchApp(top, null) }
+                    else if (searchQuery.isNotBlank()) { keyboard?.hide(); PhoneSystemActions.openWebSearch(context, searchQuery) }
+                },
+                onClose = { keyboard?.hide(); focusManager.clearFocus(); onClose() },
+                isLiveSearching = isLiveSearching,
+                reducedMotion = reducedMotion,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
         }
     }
 }

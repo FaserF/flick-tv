@@ -72,6 +72,7 @@ fun PhoneBottomDockAndQsb(
     modifier: Modifier = Modifier,
     verticalRail: Boolean = false,
     editMode: Boolean = false,
+    reducedMotion: Boolean = false,
     onDockBoundsChanged: ((Rect) -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -178,6 +179,7 @@ fun PhoneBottomDockAndQsb(
             Box(
                 modifier = Modifier
                     .size(40.dp)
+                    .pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.90f)
                     .clip(CircleShape)
                     .background(Color(0x33FFFFFF))
                     .clickable(onClick = onOpenInstantSearch),
@@ -195,6 +197,7 @@ fun PhoneBottomDockAndQsb(
                 Box(
                     modifier = Modifier
                         .size(40.dp)
+                        .pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.90f)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary)
                         .combinedClickable(onClick = onOpenAi, onLongClick = onLongPressAi),
@@ -249,13 +252,18 @@ fun PhoneBottomDockAndQsb(
             text = "",
             placeholder = stringResource(R.string.phone_qsb_search_placeholder),
             onClick = onOpenInstantSearch,
+            modifier = Modifier.pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.98f),
             leadingIcon = {
                 Icon(Icons.Rounded.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(20.dp))
             },
             trailingActions = {
                 if (config.qsbShowLensQr) {
                     Box(
-                        modifier = Modifier.size(34.dp).clip(CircleShape).clickable(onClick = launchRealLens),
+                        modifier = Modifier
+                            .size(34.dp)
+                            .pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.88f)
+                            .clip(CircleShape)
+                            .clickable(onClick = launchRealLens),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(Icons.Rounded.CenterFocusWeak, contentDescription = "Google Lens", tint = FaserfDarkColors.Text, modifier = Modifier.size(20.dp))
@@ -263,7 +271,11 @@ fun PhoneBottomDockAndQsb(
                 }
                 if (config.qsbShowVoice) {
                     Box(
-                        modifier = Modifier.size(34.dp).clip(CircleShape).clickable(onClick = onOpenVoice),
+                        modifier = Modifier
+                            .size(34.dp)
+                            .pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.88f)
+                            .clip(CircleShape)
+                            .clickable(onClick = onOpenVoice),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(Icons.Rounded.Mic, contentDescription = "Voice", tint = FaserfDarkColors.Text, modifier = Modifier.size(20.dp))
@@ -273,6 +285,7 @@ fun PhoneBottomDockAndQsb(
                     Box(
                         modifier = Modifier
                             .size(36.dp)
+                            .pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.88f)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primary)
                             .combinedClickable(onClick = onOpenAi, onLongClick = onLongPressAi),

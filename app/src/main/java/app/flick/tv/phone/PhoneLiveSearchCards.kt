@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: MIT
 package app.flick.tv.phone
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -35,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import de.faserf.designsystem.motion.FaserfMotion
 
 /**
  * Grouped Material You live result cards inside Universal Search:
@@ -49,14 +56,17 @@ internal fun PhoneLiveSearchResultsSection(
     onOpenMusicHub: () -> Unit,
     onHideKeyboard: () -> Unit,
     modifier: Modifier = Modifier,
+    reducedMotion: Boolean = false,
 ) {
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
     if (bundle.isEmpty && !showStoreSearchChip) return
+    val enterAnim = if (reducedMotion) fadeIn(snap()) else fadeIn(FaserfMotion.fastTween()) + expandVertically(FaserfMotion.spatialSnappy())
+    val exitAnim = if (reducedMotion) fadeOut(snap()) else fadeOut(FaserfMotion.fastTween()) + shrinkVertically(FaserfMotion.fastTween())
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Google live autocomplete chips
-        if (bundle.googleSuggestions.isNotEmpty()) {
+        AnimatedVisibility(visible = bundle.googleSuggestions.isNotEmpty(), enter = enterAnim, exit = exitAnim) {
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -64,6 +74,7 @@ internal fun PhoneLiveSearchResultsSection(
                 bundle.googleSuggestions.forEach { suggestion ->
                     Row(
                         modifier = Modifier
+                            .pressScaleBounce(reducedMotion = reducedMotion)
                             .clip(RoundedCornerShape(999.dp))
                             .background(scheme.surfaceContainerHigh.copy(alpha = 0.90f))
                             .clickable {
@@ -82,7 +93,7 @@ internal fun PhoneLiveSearchResultsSection(
         }
 
         // Jellyfin / Spotify / Music Hub cards
-        if (bundle.mediaHits.isNotEmpty()) {
+        AnimatedVisibility(visible = bundle.mediaHits.isNotEmpty(), enter = enterAnim, exit = exitAnim) {
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -91,6 +102,7 @@ internal fun PhoneLiveSearchResultsSection(
                     Row(
                         modifier = Modifier
                             .width(176.dp)
+                            .pressScaleBounce(reducedMotion = reducedMotion)
                             .clip(RoundedCornerShape(16.dp))
                             .background(scheme.secondaryContainer.copy(alpha = 0.85f))
                             .clickable {
@@ -139,7 +151,7 @@ internal fun PhoneLiveSearchResultsSection(
         }
 
         // Aurora Store / F-Droid cards + quick store search pill
-        if (bundle.storeHits.isNotEmpty() || showStoreSearchChip) {
+        AnimatedVisibility(visible = bundle.storeHits.isNotEmpty() || showStoreSearchChip, enter = enterAnim, exit = exitAnim) {
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -150,6 +162,7 @@ internal fun PhoneLiveSearchResultsSection(
                         modifier = Modifier
                             .width(172.dp)
                             .height(50.dp)
+                            .pressScaleBounce(reducedMotion = reducedMotion)
                             .clip(RoundedCornerShape(14.dp))
                             .background(scheme.surfaceContainerHigh.copy(alpha = 0.92f))
                             .clickable {
@@ -179,6 +192,7 @@ internal fun PhoneLiveSearchResultsSection(
                 if (showStoreSearchChip) {
                     Row(
                         modifier = Modifier
+                            .pressScaleBounce(reducedMotion = reducedMotion)
                             .clip(RoundedCornerShape(999.dp))
                             .background(scheme.primaryContainer)
                             .clickable {

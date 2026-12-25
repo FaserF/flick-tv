@@ -281,6 +281,7 @@
     <string name="phone_search_close">Close</string>
     <string name="phone_search_ask_ai">Ask AI: \"%1$s\"</string>
     <string name="phone_search_web">Web</string>
+    <string name="phone_search_no_results">No matching results</string>
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
     <string name="handoff_pin_code">PIN / Code</string>
