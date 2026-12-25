@@ -21,14 +21,14 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from hermes_hub import (
+from hermes_hub import (  # noqa: E402
     mobile_link_events,
     mobile_link_helpers,
     pg_pool,
     pwa_inspector,
     voice_talker,
 )
-from media_hub import routes_ha_bridge
+from media_hub import routes_ha_bridge  # noqa: E402
 
 
 class _FakeSock:
