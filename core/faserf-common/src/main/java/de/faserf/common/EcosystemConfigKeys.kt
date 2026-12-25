@@ -119,6 +119,13 @@ object EcosystemConfigKeys {
         SettingSpec("google_home_gemini_voice_enabled", SettingType.Bool, "true", description = "Enable Gemini for Home voice and natural-language control", store = "ecosystem"),
         SettingSpec("google_home_source_mode", SettingType.String, "merged", description = "Smart home source filter: merged, google_home, or home_assistant", store = "ecosystem"),
         SettingSpec("plugin_auto_sync_enabled", SettingType.Bool, "true", description = "Keep plugins and audio extensions synced via Launcher Login", store = "ecosystem"),
+        SettingSpec("virtual_android_enabled", SettingType.Bool, "false", description = "Enable opt-in Virtual Android remote smartphone integration", store = "ecosystem"),
+        SettingSpec("virtual_android_url", SettingType.String, "", description = "Virtual Android PWA base URL (e.g. https://your-android.example.com)", store = "ecosystem"),
+        SettingSpec("virtual_android_api_token", SettingType.String, "", secret = true, description = "Bearer token for Virtual Android /api/v1/* endpoints", store = "ecosystem"),
+        SettingSpec("virtual_android_notifications_enabled", SettingType.Bool, "false", description = "Mirror allowlisted Virtual Android notifications natively", store = "ecosystem"),
+        SettingSpec("virtual_android_notification_allowlist", SettingType.String, "", description = "Comma-separated package names allowed for notification mirroring", store = "ecosystem"),
+        SettingSpec("virtual_android_poll_interval_seconds", SettingType.Int, "30", 15.0, 600.0, description = "Background poll interval in seconds for Virtual Android notifications", store = "ecosystem"),
+        SettingSpec("virtual_android_mail_hub_badge_enabled", SettingType.Bool, "true", description = "Show Home Assistant mail_hub keepalive & unread badge", store = "ecosystem"),
     ) + ModularMediaNavConfig.SPECS + RecommendationConfig.SPECS + DynamicWallpaperConfig.SPECS + LauncherSoundscapeConfig.SPECS
 
     private val byKey: Map<String, SettingSpec> = SPECS.associateBy { it.key }
@@ -234,6 +241,13 @@ object EcosystemConfigKeys {
         "google_home_gemini_voice_enabled" -> c.googleHomeGeminiVoiceEnabled
         "google_home_source_mode" -> c.googleHomeSourceMode
         "plugin_auto_sync_enabled" -> c.pluginAutoSyncEnabled
+        "virtual_android_enabled" -> c.virtualAndroidEnabled
+        "virtual_android_url" -> c.virtualAndroidUrl
+        "virtual_android_api_token" -> c.virtualAndroidApiToken
+        "virtual_android_notifications_enabled" -> c.virtualAndroidNotificationsEnabled
+        "virtual_android_notification_allowlist" -> c.virtualAndroidNotificationAllowlist
+        "virtual_android_poll_interval_seconds" -> c.virtualAndroidPollIntervalSeconds
+        "virtual_android_mail_hub_badge_enabled" -> c.virtualAndroidMailHubBadgeEnabled
         else -> ModularMediaNavConfig.getValue(c.modularNav, key)
             ?: RecommendationConfig.getValue(c.recommendation, key)
             ?: DynamicWallpaperConfig.getValue(c.dynamicWallpaper, key)

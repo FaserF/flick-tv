@@ -186,6 +186,11 @@ internal fun buildPhoneUniversalSearchEngine(
             ecosystem = ecosystem,
             onCloseDrawer = onCloseDrawer,
         ),
+        PhoneVirtualAndroidSearchProvider(
+            cfgProvider = ecoCfgProvider,
+            ecosystem = ecosystem,
+            onCloseDrawer = onCloseDrawer,
+        ),
         PhonePaperlessSearchProvider(
             context = context,
             cfgProvider = ecoCfgProvider,

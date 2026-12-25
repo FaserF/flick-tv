@@ -200,6 +200,8 @@ private data class VirtualAppMeta(
             "streaming_hub", "streaming" -> VirtualAppMeta("Media", R.drawable.ic_virtual_cinema, 0xFF1E1B4B.toInt())
             "messaging_hub", "messaging", "messages" -> VirtualAppMeta("Messages", R.drawable.ic_virtual_messaging, 0xFF0C4A6E.toInt())
             "google_home", "googlehome" -> VirtualAppMeta("Google Home", R.drawable.ic_virtual_google_home, 0xFF1E3A8A.toInt())
+            VirtualAppRegistry.CORE_VIRTUAL_ANDROID, "virtual-android", "cloud_android", "cloud-android" ->
+                VirtualAppMeta("Virtual Android", R.drawable.ic_virtual_android, 0xFF1E3A8A.toInt())
             "agents", "agy", "antigravity", "agy_headless", "coding_fleet" -> VirtualAppMeta("Antigravity", R.drawable.ic_virtual_agents, 0xFF151924.toInt())
             "notification_blocker", "notif_blocker" -> VirtualAppMeta("Notification Blocker", R.drawable.ic_virtual_settings, 0xFF0F172A.toInt())
             "private_dns", "privatedns", "dns" -> VirtualAppMeta("Private DNS", R.drawable.ic_virtual_settings, 0xFF0F172A.toInt())
@@ -226,6 +228,11 @@ private data class VirtualAppMeta(
             "streaming_hub", "streaming" -> EcosystemOverlay.Media(initialTab = "discover")
             "messaging_hub", "messaging", "messages" -> EcosystemOverlay.MessagingHub()
             "google_home", "googlehome" -> EcosystemOverlay.GoogleHome()
+            VirtualAppRegistry.CORE_VIRTUAL_ANDROID, "virtual-android", "cloud_android", "cloud-android" ->
+                EcosystemOverlay.VirtualAndroid(
+                    initialPackage = intent?.getStringExtra("pkg"),
+                    initialTab = intent?.getStringExtra("tab"),
+                )
             "agents", "agy", "antigravity", "agy_headless", "coding_fleet" -> EcosystemOverlay.Agents()
             "notification_blocker", "notif_blocker" -> EcosystemOverlay.NotificationBlocker
             "ai_notifications", "ai-notifications", "notif_hub", "notification_hub" -> EcosystemOverlay.AiNotificationHub()

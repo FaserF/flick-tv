@@ -176,6 +176,13 @@ class EcosystemConfigStore(context: Context) {
         googleHomeGeminiVoiceEnabled = prefs.getBoolean("google_home_gemini_voice_enabled", true),
         googleHomeSourceMode = prefs.getString("google_home_source_mode", "merged").orEmpty().ifBlank { "merged" },
         pluginAutoSyncEnabled = prefs.getBoolean("plugin_auto_sync_enabled", true),
+        virtualAndroidEnabled = prefs.getBoolean("virtual_android_enabled", false),
+        virtualAndroidUrl = prefs.getString("virtual_android_url", "").orEmpty(),
+        virtualAndroidApiToken = prefs.getString("virtual_android_api_token", "").orEmpty(),
+        virtualAndroidNotificationsEnabled = prefs.getBoolean("virtual_android_notifications_enabled", false),
+        virtualAndroidNotificationAllowlist = prefs.getString("virtual_android_notification_allowlist", "").orEmpty(),
+        virtualAndroidPollIntervalSeconds = prefs.getInt("virtual_android_poll_interval_seconds", 30).coerceIn(15, 600),
+        virtualAndroidMailHubBadgeEnabled = prefs.getBoolean("virtual_android_mail_hub_badge_enabled", true),
         launcherSoundscapesEnabled = LauncherSoundscapeConfig.loadEnabled(prefs),
         launcherSoundscapeProfile = LauncherSoundscapeConfig.loadProfile(prefs),
         launcherSoundscapeVolumePct = LauncherSoundscapeConfig.loadVolumePct(prefs),
@@ -325,6 +332,13 @@ class EcosystemConfigStore(context: Context) {
             .putBoolean("google_home_gemini_voice_enabled", next.googleHomeGeminiVoiceEnabled)
             .putString("google_home_source_mode", next.googleHomeSourceMode.ifBlank { "merged" })
             .putBoolean("plugin_auto_sync_enabled", next.pluginAutoSyncEnabled)
+            .putBoolean("virtual_android_enabled", next.virtualAndroidEnabled)
+            .putString("virtual_android_url", next.virtualAndroidUrl.trimEnd('/'))
+            .putString("virtual_android_api_token", next.virtualAndroidApiToken)
+            .putBoolean("virtual_android_notifications_enabled", next.virtualAndroidNotificationsEnabled)
+            .putString("virtual_android_notification_allowlist", next.virtualAndroidNotificationAllowlist.trim())
+            .putInt("virtual_android_poll_interval_seconds", next.virtualAndroidPollIntervalSeconds.coerceIn(15, 600))
+            .putBoolean("virtual_android_mail_hub_badge_enabled", next.virtualAndroidMailHubBadgeEnabled)
             .putBoolean("always_on_fleet_bridge", next.alwaysOnFleetBridge)
             .let { LauncherSoundscapeConfig.save(it, next) }
             .let { RecommendationConfig.save(it, next.recommendation) }

@@ -137,6 +137,7 @@
         </provider>
         <receiver android:name=".updates.UpdateResultReceiver" android:exported="false" />
         <receiver android:name="de.faserf.updater.UpdateResultReceiver" android:exported="false" />
+        <receiver android:name="de.faserf.integrations.virtualandroid.VirtualAndroidNotificationDismissReceiver" android:exported="false" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -368,6 +369,13 @@
         </activity-alias>
         <activity-alias android:name=".ShortsLauncherAlias" android:targetActivity=".MainActivity" android:label="Shorts" android:icon="@drawable/ic_virtual_shorts" android:enabled="false" android:exported="true">
             <meta-data android:name="faserf.start_surface" android:value="shorts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".VirtualAndroidLauncherAlias" android:targetActivity=".MainActivity" android:label="Cloud Phone" android:icon="@drawable/ic_virtual_android" android:enabled="false" android:exported="true">
+            <meta-data android:name="faserf.start_surface" android:value="virtual_android" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

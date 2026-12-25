@@ -439,7 +439,17 @@ internal fun FaserfOverlayHost(
                     onClose = dismissOverlay,
                     onOpenApp = { id -> ecosystem.openOverlay(EcosystemOverlay.HaHybridApp(id)) },
                 )
-                EcosystemOverlay.IntegrationsHub -> de.faserf.integrations.IntegrationsHubScreen(configStore = ecosystem.configStore)
+                EcosystemOverlay.IntegrationsHub -> de.faserf.integrations.IntegrationsHubScreen(
+                    configStore = ecosystem.configStore,
+                    onOpenVirtualAndroid = { ecosystem.openOverlay(EcosystemOverlay.VirtualAndroid()) },
+                )
+                is EcosystemOverlay.VirtualAndroid -> de.faserf.integrations.virtualandroid.VirtualAndroidScreen(
+                    configStore = ecosystem.configStore,
+                    initialPackage = target.initialPackage,
+                    initialTab = target.initialTab,
+                    onOpenMailHub = { ecosystem.openOverlay(EcosystemOverlay.HaHybridApp("mail_hub")) },
+                    onClose = dismissOverlay,
+                )
                 EcosystemOverlay.Tailscale -> de.faserf.integrations.tailscale.TailscaleScreen(apiBaseUrl = ecoCfg.tailscaleApiUrl, apiKey = ecoCfg.tailscaleApiKey)
                 EcosystemOverlay.DbfDepartures -> {
                     val firstStation = ecoCfg.dbfFavoriteStations.split(",").map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()

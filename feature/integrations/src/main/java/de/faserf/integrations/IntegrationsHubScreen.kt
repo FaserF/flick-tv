@@ -66,6 +66,7 @@ import org.json.JSONObject
 @Composable
 fun IntegrationsHubScreen(
     configStore: EcosystemConfigStore,
+    onOpenVirtualAndroid: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -214,7 +215,9 @@ fun IntegrationsHubScreen(
                         conn.quickActions().take(2).forEach { act ->
                             OutlinedButton(
                                 onClick = {
-                                    if (conn.id == IntegrationId.PAPERLESS_NGX && act.id == "scan") {
+                                    if (conn.id == IntegrationId.VIRTUAL_ANDROID && act.id == "open" && onOpenVirtualAndroid != null) {
+                                        onOpenVirtualAndroid()
+                                    } else if (conn.id == IntegrationId.PAPERLESS_NGX && act.id == "scan") {
                                         paperlessPicker.launch(arrayOf("application/pdf", "image/*"))
                                     } else {
                                         scope.launch {
@@ -232,7 +235,13 @@ fun IntegrationsHubScreen(
                             }
                         }
                         conn.pwaLaunchSpec()?.let { spec ->
-                            Button(onClick = { activePwa = spec }) {
+                            Button(onClick = {
+                                if (conn.id == IntegrationId.VIRTUAL_ANDROID && onOpenVirtualAndroid != null) {
+                                    onOpenVirtualAndroid()
+                                } else {
+                                    activePwa = spec
+                                }
+                            }) {
                                 Text(stringResource(R.string.int_open_pwa))
                             }
                         }

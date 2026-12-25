@@ -25,6 +25,7 @@ object AliasIconManager {
     const val ALIAS_CINEMA = "app.flick.tv.CinemaLauncherAlias"
     const val ALIAS_MUSIC = "app.flick.tv.MusicLauncherAlias"
     const val ALIAS_SHORTS = "app.flick.tv.ShortsLauncherAlias"
+    const val ALIAS_VIRTUAL_ANDROID = "app.flick.tv.VirtualAndroidLauncherAlias"
     const val ALIAS_VIDEO = "app.flick.tv.VideoLauncherAlias"
     const val ALIAS_HERMES = "app.flick.tv.HermesLauncherAlias"
     const val EXTRA_START_SURFACE = "faserf.start_surface"
@@ -35,6 +36,7 @@ object AliasIconManager {
         VirtualAppRegistry.CORE_CINEMA to ALIAS_CINEMA,
         VirtualAppRegistry.CORE_MUSIC to ALIAS_MUSIC,
         VirtualAppRegistry.CORE_SHORTS to ALIAS_SHORTS,
+        VirtualAppRegistry.CORE_VIRTUAL_ANDROID to ALIAS_VIRTUAL_ANDROID,
         VirtualAppRegistry.CORE_VIDEO to ALIAS_VIDEO,
         VirtualAppRegistry.CORE_HERMES to ALIAS_HERMES,
     )
@@ -47,6 +49,7 @@ object AliasIconManager {
         VirtualAppRegistry.CORE_CINEMA -> R.drawable.ic_virtual_cinema
         VirtualAppRegistry.CORE_MUSIC -> R.drawable.ic_virtual_music
         VirtualAppRegistry.CORE_SHORTS -> R.drawable.ic_virtual_shorts
+        VirtualAppRegistry.CORE_VIRTUAL_ANDROID -> R.drawable.ic_virtual_android
         VirtualAppRegistry.CORE_VIDEO -> R.drawable.ic_virtual_video
         VirtualAppRegistry.CORE_HERMES -> R.drawable.ic_virtual_hermes
         else -> R.drawable.ic_virtual_hermes
@@ -86,6 +89,7 @@ object AliasIconManager {
         val cinema: Boolean,
         val music: Boolean,
         val shorts: Boolean = false,
+        val virtualAndroid: Boolean = false,
         val video: Boolean,
         val hermes: Boolean,
     )
@@ -105,6 +109,7 @@ object AliasIconManager {
                 cinema = config.cinemaIconEnabled,
                 music = config.mediaHubIconEnabled,
                 shorts = false,
+                virtualAndroid = false,
                 video = false,
                 hermes = config.hermesIconEnabled,
             )
@@ -118,6 +123,7 @@ object AliasIconManager {
             cinema = moduleOn(VirtualAppRegistry.CORE_CINEMA, config.cinemaIconEnabled),
             music = moduleOn(VirtualAppRegistry.CORE_MUSIC, config.mediaHubIconEnabled),
             shorts = moduleOn(VirtualAppRegistry.CORE_SHORTS, config.shortsIconEnabled),
+            virtualAndroid = config.virtualAndroidEnabled && (explicitOverrides[VirtualAppRegistry.CORE_VIRTUAL_ANDROID] != false),
             video = false,
             hermes = moduleOn(VirtualAppRegistry.CORE_HERMES, config.hermesIconEnabled),
         )
@@ -158,6 +164,7 @@ object AliasIconManager {
         setEnabled(context, ALIAS_CINEMA, desired.cinema)
         setEnabled(context, ALIAS_MUSIC, desired.music)
         setEnabled(context, ALIAS_SHORTS, desired.shorts)
+        setEnabled(context, ALIAS_VIRTUAL_ANDROID, desired.virtualAndroid)
         setEnabled(context, ALIAS_HERMES, desired.hermes)
         val coreManifests = VirtualAppRegistry.coreApps.map(::manifestWithResources)
         shortcutBridge(context).publishDynamicShortcuts(coreManifests)

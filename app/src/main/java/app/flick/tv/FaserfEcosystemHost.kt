@@ -116,6 +116,14 @@ class FaserfEcosystemHost(private val context: Context) {
         de.faserf.cinema.state.CinemaTrailerRouter.nativeTrailerLauncher = { videoId ->
             openVideoOrBridge(videoId, finishOnEnded = true, nativeOnly = true)
         }
+        ioScope.launch {
+            configStore.state.collect {
+                de.faserf.integrations.virtualandroid.VirtualAndroidNotificationBridge.syncFromConfig(
+                    context.applicationContext,
+                    configStore,
+                )
+            }
+        }
     }
     val googleCastBridge: GoogleCastNsdBridge by lazy { GoogleCastNsdBridge(context.applicationContext) }
     val universalHandoff: UniversalHandoffCoordinator by lazy {
@@ -437,6 +445,7 @@ class FaserfEcosystemHost(private val context: Context) {
             "streaming_hub", "streaming-hub", "streaming" -> EcosystemOverlay.Media(initialTab = "streaming")
             "messaging_hub", "messaging-hub", "messaging", "messages" -> EcosystemOverlay.MessagingHub()
             "google_home", "google-home", "googlehome" -> EcosystemOverlay.GoogleHome()
+            VirtualAppRegistry.CORE_VIRTUAL_ANDROID, "virtual-android", "cloud_android", "cloud-android" -> EcosystemOverlay.VirtualAndroid()
             "agents", "agy", "antigravity", "agy_headless", "coding_fleet" -> EcosystemOverlay.Agents()
             else -> {
                 val manifest = VirtualAppRegistry.findById(id) ?: return false
@@ -496,6 +505,7 @@ class FaserfEcosystemHost(private val context: Context) {
             "de.faserf.virtual.updates" -> "updates"
             VirtualApps.MUSIC_PKG, VirtualApps.MEDIA_HUB_PKG -> "music"
             "de.faserf.virtual.shorts" -> "shorts"
+            "de.faserf.virtual.android" -> "virtual_android"
             VirtualApps.VIDEO_PKG -> return openVideoOrBridge()
             VirtualApps.HERMES_PKG -> "hermes"
             VirtualApps.AUTOMATIONS_PKG, "de.faserf.virtual.automations" -> "automations"

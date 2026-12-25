@@ -90,7 +90,7 @@ fun UnifiedFaserfSettingsHost(
     val phoneCfg by phonePrefsStore.state.collectAsState()
     val isTv = BuildConfig.TV_ONLY || !DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride)
     var showCredits by remember { mutableStateOf(false) }
-    var editingMpvConf by remember { mutableStateOf(false) }
+    var editingMpvConf by remember { mutableStateOf(false) }; var editingVirtualAndroid by remember { mutableStateOf(false) }
     var editingLibraryBadges by remember { mutableStateOf(false) }
     var editingRecFilter by remember { mutableStateOf<RecFilterField?>(null) }
     var editingVideoFilter by remember { mutableStateOf<VideoFilterField?>(null) }
@@ -168,7 +168,7 @@ fun UnifiedFaserfSettingsHost(
             onEditVideoFilter = { editingVideoFilter = it },
             onMessage = onMessage,
         )
-        val serversSection = buildServersAndCastSection(configStore, castBoundPort, pairedCastPeers, onUnpairCastPeer, onOpenCinema, onOpenQrLogin)
+        val serversSection = buildServersAndCastSection(configStore, castBoundPort, pairedCastPeers, onUnpairCastPeer, onOpenCinema, onOpenQrLogin, { editingVirtualAndroid = true }, { onOpenDocsUrl("faserf-app://virtual-android") })
         val newsletterSubPage = buildNewsletterSettingsSubPage(
             configStore = configStore, prefs = newsletterPrefs, statusLabel = newsletterStatus,
             coroutineScope = videoSettingsScope,
@@ -424,9 +424,7 @@ fun UnifiedFaserfSettingsHost(
         )
     }
 
-    if (showCredits) {
-        OpenSourceCreditsDialog(onDismiss = { showCredits = false })
-    }
+    if (showCredits) OpenSourceCreditsDialog(onDismiss = { showCredits = false })
     if (editingLibraryBadges) {
         LibraryBadgeMappingDialog(
             currentSpec = cfg.jellyfinLibraryBadgeMappings,
@@ -497,4 +495,5 @@ fun UnifiedFaserfSettingsHost(
             onDismiss = { editingVideoFilter = null },
         )
     }
+    if (editingVirtualAndroid) VirtualAndroidSettingsDialog(configStore = configStore, onDismiss = { editingVirtualAndroid = false }, onMessage = onMessage)
 }

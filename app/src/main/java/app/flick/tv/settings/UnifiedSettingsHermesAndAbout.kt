@@ -48,6 +48,7 @@ internal fun buildHermesAndAboutSections(
                     VirtualAppRegistry.CORE_CINEMA -> configStore.update { it.copy(cinemaIconEnabled = enabled) }
                     VirtualAppRegistry.CORE_MUSIC -> configStore.update { it.copy(mediaHubIconEnabled = enabled) }
                     VirtualAppRegistry.CORE_SHORTS -> configStore.update { it.copy(shortsIconEnabled = enabled) }
+                    VirtualAppRegistry.CORE_VIRTUAL_ANDROID -> configStore.update { it.copy(virtualAndroidEnabled = enabled) }
                     VirtualAppRegistry.CORE_VIDEO -> configStore.update { it.copy(videoIconEnabled = enabled) }
                     VirtualAppRegistry.CORE_HERMES -> configStore.update { it.copy(hermesIconEnabled = enabled) }
                 }

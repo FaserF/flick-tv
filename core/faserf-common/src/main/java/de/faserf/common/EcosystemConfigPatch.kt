@@ -155,6 +155,13 @@ internal object EcosystemConfigPatch {
             googleHomeGeminiVoiceEnabled = obj.optBoolean("google_home_gemini_voice_enabled", cur.googleHomeGeminiVoiceEnabled),
             googleHomeSourceMode = obj.optString("google_home_source_mode", cur.googleHomeSourceMode).ifBlank { "merged" },
             pluginAutoSyncEnabled = obj.optBoolean("plugin_auto_sync_enabled", cur.pluginAutoSyncEnabled),
+            virtualAndroidEnabled = obj.optBoolean("virtual_android_enabled", cur.virtualAndroidEnabled),
+            virtualAndroidUrl = obj.optString("virtual_android_url", cur.virtualAndroidUrl),
+            virtualAndroidApiToken = obj.optString("virtual_android_api_token", cur.virtualAndroidApiToken),
+            virtualAndroidNotificationsEnabled = obj.optBoolean("virtual_android_notifications_enabled", cur.virtualAndroidNotificationsEnabled),
+            virtualAndroidNotificationAllowlist = obj.optString("virtual_android_notification_allowlist", cur.virtualAndroidNotificationAllowlist),
+            virtualAndroidPollIntervalSeconds = obj.optInt("virtual_android_poll_interval_seconds", cur.virtualAndroidPollIntervalSeconds).coerceIn(15, 600),
+            virtualAndroidMailHubBadgeEnabled = obj.optBoolean("virtual_android_mail_hub_badge_enabled", cur.virtualAndroidMailHubBadgeEnabled),
             launcherSoundscapesEnabled = obj.optBoolean(LauncherSoundscapeConfig.KEY_ENABLED, cur.launcherSoundscapesEnabled),
             launcherSoundscapeProfile = if (obj.has(LauncherSoundscapeConfig.KEY_PROFILE)) {
                 LauncherSoundscapeConfig.normalizeProfile(obj.optString(LauncherSoundscapeConfig.KEY_PROFILE, cur.launcherSoundscapeProfile))

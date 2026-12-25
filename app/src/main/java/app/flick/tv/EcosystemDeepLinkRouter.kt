@@ -87,6 +87,13 @@ internal object EcosystemDeepLinkRouter {
                 ecosystem.openOverlay(EcosystemOverlay.GoogleHome(initialFocusId = focusId, initialKind = kind), standalone)
                 true
             }
+            "virtual-android", "virtual_android", "cloud-android", "cloud_android" -> {
+                val pkg = uri.getQueryParameter("pkg")?.takeIf { it.isNotBlank() }
+                    ?: uri.getQueryParameter("package")?.takeIf { it.isNotBlank() }
+                val tab = uri.getQueryParameter("tab")?.takeIf { it.isNotBlank() }
+                ecosystem.openOverlay(EcosystemOverlay.VirtualAndroid(initialPackage = pkg, initialTab = tab), standalone)
+                true
+            }
             "agents", "agy", "antigravity" -> {
                 ecosystem.openOverlay(
                     EcosystemOverlay.Agents(
