@@ -7,9 +7,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -17,6 +21,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Glow
@@ -47,12 +52,14 @@ fun TvFocusSurface(
     val interactions = interactionSource ?: remember { MutableInteractionSource() }
     val glassTier = LocalFaserfGlassTier.current
     val useGlow = glassTier == FaserfGlassTier.ULTRA_LENS || glassTier == FaserfGlassTier.FROST_BLUR
+    var isFocused by remember { mutableStateOf(false) }
+    val zModifier = modifier.onFocusChanged { isFocused = it.isFocused }.zIndex(if (isFocused) 10f else 0f)
     Surface(
         // These remain available to accessibility actions. Hardware activation is handled below.
         onClick = onClick,
         onLongClick = onLongClick,
         enabled = enabled,
-        modifier = if (enabled) modifier.tvRemoteInput(interactions, onClick, onLongClick) else modifier,
+        modifier = if (enabled) zModifier.tvRemoteInput(interactions, onClick, onLongClick) else zModifier,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = containerColor,

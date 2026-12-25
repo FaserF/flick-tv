@@ -398,10 +398,14 @@ private fun MediaContinueRow(
         LazyRow(
             state = scrollState,
             modifier = Modifier.fillMaxWidth().horizontalFadingEdges(scrollState, startFade = 56.dp, endFade = 40.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            contentPadding = PaddingValues(start = ctx.rowStartPad, end = TvLayout.SafeHorizontal, top = 8.dp, bottom = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            contentPadding = PaddingValues(start = ctx.rowStartPad, end = TvLayout.SafeHorizontal, top = 12.dp, bottom = 14.dp),
         ) {
-            itemsIndexed(items, key = { _, item -> if (isChannel) "${keyPrefix}${item.id}" else item.id }) { idx, item ->
+            itemsIndexed(
+                items,
+                key = { _, item -> if (isChannel) "${keyPrefix}${item.id}" else item.id },
+                contentType = { _, _ -> if (isChannel) "channel_card" else "continue_card" },
+            ) { idx, item ->
                 ContinueCard(
                     item, enabled = ctx.backgroundEnabled, cardWidth = mediaWidth, focusedScale = focusedScale,
                     modifier = ctx.homeFocus("$keyPrefix${item.id}", idx == 0, idx == items.lastIndex, rowKey, idx),

@@ -33,7 +33,7 @@ internal fun resolveRowVisualStyle(
         headerAlpha = if (activeAwake) 1.0f else 0.68f,
         appTileWidthDp = if (compactTiles) 120 else 142,
         mediaCardWidthDp = 214,
-        verticalPaddingDp = 6,
-        cardFocusedScale = 1.08f,
+        verticalPaddingDp = 8,
+        cardFocusedScale = 1.14f,
     )
 }

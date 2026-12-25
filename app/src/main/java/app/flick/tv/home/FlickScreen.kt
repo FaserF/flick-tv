@@ -396,11 +396,8 @@ fun FlickScreen(
         }
         if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp && panel == null && moving == null && backgroundEnabled) {
             val target = resolveUpwardRowFocusTarget(activeRowKey, visibleRowKeys, lastFocusedKeyByRow, ::rowStartKey)
-            if (target != null) {
-                shortcutScope.launch { scrollAndFocusRowTarget(target, visibleRowKeys, headerItemsCount, homeListState, requesters, ::rowStartKey) }
-                return@onPreviewKeyEvent true
-            }
-            if (onMoveToHeader != null) { onMoveToHeader(); return@onPreviewKeyEvent true }
+            if (target != null) { shortcutScope.launch { scrollAndFocusRowTarget(target, visibleRowKeys, headerItemsCount, homeListState, requesters, ::rowStartKey) }; return@onPreviewKeyEvent true }
+            if (onMoveToHeader != null && activeRowKey == visibleRowKeys.firstOrNull()) { onMoveToHeader(); return@onPreviewKeyEvent true }
             return@onPreviewKeyEvent false
         }
         val pkg = moving ?: return@onPreviewKeyEvent false
