@@ -56,11 +56,11 @@ import coil.request.ImageRequest
 import de.faserf.common.M3ExpressiveTokens
 import de.faserf.designsystem.tokens.FaserfDarkColors
 
-private enum class AllAppsFilter(val label: String) {
+internal enum class AllAppsFilter(val label: String) {
     All("All"),
     Pinned("Pinned on Home"),
     Virtual("Virtual Apps"),
-    Other("In All Apps"),
+    Other("Not on Home"),
 }
 
 /**
@@ -156,13 +156,14 @@ internal fun AllAppsDrawer(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 AllAppsFilter.entries.forEach { f ->
-                    val active = f == filter
                     val count = when (f) {
                         AllAppsFilter.All -> state.apps.size
                         AllAppsFilter.Pinned -> state.apps.count { it.packageName in pinnedPackages }
                         AllAppsFilter.Virtual -> state.apps.count { it.packageName.startsWith("virtual.") }
                         AllAppsFilter.Other -> state.apps.count { it.packageName !in pinnedPackages }
                     }
+                    if (!shouldShowAllAppsChip(f, count)) return@forEach
+                    val active = f == filter
                     Surface(
                         onClick = {
                             filter = f
