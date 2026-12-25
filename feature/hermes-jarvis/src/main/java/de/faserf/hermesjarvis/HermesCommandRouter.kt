@@ -104,7 +104,10 @@ object HermesCommandRouter {
                 autoExecuted = true,
             )
         }
-        if (lower.contains("licht") || lower.contains("light") || lower.contains("wohnzimmer") || lower.contains("lamp")) {
+        // 1a-ext. Explicit Routine Studio, Cast Handoff, Skip Intro/Sponsor, Queue & Video/Cinema Search
+        val extended = HermesMediaCommandParser.parseExtendedIntent(q, lower)
+        if (extended != null) return extended
+        if (!lower.contains("routine") && !lower.contains("regel") && (lower.contains("licht") || lower.contains("light") || lower.contains("wohnzimmer") || lower.contains("lamp"))) {
             return HermesCommandResult(
                 badge = "SMART HOME",
                 title = "Home Assistant Steuerung",
@@ -151,9 +154,7 @@ object HermesCommandRouter {
             )
         }
 
-        // 1c. Fast Media transport & extended voice intents (Cast, Skip Intro/Sponsor, Queue, Routine, Video/Cinema)
-        val extended = HermesMediaCommandParser.parseExtendedIntent(q, lower)
-        if (extended != null) return extended
+        // 1c. Fast Media transport voice intents
         if (pausePhrases.contains(lower)) {
             return HermesCommandResult(
                 badge = "MEDIA",
