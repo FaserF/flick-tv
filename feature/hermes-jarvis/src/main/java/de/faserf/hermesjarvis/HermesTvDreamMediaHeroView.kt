@@ -116,7 +116,7 @@ internal class HermesTvDreamMediaHeroView(context: Context) {
     val view: LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        background = context.dreamRoundedBg(
+        background = context.dreamSpatialCardBg(
             fillColor = Color.argb(128, 11, 17, 32),
             radiusDp = 24,
             strokeWidthDp = 1.2f,
@@ -124,7 +124,7 @@ internal class HermesTvDreamMediaHeroView(context: Context) {
         )
         setPadding(context.dreamDp(32), context.dreamDp(26), context.dreamDp(34), context.dreamDp(26))
         visibility = View.GONE
-        elevation = context.dreamDp(8).toFloat()
+        elevation = context.dreamDp(14).toFloat()
     }
 
     init {
@@ -323,5 +323,12 @@ internal class HermesTvDreamMediaHeroView(context: Context) {
             artIv.setImageDrawable(null)
             artIv.visibility = View.GONE
         }
+    }
+
+    fun applySpatialTilt(coverTiltDeg: Float) {
+        val density = ctx.resources.displayMetrics.density
+        artIv.cameraDistance = (de.faserf.tokens.FaserfSpatialTokens.PerspectivePx / 90f).coerceAtLeast(12f) * density
+        artIv.rotationY = coverTiltDeg
+        artIv.translationZ = if (coverTiltDeg > 0.05f) ctx.dreamDp(10).toFloat() else 0f
     }
 }

@@ -410,8 +410,9 @@ internal fun Context.renderDreamInsights(
         val accent = parseDreamColorSafe(card.accentHex)
         val cv = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = dreamRoundedBg(GLASS_FILL, 14, 1f, GLASS_BORDER)
+            background = dreamSpatialCardBg(GLASS_FILL, 14, 1f, GLASS_BORDER)
             setPadding(dreamDp(16), dreamDp(12), dreamDp(16), dreamDp(12))
+            elevation = dreamDp(8).toFloat()
         }
         val textCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -476,7 +477,7 @@ internal fun Context.renderDreamKpis(kpiStripRow: LinearLayout, kpis: List<Strin
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             maxWidth = dreamDp(220)
-            background = dreamRoundedBg(
+            background = dreamSpatialPillBg(
                 fillColor = if (isPinned) PINNED_KPI_FILL else GLASS_FILL,
                 radiusDp = 99,
                 strokeWidthDp = 1f,

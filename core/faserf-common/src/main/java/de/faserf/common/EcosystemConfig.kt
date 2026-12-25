@@ -18,6 +18,7 @@ data class FaserfRuntimeConfig(
     val haDashboardPath: String = "",
     val haScreensaverPath: String = "",
     val useHaWebViewDream: Boolean = true,
+    val spatialDepthMode: String = "subtle",
     val mediaHubUrl: String = "",
     val mediaHubPublicUrl: String = "",
     val mediaHubToken: String = "",

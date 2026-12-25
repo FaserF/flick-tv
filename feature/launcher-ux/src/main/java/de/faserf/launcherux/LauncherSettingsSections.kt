@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Slideshow
@@ -197,6 +198,15 @@ internal fun LazyListScope.renderSettingsCategoryItems(
             item {
                 OsSettingRow("Dream Mode", if (cfg.useHaWebViewDream) "HA WebView Kiosk (30s 4K ambient fallback)" else "4K Ambient Dashboard", Icons.Default.Slideshow) {
                     configStore.update { it.copy(useHaWebViewDream = !it.useHaWebViewDream) }; onNotice("Updated Dream mode")
+                }
+            }
+            item {
+                val modes = listOf("off", "subtle", "cinema")
+                val labels = mapOf("off" to "Off (Flat)", "subtle" to "Subtle (Default)", "cinema" to "Cinema Depth")
+                val cur = de.faserf.tokens.SpatialDepthMode.fromWire(cfg.spatialDepthMode).wireValue
+                OsSettingRow("3D Spatial Depth", "${labels[cur]}  •  ${DeviceCopy.action(isPhoneUi, "cycle")} (synced with HA)", Icons.Default.Layers) {
+                    val next = modes[(modes.indexOf(cur) + 1) % modes.size]
+                    configStore.update { it.copy(spatialDepthMode = next) }; onNotice("3D Depth: ${labels[next]}")
                 }
             }
             item {

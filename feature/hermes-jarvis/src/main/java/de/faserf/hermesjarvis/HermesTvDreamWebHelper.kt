@@ -134,6 +134,15 @@ internal fun buildSetHaOfflineJs(offline: Boolean): String =
         "window.dispatchEvent(new CustomEvent('faserf-ha-offline-change',{detail:{offline:$offline}}));" +
         "}catch(e){}})();"
 
+internal fun buildSetSpatialDepthJs(mode: String, dimFactor: Float, nightFlat: Boolean): String {
+    val safeMode = de.faserf.tokens.SpatialDepthMode.fromWire(mode).wireValue
+    val safeDim = String.format(java.util.Locale.US, "%.2f", dimFactor.coerceIn(0f, 1f))
+    return "(function(){try{var d={mode:'$safeMode',dimFactor:$safeDim,nightFlat:$nightFlat};" +
+        "window.__faserfSpatialDepth=d;" +
+        "window.dispatchEvent(new CustomEvent('faserf-spatial-depth-change',{detail:d}));" +
+        "}catch(e){}})();"
+}
+
 private val healthHttpClient = FaserfHttpPool.client(
     connectTimeoutMs = 4_000,
     readTimeoutMs = 4_000,

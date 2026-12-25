@@ -115,6 +115,7 @@ internal object EcosystemConfigBootstrap {
             s("ha_dashboard_path", prev.haDashboardPath, next.haDashboardPath)
             s("ha_screensaver_path", prev.haScreensaverPath, next.haScreensaverPath)
             b("use_ha_webview_dream", prev.useHaWebViewDream, next.useHaWebViewDream)
+            s("spatial_depth_mode", prev.spatialDepthMode, de.faserf.tokens.SpatialDepthMode.fromWire(next.spatialDepthMode).wireValue)
             s("media_hub_url", prev.mediaHubUrl, next.mediaHubUrl.trimEnd('/'))
             s("media_hub_public_url", prev.mediaHubPublicUrl, next.mediaHubPublicUrl.trimEnd('/'))
             s("media_hub_token", prev.mediaHubToken, next.mediaHubToken)

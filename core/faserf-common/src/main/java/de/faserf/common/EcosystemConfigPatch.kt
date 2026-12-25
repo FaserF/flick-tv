@@ -29,6 +29,7 @@ internal object EcosystemConfigPatch {
             haDashboardPath = obj.optString("ha_dashboard_path", cur.haDashboardPath),
             haScreensaverPath = obj.optString("ha_screensaver_path", cur.haScreensaverPath),
             useHaWebViewDream = obj.optBoolean("use_ha_webview_dream", cur.useHaWebViewDream),
+            spatialDepthMode = if (obj.has("spatial_depth_mode")) de.faserf.tokens.SpatialDepthMode.fromWire(obj.optString("spatial_depth_mode", cur.spatialDepthMode)).wireValue else cur.spatialDepthMode,
             mediaHubUrl = obj.optString("media_hub_url", cur.mediaHubUrl),
             mediaHubPublicUrl = obj.optString("media_hub_public_url", cur.mediaHubPublicUrl),
             mediaHubToken = obj.optString("media_hub_token", cur.mediaHubToken),

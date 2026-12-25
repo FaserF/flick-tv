@@ -24,6 +24,7 @@ object EcosystemConfigKeys {
         SettingSpec("ha_dashboard_path", SettingType.String, "", store = "ecosystem"),
         SettingSpec("ha_screensaver_path", SettingType.String, "", store = "ecosystem"),
         SettingSpec("use_ha_webview_dream", SettingType.Bool, "true", store = "ecosystem"),
+        SettingSpec("spatial_depth_mode", SettingType.Enum, "subtle", enumValues = listOf("off", "subtle", "cinema"), description = "3D spatial depth mode (off, subtle, cinema)", store = "ecosystem"),
         SettingSpec("media_hub_url", SettingType.String, "", store = "ecosystem"),
         SettingSpec("media_hub_public_url", SettingType.String, "", description = "Public or Tailnet URL for Media Hub QR pairing", store = "ecosystem"),
         SettingSpec("media_hub_token", SettingType.String, "", secret = true, store = "ecosystem"),
@@ -138,6 +139,7 @@ object EcosystemConfigKeys {
         "ha_dashboard_path" -> c.haDashboardPath
         "ha_screensaver_path" -> c.haScreensaverPath
         "use_ha_webview_dream" -> c.useHaWebViewDream
+        "spatial_depth_mode" -> c.spatialDepthMode
         "media_hub_url" -> c.mediaHubUrl
         "media_hub_public_url" -> c.mediaHubPublicUrl
         "media_hub_token" -> c.mediaHubToken

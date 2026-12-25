@@ -70,6 +70,7 @@ class HermesTvDreamService : DreamService() {
     private var hasRemoteWallpaper = false
     private var hasFreshLiveWallpaper = false
     private var mediaCoordinator: HermesTvDreamMediaCoordinator? = null
+    private var spatialController: DreamSpatialStageController? = null
     private var wallpaperStoreJob: Job? = null
     private var deckIdx = 0
     private var kpiPage = 0
@@ -80,12 +81,8 @@ class HermesTvDreamService : DreamService() {
         android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
     }.getOrDefault(1f)
 
-    private val webWatchdog = Runnable {
-        if (webViewModeActive && !webViewLoaded) switchToNativeFallback()
-    }
-    private val silentReloadTimeout = Runnable {
-        if (webViewSilentReloading) webViewSilentReloading = false
-    }
+    private val webWatchdog = Runnable { if (webViewModeActive && !webViewLoaded) switchToNativeFallback() }
+    private val silentReloadTimeout = Runnable { if (webViewSilentReloading) webViewSilentReloading = false }
 
     private val haConnPollTick = object : Runnable {
         override fun run() {
@@ -146,8 +143,16 @@ class HermesTvDreamService : DreamService() {
         override fun run() {
             val elapsedMs = (System.currentTimeMillis() - sessionStartMs).coerceAtLeast(0L)
             mediaCoordinator?.applyDimming(elapsedMs, settings, visualPhase, ui, window, kenBurnsAnim)
+            syncSpatialDepth(elapsedMs)
             handler.postDelayed(this, 5_000L)
         }
+    }
+
+    private fun syncSpatialDepth(elapsedMs: Long = (System.currentTimeMillis() - sessionStartMs).coerceAtLeast(0L)) {
+        val (dimFactor, deepSave) = mediaCoordinator?.computeDimming(elapsedMs, settings) ?: (1f to false)
+        val scenario = currentScenario()
+        spatialController?.applyEffectiveState(settings.spatialDepthMode, scenario, dimFactor, deepSave, animatorScale())
+        if (webViewModeActive && webViewLoaded) haWebView?.evaluateJavascript(buildSetSpatialDepthJs(settings.spatialDepthMode, dimFactor, scenario == "night-clock" || deepSave), null)
     }
 
     private val refreshTick = object : Runnable {
@@ -171,8 +176,13 @@ class HermesTvDreamService : DreamService() {
         }
     }
 
-    private fun mergedWallpaperPool(): List<TvDreamWallpaper> =
-        HermesTvDreamLiveHelper.mergeWallpaperPool(intelligence.wallpapers)
+    private fun mergedWallpaperPool(): List<TvDreamWallpaper> = HermesTvDreamLiveHelper.mergeWallpaperPool(intelligence.wallpapers)
+    private fun handleHaDisconnected() {
+        val now = System.currentTimeMillis()
+        if (haDisconnectedSinceMs == 0L) haDisconnectedSinceMs = now
+        haWebView?.evaluateJavascript(buildSetHaOfflineJs(true), null)
+        if (shouldFallbackAfterOutage(haDisconnectedSinceMs, now, HA_OFFLINE_FALLBACK_MS)) switchToNativeFallback()
+    }
 
     private val wallpaperTick = object : Runnable {
         override fun run() {
@@ -189,6 +199,7 @@ class HermesTvDreamService : DreamService() {
             val count = intelligence.insights.size
             if (count > 2) deckIdx = (deckIdx + 2) % count else if (count == 2) deckIdx = (deckIdx + 1) % count
             renderDreamInsights(ui.insightsRow, intelligence.insights, deckIdx)
+            spatialController?.refreshInsightCards()
             handler.postDelayed(this, 30_000L)
         }
     }
@@ -199,15 +210,6 @@ class HermesTvDreamService : DreamService() {
             if (pages > 1) kpiPage = (kpiPage + 1) % pages
             renderDreamKpis(ui.kpiStripRow, intelligence.kpis, kpiPage)
             handler.postDelayed(this, 12_000L)
-        }
-    }
-
-    private fun handleHaDisconnected() {
-        val now = System.currentTimeMillis()
-        if (haDisconnectedSinceMs == 0L) haDisconnectedSinceMs = now
-        haWebView?.evaluateJavascript(buildSetHaOfflineJs(true), null)
-        if (shouldFallbackAfterOutage(haDisconnectedSinceMs, now, HA_OFFLINE_FALLBACK_MS)) {
-            switchToNativeFallback()
         }
     }
 
@@ -278,6 +280,8 @@ class HermesTvDreamService : DreamService() {
     private fun renderIntelligence() {
         updateStatusChrome()
         renderDreamIntelligence(ui, settings, intelligence, dreamLayerVisibility(visualPhase, animatorScale()), deckIdx, kpiPage, currentScenario())
+        spatialController?.refreshInsightCards()
+        syncSpatialDepth()
     }
 
     override fun onAttachedToWindow() {
@@ -299,6 +303,7 @@ class HermesTvDreamService : DreamService() {
         if (shouldShowDreamSkeleton(visualPhase)) skel.show(animatorScale())
         val hero = HermesTvDreamMediaHeroView(this).also { mediaHeroView = it }
         ui.root.addView(hero.view, insertIdx(), hero.layoutParams())
+        spatialController = DreamSpatialStageController(ui, hero)
         val npBar = DreamNowPlayingBar(this).also { nowPlayingBar = it }
         ui.root.addView(npBar.view, insertIdx(), npBar.layoutParams())
         mediaCoordinator = HermesTvDreamMediaCoordinator(
@@ -363,6 +368,7 @@ class HermesTvDreamService : DreamService() {
         updateStatusChrome()
         val wv = haWebView ?: return
         wv.evaluateJavascript(buildSetHaOfflineJs(false), null)
+        syncSpatialDepth()
         val vis = dreamLayerVisibility(visualPhase, animatorScale())
         wv.animate().cancel(); ui.bgImageA.animate().cancel(); ui.bgImageB.animate().cancel()
         ui.vignetteView.animate().cancel(); ui.contentColumn.animate().cancel()
@@ -472,24 +478,16 @@ class HermesTvDreamService : DreamService() {
 
     override fun onDreamingStopped() {
         _isDreaming.value = false
-        nowPlayingJob?.cancel(); nowPlayingJob = null
-        wallpaperStoreJob?.cancel(); wallpaperStoreJob = null
-        mediaCoordinator?.release()
-        dreamSkeleton?.release()
-        kenBurnsAnim?.cancel()
+        nowPlayingJob?.cancel(); nowPlayingJob = null; wallpaperStoreJob?.cancel(); wallpaperStoreJob = null
+        mediaCoordinator?.release(); spatialController?.release(); dreamSkeleton?.release(); kenBurnsAnim?.cancel()
         window?.decorView?.animate()?.alpha(0f)?.setDuration(220L)?.start()
-        handler.removeCallbacksAndMessages(null)
-        super.onDreamingStopped()
+        handler.removeCallbacksAndMessages(null); super.onDreamingStopped()
     }
 
-    override fun onDetachedFromWindow() {
-        nowPlayingJob?.cancel(); nowPlayingJob = null
-        super.onDetachedFromWindow()
-    }
+    override fun onDetachedFromWindow() { nowPlayingJob?.cancel(); nowPlayingJob = null; super.onDetachedFromWindow() }
 
     override fun onDestroy() {
-        _isDreaming.value = false
-        dreamScope.cancel()
+        _isDreaming.value = false; dreamScope.cancel()
         runCatching { haWebView?.destroy() }; haWebView = null
         refreshPool.shutdownNow(); wallpaperPool.shutdownNow(); super.onDestroy()
     }

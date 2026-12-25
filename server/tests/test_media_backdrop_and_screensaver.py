@@ -86,3 +86,28 @@ def test_screensaver_insights_rich_warning_and_calendar_no_hardcoded_city() -> N
     assert "15:00–16:00" in cal_card["title"]
     assert "Main Street 4" in cal_card["subtitle"]
     assert "Danach: Dinner" in cal_card["subtitle"]
+
+
+def test_tv_screensaver_spatial_depth_setting(monkeypatch) -> None:
+    from server.hermes_hub import tv_screensaver
+
+    async def _noop_async(*_args, **_kwargs):
+        return {}
+
+    async def _noop_list(*_args, **_kwargs):
+        return []
+
+    monkeypatch.setenv("TV_SCREENSAVER_SPATIAL_DEPTH", "CINEMATIC")
+    with (
+        patch.object(tv_screensaver, "_fetch_dwd_weather", new=AsyncMock(return_value={"location": "Test", "formatted": "", "subtitle": ""})),
+        patch.object(tv_screensaver, "query_ha_lifestyle_snapshot", new=AsyncMock(return_value={})),
+        patch.object(tv_screensaver, "query_live_ha_context", new=AsyncMock(return_value={})),
+        patch.object(tv_screensaver, "get_summary", new=AsyncMock(return_value={})),
+        patch.object(tv_screensaver, "_fetch_s6_departures", new=AsyncMock(return_value={})),
+        patch.object(tv_screensaver, "fetch_personalized_google_news", new=AsyncMock(return_value=[])),
+        patch.object(tv_screensaver, "get_launcher_wallpaper_items", new=AsyncMock(return_value=[])),
+        patch.object(tv_screensaver, "harvest_wallpapers", new=AsyncMock(return_value=[{"url": "https://example.com/1.jpg", "title": "T", "source": "S"}])),
+        patch.object(tv_screensaver, "_synthesize_gemini_ambient_briefing", new=AsyncMock(return_value={"greeting": "", "narrative": ""})),
+    ):
+        payload = asyncio.run(tv_screensaver._compute_tv_screensaver_payload())
+    assert payload["settings"]["spatial_depth_mode"] == "cinema"

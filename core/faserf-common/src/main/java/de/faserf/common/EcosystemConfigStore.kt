@@ -54,6 +54,7 @@ class EcosystemConfigStore(context: Context) {
         haDashboardPath = prefs.getString("ha_dashboard_path", "") ?: "",
         haScreensaverPath = prefs.getString("ha_screensaver_path", "") ?: "",
         useHaWebViewDream = prefs.getBoolean("use_ha_webview_dream", true),
+        spatialDepthMode = de.faserf.tokens.SpatialDepthMode.fromWire(prefs.getString("spatial_depth_mode", "subtle")).wireValue,
         mediaHubUrl = prefs.getString("media_hub_url", "") ?: "",
         mediaHubPublicUrl = prefs.getString("media_hub_public_url", "") ?: "",
         mediaHubToken = prefs.getString("media_hub_token", "") ?: "",
@@ -201,6 +202,7 @@ class EcosystemConfigStore(context: Context) {
             .putString("ha_dashboard_path", next.haDashboardPath)
             .putString("ha_screensaver_path", next.haScreensaverPath)
             .putBoolean("use_ha_webview_dream", next.useHaWebViewDream)
+            .putString("spatial_depth_mode", de.faserf.tokens.SpatialDepthMode.fromWire(next.spatialDepthMode).wireValue)
             .putString("media_hub_url", next.mediaHubUrl.trimEnd('/'))
             .putString("media_hub_public_url", next.mediaHubPublicUrl.trimEnd('/'))
             .putString("media_hub_token", next.mediaHubToken)

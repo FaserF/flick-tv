@@ -31,8 +31,9 @@ internal fun Context.renderDreamEnergyBody(
 
     val powerCard = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = dreamRoundedBg(SCENARIO_GLASS_FILL, 18, 1.2f, ENERGY_GREEN_BORDER)
+        background = dreamSpatialCardBg(SCENARIO_GLASS_FILL, 18, 1.2f, ENERGY_GREEN_BORDER)
         setPadding(dreamDp(22), dreamDp(18), dreamDp(22), dreamDp(18))
+        elevation = dreamDp(8).toFloat()
     }
     powerCard.addView(TextView(this).apply {
         text = "⚡ ENERGY LIVE"
@@ -59,8 +60,9 @@ internal fun Context.renderDreamEnergyBody(
 
     val lightsCard = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = dreamRoundedBg(SCENARIO_GLASS_FILL, 18, 1.2f, LIGHTS_AMBER_BORDER)
+        background = dreamSpatialCardBg(SCENARIO_GLASS_FILL, 18, 1.2f, LIGHTS_AMBER_BORDER)
         setPadding(dreamDp(22), dreamDp(18), dreamDp(22), dreamDp(18))
+        elevation = dreamDp(8).toFloat()
     }
     lightsCard.addView(TextView(this).apply {
         text = "💡 ACTIVE LIGHTS & DEVICES"

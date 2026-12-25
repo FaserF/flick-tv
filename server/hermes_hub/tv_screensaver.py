@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import time
 from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Any
@@ -232,9 +233,22 @@ async def _compute_tv_screensaver_payload(
         pc_on=pc_on,
     )
 
+    raw_depth = str(os.getenv("TV_SCREENSAVER_SPATIAL_DEPTH", "subtle")).strip().lower()
+    if raw_depth in ("none", "false", "0"):
+        spatial_depth = "off"
+    elif raw_depth in ("cinematic", "high", "strong"):
+        spatial_depth = "cinema"
+    elif raw_depth in ("off", "subtle", "cinema"):
+        spatial_depth = raw_depth
+    else:
+        spatial_depth = "subtle"
+
     return {
         "ok": True,
         "generated_at": time.time(),
+        "settings": {
+            "spatial_depth_mode": spatial_depth,
+        },
         "wallpapers": wallpapers,
         "weather": weather,
         "ai_briefing": ai_briefing,
