@@ -44,7 +44,9 @@ object WatchPartyV2Helper {
     const val MAX_PEERS: Int = WatchPartyRelayV2Client.MAX_PEERS
 
     fun normalizeCode(raw: String): String =
-        WatchPartyRelayV2Client.normalizeRoomCode(raw).take(WatchPartyRelayV2Client.ROOM_CODE_LENGTH)
+        WatchPartyRelayV2Client.normalizeRoomCode(raw.filter { it.isLetterOrDigit() })
+            .filter { it.isLetterOrDigit() }
+            .take(WatchPartyRelayV2Client.ROOM_CODE_LENGTH)
 
     fun isValidCode(raw: String): Boolean = WatchPartyRelayV2Client.isValidRoomCode(raw)
 
