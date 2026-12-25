@@ -26,26 +26,21 @@ class LauncherPrewarmer(
     private val ecosystem: FaserfEcosystemHost,
     private val context: Context? = null,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + app.flick.tv.platform.TvBackgroundDispatcher.dispatcher)
     @Volatile private var warmupJob: Job? = null
 
     fun scheduleWarmup(delayMs: Long = POST_FRAME_DELAY_MS) {
         if (warmupJob?.isActive == true) return
+        val isTv = BuildConfig.TV_ONLY || (context != null && de.faserf.common.DeviceModeHelper.isTvHardware(context))
         warmupJob = scope.launch {
             runCatching { awaitNextFrame() }
             delay(delayMs.coerceAtLeast(0L))
-            launch {
-                runCatching { ecosystem.bootstrapBundledPlugins() }
-                    .onFailure { FaserfLogger.w("Prewarmer", "Bundled plugin bootstrap skipped: ${it.message}", it) }
-            }
-            if (context != null) {
-                launch {
-                    runCatching { de.faserf.hamqtt.AutomationRuntimeBridge.ensureInitialized(context) }
-                        .onFailure { FaserfLogger.w("Prewarmer", "Automation bridge lazy init skipped: ${it.message}", it) }
-                }
-            }
+            app.flick.tv.platform.TvIdlePowerController.awaitActive()
+            app.flick.tv.platform.TvLowRamInteractionGuard.awaitIdleWindow(context, 3_000L)
             val cfg = ecosystem.configStore.current
             launch {
+                delay(if (isTv) 1_600L else 0L)
+                app.flick.tv.platform.TvIdlePowerController.awaitActive()
                 runCatching {
                     ecosystem.haLiveRepo.configure(cfg.haUrl, cfg.haToken)
                     ecosystem.haLiveRepo.setForeground(true)
@@ -56,9 +51,25 @@ class LauncherPrewarmer(
                 return@launch
             }
             launch {
-                delay(150L)
+                delay(if (isTv) 3_600L else 150L)
+                app.flick.tv.platform.TvIdlePowerController.awaitActive()
+                app.flick.tv.platform.TvLowRamInteractionGuard.awaitIdleWindow(context, 3_000L)
                 runCatching { ecosystem.mediaTabRepo.warmAndRefresh() }
                     .onFailure { FaserfLogger.w("Prewarmer", "Media warm-up skipped: ${it.message}", it) }
+            }
+            if (isTv) {
+                // Keep plugins, automation, music recs, and Hermes strictly on-demand on TV Home.
+                return@launch
+            }
+            launch {
+                runCatching { ecosystem.bootstrapBundledPlugins() }
+                    .onFailure { FaserfLogger.w("Prewarmer", "Bundled plugin bootstrap skipped: ${it.message}", it) }
+            }
+            if (context != null) {
+                launch {
+                    runCatching { de.faserf.hamqtt.AutomationRuntimeBridge.ensureInitialized(context) }
+                        .onFailure { FaserfLogger.w("Prewarmer", "Automation bridge lazy init skipped: ${it.message}", it) }
+                }
             }
             launch {
                 delay(300L)

@@ -81,7 +81,6 @@ class FaserfEcosystemHost(private val context: Context) {
         )
     }
     val prewarmer: LauncherPrewarmer by lazy { LauncherPrewarmer(this, context.applicationContext) }
-    val playbackController: de.faserf.mediahub.controller.FaserfPlaybackController by lazy { de.faserf.mediahub.controller.FaserfPlaybackController.getOrCreate(context, configStore, castDiscovery = castDiscovery, castPairedPeerStore = castPeerStore) }
     val cinemaSettingsStore: CinemaSettingsStore by lazy { CinemaSettingsStore(context.applicationContext) }
     val cinemaVaultManager: CinemaVaultManager by lazy { CinemaVaultManager(context.applicationContext) }
     val cinemaOfflineStore: CinemaOfflineStore by lazy { CinemaOfflineStore(context.applicationContext) }
@@ -111,6 +110,8 @@ class FaserfEcosystemHost(private val context: Context) {
             mediaHubTokenProvider = { configStore.current.mediaHubToken },
         )
     }
+
+    private val ioScope = CoroutineScope(SupervisorJob() + app.flick.tv.platform.TvBackgroundDispatcher.dispatcher)
 
     init {
         de.faserf.cinema.state.CinemaTrailerRouter.nativeTrailerLauncher = { videoId ->
@@ -147,8 +148,18 @@ class FaserfEcosystemHost(private val context: Context) {
         PluginRuntimeBinder(context = context.applicationContext, ecosystem = this)
     }
 
-    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val bundledPluginsBootstrapped = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    @Volatile
+    private var playbackInitializedFlag = false
+    private val _isPlaybackInitialized = MutableStateFlow(false)
+    val isPlaybackInitialized: StateFlow<Boolean> = _isPlaybackInitialized.asStateFlow()
+
+    val playbackController: de.faserf.mediahub.controller.FaserfPlaybackController by lazy {
+        playbackInitializedFlag = true
+        _isPlaybackInitialized.value = true
+        de.faserf.mediahub.controller.FaserfPlaybackController.getOrCreate(context, configStore, castDiscovery = castDiscovery, castPairedPeerStore = castPeerStore)
+    }
 
     val eyeCare: app.flick.tv.eyecare.EyeCareEcosystemCoordinator by lazy {
         app.flick.tv.eyecare.EyeCareEcosystemCoordinator(context = context.applicationContext, ecosystem = this)
@@ -186,19 +197,31 @@ class FaserfEcosystemHost(private val context: Context) {
         JsonFileCastPairedPeerStore(File(context.applicationContext.filesDir, "cast_paired_peers.json"))
     }
     val castDiscovery: NsdCastDiscovery by lazy { NsdCastDiscovery(context.applicationContext) }
-    private val _pairedCastPeers = MutableStateFlow<List<CastPairedPeer>>(emptyList())
-    val pairedCastPeers: StateFlow<List<CastPairedPeer>> = _pairedCastPeers.asStateFlow()
-    private val _castBoundPort = MutableStateFlow(-1)
-    val castBoundPort: StateFlow<Int> = _castBoundPort.asStateFlow()
-    private val _pendingCastPairing = MutableStateFlow<CastPairingRequest?>(null)
-    val pendingCastPairing: StateFlow<CastPairingRequest?> = _pendingCastPairing.asStateFlow()
-    @Volatile
-    private var pendingPairingDeferred: CompletableDeferred<Boolean>? = null
-    @Volatile
-    private var castReceiverServer: CastReceiverServer? = null
+    private val castHost: app.flick.tv.cast.EcosystemCastHost by lazy {
+        app.flick.tv.cast.EcosystemCastHost(
+            context = context,
+            host = this,
+            configStore = configStore,
+            castPeerStore = castPeerStore,
+            castDiscovery = castDiscovery,
+            googleCastBridge = googleCastBridge,
+        )
+    }
+    val pairedCastPeers: StateFlow<List<CastPairedPeer>> get() = castHost.pairedCastPeers
+    val castBoundPort: StateFlow<Int> get() = castHost.castBoundPort
+    val pendingCastPairing: StateFlow<CastPairingRequest?> get() = castHost.pendingCastPairing
 
     @Volatile
     var ambilight: app.flick.tv.ambilight.AmbilightController? = null
+
+    fun ensureAmbilight(): app.flick.tv.ambilight.AmbilightController =
+        ambilight ?: synchronized(this) {
+            ambilight ?: app.flick.tv.ambilight.AmbilightController(
+                context = context.applicationContext,
+                ecosystemStore = configStore,
+                tuningStore = tuning,
+            ).also { ambilight = it }
+        }
 
     @Volatile
     var launchedStandalone: Boolean = false
@@ -208,7 +231,7 @@ class FaserfEcosystemHost(private val context: Context) {
         ?: JSONObject().put("ok", true).put("running", false).put("mode", "uninitialized")
 
     fun triggerAmbilightCalibrate(): JSONObject {
-        val ctrl = ambilight ?: return JSONObject().put("ok", false).put("error", "Ambilight not initialized")
+        val ctrl = ensureAmbilight()
         ctrl.startCalibration()
         return JSONObject().put("ok", true).put("action", "calibrate_started")
     }
@@ -271,70 +294,18 @@ class FaserfEcosystemHost(private val context: Context) {
                 }
             runCatching { de.faserf.hamqtt.AutomationRuntimeBridge.ensureInitialized(context) }
                 .onFailure { FaserfLogger.w("EcosystemHost", "Automation bridge init skipped: ${it.message}", it) }
-            pluginRuntime.startSyncAndMonitors()
+            val cfg = configStore.current
+            if (cfg.streamingHubEnabled || cfg.messagingHubEnabled || cfg.appStoreEnabled || cfg.googleHomeEnabled) {
+                ioScope.launch {
+                    app.flick.tv.platform.TvLowRamInteractionGuard.awaitIdleWindow(context, 3_500L)
+                    runCatching { pluginRuntime.startSyncAndMonitors() }
+                }
+            }
         }
         startCastReceiver()
     }
 
-    fun startCastReceiver() {
-        if (castReceiverServer?.isRunning == true) return
-        refreshPairedCastPeers()
-        val cfg = configStore.current
-        val receiverName = cfg.deviceName.ifBlank { android.os.Build.MODEL.orEmpty().ifBlank { "Smart Home Launcher" } }
-        val server = CastReceiverServer(
-            receiverId = cfg.deviceId,
-            receiverName = receiverName,
-            peerStore = castPeerStore,
-            capabilities = NsdCastDiscovery.DEFAULT_CAPABILITIES,
-            expectedHubFingerprint = EcosystemGlueHelpers.hubFingerprint(cfg),
-            handler = object : CastReceiverHandler {
-                override suspend fun onPairingRequest(request: CastPairingRequest): Boolean {
-                    val deferred = CompletableDeferred<Boolean>()
-                    pendingPairingDeferred = deferred
-                    _pendingCastPairing.value = request
-                    val accepted = try { deferred.await() } finally {
-                        pendingPairingDeferred = null
-                        _pendingCastPairing.value = null
-                    }
-                    if (accepted) refreshPairedCastPeers()
-                    return accepted
-                }
-
-                override suspend fun onCommand(session: CastClientSessionInfo, command: CastCommand) {
-                    FaserfLogger.i("CastReceiver", "Received ${command::class.simpleName} from ${session.peerName}")
-                    EcosystemGlueHelpers.dispatchCastReceiverCommand(
-                        context = context,
-                        command = command,
-                        videoBackendPreference = configStore.current.videoBackendPreference,
-                        playbackController = playbackController,
-                        sendEvent = { ev -> castReceiverServer?.sendEvent(session.sessionId, ev) },
-                        callbacks = EcosystemGlueHelpers.buildCastLoadCallbacks(this@FaserfEcosystemHost) { ev ->
-                            castReceiverServer?.sendEvent(session.sessionId, ev)
-                        },
-                    )
-                }
-            },
-        )
-        runCatching {
-            val port = server.start()
-            castReceiverServer = server
-            _castBoundPort.value = port
-            castDiscovery.start()
-            googleCastBridge.start()
-            castDiscovery.advertise(
-                CastServiceAnnouncement(
-                    id = cfg.deviceId,
-                    name = receiverName,
-                    host = EcosystemGlueHelpers.resolveCastAdvertiseIpv4(),
-                    port = port,
-                    wsPath = CastProtocol.DEFAULT_WS_PATH,
-                    capabilities = NsdCastDiscovery.DEFAULT_CAPABILITIES,
-                    source = CastDiscoverySource.MDNS,
-                ),
-            )
-            FaserfLogger.i("EcosystemHost", "CastReceiverServer listening on :$port")
-        }.onFailure { FaserfLogger.w("EcosystemHost", "CastReceiverServer start failed: ${it.message}", it) }
-    }
+    fun startCastReceiver() = castHost.start()
 
     /** Converts live HA entities into [HaControl] items for phone Universal Search. */
     fun liveHaControls(): List<HaControl> = haLiveRepo.state.value.entities.map { it.toHaControl() }
@@ -345,18 +316,9 @@ class FaserfEcosystemHost(private val context: Context) {
             it.domain in de.faserf.ecosystem.ha.HaLiveStateRepository.INTERACTIVE_DEVICE_DOMAINS
         }
 
-    fun answerCastPairing(accepted: Boolean) {
-        pendingPairingDeferred?.complete(accepted)
-    }
+    fun answerCastPairing(accepted: Boolean) = castHost.answerPairing(accepted)
 
-    fun unpairCastPeer(peerId: String) {
-        castReceiverServer?.unpairPeer(peerId) ?: castPeerStore.remove(peerId)
-        refreshPairedCastPeers()
-    }
-
-    private fun refreshPairedCastPeers() {
-        _pairedCastPeers.value = runCatching { castPeerStore.getAll() }.getOrDefault(emptyList())
-    }
+    fun unpairCastPeer(peerId: String) = castHost.unpairPeer(peerId)
 
     fun openOverlay(target: EcosystemOverlay, standalone: Boolean = launchedStandalone) {
         launchedStandalone = standalone
@@ -387,19 +349,24 @@ class FaserfEcosystemHost(private val context: Context) {
     }
 
     fun onForegroundChanged(active: Boolean) {
+        val isTv = BuildConfig.TV_ONLY || de.faserf.common.DeviceModeHelper.isTvHardware(context)
         prewarmer.onForegroundChanged(active)
         if (active) {
             haLiveRepo.resume()
-            playbackController.resumeSocket()
-            ioScope.launch { runCatching { unifiedContinueRepo.refresh() } }
-            if (castReceiverServer?.isRunning == true) {
+            if (playbackInitializedFlag) playbackController.resumeSocket()
+            ioScope.launch {
+                app.flick.tv.platform.TvIdlePowerController.awaitActive()
+                app.flick.tv.platform.TvLowRamInteractionGuard.awaitIdleWindow(context, 3_000L)
+                runCatching { unifiedContinueRepo.refresh() }
+            }
+            if (castHost.isRunning && !isTv) {
                 runCatching { castDiscovery.start() }
                 runCatching { universalHandoff.startDiscovery() }
                 runCatching { de.faserf.mediahub.cast.SpotifyConnectReceiverManager.get(context) { configStore.current.deviceName }.start() }
             }
         } else {
             haLiveRepo.pause()
-            playbackController.pauseSocket()
+            if (playbackInitializedFlag) playbackController.pauseSocket()
             runCatching { castDiscovery.stop() }
             runCatching { universalHandoff.stopDiscovery() }
             if (configStore.current.agyPluginEnabled) runCatching { agyController.wsClient.close() }

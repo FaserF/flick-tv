@@ -174,10 +174,11 @@ internal class HermesDjHandler(
     private val scope: CoroutineScope,
     private val configStore: EcosystemConfigStore,
     private val tuningStore: TuningConfigStore,
-    private val controller: FaserfPlaybackController,
+    private val controllerProvider: () -> FaserfPlaybackController,
     private val onSelectTab: (LauncherTab) -> Unit,
     private val onMessage: (String) -> Unit,
 ) {
+    private val controller: FaserfPlaybackController get() = controllerProvider()
     fun playQuery(query: String) {
         val clean = query.trim()
         val cfg = configStore.current

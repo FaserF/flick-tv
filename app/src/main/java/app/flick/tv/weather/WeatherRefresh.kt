@@ -15,6 +15,7 @@ internal suspend fun refreshWeather(
 ) {
     var retryMillis = FirstRetryMillis
     while (true) {
+        app.flick.tv.platform.TvIdlePowerController.awaitActive()
         val reading = try {
             load()
         } catch (cancelled: CancellationException) {

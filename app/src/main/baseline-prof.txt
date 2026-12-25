@@ -1,24 +1,50 @@
 # Application & Shell Startup
 HSPLapp/flick/tv/FlickApplication;-><init>()V
+HSPLapp/flick/tv/FlickApplication;->onCreate()V
 HSPLapp/flick/tv/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLapp/flick/tv/MainActivity;->onStart()V
+HSPLapp/flick/tv/MainActivityRootContentKt;->MainActivityRootContent**(**)V
 HSPLapp/flick/tv/FaserfEcosystemHost;-><init>(Landroid/content/Context;)V
 HSPLapp/flick/tv/FaserfOverlayHostKt;->FaserfOverlayHost**(**)V
 HSPLapp/flick/tv/LauncherBackdropHostKt;->LauncherBackdropHost**(**)V
 HSPLapp/flick/tv/TvShellCoordinatorKt;->TvShellCoordinator**(**)V
+HSPLapp/flick/tv/platform/TvBackgroundDispatcher;->**(**)V
+HSPLapp/flick/tv/platform/TvLowRamInteractionGuard;->**(**)V
+HSPLapp/flick/tv/platform/TvIdlePowerController;->**(**)V
+HSPLapp/flick/tv/eyecare/EyeCareEcosystemCoordinator;->**(**)V
 
 # TV Home 10-Foot Shell
 HSPLapp/flick/tv/home/FlickScreenKt;->FlickScreen**(**)V
 HSPLapp/flick/tv/home/FlickHomeRowsKt;->renderFlickHomeRows**(**)V
+HSPLapp/flick/tv/home/FlickHomeRowBodiesKt;->**(**)V
+HSPLapp/flick/tv/home/TvChannelRowShellKt;->**(**)V
 HSPLapp/flick/tv/home/FlickFocusRegistryKt;->**(**)V
 HSPLapp/flick/tv/home/GoogleTvShellKt;->GoogleTvTopTabs**(**)V
 HSPLapp/flick/tv/home/KeepAliveTabHostKt;->KeepAliveTabHost**(**)V
 HSPLapp/flick/tv/home/SmartFeedHeroKt;->SmartFeedHeroRow**(**)V
 HSPLapp/flick/tv/home/HomeCardsKt;->AppCard**(**)V
 HSPLapp/flick/tv/home/HomeCardsKt;->ContinueCard**(**)V
+HSPLapp/flick/tv/home/ContinueEnrichmentCache;->**(**)V
+HSPLapp/flick/tv/home/HomeRowStyleKt;->**(**)V
 HSPLapp/flick/tv/home/TvInputsRowKt;->**(**)V
 HSPLapp/flick/tv/home/SeerrWallpaperBackdropKt;->SeerrWallpaperBackdrop**(**)V
+HSPLapp/flick/tv/home/HeroCarouselRowKt;->**(**)V
+HSPLapp/flick/tv/wallpaper/SmoothBackdropLayerKt;->SmoothBackdropLayer**(**)V
 HSPLapp/flick/tv/ui/components/FadingEdgesKt;->horizontalFadingEdges**(**)V
 HSPLapp/flick/tv/ui/components/TvControlsKt;->TvFocusSurface**(**)V
+HSPLapp/flick/tv/ui/components/TvRemoteInputKt;->**(**)V
+HSPLapp/flick/tv/apps/TvAndPhoneDiskArtworkCache;->**(**)V
+HSPLapp/flick/tv/apps/AndroidCatalogue;->**(**)V
+
+# Compose Runtime, Lazy Lists, Focus, Graphics & TV Material3 Hot Paths
+HSPLandroidx/compose/runtime/**->**(**)**
+HSPLandroidx/compose/foundation/lazy/**->**(**)**
+HSPLandroidx/compose/ui/focus/**->**(**)**
+HSPLandroidx/compose/ui/graphics/**->**(**)**
+HSPLandroidx/compose/ui/layout/**->**(**)**
+HSPLandroidx/tv/material3/**->**(**)**
+HSPLcoil/**->**(**)**
+HSPLokhttp3/**->**(**)**
 
 # Phone Shell & Gestures
 HSPLapp/flick/tv/home/PixelPhoneShellKt;->PixelPhoneShell**(**)V

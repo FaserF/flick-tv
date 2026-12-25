@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -50,11 +51,22 @@ internal fun AppCard(
 ) {
     var focused by remember { mutableStateOf(false) }
     val surfaceContent: @Composable BoxScope.() -> Unit = {
-        if (app.artwork != null) {
+        val artwork = app.artwork
+        if (artwork is android.graphics.drawable.BitmapDrawable && artwork.bitmap != null && !artwork.bitmap.isRecycled) {
+            val imgBitmap = remember(app.packageName, artwork.bitmap) { artwork.bitmap.asImageBitmap() }
+            androidx.compose.foundation.Image(
+                bitmap = imgBitmap,
+                contentDescription = app.name,
+                contentScale = if (app.artworkIsBanner) ContentScale.Crop else ContentScale.Fit,
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.Low,
+                modifier = if (app.artworkIsBanner) Modifier.fillMaxSize() else Modifier.size(44.dp).align(Alignment.Center),
+            )
+        } else if (artwork != null) {
             val ctx = androidx.compose.ui.platform.LocalContext.current
-            val iconReq = remember(app.packageName, app.artwork, app.artworkIsBanner, ctx) {
+            val iconReq = remember(app.packageName, artwork, app.artworkIsBanner, ctx) {
                 coil.request.ImageRequest.Builder(ctx)
-                    .data(app.artwork)
+                    .data(artwork)
+                    .memoryCacheKey("app_art:${app.packageName}:${app.artworkIsBanner}")
                     .size(if (app.artworkIsBanner) 360 else 112, if (app.artworkIsBanner) 202 else 112)
                     .crossfade(false)
                     .allowHardware(true)
@@ -101,6 +113,7 @@ internal fun AppCard(
         TvFocusSurface(
             onClick = onClick,
             onLongClick = onLongClick,
+            onFocusChanged = { focused = it },
             enabled = enabled,
             focusedScale = focusedScale,
             focusedBorderColor = Color.White,
@@ -109,21 +122,22 @@ internal fun AppCard(
             focusedGlowElevation = 14.dp,
             modifier = modifier
                 .width(tileWidth)
-                .aspectRatio(16f / 9f)
-                .onFocusChanged { focused = it.isFocused },
+                .aspectRatio(16f / 9f),
             content = surfaceContent,
         )
-        Box(modifier = Modifier.width(tileWidth).height(15.dp).graphicsLayer { alpha = labelAlpha }, contentAlignment = Alignment.Center) {
-            Text(
-                app.name,
-                color = Color.White,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
+        Box(modifier = Modifier.width(tileWidth).height(15.dp), contentAlignment = Alignment.Center) {
+            if (labelAlpha > 0.01f) {
+                Text(
+                    app.name,
+                    color = Color.White.copy(alpha = labelAlpha),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
         }
     }
 }
@@ -156,38 +170,51 @@ internal fun ContinueCard(
     val ecoCfg = remember(context) {
         (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.configStore?.current
     }
-    var seerrArtUrl by remember(item.id, item.title) { mutableStateOf<String?>(null) }
+    var focused by remember { mutableStateOf(false) }
+    val cachedEnrich = remember(item.id, item.title) { ContinueEnrichmentCache.peek(item.title) }
+    var seerrArtUrl by remember(item.id, item.title) { mutableStateOf(cachedEnrich?.artworkUrl) }
     var seerrArtFailed by remember(item.id, item.title) { mutableStateOf(false) }
-    LaunchedEffect(item.id, item.title, activeUrl == null, ecoCfg) {
-        if (activeUrl == null && ecoCfg != null && seerrArtUrl == null && !seerrArtFailed) {
-            kotlinx.coroutines.delay(260L)
-            val found = de.faserf.common.SeerrWallpaperEngine.resolveArtworkUrl(ecoCfg, item.title)
-            if (found != null) seerrArtUrl = found else seerrArtFailed = true
-        }
-    }
     val displayUrl = activeUrl ?: seerrArtUrl?.takeIf { !seerrArtFailed }
-    var ratings by remember(item.id, item.title) { mutableStateOf<de.faserf.common.MediaRatings?>(null) }
-    LaunchedEffect(
-        item.id,
-        item.title,
-        ecoCfg?.jellyfinUrl,
-        ecoCfg?.seerrUrl,
-        ecoCfg?.omdbApiKey,
-        ecoCfg?.mdblistApiKey,
-    ) {
-        val cfg = ecoCfg ?: return@LaunchedEffect
-        val hasAnySource = (cfg.jellyfinUrl.isNotBlank() && cfg.jellyfinApiKey.isNotBlank()) ||
-            (cfg.seerrUrl.isNotBlank() && cfg.seerrApiKey.isNotBlank()) ||
-            cfg.omdbApiKey.isNotBlank() ||
-            cfg.mdblistApiKey.isNotBlank()
-        if (hasAnySource) {
-            kotlinx.coroutines.delay(260L)
-            ratings = de.faserf.common.MediaRatingsEngine.resolveRatings(cfg, item.title)
+    var ratings by remember(item.id, item.title) { mutableStateOf(cachedEnrich?.ratings) }
+    // Focus-settled enrichment: zero network requests while scrolling horizontally!
+    LaunchedEffect(focused, item.id, item.title, activeUrl == null, ecoCfg) {
+        if (!focused || ecoCfg == null) return@LaunchedEffect
+        val needsArt = activeUrl == null && seerrArtUrl == null && !seerrArtFailed
+        val needsRatings = ratings == null
+        if (!needsArt && !needsRatings) return@LaunchedEffect
+        kotlinx.coroutines.delay(350L)
+        val resolved = ContinueEnrichmentCache.resolveAfterFocusSettle(ecoCfg, item.title, needsArt, needsRatings)
+        if (needsArt) {
+            if (resolved.artworkUrl != null) seerrArtUrl = resolved.artworkUrl
+            else if (resolved.attemptedArtwork) seerrArtFailed = true
         }
+        if (resolved.ratings != null) ratings = resolved.ratings
     }
     TvFocusSurface(
         onClick = onClick,
         onLongClick = onLongClick,
+        onFocusChanged = { f ->
+            focused = f
+            if (f && displayUrl != null && displayUrl.startsWith("http")) {
+                val r = ratings
+                onFocused(
+                    de.faserf.common.SeerrWallpaperItem(
+                        id = "cw_${item.id}",
+                        title = de.faserf.common.SeerrWallpaperEngine.cleanMediaTitle(item.title),
+                        year = r?.year.orEmpty(),
+                        rating = r?.imdb.orEmpty().ifBlank { r?.tmdb.orEmpty() },
+                        genres = listOfNotNull(
+                            r?.rottenTomatoes?.takeIf { it.isNotBlank() }?.let { "🍅 $it" },
+                            r?.qualityTag?.takeIf { it.isNotBlank() },
+                        ),
+                        overview = item.subtitle,
+                        backdropUrl = displayUrl,
+                        recommendedFor = "YOU",
+                        mediaType = "cw",
+                    ),
+                )
+            }
+        },
         enabled = enabled,
         focusedScale = focusedScale,
         focusedBorderColor = Color.White,
@@ -196,28 +223,7 @@ internal fun ContinueCard(
         focusedGlowElevation = 14.dp,
         modifier = modifier
             .width(cardWidth)
-            .aspectRatio(16f / 9f)
-            .onFocusChanged { f ->
-                if (f.isFocused && displayUrl != null && displayUrl.startsWith("http")) {
-                    val r = ratings
-                    onFocused(
-                        de.faserf.common.SeerrWallpaperItem(
-                            id = "cw_${item.id}",
-                            title = de.faserf.common.SeerrWallpaperEngine.cleanMediaTitle(item.title),
-                            year = r?.year.orEmpty(),
-                            rating = r?.imdb.orEmpty().ifBlank { r?.tmdb.orEmpty() },
-                            genres = listOfNotNull(
-                                r?.rottenTomatoes?.takeIf { it.isNotBlank() }?.let { "🍅 $it" },
-                                r?.qualityTag?.takeIf { it.isNotBlank() },
-                            ),
-                            overview = item.subtitle,
-                            backdropUrl = displayUrl,
-                            recommendedFor = "YOU",
-                            mediaType = "cw",
-                        ),
-                    )
-                }
-            },
+            .aspectRatio(16f / 9f),
     ) {
         val fallbackArtworkState = remember(item.packageName, displayUrl == null) {
             mutableStateOf<Pair<android.graphics.drawable.Drawable?, android.graphics.drawable.Drawable?>?>(null)

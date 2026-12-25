@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 class FlickApplication : Application(), ImageLoaderFactory {
     val runtime: FlickRuntime by lazy { FlickRuntime(this) }
     val ecosystem: FaserfEcosystemHost by lazy { FaserfEcosystemHost(this) }
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val appScope = CoroutineScope(SupervisorJob() + app.flick.tv.platform.TvBackgroundDispatcher.dispatcher)
 
     private val _trimMemoryEvents = MutableSharedFlow<Int>(extraBufferCapacity = 4)
     val trimMemoryEvents: SharedFlow<Int> = _trimMemoryEvents.asSharedFlow()
@@ -72,13 +72,9 @@ class FlickApplication : Application(), ImageLoaderFactory {
         // Foreground services (HaMqttBridgeService) are started strictly from MainActivity.onStart()
         // so Android 12-16 background starts never crash with ForegroundServiceStartNotAllowedException.
         appScope.launch {
-            delay(400L)
-            runCatching {
-                ecosystem.ambilight = app.flick.tv.ambilight.AmbilightController(
-                    context = this@FlickApplication,
-                    ecosystemStore = ecosystem.configStore,
-                    tuningStore = ecosystem.tuning,
-                )
+            delay(1_200L)
+            if (ecosystem.tuning.current.ambilightEnabled) {
+                runCatching { ecosystem.ensureAmbilight() }
             }
             runCatching { ecosystem.eyeCare.start() }
             runCatching { CinemaWatchNextSyncWorker.schedulePeriodic(this@FlickApplication) }
@@ -194,7 +190,7 @@ class FlickApplication : Application(), ImageLoaderFactory {
             .bitmapFactoryMaxParallelism(if (lowRam) 2 else 4)
             .memoryCache {
                 MemoryCache.Builder(this)
-                    .maxSizePercent(if (lowRam) 0.14 else 0.22)
+                    .maxSizePercent(if (lowRam) 0.10 else 0.22)
                     .build()
             }
             .diskCache {

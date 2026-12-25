@@ -33,7 +33,7 @@ object TvAndPhoneDiskArtworkCache {
     private const val BANNER_HEIGHT_PX = 180
     private const val ICON_SIZE_PX = 128
     private const val WEBP_QUALITY = 82
-    private const val MAX_RESIDENT_ENTRIES = 24
+    private const val MAX_RESIDENT_ENTRIES = 48
     private const val TAG = "ArtworkDiskCache"
 
     private val writeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

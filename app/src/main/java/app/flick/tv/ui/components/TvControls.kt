@@ -38,6 +38,7 @@ fun TvFocusSurface(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
+    onFocusChanged: ((Boolean) -> Unit)? = null,
     shape: Shape = RoundedCornerShape(TvLayout.CardRadius),
     interactionSource: MutableInteractionSource? = null,
     containerColor: Color = FlickColors.Surface,
@@ -54,7 +55,11 @@ fun TvFocusSurface(
     val tvTier = de.faserf.designsystem.tv.LocalFaserfTvGraphicsTier.current
     val useGlow = tvTier.supportsFocusGlow && (glassTier == FaserfGlassTier.ULTRA_LENS || glassTier == FaserfGlassTier.FROST_BLUR)
     var isFocused by remember { mutableStateOf(false) }
-    val zModifier = modifier.onFocusChanged { isFocused = it.isFocused }.zIndex(if (isFocused) 10f else 0f)
+    val zModifier = modifier.onFocusChanged { fs ->
+        val f = fs.isFocused
+        if (isFocused != f) isFocused = f
+        onFocusChanged?.invoke(f)
+    }.zIndex(if (isFocused) 10f else 0f)
     Surface(
         // These remain available to accessibility actions. Hardware activation is handled below.
         onClick = onClick,

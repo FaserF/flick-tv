@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -106,13 +107,19 @@ internal fun MainActivityRootContent(
             }
             if (hidden) selectedTab = LauncherTab.ForYou
         }
+        val isTvIdle by app.flick.tv.platform.TvIdlePowerController.isIdle.collectAsStateWithLifecycle()
+        LaunchedEffect(isTvIdle) { runtime.wallpapers.setIdle(isTvIdle) }
+        val playbackReady by ecosystem.isPlaybackInitialized.collectAsStateWithLifecycle()
         val djHandler = remember(ecosystem, model, djScope) {
-            HermesDjHandler(djScope, ecosystem.configStore, ecosystem.tuning, ecosystem.playbackController, { selectedTab = it }, model::message)
+            HermesDjHandler(djScope, ecosystem.configStore, ecosystem.tuning, { ecosystem.playbackController }, { selectedTab = it }, model::message)
         }
-        PlaybackSideEffects(ecosystem = ecosystem, ecoCfg = ecoCfg)
+        if (playbackReady) {
+            PlaybackSideEffects(ecosystem = ecosystem, ecoCfg = ecoCfg)
+        }
         OmniRouteSyncEffect(ecoCfg = ecoCfg)
-        val isPlayingForLifecycleFlow = remember(ecosystem.playbackController) {
-            ecosystem.playbackController.uiState.map { it.isPlaying }.distinctUntilChanged()
+        val isPlayingForLifecycleFlow = remember(ecosystem, playbackReady) {
+            if (playbackReady) ecosystem.playbackController.uiState.map { it.isPlaying }.distinctUntilChanged()
+            else kotlinx.coroutines.flow.flowOf(false)
         }
         val isPlayingMediaOnTv by isPlayingForLifecycleFlow.collectAsStateWithLifecycle(initialValue = false)
         app.flick.tv.updates.LauncherStartupLifecycleEffect(
@@ -207,13 +214,18 @@ internal fun MainActivityRootContent(
         ) {
             FaserfSkeletonClockProvider {
                 FlickTheme(state.settings.largeText, state.settings.appearance, ecosystem.configStore.current.dynamicColorEnabled) {
-                    FaserfSharedTransitionHost(modifier = Modifier.fillMaxSize()) {
+                    val rootHost: @Composable (@Composable () -> Unit) -> Unit = { inner ->
+                        if (isPhoneDevice) FaserfSharedTransitionHost(modifier = Modifier.fillMaxSize()) { inner() }
+                        else inner()
+                    }
+                    rootHost {
                     Box(Modifier.fillMaxSize()) {
                         Box(Modifier.fillMaxSize().focusProperties { canFocus = ecoOverlay == EcosystemOverlay.None }) {
                             val activeProf = HomePolicy.profile(state.settings)
                             val context = LocalContext.current
                             val isPhoneMode = remember(ecoCfg.formFactorOverride) { DeviceModeHelper.isPhoneMode(context, ecoCfg.formFactorOverride) }
                             val unifiedWall by UnifiedWallpaperStore.state.collectAsStateWithLifecycle()
+                            val mediaTabSnapForHero by ecosystem.mediaTabRepo.state.collectAsStateWithLifecycle()
                             val heroBrowse = rememberHeroWallpaperController(
                                 ecoCfg = ecoCfg,
                                 sourceMode = unifiedWall.sourceMode,
@@ -222,38 +234,26 @@ internal fun MainActivityRootContent(
                                 currentFallbackUrl = unifiedWall.currentUrl,
                                 currentFallbackTitle = unifiedWall.currentTitle,
                                 currentFallbackCredit = unifiedWall.currentCredit,
+                                jellyfinRecs = mediaTabSnapForHero.jfRecs,
+                                isIdle = !isPhoneMode && isTvIdle,
                             )
-                            var focusedContinueBackdrop by remember { mutableStateOf<SeerrWallpaperItem?>(null) }
-                            var heroMetaVisible by remember { mutableStateOf(true) }
-                            heroBrowse.isFocusedContinue = focusedContinueBackdrop != null
+                            val backdropFocus = remember { TvBackdropFocusState() }
                             // Draw-phase providers updated once on mount so 120Hz drags never recompose MainActivity.
                             var phoneBackdropProvider by remember { mutableStateOf<() -> Float>({ 0f }) }
                             var phoneParallaxProvider by remember { mutableStateOf<() -> Float>({ 0f }) }
                             LaunchedEffect(isPhoneMode) { configureWindowMode(isPhoneMode) }
-                            val activeSeerr = heroBrowse.activeItem
-                            val dynamicBackdrop = if (!isPhoneMode) focusedContinueBackdrop ?: activeSeerr else activeSeerr
-                            val prefetchUrls = remember(heroBrowse.items, heroBrowse.browse.index) {
-                                val list = heroBrowse.items
-                                if (list.size <= 1) emptyList()
-                                else {
-                                    val idx = heroBrowse.browse.index.coerceIn(0, list.lastIndex)
-                                    listOf(
-                                        list[(idx + 1) % list.size].backdropUrl,
-                                        list[(idx - 1 + list.size) % list.size].backdropUrl,
-                                    ).filter { it.isNotBlank() }.distinct()
-                                }
-                            }
                             val bgUrl = if (unifiedWall.sourceMode == WallpaperSourceMode.Local) state.displayedWallpaperUri ?: unifiedWall.currentUrl
                             else unifiedWall.currentUrl.ifBlank { state.displayedWallpaperUri }
-                            LauncherBackdropHost(
-                                dynamicBackdrop = dynamicBackdrop, staticBgUrl = bgUrl, isPhoneMode = isPhoneMode,
-                                isFocusedContinue = focusedContinueBackdrop != null && !isPhoneMode,
-                                showHeroMeta = selectedTab == LauncherTab.ForYou && (heroMetaVisible || heroBrowse.isHeroHighlighted),
+                            TvBackdropSlot(
+                                backdropFocus = backdropFocus,
+                                heroBrowse = heroBrowse,
+                                bgUrl = bgUrl,
+                                isPhoneMode = isPhoneMode,
+                                showHeroMetaForTab = selectedTab == LauncherTab.ForYou,
                                 backdropProgress = { phoneBackdropProvider() },
-                                browseDirection = heroBrowse.browse.direction,
-                                dimAmount = state.wallpaperSettings.dimAmount, blurAmount = state.wallpaperSettings.blurAmount,
+                                dimAmount = state.wallpaperSettings.dimAmount,
+                                blurAmount = state.wallpaperSettings.blurAmount,
                                 parallaxFraction = { phoneParallaxProvider() },
-                                prefetchUrls = prefetchUrls,
                             )
                             if (isPhoneMode) {
                                 val phoneHomeShortcut by homeShortcutVersion.collectAsStateWithLifecycle()
@@ -293,15 +293,18 @@ internal fun MainActivityRootContent(
                                 TvShellCoordinator(
                                     application = activity.application, state = state, actions = actions, ecosystem = ecosystem,
                                     ecoCfg = ecoCfg, tuning = tuning, activeProfile = activeProf, selectedTab = selectedTab,
-                                    musicEnabled = musicEnabled, heroMetaVisible = heroMetaVisible,
+                                    musicEnabled = musicEnabled, heroMetaVisible = backdropFocus.heroMetaVisible,
                                     showNowPlaying = showNowPlaying, showNotificationsDrawer = showNotificationsDrawer,
                                     pendingMusicAiMood = pendingMusicAiMood, homeShortcutVersion = tvHomeShortcut,
                                     djHandler = djHandler, onSelectTab = { selectedTab = it },
                                     onShowNowPlaying = { showNowPlaying = it },
                                     onShowNotificationsDrawer = { showNotificationsDrawer = it },
                                     onMusicAiMoodChange = { pendingMusicAiMood = it },
-                                    onContinueFocus = { focusedContinueBackdrop = it },
-                                    onHeroMetaVisible = { heroMetaVisible = it },
+                                    onContinueFocus = {
+                                        backdropFocus.focusedContinue = it
+                                        heroBrowse.isFocusedContinue = it != null
+                                    },
+                                    onHeroMetaVisible = { backdropFocus.heroMetaVisible = it },
                                     onMessage = model::message, onOpenHomeCamera = openHomeCamera,
                                     cameraPipFlow = HaCameraPipBus.alert,
                                     onDismissCameraPip = { HaCameraPipBus.dismiss() },
@@ -322,6 +325,7 @@ internal fun MainActivityRootContent(
                                     activity = activity, ecoOverlay = ecoOverlay, ecosystem = ecosystem,
                                     ecoCfg = ecoCfg, tuning = tuning, djHandler = djHandler,
                                     openAndroid = openAndroid, onSelectTab = { selectedTab = it },
+                                    allApps = state.apps, previewChannels = state.previewChannels,
                                     onResetDefaultLayout = {
                                         PhoneWorkspaceStore.clearDisk(activity)
                                         model.updateSettings(state.settings, state.settings.copy(favorites = null))
@@ -351,12 +355,99 @@ internal fun MainActivityRootContent(
                             }
                             Box(Modifier.fillMaxSize().background(Color(0xFF060913))) { overlayContent() }
                         }
+                        if (!isPhoneDevice) {
+                            TvInWindowFilterAndIdleDimOverlay(
+                                eyeCareArgbFlow = ecosystem.eyeCare.inWindowOverlayArgb,
+                                isIdle = isTvIdle && ecoOverlay == EcosystemOverlay.None && !isPlayingMediaOnTv,
+                            )
+                        }
                     }
                     }
                 }
             }
         }
     }
+}
+
+/**
+ * Single-pass draw-phase overlay for Android TV:
+ * 1. Renders EyeCare warm-tint / extra-dim inside the launcher window (detaches
+ *    separate `WindowManager` overlay so SurfaceFlinger uses HWC direct scanout).
+ * 2. Renders gentle Pre-Screensaver Smart Idle dim (34% black, 900ms fade-in,
+ *    150ms instant wake on D-Pad input, 0 GPU frames once settled).
+ */
+@androidx.compose.runtime.Stable
+private class TvBackdropFocusState {
+    var focusedContinue by mutableStateOf<SeerrWallpaperItem?>(null)
+    var heroMetaVisible by mutableStateOf(true)
+}
+
+@Composable
+private fun TvBackdropSlot(
+    backdropFocus: TvBackdropFocusState,
+    heroBrowse: app.flick.tv.home.HeroWallpaperController,
+    bgUrl: String?,
+    isPhoneMode: Boolean,
+    showHeroMetaForTab: Boolean,
+    backdropProgress: () -> Float,
+    dimAmount: Float,
+    blurAmount: Float,
+    parallaxFraction: () -> Float,
+) {
+    val focusedContinue = backdropFocus.focusedContinue
+    val activeSeerr = heroBrowse.activeItem
+    val dynamicBackdrop = if (!isPhoneMode) focusedContinue ?: activeSeerr else activeSeerr
+    val prefetchUrls = remember(heroBrowse.items, heroBrowse.browse.index) {
+        val list = heroBrowse.items
+        if (list.size <= 1) emptyList()
+        else {
+            val idx = heroBrowse.browse.index.coerceIn(0, list.lastIndex)
+            listOf(
+                list[(idx + 1) % list.size].backdropUrl,
+                list[(idx - 1 + list.size) % list.size].backdropUrl,
+            ).filter { it.isNotBlank() }.distinct()
+        }
+    }
+    LauncherBackdropHost(
+        dynamicBackdrop = dynamicBackdrop,
+        staticBgUrl = bgUrl,
+        isPhoneMode = isPhoneMode,
+        isFocusedContinue = focusedContinue != null && !isPhoneMode,
+        showHeroMeta = showHeroMetaForTab && (backdropFocus.heroMetaVisible || heroBrowse.isHeroHighlighted),
+        backdropProgress = backdropProgress,
+        browseDirection = heroBrowse.browse.direction,
+        dimAmount = dimAmount,
+        blurAmount = blurAmount,
+        parallaxFraction = parallaxFraction,
+        prefetchUrls = prefetchUrls,
+        suppressHeroMetaOverlay = !isPhoneMode,
+    )
+}
+
+@Composable
+private fun TvInWindowFilterAndIdleDimOverlay(
+    eyeCareArgbFlow: StateFlow<Int>,
+    isIdle: Boolean,
+) {
+    val eyeCareArgb by eyeCareArgbFlow.collectAsStateWithLifecycle()
+    val idleDimAlpha by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (isIdle) 0.34f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(durationMillis = if (isIdle) 900 else 150),
+        label = "tvSmartIdleDim",
+    )
+    if (eyeCareArgb == 0 && idleDimAlpha <= 0.002f) return
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .drawBehind {
+                if (eyeCareArgb != 0) {
+                    drawRect(Color(eyeCareArgb))
+                }
+                if (idleDimAlpha > 0.002f) {
+                    drawRect(Color.Black.copy(alpha = idleDimAlpha))
+                }
+            },
+    )
 }
 
 @Composable

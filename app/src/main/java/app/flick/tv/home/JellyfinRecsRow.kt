@@ -66,7 +66,11 @@ internal fun JellyfinRecsRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(start = startPad, end = TvLayout.SafeHorizontal, top = 6.dp, bottom = 10.dp),
     ) {
-        itemsIndexed(items, key = { _, it -> "jf_rec_${it.id}" }) { index, rec ->
+        itemsIndexed(
+            items,
+            key = { _, it -> "jf_rec_${it.id}" },
+            contentType = { _, _ -> "jf_rec_card" },
+        ) { index, rec ->
             JellyfinRecCard(
                 item = rec,
                 enabled = enabled,

@@ -58,11 +58,19 @@ internal fun rememberSmartFeedCards(
         }
     }
     val playerUi = playerBadgeFlow?.collectAsStateWithLifecycle(initialValue = null)?.value
-    var haCards by remember { mutableStateOf(loadCachedHaCards(context)) }
-    var aiMusicCard by remember { mutableStateOf(loadCachedAiMusicCard(context)) }
+    var haCards by remember { mutableStateOf<List<SmartFeedCard>>(emptyList()) }
+    var aiMusicCard by remember { mutableStateOf<SmartFeedCard?>(null) }
     var hermesHubCard by remember { mutableStateOf<SmartFeedCard?>(null) }
     var omniTip by remember { mutableStateOf<String?>(null) }
     val lifecycleOwner = LocalLifecycleOwner.current
+
+    LaunchedEffect(context) {
+        val (cachedHa, cachedMusic) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            loadCachedHaCards(context) to loadCachedAiMusicCard(context)
+        }
+        if (haCards.isEmpty() && cachedHa.isNotEmpty()) haCards = cachedHa
+        if (aiMusicCard == null && cachedMusic != null) aiMusicCard = cachedMusic
+    }
 
     LaunchedEffect(
         lifecycleOwner,
@@ -80,7 +88,10 @@ internal fun rememberSmartFeedCards(
         isPhoneMode,
     ) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            delay(2_500L)
             while (true) {
+                app.flick.tv.platform.TvIdlePowerController.awaitActive()
+                app.flick.tv.platform.TvLowRamInteractionGuard.awaitIdleWindow(context, 3_000L)
                 val freshHa = SmartFeedEngine.fetchHaBriefingCards(ecoCfg, isPhone = isPhoneMode)
                 if (freshHa != haCards && (freshHa.isNotEmpty() || !ecoCfg.haConfigured)) {
                     haCards = freshHa

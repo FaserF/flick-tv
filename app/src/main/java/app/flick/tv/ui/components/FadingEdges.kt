@@ -29,54 +29,8 @@ fun Modifier.horizontalFadingEdges(
     state: LazyListState,
     startFade: Dp = 56.dp,
     endFade: Dp = 40.dp,
-): Modifier = composed {
-    val glassTier = LocalFaserfGlassTier.current
-    val tvTier = de.faserf.designsystem.tv.LocalFaserfTvGraphicsTier.current
-    if (!tvTier.supportsRenderEffectBlur || glassTier == FaserfGlassTier.TV_TONAL_GLASS || glassTier == FaserfGlassTier.OLED_ZERO_BLUR) {
-        return@composed this
-    }
-    val startFraction by animateFloatAsState(
-        targetValue = if (state.canScrollBackward) 1f else 0f,
-        animationSpec = tween(180),
-        label = "fadeStart",
-    )
-    val endFraction by animateFloatAsState(
-        targetValue = if (state.canScrollForward) 1f else 0f,
-        animationSpec = tween(180),
-        label = "fadeEnd",
-    )
-    if (startFraction <= 0.01f && endFraction <= 0.01f) {
-        return@composed this
-    }
-    this
-        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        .drawWithContent {
-            drawContent()
-            val startPx = (startFade.toPx() * startFraction).coerceAtMost(size.width * 0.45f)
-            if (startPx > 1f) {
-                drawRect(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(Color.Transparent, Color.Black),
-                        startX = 0f,
-                        endX = startPx,
-                    ),
-                    topLeft = Offset.Zero,
-                    size = Size(startPx, size.height),
-                    blendMode = BlendMode.DstIn,
-                )
-            }
-            val endPx = (endFade.toPx() * endFraction).coerceAtMost(size.width * 0.45f)
-            if (endPx > 1f) {
-                drawRect(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(Color.Black, Color.Transparent),
-                        startX = size.width - endPx,
-                        endX = size.width,
-                    ),
-                    topLeft = Offset(size.width - endPx, 0f),
-                    size = Size(endPx, size.height),
-                    blendMode = BlendMode.DstIn,
-                )
-            }
-        }
+): Modifier {
+    // Zero-offscreen TV path: avoids CompositingStrategy.Offscreen + BlendMode.DstIn FBO
+    // allocation on every LazyRow during D-Pad scrolling.
+    return this
 }

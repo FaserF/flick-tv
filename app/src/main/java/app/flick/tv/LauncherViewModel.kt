@@ -76,12 +76,20 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             if (cachedMeta.isNotEmpty() && allApps.isEmpty()) {
                 allApps = VirtualAppCatalogueBuilder.sortCatalogueAlpha(cachedMeta + ecosystem.virtualEntries(cachedMeta))
                 updateCatalogue()
+                mutable.update { if (it.loading) it.copy(loading = false) else it }
             }
             combine(catalogue.revision, catalogueActive) { rev, visible -> rev to visible }.collectLatest { (rev, visible) ->
                 if (!visible) return@collectLatest
                 if (allApps.isNotEmpty() && rev == loadedCatalogueRevision) {
                     mutable.update { if (it.loading) it.copy(loading = false) else it }
                     return@collectLatest
+                }
+                if (allApps.isNotEmpty()) {
+                    kotlinx.coroutines.withContext(app.flick.tv.platform.TvBackgroundDispatcher.dispatcher) {
+                        kotlinx.coroutines.delay(3_000L)
+                        app.flick.tv.platform.TvIdlePowerController.awaitActive()
+                        app.flick.tv.platform.TvLowRamInteractionGuard.awaitIdleWindow(getApplication(), 3_000L)
+                    }
                 }
                 try {
                     val rawApps = catalogue.apps()

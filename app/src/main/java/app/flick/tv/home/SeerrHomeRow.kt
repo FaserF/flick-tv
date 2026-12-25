@@ -68,7 +68,11 @@ internal fun SeerrHomeRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(start = startPad, end = TvLayout.SafeHorizontal, top = 6.dp, bottom = 10.dp),
     ) {
-        itemsIndexed(items, key = { _, it -> "seerr_home_${it.mediaType}_${it.id}" }) { index, item ->
+        itemsIndexed(
+            items,
+            key = { _, it -> "seerr_home_${it.mediaType}_${it.id}" },
+            contentType = { _, _ -> "seerr_home_card" },
+        ) { index, item ->
             SeerrHomeCard(
                 item = item,
                 enabled = enabled,

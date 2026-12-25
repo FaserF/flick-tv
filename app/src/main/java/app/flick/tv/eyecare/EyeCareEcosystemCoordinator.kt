@@ -86,6 +86,10 @@ class EyeCareEcosystemCoordinator(
 
     private val _targetState = MutableStateFlow(CircadianTargetState.INACTIVE)
     val targetState: StateFlow<CircadianTargetState> = _targetState.asStateFlow()
+    private val _inWindowOverlayArgb = MutableStateFlow(0)
+    val inWindowOverlayArgb: StateFlow<Int> = _inWindowOverlayArgb.asStateFlow()
+    @Volatile
+    private var launcherForeground: Boolean = false
     private val _enrichment = MutableStateFlow(LauncherEnrichmentProfile())
     val enrichment: StateFlow<LauncherEnrichmentProfile> = _enrichment.asStateFlow()
 
@@ -134,6 +138,28 @@ class EyeCareEcosystemCoordinator(
         FaserfLogger.i("EyeCare", "Coordinator started (isTv=$isTv)")
     }
 
+    /**
+     * Switches EyeCare on Android TV between:
+     * - In-window single-pass draw (detaches the separate `WindowManager` overlay so
+     *   SurfaceFlinger can use HWC direct scanout with zero extra GLES alpha pass)
+     * - System overlay (re-attaches seamlessly when leaving the launcher for YouTube/Jellyfin/etc.)
+     */
+    fun setLauncherForeground(foreground: Boolean) {
+        if (launcherForeground == foreground) return
+        launcherForeground = foreground
+        applyDriverRouting(_targetState.value)
+    }
+
+    private fun applyDriverRouting(evaluated: CircadianTargetState) {
+        if (isTv && launcherForeground) {
+            _inWindowOverlayArgb.value = if (evaluated.active) evaluated.overlayArgb else 0
+            driver.apply(CircadianTargetState.INACTIVE)
+        } else {
+            _inWindowOverlayArgb.value = 0
+            driver.apply(if (evaluated.active) evaluated else CircadianTargetState.INACTIVE)
+        }
+    }
+
     fun evaluateAndApplyFilter(): CircadianTargetState {
         val tuning = ecosystem.tuning.current
         val nowMs = System.currentTimeMillis()
@@ -154,7 +180,7 @@ class EyeCareEcosystemCoordinator(
             maxOverlayAlpha = driver.maxSafeOverlayAlpha(),
         )
         _targetState.value = evaluated
-        driver.apply(evaluated)
+        applyDriverRouting(evaluated)
         return evaluated
     }
 

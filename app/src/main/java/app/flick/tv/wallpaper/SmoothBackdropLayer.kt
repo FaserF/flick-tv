@@ -129,35 +129,24 @@ fun SmoothBackdropLayer(
         incomingBitmap = null
     }
 
-    val spotlightModifier = if (cornerSpotlight) {
-        Modifier
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                drawRect(
-                    brush = Brush.horizontalGradient(
-                        0.0f to Color.Transparent,
-                        0.28f to Color.Transparent,
-                        0.70f to Color.Black,
-                        1.0f to Color.Black,
-                    ),
-                    blendMode = BlendMode.DstIn,
-                )
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0.0f to Color.Black,
-                        0.68f to Color.Black,
-                        0.96f to Color.Transparent,
-                        1.0f to Color.Transparent,
-                    ),
-                    blendMode = BlendMode.DstIn,
-                )
-            }
-    } else {
-        Modifier
+    val spotlightHBrush = remember(fallbackColor) {
+        Brush.horizontalGradient(
+            0.0f to fallbackColor,
+            0.28f to fallbackColor,
+            0.70f to Color.Transparent,
+            1.0f to Color.Transparent,
+        )
+    }
+    val spotlightVBrush = remember(fallbackColor) {
+        Brush.verticalGradient(
+            0.0f to Color.Transparent,
+            0.68f to Color.Transparent,
+            0.96f to fallbackColor,
+            1.0f to fallbackColor,
+        )
     }
 
-    Box(modifier = modifier.fillMaxSize().background(fallbackColor).then(spotlightModifier)) {
+    Box(modifier = modifier.fillMaxSize().background(fallbackColor)) {
         val base = settledBitmap
         val next = incomingBitmap
         if (base != null) {
@@ -195,6 +184,18 @@ fun SmoothBackdropLayer(
                             scaleY = BACKDROP_SCALE_BASE
                             translationX = inShift * size.width
                         }
+                    },
+            )
+        }
+        // Zero-offscreen Corner Spotlight: two pre-remembered SrcOver scrims replace
+        // CompositingStrategy.Offscreen + DstIn masks (eliminates 1080p FBO per frame).
+        if (cornerSpotlight) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawWithContent {
+                        drawRect(spotlightHBrush)
+                        drawRect(spotlightVBrush)
                     },
             )
         }

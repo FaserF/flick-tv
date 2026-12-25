@@ -146,9 +146,12 @@ class AndroidCatalogue(context: Context) {
                             currentCoroutineContext().ensureActive()
                             val info = item.activityInfo.applicationInfo
                             val system = info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
-                            val banner = runCatching { item.activityInfo.loadBanner(manager) }.getOrNull()
+                            val ver = TvAndPhoneDiskArtworkCache.readPackageVersionMeta(context, info.packageName)
+                            val cachedBanner = if (ver.first >= 0L) TvAndPhoneDiskArtworkCache.getCachedDrawable(context, info.packageName, ver.first, ver.second, isBanner = true) else null
+                            val cachedIcon = if (ver.first >= 0L) TvAndPhoneDiskArtworkCache.getCachedDrawable(context, info.packageName, ver.first, ver.second, isBanner = false) else null
+                            val banner = cachedBanner ?: runCatching { item.activityInfo.loadBanner(manager) }.getOrNull()
                                 ?: runCatching { manager.getApplicationBanner(info) }.getOrNull()
-                            val appIcon = runCatching { item.loadIcon(manager) }.getOrNull()
+                            val appIcon = cachedIcon ?: runCatching { item.loadIcon(manager) }.getOrNull()
                             val appCategory = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) info.category else -1
                             AppEntry(
                                 packageName = info.packageName,

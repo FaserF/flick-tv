@@ -98,7 +98,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        if (runCatching { DeviceModeHelper.isPhoneMode(this, ecosystem.configStore.current.formFactorOverride) }.getOrDefault(false)) {
+        if (runCatching { DeviceModeHelper.isPhoneMode(this, de.faserf.common.EcosystemConfigStore.readFastBootstrap(this).deviceRole) }.getOrDefault(false)) {
             setTheme(R.style.Theme_Flick_Phone)
         }
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
@@ -225,7 +225,8 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         if (::model.isInitialized) {
             model.setActive(true)
-            ecosystem.onForegroundChanged(true)
+            runCatching { ecosystem.eyeCare.setLauncherForeground(true) }
+            app.flick.tv.platform.TvIdlePowerController.markActive()
             resumeRefreshJob?.cancel()
             resumeRefreshJob = lifecycleScope.launch {
                 // Allow Frame 1 of cached Home to paint with zero binder/IPC stall.
@@ -234,9 +235,14 @@ class MainActivity : ComponentActivity() {
                 runtime.resume()
                 runtime.homeAssistant.resume()
                 runtime.bridge.resume()
-                kotlinx.coroutines.delay(510L)
-                runCatching { ecosystem.startBridge() }
-                runCatching { runtime.updates.refresh() }
+                kotlinx.coroutines.withContext(app.flick.tv.platform.TvBackgroundDispatcher.dispatcher) {
+                    app.flick.tv.platform.TvLowRamInteractionGuard.awaitIdleWindow(this@MainActivity, 1_500L)
+                    kotlinx.coroutines.delay(3_000L)
+                    app.flick.tv.platform.TvIdlePowerController.awaitActive()
+                    ecosystem.onForegroundChanged(true)
+                    runCatching { ecosystem.startBridge() }
+                    runCatching { runtime.updates.refresh() }
+                }
             }
         }
     }
@@ -245,6 +251,8 @@ class MainActivity : ComponentActivity() {
     override fun onPause() { if (::model.isInitialized) runtime.notifications.closeLauncherCamera(); super.onPause() }
     override fun onStop() {
         resumeRefreshJob?.cancel()
+        app.flick.tv.platform.TvIdlePowerController.setIdle(false)
+        runCatching { ecosystem.eyeCare.setLauncherForeground(false) }
         if (::model.isInitialized) { model.setActive(false); runtime.pause(); runtime.homeAssistant.pause(); runtime.bridge.pause() }
         ecosystem.onForegroundChanged(false)
         scheduleAliasSync()

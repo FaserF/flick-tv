@@ -61,7 +61,11 @@ internal fun MusicContinueHomeRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(start = startPad, end = startPad, top = 6.dp, bottom = 10.dp),
     ) {
-        itemsIndexed(tracks.take(16), key = { idx, t -> "mus_${t.source}_${t.id}_$idx" }) { idx, track ->
+        itemsIndexed(
+            tracks.take(16),
+            key = { idx, t -> "mus_${t.source}_${t.id}_$idx" },
+            contentType = { _, _ -> "music_track_card" },
+        ) { idx, track ->
             Surface(
                 onClick = { onPlayTrack(track) },
                 modifier = itemModifier(idx, track).width(cardWidth),

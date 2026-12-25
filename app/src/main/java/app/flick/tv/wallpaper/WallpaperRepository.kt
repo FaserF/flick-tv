@@ -51,6 +51,7 @@ class WallpaperRepository(context: Context, scope: CoroutineScope) {
     private val mutableSettings = MutableStateFlow(WallpaperSettings())
     private val mutableCurrent = MutableStateFlow<WallpaperPhoto?>(null)
     private val active = MutableStateFlow(false)
+    private val idle = MutableStateFlow(false)
     private var available = emptyList<WallpaperPhoto>()
     private var folderCache = emptyList<WallpaperPhoto>()
     private var folderRefresh: Job? = null
@@ -96,9 +97,9 @@ class WallpaperRepository(context: Context, scope: CoroutineScope) {
     init {
         worker.launch { loaded.await() }
         worker.launch {
-            combine(settings, active) { value, visible -> value.intervalSeconds to visible }
-                .distinctUntilChanged().collectLatest { (seconds, visible) ->
-                    if (visible) {
+            combine(settings, active, idle) { value, visible, isIdle -> Triple(value.intervalSeconds, visible, isIdle) }
+                .distinctUntilChanged().collectLatest { (seconds, visible, isIdle) ->
+                    if (visible && !isIdle) {
                         loaded.await()
                         while (isActive) { delay(seconds * 1000L); advance() }
                     }
@@ -207,6 +208,8 @@ class WallpaperRepository(context: Context, scope: CoroutineScope) {
         folderCache = folder
         publish(value, folder)
     }
+
+    fun setIdle(isIdle: Boolean) { idle.value = isIdle }
 
     fun setActive(visible: Boolean) {
         if (active.value == visible) return
