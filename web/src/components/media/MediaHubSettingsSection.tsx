@@ -5,7 +5,14 @@ import { offlineSyncCoordinator } from "../../media/offlineSyncVault";
 import { useOptionalMediaPlayer } from "../../media/MediaPlayerContext";
 import { DEFAULT_APPEARANCE_PREFS, type MediaAppearancePrefs } from "../../media/mediaTypes";
 
-const ACCENTS = ["#fa233b", "#38bdf8", "#a855f7", "#f59e0b", "#10b981", "#f472b6"];
+const ACCENTS = [
+  { label: "Crimson", value: "oklch(63.19% 0.2406 23.41)" },
+  { label: "Sky", value: "oklch(75.35% 0.139 232.66)" },
+  { label: "Purple", value: "oklch(62.68% 0.2325 303.9)" },
+  { label: "Amber", value: "oklch(76.86% 0.1647 70.08)" },
+  { label: "Emerald", value: "oklch(69.59% 0.1491 162.48)" },
+  { label: "Pink", value: "oklch(72.53% 0.1752 349.76)" },
+];
 
 export function MediaHubSettingsSection() {
   const mp = useOptionalMediaPlayer();
@@ -65,22 +72,22 @@ export function MediaHubSettingsSection() {
     <div className="space-y-4">
       <section className="space-y-4 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 text-xs backdrop-blur-xl">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--faserf-text)]">
-          <Palette className="h-4 w-4 text-[var(--faserf-accent,#fa233b)]" /> Display &amp; Immersive Appearance
+          <Palette className="h-4 w-4 text-[var(--faserf-accent)]" /> Display &amp; Immersive Appearance
         </h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <div className="text-[var(--faserf-text-muted)]">Fallback Accent Color</div>
             <div className="flex flex-wrap gap-2">
-              {ACCENTS.map((hex) => (
+              {ACCENTS.map((accent) => (
                 <button
-                  key={hex}
+                  key={accent.label}
                   type="button"
-                  aria-label={`Accent ${hex}`}
-                  onClick={() => setAppearance({ accentHex: hex })}
+                  aria-label={`Accent ${accent.label}`}
+                  onClick={() => setAppearance({ accentHex: accent.value })}
                   className={`h-8 w-8 rounded-full border-2 transition ${
-                    appearance.accentHex === hex ? "scale-110 border-white shadow-lg" : "border-transparent opacity-80 hover:opacity-100"
+                    appearance.accentHex === accent.value ? "scale-110 border-white shadow-lg" : "border-transparent opacity-80 hover:opacity-100"
                   }`}
-                  style={{ backgroundColor: hex }}
+                  style={{ backgroundColor: accent.value }}
                 />
               ))}
             </div>
@@ -97,7 +104,7 @@ export function MediaHubSettingsSection() {
                   onClick={() => setAppearance({ animationIntensity: level })}
                   className={`min-h-[34px] rounded-full px-3.5 font-semibold capitalize transition ${
                     appearance.animationIntensity === level
-                      ? "bg-[var(--faserf-accent,#fa233b)] text-white"
+                      ? "bg-[var(--faserf-accent)] text-white"
                       : "bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
                   }`}
                 >
@@ -118,7 +125,7 @@ export function MediaHubSettingsSection() {
               max={32}
               value={appearance.glassBlurPx}
               onChange={(e) => setAppearance({ glassBlurPx: Number(e.target.value) })}
-              className="w-full accent-[var(--faserf-accent,#fa233b)]"
+              className="w-full accent-[var(--faserf-accent)]"
             />
           </label>
 
@@ -158,7 +165,7 @@ export function MediaHubSettingsSection() {
           </label>
           <label className="space-y-1">
             <span className="flex justify-between text-[var(--faserf-text-muted)]"><span>Crossfade</span><span className="faserf-num">{crossfadeSec}s</span></span>
-            <input type="range" min={0} max={12} value={crossfadeSec} onChange={(e) => setCrossfadeSec(Number(e.target.value))} className="w-full accent-[var(--faserf-accent,#fa233b)]" />
+            <input type="range" min={0} max={12} value={crossfadeSec} onChange={(e) => setCrossfadeSec(Number(e.target.value))} className="w-full accent-[var(--faserf-accent)]" />
           </label>
           <label className="space-y-1">
             <span className="text-[var(--faserf-text-muted)]">Cache Limit (MB)</span>
@@ -174,7 +181,7 @@ export function MediaHubSettingsSection() {
           <label className="flex items-center gap-2"><input type="checkbox" checked={pureMusicMode} onChange={(e) => setPureMusicMode(e.target.checked)} /> Pure Music (filter videos)</label>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => void saveServerPrefs()} className="min-h-[38px] rounded-full bg-[var(--faserf-accent,#fa233b)] px-4 font-semibold text-white hover:brightness-110">
+          <button type="button" onClick={() => void saveServerPrefs()} className="min-h-[38px] rounded-full bg-[var(--faserf-accent)] px-4 font-semibold text-white hover:brightness-110">
             Save Media Settings
           </button>
           <button type="button" onClick={() => void syncNow()} className="min-h-[38px] rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-4 text-[var(--faserf-text)] hover:bg-[var(--faserf-glass-surface-3)]">
@@ -183,7 +190,7 @@ export function MediaHubSettingsSection() {
           <button type="button" onClick={() => void clearCache()} className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-4 text-[var(--faserf-text)] hover:bg-[var(--faserf-glass-surface-3)]">
             <Trash2 className="h-3.5 w-3.5" /> Clear Server Cache
           </button>
-          {notice && <span className="text-[var(--faserf-accent,#fa233b)]">{notice}</span>}
+          {notice && <span className="text-[var(--faserf-accent)]">{notice}</span>}
         </div>
       </section>
     </div>

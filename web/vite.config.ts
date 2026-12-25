@@ -68,6 +68,27 @@ export default defineConfig({
       output: {
         entryFileNames: (chunk) =>
           chunk.name === "cast-receiver" ? "cast-receiver.js" : "assets/[name]-[hash].js",
+        manualChunks(id) {
+          if (id.includes("node_modules")) {
+            if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) {
+              return "vendor-react";
+            }
+            if (/[\\/]node_modules[\\/]lucide-react[\\/]/.test(id)) {
+              return "vendor-icons";
+            }
+            if (/[\\/]node_modules[\\/](lit|lit-html|lit-element|@lit)[\\/]/.test(id)) {
+              return "vendor-lit";
+            }
+            if (/[\\/]node_modules[\\/](@faserf|framer-motion|motion-dom|motion-utils)[\\/]/.test(id)) {
+              return "vendor-ui";
+            }
+            return undefined;
+          }
+          if (/[\\/]src[\\/](components[\\/]media|media)[\\/]/.test(id)) {
+            return "feature-media";
+          }
+          return undefined;
+        },
       },
     },
   },

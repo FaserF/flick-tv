@@ -53,7 +53,7 @@ export function MediaHomeView({ onOpenCollection }: { onOpenCollection: (item: M
             onClick={() => setFilter(chip)}
             className={`min-h-[36px] rounded-full px-4 text-xs font-semibold capitalize transition ${
               filter === chip
-                ? "bg-[var(--faserf-accent,#fa233b)] text-white shadow-[0_6px_20px_color-mix(in_oklch,var(--faserf-accent,#fa233b)_35%,transparent)]"
+                ? "bg-[var(--faserf-accent)] text-white shadow-[0_6px_20px_color-mix(in_oklch,var(--faserf-accent)_35%,transparent)]"
                 : "border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)] backdrop-blur-xl hover:text-[var(--faserf-text)]"
             }`}
           >
@@ -76,7 +76,7 @@ export function MediaHomeView({ onOpenCollection }: { onOpenCollection: (item: M
                 {item.artwork ? (
                   <img src={item.artwork} alt="" className="h-[60px] w-[60px] shrink-0 object-cover" />
                 ) : (
-                  <div className="grid h-[60px] w-[60px] shrink-0 place-items-center bg-[color-mix(in_oklch,var(--faserf-accent,#fa233b)_20%,transparent)] text-[var(--faserf-accent,#fa233b)]">
+                  <div className="grid h-[60px] w-[60px] shrink-0 place-items-center bg-[color-mix(in_oklch,var(--faserf-accent)_20%,transparent)] text-[var(--faserf-accent)]">
                     <Disc3 className="h-5 w-5" />
                   </div>
                 )}
@@ -84,7 +84,7 @@ export function MediaHomeView({ onOpenCollection }: { onOpenCollection: (item: M
                   <div className="truncate text-sm font-semibold text-[var(--faserf-text)]">{item.title}</div>
                   <div className="truncate text-xs text-[var(--faserf-text-muted)]">{item.artist}</div>
                 </div>
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--faserf-accent,#fa233b)] text-white opacity-0 shadow-md transition group-hover:opacity-100">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--faserf-accent)] text-white opacity-0 shadow-md transition group-hover:opacity-100">
                   <Play className="h-3.5 w-3.5 translate-x-[1px]" fill="currentColor" />
                 </span>
               </button>
@@ -107,7 +107,7 @@ export function MediaHomeView({ onOpenCollection }: { onOpenCollection: (item: M
 
       {!loading && shelves.length === 0 && (
         <div className="rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-8 text-center backdrop-blur-xl">
-          <Disc3 className="mx-auto mb-3 h-10 w-10 text-[var(--faserf-accent,#fa233b)] opacity-80" />
+          <Disc3 className="mx-auto mb-3 h-10 w-10 text-[var(--faserf-accent)] opacity-80" />
           <p className="text-sm font-semibold text-[var(--faserf-text)]">No media shelves yet</p>
           <p className="mt-1 text-xs text-[var(--faserf-text-muted)]">
             Connect a provider in the Vault tab or search directly to start listening.

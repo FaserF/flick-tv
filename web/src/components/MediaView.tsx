@@ -153,7 +153,7 @@ export function MediaView({
           <p className="mt-0.5 text-sm text-[var(--faserf-text-muted)]">{t("media.subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {notice && <span className="text-xs font-medium text-[var(--faserf-accent,#fa233b)]">{notice}</span>}
+          {notice && <span className="text-xs font-medium text-[var(--faserf-accent)]">{notice}</span>}
           <HandoffActionButton
             onOpen={onHandoff}
             payload={{
@@ -174,7 +174,7 @@ export function MediaView({
               onClick={onOpenPlugins}
               className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-3.5 text-xs font-semibold text-[var(--faserf-text)] backdrop-blur-xl transition hover:bg-[var(--faserf-glass-surface-3)]"
             >
-              <Puzzle className="h-3.5 w-3.5 text-[var(--faserf-accent,#fa233b)]" aria-hidden="true" />
+              <Puzzle className="h-3.5 w-3.5 text-[var(--faserf-accent)]" aria-hidden="true" />
               <span>{t("media.open_plugins_sync")}</span>
             </button>
           )}
@@ -195,7 +195,7 @@ export function MediaView({
         <section className="space-y-4 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-xl">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3.5">
-              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[color-mix(in_oklch,var(--faserf-accent,#fa233b)_18%,transparent)] text-[var(--faserf-accent,#fa233b)]">
+              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[color-mix(in_oklch,var(--faserf-accent)_18%,transparent)] text-[var(--faserf-accent)]">
                 <Disc3 className={`h-6 w-6 ${isPlaying ? "faserf-nonlinear-spin" : ""}`} aria-hidden="true" />
               </div>
               <div className="min-w-0">
@@ -218,7 +218,7 @@ export function MediaView({
               value={Math.min(posMs, durMs)}
               aria-label={t("media.seek")}
               onChange={(e) => void runTransport("seek", { position_ms: Number(e.target.value) })}
-              className="h-1.5 w-full cursor-pointer accent-[var(--faserf-accent,#fa233b)]"
+              className="h-1.5 w-full cursor-pointer accent-[var(--faserf-accent)]"
             />
             <div className="faserf-num flex justify-between font-mono text-[11px] text-[var(--faserf-text-subtle)]">
               <span>{formatMs(posMs)}</span>
@@ -231,7 +231,7 @@ export function MediaView({
               <button type="button" onClick={() => void runTransport("previous")} aria-label={t("media.previous")} className="grid min-h-[42px] min-w-[42px] place-items-center rounded-full bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text)] transition hover:bg-[var(--faserf-glass-surface-3)]">
                 <SkipBack className="h-4 w-4" aria-hidden="true" />
               </button>
-              <button type="button" onClick={() => void runTransport(isPlaying ? "pause" : "play")} aria-label={isPlaying ? t("media.pause") : t("media.play")} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-[var(--faserf-accent,#fa233b)] text-white shadow-md transition hover:brightness-110">
+              <button type="button" onClick={() => void runTransport(isPlaying ? "pause" : "play")} aria-label={isPlaying ? t("media.pause") : t("media.play")} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-[var(--faserf-accent)] text-white shadow-md transition hover:brightness-110">
                 {isPlaying ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4 translate-x-[1px]" aria-hidden="true" />}
               </button>
               <button type="button" onClick={() => void runTransport("next")} aria-label={t("media.next")} className="grid min-h-[42px] min-w-[42px] place-items-center rounded-full bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text)] transition hover:bg-[var(--faserf-glass-surface-3)]">
@@ -248,7 +248,7 @@ export function MediaView({
                 value={vol}
                 aria-label={t("media.volume")}
                 onChange={(e) => void runTransport("volume", { volume: Number(e.target.value) })}
-                className="w-28 accent-[var(--faserf-accent,#fa233b)]"
+                className="w-28 accent-[var(--faserf-accent)]"
               />
             </label>
           </div>
@@ -258,7 +258,7 @@ export function MediaView({
           <section className="space-y-3 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-xl">
             <div className="flex items-center justify-between">
               <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--faserf-text)]">
-                <Cast className="h-4 w-4 text-[var(--faserf-accent,#fa233b)]" aria-hidden="true" />
+                <Cast className="h-4 w-4 text-[var(--faserf-accent)]" aria-hidden="true" />
                 {t("media.cast")}
               </h2>
               <button
@@ -287,7 +287,7 @@ export function MediaView({
                     <button
                       type="button"
                       onClick={() => void handleCast(d)}
-                      className="shrink-0 rounded-full bg-[var(--faserf-accent,#fa233b)] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:brightness-110"
+                      className="shrink-0 rounded-full bg-[var(--faserf-accent)] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:brightness-110"
                     >
                       {t("media.cast_send")}
                     </button>
