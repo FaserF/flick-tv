@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -138,13 +139,21 @@ fun PhoneSmartHomeSheet(
                     fontWeight = FontWeight.SemiBold,
                     color = Color.White,
                 )
-                Text(
-                    text = "Home Assistant →",
-                    color = MaterialTheme.colorScheme.primary,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable { onDismiss(); onOpenFullHa() }.padding(horizontal = 8.dp, vertical = 4.dp),
-                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable { onDismiss(); onOpenFullHa() }
+                        .padding(horizontal = 8.dp),
+                ) {
+                    Text(
+                        text = "Home Assistant →",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
             }
 
             Row(
@@ -161,17 +170,24 @@ fun PhoneSmartHomeSheet(
                 )
                 tabs.forEach { (tab, labelRes) ->
                     val active = tab == activeTab
-                    Text(
-                        text = stringResource(labelRes),
-                        color = if (active) MaterialTheme.colorScheme.onPrimary else M3ExpressiveTokens.OnSurfaceMuted,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Medium,
+                    Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(RoundedCornerShape(999.dp))
-                            .background(if (active) MaterialTheme.colorScheme.primary else Color(0x2E1E293B))
-                            .clickable { activeTab = tab }
-                            .padding(horizontal = 14.dp, vertical = 7.dp),
-                    )
+                            .clickable { activeTab = tab },
+                    ) {
+                        Text(
+                            text = stringResource(labelRes),
+                            color = if (active) MaterialTheme.colorScheme.onPrimary else M3ExpressiveTokens.OnSurfaceMuted,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(if (active) MaterialTheme.colorScheme.primary else Color(0x2E1E293B))
+                                .padding(horizontal = 14.dp, vertical = 7.dp),
+                        )
+                    }
                 }
             }
 
@@ -270,13 +286,24 @@ private fun SmartEntityControlRow(
                     Text(entity.detail.ifBlank { entity.state.uppercase() }, color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.5.sp, maxLines = 1)
                 }
                 if (entity.domain == "scene" || entity.domain == "script") {
-                    Text(
-                        text = "Run",
-                        color = Color(0xFF082F49),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(FaserfDarkColors.Info).clickable(onClick = onToggle).padding(horizontal = 14.dp, vertical = 6.dp),
-                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable(onClick = onToggle),
+                    ) {
+                        Text(
+                            text = "Run",
+                            color = Color(0xFF082F49),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(FaserfDarkColors.Info)
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                        )
+                    }
                 } else {
                     Switch(checked = isOn, onCheckedChange = { onToggle() })
                 }
@@ -299,11 +326,11 @@ private fun SmartEntityControlRow(
             if (entity.domain == "climate") {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.phone_climate_target), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { targetTemp = (targetTemp - 0.5f).coerceAtLeast(10f); onSetTemperature(targetTemp) }, modifier = Modifier.size(30.dp)) {
+                    IconButton(onClick = { targetTemp = (targetTemp - 0.5f).coerceAtLeast(10f); onSetTemperature(targetTemp) }, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Rounded.Remove, contentDescription = "Decrease temp", tint = Color.White)
                     }
                     Text("%.1f°C".format(targetTemp), color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                    IconButton(onClick = { targetTemp = (targetTemp + 0.5f).coerceAtMost(30f); onSetTemperature(targetTemp) }, modifier = Modifier.size(30.dp)) {
+                    IconButton(onClick = { targetTemp = (targetTemp + 0.5f).coerceAtMost(30f); onSetTemperature(targetTemp) }, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Rounded.Add, contentDescription = "Increase temp", tint = Color.White)
                     }
                 }

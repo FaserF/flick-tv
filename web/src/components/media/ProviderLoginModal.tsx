@@ -1,12 +1,22 @@
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { X, Cookie, Globe, KeyRound } from "lucide-react";
 import { submitProviderCookieLogin } from "../../media/mediaHubApi";
 import { saveVideoAuthSync } from "../../media/videoApi";
 
 export function ProviderLoginModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const titleId = useId();
   const [provider, setProvider] = useState<"spotify" | "youtube_music" | "youtube_oauth">("spotify");
   const [cookie, setCookie] = useState("");
   const [status, setStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -29,11 +39,20 @@ export function ProviderLoginModal({ open, onClose }: { open: boolean; onClose: 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md space-y-4 rounded-2xl border border-border-strong bg-[#101018] p-5 text-xs text-text shadow-2xl">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--faserf-overlay,rgba(0,0,0,0.6))] p-4 backdrop-blur-sm"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md space-y-4 rounded-2xl border border-[var(--faserf-border-strong)] bg-[var(--faserf-surface)] p-5 text-xs text-[var(--faserf-text)] shadow-2xl"
+      >
         <div className="flex items-center justify-between">
-          <h3 className="flex items-center gap-2 text-sm font-semibold"><KeyRound className="h-4 w-4 text-emerald-400" /> Connect Music Provider</h3>
-          <button type="button" onClick={onClose} aria-label="Close login modal" className="rounded p-1 hover:bg-surface-2"><X className="h-4 w-4" /></button>
+          <h3 id={titleId} className="flex items-center gap-2 text-sm font-semibold"><KeyRound className="h-4 w-4 text-emerald-400" /> Connect Music Provider</h3>
+          <button type="button" onClick={onClose} aria-label="Close login modal" className="rounded p-1 hover:bg-[var(--faserf-surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--faserf-accent)]"><X className="h-4 w-4" /></button>
         </div>
 
         <div className="flex gap-2">

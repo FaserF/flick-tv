@@ -204,7 +204,7 @@ export function OverviewView({
           value={askPrompt}
           onChange={(e) => setAskPrompt(e.target.value)}
           placeholder="Ask Hermes AI or control your smart home…"
-          className="min-h-[40px] flex-1 bg-transparent text-sm text-[var(--faserf-text)] placeholder-[var(--faserf-text-subtle)] focus:outline-none"
+          className="min-h-[40px] flex-1 bg-transparent text-sm text-[var(--faserf-text)] placeholder-[var(--faserf-text-subtle)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--faserf-accent)]"
         />
         <button
           type="submit"

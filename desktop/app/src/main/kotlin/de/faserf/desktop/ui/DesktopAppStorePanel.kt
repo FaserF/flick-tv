@@ -106,9 +106,7 @@ object WingetCliDriver {
 fun DesktopAppStorePanel(
     enableWinget: Boolean = true,
     pairedDevices: List<Pair<String, String>> = emptyList(),
-    onSendRemoteInstall: suspend (targetDeviceId: String, payloadJson: String) -> Result<String> = { _, _ ->
-        Result.failure(UnsupportedOperationException("No remote companion relay bound"))
-    },
+    onSendRemoteInstall: (suspend (targetDeviceId: String, payloadJson: String) -> Result<String>)? = null,
     onHandoff: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -202,7 +200,7 @@ fun DesktopAppStorePanel(
                 DesktopAppCard(
                     app = app,
                     enableWinget = enableWinget,
-                    canPushRemote = selectedTargetDevice.isNotBlank(),
+                    canPushRemote = selectedTargetDevice.isNotBlank() && onSendRemoteInstall != null,
                     onInstallLocal = {
                         scope.launch {
                             val wingetId = app.wingetId
@@ -230,20 +228,23 @@ fun DesktopAppStorePanel(
                         }
                     },
                     onPushRemote = {
-                        scope.launch {
-                            val payload = RemoteInstallProtocol.encodeCommand(
-                                RemoteInstallProtocol.RemoteInstallCommand(
-                                    action = RemoteInstallProtocol.ACTION_INSTALL,
-                                    appId = app.id,
-                                    backend = if (app.backend == StoreBackend.WINGET) StoreBackend.PLAY_MARKET else app.backend,
-                                    title = app.title,
-                                    targetDeviceId = selectedTargetDevice,
-                                    preferSilent = true,
-                                ),
-                            )
-                            onSendRemoteInstall(selectedTargetDevice, payload)
-                                .onSuccess { msg -> status = i18n.get("desk_app_store_pushed", app.title, selectedTargetDevice, msg) }
-                                .onFailure { err -> status = i18n.get("desk_app_store_push_failed", err.message.orEmpty()) }
+                        val send = onSendRemoteInstall
+                        if (send != null) {
+                            scope.launch {
+                                val payload = RemoteInstallProtocol.encodeCommand(
+                                    RemoteInstallProtocol.RemoteInstallCommand(
+                                        action = RemoteInstallProtocol.ACTION_INSTALL,
+                                        appId = app.id,
+                                        backend = if (app.backend == StoreBackend.WINGET) StoreBackend.PLAY_MARKET else app.backend,
+                                        title = app.title,
+                                        targetDeviceId = selectedTargetDevice,
+                                        preferSilent = true,
+                                    ),
+                                )
+                                send(selectedTargetDevice, payload)
+                                    .onSuccess { msg -> status = i18n.get("desk_app_store_pushed", app.title, selectedTargetDevice, msg) }
+                                    .onFailure { err -> status = i18n.get("desk_app_store_push_failed", err.message.orEmpty()) }
+                            }
                         }
                     },
                 )

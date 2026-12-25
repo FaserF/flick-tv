@@ -7,7 +7,10 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the code layout. Development requires
 ## Checks
 
 ```sh
-sh ./gradlew testDebugUnitTest lintRelease assembleRelease
+./gradlew --no-daemon testStandardDebugUnitTest testFullFleetDebugUnitTest
+./gradlew --no-daemon -PtvOnly=true -PtargetAbi=armeabi-v7a assembleStandardRelease
+./gradlew --no-daemon -PtvOnly=false -PtargetAbi=arm64-v8a assembleStandardRelease assembleFullFleetRelease
+./gradlew --no-daemon :app-desktop:test
 ```
 
 On Windows, use `./gradlew.bat` with the same tasks. Before committing, run:
@@ -22,7 +25,8 @@ Keep credentials, personal data and signing keys out of commits and issue report
 ## Release signing
 
 Release builds are unsigned by default. CI verifies that build and uploads
-`app-release-unsigned.apk`; it does not publish an installable release.
+flavor-qualified unsigned APKs (e.g. `app-standard-release-unsigned.apk` and
+`app-fullFleet-release-unsigned.apk`); it does not publish an installable release.
 
 To sign a release, supply all four settings through environment variables or private
 Gradle properties. Keep the keystore and credentials outside the checkout.
@@ -51,9 +55,9 @@ as Latest. Keep earlier releases, tags and downloads available so users can refe
 notes or download the original build. Keep release notes short and describe the changes users will
 see, including any steps they need to take after updating.
 
-Flick TV uses `app.flick.tv` and looks up releases by the GitHub repository's numeric ID.
-Version 0.2.33 introduced that Android application ID. It requires a one-time backup and
-restore when moving from `app.flick`. See [Setup](SETUP.md#moving-from-flick-0232-or-earlier).
+Smart Home Launcher uses `de.fabiseitz.launcher` and looks up releases from `FaserF/smarthome-launcher`.
+Older Flick builds using `app.flick` or `app.flick.tv` require a one-time backup and
+restore when migrating. See [Setup](SETUP.md#moving-from-flick-0232-or-earlier).
 
 ## Changes
 

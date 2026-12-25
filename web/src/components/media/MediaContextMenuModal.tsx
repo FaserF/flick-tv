@@ -19,8 +19,18 @@ export function MediaContextMenuModal({
   onPlayFromStart,
   onToggleWatched,
 }: MediaContextMenuProps) {
+  const titleId = React.useId();
   const [copied, setCopied] = React.useState(false);
   const [showInfo, setShowInfo] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!item) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [item, onClose]);
 
   if (!item) return null;
 
@@ -38,22 +48,22 @@ export function MediaContextMenuModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--faserf-overlay,rgba(0,0,0,0.6))] p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-label={item.title}
+      aria-labelledby={titleId}
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm space-y-2 rounded-2xl border border-white/15 bg-zinc-900 p-4 text-sm text-white shadow-2xl"
+        className="w-full max-w-sm space-y-2 rounded-2xl border border-[var(--faserf-border-strong)] bg-[var(--faserf-surface)] p-4 text-sm text-[var(--faserf-text)] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-2 border-b border-white/10 pb-2">
+        <div className="flex items-start justify-between gap-2 border-b border-[var(--faserf-border)] pb-2">
           <div className="min-w-0">
-            <div className="truncate font-semibold">{item.title}</div>
-            <div className="truncate text-xs text-zinc-400">{item.artist || item.provider || ""}</div>
+            <div id={titleId} className="truncate font-semibold">{item.title}</div>
+            <div className="truncate text-xs text-[var(--faserf-text-muted)]">{item.artist || item.provider || ""}</div>
           </div>
-          <button type="button" onClick={onClose} className="rounded-lg p-1 text-zinc-400 hover:bg-white/10" aria-label="Close">
+          <button type="button" onClick={onClose} className="rounded-lg p-1 text-[var(--faserf-text-muted)] hover:bg-[var(--faserf-surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--faserf-accent)]" aria-label="Close">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -64,7 +74,7 @@ export function MediaContextMenuModal({
             onPlayFromStart(item);
             onClose();
           }}
-          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left hover:bg-white/10"
+          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left hover:bg-[var(--faserf-surface-2)]"
         >
           <Play className="h-4 w-4 text-emerald-400" /> Play from Beginning
         </button>
@@ -77,7 +87,7 @@ export function MediaContextMenuModal({
                 onToggleWatched(item, true);
                 onClose();
               }}
-              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left hover:bg-white/10"
+              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left hover:bg-[var(--faserf-surface-2)]"
             >
               <Check className="h-4 w-4 text-sky-400" /> Mark as Watched
             </button>
@@ -87,7 +97,7 @@ export function MediaContextMenuModal({
                 onToggleWatched(item, false);
                 onClose();
               }}
-              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left hover:bg-white/10"
+              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left hover:bg-[var(--faserf-surface-2)]"
             >
               <RotateCcw className="h-4 w-4 text-amber-400" /> Mark as Unwatched
             </button>
@@ -97,13 +107,13 @@ export function MediaContextMenuModal({
         <button
           type="button"
           onClick={() => setShowInfo((v) => !v)}
-          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left hover:bg-white/10"
+          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left hover:bg-[var(--faserf-surface-2)]"
         >
-          <Info className="h-4 w-4 text-zinc-300" /> File Info
+          <Info className="h-4 w-4 text-[var(--faserf-text-muted)]" /> File Info
         </button>
 
         {showInfo && (
-          <div className="rounded-xl bg-black/40 p-2.5 text-xs text-zinc-300">
+          <div className="rounded-xl bg-[var(--faserf-surface-2)] p-2.5 text-xs text-[var(--faserf-text-muted)]">
             <div>ID: {item.id}</div>
             <div>Provider: {item.provider || "default"}</div>
             <div>Codec: {item.codec || "Auto"} {item.bitrate_kbps ? `· ${item.bitrate_kbps} kbps` : ""}</div>
@@ -114,9 +124,9 @@ export function MediaContextMenuModal({
         <button
           type="button"
           onClick={handleCopy}
-          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left hover:bg-white/10"
+          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left hover:bg-[var(--faserf-surface-2)]"
         >
-          <Copy className="h-4 w-4 text-zinc-300" /> {copied ? "Deep Link Copied" : "Copy Deep Link"}
+          <Copy className="h-4 w-4 text-[var(--faserf-text-muted)]" /> {copied ? "Deep Link Copied" : "Copy Deep Link"}
         </button>
       </div>
     </div>

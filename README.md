@@ -40,7 +40,7 @@ Unified adaptive **Home Launcher, Cinema Player (libmpv/Media3), Native Multi-Pr
 
 - **JDK 21** (JVM 17 target), **Android SDK 35** (`minSdk = 26`, `compileSdk = 35`) for Android & Windows Desktop builds.
 - **Python 3.14+** and **Node.js 24 LTS+** for the unified FastAPI server, audio extension sandbox, and React Web SPA.
-- Optional sibling checkout of `FaserF/repo-template` at `../repo-template` (auto-substituted via `includeBuild`; standalone builds resolve `de.faserf:*:9.2.0` from GitHub Packages).
+- Optional sibling checkout of `FaserF/repo-template` at `../repo-template` (auto-substituted via `includeBuild`; standalone builds resolve `de.faserf:*:10.0.0` on Android, with `app-control-core` and Desktop modules pinned to `10.1.0`, from GitHub Packages).
 
 ## Quickstart
 
@@ -107,7 +107,7 @@ All runtime settings live in encrypted storage (`EncryptedSharedPreferences` on 
 | **Tailscale / ShieldDNS / Paperless / DBF / OpenWrt / AegisBot** | Native integration connectors, Glance widgets, and authenticated embedded dashboards |
 | **Antigravity (`agy`) & OmniRoute** | Agent control center, smart quota failover, Android 17 AVF node control, and cloud LLM fallback |
 
-## Shared Packages (`FaserF/repo-template/android-packages`, `9.2.0`)
+## Shared Packages (`FaserF/repo-template/android-packages`, `10.0.0` / `10.1.0`)
 
 | Package | Role |
 | :--- | :--- |
@@ -121,7 +121,7 @@ All runtime settings live in encrypted storage (`EncryptedSharedPreferences` on 
 ## Troubleshooting
 
 - **Plugin sync not updating:** Verify Launcher Login (`mediaHubToken`) and check `/api/v1/launcher/plugins/sync` reachability.
-- **Standalone APK build cannot resolve `de.faserf:*:9.2.0`:** Check out `FaserF/repo-template` at `../repo-template` (auto-substituted via `includeBuild`) or set `GITHUB_ACTOR` / `PACKAGES_READ_TOKEN`.
+- **Standalone APK build cannot resolve `de.faserf:*:10.0.0` / `10.1.0`:** Check out `FaserF/repo-template` at `../repo-template` (auto-substituted via `includeBuild`) or set `GITHUB_ACTOR` / `PACKAGES_READ_TOKEN`.
 - **Embedded HA panel asks for login:** Confirm `ha_url` and `ha_token` are saved; `HaPanelAuthBridge` injects `localStorage.hassTokens` automatically.
 - **Server audio extension sandbox fails:** Ensure Node.js 24 LTS is installed (bundled in `Dockerfile` runtime stage).
 - **Privacy or branding checks fail locally:** Run `python3 scripts/check-privacy.py` and `python3 scripts/check-branding.py`.

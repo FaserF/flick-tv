@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { X, Sliders, Shield, Sparkles, Filter, RefreshCw, KeyRound, LogOut, CheckCircle2, AlertCircle } from "lucide-react";
 import {
   ALL_SPONSOR_CATEGORIES,
@@ -70,7 +70,17 @@ export function VideoSettingsModal({
   const [chInput, setChInput] = useState("");
   const [tokenInput, setTokenInput] = useState("");
   const [deviceCodeInput, setDeviceCodeInput] = useState("");
+  const titleId = useId();
   const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -99,16 +109,25 @@ export function VideoSettingsModal({
   };
 
   const glassClass = settings.liquidGlassEnabled
-    ? "border-white/20 bg-[#0d1018]/85 backdrop-blur-xl shadow-[0_24px_80px_rgba(0,0,0,0.65)]"
-    : "border-border bg-bg shadow-2xl";
+    ? "border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] backdrop-blur-xl shadow-2xl"
+    : "border-[var(--faserf-border-strong)] bg-[var(--faserf-surface)] shadow-2xl";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 backdrop-blur-sm">
-      <div className={`flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border text-xs text-text ${glassClass}`}>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3.5">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--faserf-overlay,rgba(0,0,0,0.6))] p-4 backdrop-blur-sm"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className={`flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border text-xs text-[var(--faserf-text)] ${glassClass}`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--faserf-border)] px-5 py-3.5">
           <div className="flex items-center gap-2">
             <Sliders className="h-4 w-4 text-emerald-400" />
-            <h3 className="text-sm font-semibold">Video Hub Settings</h3>
+            <h3 id={titleId} className="text-sm font-semibold">Video Hub Settings</h3>
             {runtimeConfig?.version && (
               <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-ok">
                 Rules v{runtimeConfig.version}
@@ -136,7 +155,7 @@ export function VideoSettingsModal({
             >
               <RefreshCw className={`h-3 w-3 ${refreshing ? "faserf-nonlinear-spin" : ""}`} /> Refresh Rules
             </button>
-            <button type="button" onClick={onClose} aria-label="Close video settings" className="rounded-lg p-1 hover:bg-surface-2">
+            <button type="button" onClick={onClose} aria-label="Close video settings" className="rounded-lg p-1 hover:bg-[var(--faserf-surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--faserf-accent)]">
               <X className="h-4 w-4" />
             </button>
           </div>
