@@ -180,6 +180,6 @@ internal object ExtraFeatureDebugCommands {
             mgr.setEnabled(enabled)
             JSONObject().put("ok", true).put("enabled", enabled)
         }
-        else -> null
+        else -> AutomationDebugCommands.handle(cmd, context, intent)
     }
 }

@@ -64,16 +64,14 @@ fun CinemaTvPosterCard(
     val ratingText = ratings.community
     val criticText = ratings.critic
 
+    val tileModifier = if (onLongClick != null) {
+        modifier.width(width).dpadSelectHoldAndMenu(onShortPress = onClick, onHoldMenu = onLongClick)
+    } else modifier.width(width)
+
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = modifier
-            .width(width)
-            .let { base ->
-                if (onLongClick != null) {
-                    base.dpadSelectHoldAndMenu(onShortPress = onClick, onHoldMenu = onLongClick)
-                } else base
-            },
+        modifier = tileModifier,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = CinemaColors.SurfaceGlass,

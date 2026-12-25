@@ -284,6 +284,8 @@ object PhoneIconCache {
                 Triple(R.drawable.ic_virtual_video_fg, 0xFF4C0519.toInt(), 0xFFE11D48.toInt())
             pkg == VirtualApps.HERMES_PKG || pkg == "de.faserf.virtual.hermes" || pkg.startsWith("de.faserf.virtual.hermes.") ->
                 Triple(R.drawable.ic_virtual_hermes_fg, 0xFF0F172A.toInt(), 0xFF0284C7.toInt())
+            pkg == VirtualApps.AUTOMATIONS_PKG || pkg == "de.faserf.virtual.automations" ->
+                Triple(R.drawable.ic_virtual_automations_fg, 0xFF78350F.toInt(), 0xFFF59E0B.toInt())
             pkg == VirtualApps.TV_REMOTE_PKG || pkg == "de.faserf.virtual.tvremote" ->
                 Triple(R.drawable.ic_virtual_remote_fg, 0xFF083344.toInt(), 0xFF0891B2.toInt())
             else -> null

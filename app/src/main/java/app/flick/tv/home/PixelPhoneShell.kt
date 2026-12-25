@@ -494,7 +494,7 @@ fun PixelPhoneShell(
                     }
                 }
             },
-            sheet = { if (playbackController != null) ImmersivePlayerOverlay(playbackController, glassTier) { playerExpanded = false } },
+            sheet = { if (playbackController != null) ImmersivePlayerOverlay(playbackController, glassTier, onCollapse = { playerExpanded = false }) },
         )
     }
 }

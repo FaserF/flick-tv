@@ -126,7 +126,10 @@ class HaMqttBridgeService : Service() {
         discovery.start()
         mqtt.start()
         AutomationRuntimeBridge.init(this, configStore, adb, mqtt, scope)
+        GoogleClockAlarmMonitor.register(this)
+        DistinctChimePlayer.ensureDoorbellChannel(this)
         registerSystemEventObservers()
+        HomePresenceMonitor.evaluateCurrentState(this, configStore.current, scope)
         startTelemetryLoop()
     }
 
@@ -147,6 +150,7 @@ class HaMqttBridgeService : Service() {
         CallSynergyDetector.onCallEvent = null
         LauncherAccessibilityService.onInputFocusChanged = null
         CrossDeviceSynergyBus.unbindStatic()
+        GoogleClockAlarmMonitor.unregister(this)
         unregisterSystemEventObservers()
         if (::companionServer.isInitialized) companionServer.stop()
         dualNotify.dismissOverlay()
@@ -412,14 +416,10 @@ class HaMqttBridgeService : Service() {
         val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
         val cb = object : android.net.ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: android.net.Network) {
-                val caps = cm?.getNetworkCapabilities(network)
-                val transport = when {
-                    caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true -> "wifi"
-                    caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "cellular"
-                    caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) == true -> "ethernet"
-                    else -> "other"
-                }
-                AutomationRuntimeBridge.dispatchNetworkTransport(transport)
+                HomePresenceMonitor.onNetworkChanged(this@HaMqttBridgeService, cm, network, configStore.current, scope)
+            }
+            override fun onLost(network: android.net.Network) {
+                HomePresenceMonitor.onNetworkChanged(this@HaMqttBridgeService, cm, cm?.activeNetwork, configStore.current, scope)
             }
         }
         networkCallback = cb
@@ -433,6 +433,7 @@ class HaMqttBridgeService : Service() {
                         AutomationRuntimeBridge.dispatchScreenState(true)
                         registerBatteryReceiver()
                         scope.launch { publishTelemetry() }
+                        AutomationSystemMonitors.checkWatchedHaNumericRules(this@HaMqttBridgeService, configStore.current, scope)
                     }
                     Intent.ACTION_SCREEN_OFF -> {
                         AutomationRuntimeBridge.dispatchScreenState(false)

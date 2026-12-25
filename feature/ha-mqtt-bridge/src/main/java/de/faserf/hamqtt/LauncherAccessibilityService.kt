@@ -64,6 +64,7 @@ class LauncherAccessibilityService : AccessibilityService() {
                 event.packageName?.toString()?.let { pkg ->
                     foregroundPackage = pkg
                     onForegroundChanged?.invoke(pkg)
+                    GoogleClockAlarmMonitor.onForegroundWindow(pkg, event.className?.toString().orEmpty())
                     AutomationRuntimeBridge.dispatchForegroundApp(pkg)
                     if (!maybeInterceptOemButton(pkg)) {
                         maybeOverrideStockLauncher(pkg)
@@ -73,7 +74,24 @@ class LauncherAccessibilityService : AccessibilityService() {
             }
             AccessibilityEvent.TYPE_VIEW_FOCUSED,
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
-            -> checkInputFocusState()
+            -> {
+                checkInputFocusState()
+                maybeInspectBrowserUrl(event)
+            }
+        }
+    }
+
+    private var lastDispatchedUrl: String = ""
+
+    private fun maybeInspectBrowserUrl(event: AccessibilityEvent) {
+        if (HomePresenceMonitor.lastAtHome) return
+        val pkg = event.packageName?.toString() ?: return
+        val id = BROWSER_URL_IDS[pkg] ?: return
+        val root = rootInActiveWindow ?: return
+        val text = root.findAccessibilityNodeInfosByViewId(id)?.firstOrNull()?.text?.toString().orEmpty().trim()
+        if (text.isNotBlank() && text != lastDispatchedUrl) {
+            lastDispatchedUrl = text
+            AutomationRuntimeBridge.dispatchUrlDomain(text)
         }
     }
 
@@ -370,5 +388,12 @@ class LauncherAccessibilityService : AccessibilityService() {
         private var lastInputHint: String = ""
 
         private val SENSITIVE_TOKENS = listOf("bank", "sparkasse", "paypal", "bitwarden", "keepass", "1password", "authenticator")
+        private val BROWSER_URL_IDS = mapOf(
+            "com.android.chrome" to "com.android.chrome:id/url_bar",
+            "org.mozilla.firefox" to "org.mozilla.firefox:id/mozac_browser_toolbar_url_view",
+            "com.brave.browser" to "com.brave.browser:id/url_bar",
+            "com.microsoft.emmx" to "com.microsoft.emmx:id/url_bar",
+            "com.vivaldi.browser" to "com.vivaldi.browser:id/url_bar",
+        )
     }
 }

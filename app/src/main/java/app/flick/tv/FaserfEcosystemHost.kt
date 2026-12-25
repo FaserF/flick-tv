@@ -452,6 +452,7 @@ class FaserfEcosystemHost(private val context: Context) {
                 VirtualApps.MUSIC_PKG, VirtualApps.MEDIA_HUB_PKG -> R.drawable.banner_virtual_music
                 VirtualApps.VIDEO_PKG -> R.drawable.banner_virtual_video
                 VirtualApps.HERMES_PKG -> R.drawable.banner_virtual_hermes
+                VirtualApps.AUTOMATIONS_PKG -> R.drawable.banner_virtual_automations
                 VirtualApps.TV_REMOTE_PKG -> R.drawable.banner_virtual_remote
                 else -> R.drawable.banner_play_store
             }
@@ -474,19 +475,16 @@ class FaserfEcosystemHost(private val context: Context) {
             VirtualApps.LAUNCHER_PKG, VirtualApps.SETTINGS_PKG -> "settings"
             VirtualApps.CINEMA_PKG -> "cinema"
             "de.faserf.virtual.integrations" -> "integrations"
-            "de.faserf.virtual.updates" -> {
-                openOverlay(EcosystemOverlay.LauncherSettings(initialSectionId = de.faserf.settingsui.SettingsSchema.SECTION_UPDATES_ABOUT), standalone = false)
-                return true
-            }
+            "de.faserf.virtual.updates" -> { openOverlay(EcosystemOverlay.LauncherSettings(initialSectionId = de.faserf.settingsui.SettingsSchema.SECTION_UPDATES_ABOUT), standalone = false); return true }
             VirtualApps.MUSIC_PKG, VirtualApps.MEDIA_HUB_PKG -> "music"
             VirtualApps.VIDEO_PKG -> return openVideoOrBridge()
             VirtualApps.HERMES_PKG -> "hermes"
+            VirtualApps.AUTOMATIONS_PKG, "de.faserf.virtual.automations" -> "automations"
             "de.faserf.virtual.hermes.agy" -> "agents"
             VirtualApps.TV_REMOTE_PKG -> "tv_remote"
             VirtualApps.PLAY_STORE_PKG -> {
                 if (configStore.current.appStoreEnabled) return openSurfaceById("app_store", standalone = false)
-                val intent = (context.packageManager.getLeanbackLaunchIntentForPackage(VirtualApps.REAL_PLAY_STORE_PKG)
-                    ?: Intent(Intent.ACTION_VIEW, Uri.parse("market://home"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                val intent = (context.packageManager.getLeanbackLaunchIntentForPackage(VirtualApps.REAL_PLAY_STORE_PKG) ?: Intent(Intent.ACTION_VIEW, Uri.parse("market://home"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 runCatching { context.startActivity(intent) }.onFailure { FaserfLogger.w("EcosystemHost", "Play Store launch failed", it) }
                 return true
             }

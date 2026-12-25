@@ -51,6 +51,12 @@ object PwaLauncherBridge {
     fun tryLaunch(context: Context, packageName: String): Boolean {
         if (!isPwaPackage(packageName)) return false
         val id = pwaIdFromPackage(packageName)
+        PwaRegistryStore.ensureLoaded(context)
+        val startUrl = PwaRegistryStore.apps.value.firstOrNull { it.id == id }?.startUrl.orEmpty()
+        if (startUrl.isNotBlank()) {
+            de.faserf.hamqtt.AutomationRuntimeBridge.dispatchUrlDomain(startUrl)
+        }
+        de.faserf.hamqtt.AutomationRuntimeBridge.dispatchForegroundApp(packageName)
         val intent = Intent(context, PwaHostActivity::class.java).apply {
             action = Intent.ACTION_VIEW
             data = Uri.parse("${PwaHostActivity.DEEP_LINK_SCHEME}://${PwaHostActivity.DEEP_LINK_HOST}?id=$id")

@@ -20,8 +20,11 @@ class AutomationScheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val expr = intent.getStringExtra(EXTRA_EXPR).orEmpty()
         if (expr.isNotBlank()) {
-            FaserfLogger.i(TAG, "Cron trigger fired: $expr")
-            AutomationRuntimeBridge.dispatchCronFired(expr)
+            val today = AutomationSystemMonitors.currentDayOfWeekToken()
+            if (AutomationSystemMonitors.cronExpressionMatchesDay(expr, today)) {
+                FaserfLogger.i(TAG, "Cron trigger fired: $expr (day=$today)")
+                AutomationRuntimeBridge.dispatchCronFired(expr)
+            }
             scheduleDailyExpr(context, expr, forceTomorrow = true)
         }
     }
@@ -29,7 +32,7 @@ class AutomationScheduleReceiver : BroadcastReceiver() {
     companion object {
         private const val TAG = "AutoSchedule"
         private const val EXTRA_EXPR = "faserf_cron_expr"
-        private val TIME_REGEX = Regex("^(\\d{1,2}):(\\d{2})$")
+        private val TIME_REGEX = Regex("^(\\d{1,2}):(\\d{2})(\\|[A-Za-z,]+)?$")
 
         fun syncWithRules(context: Context, rules: List<AutomationRule>) {
             val exprs = rules

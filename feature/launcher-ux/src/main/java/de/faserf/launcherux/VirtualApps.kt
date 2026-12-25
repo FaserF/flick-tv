@@ -14,6 +14,7 @@ object VirtualApps {
     const val HERMES_PKG = "virtual.faserf.hermes"
     const val PLAY_STORE_PKG = "virtual.faserf.playstore"
     const val TV_REMOTE_PKG = "virtual.faserf.tvremote"
+    const val AUTOMATIONS_PKG = "virtual.faserf.automations"
     const val REAL_PLAY_STORE_PKG = "com.android.vending"
 
     data class Spec(val packageName: String, val label: String, val deletable: Boolean = false)
@@ -28,6 +29,7 @@ object VirtualApps {
         hermesIconEnabled: Boolean = true,
         cinemaIconEnabled: Boolean = true,
         videoIconEnabled: Boolean = true,
+        automationsIconEnabled: Boolean = true,
         launcherLabel: String = "Settings",
     ): List<Spec> = buildList {
         if (!launcherTileHidden) {
@@ -41,6 +43,9 @@ object VirtualApps {
         }
         if (hermesIconEnabled) {
             add(Spec(HERMES_PKG, "Hermes"))
+        }
+        if (automationsIconEnabled) {
+            add(Spec(AUTOMATIONS_PKG, "Automations"))
         }
         if (includeTvRemote) {
             add(Spec(TV_REMOTE_PKG, "Remote Control"))

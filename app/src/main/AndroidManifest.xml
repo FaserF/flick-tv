@@ -442,6 +442,7 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="de.faserf.notify.ACTION_BUTTON" />
+                <action android:name="de.faserf.automation.CONFIRM_ACTION" />
             </intent-filter>
         </receiver>
         <service

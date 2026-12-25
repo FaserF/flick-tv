@@ -8,6 +8,7 @@ import android.media.AudioManager
 import android.widget.Toast
 import de.faserf.automation.ActionSpec
 import de.faserf.automation.ActionStepResult
+import de.faserf.automation.AlarmEventKind
 import de.faserf.automation.AudioControlKind
 import de.faserf.automation.AutomationActionExecutor
 import de.faserf.automation.AutomationEngine
@@ -80,9 +81,18 @@ object AutomationRuntimeBridge {
                 executor = AutomationActionExecutor(::executeAction),
                 ruleStore = ruleStore,
                 variables = AutomationVariableStore(kv),
+                confirmationRequester = { rule, onApprove ->
+                    AutomationConfirmationBroker.requestConfirmation(ctx, rule, onApprove)
+                },
             )
-            if (eng.rules.value.isEmpty()) {
-                eng.setRules(SmartAutomationPresets.all())
+            val existing = eng.rules.value
+            val defaults = SmartAutomationPresets.all()
+            if (existing.isEmpty()) {
+                eng.setRules(defaults)
+            } else {
+                val existingIds = existing.map { it.id }.toSet()
+                val missing = defaults.filter { it.id !in existingIds }
+                if (missing.isNotEmpty()) eng.setRules(existing + missing)
             }
             engine = eng
             AutomationSensorMonitor.syncWithRules(ctx, eng.rules.value)
@@ -141,6 +151,89 @@ object AutomationRuntimeBridge {
         evaluateAsync(AutomationEvent(quickTileSlot = slot, hourOfDay = currentHour()))
     }
 
+    fun dispatchAlarmClockEvent(event: AlarmEventKind, packageName: String, label: String = "") {
+        evaluateAsync(
+            AutomationEvent(
+                alarmEvent = event,
+                alarmPackage = packageName,
+                alarmLabel = label,
+                isAtHomeWifi = HomePresenceMonitor.lastAtHome,
+                wifiSsid = HomePresenceMonitor.lastSsid,
+                hourOfDay = currentHour(),
+            ),
+        )
+    }
+
+    fun dispatchHaEntityState(entityId: String, state: String) {
+        if (entityId.isBlank()) return
+        evaluateAsync(
+            AutomationEvent(
+                haEntityId = entityId,
+                haEntityState = state,
+                isAtHomeWifi = HomePresenceMonitor.lastAtHome,
+                wifiSsid = HomePresenceMonitor.lastSsid,
+                dayOfWeek = AutomationSystemMonitors.currentDayOfWeekToken(),
+                hourOfDay = currentHour(),
+            ),
+        )
+    }
+
+    fun dispatchUrlDomain(urlOrDomain: String) {
+        if (urlOrDomain.isBlank()) return
+        evaluateAsync(
+            AutomationEvent(
+                activeUrlOrDomain = urlOrDomain,
+                isAtHomeWifi = HomePresenceMonitor.lastAtHome,
+                wifiSsid = HomePresenceMonitor.lastSsid,
+                dayOfWeek = AutomationSystemMonitors.currentDayOfWeekToken(),
+                hourOfDay = currentHour(),
+            ),
+        )
+    }
+
+    fun dispatchBedtimeMode(active: Boolean) {
+        evaluateAsync(
+            AutomationEvent(
+                bedtimeModeActive = active,
+                isAtHomeWifi = HomePresenceMonitor.lastAtHome,
+                wifiSsid = HomePresenceMonitor.lastSsid,
+                dayOfWeek = AutomationSystemMonitors.currentDayOfWeekToken(),
+                hourOfDay = currentHour(),
+            ),
+        )
+    }
+
+    fun dispatchHaNumericState(entityId: String, value: Double) {
+        if (entityId.isBlank()) return
+        evaluateAsync(
+            AutomationEvent(
+                haEntityId = entityId,
+                haNumericValue = value,
+                isAtHomeWifi = HomePresenceMonitor.lastAtHome,
+                wifiSsid = HomePresenceMonitor.lastSsid,
+                dayOfWeek = AutomationSystemMonitors.currentDayOfWeekToken(),
+                hourOfDay = currentHour(),
+            ),
+        )
+    }
+
+    fun dispatchNotificationActionButton(actionId: String) {
+        if (actionId.isBlank()) return
+        evaluateAsync(
+            AutomationEvent(
+                notificationActionId = actionId,
+                isAtHomeWifi = HomePresenceMonitor.lastAtHome,
+                wifiSsid = HomePresenceMonitor.lastSsid,
+                dayOfWeek = AutomationSystemMonitors.currentDayOfWeekToken(),
+                hourOfDay = currentHour(),
+            ),
+        )
+    }
+
+    suspend fun executeApprovedRule(ruleId: String) {
+        engine?.executeApprovedRule(ruleId)
+    }
+
     fun syncMonitors() {
         val ctx = appContext ?: return
         val rules = engine?.rules?.value.orEmpty()
@@ -188,8 +281,9 @@ object AutomationRuntimeBridge {
 
     private fun evaluateAsync(event: AutomationEvent) {
         val eng = engine ?: return
+        val enriched = if (event.dayOfWeek.isBlank()) event.copy(dayOfWeek = AutomationSystemMonitors.currentDayOfWeekToken()) else event
         activeScope.launch {
-            runCatching { eng.evaluate(event) }
+            runCatching { eng.evaluate(enriched) }
                 .onFailure { err -> FaserfLogger.w(TAG, "Rule evaluation warning: ${err.message}", err) }
         }
     }
@@ -292,17 +386,8 @@ object AutomationRuntimeBridge {
         return ActionStepResult("media:$cmd", true)
     }
 
-    private fun executeHaCall(spec: ActionSpec.HaServiceCall): ActionStepResult {
-        if (spec.telegramApprovalRequired) {
-            return ActionStepResult("ha:${spec.domain}.${spec.service}", false, "Telegram approval required", gatedByTelegram = true)
-        }
-        val cfg = configStore?.current ?: return ActionStepResult("ha", false, "Config missing")
-        val mqtt = mqttClient ?: return ActionStepResult("ha", false, "MQTT missing")
-        val base = HaMqttDiscovery.baseTopic(cfg.topicPrefix, cfg.deviceId)
-        val payload = JSONObject().put("domain", spec.domain).put("service", spec.service).put("target", spec.targetDevice).toString()
-        val published = mqtt.publish("$base/automation/service", payload, qos = 1, retained = false)
-        return ActionStepResult("ha:${spec.domain}.${spec.service}", published, spec.targetDevice)
-    }
+    private suspend fun executeHaCall(spec: ActionSpec.HaServiceCall): ActionStepResult =
+        AutomationHaExecutor.executeHaServiceCall(spec, configStore, mqttClient)
 
     private fun currentHour(): Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
 }

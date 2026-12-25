@@ -89,6 +89,13 @@ internal object AutomationActionExecutors {
             ActionSpec.NotificationAction(NotificationOpKind.CREATE, "scenes", action.title, action.body, ongoing = false),
             vars,
         )
+        is ActionSpec.WaitForNetwork -> AutomationHaExecutor.executeWaitForNetwork(ctx, action)
+        is ActionSpec.HaEventFire -> AutomationHaExecutor.executeHaEventFire(action, configStore)
+        is ActionSpec.PlayCustomSound -> {
+            val res = DistinctChimePlayer.play(ctx, action)
+            ActionStepResult("sound:${action.soundPreset}", res.isSuccess, res.getOrDefault(res.exceptionOrNull()?.message.orEmpty()))
+        }
+        is ActionSpec.SimDataSwitch -> AutomationPowerSimExecutor.executeSimDataSwitch(ctx, action, configStore, adbClient)
         else -> ActionStepResult(action::class.java.simpleName, false, "Unhandled action type")
     }
 
@@ -250,30 +257,32 @@ internal object AutomationActionExecutors {
                 vib.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
                 ActionStepResult("vibrate", true, "${ms}ms")
             }
-            DeviceControlKind.RING_MODE -> {
+            DeviceControlKind.RING_MODE -> runCatching {
+                val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
                 val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                am.ringerMode = when (v.lowercase(Locale.ROOT)) {
+                val target = when (v.lowercase(Locale.ROOT)) {
                     "silent" -> AudioManager.RINGER_MODE_SILENT
                     "vibrate" -> AudioManager.RINGER_MODE_VIBRATE
                     else -> AudioManager.RINGER_MODE_NORMAL
                 }
+                if (target == AudioManager.RINGER_MODE_SILENT && !nm.isNotificationPolicyAccessGranted) {
+                    return ActionStepResult("ring_mode", false, "DND policy access required")
+                }
+                am.ringerMode = target
                 ActionStepResult("ring_mode", true, v)
-            }
+            }.getOrElse { ActionStepResult("ring_mode", false, it.message.orEmpty()) }
             DeviceControlKind.WIFI_TOGGLE -> {
                 val cmd = if (v.equals("off", true) || v == "0") "svc wifi disable" else "svc wifi enable"
                 val r = runPriv(ctx, cmd, ShellPrivilegeLevel.AUTO, cfg, adb)
                 ActionStepResult("wifi", r.succeeded, r.output)
             }
-            DeviceControlKind.BLUETOOTH_TOGGLE -> {
-                val cmd = if (v.equals("off", true) || v == "0") "svc bluetooth disable" else "svc bluetooth enable"
-                val r = runPriv(ctx, cmd, ShellPrivilegeLevel.AUTO, cfg, adb)
-                ActionStepResult("bluetooth", r.succeeded, r.output)
-            }
-            DeviceControlKind.AIRPLANE_MODE -> {
-                val on = if (v.equals("on", true) || v == "1") 1 else 0
-                val r = runPriv(ctx, "cmd connectivity airplane-mode ${if (on == 1) "enable" else "disable"}", ShellPrivilegeLevel.AUTO, cfg, adb)
-                ActionStepResult("airplane_mode", r.succeeded, r.output)
-            }
+            DeviceControlKind.BLUETOOTH_TOGGLE,
+            DeviceControlKind.AIRPLANE_MODE,
+            DeviceControlKind.BATTERY_SAVER,
+            DeviceControlKind.SUPPRESS_AOD,
+            DeviceControlKind.REFRESH_RATE,
+            DeviceControlKind.AUTO_SYNC,
+            -> AutomationPowerSimExecutor.executePowerControl(ctx, spec.kind, v, cfg, adb)
         }
     }
 

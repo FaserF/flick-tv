@@ -105,6 +105,8 @@ class LauncherNotificationListenerService : NotificationListenerService() {
         refreshBadges(this)
         val notifExtras = sbn.notification?.extras
         val notifBody = "${notifExtras?.getCharSequence("android.title")?.toString().orEmpty()} ${notifExtras?.getCharSequence("android.text")?.toString().orEmpty()}".trim()
+        GoogleClockAlarmMonitor.onNotificationPosted(sbn)
+        AutomationSystemMonitors.onNotificationEvent(pkg, notifBody, posted = true)
         if (notifBody.isNotBlank()) AutomationRuntimeBridge.dispatchNotification(pkg, notifBody)
         val curMedia = _media.value
         if (curMedia.isActive && sbn.notification?.category == android.app.Notification.CATEGORY_TRANSPORT) {
@@ -125,6 +127,9 @@ class LauncherNotificationListenerService : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         if (sbn != null) {
+            GoogleClockAlarmMonitor.onNotificationRemoved(sbn)
+            val title = sbn.notification?.extras?.getCharSequence("android.title")?.toString().orEmpty()
+            AutomationSystemMonitors.onNotificationEvent(sbn.packageName.orEmpty(), title, posted = false)
             CallSynergyDetector.onNotificationRemoved(sbn)
             MessagingNotificationBridge.onNotificationRemoved(sbn.key)
             de.faserf.hamqtt.phonelink.PhoneLinkEventBus.emit(

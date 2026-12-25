@@ -38,9 +38,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.flick.tv.BuildConfig
+import app.flick.tv.R
 import de.faserf.automation.PermissionCategory
 import de.faserf.automation.PermissionHealthItem
 import de.faserf.automation.PermissionsHealthInspector
@@ -89,13 +91,13 @@ fun PermissionHealthWizardContent(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "${snapshot.grantedCount} / ${snapshot.totalCount} Berechtigungen aktiv",
+                        stringResource(R.string.perm_wizard_status_fmt, snapshot.grantedCount, snapshot.totalCount),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        if (snapshot.allHealthy) "Bereit für 1:1 Automation- & OEM-Funktionen"
-                        else "Tippe auf Auto-Grant (Shizuku/ADB/Root) oder öffne die Einstellungen.",
+                        if (snapshot.allHealthy) stringResource(R.string.perm_wizard_all_ready)
+                        else stringResource(R.string.perm_wizard_need_grant),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -104,7 +106,7 @@ fun PermissionHealthWizardContent(
                     }
                 }
                 TextButton(onClick = { snapshot = inspectAll(context) }) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = "Aktualisieren")
+                    Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.perm_wizard_refresh))
                 }
             }
         }
@@ -116,7 +118,7 @@ fun PermissionHealthWizardContent(
                 scope.launch {
                     val res = AutomationRuntimeBridge.autoGrantAllPermissions(isFullFleet = BuildConfig.FULL_FLEET)
                     val ok = res.values.count { it }
-                    statusMsg = "Auto-Grant: $ok / ${res.size} Kommandos erfolgreich"
+                    statusMsg = context.getString(R.string.perm_wizard_grant_result_fmt, ok, res.size)
                     snapshot = inspectAll(context)
                     busy = false
                 }
@@ -127,7 +129,7 @@ fun PermissionHealthWizardContent(
         ) {
             Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(
-                if (busy) "Schalte Berechtigungen frei…" else "Alle automatisch freischalten (Shizuku / ADB / Root)",
+                if (busy) stringResource(R.string.perm_wizard_granting) else stringResource(R.string.perm_wizard_auto_grant),
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
@@ -137,7 +139,7 @@ fun PermissionHealthWizardContent(
                 FilterChip(
                     selected = selectedCategory == null,
                     onClick = { selectedCategory = null },
-                    label = { Text("Alle") },
+                    label = { Text(stringResource(R.string.perm_wizard_filter_all)) },
                 )
             }
             items(PermissionCategory.entries) { cat ->
@@ -197,7 +199,7 @@ private fun PermissionHealthRow(
                     onClick = onOpen,
                     modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)),
                 ) {
-                    Text("Öffnen")
+                    Text(stringResource(R.string.perm_wizard_open))
                     Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.padding(start = 4.dp).size(14.dp))
                 }
             }
