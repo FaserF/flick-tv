@@ -196,6 +196,7 @@ fun TvHeroBrowseZone(
     onMoveDown: (() -> Unit)? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    var focusAcquiredAtMs by remember { mutableLongStateOf(0L) }
     var recentlyStepped by remember { mutableStateOf(false) }
     LaunchedEffect(lastStepAtMs) {
         if (lastStepAtMs > 0L) {
@@ -216,11 +217,13 @@ fun TvHeroBrowseZone(
                 shape = RoundedCornerShape(16.dp),
             )
             .onFocusChanged { fs ->
+                if (fs.isFocused && !isFocused) focusAcquiredAtMs = System.currentTimeMillis()
                 isFocused = fs.isFocused
                 onHeroFocusChanged(fs.isFocused)
             }
             .onPreviewKeyEvent { ev ->
                 if (!isFocused || ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val justFocused = (System.currentTimeMillis() - focusAcquiredAtMs) < 180L
                 when (ev.key) {
                     Key.DirectionLeft -> {
                         onStep(-1)
@@ -231,9 +234,11 @@ fun TvHeroBrowseZone(
                         true
                     }
                     Key.DirectionUp -> {
+                        if (justFocused || ev.nativeKeyEvent.repeatCount > 0) return@onPreviewKeyEvent true
                         if (onMoveUp != null) { onMoveUp(); true } else false
                     }
                     Key.DirectionDown -> {
+                        if (justFocused || ev.nativeKeyEvent.repeatCount > 0) return@onPreviewKeyEvent true
                         if (onMoveDown != null) { onMoveDown(); true } else false
                     }
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {

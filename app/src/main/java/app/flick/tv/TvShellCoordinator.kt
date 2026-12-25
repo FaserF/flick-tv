@@ -204,12 +204,6 @@ internal fun TvShellCoordinator(
             false
         },
     ) {
-        heroBrowse?.TvHost(
-            visible = selectedTab == LauncherTab.ForYou && heroMetaVisible && selectedMediaDetail == null,
-            onUserActivity = markUserActivity,
-            onMoveUp = { markUserActivity(); headerFocusTrigger++ },
-            onMoveDown = { markUserActivity(); focusTabAction?.invoke() },
-        ) { item -> mediaRequestStatus = ""; selectedMediaDetail = app.flick.tv.home.seerrWallpaperToMediaDetail(item) }
         KeepAliveTabHost(
             selectedTab = selectedTab,
             trimMemoryEvents = (application as FlickApplication).trimMemoryEvents,
@@ -357,6 +351,14 @@ internal fun TvShellCoordinator(
                 }
             }
         }
+
+        // Render Hero Carousel focus zone above FlickScreen so D-Pad focus stays reliably on the carousel.
+        heroBrowse?.TvHost(
+            visible = selectedTab == LauncherTab.ForYou && heroMetaVisible && selectedMediaDetail == null,
+            onUserActivity = markUserActivity,
+            onMoveUp = { markUserActivity(); headerFocusTrigger++ },
+            onMoveDown = { markUserActivity(); focusTabAction?.invoke() },
+        ) { item -> mediaRequestStatus = ""; selectedMediaDetail = app.flick.tv.home.seerrWallpaperToMediaDetail(item) }
 
         val miniPlayerFlow = remember(ecosystem.playbackController) {
             ecosystem.playbackController.uiState

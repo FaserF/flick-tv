@@ -141,3 +141,27 @@ internal fun computeReconnectBackoffMs(
     val factor = 1L shl safeAttempt
     return (baseMs * factor).coerceAtMost(maxMs)
 }
+
+internal enum class HomeButtonTarget {
+    HERO_CAROUSEL,
+    FIRST_APP,
+}
+
+/**
+ * Default TV Home button behavior:
+ * - 1× Home (or > [doublePressWindowMs] after last press) -> focus Hero Carousel (falls back to first app).
+ * - 2× Home within [doublePressWindowMs] -> jump straight to the first app in "Your Apps".
+ */
+internal fun resolveHomeButtonTarget(
+    nowMs: Long,
+    lastHomePressMs: Long,
+    canFocusHero: Boolean,
+    doublePressWindowMs: Long = 650L,
+): HomeButtonTarget {
+    val isDoublePress = lastHomePressMs > 0L && (nowMs - lastHomePressMs) in 0L..doublePressWindowMs
+    return if (!isDoublePress && canFocusHero) HomeButtonTarget.HERO_CAROUSEL else HomeButtonTarget.FIRST_APP
+}
+
+/** Hide empty optional filter chips (Not on Home / Virtual) so users never see redundant/empty pills. */
+internal fun shouldShowAllAppsChip(filter: AllAppsFilter, count: Int): Boolean =
+    filter == AllAppsFilter.All || filter == AllAppsFilter.Pinned || count > 0

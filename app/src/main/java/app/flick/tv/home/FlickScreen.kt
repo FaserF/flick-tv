@@ -342,14 +342,21 @@ fun FlickScreen(
     LaunchedEffect(state.backup.preview) { if (state.backup.preview == BackupPreview.Restore) openPanel(HomePanel.Backup) }
     LaunchedEffect(homeShortcutVersion) {
         if (homeShortcutVersion > 0) {
-            lastHomeShortcutAtMs = System.currentTimeMillis()
+            val now = System.currentTimeMillis()
+            val canFocusHero = onMoveToHeader != null
+            val target = resolveHomeButtonTarget(now, lastHomeShortcutAtMs, canFocusHero)
+            lastHomeShortcutAtMs = now
             if (panel is HomePanel.Pin) actions.cancelProfileSelection()
             closePanel(); moving = null; onUserActivity()
             runCatching { homeListState.scrollToItem(0) }; runCatching { appsScroll.scrollToItem(0) }
             delay(220L); withFrameNanos { }
-            val firstAppKey = displayedApps.firstOrNull()?.let { "app:${it.packageName}" } ?: "all-apps"
-            activeRowKey = "your_apps"; focusedIndexInRow = 0; returnFocus = firstAppKey
-            runCatching { requesters[firstAppKey]?.requestFocus() }
+            if (target == HomeButtonTarget.HERO_CAROUSEL && onMoveToHeader != null) {
+                onMoveToHeader()
+            } else {
+                val firstAppKey = displayedApps.firstOrNull()?.let { "app:${it.packageName}" } ?: "all-apps"
+                activeRowKey = "your_apps"; focusedIndexInRow = 0; returnFocus = firstAppKey
+                runCatching { requesters[firstAppKey]?.requestFocus() }
+            }
         }
     }
     LaunchedEffect(state.homeRequestVersion) {

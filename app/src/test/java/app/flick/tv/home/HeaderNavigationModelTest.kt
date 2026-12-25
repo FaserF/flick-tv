@@ -72,4 +72,35 @@ class HeaderNavigationModelTest {
         assertEquals(60_000L, computeReconnectBackoffMs(10))
         assertEquals(2_000L, computeReconnectBackoffMs(-3))
     }
+
+    @Test
+    fun `home button focuses hero on single press and first app on double press`() {
+        assertEquals(
+            HomeButtonTarget.HERO_CAROUSEL,
+            resolveHomeButtonTarget(nowMs = 1_000L, lastHomePressMs = 0L, canFocusHero = true),
+        )
+        assertEquals(
+            HomeButtonTarget.FIRST_APP,
+            resolveHomeButtonTarget(nowMs = 1_400L, lastHomePressMs = 1_000L, canFocusHero = true),
+        )
+        assertEquals(
+            HomeButtonTarget.HERO_CAROUSEL,
+            resolveHomeButtonTarget(nowMs = 2_200L, lastHomePressMs = 1_000L, canFocusHero = true),
+        )
+        assertEquals(
+            HomeButtonTarget.FIRST_APP,
+            resolveHomeButtonTarget(nowMs = 3_000L, lastHomePressMs = 0L, canFocusHero = false),
+        )
+    }
+
+    @Test
+    fun `all apps chip hides empty Not on Home and Virtual categories`() {
+        assertEquals("Not on Home", AllAppsFilter.Other.label)
+        assertTrue(shouldShowAllAppsChip(AllAppsFilter.All, 0))
+        assertTrue(shouldShowAllAppsChip(AllAppsFilter.Pinned, 0))
+        assertFalse(shouldShowAllAppsChip(AllAppsFilter.Other, 0))
+        assertTrue(shouldShowAllAppsChip(AllAppsFilter.Other, 4))
+        assertFalse(shouldShowAllAppsChip(AllAppsFilter.Virtual, 0))
+        assertTrue(shouldShowAllAppsChip(AllAppsFilter.Virtual, 2))
+    }
 }

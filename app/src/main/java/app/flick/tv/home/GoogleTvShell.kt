@@ -27,7 +27,7 @@ import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Hub
-import androidx.compose.material.icons.filled.Input
+import androidx.compose.material.icons.automirrored.filled.Input
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Movie
@@ -207,19 +207,7 @@ fun GoogleTvTopTabs(
         val idx = headerSlots.indexOfFirst { it.id == activeSlot?.id }
         if (idx >= 0) runCatching { stripState.animateScrollToItem(idx) }
     }
-    // Live tab switching when D-Pad moves focus across primary slots (skip overflow menu trigger).
-    LaunchedEffect(focusedSlotId) {
-        val fid = focusedSlotId ?: return@LaunchedEffect
-        val targetSlot = headerSlots.firstOrNull { it.id == fid } ?: return@LaunchedEffect
-        if (targetSlot.kind == HeaderSlotKind.OVERFLOW) return@LaunchedEffect
-        if (targetSlot.primaryTab != selected && !targetSlot.isActive) {
-            kotlinx.coroutines.delay(95L)
-            if (focusedSlotId == fid && targetSlot.primaryTab != selected) {
-                onSelect(targetSlot.primaryTab)
-            }
-        }
-    }
-
+    // Switch tabs explicitly on OK/Click so D-Pad navigation across the header stays instant and never mounts heavy tabs accidentally.
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -231,7 +219,13 @@ fun GoogleTvTopTabs(
                 .heightIn(min = 76.dp)
                 .padding(horizontal = 36.dp, vertical = 12.dp)
                 .onPreviewKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown && onMoveDown != null) {
+                    if (
+                        !showOverflowMenu &&
+                        event.type == KeyEventType.KeyDown &&
+                        event.key == Key.DirectionDown &&
+                        event.nativeKeyEvent.repeatCount == 0 &&
+                        onMoveDown != null
+                    ) {
                         onMoveDown()
                         true
                     } else false
@@ -356,7 +350,7 @@ fun GoogleTvTopTabs(
                 }
                 if (onOpenTvInputs != null) {
                     MinimalIconButton(
-                        icon = Icons.Default.Input,
+                        icon = Icons.AutoMirrored.Filled.Input,
                         desc = "HDMI / TV Inputs",
                         onClick = onOpenTvInputs,
                     )
