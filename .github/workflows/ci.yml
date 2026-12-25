@@ -52,5 +52,5 @@ jobs:
       project_type: "generic"
       tier: ${{ github.event.inputs.tier || 'auto' }}
       run_live_e2e: ${{ github.event.inputs.run_live_e2e || 'auto' }}
-      template_ref: "v10"
+      template_ref: "v11"
     secrets: inherit

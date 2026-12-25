@@ -24,4 +24,4 @@ jobs:
   lint:
     uses: FaserF/repo-template/.github/workflows/reusable-linter.yml@v11
     with:
-      template_ref: "v10"
+      template_ref: "v11"

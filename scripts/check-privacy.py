@@ -67,7 +67,7 @@ def main():
                     if personal_email.search(value):
                         failures.append(f"Personal email address: {name}")
         if scanner:
-            result = subprocess.run([scanner, "dir", str(target), "--no-banner", "--redact", "--log-level", "error"], check=False, capture_output=True)
+            result = subprocess.run([scanner, "dir", ".", "--no-banner", "--redact", "--log-level", "error"], check=False, cwd=str(target), capture_output=True)
             if result.returncode:
                 failures.append("Gitleaks reported a source finding; inspect its redacted output locally.")
         else:

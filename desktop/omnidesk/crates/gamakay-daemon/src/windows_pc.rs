@@ -412,8 +412,8 @@ pub fn lock_workstation() -> bool {
 
 /// Put system to sleep (S3 suspend state).
 pub fn sleep_system() -> bool {
-    info!("Putting system to sleep via Win32 SetSuspendState(false, false, false)");
-    unsafe { SetSuspendState(false, false, false) }
+    info!("Putting system to sleep via Win32 SetSuspendState(0, 0, 0)");
+    unsafe { SetSuspendState(0, 0, 0) != 0 }
 }
 
 /// Trigger graceful restart with 5 second countdown.

@@ -57,3 +57,23 @@ line_limit:
     reason: Upstream vendored Anime4K GLSL shader asset
   - path: core/cinema-engine/src/main/assets/shaders/nvscaler/NVScaler.glsl
     reason: Upstream vendored NVScaler GLSL shader asset
+  - path: desktop/omnidesk/crates/gamakay-daemon/src/ambilight.rs
+    reason: Integrated OmniDesk Rust sidecar module (pre-existing >500 lines)
+  - path: desktop/omnidesk/crates/gamakay-daemon/src/homeassistant.rs
+    reason: Integrated OmniDesk Rust sidecar module (pre-existing >500 lines)
+  - path: desktop/omnidesk/crates/gamakay-daemon/src/lighting_bridge.rs
+    reason: Integrated OmniDesk Rust sidecar module (pre-existing >500 lines)
+  - path: desktop/omnidesk/crates/gamakay-daemon/src/logitech.rs
+    reason: Integrated OmniDesk Rust sidecar module (pre-existing >500 lines)
+  - path: desktop/omnidesk/crates/gamakay-daemon/src/windows_pc.rs
+    reason: Integrated OmniDesk Rust sidecar module (pre-existing >500 lines)
+  - path: desktop/omnidesk/crates/gamakay-protocol/src/commands/lighting.rs
+    reason: Integrated OmniDesk Rust protocol module (pre-existing >500 lines)
+  - path: desktop/omnidesk/crates/gamakay-protocol/src/commands/mod.rs
+    reason: Integrated OmniDesk Rust protocol module (pre-existing >500 lines)
+  - path: desktop/omnidesk/crates/gamakay-protocol/src/commands/screen.rs
+    reason: Integrated OmniDesk Rust protocol module (pre-existing >500 lines)
+  - path: desktop/omnidesk/crates/gamakay-protocol/src/layout_tk75_iso.rs
+    reason: Integrated OmniDesk ISO keymap table (pre-existing >500 lines)
+  - path: desktop/omnidesk/crates/gamakay-protocol/src/transport.rs
+    reason: Integrated OmniDesk Rust protocol module (pre-existing >500 lines)
