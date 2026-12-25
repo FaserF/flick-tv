@@ -1,14 +1,57 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Library, home shelves, filtered multi-plugin search, collection detail, history, and cache routes."""
 
 from __future__ import annotations
 
 import asyncio
+import json
+import logging
+import os
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends
 
 from .auth import AuthPrincipal
 from .search_normalizer import normalize_search_entries
+
+_LOGGER = logging.getLogger("media_hub.routes_library")
+
+
+def _likes_store_path(state: Any) -> Path:
+    custom = getattr(state, "user_likes_path", None)
+    if custom:
+        return Path(custom)
+    base = Path(os.getenv("DATA_DIR", "/data"))
+    return base / "user_library_likes.json"
+
+
+def _load_user_likes_map(state: Any) -> dict[str, list[dict[str, Any]]]:
+    path = _likes_store_path(state)
+    if not path.is_file():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(raw, dict):
+            return {
+                str(uid): [item for item in items if isinstance(item, dict)]
+                for uid, items in raw.items()
+                if isinstance(items, list)
+            }
+    except (OSError, ValueError) as exc:
+        _LOGGER.warning("Could not load user_library_likes.json: %s", exc)
+    return {}
+
+
+def _save_user_likes_map(state: Any, data: dict[str, list[dict[str, Any]]]) -> None:
+    path = _likes_store_path(state)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, path)
+    except OSError as exc:
+        _LOGGER.warning("Could not save user_library_likes.json: %s", exc)
 
 DEFAULT_NCS_TRACKS: list[dict[str, Any]] = [
     {
@@ -141,19 +184,99 @@ def build_library_router(state: Any, get_user: Any, get_admin: Any) -> APIRouter
         return {"ok": True}
 
     @router.get("/api/v1/user/likes", dependencies=user_auth)
-    async def list_user_likes() -> dict[str, Any]:
+    @router.get("/api/v1/user/liked", dependencies=user_auth)
+    async def list_user_likes(principal: AuthPrincipal = Depends(get_user)) -> dict[str, Any]:
         stats = await state.cache.get_liked_and_frequent()
-        return {"items": stats.get("liked") or []}
+        cache_items = [it for it in (stats.get("liked") or []) if isinstance(it, dict)]
+        user_items = _load_user_likes_map(state).get(principal.user_id, [])
+        merged: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for item in [*user_items, *cache_items]:
+            key = str(
+                item.get("canonical_key")
+                or item.get("track_id")
+                or item.get("id")
+                or f"{item.get('artist', '')}:{item.get('title', '')}"
+            ).strip()
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            merged.append(item)
+        return {"items": merged, "liked": merged, "count": len(merged), "user_id": principal.user_id}
 
     @router.post("/api/v1/user/like", dependencies=user_auth)
-    async def toggle_user_like(track: dict[str, Any], liked: bool = True) -> dict[str, Any]:
-        ckey = await state.cache.set_liked(track, liked)
-        return {"ok": True, "canonical_key": ckey, "liked": liked}
+    async def toggle_user_like(
+        track: dict[str, Any],
+        liked: bool | None = None,
+        principal: AuthPrincipal = Depends(get_user),
+    ) -> dict[str, Any]:
+        tid = str(track.get("track_id") or track.get("id") or "").strip()
+        normalized = dict(track)
+        if tid:
+            normalized["id"] = tid
+            normalized["track_id"] = tid
+            normalized.setdefault("title", tid)
+        is_liked = bool(liked if liked is not None else track.get("liked", True))
+        ckey = await state.cache.set_liked(normalized, is_liked)
+
+        likes_map = _load_user_likes_map(state)
+        existing = likes_map.get(principal.user_id, [])
+        kept = [
+            it
+            for it in existing
+            if str(it.get("canonical_key") or "") != ckey
+            and (not tid or str(it.get("track_id") or it.get("id") or "") != tid)
+        ]
+        if is_liked:
+            kept.insert(
+                0,
+                {
+                    "id": tid or ckey,
+                    "track_id": tid or ckey,
+                    "canonical_key": ckey,
+                    "title": str(normalized.get("title") or "Unknown"),
+                    "artist": str(normalized.get("artist") or "Unknown"),
+                    "album": str(normalized.get("album") or ""),
+                    "artwork": str(normalized.get("artwork") or normalized.get("artwork_url") or ""),
+                    "duration_s": float(normalized.get("duration_s") or normalized.get("duration") or 0.0),
+                    "isrc": str(normalized.get("isrc") or ""),
+                    "liked": True,
+                },
+            )
+        likes_map[principal.user_id] = kept[:500]
+        _save_user_likes_map(state, likes_map)
+        if hasattr(state, "sync_revision"):
+            state.sync_revision.bump("user_like")
+        return {
+            "ok": True,
+            "canonical_key": ckey,
+            "track_id": tid or ckey,
+            "liked": is_liked,
+            "total_likes": len(likes_map[principal.user_id]),
+        }
 
     @router.delete("/api/v1/user/like", dependencies=user_auth)
-    async def remove_user_like(track_id: str = "", title: str = "", artist: str = "") -> dict[str, Any]:
-        ckey = await state.cache.set_liked({"id": track_id, "title": title, "artist": artist}, False)
-        return {"ok": True, "canonical_key": ckey, "liked": False}
+    async def remove_user_like(
+        track_id: str = "",
+        id: str = "",
+        title: str = "",
+        artist: str = "",
+        principal: AuthPrincipal = Depends(get_user),
+    ) -> dict[str, Any]:
+        tid = (track_id or id).strip()
+        ckey = await state.cache.set_liked({"id": tid, "track_id": tid, "title": title or tid, "artist": artist}, False)
+        likes_map = _load_user_likes_map(state)
+        existing = likes_map.get(principal.user_id, [])
+        likes_map[principal.user_id] = [
+            it
+            for it in existing
+            if str(it.get("canonical_key") or "") != ckey
+            and (not tid or str(it.get("track_id") or it.get("id") or "") != tid)
+        ]
+        _save_user_likes_map(state, likes_map)
+        if hasattr(state, "sync_revision"):
+            state.sync_revision.bump("user_like")
+        return {"ok": True, "canonical_key": ckey, "track_id": tid or ckey, "liked": False}
 
     @router.post("/api/v1/resolve/trackinfo", dependencies=user_auth)
     async def resolve_track_info(track: dict[str, Any]) -> dict[str, Any]:

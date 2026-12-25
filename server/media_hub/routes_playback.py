@@ -1,120 +1,46 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Playback control, stream resolution, Range-aware stream proxy, lyrics, and queue routes."""
 
 from __future__ import annotations
 
 import asyncio
-import contextlib
-import ipaddress
 import logging
-import time
-from collections import OrderedDict
 from typing import Any
-from urllib.parse import urlparse
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import RedirectResponse, StreamingResponse
 from pydantic import BaseModel
 
 from .audio_pipeline import MIME_TYPES
 from .auth import AuthPrincipal
+from .download_pipeline import (
+    build_ffmpeg_remux_args,
+    build_tag_pipeline_metadata,
+    detect_stream_packaging,
+)
 from .source_waterfall import SourceCandidate, resolve_waterfall_async
+from .stream_helpers import (
+    cache_stream_headers as _cache_stream_headers,
+    get_cached_stream_headers as _get_cached_stream_headers,
+    is_hls_url as _is_hls_url,
+    is_safe_public_url as _is_safe_public_url,
+    parse_bitrate_choice as _parse_bitrate_choice,
+    proxy_upstream_stream as _proxy_resolved_url,
+    transcode_hls_stream as _transcode_hls_stream,
+)
 
 _LOGGER = logging.getLogger("media_hub.routes_playback")
 
-_HEADER_CACHE_MAX = 200
-_HEADER_CACHE_TTL_S = 1800.0
-_STREAM_HEADER_CACHE: OrderedDict[str, tuple[float, dict[str, str]]] = OrderedDict()
-
-
-def _is_hls_url(raw_url: str) -> bool:
-    parsed = urlparse(raw_url.strip())
-    low_path = parsed.path.lower()
-    low_q = parsed.query.lower()
-    return ".m3u8" in low_path or "playlist.m3u8" in low_path or "format=hls" in low_q or "m3u8" in low_q
-
-
-def _cache_stream_headers(url: str, headers: dict[str, Any] | None) -> None:
-    if not url or not headers or not isinstance(headers, dict):
-        return
-    clean = {str(k): str(v) for k, v in headers.items() if k and v is not None}
-    if not clean:
-        return
-    _STREAM_HEADER_CACHE[url] = (time.monotonic(), clean)
-    _STREAM_HEADER_CACHE.move_to_end(url)
-    while len(_STREAM_HEADER_CACHE) > _HEADER_CACHE_MAX:
-        _STREAM_HEADER_CACHE.popitem(last=False)
-
-
-def _get_cached_stream_headers(url: str) -> dict[str, str]:
-    entry = _STREAM_HEADER_CACHE.get(url)
-    if not entry:
-        return {}
-    ts, hdrs = entry
-    if time.monotonic() - ts > _HEADER_CACHE_TTL_S:
-        _STREAM_HEADER_CACHE.pop(url, None)
-        return {}
-    return dict(hdrs)
-
-
-async def _transcode_hls_stream(url: str, headers: dict[str, str]) -> StreamingResponse:
-    """Transcode HLS (.m3u8) audio streams via ffmpeg into universal MP3 for WebView/TV/Chromecast."""
-    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error"]
-    if headers:
-        header_blob = "".join(f"{k}: {v}\r\n" for k, v in headers.items())
-        cmd.extend(["-headers", header_blob])
-    cmd.extend(
-        [
-            "-reconnect",
-            "1",
-            "-reconnect_streamed",
-            "1",
-            "-reconnect_delay_max",
-            "5",
-            "-i",
-            url,
-            "-vn",
-            "-c:a",
-            "libmp3lame",
-            "-b:a",
-            "192k",
-            "-f",
-            "mp3",
-            "pipe:1",
-        ]
-    )
-    try:
-        proc = await asyncio.create_subprocess_exec(
-            *cmd,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-    except OSError as exc:
-        raise HTTPException(status_code=503, detail=f"ffmpeg unavailable for HLS transcoding: {exc}") from exc
-
-    async def _iter_mp3():
-        assert proc.stdout is not None
-        try:
-            while True:
-                chunk = await proc.stdout.read(65536)
-                if not chunk:
-                    break
-                yield chunk
-        finally:
-            if proc.returncode is None:
-                with contextlib.suppress(ProcessLookupError):
-                    proc.terminate()
-                try:
-                    await asyncio.wait_for(proc.wait(), timeout=2.0)
-                except TimeoutError:
-                    with contextlib.suppress(ProcessLookupError):
-                        proc.kill()
-
-    return StreamingResponse(
-        _iter_mp3(),
-        media_type="audio/mpeg",
-        headers={"cache-control": "no-store", "accept-ranges": "none"},
-    )
+__all__ = [
+    "DownloadTrackRequest",
+    "PlaybackCommand",
+    "_cache_stream_headers",
+    "_get_cached_stream_headers",
+    "_is_hls_url",
+    "_is_safe_public_url",
+    "_transcode_hls_stream",
+    "build_playback_router",
+]
 
 
 class PlaybackCommand(BaseModel):
@@ -134,20 +60,13 @@ class DownloadTrackRequest(BaseModel):
     duration_s: float = 0.0
     isrc: str = ""
     quality: str = "flac"
-
-
-def _is_safe_public_url(raw_url: str) -> bool:
-    parsed = urlparse(raw_url.strip())
-    host = (parsed.hostname or "").lower()
-    if parsed.scheme not in ("http", "https") or not host:
-        return False
-    if host in ("localhost", "localhost.localdomain") or host.endswith((".local", ".internal")):
-        return False
-    try:
-        ip = ipaddress.ip_address(host.strip("[]"))
-        return not (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast)
-    except ValueError:
-        return True
+    artwork_url: str = ""
+    year: str = ""
+    track_number: int = 0
+    remux_to_flac: bool = False
+    embed_lyrics: bool = True
+    lyrics_plain: str = ""
+    lyrics_lines: list[dict[str, Any]] = []
 
 
 async def _resolve_async_cache(state: Any, track: dict[str, Any]) -> dict[str, Any] | None:
@@ -209,12 +128,18 @@ def build_playback_router(state: Any, get_user: Any) -> APIRouter:
                 lossless=str(res.get("quality") or "").lower() in ("flac", "lossless"),
             )
         prefs = getattr(state, "ui_prefs", {}) or {}
+        req_prefer_lossless, saavn_q = _parse_bitrate_choice(
+            str(track.get("bitrate") or ""),
+            str(track.get("quality") or ""),
+            int(track.get("quality_kbps") or 0),
+        )
         best = await resolve_waterfall_async(
             track,
             extension_candidate=ext_cand,
             monochrome_enabled=bool(prefs.get("monochrome_enabled", True)),
             jiosaavn_enabled=bool(prefs.get("jiosaavn_enabled", True)),
-            prefer_lossless=bool(prefs.get("prefer_lossless", True)),
+            prefer_lossless=bool(prefs.get("prefer_lossless", True)) and req_prefer_lossless,
+            saavn_quality=saavn_q,
         )
         if best and (not ext_cand or best.stream_url != ext_cand.stream_url):
             ans = {
@@ -249,51 +174,78 @@ def build_playback_router(state: Any, get_user: Any) -> APIRouter:
             await asyncio.to_thread(state.extensions.emit_event, "track", track)
         return {"resolved": ans is not None, "source": ans}
 
+    async def _resolve_track_stream_url(
+        track_id: str,
+        *,
+        source: str = "",
+        quality_kbps: int = 0,
+        bitrate: str = "",
+        quality: str = "",
+        title: str = "",
+        artist: str = "",
+    ) -> dict[str, Any]:
+        track_payload: dict[str, Any] = {
+            "id": track_id,
+            "track_id": track_id,
+            "source": source,
+            "provider": source,
+            "title": title,
+            "artist": artist,
+            "quality_kbps": quality_kbps,
+            "bitrate": bitrate,
+            "quality": quality,
+        }
+        resolved = await resolve_audio(track_payload)
+        src = resolved.get("source") if isinstance(resolved, dict) else None
+        res = src.get("result") if isinstance(src, dict) else None
+        url = str(res.get("url") or "").strip() if isinstance(res, dict) else ""
+        if not url and hasattr(state, "cache"):
+            cached = await state.cache.get_cached_stream(track_id)
+            if cached and str(cached.get("stream_url") or "").strip():
+                url = str(cached["stream_url"]).strip()
+                res = {"url": url, "headers": cached.get("headers") or {}, "quality": cached.get("quality") or "auto"}
+        if url and isinstance(res, dict):
+            _cache_stream_headers(url, res.get("headers"))
+        return {"url": url, "result": res if isinstance(res, dict) else {}}
+
     @router.get("/api/v1/stream/proxy", dependencies=user_auth)
     async def proxy_audio_stream(url: str, request: Request) -> StreamingResponse:
         """Proxy upstream audio stream with HLS ffmpeg transcode and HTTP Range pass-through."""
-        if not _is_safe_public_url(url):
-            raise HTTPException(status_code=400, detail="Forbidden or invalid stream URL")
-        fwd_headers: dict[str, str] = {"User-Agent": "SmartHomeLauncher-MediaHub/1.0"}
-        fwd_headers.update(_get_cached_stream_headers(url))
-        if _is_hls_url(url):
-            return await _transcode_hls_stream(url, fwd_headers)
-        range_hdr = request.headers.get("range")
-        if range_hdr:
-            fwd_headers["Range"] = range_hdr
-        client = httpx.AsyncClient(timeout=30.0, follow_redirects=True)
-        try:
-            req = client.build_request("GET", url, headers=fwd_headers)
-            upstream = await client.send(req, stream=True)
-        except httpx.HTTPError as exc:
-            await client.aclose()
-            raise HTTPException(status_code=502, detail=f"Upstream stream error: {exc}") from exc
-        ctype = upstream.headers.get("content-type", "")
-        if "mpegurl" in ctype.lower():
-            await upstream.aclose()
-            await client.aclose()
-            return await _transcode_hls_stream(url, fwd_headers)
-        resp_headers: dict[str, str] = {}
-        for h in ("content-type", "content-length", "content-range", "accept-ranges", "cache-control"):
-            val = upstream.headers.get(h)
-            if val:
-                resp_headers[h] = val
-        resp_headers.setdefault("accept-ranges", "bytes")
+        return await _proxy_resolved_url(url, request)
 
-        async def _iter_bytes():
-            try:
-                async for chunk in upstream.aiter_bytes(chunk_size=65536):
-                    yield chunk
-            finally:
-                await upstream.aclose()
-                await client.aclose()
-
-        return StreamingResponse(
-            _iter_bytes(),
-            status_code=upstream.status_code,
-            headers=resp_headers,
-            media_type=ctype or "audio/mpeg",
+    @router.get("/api/v1/playback/stream", dependencies=user_auth)
+    async def playback_stream(
+        request: Request,
+        track_id: str = "",
+        id: str = "",
+        url: str = "",
+        source: str = "",
+        bitrate: str = "",
+        quality_kbps: int = 0,
+        quality: str = "",
+        title: str = "",
+        artist: str = "",
+        redirect: bool = False,
+    ) -> Any:
+        """Resolve an authenticated track stream with Range pass-through, bitrate selection & SSRF guard."""
+        if url.strip():
+            if not _is_safe_public_url(url):
+                raise HTTPException(status_code=400, detail="Forbidden or invalid stream URL")
+            return RedirectResponse(url=url.strip(), status_code=302) if redirect else await _proxy_resolved_url(url.strip(), request)
+        tid = (track_id or id).strip()
+        if not tid:
+            raise HTTPException(status_code=400, detail="track_id (or id/url) query parameter is required")
+        info = await _resolve_track_stream_url(
+            tid, source=source, quality_kbps=quality_kbps, bitrate=bitrate, quality=quality, title=title, artist=artist
         )
+        stream_url = str(info.get("url") or "")
+        if not stream_url:
+            raise HTTPException(status_code=404, detail=f"Unable to resolve stream for track '{tid}'")
+        if redirect:
+            if not _is_safe_public_url(stream_url):
+                raise HTTPException(status_code=400, detail="Resolved stream URL is unsafe")
+            return RedirectResponse(url=stream_url, status_code=302)
+        return await _proxy_resolved_url(stream_url, request)
 
     @router.post("/api/v1/resolve/download", dependencies=user_auth)
     async def resolve_download_for_client(req: DownloadTrackRequest) -> dict[str, Any]:
@@ -302,11 +254,69 @@ def build_playback_router(state: Any, get_user: Any) -> APIRouter:
         if not ans:
             ans = await asyncio.to_thread(state.extensions.call_ordered, "audio-source", payload)
         if not ans or not isinstance(ans.get("result"), dict):
+            best = await resolve_waterfall_async(payload, prefer_lossless=True)
+            if best:
+                ans = {
+                    "extension_id": best.provider,
+                    "result": {
+                        "url": best.stream_url,
+                        "codec": best.codec,
+                        "bitrate": best.bitrate_kbps,
+                        "lossless": best.lossless,
+                        "quality": "lossless" if best.lossless else f"{best.bitrate_kbps}k",
+                    },
+                }
+        if not ans or not isinstance(ans.get("result"), dict):
             raise HTTPException(status_code=404, detail="No download-source or audio-source plugin resolved track")
+        res = ans["result"]
+        req_q = (req.quality or "flac").strip().lower()
+        stream_url = str(res.get("url") or "")
+        codec = str(res.get("codec") or ("flac" if "flac" in req_q or "lossless" in req_q else "aac")).lower()
+        packaging = detect_stream_packaging(stream_url, codec, str(res.get("mime_type") or ""))
+        should_remux = bool(req.remux_to_flac or packaging["needs_remux"])
+        eff_codec = "flac" if should_remux else codec
+        container = {"flac": "flac", "mp3": "mp3", "opus": "ogg", "vorbis": "ogg"}.get(eff_codec, "m4a")
+        bitrate_kbps = int(res.get("bitrate") or res.get("bitrate_kbps") or (1411 if eff_codec == "flac" else 320))
+        safe_base = "".join(c if c.isalnum() or c in " -_" else "_" for c in f"{req.artist} - {req.title}").strip() or "track"
+        filename = f"{safe_base}.{container}"
+        remux_mode = (
+            packaging["remux_mode"]
+            if packaging["needs_remux"]
+            else ("alac_to_flac" if req.remux_to_flac and codec == "alac" else ("dash_to_flac" if req.remux_to_flac else packaging["remux_mode"]))
+        )
+        tag_pipeline = build_tag_pipeline_metadata(
+            payload,
+            container=container,
+            lyrics_plain=req.lyrics_plain if req.embed_lyrics else "",
+            lyrics_lines=req.lyrics_lines if req.embed_lyrics else [],
+            artwork_url=req.artwork_url,
+        )
         return {
             "storage_mode": "client_opfs_only",
             "server_persisted": False,
+            "lossless": bool(res.get("lossless") or eff_codec in ("flac", "alac")),
             "source": ans,
+            "remux_pipeline": {
+                **packaging,
+                "enabled": should_remux,
+                "mode": remux_mode,
+                "target_container": container,
+                "ffmpeg_args": build_ffmpeg_remux_args(stream_url, filename, remux_mode=remux_mode) if stream_url else [],
+            },
+            "tag_pipeline": tag_pipeline,
+            "download_descriptor": {
+                "filename": filename,
+                "container": container,
+                "codec": eff_codec,
+                "quality": req_q,
+                "bitrate_kbps": bitrate_kbps,
+                "tag_embed": {
+                    "strategy": tag_pipeline["active_format"],
+                    "fields": {"title": req.title, "artist": req.artist, "album": req.album, "isrc": req.isrc, "duration_s": req.duration_s},
+                    "embed_cover": bool(req.artwork_url),
+                    "embed_synced_lyrics": bool(req.embed_lyrics),
+                },
+            },
         }
 
     @router.post("/api/v1/resolve/lyrics", dependencies=user_auth)
@@ -322,26 +332,60 @@ def build_playback_router(state: Any, get_user: Any) -> APIRouter:
 
     @router.post("/api/v1/user/queue", dependencies=user_auth)
     async def update_user_queue(
-        items: list[dict[str, Any]],
+        request: Request,
         principal: AuthPrincipal = Depends(get_user),
     ) -> dict[str, Any]:
+        try:
+            body = await request.json()
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid queue JSON: {exc}") from exc
+        if isinstance(body, list):
+            items = body
+        elif isinstance(body, dict) and isinstance(body.get("items"), list):
+            items = body["items"]
+        elif isinstance(body, dict) and isinstance(body.get("queue"), list):
+            items = body["queue"]
+        else:
+            raise HTTPException(status_code=400, detail="Queue payload must be a JSON array or {'items': [...]}")
+        clean_items = [it for it in items if isinstance(it, dict)]
         user_st = await state.users.get_state(principal.user_id, role=principal.role)
         if hasattr(state, "queue_history") and user_st.queue:
             state.queue_history.push_undo(principal.user_id, user_st.queue)
             state.queue_history.record_replaced(principal.user_id, user_st.queue)
-        user_st.queue = items
+        user_st.queue = clean_items
         await state.users.persist_state(user_st)
         if hasattr(state, "sync_revision"):
             state.sync_revision.bump("queue_update")
         state.cache.schedule_precache(
-            items,
+            clean_items,
             lambda t: _resolve_async_cache(state, t),
             max_ahead=3,
         )
         return {"ok": True, "queue_length": len(user_st.queue)}
 
     @router.get("/api/v1/audio/stream", dependencies=user_auth)
-    async def stream_audio(fmt: str | None = None) -> StreamingResponse:
+    async def stream_audio(
+        request: Request,
+        fmt: str | None = None,
+        track_id: str = "",
+        id: str = "",
+        url: str = "",
+        source: str = "",
+        bitrate: str = "",
+        quality: str = "",
+        quality_kbps: int = 0,
+    ) -> StreamingResponse:
+        if url.strip():
+            return await _proxy_resolved_url(url.strip(), request)
+        tid = (track_id or id).strip()
+        if tid:
+            info = await _resolve_track_stream_url(
+                tid, source=source, quality_kbps=quality_kbps, bitrate=bitrate, quality=quality
+            )
+            stream_url = str(info.get("url") or "")
+            if not stream_url:
+                raise HTTPException(status_code=404, detail=f"Unable to resolve stream for track '{tid}'")
+            return await _proxy_resolved_url(stream_url, request)
         chosen = fmt if fmt in MIME_TYPES else state.audio.default_format
         return StreamingResponse(
             state.audio.stream_pulse_audio(chosen),

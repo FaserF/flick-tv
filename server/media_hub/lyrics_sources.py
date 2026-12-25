@@ -1,14 +1,26 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Live lyrics fetchers (LRCLIB, NetEase, Musixmatch) and LRC/YRC parser + exporter."""
+"""Live lyrics fetchers (LRCLIB, NetEase, LyricsPlus, BetterLyrics, PaxSenix TTML, KuGou, lrc.red) & parsers."""
 
 from __future__ import annotations
 
+import json
 import logging
+import os
 import re
 from typing import Any
 
 import httpx
 
+from .lyrics_providers import (
+    betterlyrics_fetch as _betterlyrics_fetch,
+    detect_duet_lane,
+    kugou_fetch as _kugou_fetch,
+    lrcred_fetch as _lrcred_fetch,
+    lyricsplus_fetch,
+    parse_ruby_annotations,
+    parse_ttml,
+    paxsenix_ttml_fetch,
+)
 from .lyrics_romanize import romanize
 
 _LOGGER = logging.getLogger("media_hub.lyrics_sources")
@@ -80,14 +92,18 @@ def parse_lrc(raw: str, offset_ms: int = 0) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for idx, (start, text, words) in enumerate(entries):
         end = max(start + 400, entries[idx + 1][0]) if idx + 1 < len(entries) else start + 4_000
-        final_words = words if words else interpolate_words(text, start, end)
+        clean_ruby_text, ruby_entries = parse_ruby_annotations(text)
+        lane, display_text = detect_duet_lane(clean_ruby_text)
+        final_words = words if words else interpolate_words(display_text, start, end)
         out.append(
             {
                 "start_ms": start,
                 "end_ms": end,
-                "original": text,
-                "romanization": romanize(text),
+                "original": display_text,
+                "romanization": romanize(display_text),
                 "translation": "",
+                "lane": lane,
+                "ruby": ruby_entries,
                 "syllables": final_words,
             }
         )
@@ -112,13 +128,17 @@ def parse_yrc(raw: str, offset_ms: int = 0) -> list[dict[str, Any]]:
                 words.append({"text": txt, "start_ms": ws, "end_ms": ws + wd})
         text = "".join(w["text"] for w in words).strip()
         if text:
+            clean_ruby_text, ruby_entries = parse_ruby_annotations(text)
+            lane, display_text = detect_duet_lane(clean_ruby_text)
             out.append(
                 {
                     "start_ms": start,
                     "end_ms": start + dur,
-                    "original": text,
-                    "romanization": romanize(text),
+                    "original": display_text,
+                    "romanization": romanize(display_text),
                     "translation": "",
+                    "lane": lane,
+                    "ruby": ruby_entries,
                     "syllables": words,
                 }
             )
@@ -243,3 +263,171 @@ async def netease_fetch(title: str, artist: str, *, client: httpx.AsyncClient | 
     finally:
         if owns:
             await http.aclose()
+
+
+async def betterlyrics_fetch(
+    title: str,
+    artist: str,
+    duration_s: float = 0.0,
+    *,
+    base_url: str = "",
+    client: httpx.AsyncClient | None = None,
+) -> dict[str, Any] | None:
+    return await _betterlyrics_fetch(title, artist, duration_s, base_url=base_url, client=client, parse_lrc_fn=parse_lrc)
+
+
+async def kugou_fetch(
+    title: str,
+    artist: str,
+    duration_s: float = 0.0,
+    *,
+    client: httpx.AsyncClient | None = None,
+) -> dict[str, Any] | None:
+    return await _kugou_fetch(title, artist, duration_s, client=client, parse_lrc_fn=parse_lrc)
+
+
+async def lrcred_fetch(
+    title: str,
+    artist: str,
+    duration_s: float = 0.0,
+    *,
+    base_url: str = "",
+    client: httpx.AsyncClient | None = None,
+) -> dict[str, Any] | None:
+    return await _lrcred_fetch(title, artist, duration_s, base_url=base_url, client=client, parse_lrc_fn=parse_lrc)
+
+
+async def translate_lyrics_batch(
+    lines: list[str] | list[dict[str, Any]],
+    target_lang: str,
+    *,
+    source_lang: str = "auto",
+    omniroute_url: str = "",
+    api_key: str = "",
+    model: str = "auto/fast",
+    libretranslate_url: str = "",
+    client: httpx.AsyncClient | None = None,
+) -> dict[str, Any]:
+    """Translate a whole-song batch of lyric lines via OmniRoute or LibreTranslate with graceful fallback."""
+    clean_lines = [
+        str(line.get("original") or line.get("text") or "") if isinstance(line, dict) else str(line)
+        for line in lines
+    ]
+    lang = target_lang.strip() or "en"
+    base_url = (omniroute_url or os.getenv("OMNIROUTE_URL", "")).strip().rstrip("/")
+    eff_key = (api_key or os.getenv("OMNIROUTE_API_KEY", "")).strip()
+    lt_url = (libretranslate_url or os.getenv("LIBRETRANSLATE_URL", "")).strip().rstrip("/")
+
+    if not clean_lines or (not base_url and not lt_url):
+        return {
+            "ok": True,
+            "translated": False,
+            "fallback": True,
+            "target_lang": lang,
+            "lines": clean_lines,
+            "provider": "none",
+        }
+
+    owns = client is None
+    http = client or httpx.AsyncClient(timeout=15.0)
+    try:
+        if base_url:
+            prompt = (
+                f"Translate each lyric line into {lang}. "
+                f"Return strictly a JSON array of exactly {len(clean_lines)} translated strings, preserving order.\n"
+                + json.dumps(clean_lines, ensure_ascii=False)
+            )
+            endpoint = base_url if base_url.endswith("/chat/completions") else f"{base_url}/chat/completions"
+            headers = {"Content-Type": "application/json"}
+            if eff_key:
+                headers["Authorization"] = f"Bearer {eff_key}"
+            try:
+                resp = await http.post(
+                    endpoint,
+                    headers=headers,
+                    json={
+                        "model": model or "auto/fast",
+                        "temperature": 0.1,
+                        "messages": [{"role": "user", "content": prompt}],
+                    },
+                )
+                resp.raise_for_status()
+                data = resp.json()
+                raw_content = str((((data or {}).get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
+                if raw_content.startswith("```"):
+                    raw_content = raw_content.strip("`").lstrip("json").strip()
+                parsed = json.loads(raw_content)
+                if isinstance(parsed, list) and len(parsed) == len(clean_lines):
+                    return {
+                        "ok": True,
+                        "translated": True,
+                        "fallback": False,
+                        "target_lang": lang,
+                        "lines": [str(item) for item in parsed],
+                        "provider": "omniroute",
+                    }
+            except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+                _LOGGER.debug("OmniRoute lyrics translation failed for lang=%s: %s", lang, exc)
+
+        if lt_url:
+            lt_endpoint = lt_url if lt_url.endswith("/translate") else f"{lt_url}/translate"
+            try:
+                resp = await http.post(
+                    lt_endpoint,
+                    json={"q": clean_lines, "source": source_lang or "auto", "target": lang, "format": "text"},
+                )
+                resp.raise_for_status()
+                body = resp.json() or {}
+                translated = body.get("translatedText")
+                if isinstance(translated, list) and len(translated) == len(clean_lines):
+                    return {
+                        "ok": True,
+                        "translated": True,
+                        "fallback": False,
+                        "target_lang": lang,
+                        "lines": [str(item) for item in translated],
+                        "provider": "libretranslate",
+                    }
+                if isinstance(translated, str) and len(clean_lines) == 1:
+                    return {
+                        "ok": True,
+                        "translated": True,
+                        "fallback": False,
+                        "target_lang": lang,
+                        "lines": [translated],
+                        "provider": "libretranslate",
+                    }
+            except (httpx.HTTPError, ValueError, TypeError) as exc:
+                _LOGGER.debug("LibreTranslate lyrics fallback for lang=%s: %s", lang, exc)
+    finally:
+        if owns:
+            await http.aclose()
+
+    return {
+        "ok": True,
+        "translated": False,
+        "fallback": True,
+        "target_lang": lang,
+        "lines": clean_lines,
+        "provider": "fallback",
+    }
+
+
+__all__ = [
+    "betterlyrics_fetch",
+    "detect_duet_lane",
+    "export_lrc",
+    "interpolate_words",
+    "kugou_fetch",
+    "lrclib_fetch",
+    "lrclib_search",
+    "lrcred_fetch",
+    "lyricsplus_fetch",
+    "netease_fetch",
+    "parse_lrc",
+    "parse_ruby_annotations",
+    "parse_ttml",
+    "parse_yrc",
+    "paxsenix_ttml_fetch",
+    "translate_lyrics_batch",
+]

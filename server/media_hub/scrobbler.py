@@ -18,6 +18,8 @@ _LOGGER = logging.getLogger("media_hub.scrobbler")
 
 SCROBBLE_TARGETS = ("lastfm", "listenbrainz", "maloja", "home_assistant")
 LASTFM_API_URL = "https://ws.audioscrobbler.com/2.0/"
+LISTENBRAINZ_SUBMIT_URL = "https://api.listenbrainz.org/1/submit-listens"
+LISTENBRAINZ_SUBMIT_URL = "https://api.listenbrainz.org/1/submit-listens"
 
 
 @dataclass(slots=True)
@@ -100,9 +102,10 @@ class ScrobbleQueue:
         except OSError as exc:
             _LOGGER.warning("Could not save scrobble_queue.json: %s", exc)
 
-    def enqueue(self, track: ScrobbleTrack) -> None:
+    def enqueue(self, track: ScrobbleTrack, *, target: str = "lastfm") -> None:
         self._items.append(
             {
+                "target": target if target in SCROBBLE_TARGETS else "lastfm",
                 "title": track.title,
                 "artist": track.artist,
                 "album": track.album,
@@ -118,8 +121,13 @@ class ScrobbleQueue:
     def pending_count(self) -> int:
         return len(self._items)
 
-    def pending(self) -> list[dict[str, Any]]:
-        return list(self._items)
+    def pending_count_for(self, target: str) -> int:
+        return sum(1 for it in self._items if str(it.get("target") or "lastfm") == target)
+
+    def pending(self, target: str | None = None) -> list[dict[str, Any]]:
+        if not target:
+            return list(self._items)
+        return [it for it in self._items if str(it.get("target") or "lastfm") == target]
 
     def clear_all(self) -> None:
         self._items.clear()
@@ -141,6 +149,9 @@ class ScrobbleQueue:
         http = client or httpx.AsyncClient(timeout=8.0)
         try:
             for item in self._items:
+                if str(item.get("target") or "lastfm") != "lastfm":
+                    remaining.append(item)
+                    continue
                 ok = await submit_lastfm_scrobble(
                     ScrobbleTrack(
                         title=str(item.get("title") or ""),
@@ -162,6 +173,50 @@ class ScrobbleQueue:
             if owns:
                 await http.aclose()
         self._items = remaining
+        self._save()
+        return flushed
+
+    async def flush_listenbrainz(
+        self,
+        *,
+        token: str,
+        api_url: str = LISTENBRAINZ_SUBMIT_URL,
+        client: httpx.AsyncClient | None = None,
+    ) -> int:
+        """Flush all offline-queued ListenBrainz listens using batch import with per-item fallback."""
+        if not self._items or not token.strip():
+            return 0
+        lb_items = [it for it in self._items if str(it.get("target") or "lastfm") == "listenbrainz"]
+        other_items = [it for it in self._items if str(it.get("target") or "lastfm") != "listenbrainz"]
+        if not lb_items:
+            return 0
+        tracks = [
+            ScrobbleTrack(
+                title=str(it.get("title") or ""),
+                artist=str(it.get("artist") or ""),
+                album=str(it.get("album") or ""),
+                duration_sec=int(it.get("duration_sec") or 0),
+                started_at=int(it.get("started_at") or int(time.time())),
+            )
+            for it in lb_items
+        ]
+        owns = client is None
+        http = client or httpx.AsyncClient(timeout=8.0)
+        flushed = 0
+        remaining_lb: list[dict[str, Any]] = []
+        try:
+            if await submit_listenbrainz_batch(tracks, token=token, api_url=api_url, client=http):
+                flushed = len(lb_items)
+            else:
+                for item, tr in zip(lb_items, tracks, strict=True):
+                    if await submit_listenbrainz_listen(tr, token=token, api_url=api_url, client=http):
+                        flushed += 1
+                    else:
+                        remaining_lb.append(item)
+        finally:
+            if owns:
+                await http.aclose()
+        self._items = [*other_items, *remaining_lb]
         self._save()
         return flushed
 
@@ -232,6 +287,91 @@ async def _post_lastfm(params: dict[str, str], *, client: httpx.AsyncClient | No
         return True
     except (httpx.HTTPError, ValueError) as exc:
         _LOGGER.debug("Last.fm request failed: %s", exc)
+        return False
+    finally:
+        if owns:
+            await http.aclose()
+
+
+async def submit_listenbrainz_now_playing(
+    track: ScrobbleTrack,
+    *,
+    token: str,
+    api_url: str = LISTENBRAINZ_SUBMIT_URL,
+    client: httpx.AsyncClient | None = None,
+) -> bool:
+    """Submit a ``playing_now`` notification to ListenBrainz."""
+    if not token.strip():
+        return False
+    payload = {
+        "listen_type": "playing_now",
+        "payload": [
+            {
+                "track_metadata": {
+                    "artist_name": track.artist,
+                    "track_name": track.title,
+                    "release_name": track.album,
+                    "additional_info": {"duration": track.duration_sec} if track.duration_sec > 0 else {},
+                }
+            }
+        ],
+    }
+    return await _post_listenbrainz(payload, token=token, api_url=api_url, client=client)
+
+
+async def submit_listenbrainz_listen(
+    track: ScrobbleTrack,
+    *,
+    token: str,
+    api_url: str = LISTENBRAINZ_SUBMIT_URL,
+    client: httpx.AsyncClient | None = None,
+) -> bool:
+    """Submit a completed listen scrobble to ListenBrainz."""
+    if not token.strip():
+        return False
+    payload = build_listenbrainz_payload(track)
+    return await _post_listenbrainz(payload, token=token, api_url=api_url, client=client)
+
+
+submit_listenbrainz_scrobble = submit_listenbrainz_listen
+
+
+async def submit_listenbrainz_batch(
+    tracks: list[ScrobbleTrack],
+    *,
+    token: str,
+    api_url: str = LISTENBRAINZ_SUBMIT_URL,
+    client: httpx.AsyncClient | None = None,
+) -> bool:
+    """Submit a batch of offline-queued listens to ListenBrainz using listen_type='import'."""
+    if not token.strip() or not tracks:
+        return False
+    payload = {
+        "listen_type": "import",
+        "payload": [build_listenbrainz_payload(tr)["payload"][0] for tr in tracks],
+    }
+    return await _post_listenbrainz(payload, token=token, api_url=api_url, client=client)
+
+
+async def _post_listenbrainz(
+    payload: dict[str, Any],
+    *,
+    token: str,
+    api_url: str = LISTENBRAINZ_SUBMIT_URL,
+    client: httpx.AsyncClient | None = None,
+) -> bool:
+    owns = client is None
+    http = client or httpx.AsyncClient(timeout=8.0)
+    try:
+        resp = await http.post(
+            api_url,
+            headers={"Authorization": f"Token {token.strip()}", "Content-Type": "application/json"},
+            json=payload,
+        )
+        resp.raise_for_status()
+        return True
+    except (httpx.HTTPError, ValueError) as exc:
+        _LOGGER.debug("ListenBrainz request failed: %s", exc)
         return False
     finally:
         if owns:

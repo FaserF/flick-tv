@@ -3,19 +3,30 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
+from .ai_music_engine import resolve_ai_config
 from .auth import AuthPrincipal
+from .lyrics_meaning import fetch_song_meaning
+from .lyrics_sources import translate_lyrics_batch
+from .music_ai_pro import (
+    build_replay_summary,
+    generate_ai_dj_commentary,
+    run_ask_music,
+)
 from .queue_history import export_m3u, parse_m3u
 from .scrobbler import (
     ScrobbleTrack,
     should_scrobble,
     submit_lastfm_now_playing,
     submit_lastfm_scrobble,
+    submit_listenbrainz_listen,
+    submit_listenbrainz_now_playing,
 )
 
 
@@ -56,14 +67,73 @@ class ScrobbleRequest(BaseModel):
     started_at: int = 0
 
 
+class LyricsTranslateRequest(BaseModel):
+    lines: list[str] | list[dict[str, Any]] = []
+    target_lang: str = "en"
+    source_lang: str = "auto"
+
+
+class AskMusicRequest(BaseModel):
+    prompt: str
+    current_track: dict[str, Any] | None = None
+    lyrics_lines: list[str] = []
+    create_playlist: bool = False
+
+
+class AiDjCommentaryRequest(BaseModel):
+    current_track: dict[str, Any] | None = None
+    next_track: dict[str, Any] | None = None
+    mood: str = "upbeat"
+    persona: str = "warm_radio_host"
+    voice: str = "alloy"
+    include_tts: bool = True
+
+
+def _vault_get(vault: Any, key: str) -> str:
+    if not vault:
+        return ""
+    getter = getattr(vault, "get_secret", None)
+    if callable(getter):
+        try:
+            return str(getter(key) or "")
+        except Exception:  # noqa: BLE001
+            return ""
+    if isinstance(vault, dict):
+        return str(vault.get(key) or "")
+    return ""
+
+
 def _read_lastfm_creds(state: Any) -> tuple[str, str, str]:
     vault = getattr(state, "vault", None)
     if not vault:
         return "", "", ""
+    raw_json = _vault_get(vault, "lastfm")
+    if raw_json.startswith("{"):
+        import json
+
+        try:
+            parsed = json.loads(raw_json)
+            if isinstance(parsed, dict):
+                return (
+                    str(parsed.get("api_key") or ""),
+                    str(parsed.get("api_secret") or ""),
+                    str(parsed.get("session_key") or ""),
+                )
+        except ValueError:
+            pass
     return (
-        str(vault.get("lastfm_api_key") or ""),
-        str(vault.get("lastfm_api_secret") or ""),
-        str(vault.get("lastfm_session_key") or ""),
+        _vault_get(vault, "lastfm_api_key"),
+        _vault_get(vault, "lastfm_api_secret"),
+        _vault_get(vault, "lastfm_session_key"),
+    )
+
+
+def _read_listenbrainz_token(state: Any) -> str:
+    vault = getattr(state, "vault", None)
+    return (
+        _vault_get(vault, "listenbrainz")
+        or _vault_get(vault, "listenbrainz_token")
+        or os.getenv("LISTENBRAINZ_TOKEN", "").strip()
     )
 
 
@@ -75,6 +145,11 @@ def build_music_pro_router(state: Any, get_user: Any) -> APIRouter:
     @router.get("/api/v1/stats", dependencies=user_auth)
     async def get_stats(range_key: str = "30d") -> dict[str, Any]:
         return state.listening_stats.summary(range_key)
+
+    @router.get("/api/v1/stats/replay", dependencies=user_auth)
+    async def get_replay_stats(year: int | None = None) -> dict[str, Any]:
+        events = list(getattr(state.listening_stats, "_events", []))
+        return build_replay_summary(events, year=year)
 
     @router.post("/api/v1/stats/record", dependencies=user_auth)
     async def record_stat(req: StatRecordRequest) -> dict[str, Any]:
@@ -186,23 +261,31 @@ def build_music_pro_router(state: Any, get_user: Any) -> APIRouter:
     @router.get("/api/v1/scrobble/status", dependencies=user_auth)
     async def scrobble_status() -> dict[str, Any]:
         api_key, api_secret, session_key = _read_lastfm_creds(state)
+        lb_token = _read_listenbrainz_token(state)
         return {
             "lastfm_configured": bool(api_key and api_secret and session_key),
+            "listenbrainz_configured": bool(lb_token),
             "pending_retries": state.scrobble_queue.pending_count,
+            "pending_lastfm": state.scrobble_queue.pending_count_for("lastfm"),
+            "pending_listenbrainz": state.scrobble_queue.pending_count_for("listenbrainz"),
         }
 
     @router.post("/api/v1/scrobble/now-playing", dependencies=user_auth)
     async def scrobble_now_playing(req: ScrobbleRequest) -> dict[str, Any]:
+        track = ScrobbleTrack(req.title, req.artist, req.album, req.duration_sec, req.started_at)
         api_key, api_secret, session_key = _read_lastfm_creds(state)
-        if not (api_key and api_secret and session_key):
-            return {"ok": False, "skipped": True, "reason": "lastfm_not_configured"}
-        ok = await submit_lastfm_now_playing(
-            ScrobbleTrack(req.title, req.artist, req.album, req.duration_sec, req.started_at),
-            api_key=api_key,
-            api_secret=api_secret,
-            session_key=session_key,
-        )
-        return {"ok": ok}
+        lb_token = _read_listenbrainz_token(state)
+        if not (api_key and api_secret and session_key) and not lb_token:
+            return {"ok": False, "skipped": True, "reason": "no_scrobbler_configured"}
+        lastfm_ok = False
+        lb_ok = False
+        if api_key and api_secret and session_key:
+            lastfm_ok = await submit_lastfm_now_playing(
+                track, api_key=api_key, api_secret=api_secret, session_key=session_key
+            )
+        if lb_token:
+            lb_ok = await submit_listenbrainz_now_playing(track, token=lb_token)
+        return {"ok": bool(lastfm_ok or lb_ok), "lastfm": lastfm_ok, "listenbrainz": lb_ok}
 
     @router.post("/api/v1/scrobble/submit", dependencies=user_auth)
     async def scrobble_submit(req: ScrobbleRequest) -> dict[str, Any]:
@@ -210,12 +293,102 @@ def build_music_pro_router(state: Any, get_user: Any) -> APIRouter:
             return {"ok": False, "skipped": True, "reason": "below_threshold"}
         track = ScrobbleTrack(req.title, req.artist, req.album, req.duration_sec, req.started_at)
         api_key, api_secret, session_key = _read_lastfm_creds(state)
-        if not (api_key and api_secret and session_key):
-            return {"ok": False, "skipped": True, "reason": "lastfm_not_configured"}
-        ok = await submit_lastfm_scrobble(track, api_key=api_key, api_secret=api_secret, session_key=session_key)
-        if not ok:
-            state.scrobble_queue.enqueue(track)
-        return {"ok": ok, "queued_for_retry": not ok, "pending_retries": state.scrobble_queue.pending_count}
+        lb_token = _read_listenbrainz_token(state)
+        if not (api_key and api_secret and session_key) and not lb_token:
+            return {"ok": False, "skipped": True, "reason": "no_scrobbler_configured"}
+        lastfm_ok = False
+        lb_ok = False
+        queued = False
+        if api_key and api_secret and session_key:
+            lastfm_ok = await submit_lastfm_scrobble(
+                track, api_key=api_key, api_secret=api_secret, session_key=session_key
+            )
+            if not lastfm_ok:
+                state.scrobble_queue.enqueue(track, target="lastfm")
+                queued = True
+        if lb_token:
+            lb_ok = await submit_listenbrainz_listen(track, token=lb_token)
+            if not lb_ok:
+                state.scrobble_queue.enqueue(track, target="listenbrainz")
+                queued = True
+        overall = bool(lastfm_ok or lb_ok)
+        return {
+            "ok": overall,
+            "lastfm": lastfm_ok,
+            "listenbrainz": lb_ok,
+            "queued_for_retry": queued,
+            "pending_retries": state.scrobble_queue.pending_count,
+        }
+
+    @router.post("/api/v1/scrobble/flush", dependencies=user_auth)
+    async def scrobble_flush() -> dict[str, Any]:
+        api_key, api_secret, session_key = _read_lastfm_creds(state)
+        lb_token = _read_listenbrainz_token(state)
+        flushed_lastfm = (
+            await state.scrobble_queue.flush_lastfm(
+                api_key=api_key, api_secret=api_secret, session_key=session_key
+            )
+            if (api_key and api_secret and session_key)
+            else 0
+        )
+        flushed_lb = (
+            await state.scrobble_queue.flush_listenbrainz(token=lb_token) if lb_token else 0
+        )
+        return {
+            "ok": True,
+            "flushed_lastfm": flushed_lastfm,
+            "flushed_listenbrainz": flushed_lb,
+            "pending_retries": state.scrobble_queue.pending_count,
+        }
+
+    @router.post("/api/v1/lyrics/translate", dependencies=user_auth)
+    @router.post("/api/v1/resolve/lyrics/translate", dependencies=user_auth)
+    async def resolve_lyrics_translate(req: LyricsTranslateRequest) -> dict[str, Any]:
+        cfg = resolve_ai_config(state)
+        return await translate_lyrics_batch(
+            req.lines,
+            req.target_lang,
+            source_lang=req.source_lang,
+            omniroute_url=str(cfg.get("omniroute_url") or ""),
+            api_key=str(cfg.get("omniroute_api_key") or ""),
+            model=str(cfg.get("omniroute_model") or "auto/fast"),
+        )
+
+    @router.get("/api/v1/resolve/meaning", dependencies=user_auth)
+    async def resolve_song_meaning(title: str = "", artist: str = "") -> dict[str, Any]:
+        return await fetch_song_meaning(title=title, artist=artist)
+
+    @router.post("/api/v1/music/ask", dependencies=user_auth)
+    async def ask_music(req: AskMusicRequest) -> dict[str, Any]:
+        if not req.prompt.strip():
+            raise HTTPException(status_code=400, detail="prompt is required")
+        cfg = resolve_ai_config(state)
+        top_tracks = state.listening_stats.summary("30d").get("top_tracks") or []
+        return await run_ask_music(
+            req.prompt,
+            current_track=req.current_track,
+            lyrics_lines=req.lyrics_lines,
+            top_tracks=top_tracks,
+            create_playlist=req.create_playlist,
+            omniroute_url=str(cfg.get("omniroute_url") or ""),
+            api_key=str(cfg.get("omniroute_api_key") or ""),
+            model=str(cfg.get("omniroute_model") or "auto/fast"),
+        )
+
+    @router.post("/api/v1/music/ai-dj/commentary", dependencies=user_auth)
+    async def ai_dj_commentary(req: AiDjCommentaryRequest) -> dict[str, Any]:
+        cfg = resolve_ai_config(state)
+        return await generate_ai_dj_commentary(
+            current_track=req.current_track,
+            next_track=req.next_track,
+            mood=req.mood,
+            persona=req.persona,
+            voice=req.voice,
+            include_tts=req.include_tts,
+            omniroute_url=str(cfg.get("omniroute_url") or ""),
+            api_key=str(cfg.get("omniroute_api_key") or ""),
+            model=str(cfg.get("omniroute_model") or "auto/fast"),
+        )
 
     @router.get("/api/v1/sync/revision", dependencies=user_auth)
     async def get_sync_revision() -> dict[str, Any]:

@@ -1,0 +1,185 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Stream SSRF guard, Range/HLS proxy helpers, header cache, and bitrate parsing."""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import ipaddress
+import time
+from collections import OrderedDict
+from typing import Any
+from urllib.parse import urlparse
+
+import httpx
+from fastapi import HTTPException, Request
+from fastapi.responses import StreamingResponse
+
+_HEADER_CACHE_MAX = 200
+_HEADER_CACHE_TTL_S = 1800.0
+_STREAM_HEADER_CACHE: OrderedDict[str, tuple[float, dict[str, str]]] = OrderedDict()
+
+
+def is_hls_url(raw_url: str) -> bool:
+    parsed = urlparse(raw_url.strip())
+    low_path = parsed.path.lower()
+    low_q = parsed.query.lower()
+    return ".m3u8" in low_path or "playlist.m3u8" in low_path or "format=hls" in low_q or "m3u8" in low_q
+
+
+def cache_stream_headers(url: str, headers: dict[str, Any] | None) -> None:
+    if not url or not headers or not isinstance(headers, dict):
+        return
+    clean = {str(k): str(v) for k, v in headers.items() if k and v is not None}
+    if not clean:
+        return
+    _STREAM_HEADER_CACHE[url] = (time.monotonic(), clean)
+    _STREAM_HEADER_CACHE.move_to_end(url)
+    while len(_STREAM_HEADER_CACHE) > _HEADER_CACHE_MAX:
+        _STREAM_HEADER_CACHE.popitem(last=False)
+
+
+def get_cached_stream_headers(url: str) -> dict[str, str]:
+    entry = _STREAM_HEADER_CACHE.get(url)
+    if not entry:
+        return {}
+    ts, hdrs = entry
+    if time.monotonic() - ts > _HEADER_CACHE_TTL_S:
+        _STREAM_HEADER_CACHE.pop(url, None)
+        return {}
+    return dict(hdrs)
+
+
+def is_safe_public_url(raw_url: str) -> bool:
+    parsed = urlparse(raw_url.strip())
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme not in ("http", "https") or not host:
+        return False
+    if host in ("localhost", "localhost.localdomain") or host.endswith((".local", ".internal")):
+        return False
+    try:
+        ip = ipaddress.ip_address(host.strip("[]"))
+        return not (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast)
+    except ValueError:
+        return True
+
+
+def parse_bitrate_choice(bitrate: str = "", quality: str = "", quality_kbps: int = 0) -> tuple[bool, str]:
+    raw = (bitrate or quality or (str(quality_kbps) if quality_kbps else "")).strip().lower()
+    if not raw or raw in ("auto", "flac", "lossless", "hi-res", "hires"):
+        return True, "320"
+    digits = "".join(ch for ch in raw if ch.isdigit())
+    kbps = int(digits) if digits else 320
+    if kbps >= 1000:
+        return True, "320"
+    if kbps <= 128:
+        return False, "96"
+    if kbps <= 192:
+        return False, "160"
+    return False, "320"
+
+
+async def transcode_hls_stream(url: str, headers: dict[str, str]) -> StreamingResponse:
+    """Transcode HLS (.m3u8) audio streams via ffmpeg into universal MP3 for WebView/TV/Chromecast."""
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error"]
+    if headers:
+        header_blob = "".join(f"{k}: {v}\r\n" for k, v in headers.items())
+        cmd.extend(["-headers", header_blob])
+    cmd.extend(
+        [
+            "-reconnect",
+            "1",
+            "-reconnect_streamed",
+            "1",
+            "-reconnect_delay_max",
+            "5",
+            "-i",
+            url,
+            "-vn",
+            "-c:a",
+            "libmp3lame",
+            "-b:a",
+            "192k",
+            "-f",
+            "mp3",
+            "pipe:1",
+        ]
+    )
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+    except OSError as exc:
+        raise HTTPException(status_code=503, detail=f"ffmpeg unavailable for HLS transcoding: {exc}") from exc
+
+    async def _iter_mp3():
+        assert proc.stdout is not None
+        try:
+            while True:
+                chunk = await proc.stdout.read(65536)
+                if not chunk:
+                    break
+                yield chunk
+        finally:
+            if proc.returncode is None:
+                with contextlib.suppress(ProcessLookupError):
+                    proc.terminate()
+                try:
+                    await asyncio.wait_for(proc.wait(), timeout=2.0)
+                except TimeoutError:
+                    with contextlib.suppress(ProcessLookupError):
+                        proc.kill()
+
+    return StreamingResponse(
+        _iter_mp3(),
+        media_type="audio/mpeg",
+        headers={"cache-control": "no-store", "accept-ranges": "none"},
+    )
+
+
+async def proxy_upstream_stream(url: str, request: Request) -> StreamingResponse:
+    """Range-aware upstream audio proxy with SSRF guard and HLS fallback."""
+    if not is_safe_public_url(url):
+        raise HTTPException(status_code=400, detail="Forbidden or invalid stream URL")
+    fwd_headers: dict[str, str] = {"User-Agent": "SmartHomeLauncher-MediaHub/1.0"}
+    fwd_headers.update(get_cached_stream_headers(url))
+    if is_hls_url(url):
+        return await transcode_hls_stream(url, fwd_headers)
+    range_hdr = request.headers.get("range")
+    if range_hdr:
+        fwd_headers["Range"] = range_hdr
+    client = httpx.AsyncClient(timeout=30.0, follow_redirects=True)
+    try:
+        req = client.build_request("GET", url, headers=fwd_headers)
+        upstream = await client.send(req, stream=True)
+    except httpx.HTTPError as exc:
+        await client.aclose()
+        raise HTTPException(status_code=502, detail=f"Upstream stream error: {exc}") from exc
+    ctype = upstream.headers.get("content-type", "")
+    if "mpegurl" in ctype.lower():
+        await upstream.aclose()
+        await client.aclose()
+        return await transcode_hls_stream(url, fwd_headers)
+    resp_headers: dict[str, str] = {}
+    for h in ("content-type", "content-length", "content-range", "accept-ranges", "cache-control"):
+        val = upstream.headers.get(h)
+        if val:
+            resp_headers[h] = val
+    resp_headers.setdefault("accept-ranges", "bytes")
+
+    async def _iter_bytes():
+        try:
+            async for chunk in upstream.aiter_bytes(chunk_size=65536):
+                yield chunk
+        finally:
+            await upstream.aclose()
+            await client.aclose()
+
+    return StreamingResponse(
+        _iter_bytes(),
+        status_code=upstream.status_code,
+        headers=resp_headers,
+        media_type=ctype or "audio/mpeg",
+    )

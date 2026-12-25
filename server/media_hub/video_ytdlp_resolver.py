@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Async yt-dlp sidecar resolver for adaptive video streams, audio tracks, feeds, and search."""
+"""Async yt-dlp sidecar resolver for adaptive video streams, curated feeds, subscriptions, and search."""
 
 from __future__ import annotations
 
@@ -8,13 +8,37 @@ import importlib.util
 import json
 import logging
 import os
+import re
 import shutil
 from typing import Any
 from urllib.parse import quote
 
+from .video_proxy_helpers import (
+    build_synthetic_dash_mpd,
+    fetch_subscriptions_feed,
+    is_allowed_video_proxy_url,
+    parse_youtube_atom_feed,
+)
+
+__all__ = [
+    "build_synthetic_dash_mpd",
+    "fetch_comments_ytdlp",
+    "fetch_feed_ytdlp",
+    "fetch_subscriptions_feed",
+    "get_pot_base_url",
+    "is_allowed_video_proxy_url",
+    "is_ytdlp_available",
+    "normalize_ytdlp_info",
+    "parse_youtube_atom_feed",
+    "resolve_video_ytdlp",
+    "search_ytdlp",
+]
+
 _LOGGER = logging.getLogger("media_hub.video_ytdlp")
 _DEFAULT_TIMEOUT_S = 20.0
 _WATCH_BASE = "https://www.youtube.com/watch?v="
+_POPULAR_PLAYLIST_URL = "https://www.youtube.com/playlist?list=PLrEnWoR732-BHrPp_Pm8_VleD68f9s14-"
+_CURATED_FEED_KINDS = frozenset({"for_you", "recommended", "home", "trending", "popular"})
 
 
 def is_ytdlp_available() -> bool:
@@ -185,6 +209,7 @@ def normalize_ytdlp_info(
         "chapters": _extract_chapters(info),
         "title": str(info.get("title") or "").strip(),
         "channel_name": str(info.get("channel") or info.get("uploader") or "").strip(),
+        "channel_id": str(info.get("channel_id") or "").strip(),
         "duration_ms": max(0, round(float(info.get("duration") or 0.0) * 1000)),
         "thumbnail_url": str(info.get("thumbnail") or f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"),
         "is_live": bool(info.get("is_live", False)),
@@ -208,6 +233,7 @@ def _normalize_entries(info: dict[str, Any] | None, kind: str, limit: int) -> li
             "video_id": vid,
             "title": title,
             "channel_name": str(entry.get("channel") or entry.get("uploader") or "").strip(),
+            "channel_id": str(entry.get("channel_id") or "").strip(),
             "thumbnail_url": str(entry.get("thumbnail") or f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"),
             "duration_ms": max(0, round(float(entry.get("duration") or 0.0) * 1000)),
             "is_live": bool(entry.get("is_live", False)),
@@ -294,12 +320,43 @@ async def resolve_video_ytdlp(video_id: str, *, audio_only: bool = False, max_he
     return normalized if normalized.get("url") else None
 
 
-async def fetch_feed_ytdlp(kind: str, region: str, limit: int) -> list[dict[str, Any]]:
-    """Fetch trending/feed entries via yt-dlp flat extraction with graceful empty fallback."""
+async def fetch_feed_ytdlp(
+    kind: str,
+    region: str,
+    limit: int,
+    *,
+    channel_ids: list[str] | None = None,
+    oauth_token: str = "",
+    jellyfin_url: str = "",
+    jellyfin_api_key: str = "",
+) -> list[dict[str, Any]]:
+    """Fetch curated trending/home feeds or Atom RSS subscriptions without bogus ytsearch queries."""
     safe_limit = max(1, min(limit, 60))
     safe_kind = kind.strip().lower() or "trending"
-    target = f"https://www.youtube.com/feed/trending?gl={quote(region)}" if safe_kind in ("trending", "popular", "home") else f"ytsearch{safe_limit}:{safe_kind} {region}"
-    info = await _run_extract(target, flat=True, extra={"playlistend": safe_limit}, playlist_end=safe_limit)
+    clean_region = re.sub(r"[^A-Za-z]", "", region)[:2].upper() or "DE"
+
+    if safe_kind == "subscriptions":
+        return await fetch_subscriptions_feed(
+            channel_ids=channel_ids,
+            oauth_token=oauth_token,
+            jellyfin_url=jellyfin_url,
+            jellyfin_api_key=jellyfin_api_key,
+            limit=safe_limit,
+        )
+
+    if safe_kind in _CURATED_FEED_KINDS:
+        for target in (
+            f"https://www.youtube.com/feed/trending?gl={quote(clean_region)}",
+            f"https://www.youtube.com/feed/explore?gl={quote(clean_region)}",
+            _POPULAR_PLAYLIST_URL,
+        ):
+            info = await _run_extract(target, flat=True, extra={"playlistend": safe_limit}, playlist_end=safe_limit)
+            items = _normalize_entries(info, safe_kind, safe_limit)
+            if items:
+                return items
+        return []
+
+    info = await _run_extract(f"ytsearch{safe_limit}:{safe_kind} {clean_region}", flat=True, extra={"playlistend": safe_limit}, playlist_end=safe_limit)
     return _normalize_entries(info, safe_kind, safe_limit)
 
 
@@ -325,6 +382,7 @@ async def fetch_comments_ytdlp(video_id: str, limit: int = 25) -> list[dict[str,
             "likes": int(c.get("like_count") or 0),
             "published_at": str(c.get("timestamp") or c.get("_time_text") or ""),
             "pinned": bool(c.get("is_pinned", False)),
+            "parent": str(c.get("parent") or "root"),
         }
         for c in raw[:safe_limit]
         if isinstance(c, dict)

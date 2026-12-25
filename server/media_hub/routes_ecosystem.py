@@ -45,6 +45,7 @@ def _read_audio_prefs(state: Any) -> dict[str, Any]:
 
 
 def build_ecosystem_router(state: Any, get_user: Any) -> APIRouter:
+    root_router = APIRouter(tags=["ecosystem"])
     router = APIRouter(prefix="/api/v1/ecosystem", tags=["ecosystem"])
     user_auth = [Depends(get_user)]
 
@@ -149,10 +150,12 @@ def build_ecosystem_router(state: Any, get_user: Any) -> APIRouter:
         return {"configured": True, "items": out}
 
     @router.get("/iptv/channels", dependencies=user_auth)
+    @router.get("/livetv/channels", dependencies=user_auth)
+    @root_router.get("/api/media/livetv/channels", dependencies=user_auth)
     async def iptv_channels(limit: int = 100) -> dict[str, Any]:
         jf_url, jf_key = _jf_cfg(state)
         if not jf_url or not jf_key or not bool(state.options.get("jellyfin_iptv_enabled", True)):
-            return {"configured": False, "channels": []}
+            return {"configured": False, "channels": [], "items": []}
         safe_limit = max(1, min(limit, 300))
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
@@ -172,6 +175,7 @@ def build_ecosystem_router(state: Any, get_user: Any) -> APIRouter:
             if not cid:
                 continue
             cur = ch.get("CurrentProgram") or {}
+            prog_name = str(cur.get("Name") or "")
             channels.append(
                 {
                     "id": cid,
@@ -179,14 +183,18 @@ def build_ecosystem_router(state: Any, get_user: Any) -> APIRouter:
                     "name": str(ch.get("Name") or ""),
                     "logo_url": f"{jf_url}/Items/{cid}/Images/Primary?maxWidth=256",
                     "stream_url": f"{jf_url}/Videos/{cid}/master.m3u8?{key_qs}",
-                    "current_program": str(cur.get("Name") or ""),
+                    "current_program": prog_name,
+                    "program_title": prog_name,
                     "program_start": str(cur.get("StartDate") or ""),
                     "program_end": str(cur.get("EndDate") or ""),
+                    "is_favorite": bool((ch.get("UserData") or {}).get("IsFavorite", False)),
                 }
             )
-        return {"configured": True, "channels": channels}
+        return {"configured": True, "channels": channels, "items": channels}
 
     @router.get("/iptv/epg", dependencies=user_auth)
+    @router.get("/livetv/epg", dependencies=user_auth)
+    @root_router.get("/api/media/livetv/epg", dependencies=user_auth)
     async def iptv_epg(channel_ids: str = "", limit: int = 80) -> dict[str, Any]:
         jf_url, jf_key = _jf_cfg(state)
         if not jf_url or not jf_key or not bool(state.options.get("jellyfin_iptv_enabled", True)):
@@ -333,4 +341,5 @@ def build_ecosystem_router(state: Any, get_user: Any) -> APIRouter:
         return {"ok": True, **prefs, "settings": dict(prefs)}
 
     router.include_router(build_ecosystem_ai_router(state, get_user))
-    return router
+    root_router.include_router(router)
+    return root_router

@@ -5,6 +5,10 @@
   "extensions": [
     {
       "id": "spotify-bridge",
+      "script_path": "scripts/spotify-bridge.js",
+      "script": "scripts/spotify-bridge.js",
+      "runtime": "quickjs",
+      "api_version": 1,
       "name": "Spotify Audio Source",
       "category": "streaming",
       "provider": "spotify",
@@ -16,6 +20,10 @@
     },
     {
       "id": "youtube-music-bridge",
+      "script_path": "scripts/youtube-music-bridge.js",
+      "script": "scripts/youtube-music-bridge.js",
+      "runtime": "quickjs",
+      "api_version": 1,
       "name": "YouTube Music Source",
       "category": "streaming",
       "provider": "youtube_music",
@@ -27,6 +35,10 @@
     },
     {
       "id": "soundcloud-bridge",
+      "script_path": "scripts/soundcloud-bridge.js",
+      "script": "scripts/soundcloud-bridge.js",
+      "runtime": "quickjs",
+      "api_version": 1,
       "name": "SoundCloud Audio Source",
       "category": "streaming",
       "provider": "soundcloud",
@@ -38,6 +50,10 @@
     },
     {
       "id": "radio-browser-bridge",
+      "script_path": "scripts/radio-browser-bridge.js",
+      "script": "scripts/radio-browser-bridge.js",
+      "runtime": "quickjs",
+      "api_version": 1,
       "name": "Internet Radio Bridge",
       "category": "radio",
       "provider": "radio",
@@ -49,6 +65,10 @@
     },
     {
       "id": "synced-lyrics-provider",
+      "script_path": "scripts/synced-lyrics-provider.js",
+      "script": "scripts/synced-lyrics-provider.js",
+      "runtime": "quickjs",
+      "api_version": 1,
       "name": "Synced Lyrics Provider",
       "category": "enrichment",
       "provider": "lyrics",
@@ -60,6 +80,10 @@
     },
     {
       "id": "sponsorblock-audio-skipper",
+      "script_path": "scripts/sponsorblock-audio-skipper.js",
+      "script": "scripts/sponsorblock-audio-skipper.js",
+      "runtime": "quickjs",
+      "api_version": 1,
       "name": "SponsorBlock Audio Skipper",
       "category": "enhancement",
       "provider": "sponsorblock",

@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
@@ -18,7 +18,7 @@ from server.config import APP_DISPLAY_NAME, DEFAULT_PORT
 
 from .account_sync import AccountSyncStore
 from .audio_pipeline import AudioPipeline
-from .auth import AuthManager
+from .auth import AuthManager, AuthPrincipal, require_principal
 from .cache import MediaCacheService
 from .cast import HybridCastManager
 from .cdp_host import CdpBridge, MdnsAdvertiser
@@ -42,6 +42,7 @@ from .routes import build_router
 from .routes_auth_helpers import (
     has_public_streaming_plugin as _has_public_streaming_plugin,
 )
+from .routes_cinema import build_cinema_router
 from .routes_ha_bridge import build_ha_bridge_router
 from .routes_mcp import build_mcp_router
 from .routes_public import build_public_router
@@ -317,7 +318,13 @@ app = create_addon_app(
         "cdp_connected": state.cdp.connected,
     },
 )
+def _get_media_user(request: Request) -> AuthPrincipal:
+    sup_tok = os.getenv("SUPERVISOR_TOKEN", "")
+    return require_principal(state.auth.resolve_request(request, supervisor_token=sup_tok))
+
+
 app.include_router(build_router(state))
+app.include_router(build_cinema_router(state, _get_media_user))
 app.include_router(build_public_router(state))
 app.include_router(build_ha_bridge_router(state))
 app.include_router(build_mcp_router(state))

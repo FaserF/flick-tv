@@ -32,6 +32,30 @@ class ResolvedStream:
     title: str = ""
     artist: str = ""
     duration_sec: float | None = None
+    container: str = ""
+    manifest_mime: str = ""
+
+
+def inspect_lossless_manifest(data: Any) -> dict[str, Any]:
+    """Inspect Monochrome/DASH/ALAC manifest responses for container & remux metadata."""
+    if not isinstance(data, dict):
+        return {"stream_url": "", "codec": "flac", "container": "flac", "manifest_mime": "", "needs_remux": False}
+    nested = data.get("data") if isinstance(data.get("data"), dict) else data
+    manifest_mime = str(nested.get("manifestMimeType") or nested.get("mimeType") or "").strip()
+    raw_codec = str(nested.get("codec") or nested.get("audioQuality") or "").strip().lower()
+    stream_url = _extract_stream_url(nested)
+
+    is_dash = "dash+xml" in manifest_mime.lower() or stream_url.lower().endswith(".mpd")
+    is_alac = "alac" in raw_codec or (stream_url.lower().endswith(".m4a") and "alac" in stream_url.lower())
+    codec = "alac" if is_alac else ("flac" if ("flac" in raw_codec or not is_dash) else "flac")
+    container = "mpd" if is_dash else ("m4a" if is_alac else "flac")
+    return {
+        "stream_url": stream_url,
+        "codec": codec,
+        "container": container,
+        "manifest_mime": manifest_mime,
+        "needs_remux": is_dash or is_alac,
+    }
 
 
 def decrypt_saavn_url(encrypted_url: str, quality: str = "320") -> str:

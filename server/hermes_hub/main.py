@@ -70,6 +70,7 @@ from .pg_pool import close_shared_pg_pool
 from .pg_state import close_pg_state, init_pg_state
 from .pwa_registry import pwa_routes
 from .routes import routes
+from .routes_routines import routine_studio_routes
 from .routines_routes import routine_routes
 from .runner_routes import runner_routes
 from .savings_and_boundary import savings_boundary_routes
@@ -426,6 +427,7 @@ def create_app() -> web.Application:
     app.router.add_routes(pages_routes)
     app.router.add_routes(template_routes)
     app.router.add_routes(routine_routes)
+    app.router.add_routes(routine_studio_routes)
     app.router.add_routes(gameseerr_routes)
     app.router.add_routes(ha_exec_routes)
     app.router.add_routes(hermes_mcp_routes)
