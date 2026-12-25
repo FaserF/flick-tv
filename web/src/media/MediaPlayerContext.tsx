@@ -1,42 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import {
-  buildDefaultAudioLabConfig,
-  clampPlaybackSpeed,
-  computeSleepFadeMultiplier,
-  effectiveAbLoopAction,
-  type AudioLabConfig,
-} from "./audioLabEngine";
+import { buildDefaultAudioLabConfig, clampPlaybackSpeed, computeSleepFadeMultiplier, effectiveAbLoopAction, type AudioLabConfig } from "./audioLabEngine";
 import { DualDeckStateMachine, type AutomixMode, type DeckId } from "./deckStateMachine";
-import {
-  fetchLyrics,
-  fetchSongMeaning,
-  fetchTrackInfo,
-  fetchUserLikes,
-  proxiedStreamUrl,
-  resolveAudioStream,
-  setTrackLiked,
-} from "./mediaHubApi";
-import {
-  DEFAULT_APPEARANCE_PREFS,
-  type DrawerTab,
-  type LyricsPayload,
-  type MediaAppearancePrefs,
-  type MediaTrack,
-  type RadioStation,
-  type RepeatMode,
-  type SongMeaning,
-} from "./mediaTypes";
+import { fetchLyrics, fetchSongMeaning, fetchTrackInfo, fetchUserLikes, proxiedStreamUrl, resolveAudioStream, setTrackLiked } from "./mediaHubApi";
+import { DEFAULT_APPEARANCE_PREFS, type DrawerTab, type LyricsPayload, type MediaAppearancePrefs, type MediaTrack, type RadioStation, type RepeatMode, type SongMeaning } from "./mediaTypes";
 import { buildSignalPathReport } from "./spectralCheck";
 import { useArtworkPalette } from "./useArtworkPalette";
 import { usePlaybackSocketSync } from "./usePlaybackSocketSync";
 import { WebAudioDspGraph } from "./webAudioGraph";
-import {
-  readMediaStorage,
-  useMediaKeyboardShortcuts,
-  useMediaSessionSync,
-  writeMediaStorage,
-} from "./mediaPlayerHelpers";
+import { readMediaStorage, useMediaKeyboardShortcuts, useMediaSessionSync, writeMediaStorage } from "./mediaPlayerHelpers";
 import type { MediaPlayerContextValue, PendingVideoSwitch } from "./mediaPlayerTypes";
 
 export type { MediaPlayerContextValue, PendingVideoSwitch } from "./mediaPlayerTypes";
