@@ -106,11 +106,28 @@ class Upstream(OmniRouteMixin, CloudflareMemoryMixin):
             record_upstream_call("hermes", path, 502, (time.perf_counter() - t0) * 1000, str(exc))
             raise UpstreamError(f"Hermes unreachable ({path}): {exc}") from exc
 
+    async def _ensure_hermes_session(self, base_url: str, session_id: str, title: str | None = None) -> None:
+        """Create a Hermes session row on demand if streaming returned 404 session_not_found."""
+        assert self.http is not None
+        payload: dict[str, str] = {"id": session_id}
+        if title:
+            payload["title"] = title
+        async with self.http.post(
+            f"{base_url}/api/sessions",
+            headers=self._hermes_headers(),
+            json=payload,
+            timeout=HERMES_TIMEOUT,
+        ) as create_resp:
+            if create_resp.status not in (200, 201, 409):
+                err_body = await create_resp.text()
+                raise UpstreamError(f"Hermes session create ({session_id}) -> {create_resp.status}: {err_body[:200]}")
+
     async def hermes_stream(self, session_id: str, message: str, model: str | None = None, profile: str | None = None):
         """Yield raw SSE chunks from Hermes /api/sessions/{id}/chat/stream (or multiplexed /p/{profile}/...).
 
         If a multiplexed profile endpoint returns HTTP 404 ``profile_unknown`` (single-profile Hermes),
         transparently falls back to the root session stream with a specialist hint prefix.
+        If the session ID does not exist yet (HTTP 404 ``session_not_found``), creates it and retries once.
         """
         assert self.http is not None
         base_url = await self.get_url("hermes", HERMES_URL)
@@ -118,43 +135,80 @@ class Upstream(OmniRouteMixin, CloudflareMemoryMixin):
         payload = {"message": message, "model": model} if model else {"message": message}
         prefix = f"/p/{profile}" if profile else ""
         url = f"{base_url}{prefix}/api/sessions/{session_id}/chat/stream"
+        fb_url = f"{base_url}/api/sessions/{session_id}/chat/stream"
+        fb_payload = {
+            "message": f"[Specialist: {profile}]\n{message}" if profile else message,
+            **({"model": model} if model else {}),
+        }
         try:
             async with self.http.post(
                 url, headers=self._hermes_headers(), json=payload, timeout=HERMES_STREAM_TIMEOUT
             ) as resp:
-                if resp.status == 404 and profile:
+                retry_url: str | None = None
+                retry_payload: dict | None = None
+                if resp.status == 404:
                     body = await resp.text()
-                    if "profile_unknown" in body:
+                    if profile and "profile_unknown" in body:
                         log.info("Hermes profile '%s' unknown; falling back to root stream", profile)
-                        fb_url = f"{base_url}/api/sessions/{session_id}/chat/stream"
-                        fb_payload = {
-                            "message": f"[Specialist: {profile}]\n{message}",
-                            **({"model": model} if model else {}),
-                        }
+                        retry_url, retry_payload = fb_url, fb_payload
+                    elif "session_not_found" in body:
+                        log.info("Hermes session '%s' missing; creating and retrying", session_id)
+                        await self._ensure_hermes_session(
+                            base_url, session_id, f"Specialist {profile}" if profile else f"Session {session_id}"
+                        )
+                        retry_url, retry_payload = url, payload
+                    else:
+                        dur = (time.perf_counter() - t0) * 1000
+                        record_upstream_call("hermes", f"stream:{session_id}", resp.status, dur, body[:160])
+                        raise UpstreamError(f"Hermes stream -> {resp.status}: {body[:200]}")
+                elif resp.status >= 400:
+                    body = await resp.text()
+                    dur = (time.perf_counter() - t0) * 1000
+                    record_upstream_call("hermes", f"stream:{session_id}", resp.status, dur, body[:160])
+                    raise UpstreamError(f"Hermes stream -> {resp.status}: {body[:200]}")
+                else:
+                    report_endpoint_success("hermes", base_url)
+                    async for chunk in resp.content.iter_any():
+                        if chunk:
+                            yield chunk
+                    record_upstream_call("hermes", f"stream:{session_id}", 200, (time.perf_counter() - t0) * 1000)
+                    return
+
+            assert retry_url is not None and retry_payload is not None
+            async with self.http.post(
+                retry_url, headers=self._hermes_headers(), json=retry_payload, timeout=HERMES_STREAM_TIMEOUT
+            ) as fb_resp:
+                if fb_resp.status == 404 and retry_url == fb_url:
+                    fb_body = await fb_resp.text()
+                    if "session_not_found" in fb_body:
+                        log.info("Hermes root session '%s' missing; creating and retrying", session_id)
+                        await self._ensure_hermes_session(
+                            base_url, session_id, f"Specialist {profile}" if profile else f"Session {session_id}"
+                        )
                         async with self.http.post(
                             fb_url, headers=self._hermes_headers(), json=fb_payload, timeout=HERMES_STREAM_TIMEOUT
-                        ) as fb_resp:
-                            if fb_resp.status >= 400:
-                                fb_body = await fb_resp.text()
+                        ) as retry_resp:
+                            if retry_resp.status >= 400:
+                                r_body = await retry_resp.text()
                                 dur = (time.perf_counter() - t0) * 1000
-                                record_upstream_call("hermes", f"stream:{session_id}", fb_resp.status, dur, fb_body[:160])
-                                raise UpstreamError(f"Hermes stream -> {fb_resp.status}: {fb_body[:200]}")
+                                record_upstream_call("hermes", f"stream:{session_id}", retry_resp.status, dur, r_body[:160])
+                                raise UpstreamError(f"Hermes stream -> {retry_resp.status}: {r_body[:200]}")
                             report_endpoint_success("hermes", base_url)
-                            async for chunk in fb_resp.content.iter_any():
+                            async for chunk in retry_resp.content.iter_any():
                                 if chunk:
                                     yield chunk
                             record_upstream_call("hermes", f"stream:{session_id}", 200, (time.perf_counter() - t0) * 1000)
                             return
                     dur = (time.perf_counter() - t0) * 1000
-                    record_upstream_call("hermes", f"stream:{session_id}", resp.status, dur, body[:160])
-                    raise UpstreamError(f"Hermes stream -> {resp.status}: {body[:200]}")
-                if resp.status >= 400:
-                    body = await resp.text()
+                    record_upstream_call("hermes", f"stream:{session_id}", fb_resp.status, dur, fb_body[:160])
+                    raise UpstreamError(f"Hermes stream -> {fb_resp.status}: {fb_body[:200]}")
+                if fb_resp.status >= 400:
+                    fb_body = await fb_resp.text()
                     dur = (time.perf_counter() - t0) * 1000
-                    record_upstream_call("hermes", f"stream:{session_id}", resp.status, dur, body[:160])
-                    raise UpstreamError(f"Hermes stream -> {resp.status}: {body[:200]}")
+                    record_upstream_call("hermes", f"stream:{session_id}", fb_resp.status, dur, fb_body[:160])
+                    raise UpstreamError(f"Hermes stream -> {fb_resp.status}: {fb_body[:200]}")
                 report_endpoint_success("hermes", base_url)
-                async for chunk in resp.content.iter_any():
+                async for chunk in fb_resp.content.iter_any():
                     if chunk:
                         yield chunk
                 record_upstream_call("hermes", f"stream:{session_id}", 200, (time.perf_counter() - t0) * 1000)
