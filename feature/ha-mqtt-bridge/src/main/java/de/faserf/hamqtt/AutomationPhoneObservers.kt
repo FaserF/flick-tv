@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
@@ -64,6 +65,25 @@ internal object AutomationPhoneObservers {
         }
         runCatching { cm.registerDefaultNetworkCallback(callback) }
             .onFailure { err -> FaserfLogger.w(TAG, "NetworkCallback registration failed: ${err.message}", err) }
+        val vpnRequest = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_VPN)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .build()
+        val vpnCallback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                HomePresenceMonitor.onVpnStateChanged(ctx, cm, configStore?.current, scope)
+            }
+
+            override fun onLost(network: Network) {
+                HomePresenceMonitor.onVpnStateChanged(ctx, cm, configStore?.current, scope)
+            }
+
+            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+                HomePresenceMonitor.onVpnStateChanged(ctx, cm, configStore?.current, scope)
+            }
+        }
+        runCatching { cm.registerNetworkCallback(vpnRequest, vpnCallback) }
+            .onFailure { err -> FaserfLogger.w(TAG, "VPN NetworkCallback registration failed: ${err.message}", err) }
     }
 
     private fun registerScreenAndPowerObserver(

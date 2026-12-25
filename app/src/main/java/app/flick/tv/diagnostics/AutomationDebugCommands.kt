@@ -15,8 +15,10 @@ import de.faserf.automation.SmartAutomationPresetsExtra
 import de.faserf.automation.SmartAutomationPresetsPower
 import de.faserf.automation.TriggerSpec
 import de.faserf.hamqtt.AutomationRuntimeBridge
+import de.faserf.hamqtt.DevAccessPresenceCoordinator
 import de.faserf.hamqtt.DistinctChimePlayer
 import de.faserf.hamqtt.HomePresenceMonitor
+import de.faserf.hamqtt.PrivilegeCommandExecutor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -46,12 +48,19 @@ internal object AutomationDebugCommands {
                         .put("steps", rec.steps.joinToString("; ") { "${it.actionSummary}=${it.succeeded}(${it.detail})" }),
                 )
             }
+            val cfg = de.faserf.common.EcosystemConfigStore.get(context).current
+            val shizukuActive = PrivilegeCommandExecutor.isShizukuAvailable(context)
             JSONObject()
                 .put("ok", true)
                 .put("home_ssid", HomePresenceMonitor.getHomeSsidPattern(context))
                 .put("person_entity", HomePresenceMonitor.getPersonEntityId(context))
                 .put("current_ssid", HomePresenceMonitor.currentWifiSsid(context))
                 .put("at_home", HomePresenceMonitor.lastAtHome)
+                .put("tailnet_active", HomePresenceMonitor.lastTailnetActive)
+                .put("dev_access_allowed", DevAccessPresenceCoordinator.isDevAccessAllowed(HomePresenceMonitor.lastAtHome, HomePresenceMonitor.lastTailnetActive))
+                .put("local_adb_enabled", cfg.localAdbEnabled)
+                .put("shizuku_active", shizukuActive)
+                .put("self_adb_protected", DevAccessPresenceCoordinator.isSelfAdbProtected(cfg.localAdbEnabled, shizukuActive))
                 .put("rule_count", rules.size)
                 .put("enabled_rules", enabledArr)
                 .put("last_runs", runsArr)
@@ -74,6 +83,10 @@ internal object AutomationDebugCommands {
             when (ev) {
                 "home_enter" -> AutomationRuntimeBridge.dispatchNetworkTransport("wifi", HomePresenceMonitor.getHomeSsidPattern(context), atHome = true)
                 "home_exit" -> AutomationRuntimeBridge.dispatchNetworkTransport("cellular", "", atHome = false)
+                "dev_access_on" -> AutomationRuntimeBridge.dispatchCustomBroadcast(DevAccessPresenceCoordinator.ACTION_DEV_ACCESS_ON)
+                "dev_access_off" -> AutomationRuntimeBridge.dispatchCustomBroadcast(DevAccessPresenceCoordinator.ACTION_DEV_ACCESS_OFF)
+                "tailnet_on" -> DevAccessPresenceCoordinator.onPresenceStateChanged(HomePresenceMonitor.lastAtHome, true, ioScope)
+                "tailnet_off" -> DevAccessPresenceCoordinator.onPresenceStateChanged(HomePresenceMonitor.lastAtHome, false, ioScope)
                 "alarm_ringing" -> AutomationRuntimeBridge.dispatchAlarmClockEvent(AlarmEventKind.RINGING, "com.google.android.deskclock", "Test Alarm")
                 "alarm_dismissed" -> AutomationRuntimeBridge.dispatchAlarmClockEvent(AlarmEventKind.DISMISSED, "com.google.android.deskclock", "Test Alarm")
                 "doorbell_chime" -> {
@@ -97,7 +110,7 @@ internal object AutomationDebugCommands {
         val enabled = intent.getBooleanExtra("enabled", true)
         val homeSsid = intent.getStringExtra("home_ssid").orEmpty().ifBlank { HomePresenceMonitor.getHomeSsidPattern(context) }
         val existing = engine.rules.value.firstOrNull { it.id == presetId }
-            ?: SmartAutomationPresets.all(homeSsid).firstOrNull { it.id == presetId }
+            ?: (SmartAutomationPresets.all(homeSsid) + DevAccessPresenceCoordinator.buildDefaultRules()).firstOrNull { it.id == presetId }
             ?: return JSONObject().put("ok", false).put("error", "Unknown preset: $presetId")
 
         val updated = when (presetId) {
@@ -209,6 +222,15 @@ internal object AutomationDebugCommands {
                     actions = listOf(ActionSpec.SimDataSwitch(SimSwitchKind.ENABLE_AND_SET_DATA, targetSub, fallbackSub)),
                     exitActions = listOf(ActionSpec.SimDataSwitch(SimSwitchKind.RESTORE_AND_DISABLE, targetSub, fallbackSub)),
                 )
+            }
+            DevAccessPresenceCoordinator.RULE_ID_DEV_OPTIONS_ON,
+            DevAccessPresenceCoordinator.RULE_ID_DEV_OPTIONS_OFF,
+            -> {
+                val cooldownSec = intent.getIntExtra("cooldown_seconds", -1)
+                if (cooldownSec >= 0) {
+                    DevAccessPresenceCoordinator.awayCooldownMs = cooldownSec * 1_000L
+                }
+                existing.copy(enabled = enabled)
             }
             else -> existing.copy(
                 enabled = enabled,

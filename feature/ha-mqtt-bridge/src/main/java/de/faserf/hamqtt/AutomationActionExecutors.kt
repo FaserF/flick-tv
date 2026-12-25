@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.hamqtt
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.admin.DevicePolicyManager
@@ -9,6 +10,7 @@ import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.os.Build
@@ -207,10 +209,28 @@ internal object AutomationActionExecutors {
             val ok = runCatching { Settings.System.putString(ctx.contentResolver, spec.key, value) }.getOrDefault(false)
             if (ok) return ActionStepResult("setting:${spec.key}", true, value)
         }
+        if (hasWriteSecureSettings(ctx)) {
+            val directOk = when (spec.namespace) {
+                DeviceSettingNamespace.GLOBAL -> runCatching {
+                    Settings.Global.putString(ctx.contentResolver, spec.key, value)
+                }.getOrDefault(false)
+                DeviceSettingNamespace.SECURE -> runCatching {
+                    Settings.Secure.putString(ctx.contentResolver, spec.key, value)
+                }.getOrDefault(false)
+                DeviceSettingNamespace.SYSTEM -> false
+            }
+            if (directOk) {
+                val ns = spec.namespace.name.lowercase(Locale.ROOT)
+                return ActionStepResult("setting:$ns.${spec.key}", true, value)
+            }
+        }
         val ns = spec.namespace.name.lowercase(Locale.ROOT)
         val res = runPriv(ctx, "settings put $ns ${spec.key} \"$value\"", ShellPrivilegeLevel.AUTO, cfg, adb)
         return ActionStepResult("setting:$ns.${spec.key}", res.succeeded, res.output)
     }
+
+    private fun hasWriteSecureSettings(ctx: Context): Boolean =
+        ctx.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
 
     private suspend fun runDeviceControl(
         ctx: Context,

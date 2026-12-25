@@ -84,7 +84,7 @@ object AutomationRuntimeBridge {
             },
         )
         val existing = eng.rules.value
-        val defaults = SmartAutomationPresets.all()
+        val defaults = SmartAutomationPresets.all() + DevAccessPresenceCoordinator.buildDefaultRules()
         if (existing.isEmpty()) {
             eng.setRules(defaults)
         } else {
@@ -137,7 +137,15 @@ object AutomationRuntimeBridge {
     }
 
     fun dispatchNetworkTransport(transport: String, ssid: String = "", atHome: Boolean = false) {
-        evaluateAsync(AutomationEvent(networkTransport = transport, wifiSsid = ssid, isAtHomeWifi = atHome, hourOfDay = currentHour()))
+        evaluateAsync(
+            AutomationEvent(
+                networkTransport = transport,
+                wifiSsid = ssid,
+                isAtHomeWifi = atHome,
+                tailscaleConnected = HomePresenceMonitor.lastTailnetActive,
+                hourOfDay = currentHour(),
+            ),
+        )
     }
 
     fun dispatchBatteryState(percent: Int, isCharging: Boolean) {

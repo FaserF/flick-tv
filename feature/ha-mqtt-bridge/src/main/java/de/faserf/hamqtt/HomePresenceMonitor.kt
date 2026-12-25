@@ -40,6 +40,11 @@ object HomePresenceMonitor {
     var lastAtHome: Boolean
         get() = _atHomeFlow.value
         private set(value) { _atHomeFlow.value = value }
+    private val _tailnetActiveFlow = MutableStateFlow(false)
+    val tailnetActiveFlow: StateFlow<Boolean> = _tailnetActiveFlow.asStateFlow()
+    var lastTailnetActive: Boolean
+        get() = _tailnetActiveFlow.value
+        private set(value) { _tailnetActiveFlow.value = value }
     @Volatile var lastTransport: String = ""
         private set
 
@@ -112,12 +117,21 @@ object HomePresenceMonitor {
         } else ""
         val pattern = getHomeSsidPattern(ctx)
         val wifiHome = transport == "wifi" && ssidMatchesHome(ssid, pattern)
+        val tailnetActive = detectTailnetActive(cm)
         lastTransport = transport
         lastSsid = ssid
+        lastTailnetActive = tailnetActive
         if (wifiHome || pattern.isBlank()) {
             val resolvedHome = wifiHome
             lastAtHome = resolvedHome
             AutomationRuntimeBridge.dispatchNetworkTransport(transport, ssid, resolvedHome)
+            DevAccessPresenceCoordinator.onPresenceStateChanged(
+                atHome = resolvedHome,
+                tailnetActive = tailnetActive,
+                scope = scope,
+                localAdbEnabled = cfg?.localAdbEnabled == true,
+                shizukuActive = PrivilegeCommandExecutor.isShizukuAvailable(ctx),
+            )
             return
         }
         val personEntity = getPersonEntityId(ctx)
@@ -128,17 +142,84 @@ object HomePresenceMonitor {
                 val haHome = if (hasHaPerson) queryHaPersonIsHome(cfg, personEntity) else null
                 val lanHome = if (haHome != true && canProbeLan) isLocalMqttReachable(cfg) else false
                 val finalHome = (haHome == true) || lanHome
+                val latestTailnet = detectTailnetActive(cm)
                 lastAtHome = finalHome
-                FaserfLogger.d(TAG, "Presence fallback person=$personEntity haHome=$haHome lanHome=$lanHome")
+                lastTailnetActive = latestTailnet
+                FaserfLogger.d(TAG, "Presence fallback person=$personEntity haHome=$haHome lanHome=$lanHome tailnet=$latestTailnet")
                 if (personEntity.isNotBlank() && haHome != null) {
                     AutomationRuntimeBridge.dispatchHaEntityState(personEntity, if (haHome) "home" else "not_home")
                 }
                 AutomationRuntimeBridge.dispatchNetworkTransport(transport, ssid, finalHome)
+                DevAccessPresenceCoordinator.onPresenceStateChanged(
+                    atHome = finalHome,
+                    tailnetActive = latestTailnet,
+                    scope = scope,
+                    localAdbEnabled = cfg?.localAdbEnabled == true,
+                    shizukuActive = PrivilegeCommandExecutor.isShizukuAvailable(ctx),
+                )
             }
         } else {
             lastAtHome = false
             AutomationRuntimeBridge.dispatchNetworkTransport(transport, ssid, false)
+            DevAccessPresenceCoordinator.onPresenceStateChanged(
+                atHome = false,
+                tailnetActive = tailnetActive,
+                scope = scope,
+                localAdbEnabled = cfg?.localAdbEnabled == true,
+                shizukuActive = PrivilegeCommandExecutor.isShizukuAvailable(ctx),
+            )
         }
+    }
+
+    internal fun setStateForTests(atHome: Boolean, tailnetActive: Boolean) {
+        lastAtHome = atHome
+        lastTailnetActive = tailnetActive
+    }
+
+    internal fun isTailscaleCgnatAddress(ip: String): Boolean {
+        val parts = ip.trim().split(".")
+        if (parts.size != 4) return false
+        val octets = parts.map { it.toIntOrNull() ?: return false }
+        if (octets.any { it !in 0..255 }) return false
+        return octets[0] == 100 && octets[1] in 64..127
+    }
+
+    @Suppress("DEPRECATION")
+    fun detectTailnetActive(cm: ConnectivityManager?): Boolean {
+        if (cm == null) return false
+        return runCatching {
+            cm.allNetworks.any { network ->
+                val caps = cm.getNetworkCapabilities(network) ?: return@any false
+                if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return@any false
+                val props = cm.getLinkProperties(network)
+                val hasTailnetAddr = props?.linkAddresses.orEmpty().any { linkAddr ->
+                    val host = linkAddr.address?.hostAddress.orEmpty()
+                    isTailscaleCgnatAddress(host)
+                }
+                val isTunInterface = props?.interfaceName.orEmpty().startsWith("tun")
+                hasTailnetAddr || isTunInterface
+            }
+        }.getOrDefault(false)
+    }
+
+    internal fun onVpnStateChanged(
+        ctx: Context? = null,
+        cm: ConnectivityManager?,
+        cfg: FaserfRuntimeConfig? = null,
+        scope: CoroutineScope,
+    ) {
+        val tailnetActive = detectTailnetActive(cm)
+        if (tailnetActive == lastTailnetActive) return
+        lastTailnetActive = tailnetActive
+        FaserfLogger.d(TAG, "Tailnet VPN state changed: active=$tailnetActive atHome=$lastAtHome")
+        AutomationRuntimeBridge.dispatchNetworkTransport(lastTransport.ifBlank { "vpn" }, lastSsid, lastAtHome)
+        DevAccessPresenceCoordinator.onPresenceStateChanged(
+            atHome = lastAtHome,
+            tailnetActive = tailnetActive,
+            scope = scope,
+            localAdbEnabled = cfg?.localAdbEnabled == true,
+            shizukuActive = ctx?.let(PrivilegeCommandExecutor::isShizukuAvailable) == true,
+        )
     }
 
     internal fun isPrivateLanHost(host: String): Boolean {
