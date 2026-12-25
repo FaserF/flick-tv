@@ -26,6 +26,18 @@
         <receiver
             android:name="de.faserf.mediahub.widgets.FaserfMediaGlanceWidgetReceiver"
             tools:node="remove" />
+        <receiver
+            android:name="de.faserf.hermesjarvis.HermesAmbientHubGlanceWidget"
+            tools:node="remove" />
+        <receiver
+            android:name="de.faserf.feature.privatedns.PrivateDnsGlanceWidgetReceiver"
+            tools:node="remove" />
+        <receiver
+            android:name="de.faserf.integrations.tailscale.TailscaleGlanceWidgetReceiver"
+            tools:node="remove" />
+        <receiver
+            android:name="de.faserf.integrations.dbf.DbfGlanceWidgetReceiver"
+            tools:node="remove" />
         <service
             android:name="de.faserf.mediahub.wallpaper.LyricsLiveWallpaperService"
             tools:node="remove" />
