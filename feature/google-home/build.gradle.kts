@@ -22,7 +22,9 @@ android {
     }
     sourceSets {
         getByName("main") {
-            java.srcDir(if (enableGoogleHomeSdk) "src/homeSdkEnabled/java" else "src/homeSdkDisabled/java")
+            val dir = if (enableGoogleHomeSdk) "src/homeSdkEnabled/java" else "src/homeSdkDisabled/java"
+            java.srcDir(dir)
+            kotlin.srcDir(dir)
         }
     }
     compileOptions {

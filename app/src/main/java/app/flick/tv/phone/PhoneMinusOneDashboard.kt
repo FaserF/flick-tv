@@ -62,18 +62,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flick.tv.R
-import app.flick.tv.phone.layout.AdaptiveViewportMetrics
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import de.faserf.cast.handoff.HandoffContentKind
 import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.common.FaserfRuntimeConfig
-import de.faserf.designsystem.components.ExpressiveBentoEntityTile
-import de.faserf.hamqtt.HaLiveEntity
+import de.faserf.common.JellyfinRecItem
+import de.faserf.designsystem.adaptive.AdaptiveViewportMetrics
+import de.faserf.designsystem.launcher.ExpressiveBentoEntityTile
+import de.faserf.ecosystem.ha.HaLiveEntity
 import de.faserf.hamqtt.LauncherNotificationListenerService
 import de.faserf.hermesjarvis.HermesInsight
 import de.faserf.hermesjarvis.HermesIntelligenceClient
 import de.faserf.mediahub.controller.FaserfPlaybackController
+import de.faserf.videohub.InlineVideoFocusPreview
 import de.faserf.videohub.VideoHubItem
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -324,7 +326,21 @@ private fun CompactMusicDeckCard(
                 IconButton(
                     onClick = {
                         val trackIds = deck.queueIds.ifEmpty { listOf(deck.trackId.ifBlank { "current" }) }
-                        onRequestHandoff(UniversalHandoffPayload(HandoffContentKind.MUSIC_AUDIO, deck.title, deck.artist, deck.artworkUrl, deck.uri, "audio/mpeg", deck.durationMs, deck.isPlaying, trackIds, trackIds.indexOf(deck.trackId).coerceAtLeast(0), deck.shuffle))
+                        onRequestHandoff(
+                            UniversalHandoffPayload(
+                                kind = HandoffContentKind.MUSIC_AUDIO,
+                                title = deck.title,
+                                subtitle = deck.artist,
+                                artworkUrl = deck.artworkUrl,
+                                streamUrl = deck.uri,
+                                contentType = "audio/mpeg",
+                                durationMs = deck.durationMs,
+                                isPlaying = deck.isPlaying,
+                                trackIds = trackIds,
+                                startIndex = trackIds.indexOf(deck.trackId).coerceAtLeast(0),
+                                shuffle = deck.shuffle,
+                            ),
+                        )
                     },
                     modifier = Modifier.size(36.dp).clip(CircleShape).background(cs.primaryContainer.copy(alpha = 0.7f)),
                 ) {

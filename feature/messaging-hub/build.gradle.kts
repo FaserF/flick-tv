@@ -25,7 +25,9 @@ android {
 
     sourceSets {
         getByName("main") {
-            java.srcDir(if (enableTdlib) "src/tdlibEnabled/java" else "src/tdlibDisabled/java")
+            val dir = if (enableTdlib) "src/tdlibEnabled/java" else "src/tdlibDisabled/java"
+            java.srcDir(dir)
+            kotlin.srcDir(dir)
         }
     }
 

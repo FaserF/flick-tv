@@ -34,9 +34,12 @@ android {
     sourceSets {
         getByName("standard") {
             java.srcDir("src/gplayDisabled/java")
+            kotlin.srcDir("src/gplayDisabled/java")
         }
         getByName("fullFleet") {
-            java.srcDir(if (enableGplayApi) "src/gplayEnabled/java" else "src/gplayDisabled/java")
+            val dir = if (enableGplayApi) "src/gplayEnabled/java" else "src/gplayDisabled/java"
+            java.srcDir(dir)
+            kotlin.srcDir(dir)
         }
     }
     compileOptions {
