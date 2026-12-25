@@ -145,7 +145,7 @@ internal fun PhoneDrawerSearchPill(
             }
         }
         Box(modifier = Modifier.weight(1f)) {
-            AnimatedVisibility(
+            androidx.compose.animation.AnimatedVisibility(
                 visible = query.isEmpty(),
                 enter = if (reducedMotion) fadeIn(snap()) else fadeIn(FaserfMotion.fastTween()),
                 exit = if (reducedMotion) fadeOut(snap()) else fadeOut(FaserfMotion.fastTween()),

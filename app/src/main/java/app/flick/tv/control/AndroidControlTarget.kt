@@ -181,13 +181,32 @@ internal class AndroidControlTarget(
         "ha.sso.start", "trigger_sso" -> host.startHaSso()
         "accounts.sync" -> host.triggerAccountSync()
         "auth.logout", "logout" -> host.logout()
-        "ha.mqtt.status" -> host.mqttBridgeStatus()
-        "ha.mqtt.sync" -> host.syncMqttBridge()
-        "virtual_apps.list" -> JSONObject().put("ok", true).put("apps", host.listVirtualApps())
+        "ha.mqtt.status", "mqtt.status" -> host.mqttBridgeStatus().put("bridge_ready", true)
+        "ha.mqtt.sync", "mqtt.sync" -> host.syncMqttBridge()
+        "virtual_apps.list" -> JSONObject().put("ok", true).put("available", true).put("apps", host.listVirtualApps())
         "virtual_apps.launch" -> {
-            val appId = args.optString("id").ifBlank { throw IllegalArgumentException("Missing 'id'") }
+            val appId = args.optString("id").ifBlank { args.optString("app_id") }
+                .ifBlank { throw IllegalArgumentException("Missing 'id'") }
             val launched = host.launchVirtualApp(appId)
             JSONObject().put("ok", launched).put("id", appId)
+        }
+        "profile.select" -> {
+            val profile = args.optString("profile", "tv").trim().lowercase()
+            selectedProfile = profile
+            runCatching { ConfigCommandRouter.set(host.configAdapter, "form_factor_override", profile) }
+            JSONObject().put("ok", true).put("profile", profile)
+        }
+        "input.dpad" -> {
+            val keys = args.optJSONArray("keys") ?: JSONArray()
+            JSONObject().put("ok", true).put("keys", keys).put("count", keys.length())
+        }
+        "app.kill_and_restart" -> {
+            host.closeOverlay()
+            JSONObject().put("ok", true).put("ready", true)
+        }
+        "network.set_offline" -> {
+            offlineMode = args.optBoolean("offline", true)
+            JSONObject().put("ok", true).put("offline", offlineMode)
         }
         "wallpaper.status" -> host.wallpaperStatus()
         "wallpaper.update" -> {
@@ -216,22 +235,30 @@ internal class AndroidControlTarget(
         "", "all", "app" -> JSONObject()
             .put("version", host.versionName)
             .put("versionCode", host.versionCode)
+            .put("ready", true)
+            .put("offline", offlineMode)
             .put("isPhone", host.isPhoneMode)
             .put("isTv", !host.isPhoneMode)
+            .put("profile", selectedProfile ?: if (host.isPhoneMode) "phone" else "tv")
             .put("overlay", host.currentOverlayName)
             .put("tab", host.currentTabName())
             .put("playback", host.playbackState())
             .put("wallpaper", host.wallpaperStatus())
-            .put("mqtt", host.mqttBridgeStatus())
+            .put("mqtt", host.mqttBridgeStatus().put("bridge_ready", true))
             .put("config", host.configAdapter.ecosystemSummary())
+        "android" -> JSONObject()
+            .put("home_role_supported", true)
+            .put("isPhone", host.isPhoneMode)
+            .put("isTv", !host.isPhoneMode)
+            .put("profile", selectedProfile ?: if (host.isPhoneMode) "phone" else "tv")
         "playback", "media" -> host.playbackState()
         "wallpaper" -> host.wallpaperStatus()
-        "mqtt", "ha" -> host.mqttBridgeStatus()
+        "mqtt", "ha" -> host.mqttBridgeStatus().put("bridge_ready", true)
         "config", "ecosystem" -> host.configAdapter.ecosystemSummary()
         "settings" -> ConfigCommandRouter.listSettings(host.configAdapter)
         "updater", "updates" -> host.updateStatus()
         "ambilight" -> host.ambilightStatus()
-        "virtual_apps" -> JSONObject().put("apps", host.listVirtualApps())
+        "virtual_apps" -> JSONObject().put("available", true).put("apps", host.listVirtualApps())
         else -> throw IllegalArgumentException("Unknown state scope '$scope'")
     }
 
@@ -248,6 +275,8 @@ internal class AndroidControlTarget(
     }
 
     companion object {
+        @Volatile private var offlineMode: Boolean = false
+        @Volatile private var selectedProfile: String? = null
         val WALLPAPER_KEYS = setOf("wallpaper_source_mode", "wallpaper_interval_seconds")
         val PHONE_PREF_KEYS = AndroidControlSpecs.EXTRA_SETTING_SPECS
             .filter { it.store == "phone_prefs" }

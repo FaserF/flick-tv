@@ -85,7 +85,7 @@ internal fun shouldClearSearchFocusOnClose(drawerFraction: Float): Boolean = dra
 /** Returns true when no local, live, contact, shortcut, HA, math, plugin, or store results exist. */
 internal fun isSearchResultEmpty(
     searchResults: PhoneSearchResults,
-    contactMatches: List<PhoneContactMatch>,
+    contactCount: Int,
     shortcutMatches: List<PhoneShortcutMatch>,
     pluginHits: List<PluginSearchHit>,
     liveBundle: LiveSearchBundle,
@@ -93,7 +93,7 @@ internal fun isSearchResultEmpty(
 ): Boolean = searchResults.apps.isEmpty() &&
     searchResults.mathResult == null &&
     searchResults.haControls.isEmpty() &&
-    contactMatches.isEmpty() &&
+    contactCount == 0 &&
     shortcutMatches.isEmpty() &&
     pluginHits.isEmpty() &&
     liveBundle.isEmpty &&
@@ -163,7 +163,7 @@ internal fun PhoneDrawerSearchContent(
     val showStoreChip = config.liveSearchStore && trimmedQuery.length >= 2
     val isEmpty = isSearchResultEmpty(
         searchResults = searchResults,
-        contactMatches = contactMatches,
+        contactCount = contactMatches.size,
         shortcutMatches = shortcutMatches,
         pluginHits = pluginHits,
         liveBundle = liveBundle,

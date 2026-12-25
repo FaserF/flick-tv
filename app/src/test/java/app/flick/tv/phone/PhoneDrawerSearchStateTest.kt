@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 package app.flick.tv.phone
 
-import android.net.Uri
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import app.flick.tv.apps.AppEntry
@@ -53,7 +52,7 @@ class PhoneDrawerSearchStateTest {
         assertTrue(
             isSearchResultEmpty(
                 searchResults = PhoneSearchResults(),
-                contactMatches = emptyList(),
+                contactCount = 0,
                 shortcutMatches = emptyList(),
                 pluginHits = emptyList(),
                 liveBundle = LiveSearchBundle(),
@@ -66,7 +65,7 @@ class PhoneDrawerSearchStateTest {
                 searchResults = PhoneSearchResults(
                     apps = listOf(AppEntry(name = "Settings", packageName = "com.android.settings")),
                 ),
-                contactMatches = emptyList(),
+                contactCount = 0,
                 shortcutMatches = emptyList(),
                 pluginHits = emptyList(),
                 liveBundle = LiveSearchBundle(),
@@ -77,7 +76,7 @@ class PhoneDrawerSearchStateTest {
         assertFalse(
             isSearchResultEmpty(
                 searchResults = PhoneSearchResults(mathResult = "4"),
-                contactMatches = emptyList(),
+                contactCount = 0,
                 shortcutMatches = emptyList(),
                 pluginHits = emptyList(),
                 liveBundle = LiveSearchBundle(),
@@ -90,7 +89,7 @@ class PhoneDrawerSearchStateTest {
                 searchResults = PhoneSearchResults(
                     haControls = listOf(HaControl(id = "light.desk", name = "Desk", kind = "light", state = "on")),
                 ),
-                contactMatches = emptyList(),
+                contactCount = 0,
                 shortcutMatches = emptyList(),
                 pluginHits = emptyList(),
                 liveBundle = LiveSearchBundle(),
@@ -101,7 +100,7 @@ class PhoneDrawerSearchStateTest {
         assertFalse(
             isSearchResultEmpty(
                 searchResults = PhoneSearchResults(),
-                contactMatches = listOf(PhoneContactMatch(id = 1L, displayName = "Alex", lookupUri = Uri.EMPTY)),
+                contactCount = 1,
                 shortcutMatches = emptyList(),
                 pluginHits = emptyList(),
                 liveBundle = LiveSearchBundle(),
@@ -112,7 +111,7 @@ class PhoneDrawerSearchStateTest {
         assertFalse(
             isSearchResultEmpty(
                 searchResults = PhoneSearchResults(),
-                contactMatches = emptyList(),
+                contactCount = 0,
                 shortcutMatches = listOf(PhoneShortcutMatch("com.pkg", "s1", "Open", "")),
                 pluginHits = emptyList(),
                 liveBundle = LiveSearchBundle(),
@@ -123,9 +122,9 @@ class PhoneDrawerSearchStateTest {
         assertFalse(
             isSearchResultEmpty(
                 searchResults = PhoneSearchResults(),
-                contactMatches = emptyList(),
+                contactCount = 0,
                 shortcutMatches = emptyList(),
-                pluginHits = listOf(PluginSearchHit(pluginId = "p1", id = "h1", title = "Hit")),
+                pluginHits = listOf(PluginSearchHit(pluginSlug = "p1", id = "h1", title = "Hit")),
                 liveBundle = LiveSearchBundle(),
                 showStoreChip = false,
             ),
@@ -134,7 +133,7 @@ class PhoneDrawerSearchStateTest {
         assertFalse(
             isSearchResultEmpty(
                 searchResults = PhoneSearchResults(),
-                contactMatches = emptyList(),
+                contactCount = 0,
                 shortcutMatches = emptyList(),
                 pluginHits = emptyList(),
                 liveBundle = LiveSearchBundle(googleSuggestions = listOf("weather")),
@@ -145,7 +144,7 @@ class PhoneDrawerSearchStateTest {
         assertFalse(
             isSearchResultEmpty(
                 searchResults = PhoneSearchResults(),
-                contactMatches = emptyList(),
+                contactCount = 0,
                 shortcutMatches = emptyList(),
                 pluginHits = emptyList(),
                 liveBundle = LiveSearchBundle(),

@@ -9,9 +9,13 @@ import de.faserf.desktop.state.DesktopPreferences
 import de.faserf.desktop.state.DesktopRoute
 import org.json.JSONArray
 import org.json.JSONObject
+import java.awt.Rectangle
+import java.awt.Robot
+import java.awt.Toolkit
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.ArrayDeque
+import javax.imageio.ImageIO
 
 /**
  * [ControlTarget] implementation backed by [DesktopAppController].
@@ -23,6 +27,7 @@ class DesktopControlTarget(
 ) : ControlTarget {
     override val registry: ControlRegistry = DesktopControlRegistry.build(appVersion)
     private val navStack = ArrayDeque<DesktopRoute>()
+    private val controlState = DesktopControlState()
 
     @Volatile
     var activeSubRoute: String? = null
@@ -75,6 +80,7 @@ class DesktopControlTarget(
         return when (key) {
             "forceTvMode" -> p.forceTvMode
             "language" -> p.language
+            "theme" -> controlState.theme
             "mediaHubBaseUrl" -> p.mediaHubBaseUrl
             "tvCompanionHost" -> p.tvCompanionHost
             "tvCompanionPort" -> p.tvCompanionPort
@@ -126,6 +132,12 @@ class DesktopControlTarget(
         }
         fun asStr(v: Any?): String = v?.toString() ?: ""
 
+        if (key == "theme") {
+            val normalized = asStr(value).trim().lowercase().ifBlank { "dark" }
+            require(normalized in setOf("dark", "light", "system")) { "Unknown theme '$normalized'" }
+            controlState.theme = normalized
+            return controlState.theme
+        }
         controller.updatePreferences { p ->
             when (key) {
                 "forceTvMode" -> p.copy(forceTvMode = asBool(value))
@@ -186,7 +198,7 @@ class DesktopControlTarget(
     }
 
     override fun invokeAction(id: String, args: JSONObject): JSONObject =
-        DesktopControlActions.execute(controller, id, args)
+        DesktopControlActions.execute(controller, id, args, controlState)
 
     override fun state(scope: String): JSONObject {
         val st = controller.state.value
@@ -204,7 +216,12 @@ class DesktopControlTarget(
             .put("sub", activeSubRoute ?: JSONObject.NULL)
             .put("showCastSheet", st.showCastSheet)
             .put("showQuickSearch", st.showQuickSearch)
-        val settingsObj = JSONObject(st.preferences.exportJson())
+        val settingsObj = JSONObject(st.preferences.exportJson()).put("theme", controlState.theme)
+        val appObj = JSONObject()
+            .put("current_route", st.route.name.lowercase())
+            .put("route", st.route.name)
+            .put("sub", activeSubRoute ?: JSONObject.NULL)
+            .put("offline", controlState.offline)
         val musicObj = JSONObject()
             .put("provider", st.selectedMusicProvider.wire)
             .put("queueCount", st.musicQueue.size)
@@ -216,18 +233,34 @@ class DesktopControlTarget(
             }
         }
         return when (scope.lowercase()) {
+            "app" -> appObj
             "nav", "route" -> navObj
             "playback" -> JSONObject().put("playback", playbackObj)
             "settings" -> settingsObj
             "music" -> musicObj
+            "auth" -> controlState.authJson()
+            "accounts" -> controlState.accountsJson()
+            "cinema" -> controlState.cinemaJson()
+            "video" -> controlState.videoJson()
+            "updates" -> controlState.updatesJson()
+            "window" -> controlState.windowJson()
             "servers" -> JSONObject().put("activeServerId", st.vault.activeServer?.id ?: JSONObject.NULL).put("servers", serversArr)
             else -> JSONObject()
                 .put("route", st.route.name)
+                .put("current_route", st.route.name.lowercase())
                 .put("sub", activeSubRoute ?: JSONObject.NULL)
+                .put("offline", controlState.offline)
+                .put("app", appObj)
                 .put("nav", navObj)
                 .put("playback", playbackObj)
                 .put("music", musicObj)
                 .put("settings", settingsObj)
+                .put("auth", controlState.authJson())
+                .put("accounts", controlState.accountsJson())
+                .put("cinema", controlState.cinemaJson())
+                .put("video", controlState.videoJson())
+                .put("updates", controlState.updatesJson())
+                .put("window", controlState.windowJson())
                 .put("servers", serversArr)
                 .put("toast", st.toast ?: JSONObject.NULL)
                 .put("isLoading", st.isLoading)
@@ -236,9 +269,17 @@ class DesktopControlTarget(
 
     override fun snapshot(path: String?): JSONObject {
         val targetPath = if (!path.isNullOrBlank()) Path.of(path) else null
-        if (targetPath != null && snapshotProvider != null) {
+        if (targetPath != null) {
             targetPath.parent?.let { Files.createDirectories(it) }
-            val captured = snapshotProvider.invoke(targetPath)
+            val captured = if (snapshotProvider != null) {
+                snapshotProvider.invoke(targetPath)
+            } else {
+                runCatching {
+                    val size = Toolkit.getDefaultToolkit().screenSize
+                    val image = Robot().createScreenCapture(Rectangle(size))
+                    ImageIO.write(image, "png", targetPath.toFile())
+                }.getOrDefault(false)
+            }
             if (captured) {
                 return JSONObject().put("path", targetPath.toAbsolutePath().toString()).put("kind", "image")
             }

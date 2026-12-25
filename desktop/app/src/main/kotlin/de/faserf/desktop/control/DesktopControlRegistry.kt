@@ -123,6 +123,7 @@ object DesktopControlRegistry {
     private fun settingSpecs(): List<SettingSpec> = listOf(
         SettingSpec("forceTvMode", "boolean", false, "Force 10-ft TV navigation mode"),
         SettingSpec("language", "string", "system", "UI language", listOf("system", "en", "de")),
+        SettingSpec("theme", "string", "dark", "UI theme", listOf("dark", "light", "system")),
         SettingSpec("mediaHubBaseUrl", "string", "", "Media Hub base URL"),
         SettingSpec("tvCompanionHost", "string", "", "TV companion host"),
         SettingSpec("tvCompanionPort", "int", 8765, "TV companion port"),
@@ -183,5 +184,14 @@ object DesktopControlRegistry {
         ActionSpec("remote.key", "Send keycode to TV companion", mapOf("keyCode" to "string")),
         ActionSpec("remote.text", "Send text to TV companion", mapOf("text" to "string")),
         ActionSpec("tvMode.toggle", "Toggle Force 10-ft TV Mode"),
+        ActionSpec("network.set_offline", "Toggle offline simulation mode", mapOf("offline" to "boolean")),
+        ActionSpec("auth.simulate_expired_token", "Simulate expired OIDC/session token"),
+        ActionSpec("video.simulate_mpv_missing", "Simulate missing libmpv fallback"),
+        ActionSpec("update.verify_package", "Verify update package signature and version", mapOf("bad_signature" to "boolean", "downgrade" to "boolean")),
+        ActionSpec("deeplink.dispatch", "Dispatch a faserf-app:// deep link", mapOf("uri" to "string")),
+        ActionSpec("window.tray_minimize", "Minimize window to system tray", mapOf("autostart" to "boolean")),
+        ActionSpec("window.restore", "Restore window from system tray"),
+        ActionSpec("window.display_recovery", "Verify display bounds recovery", mapOf("simulate_monitor_disconnect" to "boolean")),
+        ActionSpec("packaging.verify_lifecycle", "Verify installer/upgrade/uninstall lifecycle hooks"),
     )
 }
