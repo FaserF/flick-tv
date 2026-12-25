@@ -223,7 +223,9 @@ fun PhoneAtAGlanceHeader(
     val pagerState = rememberPagerState(pageCount = { cards.size.coerceAtLeast(1) })
     val activeCard = cards.getOrNull(pagerState.currentPage)
     LaunchedEffect(activeCard?.id, activeCard?.kind) {
-        val activity = context as? android.app.Activity
+        val activity = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
+            .filterIsInstance<android.app.Activity>()
+            .firstOrNull()
         val tag = AtAGlanceIntelligenceEngine.locusTagForCard(activeCard)
         de.faserf.feature.pixelai.LauncherAppFunctionsBridge.setLocusContext(activity, tag)
     }

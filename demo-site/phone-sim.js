@@ -33,7 +33,7 @@
 
     function render() {
       var track = tracks[trackIdx];
-      mount.innerHTML = '';
+      mount.replaceChildren();
 
       var haGrid = el('div', { className: 'ha-grid' },
         (state.haEntities || []).slice(0, 6).map(function (ent) {

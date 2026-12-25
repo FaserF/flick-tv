@@ -86,6 +86,14 @@ class FlickApplication : Application(), ImageLoaderFactory {
             }
             runCatching { bindAppFunctionsHost() }
             runCatching { LauncherAppFunctionsBridge.publishDynamicShortcuts(this@FlickApplication) }
+            if (BuildConfig.FULL_FLEET && !BuildConfig.TV_ONLY) {
+                runCatching {
+                    val cls = Class.forName("app.flick.tv.audio.OnnxAudioSeparationBinding")
+                    val instance = cls.getField("INSTANCE").get(null)
+                    cls.getMethod("register", android.content.Context::class.java)
+                        .invoke(instance, this@FlickApplication)
+                }
+            }
             runCatching {
                 val isDe = de.faserf.common.FaserfLocaleManager.resolveLocale(
                     de.faserf.common.FaserfLocaleManager.readPersistedMode(this@FlickApplication),

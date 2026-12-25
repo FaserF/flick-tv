@@ -25,6 +25,11 @@ internal object RoutineLiveProgressNotifier {
         if (totalSteps < 2) return
         val currentStep = (stepIndex + 1).coerceIn(1, totalSteps)
         val clampedTotal = totalSteps.coerceAtMost(8)
+        val scaledProgress = if (totalSteps > clampedTotal) {
+            ((currentStep * clampedTotal) / totalSteps).coerceIn(1, clampedTotal)
+        } else {
+            currentStep
+        }
         val segments = List(clampedTotal) { ProgressSegmentSpec(length = 1) }
         val points = (1 until clampedTotal).map { ProgressPointSpec(position = it) }
         runCatching {
@@ -38,8 +43,8 @@ internal object RoutineLiveProgressNotifier {
                     body = "Step $currentStep/$totalSteps",
                     ongoing = true,
                     silent = true,
-                    progress = currentStep,
-                    progressMax = totalSteps,
+                    progress = scaledProgress,
+                    progressMax = clampedTotal,
                     promotedShortText = "$currentStep/$totalSteps",
                     actionReceiverPackage = context.packageName,
                     progressSegments = segments,
