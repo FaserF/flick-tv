@@ -97,6 +97,7 @@ object AutomationRuntimeBridge {
         runCatching { GoogleClockAlarmMonitor.register(ctx) }
         runCatching { DistinctChimePlayer.ensureDoorbellChannel(ctx) }
         runCatching { HomePresenceMonitor.evaluateCurrentState(ctx, configStore?.current, activeScope) }
+        runCatching { AutomationPhoneObservers.registerOnce(ctx, configStore, activeScope) }
         FaserfLogger.i(TAG, "AutomationRuntimeBridge initialized (${eng.rules.value.size} rules)")
         return eng
     }

@@ -121,19 +121,47 @@ object HomePresenceMonitor {
             return
         }
         val personEntity = getPersonEntityId(ctx)
-        if (personEntity.isNotBlank() && cfg != null && cfg.haUrl.isNotBlank() && cfg.haToken.isNotBlank()) {
+        val hasHaPerson = personEntity.isNotBlank() && cfg != null && cfg.haUrl.isNotBlank() && cfg.haToken.isNotBlank()
+        val canProbeLan = transport == "wifi" && ssid.isBlank() && isPrivateLanHost(cfg?.mqttHost.orEmpty())
+        if (hasHaPerson || canProbeLan) {
             scope.launch(Dispatchers.IO) {
-                val haHome = queryHaPersonIsHome(cfg, personEntity)
-                val finalHome = haHome ?: false
+                val haHome = if (hasHaPerson) queryHaPersonIsHome(cfg, personEntity) else null
+                val lanHome = if (haHome != true && canProbeLan) isLocalMqttReachable(cfg) else false
+                val finalHome = (haHome == true) || lanHome
                 lastAtHome = finalHome
-                FaserfLogger.d(TAG, "Presence fallback person=$personEntity haHome=$haHome")
-                AutomationRuntimeBridge.dispatchHaEntityState(personEntity, if (finalHome) "home" else "not_home")
+                FaserfLogger.d(TAG, "Presence fallback person=$personEntity haHome=$haHome lanHome=$lanHome")
+                if (personEntity.isNotBlank() && haHome != null) {
+                    AutomationRuntimeBridge.dispatchHaEntityState(personEntity, if (haHome) "home" else "not_home")
+                }
                 AutomationRuntimeBridge.dispatchNetworkTransport(transport, ssid, finalHome)
             }
         } else {
             lastAtHome = false
             AutomationRuntimeBridge.dispatchNetworkTransport(transport, ssid, false)
         }
+    }
+
+    internal fun isPrivateLanHost(host: String): Boolean {
+        val parts = host.trim().split(".")
+        if (parts.size != 4) return false
+        val octets = parts.map { it.toIntOrNull() ?: return false }
+        if (octets.any { it !in 0..255 }) return false
+        return octets[0] == 10 ||
+            (octets[0] == 192 && octets[1] == 168) ||
+            (octets[0] == 172 && octets[1] in 16..31)
+    }
+
+    private fun isLocalMqttReachable(cfg: FaserfRuntimeConfig?): Boolean {
+        if (cfg == null) return false
+        val host = cfg.mqttHost.trim()
+        if (!isPrivateLanHost(host)) return false
+        val port = cfg.mqttPort.takeIf { it in 1..65535 } ?: 1883
+        return runCatching {
+            java.net.Socket().use { socket ->
+                socket.connect(java.net.InetSocketAddress(host, port), 600)
+            }
+            true
+        }.getOrDefault(false)
     }
 
     private fun queryHaPersonIsHome(cfg: FaserfRuntimeConfig, entityId: String): Boolean? = runCatching {

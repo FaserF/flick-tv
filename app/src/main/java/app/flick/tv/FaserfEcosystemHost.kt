@@ -246,6 +246,8 @@ class FaserfEcosystemHost(private val context: Context) {
                     bridgeStarted = false
                     FaserfLogger.w("EcosystemHost", "Bridge start skipped: ${it.message}", it)
                 }
+            runCatching { de.faserf.hamqtt.AutomationRuntimeBridge.ensureInitialized(context) }
+                .onFailure { FaserfLogger.w("EcosystemHost", "Automation bridge init skipped: ${it.message}", it) }
             pluginRuntime.startSyncAndMonitors()
         }
         startCastReceiver()
