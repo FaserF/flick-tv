@@ -47,6 +47,9 @@ base {
 if (isIsolatedDesktopBuild) {
     kotlin {
         jvmToolchain(25)
+        compilerOptions {
+            freeCompilerArgs.add("-opt-in=kotlin.ExperimentalStdlibApi")
+        }
     }
 } else {
     java {
@@ -56,6 +59,7 @@ if (isIsolatedDesktopBuild) {
     tasks.withType<KotlinCompile>().configureEach {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
+            freeCompilerArgs.add("-opt-in=kotlin.ExperimentalStdlibApi")
         }
     }
 }

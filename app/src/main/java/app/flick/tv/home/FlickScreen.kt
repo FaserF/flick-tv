@@ -469,22 +469,16 @@ fun FlickScreen(
                 onBackup = { if (panel == displayed) openPanel(HomePanel.Backup) }, onHomeAssistant = { if (panel == displayed) openPanel(HomePanel.HomeAssistantSetup) },
             ) else HomePanels(displayed, state, actions, onClose = { if (panel == displayed) closePanel() }, onPanel = { if (panel == displayed) openPanel(it) })
         }
-
         panel?.takeIf { it.isOverlay() }?.let { overlay ->
             HomeOverlays(
                 overlay, state, actions, allAppsScroll, isCurrent = { panel === overlay }, onClose = { if (panel === overlay) closePanel() },
-                onAppOptionsBack = {
-                    val menu = overlay as? HomePanel.AppOptions ?: return@HomeOverlays
-                    val dest = appOptionsBackDestination(panel, menu)
-                    if (dest !== panel) { if (dest == null) closePanel() else openPanel(dest) }
-                },
+                onAppOptionsBack = { (overlay as? HomePanel.AppOptions)?.let { m -> val d = appOptionsBackDestination(panel, m); if (d !== panel) { if (d == null) closePanel() else openPanel(d) } } },
                 onPanel = { dest -> if (panel === overlay) openPanel(dest) },
                 onMove = { app -> if (panel === overlay) { returnFocus = "app:${app.packageName}"; moving = app.packageName; moveOrder = favorites.filter(byPackage::containsKey); closePanel() } },
                 onRemoveContinue = {
                     if (panel === overlay) (overlay as? HomePanel.ContinueOptions)?.item?.let { item ->
                         val idx = state.continueItems.indexOfFirst { it.id == item.id }
-                        val neighbor = state.continueItems.getOrNull(idx + 1) ?: state.continueItems.getOrNull(idx - 1)
-                        returnFocus = neighbor?.let { "show:${it.id}" } ?: displayedApps.firstOrNull()?.let { "app:${it.packageName}" } ?: "all-apps"
+                        returnFocus = (state.continueItems.getOrNull(idx + 1) ?: state.continueItems.getOrNull(idx - 1))?.let { "show:${it.id}" } ?: displayedApps.firstOrNull()?.let { "app:${it.packageName}" } ?: "all-apps"
                         actions.removeContinue(item); closePanel()
                     }
                 },
@@ -494,9 +488,7 @@ fun FlickScreen(
         TvMessage(state.message, actions.dismissMessage)
     }
 }
-
-@Composable
-private fun RecoveryScreen(openAndroidSettings: () -> Unit) {
+@Composable private fun RecoveryScreen(openAndroidSettings: () -> Unit) {
     Box(Modifier.fillMaxSize().background(FlickColors.Background), contentAlignment = Alignment.Center) {
         Column(Modifier.width(440.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Text(stringResource(R.string.ui_setup_unreadable), style = MaterialTheme.typography.headlineSmall)
