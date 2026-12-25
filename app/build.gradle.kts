@@ -120,6 +120,10 @@ tasks.register<Test>("exportAndroidControlManifest") {
     systemProperty("control.manifest.out", layout.buildDirectory.file("control-manifest.json").get().asFile.absolutePath)
 }
 
+configurations.all {
+    exclude(group = "com.google.protobuf", module = "protobuf-javalite")
+}
+
 dependencies {
     implementation(project(":core:ambilight-core"))
     implementation(project(":core:faserf-common"))
