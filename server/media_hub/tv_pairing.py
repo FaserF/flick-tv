@@ -9,8 +9,6 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-import qrcode
-
 if TYPE_CHECKING:
     from .auth import AuthPrincipal
 
@@ -30,6 +28,10 @@ class TvPairingSession:
 
 
 def _render_qr_base64(payload: str) -> str:
+    try:
+        import qrcode
+    except ImportError as exc:
+        raise RuntimeError("qrcode package is required to render pairing QR codes") from exc
     img = qrcode.make(payload)
     buf = io.BytesIO()
     img.save(buf, format="PNG")
