@@ -56,15 +56,18 @@ import kotlinx.coroutines.launch
 internal fun TemplatesAndHermesAiTab(
     locale: AutomationLocale,
     isTv: Boolean,
+    activePreset: de.faserf.common.LauncherPreset = de.faserf.common.LauncherPreset.DEFAULT,
     onGenerate: suspend (String) -> Unit,
     onConfigurePreset: (AutomationRule) -> Unit,
     onCustomizePreset: (AutomationRule) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
+    val isDe = locale == AutomationLocale.DE
     var prompt by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var presetFilter by remember { mutableStateOf("all") }
+    val presetPack = remember(activePreset) { de.faserf.common.LauncherPresetEngine.automationTemplates(activePreset) }
     val allPresets = remember { SmartAutomationPresets.all() }
     val visiblePresets = remember(allPresets, presetFilter) {
         RoutineStudioClient.filterRulesByCategory(allPresets, presetFilter)
@@ -114,6 +117,57 @@ internal fun TemplatesAndHermesAiTab(
                         modifier = if (isTv) Modifier.faserfFocus(RoundedCornerShape(FaserfGlass.RadiusMd)) else Modifier,
                     ) {
                         Text(if (busy) "Generating…" else stringResource(R.string.routine_ai_draft))
+                    }
+                }
+            }
+        }
+        item(key = "preset_pack_header") {
+            Text(
+                text = (if (isDe) "Preset-Paket: ${activePreset.titleDe}" else "Preset Pack: ${activePreset.titleEn}") +
+                    " (${presetPack.size})",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        items(presetPack, key = { "pack_${it.id}" }) { tmpl ->
+            GlassSurface(shape = RoundedCornerShape(FaserfGlass.RadiusLg), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(if (isDe) tmpl.nameDe else tmpl.nameEn, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        if (tmpl.requiresHa) Text("HA", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        if (tmpl.requiresServer) Text("Server", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                    }
+                    Text(
+                        if (isDe) tmpl.descriptionDe else tmpl.descriptionEn,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (tmpl.entityPlaceholders.isNotEmpty()) {
+                        Text(
+                            tmpl.entityPlaceholders.values.joinToString(" · "),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val existing = allPresets.firstOrNull { it.id == tmpl.id }
+                        OutlinedButton(
+                            onClick = {
+                                if (existing != null) onConfigurePreset(existing)
+                                else onCustomizePreset(
+                                    AutomationRule(
+                                        id = "tmpl_${tmpl.id}",
+                                        name = if (isDe) tmpl.nameDe else tmpl.nameEn,
+                                        description = if (isDe) tmpl.descriptionDe else tmpl.descriptionEn,
+                                        domain = if (tmpl.requiresHa) de.faserf.automation.AutomationDomain.HOME_ASSISTANT else de.faserf.automation.AutomationDomain.DEVICE,
+                                        enabled = tmpl.defaultEnabled,
+                                    ),
+                                )
+                            },
+                            modifier = if (isTv) Modifier.faserfFocus(RoundedCornerShape(12.dp)) else Modifier,
+                        ) { Text(if (isDe) "Übernehmen" else "Use Template") }
                     }
                 }
             }
