@@ -444,18 +444,10 @@ function AppShellInner() {
         </SubAppShellChrome>
       ) : (
       <ResponsiveAppShell
-        brandTitle={t("app.title")}
-        brandSubtitle={shellMode === "music" ? "Music & Media" : t("app.subtitle")}
-        brandIcon={<Disc3 className="h-5 w-5" />}
-        navItems={flatNavItems}
-        navGroups={navGroups}
-        dockTabs={dockTabs}
-        activeTab={route === "media" ? `media:${mediaTab}` : route}
-        onSelectTab={handleDockSelect}
-        pageTitle={pageTitle}
-        amoled={mp.appearance.amoledBlack}
-        density={mp.appearance.density}
-        backdrop={shellBackdrop}
+        brandTitle={t("app.title")} brandSubtitle={shellMode === "music" ? "Music & Media" : t("app.subtitle")}
+        brandIcon={<Disc3 className="h-5 w-5" />} navItems={flatNavItems} navGroups={navGroups} dockTabs={dockTabs}
+        activeTab={route === "media" ? `media:${mediaTab}` : route} onSelectTab={handleDockSelect}
+        pageTitle={pageTitle} amoled={mp.appearance.amoledBlack} density={mp.appearance.density} backdrop={shellBackdrop}
         headerActions={
           <div className="flex items-center gap-1.5">
             <button type="button" onClick={() => setPaletteOpen(true)} className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-3 text-xs font-medium text-[var(--faserf-text)] backdrop-blur-xl transition hover:bg-[var(--faserf-glass-surface-3)]">
@@ -468,33 +460,23 @@ function AppShellInner() {
             </button>
           </div>
         }
-        banners={shellBanners}
-        mobileMiniBar={hasTrack ? <MediaPlayerBar variant="pill" /> : undefined}
+        banners={shellBanners} mobileMiniBar={hasTrack ? <MediaPlayerBar variant="pill" /> : undefined}
         bottomBar={hasTrack ? <MediaPlayerBar variant="bar" /> : undefined}
-      >
-        {shellBody}
-      </ResponsiveAppShell>
+      >{shellBody}</ResponsiveAppShell>
       )}
-
       <MoreNavigationSheet
         open={moreOpen} onClose={() => setMoreOpen(false)} activeRoute={route} onNavigate={setRoute}
         onOpenHandoff={() => openHandoffPicker()} theme={theme} onThemeChange={handleThemeChange}
         meshEnabled={mp.appearance.meshEnabled} onToggleMesh={() => mp.setAppearance({ meshEnabled: !mp.appearance.meshEnabled })}
       />
-
       <GlobalCommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} navCommands={commands} onGoMedia={goMedia} onPlayMusicTrack={(track) => void mp.playTrack(track)} />
       <HandoffPickerModal open={pickerPayload !== null} payload={pickerPayload} targets={handoff.targets} localDeviceId={handoff.deviceId} onClose={() => setPickerPayload(null)} onRefresh={() => void handoff.refreshTargets()} onDispatch={handoff.sendHandoff} onPull={(srcId) => handoff.pullHere(srcId)} />
       <WanApprovalDialog request={handoff.pendingApproval} onApprove={() => void handoff.approvePending()} onReject={() => void handoff.rejectPending()} />
-      <ImmersivePlayerOverlay />
-      <MediaRightDrawer />
-      <MediaCastModal />
+      <ImmersivePlayerOverlay /><MediaRightDrawer /><MediaCastModal />
       <ShortcutsModal open={mp.shortcutsOpen} onClose={() => mp.setShortcutsOpen(false)} />
       <GlobalShortcutsModal open={globalShortcutsOpen} onClose={() => setGlobalShortcutsOpen(false)} />
       <SetupWizardModal open={showWizard} initialConfig={setupStatus ?? { preset: activePreset }} onClose={closeWizard} onCompleted={handleSetupCompleted} />
-      <UpdateNotificationBanner
-        isMediaPlaying={mp.isPlaying}
-        onOpenUpdates={() => setRoute("smarthome")}
-      />
+      <UpdateNotificationBanner isMediaPlaying={mp.isPlaying} onOpenUpdates={() => setRoute("smarthome")} />
     </>
   );
 }

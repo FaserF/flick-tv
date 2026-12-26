@@ -76,4 +76,6 @@ line_limit:
     reason: Upstream vendored NVScaler GLSL shader asset
   - path: plugins/repository.json
     reason: Generated unified plugin catalog index (auto-validated by scripts/validate-plugins.py)
+  - path: plugins/changelog-cache.json
+    reason: Generated plugin changelog cache (auto-validated by scripts/generate-plugin-changelog.py)
 releases: {}
