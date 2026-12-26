@@ -335,7 +335,7 @@ jobs:
           with urllib.request.urlopen("http://127.0.0.1:18198/api/health", timeout=3) as resp:
               data = json.load(resp)
           up = data.get("upstreams") or {}
-          assert data.get("ok") is True and up.get("media_hub", {}).get("ok") is True and up.get("hermes_hub", {}).get("ok") is True
+          assert data.get("status") == "ok" and up.get("media_hub", {}).get("ok") is True and up.get("hermes_hub", {}).get("ok") is True
           PY
             then
               break
@@ -348,7 +348,7 @@ jobs:
               data = json.load(resp)
           print(json.dumps(data))
           up = data.get("upstreams") or {}
-          if not (data.get("ok") is True and up.get("media_hub", {}).get("ok") is True and up.get("hermes_hub", {}).get("ok") is True):
+          if not (data.get("status") == "ok" and up.get("media_hub", {}).get("ok") is True and up.get("hermes_hub", {}).get("ok") is True):
               sys.exit(1)
           PY
           then
